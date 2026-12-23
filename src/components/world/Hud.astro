@@ -6,7 +6,6 @@ import { readFile } from "node:fs/promises";
 import Photo from "../Photo.astro";
 import island from "../../data/island-lines.json";
 import { name, now, story, type Chapter, type ChapterId } from "../../data/story";
-import { poster } from "../../data/poster";
 import { map } from "../../lib/island-map";
 import { story as road } from "../../world/story.js";
 import { onPaper, VIEWS } from "../../world/ui/air.js";
@@ -77,11 +76,8 @@ const names = views.map(({ view }) => ({
 
 /** The part of each drawing that is on the map. */
 const frames: Record<View, [x: number, y: number, width: number, height: number]> = { wide: [-750, -320, 1500, 710], tall: [-730, -450, 1460, 900] };
-/** What the brush goes over when the car has been at a place: its houses, or the road around its ring. At the summit it is the whole island. Left, top, right, bottom. */
-const boxOf = (view: View, id: string, s: number) => {
-  const { buildings, way } = island[view].map, shapes = (buildings as Record<string, string>)[id];
-  if (id === "top") return view === "wide" ? "-690 -260 690 390" : "-690 -430 690 440";
-  if (!shapes) { const [x, y] = numbers(way).slice(Math.round(s / 3) * 2); return [x - 90, y - 60, x + 90, y + 60].join(" "); }
+/** The box around closed shapes: left, top, right, bottom. */
+const boxOf = (shapes: string) => {
   const points = shapes.split(/(?=M)/).flatMap(shape => { let x = 0, y = 0; return numbers(shape).reduce<[number, number][]>((all, v, i, values) => { if (i % 2) all.push([x += values[i - 1], y += v]); return all; }, []); });
   return [Math.min, Math.max].flatMap(most => [0, 1].map(axis => points.reduce((best, point) => most(best, point[axis]), points[0][axis]))).join(" ");
 };
@@ -196,17 +192,17 @@ const summit = story[story.length - 1];
   <section class="chart" id="chart" aria-label="Map of the island" hidden>
     <div class="island">
       {views.map(({ view, map }) => (
-        <svg class={view} viewBox={frames[view].join(" ")} data-way={map.way} aria-hidden="true"><use href={`#land-${view}`} /><use href={`#lines-${view}`} /></svg>
+        <svg class={view} viewBox={frames[view].join(" ")} data-way={map.way} aria-hidden="true">
+          {/* where paint may lie: on the road, and on the houses of each place */}
+          {Object.entries({ road: map.surface, ...map.buildings }).map(([id, d]) => <path class="area" data-area={id} data-box={boxOf(d)} d={d} />)}
+          <use href={`#land-${view}`} />
+        </svg>
       ))}
-      {/* the paint: downloaded when somebody opens the map, and never shown itself. The canvas shows it where the brush was */}
-      {views.map(({ view }) => {
-        const { src, srcset, width, height, meters, middle } = poster[view];
-        return <img class={view} src={src} srcset={srcset} sizes="(orientation: portrait) 120vw, 60rem" width={width} height={height} data-meters={meters} data-middle={middle.join(" ")} alt="" loading="lazy" decoding="async" />;
-      })}
       <canvas aria-hidden="true"></canvas>
+      {views.map(({ view }) => <svg class={view} viewBox={frames[view].join(" ")} aria-hidden="true"><use href={`#lines-${view}`} /></svg>)}
       <ol>
         {story.map(({ id, place, age }) => (
-          <li data-stop={id} data-wide={boxOf("wide", id, rings[id])} data-tall={boxOf("tall", id, rings[id])}><button type="button" data-jump={id}><span>{place}</span>{age && <span class="sr-only">, {age}</span>}</button></li>
+          <li data-stop={id}><button type="button" data-jump={id}><span>{place}</span>{age && <span class="sr-only">, {age}</span>}</button></li>
         ))}
       </ol>
       <svg class="marker" aria-hidden="true"><use href="#car" /></svg>

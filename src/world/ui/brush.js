@@ -103,6 +103,12 @@ export function pull(line, width, colors, { seed = 1, dry = .5, scale = 1, shift
   };
 }
 
+/** The same stroke, but its paint only stays inside an area: a Path2D in CSS pixels. */
+export const within = (area, stroke) => ({
+  length: stroke.length,
+  paint(ctx, from, to) { ctx.save(); ctx.clip(area); stroke.paint(ctx, from, to); ctx.restore(); },
+});
+
 /** Makes a canvas as sharp as the screen, wipes it, and lets it count in CSS pixels. Whoever still paints on it stops. most: the sharpness that is enough, for what moves fast. */
 export function fresh(canvas, width = canvas.clientWidth, height = canvas.clientHeight, most = SHARPEST) {
   const sharp = Math.min(devicePixelRatio, most), ctx = canvas.getContext('2d');

@@ -26,6 +26,9 @@ const views = {
   top: [['snow', 8, 'M5 60H59'], ['cream', 12, 'M32 24V57'], ['ember', 9, 'M26 34H38M25 49H39'], ['gold', 9, 'M32 14V24'], ['gold', 5, 'M24 19L4 14M40 19L60 14'], ['ember', 7, 'M25 13H39']],
 };
 
+/** All colors of a place, for its houses on the map. */
+export const colorsOf = id => views[id].map(([pigment]) => pigment);
+
 /** The strokes under the drawing of a place. size: how large its field is, in CSS pixels. shift: where its corner lies. */
 export const view = (id, size, shift) => views[id].flatMap(([pigment, width, lines], i) =>
   lines.split(/(?=M)/).map((line, k) => pull(line, width, pigments[pigment], { seed: id.length * 40 + i * 9 + k, dry: .35, scale: size / 64, shift })));

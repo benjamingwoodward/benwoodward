@@ -1,23 +1,31 @@
-// The map: the drawing of the first screen once more, with a pole and a name for every place. Where the car has been, the brush was too:
-// there the painted picture of the island shows, the same that stands on the first screen where the island cannot run.
+// The map: the drawing of the first screen once more, with a pole and a name for every place. Where the car has been, it is painted:
+// the road behind it, and the houses beside it. Paint lies on the ground and under the lines.
 import { onPaper, VIEWS } from './air.js';
-import { dice, fresh, paint, pull } from './brush.js';
+import { dice, fresh, paint, pull, within } from './brush.js';
+import { colorOf, colorsOf, pigments } from './paints.js';
 
 const STEP = 3;                                        // meters of road between two points of its middle line, as in scripts/draw-island.mjs
-const ROAD = 15, PLACE = 9, ISLAND = 18;               // meters: how broad the brush is along the road, at a place, and at the end for all of the island
-const WET = ['#2a62c8'];                               // what the strokes look like until the picture has arrived
+const ROAD = 6, WALL = [2.6, 9];                       // meters: how broad the brush is for the road, and for houses, and how long it is pulled down there
 
 /** story: see ../story.js. driven(): the painted parts of the road, as [from, to] in meters. */
 export function makeMap(hud, { story, driven, reduced }) {
   const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), canvas = island.querySelector('canvas'), marker = island.querySelector('.marker'), stops = [...island.querySelectorAll('li')];
-  const strokes = document.createElement('canvas'), known = new Set();          // where the brush was; places that have their paint on the map already
-  let spot = null, sheet = null, stopPainting = () => {};
+  const known = new Set();                             // places that have their paint on the map already
+  let spot = null, sheet = null;
 
   /** The drawing for this shape of window (the same rule is in ../overview.js), and how to get from its decimeters to pixels. */
   function read() {
     const view = hud.clientHeight >= hud.clientWidth ? 'tall' : 'wide', drawing = island.querySelector(`svg.${view}`), { x, y, width } = drawing.viewBox.baseVal, scale = drawing.getBoundingClientRect().width / width;
     const numbers = drawing.dataset.way.split(' ').map(Number), at = (a, b) => [(a - x) * scale, (b - y) * scale];
-    sheet = { view, scale, at, way: Array.from({ length: numbers.length / 2 }, (_, i) => at(numbers[i * 2], numbers[i * 2 + 1])), picture: island.querySelector(`img.${view}`) };
+    sheet = {
+      view, scale, at, way: Array.from({ length: numbers.length / 2 }, (_, i) => at(numbers[i * 2], numbers[i * 2 + 1])),
+      /** Where paint may lie: on the 'road', or on the houses of a place, if it has any. */
+      area(id) {
+        const shape = drawing.querySelector(`[data-area="${id}"]`), path = new Path2D();
+        if (shape) path.addPath(new Path2D(shape.getAttribute('d')), new DOMMatrix([scale, 0, 0, scale, -x * scale, -y * scale]));
+        return shape && { path, box: shape.dataset.box.split(' ').map(Number) };
+      },
+    };
     island.style.setProperty('--pen', (.85 / scale).toFixed(3));
   }
   /** Where the road is at s, in pixels of the map. */
@@ -54,64 +62,43 @@ export function makeMap(hud, { story, driven, reduced }) {
 
   // ---------------------------------------------------------------- the paint
 
-  /** Along the road from meter a to meter b. */
-  function alongRoad([a, b]) {
-    const points = [];
-    for (let s = a; s < b; s += STEP) points.push(onRoad(s));
-    points.push(onRoad(b));
-    return pull(`M${points.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}`, ROAD * 10 * sheet.scale, WET, { seed: a + 1, dry: .1 });
-  }
-  /** From one side to the other and back, row by row. half(y): how far a row reaches from the middle, for y from -1 to 1. */
-  function hatch([x0, y0, x1, y1], meters, seed, half = () => 1) {
-    const roll = dice(seed), broad = meters * 10 * sheet.scale, [left, top] = sheet.at(x0, y0), [right, bottom] = sheet.at(x1, y1), rows = Math.max(Math.round((bottom - top) / broad / .75), 2);
-    return Array.from({ length: rows }, (_, i) => {
-      const t = (i + .5) / rows, y = top + (bottom - top) * t, reach = (right - left) / 2 * half(t * 2 - 1) + broad * roll(.3, 1), middle = (left + right) / 2, lean = reach * roll(-.05, .05), way = i % 2 ? -1 : 1;
-      return pull(`M${middle - reach * way} ${y - lean}L${middle + reach * way} ${y + lean}`, broad, WET, { seed: seed + i, dry: .3 });
+  /** The road from meter a to meter b, in the color of each chapter. */
+  function roadStrokes({ path }, a, b) {
+    return story.filter(({ from, to }) => b > from && a < to).map(({ id, from, to }) => {
+      const begin = Math.max(a, from), end = Math.min(b, to, (sheet.way.length - 1) * STEP), points = [];
+      for (let s = begin; s < end; s += STEP / 2) points.push(onRoad(s));
+      points.push(onRoad(end));
+      return within(path, pull(`M${points.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}`, ROAD * 10 * sheet.scale, pigments[colorOf[id]], { seed: from + 1, dry: 0 }));
     });
   }
-  /** A place, or at the summit the whole island. */
-  const atPlace = (id, i) => {
-    const box = stops.find(({ dataset }) => dataset.stop === id).dataset[sheet.view];
-    return box ? hatch(box.split(' ').map(Number), id === 'top' ? ISLAND : PLACE, i * 20 + 5, id === 'top' ? y => Math.sqrt(1 - y * y) : undefined) : [];
-  };
-
-  /** Shows the picture wherever the brush was. */
-  function show() {
-    const ctx = canvas.getContext('2d'), { picture, scale, at } = sheet, { clientWidth, clientHeight } = canvas, { meters, middle } = picture.dataset;
-    ctx.globalCompositeOperation = 'copy';
-    ctx.drawImage(strokes, 0, 0, clientWidth, clientHeight);
-    if (!picture.naturalWidth) return;
-    const width = meters * 10 * scale, height = width * picture.naturalHeight / picture.naturalWidth, [a, b] = middle.split(' '), [x, y] = at(0, 0);
-    ctx.globalCompositeOperation = 'source-in';
-    ctx.drawImage(picture, x - width * a / 100, y - height * b / 100, width, height);
+  /** The houses of a place: many short pulls downward, each in one of its colors, and no paint beside the walls. */
+  function houseStrokes(id) {
+    const { path, box } = sheet.area(id) ?? {}, roll = dice(id.length * 11), strokes = [];
+    if (!path) return strokes;
+    const [[x0, y0], [x1, y1]] = [sheet.at(box[0], box[1]), sheet.at(box[2], box[3])], [broad, long] = WALL.map(v => v * 10 * sheet.scale), colors = colorsOf(id);
+    for (let y = y0; y < y1; y += long * .8) for (let x = x0; x < x1 + broad; x += broad * .85) {
+      const top = y - roll(0, .35) * long;
+      strokes.push(within(path, pull(`M${x} ${top}L${x + roll(-.1, .1) * broad} ${top + long * 1.2}`, broad * 1.15, pigments[colors[Math.floor(roll(0, colors.length))]], { seed: strokes.length + 1, dry: .1 })));
+    }
+    return strokes;
   }
-  island.addEventListener('load', () => { if (sheet) show(); }, true);
 
   /** Places that are new get their paint while the visitor looks on. */
   function repaint() {
     if (chart.hidden) return;
-    stopPainting();
     read();
     raise();
     if (spot) car(...spot);
-    const { clientWidth: width, clientHeight: height } = canvas, ctx = fresh(strokes, width, height), time = reduced ? 0 : 900;
-    const reached = stops.filter(stop => stop.classList.contains('reached')).map(({ dataset }) => dataset.stop), all = ids => ids.flatMap(atPlace), last = performance.now() + time;
-    fresh(canvas);
-    paint(ctx, [...driven().map(alongRoad), ...all(reached.filter(id => known.has(id)))]);
-    const stop = paint(ctx, all(reached.filter(id => !known.has(id))), time);
-    reached.forEach(id => known.add(id));
-    let frame = 0;
-    (function look(now) {
-      show();
-      if (now < last) frame = requestAnimationFrame(look);
-    })(performance.now());
-    stopPainting = () => { stop(); cancelAnimationFrame(frame); };
+    const ctx = fresh(canvas), road = sheet.area('road'), reached = stops.filter(stop => stop.classList.contains('reached')).map(({ dataset }) => dataset.stop), fresher = reached.filter(id => !known.has(id));
+    paint(ctx, [...driven().flatMap(([a, b]) => roadStrokes(road, a, b)), ...reached.filter(id => known.has(id)).flatMap(houseStrokes)]);
+    paint(ctx, fresher.flatMap(houseStrokes), reduced ? 0 : 700);
+    fresher.forEach(id => known.add(id));
   }
 
   return {
     car, repaint,
     get isOpen() { return !chart.hidden; },
-    show(open) { chart.hidden = !open; if (open) repaint(); else stopPainting(); },
+    show(open) { chart.hidden = !open; repaint(); },
     /** The corner of the sheet, for the camera. */
     box: () => ({ x: chart.offsetLeft, y: chart.offsetTop }),
     holds: element => chart.contains(element),

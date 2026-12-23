@@ -244,10 +244,10 @@
   .chart::after { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
   &[data-map] .slot { visibility: hidden; }
   .island { --name: 1.7em; position: relative; display: grid; padding-top: calc(var(--rows, 4) * var(--name) + .4em); }
-  .island > svg { grid-area: 1 / 1; width: 100%; height: auto; }
-  /* the drawing alone says how high the map is. The paint lies exactly on it */
-  .island > :is(canvas, img) { grid-area: 1 / 1; position: absolute; inset: 0; width: 100%; height: 100%; }
-  .island > img { visibility: hidden; }
+  /* the drawing alone says how high the map is. The paint lies exactly on it, over the land and under the lines */
+  .island > svg { grid-area: 1 / 1; position: relative; width: 100%; height: auto; }
+  .island > canvas { grid-area: 1 / 1; position: absolute; inset: 0; width: 100%; height: 100%; }
+  .area { display: none; }
   .island li { position: absolute; left: var(--x); top: calc((var(--rows) - var(--row) + 1) * var(--name)); height: calc(var(--y) + (var(--row) - 1) * var(--name) + .4em); border-left: 1px solid color-mix(in srgb, var(--chalk) 70%, var(--blue)); }
   .island li::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: .6em; height: .6em; margin: -.3em; border: var(--line) solid var(--chalk); border-radius: 50%; background: var(--blue); }
   .island .reached { border-color: var(--paper); }
