@@ -67,8 +67,9 @@ float pools(vec2 xz) {
   vec2 p = xz * .026 + uPools.xy + uTime * .0012;
   return mix(1., smoothstep(.36, .56, noise(p) * .68 + noise(p * 2.7 + 5.) * .32), uPools.z) * morning(xz).x;
 }
-/* Does the sun reach P? One look into each map is enough for a stroke, because all of it gets the same light. That is how shadows end in strokes and not in lines. */
-float reached(highp sampler2DShadow map, vec3 q) { return max(abs(q.x - .5), abs(q.y - .5)) > .499 || q.z > 1. ? 1. : textureLod(map, q, 0.); }
+/* Does the sun reach P? One look into each map is enough for a stroke, because all of it gets the same light. That is how shadows end in strokes and not in lines.
+   Not with textureLod: on Windows, browsers cannot do that with a shadow map in a vertex shader, and nothing would be painted. */
+float reached(highp sampler2DShadow map, vec3 q) { return max(abs(q.x - .5), abs(q.y - .5)) > .499 || q.z > 1. ? 1. : texture(map, q); }
 float sunOn(vec3 P, vec3 N) {
   vec4 Q = vec4(P + N * .07, 1.); float s = reached(uShadow, (uShadowM * Q).xyz);
   if (uShadowFade < 1.) s = mix(reached(uShadowOld, (uShadowOldM * Q).xyz), s, uShadowFade);
