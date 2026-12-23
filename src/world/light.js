@@ -1,0 +1,127 @@
+// The light along the road. Every part of the story has its own season and time of day, and the road leads from one to the next.
+//
+// Nothing here cuts. While you drive, the light follows the road. When you jump, it takes about two seconds to get there.
+// If the sun would have to run across the sky, a cloud passes instead: it fades out, moves, and comes back.
+import * as T from 'three';
+
+/**
+ * at: the stretch of road (in meters) where this light rests. Between two stretches the lights blend.
+ * sun: where the direct light comes from, as an angle from east toward north and a height, both in degrees. moon: it is the moon.
+ * Colors come with a strength. sunC: the sun or moon itself. up, low, ground: light from the sky on faces that look up, sideways
+ * and down. zenith, horizon, haze: the sky. fog: how soon things fade into the haze. lamp: lamps and windows. beams: the headlights.
+ * The rest is weather, from 0 to 1.
+ *
+ * A look may bring its own list with more in it. Everything but the first four goes to the uniform of the same name (haze to uHaze).
+ */
+export const LIGHTS = [
+  { name: 'spring dawn', at: [0, 12], sun: [-36, 8], sunC: ['#ffb48c', 1.9], up: ['#7f97dc', .50], low: ['#d9b4c4', .42], ground: ['#8d8478', .28],
+    zenith: ['#4a68b6', .58], horizon: ['#ffc7a6', .95], haze: ['#cbb4cc', .62], fog: .0040, lamp: .8, beams: .35, petals: .2 },
+  { name: 'spring morning', at: [34, 54], sun: [-30, 32], sunC: ['#ffe8c4', 1.85], up: ['#93b9f0', .56], low: ['#c9d8d4', .44], ground: ['#9c9a6c', .28],
+    zenith: ['#3a80d2', .62], horizon: ['#d9e8ec', .88], haze: ['#c4d9e2', .72], fog: .0022, lamp: .25, petals: .55 },
+  { name: 'summer morning', at: [72, 98], sun: [-14, 22], sunC: ['#ffcf86', 2.35], up: ['#8db0ea', .55], low: ['#e0caa0', .46], ground: ['#a8965e', .31],
+    zenith: ['#3d84cc', .62], horizon: ['#ffe9b8', .95], haze: ['#e0d6b4', .68], fog: .0027, lamp: .3 },
+  { name: 'summer afternoon', at: [110, 128], sun: [-40, 40], sunC: ['#ffdfa8', 2.2], up: ['#7fb0ee', .60], low: ['#d8d0b8', .46], ground: ['#a8a070', .30],
+    zenith: ['#2f7ecb', .66], horizon: ['#f2ead2', .90], haze: ['#d0dcdc', .70], fog: .0020, lamp: .25 },
+  { name: 'autumn evening', at: [146, 182], sun: [104, 13], sunC: ['#ff9f52', 2.6], up: ['#7e92d6', .50], low: ['#dca98c', .44], ground: ['#9c7c58', .30],
+    zenith: ['#41609f', .58], horizon: ['#ffc27c', .98], haze: ['#dda98e', .58], fog: .0032, lamp: .9, leaves: .7 },
+  { name: 'low winter sun', at: [200, 226], sun: [205, 9], sunC: ['#ffd3a2', 2.0], up: ['#86a4dc', .58], low: ['#b9bfd6', .46], ground: ['#a9b4d0', .34],
+    zenith: ['#5a86c4', .62], horizon: ['#ffe2c0', .95], haze: ['#c6cbdc', .72], fog: .0055, lamp: .8, snow: .35 },
+  { name: 'winter sunset', at: [244, 276], sun: [196, 5], sunC: ['#ff8046', 1.9], up: ['#5a78d0', .56], low: ['#a78cc0', .42], ground: ['#7a7cb4', .28],
+    zenith: ['#2a4288', .58], horizon: ['#ff9a70', .92], haze: ['#a487b6', .50], fog: .0046, lamp: 1.35, beams: .5, snow: .15 },
+  { name: 'blue hour', at: [288, 297], moon: true, sun: [120, 34], sunC: ['#7f96e0', .16], up: ['#4668c8', .52], low: ['#5a68b4', .38], ground: ['#46589c', .26],
+    zenith: ['#14296a', .60], horizon: ['#c08296', .55], haze: ['#5c66a8', .42], fog: .0050, lamp: 1.6, beams: 1, stars: .35, snow: .2 },
+  { name: 'winter night', at: [310, 326], moon: true, sun: [120, 34], sunC: ['#9db6f4', .42], up: ['#3f5ca8', .37], low: ['#31467f', .28], ground: ['#2c3a62', .20],
+    zenith: ['#080f2a', .80], horizon: ['#24406e', .50], haze: ['#1d2c58', .42], fog: .0052, lamp: 1.45, beams: 1, stars: .8, snow: .45, aurora: .3 },
+  { name: 'northern lights', at: [338, 352], moon: true, sun: [130, 36], sunC: ['#a4c4f0', .46], up: ['#3d68a8', .38], low: ['#2f4f80', .28], ground: ['#2c3f62', .20],
+    zenith: ['#07102c', .80], horizon: ['#1f4a6a', .50], haze: ['#1a3558', .42], fog: .0046, lamp: 1.4, beams: 1, stars: 1, snow: .1, aurora: 1 },
+  { name: 'first thaw', at: [360, 382], moon: true, sun: [140, 40], sunC: ['#a9c8f0', .52], up: ['#3a66a4', .38], low: ['#2f5a78', .29], ground: ['#2a4258', .20],
+    zenith: ['#06142e', .80], horizon: ['#1f4c68', .50], haze: ['#1c3f5c', .42], fog: .0060, lamp: 1.3, beams: 1, stars: 1, aurora: .45 },
+  { name: 'deep blue night', at: [394, 428], moon: true, sun: [150, 38], sunC: ['#a0b0ff', .46], up: ['#3c50b0', .38], low: ['#3a4490', .28], ground: ['#30386c', .20],
+    zenith: ['#0a0e34', .80], horizon: ['#2c3c80', .50], haze: ['#232c64', .42], fog: .0044, lamp: 1.5, beams: 1, stars: 1, leaves: .15 },
+  { name: 'sunrise', at: [444, 459], sun: [52, 5], sunC: ['#ffb27c', 2.0], up: ['#7c8edc', .52], low: ['#e0a9b4', .44], ground: ['#8c88a8', .30],
+    zenith: ['#3e5cae', .60], horizon: ['#ffbf92', 1], haze: ['#d8a8b4', .60], fog: .0030, lamp: 1, beams: .3, stars: .12 },
+];
+
+const SPECIAL = ['name', 'at', 'sun', 'moon'];
+const SETTLE = .7;                                     // seconds until two thirds of the way to a new light are done
+const CLOUD = .8;                                      // seconds a cloud needs to cover the sun
+const FAR = 35 * Math.PI / 180;                        // the sun does not travel further than this. A cloud passes instead
+
+const smooth = t => t * t * (3 - 2 * t);
+const clamp = v => Math.min(Math.max(v, 0), 1);
+
+/** A direction from an angle (from east toward north) and a height in degrees. */
+export function toward(angle, height) {
+  const a = angle * Math.PI / 180, h = height * Math.PI / 180;
+  return new T.Vector3(Math.cos(a) * Math.cos(h), Math.sin(h), -Math.sin(a) * Math.cos(h));
+}
+
+/** A value from the table as plain numbers. It may be a number, a color with its strength, a color as three numbers, or a list of colors. */
+function numbersOf(value) {
+  if (typeof value === 'number') return [value];
+  if (value.isVector3) return value.toArray();
+  if (typeof value[0] === 'string') return new T.Color(value[0]).multiplyScalar(value[1] ?? 1).toArray();
+  return value.flatMap(part => (typeof part === 'number' ? part : numbersOf(part)));
+}
+
+/** The place in the shaders where a value goes: a function that takes it from a row of numbers, starting at i. */
+function goalOf(U, key, value) {
+  const name = `u${key[0].toUpperCase()}${key.slice(1)}`, { length } = numbersOf(value), many = length > 3;
+  U[name] ??= { value: length === 1 ? 0 : many ? Array.from({ length: length / 3 }, () => new T.Vector3()) : new T.Vector3() };
+  const uniform = U[name];
+  if (length === 1) return (row, i) => { uniform.value = row[i]; };
+  if (many) return (row, i) => uniform.value.forEach((color, k) => color.fromArray(row, i + k * 3));
+  return (row, i) => uniform.value.fromArray(row, i);
+}
+
+/**
+ * U: the uniforms of the stage. lights: LIGHTS, or the list of a look.
+ * Every light becomes one row of numbers, so that blending is one loop.
+ */
+export function makeLight(U, lights = LIGHTS) {
+  const examples = Object.assign({}, ...lights), columns = Object.keys(examples).filter(key => !SPECIAL.includes(key));
+  const empty = key => numbersOf(examples[key]).fill(0), goals = columns.map(key => ({ to: goalOf(U, key, examples[key]), length: empty(key).length }));
+  const keys = lights.map(light => ({
+    from: light.at[0], to: light.at[1], moon: !!light.moon, sun: toward(...light.sun),
+    row: new Float32Array(columns.flatMap(key => (light[key] === undefined ? empty(key) : numbersOf(light[key])))),
+  }));
+  const goal = new Float32Array(keys[0].row.length), now = new Float32Array(goal.length), goalSun = new T.Vector3(), sun = U.uSun.value;
+  let clear = 1, goalClear = 1;                        // 1: the sun shines, 0: it is behind a cloud
+
+  /** Works out which light belongs to road meter s. */
+  const aim = s => {
+    let i = keys.findIndex(key => s <= key.to);
+    if (i < 0) i = keys.length - 1;
+    const b = keys[i], a = keys[i - 1] ?? b, way = s >= b.from || a === b ? 1 : (s - a.to) / (b.from - a.to), t = smooth(clamp(way));
+    for (let k = 0; k < goal.length; k++) goal[k] = a.row[k] + (b.row[k] - a.row[k]) * t;
+    if (a.moon === b.moon && a.sun.angleTo(b.sun) < FAR * 1.5) {
+      goalSun.lerpVectors(a.sun, b.sun, t).normalize();
+      goalClear = 1;
+    } else {
+      goalSun.copy(way < .5 ? a.sun : b.sun);
+      goalClear = smooth(clamp(Math.abs(way * 2 - 1) * 1.25 - .25));
+    }
+  };
+
+  /** Hands the light over to the shaders. */
+  const show = () => {
+    let i = 0;
+    for (const { to, length } of goals) { to(now, i); i += length; }
+    U.uSunC.value.multiplyScalar(clear);
+  };
+
+  return {
+    /** Call once per frame. s: where the car is. shadowsFit: false while the shadows still belong to an old sun, which then waits behind its cloud. */
+    update(dt, s, shadowsFit = true) {
+      aim(s);
+      const k = 1 - Math.exp(-dt / SETTLE), away = sun.angleTo(goalSun), hide = away > FAR || !shadowsFit;
+      for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * k;
+      const want = hide ? 0 : goalClear, step = dt / CLOUD;
+      clear += Math.min(Math.max(want - clear, -step), step);
+      if (away < FAR) sun.lerp(goalSun, k).normalize(); else if (clear < .01) sun.copy(goalSun);
+      show();
+    },
+    /** The light of road meter s at once, for the first picture. */
+    cut(s) { aim(s); now.set(goal); sun.copy(goalSun); clear = goalClear; show(); },
+  };
+}

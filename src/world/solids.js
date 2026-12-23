@@ -1,0 +1,221 @@
+// Things that are in the way: walls, posts, tree trunks. And things to drive on that are not the ground: bridge decks, jetties, ice.
+// Everything is kept in squares, so that the car, loose things and the camera only ever look at the few that are nearby.
+import { makeLine } from './road.js';
+
+const SQUARE = 8, REACH = 3;                           // every square lists all things that come within REACH meters of it
+const FOOT = 3;                                        // walls go this far below their base, because the ground beside a house is not level
+const STAIR = .22, RAMP = .5;                          // a wheel climbs onto a solid this high, and onto a deck this high
+const FROZEN_WEST_OF = -16;                            // the stream runs through snow there
+
+/** A map of squares. Things need x, z and size (how far they reach from there). */
+function makeSquares() {
+  const squares = new Map(), none = [], key = (x, z) => Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE);
+  const each = ({ x, z, size }, visit) => {
+    const reach = REACH + size;
+    for (let i = Math.floor((x - reach) / SQUARE); i <= Math.floor((x + reach) / SQUARE); i++) {
+      for (let j = Math.floor((z - reach) / SQUARE); j <= Math.floor((z + reach) / SQUARE); j++) visit(i * 4096 + j);
+    }
+  };
+  return {
+    enter: thing => each(thing, k => { if (!squares.has(k)) squares.set(k, []); squares.get(k).push(thing); }),
+    leave: thing => each(thing, k => { const here = squares.get(k), i = here?.indexOf(thing) ?? -1; if (i >= 0) here.splice(i, 1); }),
+    near: (x, z) => squares.get(key(x, z)) ?? none,
+  };
+}
+
+/**
+ * list holds what place files call solids, in island coordinates (see collect): { at: [x, y, z], ax: [x, y, z], w, d, h }.
+ * That is a box, w wide along ax and d deep, or a circle of diameter w if d is 0. Trees may add `crown`, the radius of their leaves, which only the camera avoids.
+ * Afterwards every solid also has: x, z, bottom, top, half (its half sizes, [0, 0] for a circle), radius (0 for a box) and off (true: ignore me for now).
+ */
+export function makeSolids(list = [], ground) {
+  const squares = makeSquares(), all = [];
+
+  const add = solid => {
+    const [x, y, z] = solid.at, [ax, , az] = solid.ax ?? [1, 0, 0], l = Math.hypot(ax, az) || 1, low = ground ? ground.height(x, z) : y;
+    const half = solid.d ? [solid.w / 2, solid.d / 2] : [0, 0], radius = solid.d ? 0 : solid.w / 2;
+    Object.assign(solid, { x, z, ux: ax / l, uz: az / l, half, radius, size: Math.max(Math.hypot(...half), radius, solid.crown || 0), top: Math.max(y, low) + solid.h, off: solid.off ?? false });
+    solid.bottom = y > low + 1.5 ? y : Math.min(y, low) - FOOT;       // a beam high above the ground stays a beam: drive under it
+    all.push(solid);
+    squares.enter(solid);
+    return solid;
+  };
+
+  /** For things that move by themselves, like a gate or a truck. */
+  const move = (solid, x, z, yaw) => {
+    squares.leave(solid);
+    solid.x = x; solid.z = z;
+    if (yaw !== undefined) { solid.ux = Math.cos(yaw); solid.uz = -Math.sin(yaw); }
+    squares.enter(solid);
+  };
+
+  list.forEach(add);
+  return { all, add, move, /** All solids within reach of a point. Do not change the list. */ near: squares.near };
+}
+
+/**
+ * What carries wheels and loose things: the ground, the frozen part of the stream, decks and jetties, and flat tops of low solids.
+ * floors are what place files say, in island coordinates: { at, ax, w, d, slope (rise per meter), kind (a surface) }.
+ */
+export function makeFloor({ ground, solids, floors = [], frozen = true }) {
+  const decks = makeSquares(), stream = makeLine(ground.info.stream, [[0, 'water']]), wet = new Map(), cell = (x, z) => Math.floor(x) * 4096 + Math.floor(z);
+
+  // Which square meters touch the stream, and how far along it they are. Everywhere else nobody needs to ask.
+  stream.points.forEach(([x, z, , half], i) => {
+    const reach = half + 1.5;
+    for (let a = Math.floor(x - reach); a <= x + reach; a++) for (let b = Math.floor(z - reach); b <= z + reach; b++) {
+      const k = cell(a, b), old = wet.get(k), far = Math.hypot(a + .5 - x, b + .5 - z);
+      if (!old || far < old.far) wet.set(k, { s: i / 2, far });
+    }
+  });
+
+  /** How high the water of the stream stands here, or -Infinity beside it. */
+  const streamLevel = (x, z) => {
+    const near = wet.get(cell(x, z));
+    if (!near) return -Infinity;
+    const { s, distance } = stream.nearest(x, z, near.s);
+    return distance < stream.width(s) / 2 + .5 ? stream.at(s).y : -Infinity;
+  };
+  const isIce = x => frozen && x < FROZEN_WEST_OF;
+
+  const add = ({ at: [x, y, z], ax: [ax, , az], w, d, slope = 0, kind = 'wood' }) => {
+    const l = Math.hypot(ax, az) || 1;
+    decks.enter({ x, y, z, ux: ax / l, uz: az / l, half: [w / 2, d / 2], slope, kind, size: Math.hypot(w, d) / 2 });
+  };
+  floors.forEach(add);
+
+  const floor = {
+    add,
+    /** What the last height was: the surface of a deck or of ice, or null for the ground itself. */
+    kind: null,
+    /** The height that carries something here. `from` is how high it is now: what is much higher than that is a wall or a ceiling, not a floor. */
+    height(x, z, from) {
+      let h = ground.height(x, z);
+      floor.kind = null;
+      if (isIce(x)) { const level = streamLevel(x, z); if (level > h) { h = level; floor.kind = 'ice'; } }
+      for (const deck of decks.near(x, z)) {
+        const dx = x - deck.x, dz = z - deck.z, along = dx * deck.uz - dz * deck.ux, y = deck.y + deck.slope * along;
+        if (y > h - .02 && y < from + RAMP && Math.abs(along) < deck.half[1] && Math.abs(dx * deck.ux + dz * deck.uz) < deck.half[0]) { h = y; floor.kind = deck.kind; }
+      }
+      for (const { off, top, half, ux, uz, x: sx, z: sz } of solids.near(x, z)) {
+        if (off || top <= h || top > from + STAIR || Math.min(half[0], half[1]) < .4) continue;
+        const dx = x - sx, dz = z - sz;
+        if (Math.abs(dx * ux + dz * uz) < half[0] && Math.abs(dz * ux - dx * uz) < half[1]) { h = top; floor.kind = 'wood'; }
+      }
+      return h;
+    },
+    /** How deep the height y is under water here. The sea and the river are at 0. */
+    water: (x, z, y) => Math.max((isIce(x) ? 0 : Math.max(streamLevel(x, z), 0)) - y, 0),
+  };
+  return floor;
+}
+
+/** How far a point is from the outline of a box or circle (negative inside), and which way leads out. Fills and returns `out`: { gap, nx, nz }. */
+export function outline(shape, x, z, out) {
+  const dx = x - shape.x, dz = z - shape.z;
+  if (shape.radius) {
+    const l = Math.hypot(dx, dz) || 1e-9;
+    out.gap = l - shape.radius; out.nx = dx / l; out.nz = dz / l;
+    return out;
+  }
+  const { ux, uz, half } = shape, a = dx * ux + dz * uz, b = dz * ux - dx * uz;                          // the point in the box's own directions
+  const overA = Math.abs(a) - half[0], overB = Math.abs(b) - half[1];
+  let na = Math.sign(a) || 1, nb = Math.sign(b) || 1;
+  if (overA > 0 && overB > 0) { out.gap = Math.hypot(overA, overB); na *= overA / out.gap; nb *= overB / out.gap; }
+  else if (overA > overB) { out.gap = overA; nb = 0; }
+  else { out.gap = overB; na = 0; }
+  out.nx = na * ux - nb * uz; out.nz = na * uz + nb * ux;
+  return out;
+}
+
+const spot = {}, FLAT = .03;                           // corners that touch within FLAT meters of each other count as one flat contact
+
+/** Calls visit(x, z) for the four corners of a box. */
+function corners({ x, z, ux, uz, half: [a, b] }, visit) {
+  for (const p of [-a, a]) for (const q of [-b, b]) visit(x + p * ux - q * uz, z + p * uz + q * ux);
+}
+
+/**
+ * Does a box with rounded corners (the car) touch a solid? box: { x, z, ux, uz, half, round }, its real size is half + round.
+ * If so, fills `out` with the direction that frees the box (nx, nz), how deep they overlap (depth) and where (x, z), and returns true.
+ */
+export function touching(box, solid, out) {
+  if (solid.radius) {
+    outline(box, solid.x, solid.z, spot);
+    out.depth = box.round + solid.radius - spot.gap; out.nx = -spot.nx; out.nz = -spot.nz;
+    out.x = solid.x - spot.nx * solid.radius; out.z = solid.z - spot.nz * solid.radius;
+    return out.depth > 0;
+  }
+  // Two boxes are apart if a line between them exists along one of their four directions. Otherwise the best of the four is the way out.
+  const dx = box.x - solid.x, dz = box.z - solid.z, cos = Math.abs(box.ux * solid.ux + box.uz * solid.uz), sin = Math.abs(box.ux * solid.uz - box.uz * solid.ux);
+  const [a, b] = box.half, [c, d] = solid.half;
+  let gap = -Infinity, bySolid = false;
+  const line = (nx, nz, reach, fromSolid) => {
+    const along = dx * nx + dz * nz, free = Math.abs(along) - reach;
+    if (free > gap) { gap = free; out.nx = along < 0 ? -nx : nx; out.nz = along < 0 ? -nz : nz; bySolid = fromSolid; }
+  };
+  line(solid.ux, solid.uz, c + a * cos + b * sin, true);
+  line(-solid.uz, solid.ux, d + a * sin + b * cos, true);
+  line(box.ux, box.uz, a + c * cos + d * sin, false);
+  line(-box.uz, box.ux, b + c * sin + d * cos, false);
+  if (gap > box.round) return false;
+
+  let count = 0, x = 0, z = 0;
+  const meet = (px, pz, far, nx, nz) => {              // keep the closest point, or the middle of several that are equally close
+    if (far > gap + FLAT) return;
+    if (far < gap - FLAT) count = x = z = 0;
+    if (far < gap) { gap = far; out.nx = nx; out.nz = nz; }
+    count++; x += px; z += pz;
+  };
+  if (gap > 0) {                                       // only the rounded edge touches: find the closest pair of points
+    gap = Infinity;
+    corners(box, (px, pz) => { outline(solid, px, pz, spot); meet(px, pz, spot.gap, spot.nx, spot.nz); });
+    corners(solid, (px, pz) => { outline(box, px, pz, spot); meet(px, pz, spot.gap, -spot.nx, -spot.nz); });
+    if (gap > box.round) return false;
+  } else {                                             // the corners that went in deepest
+    const { nx, nz } = out, way = bySolid ? 1 : -1, clear = gap;
+    gap = Infinity;
+    corners(bySolid ? box : solid, (px, pz) => meet(px, pz, way * (px * nx + pz * nz), nx, nz));
+    gap = clear;
+  }
+  out.depth = box.round - gap; out.x = x / count; out.z = z / count;
+  return true;
+}
+
+/** Moves a point or direction from one of a place's nodes to island coordinates. rot is in Blender's degrees and directions. */
+function toIsland(nodes, name, [x, y, z], isPoint) {
+  for (let node = nodes[name]; node; node = nodes[node.parent]) {
+    const [rx, ry, rz] = node.rot.map(degrees => degrees * Math.PI / 180);
+    let a = x, b = -z, c = y;                          // Blender's x, y, z
+    [b, c] = [b * Math.cos(rx) - c * Math.sin(rx), b * Math.sin(rx) + c * Math.cos(rx)];
+    [a, c] = [a * Math.cos(ry) + c * Math.sin(ry), c * Math.cos(ry) - a * Math.sin(ry)];
+    [a, b] = [a * Math.cos(rz) - b * Math.sin(rz), a * Math.sin(rz) + b * Math.cos(rz)];
+    [x, y, z] = [a, c, -b];
+    if (isPoint) { x += node.at[0]; y += node.at[1]; z += node.at[2]; }
+  }
+  return [x, y, z];
+}
+
+/** A tree as a solid: { kind, x, y, z, h } from place.js. */
+export const trunk = ({ kind, x, y, z, h }) => ({ at: [x, y, z], w: .44, d: 0, h, crown: h * (kind === 'spruce' ? .24 : .3), m: 'tree' });
+
+/**
+ * Everything the places say about driving, in island coordinates, ready for makeDrive:
+ *   solids  what the car bumps into, trees too      floors  decks to drive on      loose  things to knock over: { kind, x, y, z, yaw }
+ * places: a list of { name, nodes, solids, floors, spots } as they come from the files, so nodes hold { at, rot, parent }.
+ */
+export function collect(places) {
+  const solids = [], floors = [], loose = [];
+  for (const { name, nodes, solids: walls = [], floors: decks = [], spots = [] } of places) {
+    for (const solid of walls) solids.push({ ...solid, place: name, at: toIsland(nodes, solid.node, solid.at, true), ax: toIsland(nodes, solid.node, solid.ax, false) });
+    for (const deck of decks) floors.push({ kind: name === 'forest' ? 'ice' : 'wood', ...deck, place: name });                 // the one in the forest is a frozen pond
+    for (const { id, node, at, f = [0, 0, -1] } of spots) {
+      const [what, kind] = id.split('_'), [x, y, z] = toIsland(nodes, node, at, true);
+      if (what === 'tree') solids.push({ ...trunk({ kind, x, y, z, h: 6 }), place: name });
+      if (what !== 'prop') continue;
+      const [ax, , az] = toIsland(nodes, node, f, false);
+      loose.push({ kind, x, y, z, yaw: Math.atan2(-ax, -az) });
+    }
+  }
+  return { solids, floors, loose };
+}

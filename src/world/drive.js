@@ -1,0 +1,515 @@
+// The car: a heavy off-roader on soft springs that someone who has never played a game can drive.
+//
+// It is two simple machines in one. Seen from above it is a bicycle: the front wheel steers, the rear wheel follows, and tires only push
+// sideways as hard as the surface lets them, so it slides a little on snow and ice. Seen from the side it is a box on four springs that
+// leans, squats and dives with every push the tires give it. It always takes steps of 1/120 second, so it drives the same on every screen.
+import { makeProps } from './props.js';
+import { makeFloor, makeSolids, touching } from './solids.js';
+
+export const CAR = { length: 4.35, width: 1.88, height: 1.86, base: 2.55, track: 1.55, wheel: .42 };
+
+/**
+ * How each surface drives.
+ *   grip  how hard the tires can push, in m/s2        hold   how quickly a slide is caught, per second
+ *   top   speed with full gas, in m/s                 rough  how high its bumps are, and size how far apart, in meters
+ */
+export const SURFACES = {
+  asphalt: { grip: 11.0, hold: 11, top: 14, rough: .003, size: .8 },
+  cobble: { grip: 9.5, hold: 10, top: 12, rough: .012, size: .45 },
+  wood: { grip: 9.5, hold: 10, top: 12, rough: .007, size: .3 },
+  dirt: { grip: 8.8, hold: 8, top: 12.5, rough: .016, size: 1.3 },
+  rock: { grip: 8.5, hold: 8, top: 8.5, rough: .035, size: .9 },
+  grass: { grip: 7.8, hold: 7, top: 10.5, rough: .024, size: 1.5 },
+  sand: { grip: 6.8, hold: 6, top: 8.5, rough: .012, size: 1.8 },
+  water: { grip: 6.5, hold: 6, top: 8, rough: .010, size: 1.2 },
+  snow: { grip: 6.4, hold: 4.6, top: 12, rough: .007, size: 1.2 },
+  deepsnow: { grip: 5.6, hold: 4.2, top: 9, rough: .016, size: 1.6 },
+  ice: { grip: 2.6, hold: 1.5, top: 11, rough: 0, size: 1 },
+};
+
+const STEP = 1 / 120, GRAVITY = 13;                    // stronger than real: the world is small, and its jumps should feel heavy
+const LOCK = .64;                                      // how far the front wheels turn, in radians
+const HOP = 3.6;                                       // m/s upward
+
+// Four springs carry a body that weighs 1. It sinks SAG into them when it stands still, and wobbles about 1.35 times per second.
+const SPRING = 18, SAG = GRAVITY / 4 / SPRING, DAMP_IN = .95, DAMP_OUT = 1.35;
+const HANG = .20, STOP = .12, END = .22;               // a free wheel hangs down this far; pressed this far it meets the rubber stop, and then the end
+const PITCH_WEIGHT = 1.5, ROLL_WEIGHT = .6, YAW_WEIGHT = 1.7;                                             // how hard it is to turn the body, for a car that weighs 1
+const NOD = .95, LEAN = .72;                           // how much gas and brakes nod the body, and how much curves lean it
+
+const EASY = .7, CLIFF = 1.05, WALL = 1.7;             // slopes: up to 35 degrees it hardly slows down, from 46 it loses its grip, 60 is a wall
+const WADING = .08, FLOATING = .7;                     // meters of water
+
+const WHEELS = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([side, end]) => ({ x: side * CAR.track / 2, z: end * CAR.base / 2 }));       // front left, front right, rear left, rear right
+const TIRE = [-.28, -.14, .14, .28].map(reach => [reach, CAR.wheel - Math.sqrt(CAR.wheel ** 2 - reach ** 2)]);                        // a tire is round: this far from its middle it is this much higher
+const BELLY = [[-.8, .40, -2.05], [.8, .40, -2.05], [-.8, .42, 2.05], [.8, .42, 2.05], [0, .44, -1.2], [0, .44, 0], [0, .44, 1.2], [-.75, .38, 0], [.75, .38, 0]];                 // points under the body, x to the right and z to the back
+const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
+const toward = rate => 1 - Math.exp(-rate * STEP);     // the part of the way to go in one step, for something that settles `rate` times per second
+
+/** Soft bumps between -1 and 1, always the same at the same place. */
+const lump = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return (n - Math.floor(n)) * 2 - 1; };
+function bumps(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j);
+  return mix(mix(lump(i, j), lump(i + 1, j), u), mix(lump(i, j + 1), lump(i + 1, j + 1), u), v);
+}
+
+/**
+ * ground: from loadGround. road: from makeRoad. surface: (x, z) -> name, from loadSurface.
+ * solids, floors, loose: from collect. solids may also be a finished makeSolids, to share it with the camera.
+ * frozen: the stream is ice where it runs through snow.
+ */
+export function makeDrive({ ground, road, surface, solids: list = [], floors = [], loose = [], frozen = true }) {
+  const solids = list.near ? list : makeSolids(list, ground), floor = makeFloor({ ground, solids, floors, frozen });
+
+  // ---------- what others see ----------
+  const wheel = () => ({ y: 0, spin: 0, x: 0, z: 0, ground: 0, surface: 'dirt', load: 1 });
+  const car = {
+    x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0,       // the middle of the car at ground level. pitch > 0: nose up. roll > 0: right side up. yaw counts on after a full turn
+    vx: 0, vy: 0, vz: 0, speed: 0, slip: 0, turn: 0,   // speed along the nose (negative in reverse), slip of the rear wheels to the right, turn in radians per second
+    steer: 0, lock: LOCK, throttle: 0, brake: 0,       // angle of the front wheels in radians (right is positive), and how far they can turn at this speed
+    wheels: [wheel(), wheel(), wheel(), wheel()],      // front left, front right, rear left, rear right. y: how far it is pressed up into the body
+    surface: 'dirt', line: road, s: 0, side: 0,        // where it is on the road, or on the side lane it took. line is that road or lane
+    air: 0, bump: 0, wet: 0,                           // seconds since it left the ground, how rough it feels (0 to 1), how deep it stands in water (meters)
+    carried: false, cuts: 0,                           // it is being brought back to the road; how often it was put somewhere else at once
+  };
+  const listeners = {};
+  /** Calls fn when something happens: land, hit, hop, splash, prop, surface, rescue. Returns a function that ends it. */
+  const on = (event, fn) => { (listeners[event] ??= new Set()).add(fn); return () => listeners[event].delete(fn); };
+  const emit = (event, ...facts) => listeners[event]?.forEach(fn => fn(...facts));
+
+  // ---------- the car itself ----------
+  const now = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, travel: [0, 0, 0, 0], spin: [0, 0, 0, 0] }, before = structuredClone(now);
+  const speed = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };                                          // how fast each of them changes, per second
+  const nose = { x: 0, z: -1 }, right = { x: 1, z: 0 };                                                   // where the nose points, and where its right side is
+  const under = { grip: 9, hold: 9, top: 12 }, feet = [0, 0, 0, 0], feetBefore = [0, 0, 0, 0];            // what the four wheels stand on
+  const box = { x: 0, z: 0, ux: 1, uz: 0, round: .34, half: [CAR.width / 2 - .34, CAR.length / 2 - .34], radius: 0, y: 0, vx: 0, vz: 0, turn: 0 }, contact = {};
+  const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0 };                // what the driver wants, and the help they get
+  let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
+  let air = 0, wet = 0, kind = 'dirt', hopWanted = 0, hopAgain = 0, hitAgain = 0, held = 0, heldTo = 0, outward = 0, leaves = 0, owed = 0, help = .8, calm = false;
+  let line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, soaked = 0, stuck = 0;
+  const tail = { x: 0, z: 0 }, circle = { x: 0, z: 0, time: 0 };
+
+  function aim() {
+    nose.x = -Math.sin(now.yaw); nose.z = -Math.cos(now.yaw);
+    right.x = -nose.z; right.z = nose.x;
+    Object.assign(box, { x: now.x, z: now.z, ux: right.x, uz: right.z });
+  }
+
+  // ---------- springs ----------
+  /** Where a wheel would be with its spring at rest. */
+  const height = i => now.y + WHEELS[i].x * Math.sin(now.roll) - WHEELS[i].z * Math.sin(now.pitch);
+
+  /** The height a round tire gets from the ground: it meets a step before its middle does. Leaves the surface in the middle in floor.kind. */
+  function tread(x, z, from) {
+    let h = floor.height(x, z, from);
+    const middle = floor.kind;
+    for (const [reach, higher] of TIRE) h = Math.max(h, floor.height(x + nose.x * reach, z + nose.z * reach, from) - higher);
+    floor.kind = middle;
+    return h;
+  }
+
+  /** The ground pushes the body up by `depth` at a point (x to the right, z to the back). rise: how fast the ground itself comes up there. */
+  function lift(x, z, depth, rise) {
+    const heavy = 1 + z * z / PITCH_WEIGHT + x * x / ROLL_WEIGHT, up = depth / heavy, sinking = rise - (speed.y - speed.pitch * z + speed.roll * x);
+    now.y += up; now.pitch -= up * z / PITCH_WEIGHT; now.roll += up * x / ROLL_WEIGHT;
+    if (sinking <= 0) return;
+    const push = sinking / heavy;
+    speed.y += push; speed.pitch -= push * z / PITCH_WEIGHT; speed.roll += push * x / ROLL_WEIGHT;
+  }
+
+  /** Moves the body up and down on its springs. Returns how much of its weight the tires carry, 1 when it stands still. */
+  function springs(v) {
+    const falling = -speed.y, busy = clamp(Math.abs(v) / 4);                                              // bumps are only felt while it rolls
+    let push = 0, nod = 0, lean = 0, standing = 0, grip = 0, hold = 0, top = 0, rough = 0;
+    for (let i = 0; i < 4; i++) {
+      const { x, z } = WHEELS[i], wheel = car.wheels[i], was = now.travel[i], at = height(i);
+      wheel.x = now.x + right.x * x - nose.x * z; wheel.z = now.z + right.z * x - nose.z * z;
+      wheel.ground = tread(wheel.x, wheel.z, at + Math.max(was, 0));
+      wheel.surface = floor.kind ?? (wet > WADING ? 'water' : surface(wheel.x, wheel.z));
+      const ways = SURFACES[wheel.surface] ?? SURFACES.dirt, px = wheel.x / ways.size, pz = wheel.z / ways.size;
+      feet[i] = wheel.ground + ways.rough * busy * (bumps(px, pz) + .8 * bumps(px / 4.3 + 7, pz / 4.3));
+      const gap = feet[i] - at, travel = Math.max(gap, was - 4 * STEP, -HANG), rate = clamp((travel - was) / STEP, -5, 5);
+      now.travel[i] = travel;
+      let force = 0;
+      if (gap >= travel) {                             // it stands on something and does not hang free
+        standing++;
+        force = Math.max(SPRING * (travel + SAG + 14 * Math.max(travel - STOP, 0)) + rate * (rate > 0 ? DAMP_IN : DAMP_OUT), 0);
+      }
+      push += force; nod -= force * z; lean += force * x;
+      wheel.load = force * 4 / GRAVITY;
+      grip += ways.grip; hold += ways.hold; top += ways.top; rough += ways.rough;
+    }
+    under.grip = grip / 4; under.hold = hold / 4; under.top = top / 4;
+    speed.y += (push - GRAVITY) * STEP;
+    speed.pitch += (nod + pushAhead * NOD) / PITCH_WEIGHT * STEP;
+    speed.roll += (lean + pushRight * LEAN) / ROLL_WEIGHT * STEP;
+    if (!standing) glide(v);
+    now.y += speed.y * STEP; now.pitch += speed.pitch * STEP; now.roll += speed.roll * STEP;
+
+    for (let i = 0; i < 4; i++) {                      // springs at their end push the body along
+      const deep = feet[i] - height(i) - END;
+      if (deep > 0) { lift(WHEELS[i].x, WHEELS[i].z, deep, clamp((feet[i] - feetBefore[i]) / STEP, -4, 4)); now.travel[i] = END; }
+      feetBefore[i] = feet[i];
+    }
+    for (const [x, y, z] of BELLY) {
+      const at = now.y + y + x * Math.sin(now.roll) - z * Math.sin(now.pitch), deep = floor.height(now.x + right.x * x - nose.x * z, now.z + right.z * x - nose.z * z, at - .4) - at;
+      if (deep > 0) lift(x, z, Math.min(deep, .08), 0);
+    }
+    stayUpright();
+
+    if (standing && air > .16 && falling > .8) { emit('land', falling); bump = Math.max(bump, clamp(falling / 7)); }
+    air = standing || wet > FLOATING ? 0 : air + STEP;
+    bump += (clamp(rough * 6.5 * busy + Math.abs(speed.roll) * .12 + Math.abs(speed.y - climb * v) * .1) - bump) * toward(5);
+    return standing ? Math.min(push / GRAVITY, 1.4) : 0;
+  }
+
+  /** In the air the nose slowly follows the arc of the jump, so that it lands on its wheels. */
+  function glide(v) {
+    const arc = clamp(Math.atan2(speed.y, Math.max(Math.abs(v), 3)) * .55 * (v < 0 ? -1 : 1), -.45, .3);
+    speed.pitch += (9 * (arc - now.pitch) - 3.2 * speed.pitch) * STEP;
+    speed.roll += (-9 * now.roll - 3.2 * speed.roll) * STEP;
+  }
+
+  /** It never rolls over: beyond 40 degrees something pushes it back, and at 55 it ends. */
+  function stayUpright() {
+    speed.pitch -= 90 * (now.pitch - clamp(now.pitch, -.7, .7)) * STEP;
+    speed.roll -= 90 * (now.roll - clamp(now.roll, -.6, .6)) * STEP;
+    if (Math.abs(now.pitch) > .95) { now.pitch = clamp(now.pitch, -.95, .95); speed.pitch = 0; }
+    if (Math.abs(now.roll) > .85) { now.roll = clamp(now.roll, -.85, .85); speed.roll = 0; }
+  }
+
+  /** How steep it stands: climb along the nose, tilt to the right. */
+  function slopes(weight) {
+    const foot = i => height(i) + now.travel[i], slope = (a, b, c, d, apart) => weight ? clamp((foot(a) + foot(b) - foot(c) - foot(d)) / 2 / apart, -3, 3) : 0;
+    climb += (slope(0, 1, 2, 3, CAR.base) - climb) * toward(18);
+    tilt += (slope(1, 3, 0, 2, CAR.track) - tilt) * toward(18);
+  }
+
+  // ---------- a helping hand ----------
+  /**
+   * Nobody should need practice to stay on the road. As long as the visitor leaves the wheel alone, the car keeps to the lane it is in, and it
+   * eases off before sharp bends. A short press moves it over a little. Only who keeps steering away from the middle of the road wants to turn
+   * off, and then this lets go. It also lets go beside the road, and when the car points away from it.
+   * Fills hint: share is how much of the steering it does (0 to 1), steer where it wants the wheels, ease how much gas it takes away.
+   */
+  function guide(v) {
+    const turned = Math.abs(input.steer) > .04 ? Math.sign(input.steer) : 0;
+    held = turned && turned === heldTo ? held + STEP : 0;
+    heldTo = turned;
+    hint.share = hint.ease = 0;
+    if (!help || input.exact || v < 1) { leaves = 1; return; }
+
+    // Everything seen in the direction the car goes along the road: how far right of the middle it is, and how far to the left it points.
+    const half = line.width(spot.s) / 2, off = wrap(now.yaw - line.at(spot.s).yaw), way = Math.abs(off) > Math.PI / 2 ? -1 : 1, aside = way * spot.side, askew = way > 0 ? off : wrap(off + Math.PI);
+    const comesBack = askew * aside > 0;
+    const trust = smooth(1.2, 3.5, v) * (1 - smooth(half + .1, half + (comesBack ? 4 : 1.5), spot.distance)) * (1 - smooth(.5, 1, Math.abs(askew))) * (1 - clamp(input.brake * 4));
+    if (!trust) { leaves = 1; return; }
+
+    outward = turned * aside > -.2 * half && turned ? outward + STEP : 0;
+    const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015, patience = (intoBend ? 1.1 : .35) * smooth(2, 8, v);                 // who steers into a bend wants to follow it
+    leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(input.steer)) - leaves, -STEP / .3, STEP / .1);
+
+    const limit = Math.min(7 * help, under.grip * .62), left = way > 0 ? line.length - spot.s : spot.s;
+    let bend = .002;
+    for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
+    hint.ease = trust * help * smooth(-.4, 1.6, v - Math.min(Math.sqrt(limit / bend), 3.5 + left * .5));
+
+    const reach = 3.2 + v * .7, room = Math.max(half - CAR.width / 2 - .25, 0), aim = line.at(spot.s + way * reach, way * clamp(aside + input.steer * reach * .22, -room, room));
+    const dx = aim.x - now.x, dz = aim.z - now.z, most = Math.atan(CAR.base * limit / Math.max(v * v, 9));
+    hint.steer = clamp(Math.atan(2 * CAR.base * (dx * right.x + dz * right.z) / (dx * dx + dz * dz)), -most, most);
+    hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves);
+  }
+
+  // ---------- wheels on the road ----------
+  /** How hard the engine pulls at speed v: strong from standstill, gentle beyond cruising speed. */
+  const pull = (v, top) => mix(6.8, 2.3, smooth(1.5, 9.5, v)) * (1 - smooth(top - 3, top + .4, v));
+
+  /**
+   * The front wheels. When it goes fast they only turn as far as the tires can use, on snow a little further, which starts a gentle slide.
+   * Someone with keys can only steer fully or not at all, so at speed the first moment of a press is softer.
+   */
+  function steering(v) {
+    lock = Math.min(LOCK, Math.atan(CAR.base * Math.min(under.grip * 1.12, 8.4) / Math.max(v * v, 1)));
+    const firmly = input.exact ? 1 : 1 - .45 * smooth(4, 9, Math.abs(v)) * (1 - smooth(.1, .6, held));
+    const wanted = mix(input.steer * lock * firmly, hint.steer, hint.share);
+    steer += clamp((wanted - steer) * toward(15), -2.6 * STEP, 2.6 * STEP);
+  }
+
+  /** The push of the engine and the brakes, in m/s2. The brake pedal becomes reverse gear when the car has stood still for a moment. */
+  function pedals(v, firm) {
+    throttle += (input.gas * (1 - hint.ease) - throttle) * toward(input.gas > throttle ? 11 : 18);
+    braking += (input.brake - braking) * toward(18);
+    const strong = Math.min(under.grip / 7, 1) * firm;
+    let push = 0;
+    if (throttle > .02) {
+      const top = under.top * (1 - .6 * smooth(.1, .8, wet)) * (.3 + .7 * throttle);
+      push = v < -.3 ? Math.min(under.grip, 9) * throttle : (pull(v, top) * (.35 + .65 * throttle) + (v < 3 ? 2 * Math.max(climb, 0) : 0)) * strong;
+    }
+    if (braking < .02) pause = 0;
+    else if (v > .3) { push -= Math.min(under.grip * .95, 9.5) * braking; pause = .25; }
+    else if ((pause -= STEP) <= 0) push -= 4.2 * braking * (1 - smooth(3.4, 4.8, -v)) * strong;
+    return push;
+  }
+
+  /** Everything the ground does to the car in this step: it drives, brakes, holds it in the curve or lets it slide. */
+  function tires(v, weight) {
+    const fast = Math.abs(v), steep = Math.hypot(climb, tilt), idle = input.gas < .02 && input.brake < .02, carried = Math.min(weight, 1);
+    const push = pedals(v, 1 - smooth(CLIFF, WALL, steep));
+    const parked = fast < .35 && steep < 1 && (idle || pause > 0);                                        // it holds itself, even on a hill
+
+    const heavy = GRAVITY * mix(.42, 1, smooth(EASY, 1.25, steep)) / (1 + steep * steep) * carried;       // slopes pull it down, but gently. Only on cliffs they win
+    const rolling = mix(idle ? 1.5 + .17 * fast : .05 * fast, 3.5 + .1 * fast, hint.ease) + 1.5 * Math.max(fast - (v > 0 ? under.top * 1.08 : 5.2), 0);
+    const scrub = .55 * Math.abs(speed.yaw * v * Math.sin(steer)), wading = wet > WADING / 2 ? (.35 + 2.1 * wet) * fast : 0;
+    const drag = Math.min((rolling + scrub + wading) * carried, fast / STEP);
+    const ahead = parked ? -v * toward(14) / STEP : push * weight - climb * heavy - Math.sign(v) * drag;
+
+    // Sideways, tires resist up to their grip. Gas and brakes use some of it up. Beyond that the car slides.
+    const aside = speed.x * right.x + speed.z * right.z, slide = aside + speed.yaw * CAR.base / 2;        // of the whole car, and of its rear wheels
+    const reserve = under.grip * weight * Math.sqrt(1 - Math.min(.6 * Math.abs(push) / under.grip, .8) ** 2);
+    const across = parked ? -aside * toward(14) / STEP : clamp(-slide * toward(under.hold) / STEP, -reserve, reserve) - tilt * heavy * (steep < 1 ? .25 : 1);
+
+    if (weight) {
+      const most = under.grip * 1.18 / Math.max(fast, 2), angle = Math.atan2(slide, Math.max(fast, 2.5));
+      const straighten = (angle - clamp(angle, -.16, .16)) * 2.6 * clamp(v / 2, -1, 1);                   // a long slide ends by itself
+      speed.yaw += (clamp(-v * Math.tan(steer) / CAR.base, -most, most) - straighten - speed.yaw) * toward((under.hold + 2.5) * carried);
+    }
+    speed.x += (nose.x * ahead + right.x * across) * STEP;
+    speed.z += (nose.z * ahead + right.z * across) * STEP;
+    pushAhead += (ahead + climb * heavy - pushAhead) * toward(20);
+    pushRight += (across + tilt * heavy - pushRight) * toward(20);
+    slip = slide;
+
+    // Wheels turn a little faster than the car moves where they spin, and slower where they lock.
+    const loose = 1 - Math.min(under.grip / 8, 1), rate = weight ? v + loose * (throttle * 6 * (1 - smooth(2, 9, fast)) - braking * v * .8) : Math.max(v, throttle * 9);
+    for (let i = 0; i < 4; i++) now.spin[i] += rate / CAR.wheel * STEP;
+  }
+
+  /** Water slows it down, and where it is deep the car floats a little. */
+  function water() {
+    const deep = floor.water(now.x, now.z, now.y), fast = Math.hypot(speed.x, speed.y, speed.z);
+    if (deep > WADING && wet <= WADING && fast > 1.5) emit('splash', clamp(fast / 9));
+    wet = deep;
+    if (wet < FLOATING) return;
+    speed.y += (GRAVITY * 1.5 * smooth(FLOATING, FLOATING + .35, wet) - 2.4 * speed.y) * STEP;
+    speed.x *= 1 - 1.2 * STEP; speed.z *= 1 - 1.2 * STEP;
+  }
+
+  // ---------- walls ----------
+  function hit(hard, solid) {
+    if (hitAgain > 0) return;
+    hitAgain = .18;
+    bump = Math.max(bump, clamp(hard / 8));
+    emit('hit', hard, solid);
+  }
+
+  /** Something at (x, z) holds the car up. n: the way back out. part: how much of its speed into the thing it loses (more than 1: it bounces). Returns that speed. */
+  function knock(x, z, nx, nz, part) {
+    const armX = x - now.x, armZ = z - now.z, arm = armZ * nx - armX * nz, closing = -(speed.x * nx + speed.z * nz + speed.yaw * arm);
+    if (closing <= 0) return 0;
+    const push = closing * part / (1 + arm * arm / YAW_WEIGHT), ahead = nx * nose.x + nz * nose.z, beside = nx * right.x + nz * right.z;
+    speed.x += nx * push; speed.z += nz * push; speed.yaw += push * arm / YAW_WEIGHT;
+    speed.pitch += push * ahead * .25; speed.roll += push * beside * .45;                                 // the body keeps going for a moment
+    if (input.gas > .1 && ahead < -.05) {              // still on the gas: the nose turns along the wall, or around the tree
+      const way = clamp(beside * 3 - (armX * right.x + armZ * right.z) * 1.5 + input.steer, -1, 1);
+      speed.yaw += way * ahead * input.gas * 22 * STEP;
+    }
+    return closing;
+  }
+
+  /** Pushes the car out of everything it touches. It bounces softly off and slides along. */
+  function walls() {
+    let hardest = 0, what = null, touched = true;
+    for (let round = 0; touched && round < 4; round++) {
+      touched = false;
+      for (const solid of solids.near(now.x, now.z)) {
+        if (solid.off || now.y + CAR.height - .1 < solid.bottom || now.y + .22 > solid.top || !touching(box, solid, contact)) continue;
+        const { nx, nz, depth, x, z } = contact, hard = -(speed.x * nx + speed.z * nz);
+        touched = true;
+        box.x = now.x += nx * depth; box.z = now.z += nz * depth;
+        knock(x, z, nx, nz, hard > 1.5 ? 1.2 : 1);
+        if (hard > hardest) { hardest = hard; what = solid; }
+      }
+    }
+    if (hardest > .9) hit(hardest, what);
+  }
+
+  /** Ground that is too steep to drive on stops each corner of the car like a wall. */
+  function banks() {
+    const e = .35;
+    for (const [side, end] of [[-.75, -1.8], [.75, -1.8], [-.75, 1.8], [.75, 1.8]]) {
+      const x = now.x + right.x * side - nose.x * end, z = now.z + right.z * side - nose.z * end;
+      const gx = (ground.height(x + e, z) - ground.height(x - e, z)) / (2 * e), gz = (ground.height(x, z + e) - ground.height(x, z - e)) / (2 * e), steep = Math.hypot(gx, gz);
+      if (steep < CLIFF) continue;
+      const nx = -gx / steep, nz = -gz / steep, top = ground.height(x - nx * .6, z - nz * .6), level = now.y + side * Math.sin(now.roll) - end * Math.sin(now.pitch);
+      if (top < level + .5) continue;                  // downhill it may do what it likes, and an edge that ends below the car is no wall
+      const hard = knock(x, z, nx, nz, .5 * smooth(CLIFF, WALL, steep));
+      if (hard > 3 && steep > WALL) hit(hard, { m: 'stone' });
+    }
+  }
+
+  // ---------- one step ----------
+  function tick() {
+    copy(before, now);
+    hopWanted -= STEP; hopAgain -= STEP; hitAgain -= STEP;
+    if (carry) return hang();
+    aim();
+    const v = speed.x * nose.x + speed.z * nose.z, weight = springs(v);
+    if (hopWanted > 0 && air < .1 && hopAgain <= 0) {
+      speed.y = Math.max(speed.y, 0) + HOP * (1 - .6 * smooth(.3, .9, wet));
+      hopWanted = 0; hopAgain = .3;
+      emit('hop');
+    }
+    slopes(weight);
+    guide(v);
+    steering(v);
+    tires(v, weight);
+    if (weight) banks();
+    water();
+
+    const fast = Math.hypot(speed.x, speed.z) || 1, grade = ((speed.x * nose.x + speed.z * nose.z) * climb + (speed.x * right.x + speed.z * right.z) * tilt) / fast;
+    const level = STEP / Math.hypot(1, grade);         // on a slope, a part of the way goes up or down
+    now.x += speed.x * level; now.z += speed.z * level; now.yaw += speed.yaw * STEP;
+    aim();
+    walls();
+    whereabouts();
+    trouble();
+    Object.assign(box, { y: now.y, vx: speed.x, vz: speed.z, turn: speed.yaw });
+    props.step(STEP, box, slower);
+  }
+
+  const slower = factor => { speed.x *= factor; speed.z *= factor; };
+
+  /** Keeps track of the road and the surface. */
+  function whereabouts() {
+    spot = line.nearest(now.x, now.z, spot.s);
+    if (spot.distance > line.width(spot.s) / 2 + .6) { // maybe it took a side lane, or came back from one
+      const other = road.closest(now.x, now.z);
+      if (other.line !== line && other.distance < other.line.width(other.s) / 2 + .2) { line = other.line; spot = other; }
+    } else if (!air && wet < .2) { home.line = line; home.s = spot.s; }
+    const [, , left, right] = car.wheels, below = wet > WADING ? 'water' : left.surface === right.surface ? left.surface : kind;
+    if (below !== kind) { kind = below; emit('surface', kind); }
+  }
+
+  // ---------- out of trouble ----------
+  /** Notices when the car cannot get on by itself, and brings it back to the road. */
+  function trouble() {
+    const trying = input.gas > .2 || input.brake > .2, lost = Math.max(Math.abs(now.x), Math.abs(now.z)) > ground.info.size / 2 - 1;
+    const dx = now.x - tail.x, dz = now.z - tail.z, gap = Math.hypot(dx, dz), follow = Math.max(1 - .5 / gap, toward(2));
+    tail.x += dx * follow; tail.z += dz * follow;      // like something on a short string. When it catches up, the car gets nowhere, even if it shakes
+    soaked = wet > FLOATING || lost ? soaked + STEP : 0;
+    stuck = trying && gap < .3 ? stuck + STEP : 0;
+    if (!trying || Math.hypot(now.x - circle.x, now.z - circle.z) > 3) { circle.x = now.x; circle.z = now.z; circle.time = 0; }                   // trapped between things, always driving, getting nowhere
+    circle.time += STEP;
+    if (soaked > 1.4 || stuck > 1.4 || circle.time > 9) rescue();
+  }
+
+  /** Is there room for the car on the road at s? */
+  function isFree(line, s) {
+    const p = line.at(s), there = { ...box, x: p.x, z: p.z, ux: Math.cos(p.yaw), uz: -Math.sin(p.yaw) };
+    return !solids.near(p.x, p.z).some(solid => !solid.off && solid.top > p.y + .22 && solid.bottom < p.y + CAR.height && touching(there, solid, contact));
+  }
+
+  /** The way a hand picks up a toy car: up, over whatever is in between, and gently down on the road. */
+  function rescue() {
+    if (carry) return;
+    let { line: way, s } = home, p = way.at(s);
+    if (Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
+    s = [0, 3, -3, 6, -6, 9, -9, 14].map(d => clamp(s + d, 3, way.length - 4)).find(s => isFree(way, s)) ?? s;
+    p = way.at(s);
+    const back = way !== road && Math.abs(wrap(now.yaw - p.yaw)) > 2, far = Math.hypot(p.x - now.x, p.z - now.z);
+    let top = Math.max(now.y, p.y) + 1.6;
+    for (let t = 0; t <= 1; t += .1) {
+      const x = mix(now.x, p.x, t), z = mix(now.z, p.z, t);
+      top = Math.max(top, ground.height(x, z) + 1.6);
+      for (const solid of solids.near(x, z)) if (!solid.off && solid.top < now.y + 12) top = Math.max(top, solid.top + .8);
+    }
+    carry = { t: 0, time: calm ? STEP : .9 + far * .035, from: { ...now }, to: { ...p, yaw: now.yaw + wrap(p.yaw + (back ? Math.PI : 0) - now.yaw) }, top, line: way, s };
+    slower(0);
+    speed.y = speed.yaw = stuck = soaked = circle.time = 0;
+    if (calm) car.cuts++;
+    emit('rescue');
+  }
+
+  /** One step on the way through the air. It swings a little, like something held from above. */
+  function hang() {
+    const { from, to, top, time } = carry, t = carry.t = Math.min(carry.t + STEP / time, 1), over = smooth(.12, .92, t);
+    const x = mix(from.x, to.x, over), z = mix(from.z, to.z, over), ax = (x - now.x) / STEP - speed.x, az = (z - now.z) / STEP - speed.z;
+    speed.x += ax; speed.z += az;
+    now.x = x; now.z = z; now.yaw = mix(from.yaw, to.yaw, over);
+    now.y = mix(mix(from.y, to.y + .45, smooth(.1, 1, t)), top, 1 - (2 * smooth(0, 1, t) - 1) ** 2);
+    aim();
+    speed.pitch += (clamp((ax * nose.x + az * nose.z) * -1.4, -14, 14) - 26 * now.pitch - 4 * speed.pitch) * STEP;
+    speed.roll += (clamp((ax * right.x + az * right.z) * 1.4, -14, 14) - 26 * now.roll - 4 * speed.roll) * STEP;
+    now.pitch += speed.pitch * STEP; now.roll += speed.roll * STEP;
+    for (let i = 0; i < 4; i++) now.travel[i] = Math.max(now.travel[i] - 3 * STEP, -HANG);
+    air += STEP; wet = throttle = braking = slip = climb = tilt = pushAhead = pushRight = 0; steer *= 1 - 8 * STEP;
+    if (t < 1) return;
+    slower(0);
+    speed.y = -1.2; speed.yaw = 0;
+    line = home.line = carry.line; home.s = carry.s; spot = line.nearest(now.x, now.z, carry.s);
+    tail.x = circle.x = now.x; tail.z = circle.z = now.z;
+    carry = null;
+  }
+
+  // ---------- for everybody else ----------
+  function copy(a, b) {
+    a.x = b.x; a.y = b.y; a.z = b.z; a.yaw = b.yaw; a.pitch = b.pitch; a.roll = b.roll;
+    for (let i = 0; i < 4; i++) { a.travel[i] = b.travel[i]; a.spin[i] = b.spin[i]; }
+  }
+
+  /** Writes what others see. Screens rarely draw exactly on a step, so this shows the car between the last two. */
+  function show(t) {
+    for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'roll']) car[key] = mix(before[key], now[key], t);
+    for (let i = 0; i < 4; i++) { car.wheels[i].y = mix(before.travel[i], now.travel[i], t); car.wheels[i].spin = mix(before.spin[i], now.spin[i], t); }
+    car.vx = speed.x; car.vy = speed.y; car.vz = speed.z; car.speed = carry ? 0 : speed.x * nose.x + speed.z * nose.z; car.slip = slip; car.turn = speed.yaw;
+    car.steer = steer; car.lock = lock; car.throttle = throttle; car.brake = braking; car.surface = kind; car.line = line; car.s = spot.s; car.side = spot.side;
+    car.air = air; car.bump = bump; car.wet = wet; car.carried = !!carry;
+  }
+
+  /** Puts the car somewhere, at rest. y is needed only where there is more than one floor. */
+  function put(x, z, yaw, y) {
+    ({ line, ...spot } = road.closest(x, z));
+    const from = y ?? Math.max(ground.height(x, z), spot.distance < 4 ? line.at(spot.s).y : -Infinity);
+    Object.assign(now, { x, y: from, z, yaw, pitch: 0, roll: 0 });
+    for (const key in speed) speed[key] = 0;
+    steer = throttle = braking = pause = pushAhead = pushRight = climb = tilt = slip = bump = air = wet = soaked = stuck = held = outward = leaves = 0;
+    carry = null;
+    aim();
+    WHEELS.forEach((w, i) => { feetBefore[i] = floor.height(x + right.x * w.x - nose.x * w.z, z + right.z * w.x - nose.z * w.z, from + .3); now.travel[i] = 0; });
+    const [fl, fr, rl, rr] = feetBefore;
+    now.y = (fl + fr + rl + rr) / 4;
+    now.pitch = Math.asin(clamp((fl + fr - rl - rr) / 2 / CAR.base, -.8, .8)); now.roll = Math.asin(clamp((fr + rr - fl - rl) / 2 / CAR.track, -.7, .7));
+    Object.assign(tail, { x, z }); Object.assign(circle, { x, z, time: 0 });
+    home = { line, s: spot.s };
+    copy(before, now);
+    car.cuts++;
+    show(1);
+  }
+
+  const props = makeProps({ solids, floor, emit });
+  for (const { kind, x, z, ...rest } of loose) props.add(kind, x, z, rest);
+
+  return {
+    car, props, solids, floor, on, rescue, put,
+    /** Puts the car on the road at s, side meters to the right of the middle. Without yaw it looks along the road. */
+    place(s, side = 0, yaw) { const p = road.at(s, side); put(p.x, p.z, yaw ?? p.yaw, p.y); },
+    /**
+     * Moves everything on by dt seconds, with what makeInput().read() returns: steer from -1 to 1, gas and brake from 0 to 1, hop once.
+     * exact: no help with the steering, for a driver that knows the road.
+     */
+    step(dt, { steer = 0, gas = 0, brake = 0, hop = false, exact = false } = {}) {
+      input.steer = clamp(steer || 0, -1, 1); input.gas = clamp(gas || 0); input.brake = clamp(brake || 0); input.exact = exact;
+      if (hop) hopWanted = .14;
+      owed += dt > 0 ? Math.min(dt, .1) / STEP : 0;
+      while (owed >= 1 - 1e-6) { tick(); owed--; }
+      show(clamp(owed));
+    },
+    /** How much the car helps to follow the road, 0 to 1. */
+    get help() { return help; }, set help(v) { help = clamp(v); },
+    /** For visitors who prefer less motion: the way back to the road is a plain cut. */
+    get calm() { return calm; }, set calm(v) { calm = v; },
+  };
+}

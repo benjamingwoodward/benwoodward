@@ -1,0 +1,36 @@
+/* What the interface over the island and the article below it share.
+   An art style is matched here: change these values, nothing else. */
+
+@font-face { font-family: "National Park"; src: url("./fonts/national-park-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "National Park"; src: url("./fonts/national-park-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Letter Serif"; src: url("./fonts/letter-serif-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Letter Serif"; src: url("./fonts/letter-serif-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+
+:root {
+  /* paper and ink */
+  --paper: #f1efdf;
+  --print: #fdfcf7;                       /* photo paper, a little whiter */
+  --ink: #16231c;
+  --ink-soft: #55635a;
+  --accent: #ff4f1f;                      /* the button and the stops that were reached */
+  --stamp: #da3d10;                       /* stamp ink: the accent, dark enough for lettering */
+  --shade: #16231cb8;                     /* behind a photo that is open large */
+
+  /* lettering */
+  --font-display: "National Park", "Trebuchet MS", sans-serif;
+  --font-text: "Letter Serif", Georgia, serif;
+
+  /* lines and edges */
+  --line: 1.25px;
+  --line-style: solid;
+  --corner: 3px;
+  --corner-shape: round;                  /* round, bevel, notch, scoop or squircle */
+
+  /* material: a picture that repeats over the paper, and how high the paper lies above the island */
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M0 .5h22M.5 0v22' stroke='%23507a5c' stroke-opacity='.13'/%3E%3C/svg%3E");
+  --lift: 0 1px 2px #16231c40, 0 10px 28px #16231c33;
+
+  /* motion: steps(5) here makes everything move like pixel art */
+  --pace: 1;                              /* 1 is normal, 1.3 is calmer */
+  --ease: cubic-bezier(.2, .9, .3, 1);
+}

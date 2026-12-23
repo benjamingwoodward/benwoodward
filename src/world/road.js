@@ -1,0 +1,105 @@
+// The road and the side lanes as smooth lines. Whoever needs to know "where is meter 120?" or "how far along am I?" asks here.
+//
+// Directions are the same everywhere on this site: x east, y up, z south. Something turned by `yaw` looks along (-sin yaw, 0, -cos yaw).
+// s is the distance from the start of the line in meters. side is the distance from its middle, positive to the driver's right.
+
+const GAP = .5;                                        // the points in island.json are half a meter apart
+const LOST = 6;                                        // this far from the line, look at the whole line again instead of only nearby
+
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const mix = (a, b, t) => a + (b - a) * t;
+
+/** One line to drive along. points: [x, z, height, half width] every half meter. kinds: [[s, surface], ...] in order. */
+export function makeLine(points, kinds) {
+  const last = points.length - 1, length = last * GAP, point = i => points[clamp(i, 0, last)];
+
+  // Which way the line points, taken over three meters so that it turns evenly, and how sharply it bends.
+  const turn = new Float64Array(last + 1), bends = new Float64Array(last + 1);
+  for (let i = 0; i <= last; i++) {
+    const a = point(i - 3), b = point(i + 3), yaw = Math.atan2(a[0] - b[0], a[1] - b[1]);
+    turn[i] = i ? yaw + Math.round((turn[i - 1] - yaw) / (2 * Math.PI)) * 2 * Math.PI : yaw;          // no jumps from pi to -pi
+  }
+  for (let i = 0; i <= last; i++) {
+    const a = Math.max(i - 4, 0), b = Math.min(i + 4, last);
+    bends[i] = (turn[a] - turn[b]) / ((b - a) * GAP);
+  }
+
+  /** The two points around s and how far between them it is. */
+  const between = s => {
+    const u = clamp(s / GAP, 0, last), i = Math.min(Math.floor(u), last - 1);
+    return [i, u - i];
+  };
+
+  /** The place at s, side meters to the right of the middle. Before the start and after the end the line goes straight on. */
+  const at = (s, side = 0) => {
+    const [i, t] = between(s), a = points[i], b = points[i + 1], yaw = mix(turn[i], turn[i + 1], t);
+    const over = s - clamp(s, 0, length), right = Math.cos(yaw), ahead = Math.sin(yaw);
+    return { x: mix(a[0], b[0], t) + right * side - ahead * over, y: mix(a[2], b[2], t), z: mix(a[1], b[1], t) - ahead * side - right * over, yaw };
+  };
+
+  const away = (i, x, z) => (points[i][0] - x) ** 2 + (points[i][1] - z) ** 2;
+
+  /** The closest point of the whole line. */
+  const searchAll = (x, z) => {
+    let best = 0;
+    for (let i = 0; i <= last; i += 4) if (away(i, x, z) < away(best, x, z)) best = i;
+    return walk(best, x, z);
+  };
+
+  /** Goes from point to point as long as it gets closer. */
+  const walk = (i, x, z) => {
+    while (i < last && away(i + 1, x, z) < away(i, x, z)) i++;
+    while (i > 0 && away(i - 1, x, z) < away(i, x, z)) i--;
+    return i;
+  };
+
+  /**
+   * Where on the line is the point (x, z)? distance is how far it is from the middle.
+   * nearS is where you were a moment ago. It makes the search cheap and keeps you on your own turn of the spiral.
+   */
+  const nearest = (x, z, nearS) => {
+    let i = nearS === undefined ? searchAll(x, z) : walk(Math.round(clamp(nearS, 0, length) / GAP), x, z);
+    if (nearS !== undefined && away(i, x, z) > LOST ** 2) {
+      const other = searchAll(x, z);
+      if (away(other, x, z) < away(i, x, z) * .6) i = other;
+    }
+    let s = i * GAP, px = points[i][0], pz = points[i][1], closest = away(i, x, z);
+    for (const j of [i - 1, i]) {                      // the real spot lies between this point and one of its neighbors
+      if (j < 0 || j >= last) continue;
+      const [ax, az] = points[j], dx = points[j + 1][0] - ax, dz = points[j + 1][1] - az;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), qx = ax + dx * t, qz = az + dz * t;
+      const d = (qx - x) ** 2 + (qz - z) ** 2;
+      if (d < closest) { closest = d; s = (j + t) * GAP; px = qx; pz = qz; }
+    }
+    const [k, t] = between(s), yaw = mix(turn[k], turn[k + 1], t);
+    return { s, side: (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), distance: Math.sqrt(closest) };
+  };
+
+  return {
+    length, points, at, nearest,
+    /** What the line is made of at s. */
+    kind: s => { let k = kinds[0][1]; for (const [from, kind] of kinds) if (from <= s) k = kind; return k; },
+    /** From edge to edge, in meters. */
+    width: s => { const [i, t] = between(s); return 2 * mix(points[i][3], points[i + 1][3], t); },
+    /** How sharply it bends: 1 / radius, positive to the right. */
+    bend: s => { const [i, t] = between(s); return mix(bends[i], bends[i + 1], t); },
+  };
+}
+
+/** The main road, with the side lanes in `lanes`. info is island.json. */
+export function makeRoad(info) {
+  const main = makeLine(info.road, info.surface), lanes = {};
+  for (const [name, lane] of Object.entries(info.lanes)) lanes[name] = makeLine(lane.line, [[0, lane.kind]]);
+
+  /** The closest of all lines: { line, name, s, side, distance }. The main road is called 'road'. */
+  const closest = (x, z) => {
+    let best = { line: main, name: 'road', ...main.nearest(x, z) };
+    for (const [name, line] of Object.entries(lanes)) {
+      const spot = line.nearest(x, z);
+      if (spot.distance < best.distance) best = { line, name, ...spot };
+    }
+    return best;
+  };
+
+  return { ...main, lanes, closest };
+}

@@ -1,0 +1,64 @@
+// The story along the road: where every chapter has its ring, and which ones the visitor has reached.
+import { makeEvents } from './events.js';
+
+/**
+ * id: as in src/data/story.ts. s: where its ring lies, in meters along the road. from, to: the stretch of road that belongs to it.
+ * age: Ben's age at the ring, for the number plate.
+ */
+export const story = [
+  { id: 'start', s: 5, from: 0, to: 25, age: 0 },
+  { id: 'child', s: 43, from: 25, to: 62, age: 4 },
+  { id: 'shed', s: 84, from: 62, to: 105, age: 11 },
+  { id: 'shop', s: 118, from: 105, to: 135, age: 15 },
+  { id: 'hack', s: 162, from: 135, to: 190, age: 19 },
+  { id: 'finland', s: 262, from: 190, to: 328, age: 21 },
+  { id: 'run', s: 344, from: 328, to: 350, age: 22 },
+  { id: 'pure', s: 366, from: 350, to: 385, age: 22 },
+  { id: 'redo', s: 407, from: 385, to: 435, age: 22 },
+  { id: 'top', s: 452, from: 435, to: Infinity, age: 22 },
+];
+
+const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it, and wants the car near the road
+const MEMORY = 'island-reached';
+
+/** The chapter that the road belongs to at s. */
+export const chapterAt = s => story.find(({ to }) => s < to);
+
+/** Ben's age at s. It counts up evenly between the rings, so the number plate ticks like a mileage counter. */
+export function ageAt(s) {
+  const next = story.findIndex(chapter => chapter.s > s);
+  if (next < 1) return next ? story.at(-1).age : 0;
+  const a = story[next - 1], b = story[next];
+  return Math.floor(a.age + (b.age - a.age) * (s - a.s) / (b.s - a.s) + 1e-6);
+}
+
+/** The browser remembers what was reached until the tab is closed. Private windows may forbid that, which is fine. */
+const recall = () => { try { return JSON.parse(sessionStorage.getItem(MEMORY)) ?? []; } catch { return []; } };
+const remember = ids => { try { sessionStorage.setItem(MEMORY, JSON.stringify([...ids])); } catch { /* then not */ } };
+
+/** Events: `enter` (id) and `leave` (id) whenever the car comes to a ring and drives on, `first` (id) only the first time. */
+export function makeStory() {
+  const reached = new Set(recall()), { on, tell } = makeEvents();
+  let current = null;
+  const inside = ({ s, side }, chapter) => s > chapter.s - BEFORE && s < chapter.s + AFTER && Math.abs(side) < ASIDE;
+
+  return {
+    on, reached,
+    /** The chapter whose ring the car is at, or null. */
+    get current() { return current; },
+    /** Call once per frame. car: { s, side }, its place along the road. */
+    update(car) {
+      if (current && inside(car, current)) return;
+      const next = story.find(chapter => inside(car, chapter)) ?? null;
+      if (next === current) return;
+      if (current) tell('leave', current.id);
+      current = next;
+      if (!next) return;
+      tell('enter', next.id);
+      if (reached.has(next.id)) return;
+      reached.add(next.id);
+      remember(reached);
+      tell('first', next.id);
+    },
+  };
+}

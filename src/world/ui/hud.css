@@ -1,0 +1,203 @@
+/* The interface is the paper around a print. At the start it frames the island, then it opens until only its lower edge is left,
+   and at the summit it closes again. Cards, photos and the map are paper laid on the picture.
+   Colors, lettering, lines, corners and motion are in tokens.css. Sizes are in em, so everything grows with --unit. */
+@import "./tokens.css";
+
+.hud {
+  --unit: clamp(1rem, .4vw + .6875rem, 1.375rem);
+  --edge: 1.75em;                         /* the paper left, right and above the picture at the start */
+  --strip: 2.75em;                        /* what is left of the paper while driving */
+  --slow: calc(.7s * var(--pace)); --quick: calc(.2s * var(--pace));
+  --under: env(safe-area-inset-bottom, 0px);
+  position: absolute; inset: 0; z-index: 2; overflow: clip; pointer-events: none; user-select: none;
+  font: 400 var(--unit)/1.5 var(--font-text); color: var(--ink); -webkit-font-smoothing: antialiased;
+
+  &, * { box-sizing: border-box; }
+  :where(h1, h2, p, ol, figure, i) { margin: 0; padding: 0; font-weight: 400; font-style: normal; list-style: none; }
+  :where(button, a) { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+  :where(button, a):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--paper); }
+  [hidden] { display: none; }
+  .defs { position: absolute; width: 0; height: 0; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+
+  /* paper, and words that can be pressed */
+  .sheet, .margin, .corner, .slip, .card, .chart { background: var(--texture) var(--paper); }
+  .corner, .slip, .card, .chart, .drive { border-radius: var(--corner); corner-shape: var(--corner-shape); }
+  .slip, .card, .chart { box-shadow: var(--lift); pointer-events: auto; }
+  .plain, .links a { font: 400 1em/1.25 var(--font-display); text-decoration: underline; text-decoration-thickness: var(--line); text-underline-offset: .3em; }
+  :is(.plain, .links a, .tools > *):hover { color: var(--stamp); }
+
+  /* ---- the paper around the picture ---- */
+  .margin, .sheet { position: absolute; transition: transform var(--slow) var(--ease); }
+  .margin.top { inset: 0 0 auto; height: var(--edge); }
+  .margin.left { inset: 0 auto 0 0; width: var(--edge); }
+  .margin.right { inset: 0 0 0 auto; width: var(--edge); }
+  .sheet { inset: auto 0 0; pointer-events: auto; }
+  /* one thin line around the window. Every paper carries its own piece of it */
+  .margin::after, .sheet::before { content: ""; position: absolute; border: 0 var(--line-style) var(--ink); }
+  .margin.top::after { inset: auto var(--edge) 0; border-bottom-width: var(--line); }
+  .margin.left::after { inset: var(--edge) 0 0 auto; border-right-width: var(--line); }
+  .margin.right::after { inset: var(--edge) auto 0 0; border-left-width: var(--line); }
+  .sheet::before { inset: 0 var(--edge) auto; border-top-width: var(--line); }
+
+  &:is([data-state="fly"], [data-state="drive"]) {
+    .margin.top { transform: translateY(-101%); }
+    .margin.left { transform: translateX(-101%); }
+    .margin.right { transform: translateX(101%); }
+    .sheet { transform: translateY(calc(100% - var(--strip) - var(--under))); }
+    .page { visibility: hidden; transition: visibility 0s var(--slow); }
+  }
+  .page { padding: 1.35em var(--edge) calc(1.9em + var(--under)); }
+  &:not([data-page]) .ending, &[data-page] .opening { display: none; }
+
+  /* ---- the opening ---- */
+  .opening { display: grid; grid-template-columns: auto 1fr auto; align-items: end; column-gap: 2.6em; }
+  h1 { font: 400 min(8vw, 15vh, 10em)/.76 var(--font-display); letter-spacing: -.035em; margin-left: -.045em; white-space: nowrap; }
+  .opening p { max-width: 24em; margin-bottom: -.35em; line-height: 1.45; text-wrap: balance; }
+  .go { display: grid; grid-auto-flow: column; align-items: center; gap: .55em 1.6em; }
+  .drive { grid-row: span 2; order: 1; padding: 1.02em 1.9em .98em; background: var(--accent); font: 700 1.3em/1 var(--font-display); transition: translate var(--quick) var(--ease); }
+  .drive:hover { translate: 0 -2px; }
+  .drive:active { translate: 0 1px; }
+
+  /* ---- the road line ---- */
+  .track { position: relative; height: var(--strip); margin: 0 var(--edge); container-type: inline-size; }
+  .line { position: absolute; inset: 58% 0 auto; border-top: var(--line) var(--line-style) var(--ink); transform: scaleX(var(--drawn, 1)); transform-origin: 0 0; transition: transform .5s linear; }
+  .track li { position: absolute; left: calc(var(--at) * 100%); top: 58%; }
+  .track button { position: absolute; width: 2.2em; height: 2.6em; margin: -1.3em -1.1em; }
+  .track button::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: .56em; height: .56em; margin: -.28em; border-radius: 50%; border: var(--line) solid var(--ink); background: var(--paper); transition: scale var(--quick) var(--ease), background var(--quick); }
+  .track .reached button::before { background: var(--accent); }
+  .track button:hover::before { scale: 1.5; }
+  .track button span { position: absolute; left: 50%; top: 2em; translate: -50% 0; font: 400 .8125em/1.3 var(--font-display); white-space: nowrap; color: var(--ink-soft); }
+  .track .car { position: absolute; left: 0; top: 58%; width: 2.5em; height: 1.09em; margin: -1.06em -1.25em; fill: var(--ink); stroke: none; transform: translateX(calc(var(--at, .01) * 100cqw)) scaleX(var(--face, 1)); }
+  .glass { fill: var(--paper); }
+
+  /* ---- the corners ---- */
+  .corner { position: absolute; top: 0; display: flex; border-radius: 0 0 var(--corner) var(--corner); font: 400 1em/1.2 var(--font-display); pointer-events: auto; transition: transform var(--slow) var(--ease), visibility 0s; }
+  &:not([data-state="drive"]) .corner { visibility: hidden; transform: translateY(-110%); }
+  .label { left: 1.75em; align-items: center; gap: .9em; padding: .4em 1em; min-height: 2.75em; user-select: text; }
+  .label .age { display: flex; align-items: center; gap: .45em; color: var(--ink-soft); }
+  .tools { right: 1.75em; }
+  .tools > * { display: flex; align-items: center; gap: .55em; padding: .4em 1em; min-width: 2.75em; min-height: 2.75em; }
+  .tools > * + * { border-left: var(--line) solid color-mix(in srgb, var(--ink) 20%, transparent); }
+  .tools svg { width: 1.6em; height: .74em; }
+  .tools [aria-pressed="false"] .on, .tools [aria-pressed="true"] .off { display: none; }
+  .tools [aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+
+  /* ---- the card ---- */
+  .slot { position: absolute; inset: 0 0 calc(var(--strip) + var(--under)) auto; width: 27.25em; max-width: 46vw; padding: 5.5em 1.75em 1.75em; display: flex; flex-direction: column; justify-content: safe center; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+  .card { --tall: min(11.5em, 25svh); position: relative; flex: none; padding: 1.5em; isolation: isolate; user-select: text; }
+  .prints { display: flex; gap: .8em; margin: -3.2em -.4em 1em; }
+  .print { flex: 0 1 calc(var(--tall) * var(--shape)); min-width: 0; padding: .4em; background: var(--print); box-shadow: var(--lift); rotate: -1.5deg; transition: translate var(--quick) var(--ease), rotate var(--quick) var(--ease); }
+  .print:nth-child(2) { rotate: 1.7deg; translate: 0 .45em; }
+  .print:nth-child(n + 3) { display: none; }
+  .print:hover { translate: 0 -.25em; rotate: 0deg; }
+  .print img { display: block; width: 100%; height: auto; }
+  .view * { vector-effect: non-scaling-stroke; }
+  .card > .view { width: 8.5em; height: 8.5em; margin-bottom: 1em; }
+  .card h2 { font: 700 1.65em/1.12 var(--font-display); letter-spacing: -.01em; text-wrap: balance; margin-bottom: .5em; }
+  .text { text-wrap: pretty; }
+  .stamps { float: right; display: flex; margin: -.6em -.6em .2em .6em; }
+  .stamp { width: 6.6em; height: 6.6em; color: var(--stamp); rotate: var(--turn); filter: url(#worn); mix-blend-mode: multiply; stroke-width: 1.1; }
+  .stamp .frame { stroke-width: 3; }
+  .stamp text { fill: currentColor; stroke: none; font-family: var(--font-display); font-weight: 700; text-anchor: middle; letter-spacing: -.02em; }
+  .stamp .place { letter-spacing: .08em; }
+  .stamps[data-count="3"] .stamp { width: 3.9em; height: 3.9em; margin-left: -.45em; }
+  .fact { display: flex; align-items: center; gap: .9em; margin-top: .9em; font-size: .94em; line-height: 1.35; }
+  .value { flex: none; font: 700 1.2em/1 var(--font-display); display: flex; align-items: center; gap: .35em; }
+  .links { display: flex; flex-wrap: wrap; gap: .4em 1.4em; }
+  .card .links, .more { margin-top: 1.1em; }
+  .close { position: absolute; top: .25em; right: .25em; width: 2.75em; height: 2.75em; display: grid; place-items: center; }
+  .close svg { width: .95em; height: .95em; }
+
+  /* ---- the departure board ---- */
+  .flaps { display: inline-flex; gap: 2px; font: 700 1.06em/1.6em var(--font-display); }
+  .flap, .flap b { background: var(--ink); color: var(--paper); border-radius: 2px; font-weight: 700; }
+  .flap { position: relative; width: 1.06em; height: 1.6em; text-align: center; perspective: 6em; }
+  .flap[data-letter="."] { width: .6em; }
+  .flap::after { content: ""; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--paper); opacity: .4; }
+  .flap b { position: absolute; inset: 0; }
+  .flap .upper { clip-path: inset(0 0 50%); }
+  .flap .lower { clip-path: inset(50% 0 0); }
+  .flap .leaf { background: none; transform-style: preserve-3d; }
+  .flap .leaf b { backface-visibility: hidden; }
+  .flap .leaf .lower { transform: rotateX(180deg); }
+
+  /* ---- the map ---- */
+  .chart { position: absolute; right: 1.75em; top: 4.5em; bottom: calc(var(--strip) + 1.75em); width: min(40em, 48vw); display: grid; place-items: center; padding: 1.5em; }
+  .island { position: relative; width: 100%; max-height: 100%; }
+  .island > svg { width: 100%; height: 100%; }
+  .wave { stroke: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
+  .sea { stroke: var(--paper); }
+  .coast { fill: var(--print); stroke-width: .6; }
+  .height { stroke-width: .2; opacity: .45; }
+  .stream { stroke-width: .5; }
+  .lane { stroke-width: 1; opacity: .4; }
+  .road { stroke-width: 3.2; }
+  .surface { stroke: var(--print); stroke-width: 2.2; }
+  .marker { fill: var(--accent); stroke: var(--ink); stroke-width: .5; }
+  .island li { position: absolute; }
+  .island button { position: absolute; translate: -50% -50%; display: grid; justify-items: center; gap: .1em; font: 400 .8125em/1.15 var(--font-display); white-space: nowrap; }
+  :is(.island, .collected) .view { width: 2.7em; height: 2.7em; opacity: .5; }
+  :is(.island, .collected) .reached .view { opacity: 1; color: var(--stamp); }
+
+  /* ---- the ending ---- */
+  .ending { display: grid; justify-items: start; gap: 1em; }
+  .collected { display: flex; gap: 1em; }
+  .last { font: 400 3em/1 var(--font-display); letter-spacing: -.02em; }
+
+  /* ---- slips: hints and messages ---- */
+  .slip { position: absolute; bottom: calc(var(--strip) + var(--under) + 1.5em); left: 50%; translate: -50% 0; padding: .85em 1.25em; font: 400 1em/1.3 var(--font-display); white-space: nowrap; }
+  .hint { display: flex; align-items: center; gap: 1.2em; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1.8em); gap: 3px; }
+  kbd { display: grid; place-items: center; height: 1.8em; font: 400 .95em/1 var(--font-display); border: var(--line) solid var(--ink); border-radius: 4px; box-shadow: 0 2px 0 var(--ink); transition: translate 60ms, box-shadow 60ms; }
+  kbd:first-child { grid-column: 2; }
+  kbd:nth-child(2) { grid-column: 1; }
+  kbd[data-down] { translate: 0 2px; box-shadow: none; }
+  .hint svg { width: 3.6em; height: 3.6em; }
+  &:not([data-state="fly"]) .skip { display: none; }
+
+  /* ---- photos, large ---- */
+  .photos { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--paper); user-select: text; }
+  .photos::backdrop { background: var(--shade); }
+  .strip { position: absolute; inset: 0; display: flex; align-items: center; gap: 2.5em; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
+  .strip::before, .strip::after { content: ""; flex: 0 0 50vw; }
+  .strip figure { flex: none; scroll-snap-align: center; padding: .8em .8em 0; background: var(--print); color: var(--ink); box-shadow: var(--lift); transform-origin: 0 0; }
+  .strip img { display: block; width: auto; height: auto; max-width: min(92vw - 1.6em, 60em); max-height: calc(100svh - 9.5em); background-size: cover; }
+  .strip figcaption { padding: .8em .2em 1em; font-style: italic; }
+  .count { position: absolute; left: 1.75em; bottom: 1.4em; font: 400 1em/1 var(--font-display); }
+  .turn { position: absolute; top: 50%; translate: 0 -50%; width: 3.5em; height: 5em; display: grid; place-items: center; }
+  .turn svg { width: 1.6em; height: 1.6em; }
+  .turn.back { left: .75em; }
+  .turn.on { right: .75em; }
+  .photos[data-single] :is(.turn, .count) { display: none; }
+  .away { position: absolute; top: .6em; right: 1em; padding: .8em; font: 400 1em/1 var(--font-display); }
+
+  /* ---- upright phones and tablets: the card and the map are sheets at the bottom ---- */
+  @media (orientation: portrait) and (max-width: 62rem) {
+    --edge: 1em; --unit: clamp(1rem, 1.4vw + .65rem, 1.25rem);
+    .opening { grid-template-columns: 1fr; row-gap: 1.1em; }
+    h1 { font-size: 15.4vw; }
+    .go { grid-template-columns: 1fr 1fr; grid-auto-flow: row; }
+    .drive { grid-column: span 2; order: 0; text-align: center; }
+    .go .plain { justify-self: center; padding: .5em; }
+    .track button span { display: none; }
+    .label { left: 1em; }
+    .tools { right: 1em; }
+    .tools a span { display: none; }
+    .slot { left: 0; width: auto; max-width: 40em; margin: auto; padding: 0; display: block; overflow: hidden scroll; scroll-snap-type: y mandatory; }
+    .slot::before { content: ""; display: block; height: 100%; scroll-snap-align: start; }
+    .card { --tall: 6.5em; border-radius: var(--corner) var(--corner) 0 0; scroll-snap-align: end; padding: 1.4em 1.25em 1.5em; }
+    .card::before { content: ""; position: absolute; inset: 0 0 auto; height: min(100%, 47svh); scroll-snap-align: end; pointer-events: none; }
+    .chart { inset: auto 0 calc(var(--strip) + var(--under)); width: auto; padding: 1em; }
+  }
+
+  /* ---- phones on their side ---- */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    --edge: 1em; --strip: 2.25em;
+    h1 { font-size: 13vh; }
+    .page { padding: .9em var(--edge) 1.1em; }
+    .track button span { display: none; }
+    .slot { padding: 3.4em 1em .75em; width: 24em; }
+    .card { --tall: 6em; padding: 1.1em; }
+  }
+}
