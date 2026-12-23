@@ -20,6 +20,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(HERE, 'b
 STEP, CLOSE_STEP = .002, .0005                          # positions are multiples of this, in meters. The second is for the car, which is seen from very close
 LIGHT = 63                                              # steps of baked light
 REACH, FULL = 14., 30000                                # a piece is not larger than this many meters or triangles
+WIDE, FEW = 130., 1500                                  # unless it has only a few triangles, like the small islands around the big one
+EXAMPLE = 'test'                                        # places/test.py only shows how a place is built, it is not part of the island
 
 
 # ---------- reading a pack ----------
@@ -36,12 +38,12 @@ def read(u, n):
 
 # ---------- cutting ----------
 def pieces(center, reach):
-    """Halve a cloud of triangles until every part is small enough. Returns lists of triangle numbers, in their old order."""
+    """Cut a cloud of triangles in two until every part is small enough. Returns lists of triangle numbers, in their old order."""
     todo, done = [np.arange(len(center))], []
     while todo:
         t = todo.pop(); c = center[t]; size = c.max(0) - c.min(0); k = int(np.argmax(size))
-        if len(t) <= FULL and (size[k] <= reach or len(t) < 1500): done.append(t); continue
-        left = c[:, k] < np.median(c[:, k])
+        if len(t) <= FULL and size[k] <= (reach if len(t) > FEW else max(reach, WIDE)): done.append(t); continue
+        left = c[:, k] < (np.median(c[:, k]) if len(t) > FULL else (c[:, k].min() + c[:, k].max()) / 2)       # by number, or by size
         if left.all() or not left.any(): done.append(t); continue
         todo += [t[~left], t[left]]
     return done
@@ -111,11 +113,16 @@ def land():
     f = save('land.bin', cols); print(f"land       {nt} triangles and {n} x {n} heights, {f['bytes'] // 1024} KB"); return dict(f, verts=len(used), lo=[round(float(v), 4) for v in lo], step=step.tolist())
 
 
+def attempt(name):
+    """A broken pack must not stop the others: the island also runs without it."""
+    try: return place(name)
+    except Exception as problem: print(f'{name:10s} LEFT OUT, it cannot be read: {problem!r}')
+
 def main(names):
     """names: the places to do again, all of them if the list is empty."""
     index = os.path.join(WEB, 'places.json'); old = json.load(open(index))['places'] if os.path.exists(index) else {}
-    have = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, 'models')) if f.endswith('.json') and os.path.exists(os.path.join(WEB, 'models', f[:-5] + '.bin')))
-    places = {n: place(n) if not names or n in names or n not in old else old[n] for n in have}
+    have = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, 'models')) if f.endswith('.json') and f[:-5] != EXAMPLE)
+    places = {n: attempt(n) if not names or n in names or n not in old else old[n] for n in have}; places = {n: p for n, p in places.items() if p}
     with open(index, 'w') as f: json.dump(dict(land=land(), places=places), f, separators=(',', ':'))
     total = lambda part: sum(p[part]['bytes'] for p in places.values() if part in p) // 1024
     print(f"places.json {os.path.getsize(index) // 1024} KB, big shapes {total('big')} KB, fine detail {total('fine')} KB")

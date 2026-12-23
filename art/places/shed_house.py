@@ -7,7 +7,7 @@ from shed_bits import *
 W, D, EAVE, RIDGE, FLOOR = 9.4, 6.0, 3.5, 5.4, .16
 TOOTH = W / 3; SLOPE = math.degrees(math.atan2(RIDGE - EAVE, TOOTH))        # the roof climbs toward the road, the upright side of each tooth is glass
 DOOR = (-2.45, 2.25, 2.95)                                                  # from, to, height
-HONEY, BEAM, CREAM, TEAL, ROOF, FLOORS = '#cf9145', '#8a5630', '#f2e5c9', '#1f7a78', '#46536b', '#b67f49'
+HONEY, BEAM, CREAM, TEAL, ROOF, FLOORS = '#cf8c42', '#8a5630', '#f2e5c9', '#1f7a78', '#46536b', '#b67f49'
 THICK = .17                                                                 # of the walls
 
 def roofline(x):
@@ -23,7 +23,7 @@ def pane(i):
 # ---------- the hall ----------
 def hall(k):
     """Floor, walls and roof."""
-    block(k, W + .24, D + .24, 1.3 + FLOOR - .02, (0, 0, -1.3), col='#8f887d', skip='bt', m='stone', sub=1.6); patch(k, [(-W / 2 - .12, -D / 2 - .12), (W / 2 + .12, -D / 2 - .12), (W / 2 + .12, -D / 2 + .2), (-W / 2 - .12, -D / 2 + .2)], (0, 0, FLOOR - .02), col='#8f887d', m='stone')
+    block(k, W + .24, D + .24, .30 + FLOOR - .02, (0, 0, -.30), col='#8f887d', skip='bt', m='stone', sub=1.6); patch(k, [(-W / 2 - .12, -D / 2 - .12), (W / 2 + .12, -D / 2 - .12), (W / 2 + .12, -D / 2 + .2), (-W / 2 - .12, -D / 2 + .2)], (0, 0, FLOOR - .02), col='#8f887d', m='stone')
     boards(k, W - .1, D - .1, FLOOR, FLOORS)
     with k.at(0, -D / 2): front(k)
     outer = dict(col=HONEY)
@@ -38,6 +38,10 @@ def hall(k):
     with k.at(W / 2 - THICK, 0, 0, rz=-90): wall(k, -D / 2 + THICK, D / 2 - .1, lambda x: EAVE, [(-CAT[0] - CAT[2] / 2, -CAT[0] + CAT[2] / 2, CAT[1], lambda x: CAT[1] + CAT[3])], z0=FLOOR, deep=0, **inner)
     with k.at(0, -D / 2 + THICK, 0, rz=180): wall(k, -W / 2 + .1, W / 2 - .1, lambda x: EAVE, [(-DOOR[1], -DOOR[0], 0, lambda x: DOOR[2])], z0=FLOOR, deep=0, **inner)
     frame(k); [tooth(k, i) for i in range(3)]
+    # what a car bumps into. The doors are open, and there is room to roll in
+    for x0, x1, y in ((-W / 2, W / 2, D / 2 - .1), (-W / 2, DOOR[0], .1 - D / 2), (DOOR[1], W / 2, .1 - D / 2)): k.solid((x0 + x1) / 2, y, x1 - x0, .2, EAVE)
+    for s in (1, -1): k.solid(s * (W / 2 - .1), 0, .2, D, EAVE)
+    k.floor(0, 0, FLOOR, W, D)
 
 def boards(k, w, d, z, col, step=1.4):
     """A floor in one piece."""
@@ -45,7 +49,6 @@ def boards(k, w, d, z, col, step=1.4):
 
 def front(k):
     """The wall with the big opening, and a three-cornered window in every tooth."""
-    top = lambda x: roofline(x) if (x + W / 2) % TOOTH > 2e-4 or x < 0 else RIDGE
     wall(k, -W / 2, W / 2, lambda x: roofline(min(max(x, -W / 2), W / 2 - 1e-6)), [(DOOR[0], DOOR[1], 0, lambda x: DOOR[2])] + [pane(i) for i in range(3)], VALLEYS, col=HONEY, deep=THICK, reveal=CREAM)
     for i in range(3):
         a, b, lo, hi = pane(i); P = [(a, lo), (b, lo), (b, hi(b)), (a, hi(a))]
@@ -109,7 +112,8 @@ def leaf(k, side, angle):
         for z in (.12, h * .50, h - .12): lath(k, (s * .02, z), (s * (w - .02), z), .19, **f)
         for a, b in ((.22, h * .5 - .10), (h * .5 + .10, h - .22)): lath(k, (s * .12, a + .06), (s * (w - .12), b - .06), .16, **f)
         for z in (.30, h - .32): block(k, .05, .16, .22, (-s * .02, .02, z), col='iron', skip='')
-        with k.at(0, -.09): (plan_board if s < 0 else coils)(k, s, w, h)
+        with k.at(0, -.09): (plan_board if s < 0 else photo_and_cable)(k, s, w, h)
+        k.solid(s * w / 2, 0, w, .2, h)
 
 def plan_board(k, s, w, h):
     """A blackboard with the plan of the arm hangs on the left door."""
@@ -121,10 +125,10 @@ def plan_board(k, s, w, h):
     line([(.08, .42), (.08, .24)]); line([(.08, .24), (-.04, .04), (.02, -.16)]); line([(.08, .24), (.22, .04), (.16, -.16)]); line([(.0, -.18), (.18, -.18), (.18, -.36), (.0, -.36), (.0, -.18)], col='#ffb45c')
     line([(-.70, -.40), (-.70, .48)], .030, '#8fc4de'); [line([(-.76, v), (-.64, v)], .030, '#8fc4de') for v in (-.40, .48)]; [line([(.40, .42 - i * .15), (.40 + u, .42 - i * .15)], .040, c) for i, (u, c) in enumerate(((.34, '#ffb45c'), (.26, '#f2eee2'), (.36, '#f2eee2'), (.20, '#f2eee2')))]; line([(.44, -.30), (.52, -.40), (.70, -.16)], .05, '#ffb45c')
 
-def coils(k, s, w, h):
-    """Cable, coiled up and hung on the right door."""
-    for x, z, r, c in ((w * .28, h * .80, .23, 'orange'), (w * .62, h * .82, .20, '#26252b'), (w * .30, h * .36, .19, '#edbd35')):
-        block(k, .07, .16, .06, (s * x, -.05, z), col='iron'); k.tube([(s * x + r * math.sin(t), -.07, z - r * .80 + r * math.cos(t)) for t in (a * math.tau / 14 for a in range(14))], .055, col=c, n=5, closed=True, round=False)
+def photo_and_cable(k, s, w, h, r=.24):
+    """The right door shows a photo of the first arm (panel `arm`), right next to the big one, and a coil of cable. Below them is room for a bicycle."""
+    with k.at(s * w * .40, .05, 1.97): framed(k, 'arm', 1.0, 1.26, '#ef5a24')
+    x, z = s * w * .86, h * .74; block(k, .07, .16, .06, (x, -.05, z), col='iron'); k.tube([(x + r * math.sin(t), -.07, z - r * .80 + r * math.cos(t)) for t in (a * math.tau / 14 for a in range(14))], .06, col='orange', n=5, closed=True, round=False)
 
 
 # ---------- on the front ----------
@@ -138,17 +142,24 @@ def letters(k, words, size, at, col, d=.03, crooked=2, seed=3, gap=.02, **kw):
 
 def sign(k):
     """The name over the door, lit by three gooseneck lamps."""
-    with k.at((DOOR[0] + DOOR[1]) / 2, -D / 2 - .20, DOOR[2] + .12):
+    with k.at((DOOR[0] + DOOR[1]) / 2, -D / 2 - .66, DOOR[2] + .14):                 # in front of the roof's edge, so that nothing cuts the letters
         block(k, 5.6, .08, .70, (0, 0, 0), col=CREAM, m='wood', skip='k', sub=1.5)
         for a, b in (((-2.86, 0), (2.86, 0)), ((-2.86, .70), (2.86, .70)), ((-2.82, 0), (-2.82, .70)), ((2.82, 0), (2.82, .70))): lath(k, a, b, .10, .06, -.02, TEAL)
         letters(k, "BEN'S WORKSHOP", .52, (0, -.055, .35), '#1c2f4a', m='wood')
-        for x in (-1.9, 0, 1.9): gooseneck(k, x, .14, .86)
+        for x in (-1.9, 0, 1.9): gooseneck(k, x, .03, .76); block(k, .10, .62, .10, (x, .34, .30), col='#26252b', m='metal', skip='fk')
 
 def gooseneck(k, x, y, z, reach=.72, r=.20, p=.6):
     """A lamp on a bent arm that shines back at what is below it."""
     k.tube([(x, y, z), (x, y - reach * .30, z + .20), (x, y - reach * .72, z + .22), (x, y - reach, z + .02)], .028, col='#26252b', n=4, m='metal')
     with k.at(x, y - reach, z, rx=-22): k.lathe([(.04, .05), (r, -.13), (r * .94, -.13), (.03, .02)], col=TEAL, m='metal', n=12, gloss=.4); k.ball(.065, (0, 0, -.09), col='lamp', n=1, glow=1, m='led')
     k.lamp(x, y - reach + .06, z - .16, 3.4, 'lamp', p, .06, .5)
+
+
+def framed(k, id, w, h, col, lamp=True):
+    """A photo in a deep frame, lit from above. Its middle is where we are, its back at y = 0. The picture is drawn by the browser."""
+    block(k, w + .22, .07, h + .22, (0, -.035, 0), col='#f6ead0', m='wood', skip='k', mid=True); k.panel(id, w, h, (0, -.078, 0)); u, v = w / 2 + .055, h / 2 + .06
+    for p, q in (((-u - .055, -v), (u + .055, -v)), ((-u - .055, v), (u + .055, v)), ((-u, -v + .06), (-u, v - .06)), ((u, -v + .06), (u, v - .06))): lath(k, p, q, .12, .06, -.07, col)
+    if lamp: gooseneck(k, 0, 0, v + .20, .60, .17, .75)
 
 
 # ---------- on the side toward the road ----------
@@ -210,14 +221,15 @@ def logs(k, at, n, rows, gap=.215, seed=2, keep=lambda i, r: True):
     C = np.concatenate(C); k.mesh([(x, y, z) for x, y, z in V], F, at, col='oak', m='wood', smooth=0, keep=True, grad=lambda P, _: C)
 
 def lean_to(k):
-    """A small roof on the back half of the wall, with the wood for the winter under it."""
+    """A narrow roof along the back half of the wall, with the wood for the winter under it."""
     with k.at(W / 2, 0, 0, rz=90):
-        x0, x1, deep = .30, 2.95, 1.08; mid = (x0 + x1) / 2
-        for x in (x0 + .07, x1 - .07): block(k, .14, .14, 1.80, (x, -deep + .07, 0), col=BEAM, m='wood', skip='bt', sub=1.0); rod(k, (x, -deep + .07, 1.30), (x + (.42 if x < mid else -.42), -deep + .07, 1.78), .05, BEAM, 4, 'wood')
-        block(k, x1 - x0 + .16, .14, .14, (mid, -deep + .07, 1.78), col=BEAM, m='wood', skip='k')
-        with k.at(mid, 0, 2.40, rx=23): block(k, x1 - x0 + .5, deep + .42, .07, (0, -(deep + .42) / 2, 0), col=ROOF, m='metal', gloss=.35, skip='k', sub=1.0); [block(k, .055, deep + .42, .05, ((i - 2) * .74, -(deep + .42) / 2, .07), col='#55647f', m='metal', skip='bk') for i in range(5)]
-        block(k, x1 - x0 - .1, .3, 1.55, (mid, -.42, .05), col='#4a3528', m='wood', skip='bkt'); logs(k, (mid, -.86, .08), 12, 8, keep=lambda i, r: r < 6 or i > 3 + (r - 6) * 3)
-        with k.at(x0 - .48, -1.0): k.cyl(.27, .44, col='#7d5a41', n=9, b=0, m='wood'); patch(k, disc(.25, 9), (0, 0, .445), col='#ecc283', m='wood'); axe(k, (.02, .02, .46))
+        x0, x1, deep = .35, 2.90, .60; mid = (x0 + x1) / 2
+        for x in (x0 + .07, x1 - .07): block(k, .14, .14, 1.52, (x, -deep + .07, 0), col=BEAM, m='wood', skip='bt', sub=1.0)
+        block(k, x1 - x0 + .16, .13, .13, (mid, -deep + .07, 1.50), col=BEAM, m='wood', skip='k')
+        with k.at(mid, 0, 1.95, rx=24): block(k, x1 - x0 + .4, .90, .07, (0, -.45, 0), col=ROOF, m='metal', gloss=.35, skip='k'); [block(k, .055, .90, .05, ((i - 2) * .70, -.45, .07), col='#55647f', m='metal', skip='bk') for i in range(5)]
+        block(k, x1 - x0 - .1, .2, 1.40, (mid, -.20, .05), col='#4a3528', m='wood', skip='bkt'); logs(k, (mid, -.50, .06), 11, 7, .22, keep=lambda i, r: r < 5 or i > 3 + (r - 5) * 3)
+        with k.at(x0 - .50, -.72): k.cyl(.27, .44, col='#7d5a41', n=9, b=0, m='wood'); patch(k, disc(.25, 9), (0, 0, .445), col='#ecc283', m='wood'); axe(k, (.02, .02, .46)); k.solid(0, 0, .6, 0, .5)
+        k.solid(mid, -deep / 2, x1 - x0 + .1, deep, 1.6)
 
 def axe(k, at):
     """It sticks in the chopping block."""
@@ -236,7 +248,7 @@ def gutter(k):
 def rain_barrel(k):
     x, y = BARREL; [block(k, .16, .60, .13, (x + s * .22, y, 0), col='#8f887d', m='stone') for s in (1, -1)]
     k.lathe([(.37, .13), (.44, .66), (.37, 1.20), (.31, 1.20), (.31, 1.12), (0, 1.12)], (x, y, 0), col='#a8693a', m='wood', n=14, smooth=30); [k.lathe([(r, z - .05), (r + .025, z - .05), (r + .025, z + .05), (r, z + .05)], (x, y, 0), col='#3a4350', m='metal', n=14, smooth=30) for r, z in ((.395, .30), (.395, 1.02))]
-    patch(k, disc(.31, 12), (x, y, 1.13), col='#2f6f8c', m='metal', gloss=.95); rod(k, (x - .02, y - .38, .44), (x - .02, y - .60, .40), .035, 'gold')
+    patch(k, disc(.31, 12), (x, y, 1.13), col='#2f6f8c', m='metal', gloss=.95); rod(k, (x - .02, y - .38, .44), (x - .02, y - .60, .40), .035, 'gold'); k.solid(x, y, .9, 0, 1.2)
 
 def ladder(k, foot, head, n=9, w=.52, col='#dba45f'):
     """Leaned against the eave: somebody still works on the panels."""

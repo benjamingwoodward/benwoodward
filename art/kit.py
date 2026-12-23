@@ -34,7 +34,7 @@ PALETTE = dict(
     glass='#1d2733', rubber='#1c1b1f', lamp='#ffc27a', candle='#ffac57', tail='#e3301f', concrete='#bdb8b0', asphalt='#4b4950')
 
 # What a surface is made of. The browser adds the matching grain, sheen or sparkle.
-MATERIALS = dict(plain=0, wood=1, boards=2, plaster=3, brick=4, stone=5, metal=6, snow=7, cloth=8, leaf=9, glass=10, carpaint=11, shingle=12, cobble=13, ice=14, led=15)
+MATERIALS = dict(plain=0, wood=1, boards=2, plaster=3, brick=4, stone=5, metal=6, snow=7, cloth=8, leaf=9, glass=10, carpaint=11, shingle=12, cobble=13, ice=14, led=15, sign=16)
 
 LETTERS = {}
 rng = random.Random(7)
@@ -236,7 +236,7 @@ class Kit:
         if font not in LETTERS: LETTERS[font] = bpy.data.fonts.load(os.path.join(HERE, 'font', f'archivo-{font}.ttf'))
         cu = bpy.data.curves.new('t', 'FONT'); cu.body, cu.font, cu.size, cu.extrude, cu.align_x, cu.align_y = words, LETTERS[font], size, d / 2, align, 'CENTER'
         cu.resolution_u, cu.bevel_depth, cu.bevel_resolution, cu.space_character = 3, b, 1, space
-        o = bpy.data.objects.new('t', cu); SCENE.collection.objects.link(o); put(o, at, rot); return self.add(o, col, **kw)
+        o = bpy.data.objects.new('t', cu); SCENE.collection.objects.link(o); put(o, at, rot); return self.add(o, col, **{**kw, 'm': 'sign'})      # every look keeps lettering crisp
 
     def mesh(self, verts, faces, at=(0, 0, 0), rot=(0, 0, 0), col='cream', b=0, seg=2, smooth=35, mods=None, keep=False, **kw):
         """Any shape from corners and faces. keep=True leaves the winding as given."""
@@ -277,6 +277,24 @@ class Kit:
 
 
 # ---------- helpers ----------
+def peel(k, ground, reach=6.):
+    """Takes away what nobody will ever see: undersides, backs against a wall, the inside of a pile. Every face that stays costs paint.
+    A face stays if from some point of it a free line leads to where a driver, or somebody in the air, could be. ground(x, y): height of the ground."""
+    from mathutils.bvhtree import BVHTree
+    u = k.nodes['static']; P = np.concatenate(u.P); T = P.reshape(-1, 3, 3); tree = BVHTree.FromPolygons([tuple(p) for p in P], [(i, i + 1, i + 2) for i in range(0, len(P), 3)]); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); area = np.linalg.norm(n, axis=1) / 2; n /= area[:, None] * 2 + 1e-12
+    ways = [Vector((math.sqrt(1 - z * z) * math.cos(i * 2.39996), math.sqrt(1 - z * z) * math.sin(i * 2.39996), z)) for i, z in ((i, 1 - 1.9 * (i + .5) / 72) for i in range(72))]; ways = [ways[(i * 31) % 72] for i in range(72)]
+    few, many = ((1 / 3, 1 / 3),), ((1 / 3, 1 / 3), (.08, .08), (.84, .08), (.08, .84), (.46, .46), (.08, .46), (.46, .08)); G = np.asarray(ground(P[:, 0], P[:, 1])).reshape(-1, 3).mean(1); keep = np.zeros(len(T), bool)
+    for t, (a, b, c) in enumerate(T):
+        N = Vector(n[t]); A, B, C = Vector(a), Vector(b), Vector(c)
+        for i, j in (many if area[t] > .02 else few):
+            p = A * (1 - i - j) + B * i + C * j; high = p.z - G[t]
+            if high < -.04: continue
+            lowest = -max(.04, (high - 1.) / 3); p = p + N * .004
+            if any(d.z > lowest and N.dot(d) > .06 and tree.ray_cast(p, d, reach)[0] is None for d in ways): keep[t] = True; break
+    each = np.repeat(keep, 3)
+    for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): setattr(u, key, [np.concatenate(getattr(u, key))[each]])
+    print(f'{k.name}: {len(T) - keep.sum()} of {len(T)} hidden triangles taken away')
+
 def put(o, at, rot): o.matrix_world = Matrix.Translation(at) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
 
 def split(bm, length, vertical=False):

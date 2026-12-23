@@ -87,8 +87,8 @@ def foliage(k, blobs, n=60, size=.07, cols=('leaf', 'moss'), seed=1, core=.8, m=
             d = Vector((q.gauss(0, 1), q.gauss(0, 1), q.gauss(.25, 1))).normalized()
             if d.z < low: d.z = -d.z
             p = Vector([a + d[i] * r[i] * q.uniform(.86, 1.12) for i, a in enumerate(at)]); face = (d + Vector([q.uniform(-.55, .55) for _ in range(3)])).normalized(); t = face.cross(Vector((q.uniform(-1, 1), q.uniform(-1, 1), q.uniform(-.3, 1)))).normalized(); s = face.cross(t); g = size * q.uniform(.7, 1.35)
-            a, b, c, e = p - t * g, p + s * g * .5 - face * g * .16, p + t * g, p - s * g * .5 - face * g * .16; P += [a, b, c, a, c, e]
-            soft = (d * 1.4 + face).normalized(); N += [soft] * 6; C += [shades[q.randrange(len(shades))] * q.uniform(.78, 1.22)] * 6
+            a, b, c, e = p - t * g, p + s * g * .5 - face * g * .16, p + t * g, p - s * g * .5 - face * g * .16; soft = (d * 1.4 + face).normalized()
+            P += [a, b, c, a, c, e] if (b - a).cross(c - a).dot(soft) > 0 else [a, c, b, a, e, c]; N += [soft] * 6; C += [shades[q.randrange(len(shades))] * q.uniform(.78, 1.22)] * 6
     corners(k, P, N, np.array(C), m)
 
 
@@ -171,16 +171,14 @@ def monitor(k, at, rz=0, w=.72, h=.42, page=0, up=.16, screen=None):
             with k.at(0, -.025, up + .025 + h / 2): screen_face(k, w, h, page, 5)
 
 def carton(k, w=.5, d=.42, h=.36, at=(0, 0, 0), rz=0, rx=0, ry=0, col=None, tape='orange', label=True, q=rng):
-    """A parcel with its lid seam, tape and address label. Cheaper than parts.parcel, for large numbers of them."""
+    """A parcel with tape and a big address label. Much cheaper than parts.parcel, for large numbers of them."""
     with k.at(*at, rz=rz, rx=rx, ry=ry):
-        k.box(w, d, h, col=col or q.choice(KRAFT), m='plain', b=.012, seg=1, j=.03)
+        k.box(w, d, h, col=col or q.choice(KRAFT), b=.012, seg=1, j=.04)
         if tape:
-            marks(k, [(0, h * .8, .05, h * .4, tape)], -d / 2 - .002)
-            with k.at(0, 0, h + .002, rx=-90): marks(k, [(0, 0, .05, d, tape)])
-            with k.at(rz=180): marks(k, [(0, h * .8, .05, h * .4, tape)], -d / 2 - .002)
-        if label:
-            x, z = w * .27, h * .55; marks(k, [(x, z, w * .30, h * .42, PAPER)], -d / 2 - .003)
-            with k.small(): marks(k, [(x, z + h * (.12 - .07 * i), w * (.22 - .05 * (i % 2)), h * .025, 'char') for i in range(3)] + [(x - w * .10 + w * .028 * i, z - h * .12, w * (.008 + .008 * (i % 3 == 0)), h * .09, 'char') for i in range(8)], -d / 2 - .005)
+            for turn in (0, 180):
+                with k.at(rz=turn): marks(k, [(0, h * .8, .06, h * .4, tape)], -d / 2 - .002)
+            with k.at(0, 0, h + .002, rx=-90): marks(k, [(0, 0, .06, d, tape)])
+        if label: x, z = w * .27, h * .54; marks(k, [(x, z, w * .32, h * .46, PAPER)], -d / 2 - .003); marks(k, [(x - w * .02, z + h * .12, w * .22, h * .06, 'char'), (x, z - h * .09, w * .24, h * .15, 'char')], -d / 2 - .005)
 
 def open_carton(k, w=.6, d=.45, h=.4, at=(0, 0, 0), rz=0, col='#c99f6b', flaps=(-28, 35, 20, 42), fill='paper'):
     """A carton with its flaps up. flaps: how far each one (front, right, back, left) hangs outward, in degrees."""
@@ -210,3 +208,10 @@ def gull(k, at, rz=0, s=1.0):
         k.ball(.10, (0, .02, .155), (12, 0, 0), (.78, 1.55, .80), 'white', 2, m='plaster'); k.ball(.058, (0, -.135, .265), k=(.9, 1.05, .95), col='white', n=2, m='plaster'); k.tube([(0, -.09, .17), (0, -.125, .25)], [.055, .048], col='white', n=8, round=False, m='plaster')
         for q in (1, -1): k.ball(.10, (q * .055, .075, .175), (8, 0, q * 7), (.42, 1.75, .62), 'steel', 2, m='plaster'); k.ball(.009, (q * .046, -.165, .280), col='black', n=1, gloss=.9); k.tube([(q * .035, .01, .09), (q * .035, .0, 0)], .007, col='orange', n=4, round=False); k.box(.045, .05, .006, (q * .035, -.015, 0), col='orange', b=0)
         k.box(.06, .13, .016, (0, .235, .165), (14, 0, 0), 'char', b=.004, seg=1); k.tube([(0, -.185, .262), (0, -.245, .250)], [.016, .006], col='gold', n=6, round=False)
+
+def beanbag(k, at, rz=0, col='orange', s=1.0):
+    """One big soft drop that still shows where somebody sat. The back is toward +y."""
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+    for v in bm.verts:
+        x, y, z = v.co; up = max(z, 0); v.co = (x * (.56 - .20 * up * max(y, 0) ** .5), y * .56 + .16 * up, (z * .36 + .36) * (1 + .75 * up * max(0, y + .25)) - .20 * math.exp(-((x / .42) ** 2 + ((y + .18) / .40) ** 2)) * up)
+    o = k.object(bm, 0, smooth=180); put(o, at, (0, 0, rz)); o.scale = [s] * 3; return k.add(o, col, m='cloth')

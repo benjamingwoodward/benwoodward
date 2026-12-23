@@ -14,7 +14,7 @@ YARD = PLACES['shop']; TURN = math.radians(YARD['rz'])
 HOUSE = (2.9, 3.0)                                     # the middle of the house in the yard
 W, D, EAVES, PITCH = 5.4, 5.2, 3.4, 48                 # width of the front, depth, height of the side walls, slope of the roof
 RISE = math.tan(math.radians(PITCH)); RIDGE = EAVES + RISE * W / 2
-WALL, TRIM, WOOD, SHAKE, SLIDE = '#ecd3a0', 'white', 'teal', '#80695a', 'orange'
+WALL, TRIM, WOOD, SHAKE, SLIDE = '#93c6b4', 'white', 'teal', '#6b5350', 'orange'
 k = Kit('shop')
 
 def lie(x, y):
@@ -23,36 +23,22 @@ def lie(x, y):
 
 
 # ---------- the house ----------
-def siding(w, z0, z1, holes=(), half=None, step=.19):
-    """Overlapping boards on a wall that faces -y, with the wall at y = 0. holes: (x0, x1, z0, z1) left open. half(z): half the width of a gable."""
-    for i in range(round((z1 - z0) / step)):
-        z = z0 + i * step; e = min(w / 2, half(z + step * .8)) if half else w / 2; x = -e
-        for a, b in sorted((a, b) for a, b, c, d in holes if c < z + step * .7 and d > z + step * .3) + [(e, e)]:
-            a = min(a, e)
-            if a - x > .06: k.box(a - x, .032, step + .035, ((x + a) / 2, -.010, z), (-3.5, 0, 0), WALL, m='wood', b=0, sub=1.3, j=.022)
-            x = max(x, b)
-
-def frame(x, z, w, h, col=TRIM, t=.09, sill=True):
-    """Boards around an opening whose lower left corner is not needed: x is the middle, z the lower edge."""
+def frame(x, z, w, h, col=TRIM, t=.10, sill=True):
+    """Boards around an opening. x is its middle, z its lower edge."""
     for s in (1, -1): k.box(t, .11, h + 2 * t, (x + s * (w + t) / 2, -.045, z - t), col=col, m='wood', b=.010, seg=1)
     for zz in (z - t, z + h): k.box(w, .10, t, (x, -.045, zz), col=col, m='wood', b=.008, seg=1)
     if sill: k.box(w + 2 * t + .12, .20, .05, (x, -.085, z - t - .05), col=col, m='wood', b=.012, seg=1)
 
-def roof_of_shakes(w, d, over=(.36, .42)):
-    """Split cedar. Every shake is its own piece of wood, a little crooked, with moss where the rain stays."""
-    q = random.Random(5); L = (w / 2 + over[0]) / math.cos(math.radians(PITCH)); deep = d + 2 * over[1]; rows = round(L / .36); u = L / rows
+def cedar_roof(w, d, over=(.36, .42), th=.11):
+    """Two thick slopes of split cedar with moss where the rain stays."""
+    L = (w / 2 + over[0]) / math.cos(math.radians(PITCH)); deep = d + 2 * over[1]
     for side in (0, 180):
         with k.at(0, 0, RIDGE, rz=side), k.at(ry=PITCH):
-            k.box(L - .02, deep - .06, .06, (L / 2, 0, 0), col='walnut', m='wood', b=0, sub=1)
-            for i in range(rows):
-                y = -deep / 2
-                while y < deep / 2 - .06:
-                    s = min(q.uniform(.24, .44), deep / 2 - y); damp = math.sin(y * 1.7 + side) * .5 + i / rows
-                    k.box(u + .10, s - .012, .036, (u * (i + .5) + .03, y + s / 2, .066), (0, -4.2 + q.uniform(-.9, .9), q.uniform(-1.4, 1.4)), 'moss' if q.random() < damp * .16 else SHAKE, m='shingle', b=0, j=.075); y += s
-            for q_ in (1, -1): k.box(L + .03, .05, .21, (L / 2, q_ * (deep / 2 + .005), -.13), col=TRIM, m='wood', b=.010, seg=1, sub=1.2)
-            for i in range(9): k.box(.42, .07, .10, (L - .22, -D / 2 + .15 + (D - .3) * i / 8, -.10), col=TRIM, m='wood', b=0)
-    for i in range(14):
-        for s in (1, -1): k.box(.21, deep / 14 + .04, .030, (s * .070, -deep / 2 + deep * (i + .5) / 14, RIDGE + .055), (s * 3, s * PITCH, 0), SHAKE, m='shingle', b=0, j=.06)
+            k.box(L, deep, th, (L / 2, 0, -.02), col=SHAKE, m='shingle', b=.02, seg=1, sub=.7, j=.02)
+            for x, y, a, b, t in (((3.05, -1.9, .95, .55, 6), (2.2, -2.3, .6, .42, -8), (3.3, 1.2, .7, .5, 4)) if side else ((3.2, 1.6, 1.0, .5, 5), (2.5, 2.1, .55, .6, -5), (3.35, -.7, .6, .38, 8))): k.box(a, b, .02, (x, y, th - .025), (0, 0, t), 'moss', m='shingle', b=0)
+            for q in (1, -1): k.box(L + .04, .07, .24, (L / 2, q * (deep / 2 + .02), -.17), col=TRIM, m='wood', b=.012, seg=1, sub=1.2)
+            for i in range(7): k.box(.44, .09, .12, (L - .24, -D / 2 + .15 + (D - .3) * i / 6, -.13), col=TRIM, m='wood', b=0)
+    for s in (1, -1): k.box(.26, deep + .02, .045, (s * .085, 0, RIDGE + .075), (0, s * PITCH, 0), SHAKE, m='wood', b=.010, seg=1, sub=.9, j=.03)
 
 def shopfront(x, w=3.3):
     """The big window under the awning, in painted joinery."""
@@ -67,7 +53,7 @@ def shopfront(x, w=3.3):
     # what stands on the sill, in front of the glass
     with k.small():
         for i, (a, b, c) in enumerate(((.24, .18, .20), (.17, .15, .12), (.21, .16, .15))): carton(k, a, b, c, (x + 1.12 - i * .22, -.12, .82 if i < 2 else .82), (-12, 8, 20)[i], q=random.Random(i))
-        for px in (x - 1.2, x - .95): k.lathe([(0, 0), (.055, 0), (.075, .11), (.066, .11), (.06, .09), (0, .09)], (px, -.13, .82), col='terracotta', n=9); foliage(k, [((px, -.13, 1.00), (.10, .09, .10))], 26, .05, ('leaf', 'sage', 'moss'), int(px * 9) + 40, .6)
+        for px in (x - 1.2, x - .95): k.lathe([(0, 0), (.055, 0), (.075, .11), (.066, .11), (.06, .09), (0, .09)], (px, -.13, .82), col='terracotta', n=9); foliage(k, [((px, -.13, 1.00), (.10, .09, .10))], 22, .065, ('leaf', 'sage', 'moss'), int(px * 9) + 40, .7)
 
 def bedroom(x, z, w, h, deep=1.45):
     """Where it all started: a desk at the open window and a laptop that is always on."""
@@ -112,22 +98,21 @@ def hatch(x, z, w, h):
 
 def house():
     front, back, right, left = (dict(y=-D / 2), dict(y=D / 2, rz=180), dict(x=W / 2, rz=90), dict(x=-W / 2, rz=-90))
-    win, gap = (-.65, 3.35, 1.5, 1.15), (1.02, 3.05, .92, 1.22); half = lambda z: (RIDGE - z) / RISE
+    win, gap = (-.65, 3.35, 1.5, 1.15), (1.02, 3.05, .92, 1.22)
     room = lambda x, z, w, h, d: cutter('cube', size=(w, 2 * d, h), at=(x, -D / 2, z + h / 2))
-    k.slab([(-W / 2, 0), (W / 2, 0), (W / 2, EAVES), (0, RIDGE), (-W / 2, EAVES)], D, col=WALL, m='wood', b=0, cut=[room(*win, 1.45), room(*gap, 1.1), room(1.66, 0, 1.30, 2.25, 1.5)])
+    k.slab([(-W / 2, 0), (W / 2, 0), (W / 2, EAVES), (0, RIDGE), (-W / 2, EAVES)], D, col=WALL, m='boards', b=0, sub=.8, cut=[room(*win, 1.45), room(*gap, 1.1), room(1.66, 0, 1.30, 2.25, 1.5)])
     k.box(W + .14, D + .14, .30 + 1.6, (0, 0, -1.6), col='stone2', m='stone', b=.03, seg=1, sub=.8)
     for sx in (1, -1):
-        for sy in (1, -1): k.box(.17, .17, EAVES - .30, (sx * (W / 2 - .01), sy * (D / 2 - .01), .30), col=TRIM, m='wood', b=.014, seg=1, sub=1.2)
+        for sy in (1, -1): k.box(.20, .20, EAVES - .30, (sx * (W / 2 - .01), sy * (D / 2 - .01), .30), col=TRIM, m='wood', b=.014, seg=1, sub=1.2)
     with k.at(**front):
-        siding(W, .30, RIDGE - .1, [(-2.6, .80, 0, 2.70), (1.02, 2.30, 0, 2.28), (win[0] - .84, win[0] + .84, win[1] - .12, win[1] + win[3] + .10), (gap[0] - .55, gap[0] + .55, gap[1] - .1, gap[1] + gap[3] + .10)], half)
         k.box(W + .10, .10, .16, (0, -.035, 2.74), col=TRIM, m='wood', b=.012, seg=1, sub=1.2)
         shopfront(-.92); frame(*win); bedroom(*win); frame(*gap, sill=False); hatch(*gap); workshop_door(1.66)
-        number_plate(2.42, 1.72); k.window(0, RIDGE - 1.02, .42, .42, -.03, 'home', 1, spill=.4); frame(0, RIDGE - 1.02, .42, .42, t=.07, sill=False)
-    with k.at(**right): siding(D, .30, EAVES, [(-1.95, -.75, .85, 2.15)]); window(k, -1.35, .98, .82, 1.0, y=-.02, frame=TRIM, room='shop', lit=1); shutters(-1.35, .98, .82, 1.0); window_box(-1.35, .78, .95)
-    with k.at(**left): siding(D, .30, EAVES, [(-.6, .6, .9, 2.2)]); window(k, 0, 1.0, .9, 1.05, y=-.02, frame=TRIM, room='home'); shutters(0, 1.0, .9, 1.05)
-    with k.at(**back): siding(W, .30, RIDGE - .1, [(-.6, .6, 3.3, 4.6), (-2.2, -.9, .9, 2.2)], half); window(k, 0, 3.4, .9, 1.05, y=-.02, frame=TRIM, room='home'); window(k, -1.55, 1.0, .9, 1.05, y=-.02, frame=TRIM, room='shop')
+        number_plate(2.36, 1.75); k.window(0, RIDGE - 1.02, .42, .42, -.03, 'home', 1, spill=.4); frame(0, RIDGE - 1.02, .42, .42, t=.07, sill=False)
+    with k.at(**right): window(k, -1.35, .98, .82, 1.0, y=-.02, frame=TRIM, room='shop', lit=1); shutters(-1.35, .98, .82, 1.0); window_box(-1.35, .78, .95)
+    with k.at(**left): window(k, 0, 1.0, .9, 1.05, y=-.02, frame=TRIM, room='home'); shutters(0, 1.0, .9, 1.05)
+    with k.at(**back): window(k, 0, 3.4, .9, 1.05, y=-.02, frame=TRIM, room='home'); window(k, -1.55, 1.0, .9, 1.05, y=-.02, frame=TRIM, room='shop')
     with warped(k, lambda x, y, z: (.05 * np.sin(z * .9) * np.clip(z - EAVES, 0, 1), 0 * y, -.085 * np.sin(np.clip((y + D / 2 + .4) / (D + .8), 0, 1) * math.pi) * np.clip((z - EAVES + .4) / 3, 0, 1))):
-        roof_of_shakes(W, D)
+        cedar_roof(W, D)
         for a, b, h in ((-1.35, 1.0, 2.35),): k.box(.52, .52, h, (a, b, 4.5), col='brick', m='brick', b=.016, seg=1, sub=.4, j=.02); k.box(.62, .62, .09, (a, b, 4.5 + h), col='brick2', m='brick', b=.014, seg=1); k.box(.70, .70, .07, (a, b, 4.59 + h), col='stone', m='stone', b=.014, seg=1); k.lathe([(0, 0), (.13, 0), (.11, .26), (.135, .30), (.09, .30), (.08, .1), (0, .1)], (a, b, 4.66 + h), col='terracotta', n=12); k.spot('smoke', a, b, 4.98 + h)
         with k.at(0, .5, RIDGE), k.at(ry=PITCH):                                          # a roof window over the packing room
             with k.at(1.75, 0, .11, rz=90, rx=-90): k.window(0, -.45, .72, .9, 0, 'home', 1, spill=.3); [k.box(.08, .10, 1.06, (s * .40, .02, -.53), col='char', m='metal', b=.01, seg=1) for s in (1, -1)]; [k.box(.72, .10, .08, (0, .02, zz), col='char', m='metal', b=.01, seg=1) for zz in (-.53, .45)]
@@ -138,8 +123,8 @@ def shutters(x, z, w, h, col=WOOD):
         with k.at(x + s * (w / 2 + .10 + w * .24), -.05, z - .04): k.box(w * .46, .04, h + .08, col=col, m='boards', b=.008, seg=1); [k.box(w * .38, .02, .07, (0, -.03, zz), col=col, m='wood', b=0) for zz in (.14, h - .14)]
 
 def window_box(x, z, w):
-    k.box(w, .22, .17, (x, -.17, z - .08), col='terracotta', m='wood', b=.02, seg=1); foliage(k, [((x + i * w * .24, -.18, z + .14 + .03 * (i % 2)), (.17, .13, .12)) for i in (-1.5, -.5, .5, 1.5)], 34, .05, ('leaf', 'moss'), 6, .7)
-    q = random.Random(2); [k.ball(.034, (x + q.uniform(-.45, .45) * w, -.18 - q.uniform(0, .13), z + .16 + q.uniform(0, .12)), k=(1, 1, .7), col=q.choice(('red', 'orange', 'rose', 'white')), n=1, m='leaf') for _ in range(18)]
+    k.box(w, .22, .17, (x, -.17, z - .08), col='terracotta', m='wood', b=.02, seg=1); foliage(k, [((x + i * w * .24, -.18, z + .14 + .03 * (i % 2)), (.17, .13, .12)) for i in (-1.5, -.5, .5, 1.5)], 26, .07, ('leaf', 'moss'), 6, .75)
+    q = random.Random(2); [k.ball(.055, (x + q.uniform(-.45, .45) * w, -.18 - q.uniform(0, .13), z + .16 + q.uniform(0, .12)), k=(1, 1, .7), col=q.choice(('red', 'orange', 'rose', 'white')), n=1, m='leaf') for _ in range(18)]
 
 def gutters():
     for s in (1, -1):
@@ -148,7 +133,7 @@ def gutters():
 
 def number_plate(x, z):
     """House number fifteen."""
-    k.plate(.40, .30, .02, .05, (x, -.055, z), col='navy', b=.006, seg=1, n=4, gloss=.5, m='metal'); k.plate(.36, .26, .004, .035, (x, -.067, z), col='white', b=0, n=4, gloss=.5, m='metal'); k.text('15', .20, .006, (x, -.070, z), col='navy', font='wide')
+    k.plate(.50, .40, .03, .07, (x, -.05, z), col='navy', b=.008, seg=1, n=3, gloss=.5, m='metal'); k.text('15', .30, .012, (x, -.070, z), col='white', font='wide')
 
 def skateboard(at, rz):
     with k.at(*at, rz=rz):
@@ -262,9 +247,9 @@ def ribbon(points, w=.34):
         cuts = 5
         for i in range(cuts): patch(s + length * i / cuts, s + length * (i + 1) / cuts, -h + .02, h - .02, .004, PAPER)
         ink = lambda a, b, x0, x1, c='char': patch(s + a * length, s + b * length, -h + .02 + x0 * (w - .04), -h + .02 + x1 * (w - .04), .007, c)
-        ink(.10, .14, .08, .55); ink(.19, .22, .08, .42); ink(.26, .29, .08, .48); ink(.08, .26, .70, .92, ('orange', 'teal', 'navy')[n % 3]); ink(.36, .375, .05, .95)
-        for i in range(11): ink(.46, .74, .10 + i * .074, .10 + i * .074 + (.022 if i % 3 else .045))
-        ink(.82, .86, .25, .75); s += length + .06; n += 1
+        ink(.07, .28, .68, .94, ('orange', 'teal', 'navy')[n % 3]); ink(.09, .16, .06, .54); ink(.21, .28, .06, .42)
+        for x, b in ((.08, .10), (.23, .05), (.33, .13), (.51, .05), (.61, .08), (.74, .05), (.84, .09)): ink(.42, .78, x, x + b)
+        s += length + .06; n += 1
     corners(k, pos, nor, np.array(col))
     k.spot('label', *points[0])
 
@@ -290,16 +275,16 @@ def order_gate(x, y, w=1.78):
         px = x + s * w / 2; k.box(.10, .10, 3.0, (px, y, -.1), col='char', m='metal', b=.010, seg=1, sub=1); k.box(.24, .24, .05, (px, y, lie(px, y)), col='char', m='metal', b=.01, seg=1); k.tube([(px - s * .05, y, 1.95), (px - s * .40, y, 2.34)], .022, col='char', n=5, round=False, m='metal'); k.solid(px, y, .24, h=3)
         k.tube([(px - s * .058, y - .02, .80), (px - s * .058, y - .02, 1.52)], .014, col='signal', n=4, round=False, glow=1, m='led')
     k.tube([(x - w / 2 + .06, y - .02, 1.52), (x + w / 2 - .06, y - .02, 1.52)], .014, col='signal', n=4, round=False, glow=1, m='led'); k.lamp(x, y - .05, 1.35, 3.4, 'signal', .8, .08, .6)
-    with k.at(x, y - .02, 2.34):
-        k.box(1.98, .30, .82, col='char', m='metal', b=.035, seg=2, gloss=.3); k.box(1.74, .03, .60, (0, -.150, .05), col='black', b=.01, seg=1); k.panel('counter', 1.6, .5, (0, -.170, .35))
-        for s in (1, -1): k.box(.07, .06, .60, (s * .835, -.165, .05), col='graph', m='metal', b=.008, seg=1)
-        for zz in (.05, .61): k.box(1.74, .06, .045, (0, -.165, zz), col='graph', m='metal', b=.008, seg=1)
-        k.text('ORDERS', .105, .012, (0, -.160, .735), col='cream', font='wide', space=1.35)
-        for s in (.52, -.52): k.tube([(s, .02, .82), (s, .02, 1.02), (s, -.22, 1.12), (s, -.40, 1.02)], .016, col='char', n=5, m='metal'); k.lathe([(.022, .09), (.045, .08), (.105, 0), (.095, 0), (.035, .06), (.022, .06)], (s, -.42, .94), (-18, 0, 0), 'char', 12, m='metal'); k.ball(.036, (s, -.425, .955), col='lamp', n=1, glow=1, m='led'); k.lamp(s, -.44, .90, 3.4, p=.55, size=.05, halo=.6)
+    with k.at(x, y - .02, 2.30):
+        k.box(1.98, .30, .74, col='char', m='metal', b=.035, seg=1, gloss=.3); k.box(1.74, .03, .60, (0, -.150, .07), col='black', b=0); k.panel('counter', 1.6, .5, (0, -.170, .37))
+        for s in (1, -1): k.box(.07, .06, .60, (s * .835, -.165, .07), col='graph', m='metal', b=0)
+        for zz in (.05, .635): k.box(1.74, .06, .05, (0, -.165, zz), col='graph', m='metal', b=0)
+        k.box(1.98, .10, .05, (0, -.06, .74), col='char', m='metal', b=0); k.text('ORDERS', .34, .07, (0, -.06, .915), col='#ffd9a0', font='bold', space=1.12, m='led', glow=.55)
+        for s in (.62, -.62): k.tube([(s, .10, .74), (s, .10, 1.10), (s, -.22, 1.28), (s, -.46, 1.16)], .020, col='char', n=5, m='metal'); k.lathe([(.022, .09), (.05, .08), (.125, 0), (.11, 0), (.035, .06), (0, .06)], (s, -.50, 1.07), (-18, 0, 0), 'char', 10, m='metal'); k.ball(.042, (s, -.505, 1.085), col='lamp', n=1, glow=1, m='led'); k.lamp(s, -.52, 1.0, 3.4, p=.55, size=.05, halo=.6)
         # the bell in its little frame
-        for s in (1, -1): k.box(.07, .07, .62, (s * .27, .02, .82), col='char', m='metal', b=.01, seg=1)
-        k.tube([(-.27, .02, 1.42), (-.16, .02, 1.56), (0, .02, 1.61), (.16, .02, 1.56), (.27, .02, 1.42)], .035, col='char', n=6, m='metal'); k.ball(.05, (0, .02, 1.68), col='gold', n=2, m='metal', gloss=.8)
-        with moving(k, 'bell', 0, .02, 1.50):
+        for s in (1, -1): k.box(.07, .07, .74, (s * .27, .06, .74), col='char', m='metal', b=0)
+        k.tube([(-.27, .06, 1.46), (-.16, .06, 1.66), (0, .06, 1.72), (.16, .06, 1.66), (.27, .06, 1.46)], .038, col='char', n=6, m='metal'); k.ball(.06, (0, .06, 1.80), col='gold', n=1, m='metal', gloss=.8)
+        with moving(k, 'bell', 0, .06, 1.64):
             k.lathe([(0, 0), (.03, 0), (.05, -.05), (.10, -.09), (.125, -.20), (.145, -.29), (.185, -.35), (.180, -.365), (.150, -.33), (.11, -.20), (.07, -.10), (0, -.08)], col='gold', n=20, m='metal', gloss=.9, smooth=60); k.ball(.042, (0, 0, -.35), col='iron', n=1, m='metal'); k.tube([(0, 0, -.10), (0, 0, -.33)], .008, col='iron', n=4, round=False)
             k.tube([(0, 0, -.36), (.02, 0, -.52), (0, 0, -.72)], .010, col='cream', n=4, m='cloth')
 
@@ -316,10 +301,7 @@ def shelves(x, y0, y1):
                 if q.random() < .88: carton(k, c, .36, h, (a + c / 2, -.27, z + .035), q.uniform(-5, 5), q=q)
                 a += c + q.uniform(.02, .08)
         with k.at(0, 0, 2.30, rx=20):
-            k.box(L + .3, .72, .04, (0, -.34, 0), col='walnut', m='wood', b=0, sub=1)
-            for r in range(2):
-                a = -L / 2 - .15
-                while a < L / 2 + .10: c = min(q.uniform(.22, .40), L / 2 + .15 - a); k.box(c - .012, .44, .032, (a + c / 2, -.20 - r * .32, .050), (4, 0, q.uniform(-1.5, 1.5)), SHAKE, m='shingle', b=0, j=.07); a += c
+            k.box(L + .34, .80, .07, (0, -.36, 0), col=SHAKE, m='shingle', b=.012, seg=1, sub=.9)
 
 def hand_truck(x, y, rz):
     """Two wheels, a tired back, three parcels at a time."""
@@ -338,12 +320,11 @@ def post_box(x, y, rz):
         marks(k, [(0, .56, .24, .155, 'cream')], -.254); [k.box(.146, .003, .014, (s * .058, -.2555, .593), (0, s * 31, 0), 'navy', b=0, mid=True) for s in (1, -1)]
         k.box(.012, .012, .20, (.285, .05, .78), col='orange', b=0); k.box(.012, .13, .08, (.285, 0, .96), col='orange', b=0); k.solid(0, 0, .6, h=1.3)
 
-def wheel(r, y=0, spokes=10, tire=.021, at=(0, 0, 0)):
+def wheel(r, y=0, spokes=8, tire=.021, at=(0, 0, 0)):
     ring = lambda R, n: [(R * math.cos(i * math.tau / n), 0, R * math.sin(i * math.tau / n)) for i in range(n)]
     with k.at(*at):
         k.tube(ring(r - tire, 26), tire, col='rubber', n=6, round=False, closed=True); k.tube(ring(r - tire * 2.3, 26), tire * .5, col='silver', n=4, round=False, closed=True, m='metal', gloss=.6); k.cyl(.022, .09, rot=(90, 0, 0), col='silver', n=8, b=0, mid=True, m='metal')
-        with k.small():
-            for i in range(spokes): a = i * math.tau / spokes; k.tube([(.02 * math.cos(a), .018 * (-1) ** i, .02 * math.sin(a)), ((r - .05) * math.cos(a), 0, (r - .05) * math.sin(a))], .0032, col='silver', n=3, round=False, m='metal')
+        for i in range(spokes): a = i * math.tau / spokes; k.tube([(.02 * math.cos(a), .014 * (-1) ** i, .02 * math.sin(a)), ((r - .05) * math.cos(a), 0, (r - .05) * math.sin(a))], .0075, col='silver', n=3, round=False, m='metal')
 
 def bicycle(x, y, rz, col='duck'):
     """An old town bike. It looks along +y; its own side view is drawn with x forward and z up."""
@@ -374,7 +355,7 @@ def trailer(x, y, rz=0):
     q = random.Random(31)
     with k.at(x, y, lie(x, y) + .02, rz=rz):
         for s in (1, -1):
-            with k.at(s * .50, 0, .26, rz=90): wheel(.26, spokes=8)
+            with k.at(s * .50, 0, .26, rz=90): wheel(.26, spokes=6)
             k.box(.03, 1.16, .13, (s * .41, 0, .52), col='oak', m='wood', b=.006, seg=1); k.box(.03, 1.16, .13, (s * .41, 0, .67), col='oak', m='wood', b=.006, seg=1, j=.05)
             for yy in (-.52, 0, .52): k.box(.03, .05, .38, (s * .435, yy, .42), col='walnut', m='wood', b=0)
         for yy in (-.58, .58): k.box(.82, .03, .13, (0, yy, .52), col='oak', m='wood', b=.006, seg=1); k.box(.82, .03, .13, (0, yy, .67), col='oak', m='wood', b=.006, seg=1, j=.05)
@@ -424,12 +405,12 @@ def drone(x, y, z, rz):
 
 # ---------- the garden ----------
 def sunflower(x, y, h, turn, q):
-    z = lie(x, y); lean = q.uniform(-.10, .10); face = q.uniform(8, 30); k.tube([(x, y, z), (x + lean * .4, y, z + h * .5), (x + lean, y - .03, z + h)], .018, col='moss', n=5, m='leaf')
-    for i in range(5):
-        a = i * 2.3 + q.random(); zz = z + h * (.22 + .13 * i); l = .26 * (1.1 - .10 * i); c, s = math.cos(a), math.sin(a); p = Vector((x + lean * zz / h * .5, y, zz)); V = [p, p + Vector((c * l * .5 - s * .085, s * l * .5 + c * .085, .05)), p + Vector((c * l, s * l, -.06)), p + Vector((c * l * .5 + s * .085, s * l * .5 - c * .085, .05))]; k.mesh([tuple(v) for v in V], [(0, 1, 2, 3)], col='leaf', m='leaf', mods=[thicken(.010)], j=.06)
+    z = lie(x, y); lean = q.uniform(-.10, .10); face = q.uniform(8, 30); k.tube([(x, y, z), (x + lean * .4, y, z + h * .5), (x + lean, y - .03, z + h)], .024, col='moss', n=5, m='leaf')
+    for i in range(4):
+        a = i * 2.3 + q.random(); zz = z + h * (.20 + .17 * i); l = .36 * (1.1 - .10 * i); c, s = math.cos(a), math.sin(a); p = Vector((x + lean * zz / h * .5, y, zz)); V = [p, p + Vector((c * l * .5 - s * .12, s * l * .5 + c * .12, .06)), p + Vector((c * l, s * l, -.08)), p + Vector((c * l * .5 + s * .12, s * l * .5 - c * .12, .06))]; k.mesh([tuple(v) for v in V], [(0, 1, 2, 3)], col='leaf', m='leaf', mods=[thicken(.012)], j=.06)
     with k.at(x + lean, y - .04, z + h, rz=turn, rx=90 - face):
-        r = q.uniform(.095, .13); k.lathe([(0, -.03), (r * .7, -.028), (r, 0), (r * .8, .028), (0, .020)], col='#5a3a22', n=10, m='leaf')
-        for i in range(13): a = i * math.tau / 13; c, s = math.cos(a), math.sin(a); f = lambda u, v, w: (c * u - s * v, s * u + c * v, w); k.mesh([f(r * .85, -.030, .0), f(r * 1.55, -.036, .018), f(r * 2.1, 0, -.004), f(r * 1.55, .036, .018), f(r * .85, .030, .0)], [(0, 1, 2, 3, 4)], col='#f0b02a', m='leaf', mods=[thicken(.010)], j=.06)
+        r = q.uniform(.12, .16); k.lathe([(0, -.03), (r * .7, -.028), (r, 0), (r * .8, .03), (0, .022)], col='#5a3a22', n=9, m='leaf')
+        for i in range(11): a = i * math.tau / 11; c, s = math.cos(a), math.sin(a); f = lambda u, v, w: (c * u - s * v, s * u + c * v, w); k.mesh([f(r * .85, -.044, .0), f(r * 1.5, -.056, .02), f(r * 2.1, 0, -.004), f(r * 1.5, .056, .02), f(r * .85, .044, .0)], [(0, 1, 2, 3, 4)], col='#f0b02a', m='leaf', mods=[thicken(.012)], j=.06)
 
 def picket_fence(points, h=.78):
     q = random.Random(9)
@@ -463,12 +444,11 @@ def yard():
     for w, d, h, x, y, z, t in ((.62, .46, .40, .30, -.55 - .9, 0, 4), (.56, .44, .36, .28, -1.43, .40, -7), (.42, .36, .30, .34, -1.42, .76, 12), (.50, .42, .34, -.34, -1.50, 0, -10), (.38, .34, .28, -.32, -1.52, .34, 8), (.40, .30, .24, 3.35, -.55, 0, 18)): carton(k, w, d, h, (x, y, z), t, q=q)
     skateboard((-.55, -2.85, 0), 74); carton(k, .46, .38, .32, (-.68, -2.89, .13), 80, q=q); carton(k, .34, .30, .24, (-.66, -2.88, .45), 62, q=q); carton(k, .24, .20, .16, (-.36, -2.80, .13), 70, q=q)
     for x, y, h in ((-.75, .02, 1.95), (-1.20, -.10, 2.25), (-1.62, .04, 1.80), (-2.10, -.12, 2.1), (-.98, -.42, 1.55), (-1.85, -.50, 1.65), (-2.6, -.02, 1.9)): sunflower(x, y, h, q.uniform(-20, 35), q)
-    foliage(k, [((-1.6 + i * .42, -.62 + .1 * (i % 2), .16), (.30, .24, .22)) for i in range(-3, 4)], 50, .07, ('leaf', 'sage', 'moss'), 12, .7)
+    foliage(k, [((-1.6 + i * .42, -.62 + .1 * (i % 2), .16), (.30, .24, .22)) for i in range(-3, 4)], 46, .11, ('leaf', 'sage', 'moss'), 12, .75)
     picket_fence([(-4.6, -5.4), (-2.3, -5.7), (-.1, -5.9)]); picket_fence([(-4.6, -5.4), (-4.9, -2.6), (-4.7, .2)])
-    right, left = (HOUSE[0] + W / 2 + .30, .12, 3.18), (HOUSE[0] - W / 2 - .30, .12, 3.18); poles = [(4.75, -7.05), (-.75, -5.45)]
-    for x, y in poles: k.box(.10, .10, 3.6, (x, y, lie(x, y) - .4), (0, 0, 12), 'walnut', m='wood', b=.012, seg=1); k.ball(.07, (x, y, lie(x, y) + 3.23), col='walnut', n=1, m='wood'); k.solid(x, y, .2, h=3)
-    a, b = ((x, y, lie(x, y) + 3.08) for x, y in poles)
-    string_lights(k, right, a, .42, every=6, p=.07); string_lights(k, a, b, .40, every=6, p=.07); string_lights(k, b, left, .40, every=7, p=.07); edging([(-1.05, -.9), (-1.15, -3.0), (-.75, -4.7), (.3, -5.75), (2.2, -6.45), (4.6, -6.75), (6.3, -7.0)])
+    left, pole, gate = (HOUSE[0] - W / 2 - .30, .12, 3.18), (-.75, -5.45), (6.03, .50, 3.02)
+    k.box(.11, .11, 3.7, (*pole, lie(*pole) - .4), (0, 0, 12), 'walnut', m='wood', b=.012, seg=1); k.ball(.08, (*pole, lie(*pole) + 3.33), col='walnut', n=1, m='wood'); k.solid(*pole, .2, h=3); top = (*pole, lie(*pole) + 3.18)
+    festoon(k, top, gate, .50, every=6, p=.42); festoon(k, top, left, .40, every=7, p=.42); edging([(-1.05, -.9), (-1.15, -3.0), (-.75, -4.7), (.3, -5.75), (2.2, -6.45), (4.6, -6.75), (6.3, -7.0)])
 
 def edging(points):
     """Field stones hold the paving together."""
@@ -496,4 +476,5 @@ with k.at(*YARD['at'], YARD['h'], rz=YARD['rz']):
     with k.at(*HOUSE, 0): house()
     slide(); yard(); facts()
 by_the_sea()
+peel(k, ground)
 k.save()

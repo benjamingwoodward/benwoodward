@@ -58,6 +58,10 @@ def patch(k, outline, at=(0, 0, 0), rz=0, col='cream', m='plain', **kw):
     """Something painted on the ground or on a table: one face that looks up."""
     k.mesh([(x, y, 0) for x, y in outline], [tuple(range(len(outline)))], at, (0, 0, rz), col, m=m, smooth=0, keep=True, **kw)
 
+def both(k, V, F, **kw):
+    """Thin things that are seen from two sides: leaves, petals. The back gets its own corners."""
+    n = len(V); k.mesh(list(V) + list(V), list(F) + [tuple(i + n for i in reversed(f)) for f in F], smooth=0, keep=True, **kw)
+
 def disc(r, n=12, x=0, y=0, k=1): return [(x + r * math.cos(i * math.tau / n), y + r * k * math.sin(i * math.tau / n)) for i in range(n)]
 
 

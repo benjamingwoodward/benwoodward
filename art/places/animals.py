@@ -292,14 +292,14 @@ def seal(name, at):
     c.limb([(.150, .230, .130, .050, .022), (.230, .150, .060, .052, .014), (.262, .070, .036, .024, .008)], .03, side=(.4, .2, 1), both=True)
     with c.turn(P0, turn): c.egg((0, 0, 0), (.070, .084, .064), melt=.04).egg((.021, .074, -.018), (.031, .030, .025), melt=.012, both=True).egg((0, .060, -.040), (.030, .030, .020), melt=.02).egg((.041, .054, .020), (.016, .014, .014), melt=.012, both=True, dig=True)
     for s in (1, -1): c.limb([(s * .02, -.590, .175, .036, .016), (s * .060, -.700, .225, .052, .012), (s * .095, -.790, .270, .046, .006)], .02, side=(0, .4, 1))
-    V, T = c.mesh(2300, .011); spots = []
-    for i in range(17): y = -.46 + .058 * i; a = math.radians((62 + 47 * i) % 150 + 15); r = float(np.interp(y, [-.45, 0, .45], [.09, .19, .12])); spots.append((np.array((r * math.cos(a), y, float(np.interp(y, [-.45, 0, .45], [.13, .165, .28])) + r * .95 * math.sin(a))), q.uniform(.028, .042)))
-    freckles = band(lambda P: np.min([np.linalg.norm((P - p) * [1, 1 / 1.25, 1], axis=1) - r for p, r in spots], 0), .0060)
-    coat_ = [(belly, lambda P: P[:, 2] - np.interp(P[:, 1], [-.6, -.2, .2, .5], [.13, .085, .115, .27]), .07), (ring_, freckles, 0)]; V, head, T = take(V, T, lambda P: (neck - P) @ np.array((0, .75, .66)), c); top = .415
+    V, T = c.mesh(1700, .012); spots = []
+    for i in range(12): y = -.44 + .078 * i; a = math.radians((62 + 47 * i) % 150 + 15); r = float(np.interp(y, [-.45, 0, .45], [.09, .19, .12])); spots.append((np.array((r * math.cos(a), y, float(np.interp(y, [-.45, 0, .45], [.13, .165, .28])) + r * .95 * math.sin(a))), q.uniform(.034, .050)))
+    pale = lambda P: np.min([np.linalg.norm((P - p) * [1, 1 / 1.3, 1], axis=1) - r for p, r in spots], 0); coat_ = [(belly, lambda P: P[:, 2] - np.interp(P[:, 1], [-.6, -.2, .2, .5], [.13, .085, .115, .27]), .07), (ring_, pale, 0)]; V, head, T = take(V, T, lambda P: (neck - P) @ np.array((0, .75, .66)), c); top = .40
     with k.node(name + '_rock', at):
-        k.rock(1, (0, -.10, -.30), (1.02, 1.30, .72), 'stone2', n=34, seed=5, b=.07); k.rock(.55, (.80, -.70, -.22), (1, .8, .72), 'stone', n=16, seed=8, b=.07); k.rock(.42, (-.78, .70, -.20), (1, 1.1, .75), 'stone2', n=16, seed=3, b=.07)
-        s_ = Clay().egg((-.42, -.86, .30), (.40, .34, .10), (0, 12, 20), 0).egg((.50, .72, .22), (.36, .30, .09), (0, -14, 0), .05).egg((.92, -.72, .16), (.36, .30, .08), melt=.05); flesh(k, s_, *s_.mesh(420, .03), 'snow', m='snow', gloss=0)
-        k.lathe([(1.72, -.02), (1.62, .035), (1.1, .05), (0, .05)], (.02, -.02, 0), col='ice', n=22, m='ice', gloss=.6)
+        flat = Clay().stone((0, 0, 0), 1.2, (1, 1.2, .52), 13, 6, .05); z = np.linspace(0, 1, 200); lift = top - z[np.argmax(flat(np.stack([0 * z, 0 * z, z], 1)) > 0)] - .03                # its top is where the seal lies
+        flat = Clay().stone((0, -.08, lift), 1.2, (1, 1.2, .52), 13, 6, .05); side = Clay().stone((.98, -.80, .02), .60, (1, .9, .8), seed=8).stone((-.92, .74, .02), .52, (1, 1.1, .85), seed=3); above = lambda V, T: T[V[T][:, :, 2].max(1) > -.06]
+        for g, col, n in ((flat, '#6c7186', 150), (side, '#7d8296', 150)): V_, T_ = g.mesh(n, .08); flesh(k, g, V_, above(V_, T_), col, m='stone', gloss=0, crisp=True)
+        s_ = Cap(side, .15, .30); flesh(k, s_, *s_.mesh(200, .06), 'snow', m='snow', gloss=0); k.lathe([(1.72, -.02), (1.60, .04), (1.0, .05)], (.02, -.02, 0), col='ice', n=18, m='ice', gloss=.6)
     with k.node(name + '_body', (0, 0, top), parent=name + '_rock'): flesh(k, c, V, T, back, coat_, gloss=.45); k.ball(1, neck, k=(.098, .098, .096), col=back, n=2, gloss=.45)
     with k.node(name + '_head', tuple(neck), parent=name + '_body'):
         flesh(k, c, V, head, back, coat_ + [('#6d6a69', near((0, .085, -.018), (.056, .046, .030), seen_from(P0, turn)), .03)], at=neck, gloss=.45)

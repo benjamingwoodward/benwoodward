@@ -177,7 +177,7 @@ class Blanket:
             mid = np.array([((e.verts[0].co + e.verts[1].co) / 2)[:2] for e in bm.edges]); long = np.array([e.calc_length() for e in bm.edges]) > fine(*mid.T)
             if not long.any(): break
             bmesh.ops.subdivide_edges(bm, edges=[e for e, l in zip(bm.edges, long) if l], cuts=1); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
-        bm.verts.index_update(); V = np.array([v.co[:] for v in bm.verts]); T = [[v.index for v in f.verts] for f in bm.faces]; bm.free(); V[:, 2] = self(V[:, 0], V[:, 1])
+        bm.verts.index_update(); V = np.array([v.co[:] for v in bm.verts]); T = np.array([[v.index for v in f.verts] for f in bm.faces]); bm.free(); V[:, 2] = self(V[:, 0], V[:, 1]); a, b, c = (V[T[:, i]] for i in range(3)); T = T[np.cross(b - a, c - a)[:, 2] > 1e-5].tolist()      # nothing may lie on its back
         me = bpy.data.meshes.new('b'); me.from_pydata(V.tolist(), [], T); me.polygons.foreach_set('use_smooth', np.ones(len(T), bool)); me.normals_split_custom_set_from_vertices(self.slope(V[:, 0], V[:, 1]).tolist()); o = bpy.data.objects.new('b', me); SCENE.collection.objects.link(o); k.add(o, 'snow', m='snow', j=.004)      # j: neighboring pieces must not share their corners, so that each is painted as one
 
 

@@ -1,225 +1,233 @@
-"""The other machines of the yard: the seismometer, the electric car with its track, the planes and what they need to fly.
+"""The other machines of the yard: the seismometer, the electric car, the planes and what they need to fly.
 
 Each one is drawn around its own middle on the ground, with its front toward -y.
 """
 from shed_bits import *
-from shed_house import BEAM, CREAM, HONEY, ROOF, TEAL, boarding, lath, letters, worn
+from shed_house import BEAM, CREAM, TEAL, letters
 
-METAL = dict(col='steel', m='metal', gloss=.55)
-DARK = dict(col='#2a2a30', m='metal', gloss=.4)
-RAINBOW = ('red', 'orange', 'yellow', 'green', 'blue', 'purple', 'grey')
+IRON = dict(col='#2b2c35', m='metal', gloss=.4)
+STEEL = dict(col='#c3ced8', m='metal', gloss=.55)
+BRASS = dict(col='#dca63a', m='metal', gloss=.7)
+KRAFT, RUBBER, INK, FLAME = '#b9824f', '#2a2930', '#1c2f4a', '#ef5a24'
 
 
 # ---------- the seismometer ----------
-def seismometer(k, z):
+PAPER = dict(x0=-1.22, x1=.52, y=-.34, z=1.02)                              # the strip of paper between the drums: ends, front, lower edge
+PEN = dict(x=1.05, z=1.37, length=.75)                                      # where the needle turns, and how long it is
+
+def seismometer(k):
     """The road shakes the ground, the heavy weight on its spring stays where it is, and the needle draws the difference.
 
-    drum, drum2   turn around z and pull the paper to the left
-    needle        swings around y, 16 degrees each way. Its pen touches the paper at .906 of the width of the panel `trace`
-    mass, spring  the weight moves along z, the spring is stretched along z from its upper end
+    drum, drum2    turn around z and pull the paper to the left
+    needle         swings around y, 14 degrees each way. Its pen touches the paper .906 of the way along the panel `trace`
+    mass, spring   the weight moves along z, the spring is stretched along z from its upper end
     """
-    w, base, top = 3.05, .52, 2.62
-    k.box(3.5, 1.62, .16, (0, 0, -.04), col='concrete', m='stone', b=.03, seg=1, sub=.7, grad=worn(z, .5, .12, '#6b6a58')); k.box(3.12, 1.24, base - .10, (0, 0, .10), col='#c6c1b7', m='stone', b=.045, seg=2, sub=.5, top=(.975, .94), grad=worn(z + .1, .42, .22, '#7d7a66'))
-    with k.small():
-        for i in range(9): k.cyl(.012, .006, (-1.35 + i * .335, -.595, .30), (90, 0, 0), '#8f8b80', n=6, b=0)                # holes of the formwork
+    back, top = .50, 2.42; block(k, 3.9, 1.75, .50, (0, 0, -.40), col='#d5cbb6', m='stone', skip='b'); block(k, 3.45, 1.40, .42, (0, 0, .10), col='#c5b9a2', m='stone', skip='b', top=(.97, .94), sub=1.4); z = .52
+    with k.at(0, back): wall(k, -1.50, 1.50, lambda x: top + .22, z0=z, col='#24576a', deep=0, step=1.6)
+    with k.at(0, back + .05, 0, rz=180): wall(k, -1.50, 1.50, lambda x: top + .06, z0=z, col='#24576a', deep=0, step=1.6)
     for sx in (1, -1):
-        for sy in (1, -1): k.box(.115, .115, top - base - (.16 if sy > 0 else 0), (sx * 1.40, sy * .44, base), col=BEAM, b=.012, seg=1, m='wood', sub=.8); k.box(.19, .19, .05, (sx * 1.40, sy * .44, base), b=.006, seg=1, **DARK); [bolt(k, .016, .03, (sx * 1.40 + a * .07, sy * .44 - b * .07, base + .05)) for a, b in ((1, 1), (-1, 1))]
-    with k.at(0, .46): boarding(k, -1.36, 1.36, lambda x: 2.36, z0=base + .02, cols=('#2f5e63', '#2b575c', '#33666b', '#2d5b60'), seed=5, d=.025, wide=(.19, .25))
-    for x in (-1.40, 1.40): k.box(.09, .80, .09, (x, 0, 2.22), col=BEAM, b=.01, seg=1, m='wood'); k.box(.05, .78, .30, (x, 0, base + .02), col='#2b575c', b=.006, seg=1, m='boards')
-    k.box(2.95, .10, .13, (0, -.44, top - .13), col=BEAM, b=.012, seg=1, m='wood', sub=.8)
-    roof(k, 3.45, 1.55, (0, 0, top + .02), -9)
-    # the paper
-    x0, x1, y, lo = -1.17, .47, -.12, 1.30; mid = (x0 + x1) / 2
-    k.box(x1 - x0, .004, .50, (mid, y - .200, lo + .05), col='#f3ecd8', b=0, sub=.3); k.box(x1 - x0, .004, .50, (mid, y + .200, lo + .05), col='#e9e0c8', b=0)
-    k.panel('trace', 1.6, .5, (mid, y - .2055, lo + .30))
+        for sy in (1, -1): block(k, .15, .15, top - z + (.18 if sy < 0 else .0), (sx * 1.52, sy * .52, z), col=CREAM, m='wood', skip='bt', sub=1.1)
+        block(k, .09, .96, .11, (sx * 1.52, 0, z + .22), col=CREAM, m='wood', skip=''); block(k, .07, .96, .30, (sx * 1.52, .0, z), col='#24576a', m='boards', skip='b')
+    with k.at(0, 0, top + .24, rx=-8):                                                                                  # the roof falls to the back
+        block(k, 3.75, 1.85, .09, col='#e4572e', m='metal', gloss=.35, skip='b', sub=1.3); [block(k, .07, 1.85, .055, ((i - 3) * .57, 0, .09), col='#f37a4e', m='metal', gloss=.35, skip='b') for i in range(7)]
+    with k.at(0, -.96, top + .22):                                                                                      # its name
+        block(k, 3.0, .07, .50, col=INK, m='wood', skip='k'); [block(k, .08, .36, .08, (x, .20, .16), skip='', **IRON) for x in (-1.1, 1.1)]
+        letters(k, 'SEISMOMETER', .32, (0, -.045, .25), '#ffd57e', .02, 2, 6, .03, m='wood')
+    # the paper and the two drums that pull it
+    x0, x1, y, lo = PAPER['x0'], PAPER['x1'], PAPER['y'], PAPER['z']; mid = (x0 + x1) / 2
+    k.mesh([(x0, y, lo), (x1, y, lo), (x1, y, lo + .70), (x0, y, lo + .70)], [(0, 1, 2, 3)], col='#fdf5e0', keep=True, smooth=0); k.mesh([(x0, y + .46, lo), (x1, y + .46, lo), (x1, y + .46, lo + .70), (x0, y + .46, lo + .70)], [(3, 2, 1, 0)], col='#f1e6ca', keep=True, smooth=0)
+    k.panel('trace', 1.6, .5, (mid, y - .006, lo + .35))
     for x, name in ((x0, 'drum'), (x1, 'drum2')):
-        with part(k, name, x, y, lo): drum(k)
-        for zz in (lo - .10, lo + .66): k.box(.12, .30, .05, (x, y, zz), b=.008, seg=1, **DARK); k.cyl(.045, .06, (x, y, zz - .005), **METAL, n=12, b=0)
-        k.box(.05, .05, .82, (x, .16, lo - .12), b=.006, seg=1, **DARK); [k.box(.05, .30, .05, (x, .05, zz), b=.006, seg=1, **DARK) for zz in (lo - .10, lo + .66)]
-    for zz in (lo - .10, lo + .69): k.box(2.62, .05, .05, (0, .16, zz), b=.006, seg=1, **DARK)
-    k.box(1.50, .03, .025, (mid, y - .185, lo + .015), col='gold', b=0, m='metal', gloss=.7)                              # a rail that keeps the paper flat
-    k.box(.16, .16, .15, (x0 + .33, y + .04, lo + .70), b=.012, seg=1, **DARK); k.cyl(.045, .03, (x0 + .33, y + .04, lo + .64), col='gold', n=10, b=0, m='metal'); k.box(.10, .005, .07, (x0 + .33, y - .044, lo + .74), col='orange', b=0)   # the motor that turns the first drum
-    # the needle and the weight that holds it still
-    px, pz = .98, lo + .30; k.box(.10, .16, .60, (px, .06, pz - .30), b=.012, seg=1, **DARK); k.cyl(.040, .26, (px, -.20, pz), (-90, 0, 0), n=12, b=0, **METAL); k.box(.05, .05, .5, (px, .16, pz - .62), b=0, **DARK)
-    with part(k, 'needle', px, y - .24, pz): needle(k)
-    mx = 1.20; k.box(.30, .30, .05, (mx - .02, -.06, 2.38), b=.008, seg=1, **DARK); k.cyl(.02, .07, (mx, -.06, 2.32), n=8, b=0, **METAL)
-    with part(k, 'spring', mx, -.06, 2.34): spring(k, .055, -.42, 9, .010, col='silver', gloss=.8, step=8)
-    with part(k, 'mass', mx, -.06, 1.92):
-        k.cyl(.018, .09, (0, 0, -.06), n=8, b=0, **METAL); k.cyl(.115, .24, (0, 0, -.30), col='#b98a3c', b=.018, seg=2, n=20, m='metal', gloss=.75); k.cyl(.118, .02, (0, 0, -.15), col='#7d5c26', n=20, b=0, m='metal'); k.cyl(.012, .34, (0, 0, -.64), n=6, b=0, **METAL); k.cyl(.075, .012, (0, 0, -.64), n=12, b=0, **METAL)
-        k.box(.16, .03, .02, (-.13, -.08, -.32), b=0, **METAL)
-    k.lathe([(0, 0), (.115, 0), (.115, .26), (.104, .26), (.104, .02), (0, .02)], (mx, -.06, 1.14), col='#a9c4c0', n=16, gloss=.9, m='glass'); k.cyl(.100, .15, (mx, -.06, 1.155), col='#c98a2f', n=14, b=0, gloss=.9); k.box(.34, .34, .05, (mx - .02, -.04, 1.09), b=.008, seg=1, **DARK); k.box(.05, .05, .58, (mx, .10, base), b=0, **DARK)       # oil in a jar slows it down
-    console(k, -1.30, .62, base + .06)
-    # the name, and three feelers in the ground next to the road
-    k.box(1.78, .05, .33, (-.12, -.80, top + .02), col=CREAM, b=.012, seg=1, m='wood', sub=.5); [lath(k, a, b, .04, .03, -.82, '#2f5e63') for a, b in (((-1.01, top + .02), (.77, top + .02)), ((-1.01, top + .35), (.77, top + .35)), ((-1.0, top + .02), (-1.0, top + .35)), ((.76, top + .02), (.76, top + .35)))]
-    letters(k, 'SEISMOMETER', .235, (-.12, -.836, top + .185), '#2b2a2f', .02, 2, 6, .012, m='wood'); [k.box(.04, .20, .04, (x, -.74, top - .02), b=0, **DARK) for x in (-.80, .56)]
-    k.cyl(.018, 1.9, (-.12 - .95, -.62, top - .15), (0, 90, 0), col='#ffd9a0', n=6, b=0, glow=.9, m='led'); k.box(1.96, .09, .03, (-.12, -.62, top - .115), b=.006, seg=1, **DARK); [k.lamp(x, -.60, top - .26, 2.6, 'lamp', .55, .06, .3, 1) for x in (-.80, .55)]
-    k.solid(0, 0, 3.3, 1.5, 2.6)
+        with part(k, name, x, y + .23, lo - .06): drum(k)
+        rod(k, (x, y + .23, lo - .20), (x, y + .23, lo + .92), .045, n=6, **STEEL)
+        for zz in (lo - .24, lo + .84): block(k, .16, .70, .08, (x, y + .47, zz), skip='', **IRON)
+    for zz in (lo - .24, lo + .84): block(k, 2.86, .10, .08, (0, y + .78, zz), skip='', **IRON)
+    # the needle, and the weight that holds it still
+    px, pz = PEN['x'], PEN['z']; block(k, .14, .60, .14, (px, .18, pz), skip='', mid=True, **IRON); k.cyl(.075, .10, (px, -.10, pz), (90, 0, 0), n=10, b=0, **BRASS)
+    with part(k, 'needle', px, y - .06, pz): needle(k)
+    mx = 1.28; block(k, .34, .50, .07, (mx - .04, .22, 2.30), skip='', **IRON)
+    with part(k, 'spring', mx, .02, 2.31): spring(k, .085, -.40, 5, .020, col='#eef2f5', step=7)
+    with part(k, 'mass', mx, .02, 1.91):
+        k.lathe([(0, 0), (.09, 0), (.185, -.05), (.185, -.34), (.09, -.39), (0, -.39)], n=14, smooth=30, **BRASS); k.cyl(.19, .07, (0, 0, -.23), col='#e4572e', n=14, b=0, mid=True); rod(k, (0, 0, -.38), (0, 0, -.80), .022, **STEEL); rod(k, (0, 0, -.44), (0, -.42, -.52), .022, **STEEL)
+    k.lathe([(.16, 0), (.16, .20), (.14, .20), (.14, .16), (0, .16)], (mx, .02, 1.0), col='#c98a2f', n=12, gloss=.8, smooth=30); block(k, .40, .55, .06, (mx, .20, .94), skip='', **IRON)                                              # oil in a jar slows it down
+    with k.at(0, -.60, z): console(k, -1.44, 1.44)
+    for x in (-.75, .75): k.lamp(x, -.62, top - .02, 2.8, 'lamp', .55, .07, .4, 1)
+    block(k, 2.4, .10, .05, (0, -.62, top + .04), col='#ffdba0', skip='tk', glow=.9, m='led'); k.solid(0, 0, 3.5, 1.5, 2.6)
 
-def roof(k, w, d, at, tilt, n=None):
-    """Corrugated iron on two battens. tilt: how much it falls toward the back, in degrees."""
-    n = n or round(w / .115); V, F, m = [], [], n * 4
-    for i in range(m + 1):
-        x, z = -w / 2 + w * i / m, .022 * math.cos(i * math.pi / 2)
-        V += [(x, -d / 2, z), (x, d / 2, z)]
-    F = [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(m)]
-    with k.at(*at, rx=tilt):
-        rust = lambda P, C: C + (lin('#8a5a3c') - C) * (.55 * np.clip(np.sin(P[:, 0:1] * 5.3 + 1.2 * np.sin(P[:, 1:2] * 2.1)) - .55, 0, 1) / .45 * .8)
-        k.mesh(V, F, (0, 0, .05), col='#8d9a9c', m='metal', gloss=.4, smooth=60, mods=[thicken(.010)], grad=rust)
-        for y in (-d / 2 + .16, d / 2 - .22): k.box(w - .10, .07, .07, (0, y, -.045), col=BEAM, b=0, m='wood')
-        with k.small(): [k.cyl(.016, .02, (-w / 2 + .2 + i * (w - .4) / 5, y, .072), col='#5a4030', n=6, b=0, m='metal') for i in range(6) for y in (-d / 2 + .16, d / 2 - .22)]
+def drum(k, r=.225, h=.82):
+    """Holds the paper. The brass crosses on top show that it turns."""
+    k.cyl(r, h - .10, (0, 0, .05), col='#efe2c2', n=14, b=0, smooth=40)
+    for z in (0, h - .07): k.cyl(r + .045, .07, (0, 0, z), n=14, b=0, smooth=40, **BRASS)
+    for a in (0, 90): block(k, r * 1.7, .06, .03, (0, 0, h), (0, 0, a), '#8a5a1e', 'b', m='metal')
 
-def drum(k, r=.198, h=.60):
-    """Holds the paper. The holes in its rims show that it turns."""
-    k.cyl(r, h - .08, (0, 0, .04), col='#efe6cf', n=26, b=0, sub=.3)
-    for z in (0, h - .04): k.cyl(r + .035, .035, (0, 0, z), col='#c39a4a', n=26, b=.006, seg=1, m='metal', gloss=.7)
-    for i in range(6): a = i * math.tau / 6; k.cyl(.035, .012, (.13 * math.cos(a), .13 * math.sin(a), h - .008), col='#4a3a1c', n=8, b=0)
-    k.cyl(.03, .10, (0, 0, h - .02), n=8, b=0, **METAL); k.box(.012, .10, .012, (0, .16, h + .0), col='red', b=0)
+def needle(k):
+    """A long arm with a pen at its end. A brass weight on the other side keeps it level."""
+    L = PEN['length']; k.slab([(.06, -.045), (-L + .06, -.022), (-L + .06, .022), (.06, .045)], .035, col='#e0301e', b=0, gloss=.4); k.cyl(.075, .06, (0, -.01, 0), (90, 0, 0), n=10, b=0, mid=True, **BRASS); rod(k, (.05, 0, 0), (.24, 0, 0), .020, **STEEL)
+    k.lathe([(0, 0), (.028, .06), (.032, .15), (0, .15)], (-L, .055, 0), (90, 0, 0), INK, n=6)
 
-def needle(k, L=.68):
-    """A long, light arm with a pen at its end, and a brass weight that balances it."""
-    k.slab([(.05, -.022), (-L + .06, -.007), (-L + .06, .007), (.05, .022)], .014, col='#e8452a', b=0, m='metal', gloss=.5); k.cyl(.034, .05, (0, 0, 0), (90, 0, 0), 'gold', n=14, b=.004, seg=1, mid=True, m='metal', gloss=.8); screw(k, .018, (0, -.024, 0))
-    k.box(.19, .014, .020, (.12, 0, 0), b=0, mid=True, **METAL); k.cyl(.036, .05, (.20, 0, 0), (0, 90, 0), 'gold', n=12, b=.006, seg=1, mid=True, m='metal', gloss=.8)
-    k.box(.055, .045, .045, (-L + .03, .004, 0), col='#24242a', b=.006, seg=1, mid=True); k.cyl(.014, .05, (-L, .030, 0), (90, 0, 0), '#3b74b8', n=8, b=0); k.tube([(-L + .05, .0, .015), (-L + .20, .01, .055), (-.10, .012, .035), (.02, .02, .02)], .006, col='#3b74b8', n=4)
+def console(k, x0, x1, d=.40, h=.44):
+    """The electronics in their case, laid out as in the first one: display on a green board, white breadboard, dark blue controller, wires in all colors. The display is the panel `lcd`."""
+    w, x = x1 - x0, (x0 + x1) / 2; block(k, w, d, .05, (x, d / 2, 0), col=CREAM, skip='b'); block(k, w, .05, h, (x, d - .02, 0), col='#e9dcc0', skip='kb'); [block(k, .05, d, h, (u, d / 2, 0), col=CREAM, skip='b') for u in (x0, x1)]
+    with k.at(x0 + .72, .12, .25, rx=-12):
+        block(k, 1.26, .03, .42, col='#2f8f5a', skip='kb', mid=True, gloss=.4); block(k, 1.12, .07, .32, (0, -.01, 0), col=BLACK, skip='k', mid=True, gloss=.6); k.mesh([(-.49, -.047, -.115), (.49, -.047, -.115), (.49, -.047, .115), (-.49, -.047, .115)], [(0, 1, 2, 3)], col='#2546b4', glow=.5, m='led', keep=True, smooth=0); k.panel('lcd', .96, .22, (0, -.052, 0))
+    k.lamp(x0 + .72, -.10, .26, 1.2, '#6f8cff', .16, .05, 0)
+    with k.at(x0 + 2.22, .24, .06, rx=22): block(k, .84, .36, .04, col='#1d3b86', gloss=.4); block(k, .30, .10, .05, (.08, -.05, .04), col=BLACK, skip='b'); block(k, .15, .13, .10, (-.36, .08, .04), skip='b', **STEEL); block(k, .66, .05, .06, (.06, .15, .04), col=BLACK, skip='b'); block(k, .06, .05, .03, (.30, -.02, .04), col='#8dffa6', glow=1, m='led', skip='b')
+    k.slab([(-.08, 0), (.08, 0), (.08, .34), (-.08, .34)], .035, (x0 + 1.56, .20, .06), (-14, 0, 0), WHITE, 0); block(k, .72, .16, .05, (x0 + .62, .03, .045), col=WHITE, skip='b')
+    for i, c in enumerate(('red', 'orange', 'yellow', 'green', 'blue')): u = x0 + .78 + i * .045; k.tube([(u, .02, .09), (u + .30, -.02 - i * .012, .14 - i * .014), (u + .82, .0, .09 + i * .012), (x0 + 1.98 + i * .10, .12, .13)], .019, col=WIRE[c], n=3, gloss=.3)
+    k.tube([(x0 + 1.35, .14, .40), (x0 + 1.62, .10, .50), (x0 + 1.95, .22, .36), (x0 + 2.10, .30, .22)], .019, col='red', n=3)
+    glassy = dict(col='#eef6f3', gloss=.8); block(k, w + .04, .03, .03, (x, -.01, h), skip='', **glassy); [block(k, .022, .02, h - .05, (x0 + 1.47 + i * (x1 - x0 - 1.52) / 6, -.012, .05), skip='tbk', **glassy) for i in range(7)]       # its cover is a piece of ribbed, see-through roofing
 
-def console(k, x0, x1, z, d=.40, h=.58):
-    """The electronics, in a case made of see-through roofing sheet. The display is the panel `lcd`."""
-    w, x, y = x1 - x0, (x0 + x1) / 2, -.36
-    k.box(w, d, .025, (x, y + d / 2, z), col='#d9d2c0', b=0); k.box(w, .02, h, (x, y + d - .01, z), col='#cfc7b2', b=0, sub=.5); tilt = -14
-    with k.at(x0 + .62, y + .10, z + .33, rx=tilt):                                                                      # the display on its green board
-        k.box(1.06, .02, .40, (0, .02, 0), col='#2f8a5c', b=0, mid=True, gloss=.4); k.box(.92, .045, .29, (0, -.004, 0), col='#141418', b=.008, seg=1, mid=True, gloss=.7); k.box(.80, .004, .205, (0, -.0275, 0), col='#24409c', b=0, mid=True, glow=.55, gloss=.8, m='led'); k.panel('lcd', .78, .2, (0, -.031, 0))
-        for sx in (1, -1): [k.cyl(.020, .01, (sx * .498, .012, sz * .165), (90, 0, 0), 'gold', n=10, b=0, m='metal') for sz in (1, -1)]
-        k.box(.62, .03, .022, (-.14, .02, .180), col='black', b=0, mid=True); [k.box(.008, .05, .008, (-.42 + i * .037, -.01, .180), col='gold', b=0, mid=True, m='metal') for i in range(16)]
-    k.lamp(x0 + .62, y - .10, z + .34, 1.1, '#6f8cff', .16, .05, 0)
-    with k.at(x0 + 1.42, y + .17, z + .03):                                                                              # the board that does the thinking
-        k.box(.62, .30, .02, (0, 0, 0), (24, 0, 0), '#1f3f7a', b=0, gloss=.4)
-        with k.at(0, 0, .02, rx=24): k.box(.20, .07, .025, (.05, -.04, 0), col='black', b=0); k.box(.11, .09, .055, (-.27, .07, 0), b=0, **METAL); k.box(.10, .07, .05, (-.26, -.09, 0), col='black', b=0); k.box(.50, .025, .04, (.05, .125, 0), col='black', b=0); k.box(.44, .025, .04, (.07, -.125, 0), col='black', b=0); k.box(.03, .02, .012, (.20, .04, 0), col='#7dff9a', b=0, glow=1, m='led')
-    k.box(.56, .17, .035, (x0 + .40, y + .16, z + .025), (0, 0, 3), '#f3efe4', b=.004, seg=1); [k.box(.52, .004, .002, (x0 + .40, y + .16 + s * .07, z + .061), (0, 0, 3), ('red', '#3b74b8')[s > 0], b=0) for s in (1, -1)]
-    k.slab([(-.05, 0), (.05, 0), (.05, .28), (-.05, .28)], .02, (x0 + 1.20, y + .06, z + .10), (-14, 0, 0), '#f3efe4', 0)        # the slotted piece
-    for i, c in enumerate(RAINBOW): a = x0 + .20 + i * .03; k.tube([(a, y + .14, z + .06), (a + .10, y + .07 - i * .006, z + .13 - i * .008), (x0 + .80 + i * .02, y + .05 + i * .004, z + .05 + i * .007), (x0 + 1.22 + i * .055, y + .06, z + .08)], .0075, col=WIRE[c], n=4, gloss=.4)
-    for i, c in enumerate(('red', 'black', 'green')): k.tube([(x0 + 1.00, y + .12, z + .44), (x0 + 1.14 + i * .05, y + .10, z + .53 - i * .02), (x0 + 1.34 + i * .05, y + .20, z + .30), (x0 + 1.44 + i * .05, y + .28, z + .13)], .0075, col=WIRE[c], n=4, gloss=.4)
-    edge = dict(col='#dfe8e4', b=0, gloss=.8)
-    for zz in (z + .02, z + h): k.box(w + .02, .012, .012, (x, y - .012, zz), **edge); k.box(w + .02, d, .008, (x, y + d / 2, zz), **edge) if zz > z + .1 else None
-    n = round(w / .075); [k.box(.005, .010, h - .03, (x0 + w * i / n, y - .010, z + .03), **edge) for i in range(n + 1)]; [k.box(.008, d, h, (xx, y + d / 2, z), **edge) for xx in (x0,)]
-    with part(k, 'clear_case', x, y - .012, z + .02): k.box(w, .004, h - .02, col='#eaf4f1', b=0, m='glass', gloss=1)
-
-def feeler(k, x, y, z, rz=0, to=()):
-    """A geophone: a coil and a magnet in an orange can, pushed into the ground. to: where its cable runs."""
-    with k.at(x, y, z, rz=rz): k.cyl(.085, .13, (0, 0, .02), col='orange', b=.016, seg=2, n=16, gloss=.35); k.cyl(.030, .05, (0, 0, .15), col='black', n=10, b=0); k.cyl(.10, .02, (0, 0, .01), col='black', n=16, b=0); k.cyl(.012, .10, (0, 0, -.08), n=6, b=0, r2=.03, **METAL); k.box(.07, .003, .05, (0, -.086, .06), col='white', b=0)
-    if to: k.tube([(x, y, z + .19), (x + .02, y + .05, z + .22), *to], .012, col='black', n=4)
+def feeler(k, x, y, z, to=()):
+    """A geophone, pushed into the ground beside the road: a coil and a magnet in an orange can. to: where its cable runs."""
+    k.cyl(.15, .26, (x, y, z - .02), col='orange', n=8, b=0, gloss=.35); k.cyl(.07, .08, (x, y, z + .24), col=BLACK, n=6, b=0); k.tube([(x, y, z + .30), (x - .10, y + .04, z + .33), (x - .28, y + .08, z + .03), *to], .026, col=BLACK, n=3)
 
 
 # ---------- the electric car ----------
-AXLE, TRACK, WHEEL = .63, .49, .275                                         # half the wheelbase, half the width between the wheels, their radius
+AXLE, TRACK, WHEEL = .63, .50, .285                                         # half the wheelbase, half the width between the wheels, their radius (times the size)
+TILT, HOLD, REACH = 17, (0, .72, .56), 1.10                                 # the cardboard beam: how steep, its lower end, its length
+_t = math.radians(TILT); TIP = (0, HOLD[1] - REACH * math.cos(_t), HOLD[2] + REACH * math.sin(_t)); EYE = (0, TIP[1] - .10, TIP[2] + .50)
 
-def ecar(k, z=0):
-    """A buggy chassis with a big battery, and a cardboard beam that carries the camera over its nose.
+def ecar(k, size, steer=0, look=-34):
+    """A buggy with a big battery, and a cardboard beam that carries the camera over its nose.
 
     ecar            the whole car, front toward -y
     ecar_wheel_..   fl, fr, rl, rr: roll around x, the front ones steer around z up to 28 degrees
     eye             the camera: looks along -y, turns around z (75 degrees each way) and nods around x (-25 to 35 degrees)
     """
-    with part(k, 'ecar', 0, 0, z): chassis(k); suspension(k); power(k); neck(k)
+    at = lambda *p: tuple(v * size for v in p)
+    with part(k, 'ecar'), k.at(k=size): chassis(k); suspension(k); power(k); neck(k)
     for name, x, y in (('fl', -TRACK, -AXLE), ('fr', TRACK, -AXLE), ('rl', -TRACK, AXLE), ('rr', TRACK, AXLE)):
-        with k.node('ecar_wheel_' + name, (x, y, WHEEL), (0, 0, 0), 'ecar'): buggy_wheel(k, 1 if x > 0 else -1)
-    with k.node('eye', EYE, (6, 0, -34), 'ecar'): eye(k)
+        with k.node('ecar_wheel_' + name, at(x, y, WHEEL), (0, 0, steer if name[0] == 'f' else 0), 'ecar'), k.at(k=size): buggy_wheel(k, 1 if x > 0 else -1)
+    with k.node('eye', at(*EYE), (5, 0, look), 'ecar'), k.at(k=size): eye(k)
 
-def buggy_wheel(k, side, r=WHEEL, w=.225):
+def buggy_wheel(k, side, r=WHEEL, w=.25):
     """A wide knobby tire on a white five-spoke rim. side: where the outside is."""
-    rub = dict(col='#26252a', gloss=.12)
-    k.lathe([(r * .60, -w * .46), (r * .80, -w * .50), (r * .93, -w * .43), (r * .955, -w * .20), (r * .955, w * .20), (r * .93, w * .43), (r * .80, w * .50), (r * .60, w * .46)], rot=(0, 90, 0), n=24, smooth=50, **rub)
-    for row, (x, tilt, m) in enumerate(((-w * .36, 16, 15), (0, 0, 15), (w * .36, -16, 15))):
-        for i in range(m):
-            with k.at(rx=(i + .5 * (row % 2)) * 360 / m): k.box(w * .25, .040, .030, (x, 0, r * .94), (0, -tilt, 0), b=0, **rub)
-    for s in (1, -1):
-        for i in range(15):
-            with k.at(rx=(i + .25) * 24): k.box(.018, .026, .050, (s * w * .49, 0, r * .80), (0, s * 12, 0), b=0, **rub)
-    rim = dict(col='#ece6d8', gloss=.4); k.lathe([(r * .60, -w * .44), (r * .60, w * .44), (r * .55, w * .44), (r * .52, 0), (r * .55, -w * .44), (r * .60, -w * .44)], rot=(0, 90, 0), n=20, **rim)
-    with k.at(side * w * .20):
+    rub = dict(col=RUBBER, gloss=.12); k.lathe([(r * .60, -w * .46), (r * .82, -w * .50), (r * .93, -w * .34), (r * .93, w * .34), (r * .82, w * .50), (r * .60, w * .46)], rot=(0, 90, 0), n=18, smooth=50, **rub)
+    for i in range(14):
+        with k.at(rx=i * 360 / 14): block(k, w * .52, .055, .035, (w * .20 * (1 if i % 2 else -1), 0, r * .91), skip='b', **rub)
+    rim = dict(col=WHITE, gloss=.4); k.lathe([(r * .62, -w * .40), (r * .62, w * .40), (r * .50, w * .40), (r * .50, -w * .40)], rot=(0, 90, 0), n=14, **rim); k.cyl(r * .46, .02, rot=(0, 90, 0), col='#4a4d57', n=12, b=0, mid=True)
+    with k.at(side * w * .24):
         for i in range(5):
-            with k.at(rx=i * 72): k.slab([(-.036, .02), (.036, .02), (.026, r * .57), (-.026, r * .57)], .026, rot=(0, 0, 90), b=.004, seg=1, **rim)
-        k.cyl(.050, .05, (0, 0, 0), (0, 90, 0), n=14, b=.006, seg=1, mid=True, **rim); bolt(k, .026, .04, (side * .02, 0, 0), (0, 90 * side, 0), 'orange')
-    k.cyl(r * .34, .012, (-side * w * .16, 0, 0), (0, 90, 0), n=16, b=0, mid=True, **METAL)
+            with k.at(rx=i * 72): block(k, .05, .062, r * .56, skip='bt', **rim)
+        k.cyl(.075, .08, rot=(0, 90, 0), n=8, b=0, mid=True, **rim); k.cyl(.045, .12, rot=(0, 90, 0), col='orange', n=6, b=0, mid=True)
 
 def chassis(k):
-    tub = dict(col='#303138', gloss=.35, m='plain'); P = [(.10, -.86), (.17, -.74), (.17, -.44), (.27, -.34), (.27, .40), (.17, .50), (.17, .76), (.10, .84)]; out = P + [(-x, y) for x, y in reversed(P)]
-    flat(k, out, .032, (0, 0, .165), b=.008, seg=1, **tub)
-    for s in (1, -1):
-        k.box(.022, .76, .095, (s * .268, .03, .185), (0, s * 14, 0), b=.006, seg=1, **tub)
-        for i in range(4): k.box(.026, .10, .045, (s * .273, -.24 + i * .18, .215), (0, s * 14, 0), 'black', b=0)
-    k.box(.30, .03, .10, (0, -.36, .19), b=.006, seg=1, **tub); k.box(.30, .03, .10, (0, .42, .19), b=.006, seg=1, **tub)
-    # a bent pipe as bumper, foam behind it, and two lights
-    k.tube([(-.13, -.80, .20), (-.30, -.93, .22), (-.20, -1.02, .235), (0, -1.045, .24), (.20, -1.02, .235), (.30, -.93, .22), (.13, -.80, .20)], .018, col='orange', n=6, m='metal', gloss=.5)
-    k.box(.36, .09, .10, (0, -.93, .18), col='#24242a', b=.03, seg=2)
-    for s in (1, -1): k.cyl(.044, .05, (s * .105, -.985, .275), (90, 0, 0), 'black', n=14, b=0); k.cyl(.034, .008, (s * .105, -1.033, .275), (90, 0, 0), '#fff1cf', n=12, b=0, glow=1, m='led')
-    k.slab([(-.13, 0), (.13, 0), (.10, .05), (-.10, .05)], .16, (0, -.90, .165), col='#24242a', b=0)
-    # a whip with a flag, so that nobody steps on it
-    k.tube([(-.21, .70, .22), (-.215, .74, .80), (-.22, .84, 1.42), (-.22, .97, 1.86)], .007, col='char', n=4); k.cyl(.02, .08, (-.21, .70, .19), n=8, b=0, **METAL)
-    V = [(-.22, .84 + .115 * i + (.13 * (v - 1.45) / .4 if i == 0 else .01), v + .025 * math.sin(i * 1.7) * (i / 3)) for v in (1.60, 1.84) for i in range(4)]; k.mesh(V, [(i, i + 1, i + 5, i + 4) for i in range(3)], col='orange', m='cloth', smooth=60, mods=[thicken(.004)])
+    tub = dict(col='#3a3c49', gloss=.35); P = [(.11, -.88), (.18, -.74), (.18, -.44), (.29, -.34), (.29, .40), (.18, .50), (.18, .78), (.11, .86)]; flat(k, P + [(-x, y) for x, y in reversed(P)], .05, (0, 0, .16), **tub)
+    for s in (1, -1): block(k, .05, .74, .11, (s * .29, .03, .19), (0, s * 14, 0), skip='b', **tub)
+    k.tube([(-.13, -.82, .22), (-.32, -.94, .24), (-.22, -1.05, .25), (.22, -1.05, .25), (.32, -.94, .24), (.13, -.82, .22)], .032, col='orange', n=5, m='metal', gloss=.5, round=False); block(k, .38, .09, .12, (0, -.94, .18), col=BLACK, skip='')
+    for s in (1, -1): k.cyl(.065, .07, (s * .12, -.97, .32), (90, 0, 0), BLACK, n=10, b=0); k.cyl(.052, .012, (s * .12, -1.04, .32), (90, 0, 0), '#fff1cf', n=10, b=0, glow=1, m='led')
+    k.tube([(-.24, .72, .20), (-.25, .78, 1.10), (-.25, 1.00, 2.05)], .014, col=BLACK, n=4)                               # a whip with a flag, so that nobody steps on it
+    V = [(-.25 + .02 * math.sin(i * 1.7) * i, .88 + .13 * i + (.10 * (v - 1.66) / .3 if i == 0 else .01), v + .03 * math.sin(i * 1.7)) for v in (1.68, 1.98) for i in range(4)]; k.mesh(V, [(i, i + 1, i + 5, i + 4) for i in range(3)], col='orange', m='cloth', smooth=60, mods=[thicken(.012)])
 
 def suspension(k):
-    arm = dict(col='#222227', gloss=.35)
+    arm = dict(col=BLACK, gloss=.35)
     for y, s_ in ((-AXLE, -1), (AXLE, 1)):
-        k.slab([(-.10, 0), (.10, 0), (.185, .16), (.16, .25), (.08, .27), (-.08, .27), (-.16, .25), (-.185, .16)], .022, (0, y + s_ * .075, .22), b=.004, seg=1, **arm)            # shock tower
-        k.box(.19, .19, .13, (0, y, .19), col='#3a3b43', b=.02, seg=1, gloss=.4)                                         # gearbox
+        k.slab([(-.11, 0), (.11, 0), (.21, .18), (.17, .29), (-.17, .29), (-.21, .18)], .04, (0, y + s_ * .07, .22), b=0, **arm); block(k, .22, .22, .16, (0, y, .19), col='#565968', gloss=.4)
         for s in (1, -1):
-            for dy in (.085, -.085): k.tube([(s * .10, y + dy, .200), (s * .36, y + dy * .25, .235)], .016, n=5, round=False, **arm)
-            k.box(.20, .10, .014, (s * .23, y, .212), (0, -s * 7, 0), b=0, **arm); k.tube([(s * .11, y + s_ * .04, .335), (s * .37, y + s_ * .02, .325)], .009, n=5, round=False, **METAL); k.tube([(s * .08, y, .265), (s * .40, y, .272)], .011, n=6, round=False, **METAL)
-            k.box(.035, .10, .15, (s * .385, y, .20), b=.01, seg=1, **arm)
-            a, b = Vector((s * .165, y + s_ * .105, .465)), Vector((s * .285, y + s_ * .09, .235)); d = b - a; L = d.length; tilt = math.degrees(math.atan2(-d.x, -d.z)) + 180
-            with k.at(*a, ry=-tilt + 0): k.cyl(.020, L * .55, (0, 0, L * .02), col='#c39a4a', n=8, b=0, m='metal', gloss=.7); k.cyl(.009, L, (0, 0, 0), n=6, b=0, **METAL); spring(k, .036, L * .86, 6, .0065, (0, 0, L * .06), col='red', step=7, n=3, m='plain', gloss=.4)
-    k.tube([(-.36, -AXLE + .10, .27), (0, -AXLE + .13, .29), (.36, -AXLE + .10, .27)], .008, n=5, round=False, **METAL)
-    k.cyl(.012, 2 * AXLE - .2, (0, AXLE - .1, .235), (90, 0, 0), n=8, b=0, **METAL)
+            for dy in (.09, -.09): rod(k, (s * .10, y + dy, .20), (s * .40, y + dy * .25, .25), .026, m='plain', **arm)
+            rod(k, (s * .08, y, .29), (s * .42, y, .285), .022, **STEEL); a, b = Vector((s * .18, y + s_ * .12, .50)), Vector((s * .33, y + s_ * .09, .25)); d = b - a; tilt = math.degrees(math.atan2(-d.x, -d.z)) + 180
+            with k.at(*a, ry=-tilt): k.cyl(.028, d.length, n=5, b=0, **BRASS); spring(k, .052, d.length * .86, 4, .016, (0, 0, d.length * .07), col='#e0301e', step=6, m='plain')
 
 def power(k):
-    """Battery, motor, controller and all the wires that nobody has tidied up yet."""
-    with k.at(.135, .02, .20, rz=1):
-        k.box(.165, .56, .125, col='#c8322a', b=.022, seg=2, gloss=.45); k.box(.167, .30, .127, (0, .03, -.001), col='#e9e4d6', b=.022, seg=1, gloss=.5); k.box(.169, .11, .129, (0, .02, -.002), col='#2f6fb0', b=.02, seg=1, gloss=.5)
-        for y in (-.20, .20): k.box(.190, .045, .140, (0, y, -.005), col='#24242a', b=.02, seg=1, m='cloth')
-    for i, (c, dx) in enumerate((('red', .03), ('black', -.02))): k.tube([(.135 + dx, .30, .26), (.15 + dx, .42, .38), (.06 + dx, .40, .46), (-.06 + dx, .24, .42), (-.13, .16 + i * .03, .32)], .014, col=WIRE[c], n=6, gloss=.4)
-    k.box(.075, .10, .055, (.02, .335, .435), (0, 14, 32), '#f0ebe0', b=.008, seg=1, gloss=.4)                                # the white connector
-    k.cyl(.080, .22, (-.02, AXLE - .20, .275), (0, 90, 0), n=18, b=.010, seg=1, mid=True, col='#b9bbbf', m='metal', gloss=.75)
-    for i in range(7): k.cyl(.094, .010, (-.10 + i * .028, AXLE - .20, .275), (0, 90, 0), col='#3f78a8', n=16, b=0, mid=True, m='metal', gloss=.6)
-    gear(k, .078, .016, 18, (.155, AXLE - .09, .275), (0, 0, 90), 'white', hub=False); gear(k, .030, .02, 9, (.155, AXLE - .195, .275), (0, 0, 90), 'gold', hub=False, m='metal')
-    k.box(.15, .19, .075, (-.165, .15, .20), col='#22222a', b=.01, seg=1, gloss=.4); [k.box(.014, .16, .045, (-.215 + i * .025, .15, .272), col='#3f78a8', b=0, m='metal', gloss=.5) for i in range(5)]
-    k.box(.22, .28, .014, (-.14, -.14, .235), col='#2f7a55', b=0, gloss=.4); [k.cyl(.008, .045, (-.14 + a * .09, -.14 + b * .12, .195), col='gold', n=6, b=0, m='metal') for a in (1, -1) for b in (1, -1)]
-    k.box(.09, .09, .018, (-.13, -.16, .249), col='black', b=0); k.box(.05, .07, .035, (-.20, -.04, .249), b=0, **METAL); k.box(.18, .022, .035, (-.14, -.262, .249), col='black', b=0); k.box(.018, .012, .010, (-.06, -.06, .249), col='#7dff9a', b=0, glow=1, m='led'); k.box(.018, .012, .010, (-.09, -.06, .249), col='#ff6a3c', b=0, glow=1, m='led')
-    q = random.Random(3)
-    for i, c in enumerate(('yellow', 'orange', 'white', 'yellow', 'brown', 'red', 'white', 'green')):                     # wires from the board up into the beam
-        a, b = -.22 + i * .023, q.uniform(-.03, .03); k.tube([(a, -.262, .275), (a + b, -.32 + b, .42 + .03 * math.sin(i * 2)), (.02 + b, -.16 + b, .50 + .02 * (i % 3)), (-.03 + i * .010, .10, .515), (-.03 + i * .010, .30, .56)], .008, col=WIRE[c], n=4, gloss=.35)
-
-TILT = 17                                                                   # the beam climbs toward the front
-_t = math.radians(TILT); HOLD = (0, .70, .56)                               # its lower end
-BEAM_L = 1.06; TIP = (0, HOLD[1] - BEAM_L * math.cos(_t), HOLD[2] + BEAM_L * math.sin(_t))
-EYE = (0, TIP[1] - .105, TIP[2] + .47)
+    """Battery, motor, controller, and the wires that nobody has tidied up yet."""
+    with k.at(.15, .0, .21): block(k, .20, .60, .15, col='#d92c20', skip='b', gloss=.45); block(k, .204, .26, .153, (0, .02, 0), col='#f3eee3', skip='b', gloss=.5); block(k, .208, .09, .156, (0, -.02, 0), col='#2f78c4', skip='b', gloss=.5)
+    for i, (c, dx) in enumerate((('red', .05), ('black', -.02))): k.tube([(.15 + dx, .30, .30), (.18 + dx, .44, .43), (.05 + dx, .42, .54), (-.10 + dx, .26, .48), (-.17, .14 + i * .05, .34)], .022, col=WIRE[c], n=4, gloss=.4)
+    block(k, .13, .15, .09, (.02, .37, .50), (0, 14, 32), WHITE, '', gloss=.4); k.cyl(.10, .24, (-.02, AXLE - .22, .30), (0, 90, 0), n=10, b=0, mid=True, **STEEL); [k.cyl(.12, .025, (-.08 + i * .05, AXLE - .22, .30), (0, 90, 0), col='#2f78c4', n=10, b=0, mid=True, m='metal') for i in range(3)]
+    block(k, .20, .22, .11, (-.17, .15, .21), col=BLACK, skip='b', gloss=.4); block(k, .24, .30, .03, (-.15, -.16, .24), col='#2f8f5a', gloss=.4); block(k, .10, .10, .04, (-.13, -.18, .27), col=BLACK, skip='b'); block(k, .08, .09, .06, (-.21, -.07, .27), skip='b', **STEEL)
+    for i, c in enumerate(('yellow', 'orange', 'white', 'red', 'green', 'yellow')): a = -.23 + i * .034; k.tube([(a, -.29, .27), (a - .02 + .015 * (i % 3), -.38 - .02 * (i % 2), .42), (.0 + .01 * i, -.20, .52 + .02 * (i % 3)), (-.05 + i * .02, .14, .57)], .016, col=WIRE[c], n=3)
 
 def neck(k):
     """The cardboard beam, open in front, and on it one servo that nods and one that turns."""
-    kraft, w, h, t = '#a8754c', .24, .20, .012; q = random.Random(2)
+    w, h, t = .28, .24, .022
     with k.at(*HOLD, rx=-TILT):
-        shade = lambda P, C: C * (.82 + .30 * np.random.RandomState(1).rand(len(P) // 3, 1).repeat(3, 0))
-        for s in (1, -1): k.box(t, BEAM_L, h, (s * (w - t) / 2, -BEAM_L / 2, 0), col=kraft, b=0, mid=True, sub=.22, m='plain'); k.box(w - 2 * t, BEAM_L, t, (0, -BEAM_L / 2, s * (h - t) / 2), col=('#9c6b45', '#b58055')[s > 0], b=0, mid=True, sub=.22, m='plain')
-        k.box(w - .02, .006, h - .02, (0, -.02, 0), col='#5e4129', b=0, mid=True); k.box(w - .03, .006, h - .03, (0, -BEAM_L + .30, 0), col='#3a2a1d', b=0, mid=True)
-        for s in (1, -1): k.box(t + .004, .014, h + .006, (s * (w - t) / 2, -BEAM_L - .002, 0), col='#e9e2d2', b=0, mid=True); k.box(w, .014, t + .004, (0, -BEAM_L - .002, s * (h - t) / 2), col='#e9e2d2', b=0, mid=True)
-        for yy, a in ((-.24, 3), (-.72, -2)): k.box(w + .010, .055, h + .010, (0, yy, 0), (0, 0, a), '#d8c08e', b=0, mid=True, gloss=.35)           # parcel tape
-        k.cyl(.075, .004, (w / 2 + .001, -.48, 0), (0, 90, 0), CREAM, n=20, b=0); k.text('3', .115, .003, (w / 2 + .006, -.48, 0), (90, 0, 90), 'char'); k.cyl(.075, .004, (-w / 2 - .001, -.48, 0), (0, -90, 0), CREAM, n=20, b=0); k.text('3', .115, .003, (-w / 2 - .006, -.48, 0), (90, 0, -90), 'char')
-        k.box(.09, .15, .035, (.03, -.30, h / 2), (0, 0, 6), '#cfd3d6', b=.006, seg=1, gloss=.5); k.box(.012, .012, .006, (.05, -.26, h / 2 + .035), col='#7dff9a', b=0, glow=1, m='led')       # the radio on top
-    for s in (1, -1): k.tube([(s * .10, AXLE + .08, .44), (s * .085, .62, .57)], .012, n=6, round=False, **METAL); k.tube([(s * .15, -.02, .20), (s * .10, .06, .665)], .011, n=6, round=False, **METAL)
-    x, y, z = TIP
-    k.box(.10, .16, .16, (0, y - .01, z + .02), col='#2a2a30', b=.01, seg=1, mid=True); servo(k, .23, .115, .21, (.07, y - .10, z + .085), (0, 90, 0), label=None); k.cyl(.052, .016, (.082, y - .10, z + .085), (0, 90, 0), 'white', n=14, b=0)      # nods
-    k.box(.018, .13, .26, (.098, y - .10, z + .055), b=.004, seg=1, **DARK); k.box(.22, .13, .016, (0, y - .10, z + .20), b=.004, seg=1, **DARK)
-    servo(k, .21, .115, .20, (0, EYE[1], z + .425), (0, 0, 90), label='#9a8f88'); k.cyl(.050, .035, (0, EYE[1], z + .42), col='#3a3a42', n=16, b=0, m='metal', gloss=.7)                         # turns
-    wires(k, [(.0, y - .16, z + .24), (-.09, y - .20, z + .15), (-.11, y - .08, z - .02), (-.02, y + .06, z - .02), (0, y + .20, z - .06)], ('brown', 'red', 'yellow'), .008)
-    for i, (c, a) in enumerate((('yellow', .02), ('red', .05), ('brown', -.02), ('orange', .08))): k.tube([(-.04 + i * .03, y + .20, z - .05), (-.03 + i * .03, y - .05 - .02 * i, z - .03 + .03 * i), (.05 + a, y - .06, z + .12 + a), (.14 + a, y + .06, z + .24 + a), (.13, y + .10, z + .38)], .010, col=WIRE[c], n=5, gloss=.4)
-    with k.at(.15, y + .12, z + .32, rz=22, ry=-30): k.box(.19, .008, .17, (.03, 0, 0), col='#1b1a1f', b=0, mid=True, gloss=.6); k.box(.05, .022, .12, (-.06, 0, .02), (0, 20, 0), '#1b1a1f', b=0, mid=True, gloss=.6)          # black tape around a joint of the cable
-    wires(k, [(.13, y + .08, z + .38), (.12, y + .02, z + .50), (.07, EYE[1] + .16, EYE[2] + .02)], ('black', 'red', 'yellow'), .007)
+        block(k, w, REACH, h, (0, -REACH / 2, 0), col=KRAFT, skip='f', mid=True, sub=.6); V = [(sx * (w / 2 - t * i), -REACH + .24 * i, sz * (h / 2 - t * i)) for i in (0, 1) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; k.mesh(V, [(4 + i, 4 + (i + 1) % 4, (i + 1) % 4, i) for i in range(4)] + [(4, 5, 6, 7)], col='#5b3a22', smooth=0, keep=True)
+        for s in (1, -1): block(k, t + .02, .03, h + .02, (s * w / 2, -REACH, 0), col='#f0e2c4', skip='', mid=True); block(k, w + .02, .03, t + .02, (0, -REACH, s * h / 2), col='#f0e2c4', skip='', mid=True)
+        for yy in (-.24, -.76): block(k, w + .016, .075, h + .016, (0, yy, 0), (0, 0, 3), '#e8cf94', '', mid=True, gloss=.35)                                                     # parcel tape
+        block(k, .12, .20, .06, (.03, -.48, h / 2), (0, 0, 6), '#dfe5ea', gloss=.5)                                      # the radio on top
+    for s in (1, -1): rod(k, (s * .10, AXLE + .08, .46), (s * .09, .64, .56), .024, **STEEL); rod(k, (s * .16, -.02, .20), (s * .11, .08, .68), .022, **STEEL)
+    x, y, z = TIP; block(k, .12, .18, .18, (0, y - .02, z + .02), skip='', mid=True, **IRON); servo(k, .27, .14, .25, (.09, y - .11, z + .10), (0, 90, 0), label=None); block(k, .035, .16, .32, (.125, y - .11, z + .07), skip='', **IRON); block(k, .27, .16, .035, (0, y - .11, z + .22), skip='', **IRON)     # nods
+    servo(k, .25, .15, .22, (0, EYE[1], z + .455), (0, 0, 90), label='#d8d2cc'); k.cyl(.06, .05, (0, EYE[1], z + .44), n=8, b=0, **STEEL)                                                                                                       # turns
+    wires(k, [(.0, y - .18, z + .27), (-.14, y - .24, z + .14), (-.17, y - .08, z - .04), (-.02, y + .14, z - .05)], ('brown', 'red', 'yellow'), .015)
+    for i, (c, a) in enumerate((('yellow', .03), ('red', .08), ('orange', .13))): k.tube([(-.04 + i * .05, y + .20, z - .05), (.0 + i * .04, y - .06, z + .02 + .03 * i), (.08 + a, y - .08, z + .16 + a), (.17 + a, y + .06, z + .30 + a), (.17, y + .12, z + .44), (.08, EYE[1] + .22, z + .52)], .018, col=WIRE[c], n=3, gloss=.4)
+    with k.at(.24, y + .13, z + .40, rz=22, ry=-30): block(k, .26, .02, .24, col=BLACK, skip='', mid=True, gloss=.6)      # black tape around a joint of the cable
 
 def eye(k):
-    """A flat black box with a round lens in front. It looks along -y."""
-    b = dict(col='#1f1e23', gloss=.45)
-    k.cyl(.044, .03, (0, 0, -.03), col='white', n=14, b=0); k.box(.33, .40, .085, (0, .035, 0), b=.012, seg=2, **b); k.box(.29, .36, .012, (0, .035, .082), col='#2d2c33', b=.004, seg=1, gloss=.4)
-    for x, y in ((-.07, -.06), (.09, .04)): k.box(.08, .055, .022, (x, y + .02, .092), b=.006, seg=1, **b)
-    with k.small(): [screw(k, .011, (sx * .135, .035 + sy * .165, .094), (0, 0, 0), cross=False) for sx in (1, -1) for sy in (1, -1)]
-    with k.at(0, -.16, .045):
-        k.box(.15, .06, .115, (0, 0, 0), b=.014, seg=1, mid=True, **b); k.lathe([(.040, 0), (.074, .0), (.074, .075), (.064, .095), (.052, .095), (.044, .045), (0, .045)], (0, -.02, 0), (90, 0, 0), '#19181c', n=20, gloss=.6)
-        k.lathe([(.060, .096), (.070, .090), (.072, .080), (.075, .080), (.075, .094), (.062, .100)], (0, -.02, 0), (90, 0, 0), 'signal', n=20, glow=1, m='led'); k.ball(.043, (0, -.058, 0), k=(1, .55, 1), col='#22335c', n=2, gloss=1, m='glass'); k.ball(.010, (-.014, -.082, .016), col='white', n=1, glow=.8, m='led')
-    k.tube([(.0, -.17, -.005), (.0, -.195, -.045), (-.0, -.165, -.075), (.0, -.10, -.055), (0, -.07, -.004)], .004, col='#d9762f', n=4); V = [(sx * .035, y, z) for y, z in ((-.17, -.01), (-.196, -.045), (-.168, -.078), (-.11, -.06), (-.07, -.004)) for sx in (1, -1)]; k.mesh(V, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(4)], col='#d9762f', smooth=60, mods=[thicken(.003)], gloss=.5)       # the ribbon cable
+    """A flat black box with a round lens in front."""
+    b = dict(col='#24232a', gloss=.45); block(k, .40, .46, .13, (0, .05, 0), skip='', **b); block(k, .32, .38, .03, (0, .05, .13), col='#3c3b47', gloss=.4)
+    for x, y in ((-.08, -.04), (.10, .08)): block(k, .11, .08, .04, (x, y, .155), skip='b', **b)
+    with k.at(0, -.18, .065):
+        k.lathe([(.05, 0), (.105, 0), (.105, .10), (.085, .13), (.07, .13), (.055, .07), (0, .07)], rot=(90, 0, 0), col='#24232a', n=14, gloss=.6); k.lathe([(.075, .132), (.10, .118), (.108, .10), (.118, .10), (.112, .128), (.08, .145)], rot=(90, 0, 0), col='signal', n=14, glow=1, m='led')
+        k.ball(.058, (0, -.075, 0), k=(1, .6, 1), col='#2f56a8', n=1, gloss=1, m='metal'); k.ball(.018, (-.022, -.115, .024), col='white', n=1, glow=.8, m='led')
+    V = [(sx * .05, y, z) for y, z in ((-.20, .0), (-.25, -.07), (-.20, -.13), (-.10, -.10), (-.06, -.01)) for sx in (1, -1)]; k.mesh(V, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(4)], col='#f07f22', smooth=60, mods=[thicken(.012)], gloss=.5)       # the ribbon cable
+
+
+# ---------- the planes ----------
+def plane(k, at, rot, span=3.6):
+    """The finished one: it circles over the yard with its nose toward -y.
+
+    plane   the whole plane; tilts around y in a turn
+    prop    turns around y, inside `plane`
+    """
+    with k.node('plane', at, rot): airframe(k, span)
+    with k.node('prop', (0, -1.34, .0), (0, 24, 0), 'plane'):
+        k.lathe([(0, -.17), (.075, -.10), (.115, .0), (.115, .05), (0, .05)], rot=(-90, 0, 0), col='orange', n=10, gloss=.5)
+        for s in (1, -1): k.slab([(.05, -.03), (.10, -.075), (.40, -.07), (.60, -.02), (.60, .04), (.40, .05), (.05, .04)], .04, rot=(0, 90 - 90 * s, 0), col='#7a4524', b=0, m='wood', gloss=.4)
+
+def airframe(k, span):
+    cream, blue = '#fbeed0', '#2a6fc0'
+    def ring(y, w, lo, hi): m = (lo + hi) / 2; u, v = w * .62, (hi - lo) * .30; return [(-u, y, lo), (u, y, lo), (w, y, m - v), (w, y, m + v), (u, y, hi), (-u, y, hi), (-w, y, m + v), (-w, y, m - v)]
+    loft(k, [ring(*s) for s in ((-1.24, .13, -.13, .12), (-1.12, .21, -.22, .18), (-.72, .235, -.26, .21))], col=blue, m='carpaint', smooth=40, gloss=.4)
+    loft(k, [ring(*s) for s in ((-.72, .23, -.255, .205), (-.50, .23, -.26, .24), (-.20, .215, -.26, .50), (.48, .20, -.24, .48), (.82, .16, -.19, .24), (1.95, .045, -.02, .12))], col=cream, m='cloth', smooth=40)
+    for s in (1, -1): k.mesh([(s * .238, -.60, -.10), (s * .218, .56, -.08), (s * .100, 1.60, .02), (s * .108, 1.60, .08), (s * .226, .56, .03), (s * .245, -.60, .02)], [(0, 1, 2, 3, 4, 5) if s > 0 else (5, 4, 3, 2, 1, 0)], col=blue, smooth=0); k.mesh([(s * .238, -.36, .10), (s * .216, .40, .10), (s * .19, .36, .38), (s * .205, -.18, .38)], [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], col='#1c3350', m='metal', gloss=.9, smooth=0)
+    k.mesh([(-.15, -.50, .265), (.15, -.50, .265), (.14, -.22, .49), (-.14, -.22, .49)], [(0, 1, 2, 3)], col='#1c3350', m='metal', gloss=.9, smooth=0)
+    h = span / 2; chord, z = .66, .50; rise = lambda x: z + .10 * abs(x) / h; foil = ((0, .01), (.10, .075), (.42, .085), (1, .0), (.42, -.02), (.10, -.03))
+    def rib(x, c, front): return [(x, front + c * t, rise(x) + v) for t, v in foil]
+    front = -.34; loft(k, [rib(x, chord, front) for x in (-h * .74, 0, h * .74)], col=cream, m='cloth', smooth=40)
+    for s in (1, -1): loft(k, [rib(s * u, c, front + d) for u, c, d in ((h * .74, chord, 0), (h * .94, chord * .92, .02), (h, chord * .52, .12))][::s], col='orange', m='cloth', smooth=40); rod(k, (s * .20, -.06, -.20), (s * h * .52, .02, rise(h * .52)), .028, blue, 4); rod(k, (s * .20, .10, -.20), (s * h * .52, .28, rise(h * .52)), .024, blue, 4)
+    for c, x in (('B', -.62), ('E', 0), ('N', .62)): k.text(c, .58, .012, (-x, front + .32, rise(x) - .052 if x else z - .036), (180, 0, 180), INK, m='cloth')         # readable from the ground
+    flat(k, [(-.62, 1.62), (-.52, 1.52), (.52, 1.52), (.62, 1.62), (.60, 1.96), (-.60, 1.96)], .035, (0, 0, .07), col='orange', m='cloth'); k.slab([(1.42, .10), (1.96, .10), (2.06, .62), (1.90, .70), (1.74, .60)], .035, rot=(0, 0, 90), col='orange', b=0, m='cloth')
+    for s in (1, -1): rod(k, (s * .14, -.62, -.22), (s * .42, -.70, -.56), .028, **STEEL); rod(k, (s * .14, -.36, -.24), (s * .42, -.70, -.56), .022, **STEEL); k.cyl(.145, .085, (s * .46, -.70, -.58), (0, 90, 0), RUBBER, n=12, b=0, mid=True); k.cyl(.07, .10, (s * .46, -.70, -.58), (0, 90, 0), 'orange', n=8, b=0, mid=True)
+    rod(k, (-.42, -.70, -.57), (.42, -.70, -.57), .020, **STEEL); block(k, .15, .20, .15, (0, -1.02, .16), skip='b', **IRON); rod(k, (0, 1.86, .0), (0, 1.94, -.16), .02, **STEEL); k.ball(.055, (0, 1.95, -.18), col=RUBBER, n=1)
+
+def ramp(k, L=3.8, tilt=17):
+    """A launch ramp: two rails on a trestle, a rubber cord and a sled. The plane on it waits for wind from the sea. It shoots toward -y."""
+    rail = lambda s, y: (s * .21, y, .42 + (L / 2 - y) * math.tan(math.radians(tilt))); a, b = L / 2, -L / 2; pole = dict(col='#f2e5c9', n=4, m='wood')
+    for s in (1, -1): rod(k, rail(s, a), rail(s, b), .055, FLAME, 4, 'wood')
+    for i in range(5): y = a - .10 - i * (L - .2) / 4; p, q = rail(1, y), rail(-1, y); rod(k, p, q, .035, **pole); [rod(k, (s * .21, y, r[2]), (s * (.21 + .16 * r[2] / 1.6), y, -.10), .045, **pole) for s, r in ((1, p), (-1, q))]
+    for i in range(4):
+        y0, y1 = a - .10 - i * (L - .2) / 4, a - .10 - (i + 1) * (L - .2) / 4
+        for s in (1, -1): z0, z1 = rail(s, y0)[2], rail(s, y1)[2]; rod(k, (s * .24, y0, z0 * .22), (s * .24, y1, z1 * .84), .026, **pole)
+    with k.at(0, L * .22, rail(1, L * .22)[2] + .05, rx=-tilt):
+        block(k, .50, .34, .08, col=TEAL, m='wood', skip='b'); [rod(k, (s * .20, -.10, .04), (s * .15, -L * .66, .03), .018, '#e0301e', 3, 'plain') for s in (1, -1)]
+        with k.at(0, 0, .20): glider(k)
+
+def glider(k, span=1.9):
+    """A small white one with a red nose."""
+    loft(k, [[(x * w, y, z * h) for x, z in ((-1, 0), (0, -1), (1, 0), (0, 1))] for y, w, h in ((-.62, .03, .03), (-.42, .08, .09), (.10, .06, .07), (.80, .02, .02))], col='#fbf6e8', m='cloth', smooth=40); k.ball(.07, (0, -.52, 0), k=(.9, 1.5, 1), col='#e0301e', n=1)
+    for s in (1, -1): k.mesh([(0, -.24, .08), (0, .12, .08), (s * span * .36, .08, .12), (s * span / 2, .02, .24), (s * span / 2, -.10, .24), (s * span * .36, -.20, .12)], [(0, 1, 2, 5), (5, 2, 3, 4)] if s < 0 else [(5, 2, 1, 0), (4, 3, 2, 5)], col='#fbf6e8', m='cloth', smooth=0, mods=[thicken(.02)])
+    flat(k, [(-.30, .62), (.30, .62), (.28, .78), (-.28, .78)], .02, (0, 0, .03), col='#e0301e', m='cloth'); k.slab([(.58, .02), (.80, .02), (.84, .26), (.72, .28)], .02, rot=(0, 0, 90), col='#e0301e', b=0, m='cloth')
+
+def tunnel(k):
+    """A small wind tunnel for the bench: a wide mouth, a see-through middle with a piece of wing on a scale, and a fan that pulls the air (`fan`, turns around x). 2.4 m long."""
+    z = .52; ring = lambda x, s: [(x, y * s, z + v * s) for y, v in ((-.5, -.36), (-.36, -.5), (.36, -.5), (.5, -.36), (.5, .36), (.36, .5), (-.36, .5), (-.5, .36))]
+    tube = lambda col, *S, **kw: loft(k, [ring(*s) for s in S], False, col=col, keep=True, **kw)            # rings in the direction of +x make an outside, the other way round an inside
+    tube('#f5ecd6', (-1.20, .94), (-1.14, .98), (-.62, .56), gloss=.3); tube(TEAL, (-.64, .54), (-1.15, .92), (-1.20, .94)); tube('#f5ecd6', (.46, .56), (1.02, .92), (1.20, .92), gloss=.3); tube(BLACK, (1.20, .92), (1.19, .86), (.98, .86), (.48, .52))
+    for x in (-.60, .44): tube(FLAME, (x - .04, .50), (x - .04, .62), (x + .04, .62), (x + .04, .50))
+    for y, v in ((-.29, -.29), (.29, -.29), (.29, .29), (-.29, .29)): rod(k, (-.58, y, z + v), (.44, y, z + v), .020, WHITE, 4, 'plain')
+    for x in (-.78, .72): block(k, .10, .60, .30, (x, 0, 0), col=BEAM, m='wood', skip='b')
+    with k.at(-.12, 0, z + .02, ry=11): k.mesh([(x, y, v) for y in (-.24, .24) for x, v in ((-.22, 0), (-.14, .05), (.02, .055), (.24, .0), (.0, -.02))], [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8), (4, 0, 5, 9), (4, 3, 2, 1, 0), (5, 6, 7, 8, 9)], col='#e0301e', smooth=30)
+    rod(k, (-.10, 0, z), (-.10, 0, .10), .022, **STEEL); block(k, .34, .40, .12, (-.10, -.10, 0), col=INK, skip='b'); block(k, .22, .02, .07, (-.10, -.305, .03), col='#ff8a3c', skip='kb', glow=.9, m='led')
+    with part(k, 'fan', 1.06, 0, z):
+        k.lathe([(0, -.12), (.09, -.02), (.09, .08), (0, .08)], rot=(0, 90, 0), col='orange', n=8)
+        for i in range(5):
+            with k.at(rx=i * 72): k.mesh([(-.05, -.03, .06), (.04, .04, .06), (.05, .12, .38), (-.05, -.10, .38)], [(0, 1, 2, 3)], col='#f3eee3', smooth=0, mods=[thicken(.015)])
+    rod(k, (1.0, 0, z), (1.0, 0, .02), .03, n=4, **IRON)
+    with part(k, 'clear_tunnel', 0, 0, z): loft(k, [ring(*s) for s in ((-.58, .53), (.42, .53))], False, at=(0, 0, -z), col='#dfeef0', m='glass', gloss=1)
+
+def mast(k, h=6.2):
+    """A tall pole with a striped windsock. `sock` turns around z with the wind; it hangs toward its own -y."""
+    k.cyl(.075, h, col=WHITE, n=6, b=0, r2=.05, sub=2.0); [k.cyl(.082, .36, (0, 0, z), col='#e0301e', n=6, b=0) for z in (1.6, 3.0, 4.4)]; k.ball(.10, (0, 0, h + .06), col=BRASS['col'], n=1, m='metal', gloss=.7)
+    with part(k, 'sock', 0, 0, h - .28):
+        rod(k, (0, 0, 0), (0, -.40, 0), .025, **IRON); S = [(.28, 0, .30), (.66, -.05, .27), (1.04, -.16, .235), (1.42, -.34, .20), (1.80, -.58, .165), (2.14, -.86, .13)]; n = 9
+        def hoop(s): y, z, r = s; return [(r * math.cos(i * math.tau / n), -y - r * math.sin(i * math.tau / n) * .30 * (y > .4), z + r * math.sin(i * math.tau / n)) for i in range(n)]
+        for i, (a, b) in enumerate(zip(S, S[1:])): loft(k, [hoop(b), hoop(a)], False, col=(FLAME, '#fbf3e4')[i % 2], m='cloth', smooth=50, mods=[thicken(.02)])

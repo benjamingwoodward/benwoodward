@@ -10,7 +10,22 @@ from parts import *
 BARK, BIRCH, WOOD, CUT, TAR = '#5b4133', '#e9e2d3', '#b98549', '#e6bd84', '#3d2f2b'
 
 
-# ---------- making shapes ----------
+# ---------- places and shapes ----------
+def area(points, smooth_=True):
+    """A piece of land inside a closed curve through (x, y) points. Gives a function: meters to its edge, negative outside."""
+    P = np.array([p[:2] for p in (ease([Vector((*p, 0)) for p in points], True, 5) if smooth_ else [Vector((*p, 0)) for p in points])]); A, B = P, np.roll(P, -1, 0)
+    def inside(x, y):
+        X, Y = np.asarray(x, float), np.asarray(y, float); d = np.full(X.shape, 1e9); odd = np.zeros(X.shape, bool)
+        for (ax, ay), (bx, by) in zip(A, B):
+            ux, uy = bx - ax, by - ay; t = np.clip(((X - ax) * ux + (Y - ay) * uy) / max(ux * ux + uy * uy, 1e-9), 0, 1); d = np.minimum(d, np.hypot(X - ax - t * ux, Y - ay - t * uy))
+            if ay != by: odd ^= ((ay > Y) != (by > Y)) & (X < ux * (Y - ay) / uy + ax)
+        return np.where(odd, d, -d)
+    inside.line = P; return inside
+
+def part(k, name, at=(0, 0, 0), rot=(0, 0, 0)):
+    """A piece that can move on its own, placed where we are drawing right now."""
+    M = k.stack[-1] @ Matrix.Translation(at) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4(); return k.node(name, tuple(M.to_translation()), tuple(math.degrees(a) for a in M.to_3x3().normalized().to_euler()))
+
 def loft(k, rings, cap=True, **kw):
     """A skin over rings that all have the same number of points."""
     n = len(rings[0]); V = [tuple(p) for r in rings for p in r]; F = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(rings) - 1) for j in range(n)]
@@ -21,6 +36,10 @@ def sheet(k, rows, out=None, **kw):
     n = len(rows[0]); V = [Vector(p) for r in rows for p in r]; F = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(rows) - 1) for j in range(n - 1)]; f = F[len(F) // 2]; a, b, c = (V[f[i]] for i in range(3))
     if (b - a).cross(c - a).dot(Vector(out or (0, 0, 99)) - a) < 0: F = [q[::-1] for q in F]
     return k.mesh([tuple(v) for v in V], F, keep=True, **kw)
+
+def branch(k, points, radii, bend=3, **kw):
+    """A curved stick or pole that gets thinner on its way through the points."""
+    P = ease([Vector((*p, r)) for p, r in zip(points, radii)], k=bend); k.tube([p[:3] for p in P], [p[3] for p in P], round=False, **{'col': BARK, 'm': 'wood', 'n': 6, **kw})
 
 def shine(k, f):
     """Lets what was drawn last glow by itself. f: takes points in the current frame, says how much (0 to 1)."""
@@ -58,7 +77,7 @@ def hide(k, w=1.0, d=1.1, R=.24, at=(0, 0, 0), rz=0, fur='#6f5747', edge='#eadfc
     with k.at(*at, rz=rz):
         rows = lambda S: [[place(i, s) for i in range(n + 1)] for s in S]; sheet(k, rows((.02, .4, .74)), (0, 0, 9), col=fur, m='cloth', smooth=70); sheet(k, rows((.74, 1)), (0, 0, 9), col=edge, m='cloth', smooth=70)
 
-def wood_stack(k, w=1.5, h=.9, d=.42, seed=1, bark=BIRCH):
+def wood_stack(k, w=1.5, h=.9, d=.42, seed=1):
     """Split birch, stacked between two posts, seen from the end of the logs."""
     q = random.Random(seed); s = .15; rows = round(h / s)
     for s_ in (1, -1): k.box(.08, .08, h + .24, (s_ * (w / 2 + .05), 0, 0), (0, s_ * 2, 0), BARK, m='wood', b=0)
@@ -66,9 +85,9 @@ def wood_stack(k, w=1.5, h=.9, d=.42, seed=1, bark=BIRCH):
         n = round(w / s); y = q.uniform(-.02, .02)
         for i in range(n):
             if j == rows - 1 and q.random() < .35: continue
-            x, z, r = -w / 2 + (i + .5) * w / n, (j + .5) * s, s * q.uniform(.50, .56); turn = q.uniform(0, 6.28); kind = q.random(); sides = 5 if kind < .35 else 3; P = [(x + r * math.cos(turn + p * math.tau / sides), z + r * math.sin(turn + p * math.tau / sides)) for p in range(sides)]
+            x, z, r = -w / 2 + (i + .5) * w / n, (j + .5) * s, s * q.uniform(.47, .53); turn = q.uniform(0, 6.28); sides = 7 if q.random() < .4 else 3; P = [(x + r * math.cos(turn + p * math.tau / sides), z + r * math.sin(turn + p * math.tau / sides)) for p in range(sides)]
             y0 = -d / 2 + y + q.uniform(-.03, .03); k.mesh([(a, y0, b) for a, b in P], [tuple(range(sides))], col=q.choice((CUT, '#dcae72', '#eccb98')), m='wood')
-    k.box(w, d - .10, h - s * .7, (0, .03, 0), col=bark, m='wood', b=0)                         # the dark between them, and their sides
+    k.box(w, d - .10, h - s * .7, (0, .03, 0), col='#54392d', m='wood', b=0)                    # the dark between them
 
 def pole_fence(k, points, ground, h=1.05, seed=2, col='#8d7761', snow=True):
     """The old Finnish fence: long thin poles that lean between pairs of stakes."""

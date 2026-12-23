@@ -14,6 +14,8 @@ STONE, WET, ROCKS = '#7a829c', '#38415a', ('#a98c93', '#98a3b8', '#5e6883', '#bd
 
 def g(x, y): return float(ground(x, y))
 
+def seen_from(x, y): return np.maximum(ground(x, y), -.25)                                     # for peel(): nobody looks deeper into the water than a hand
+
 def tone(color, j=.05, q=rng):
     """A color, a little lighter or darker and warmer or colder every time, so that neighbors stay separate."""
     c = lin(color) if isinstance(color, str) else np.asarray(color, float); s, t = q.uniform(-j, j) * 2, q.uniform(-j, j) * .5; return np.clip(c * (1 + s) * [1 + t, 1, 1 - t], 0, 1)
@@ -65,10 +67,10 @@ class Shapes:
         self.put([at(u, w) for u, w in index], F, col, m, **kw)
 
     def board(self, a, b, w, t, out, col, m='wood', ends=(1, 1), edges='lr', step=1.5, **kw):
-        """A board from a to b, w wide and t thick, whose face looks along `out`. It has no back. edges: left and right, seen with b on top."""
+        """A board from a to b, w wide and t thick, whose face looks along `out`. edges: l and r for its left and right side, seen with b on top, b for its back."""
         a, b, n = Vector(a), Vector(b), Vector(out); d = (b - a).normalized(); n = (n - d * n.dot(d)).normalized(); s = d.cross(n) * w / 2; k = max(1, round((b - a).length / step)); P = [a.lerp(b, i / k) for i in range(k + 1)]; f = n * t
         V = [v for p in P for v in (p - s, p - s + f, p + s + f, p + s)]; F = []
-        for i in range(k): j = 4 * i; F += [(j + 1, j + 2, j + 6, j + 5)] + ([(j, j + 1, j + 5, j + 4)] if 'l' in edges else []) + ([(j + 2, j + 3, j + 7, j + 6)] if 'r' in edges else [])
+        for i in range(k): j = 4 * i; F += [(j + 1, j + 2, j + 6, j + 5)] + ([(j, j + 1, j + 5, j + 4)] if 'l' in edges else []) + ([(j + 2, j + 3, j + 7, j + 6)] if 'r' in edges else []) + ([(j + 3, j, j + 4, j + 7)] if 'b' in edges else [])
         if ends[0]: F.append((0, 3, 2, 1))
         if ends[1]: j = 4 * k; F.append((j + 3, j, j + 1, j + 2))
         self.put(V, F, col, m, **kw)
@@ -97,7 +99,7 @@ class Shapes:
 
     def rail(self, points, w, h, col, m='wood', sides='tlru', caps=(1, 1), up=(0, 0, 1), **kw):
         """A squared strip that follows points: handrails, gunwales, runners, arches."""
-        P = [Vector(p) for p in points]; R = {'t': ((1, 1), (-1, 1)), 'l': ((-1, 1), (-1, -1)), 'u': ((-1, -1), (1, -1)), 'r': ((1, -1), (1, 1))}; F = [frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)], up) for i in range(len(P))]; at = lambda i, c: P[i] + F[i][1] * c[0] * w / 2 + F[i][2] * c[1] * h / 2
+        P = [Vector(p) for p in points]; R = {'t': ((-1, 1), (1, 1)), 'l': ((-1, -1), (-1, 1)), 'u': ((1, -1), (-1, -1)), 'r': ((1, 1), (1, -1))}; F = [frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)], up) for i in range(len(P))]; at = lambda i, c: P[i] + F[i][1] * c[0] * w / 2 + F[i][2] * c[1] * h / 2
         for s in sides: self.grid([[at(i, c) for c in R[s]] for i in range(len(P))], col, m, 35, **kw)
         for i, on, order in ((0, caps[0], 1), (-1, caps[1], -1)):
             if on: self.put([at(i % len(P), c) for c in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)[::order]], col, m, **kw)
@@ -116,8 +118,8 @@ class Shapes:
     def ridge(self, points, w, h, seed=0, col='snow'):
         """Snow that lies along a rail, a branch or a gutter."""
         q = random.Random(seed); P = [Vector(v) for v in points]; rows = []
-        for i, c in enumerate(P): _, s, _ = frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]); e = .45 if i in (0, len(P) - 1) else q.uniform(.8, 1.2); rows.append([c + s * x * w * (.75 + .25 * min(e, 1)) + Vector((0, 0, z * h * e)) for x, z in ((.5, 0), (.36, .85), (-.36, .85), (-.5, 0))])
-        self.grid(rows, col); self.put(rows[0], [(0, 1, 2, 3)[::-1]], col, 'snow', 180); self.put(rows[-1], [(0, 1, 2, 3)], col, 'snow', 180)
+        for i, c in enumerate(P): _, s, _ = frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]); e = .45 if i in (0, len(P) - 1) else q.uniform(.8, 1.2); rows.append([c + s * x * w * (.75 + .25 * min(e, 1)) + Vector((0, 0, z * h * e)) for x, z in ((-.5, 0), (-.36, .85), (.36, .85), (.5, 0))])
+        self.grid(rows, col); self.put(rows[0], [(3, 2, 1, 0)], col, 'snow', 180); self.put(rows[-1], [(0, 1, 2, 3)], col, 'snow', 180)
 
     def bank(self, path, w, h, seed=0, on=None, step=.55):
         """A shovelled ridge of snow along a path of (x, y) or (x, y, z)."""
@@ -126,7 +128,7 @@ class Shapes:
         n = max(3, round(S[-1] / step)); rows = []
         for i in range(n + 1):
             s = S[-1] * i / n; j = max(min(sum(v <= s for v in S) - 1, len(P) - 2), 0); c = P[j].lerp(P[j + 1], (s - S[j]) / (S[j + 1] - S[j] + 1e-9)); d = (P[j + 1] - P[j]).normalized(); side = Vector((d.y, -d.x, 0)); e = 0 if i in (0, n) else min(1, i / 2, (n - i) / 2) ** .6; hh, ww = h * e * (1 + .28 * math.sin(s * 2.4 + a1) + .12 * math.sin(s * 5.7 + a2)), w * (.4 + .6 * e) * (1 + .16 * math.sin(s * 1.7 + a2)); row = []
-            for u, v in ((.5, -.10), (.34, .62), (0, 1.), (-.34, .62), (-.5, -.10)): p = c + side * u * ww; row.append((p.x, p.y, (on(p.x, p.y) if on else c.z) + max(hh * v, -.06)))
+            for u, v in ((-.5, -.10), (-.34, .62), (0, 1.), (.34, .62), (.5, -.10)): p = c + side * u * ww; row.append((p.x, p.y, (on(p.x, p.y) if on else c.z) + max(hh * v, -.06)))
             rows.append(row)
         self.grid(rows, 'snow')
 
@@ -170,7 +172,7 @@ def roof(k, w, d, h, pitch, over=.34, front=.46, back=.32, snow=.28, sag=.06, tr
             order = (lambda r: r) if s > 0 else (lambda r: r[::-1]); eave = [(x, y) for y in Y for x in order([s * (w / 2 - .05), s * X])]
             p.grid([[(x, y, under(x, y)) for x in order([s * (w / 2 - .05), s * X])] for y in Y[::-1]], RAFTER, 'boards', 35)                       # boarding seen from below, at the eaves and at both gables
             for a, b in ((y0, -d / 2 + .05), (d / 2 - .05, y1)): p.grid([[(x, y, under(x, y)) for x in order([0, s * w / 4, s * (w / 2 - .05)])] for y in (b, a)], RAFTER, 'boards', 35)
-            p.board((s * X, y0, under(X, y0) + .02), (s * X, y1, under(X, y1) + .02), .14, .03, (s, 0, 0), tone(trim, .04, q))                      # along the eaves
+            p.board((s * X, y0, under(X, y0) + .02), (s * X, y1, under(X, y1) + .02), .14, .03, (s, 0, 0), tone(trim, .04, q), edges='lrb')                      # along the eaves
             for y, f in ((y0, -1), (y1, 1)): p.board((-s * .02, y, under(0, y) - .02), (s * (X + .05), y, under(X, y) - .02 - .05 * T), .21, .05, (0, f, 0), tone(trim, .04, q))
             if tails:
                 for i in range(m := max(2, round(d / .8))): y = -d / 2 + d * (i + .5) / m; p.board((s * (w / 2), y, under(w / 2, y) - .07), (s * (X - .02), y, under(X - .02, y) - .07), .08, .10, (0, 0, -1), tone(RAFTER, .06, q) * 1.5, ends=(0, 1))
@@ -183,13 +185,13 @@ def roof(k, w, d, h, pitch, over=.34, front=.46, back=.32, snow=.28, sag=.06, tr
 
 def snow_blanket(p, X, y0, y1, top, t, c, seed=0, reach=(1., 1.)):
     """Snow over two slopes. top(x, y) is the roof under it, X half its width, c the cosine of its pitch."""
-    q = random.Random(seed + 77); ph = [q.uniform(0, 6.3) for _ in range(6)]; n = max(2, round((y1 - y0 - .5) / .8)); wave = lambda y, i: .5 + .5 * math.sin(2.3 * y + ph[i]) * math.cos(.9 * y + ph[i + 1])
-    ends = [(.02, 0.), (-.09, .30), (-.10, .66), (.03, .95)]; Y = [(y0 + a, e) for a, e in ends] + [(y0 + .25 + (y1 - y0 - .5) * i / n, 1.) for i in range(n + 1)] + [(y1 - a, e) for a, e in ends[::-1]]; rows = []
+    q = random.Random(seed + 77); ph = [q.uniform(0, 6.3) for _ in range(6)]; t *= 1.3; n = max(2, round((y1 - y0 - .5) / .7)); wave = lambda y, i: .5 + .5 * math.sin(2.3 * y + ph[i]) * math.cos(.9 * y + ph[i + 1])
+    ends = [(-.02, 0.), (-.13, .30), (-.15, .66), (.0, .95)]; Y = [(y0 + a, e) for a, e in ends] + [(y0 + .25 + (y1 - y0 - .5) * i / n, 1.) for i in range(n + 1)] + [(y1 - a, e) for a, e in ends[::-1]]; rows = []
     for y, e in Y:
-        v = min(max(y, y0), y1); depth = t * (1 + .10 * math.sin(1.7 * v + ph[4])); row = []
+        v = min(max(y, y0), y1); depth = t * (1 + .16 * math.sin(1.7 * v + ph[4])); row = []
         for s, R in ((-1, reach[0]), (1, reach[1])):
-            E = X * R; o = (.09 + .10 * wave(v, 0 if s < 0 else 2)) if R > .99 else .02; z = top(E, v); h = depth / c * e
-            half = [(0, y, top(0, v) + h * .80), (s * .17, y, top(.17, v) + h * .90)] + [(s * E * u, y, top(E * u, v) + h * (.96 + .10 * u)) for u in (.45, .75)] + [(s * (E + .02), y, z + h * .92), (s * (E + o), y, z + h * .50 - .03), (s * (E + o - .01), y, z + h * .04 - .08 * (R > .99)), (s * (E - .03), y, z - .05 * (R > .99))]; row += half[::-1] if s < 0 else half[1:]
+            E = X * R; f = min(1, e * 2.5) * (R > .99); o = .02 + (.08 + .15 * wave(v, 0 if s < 0 else 2)) * f; z = top(E, v); h = depth / c * e
+            half = [(0, y, top(0, v) + h * .80), (s * .17, y, top(.17, v) + h * .90)] + [(s * E * u, y, top(E * u, v) + h * (.96 + .10 * u)) for u in (.45, .75)] + [(s * (E + .02), y, z + h * .92), (s * (E + o), y, z + h * .50 - .03 * f), (s * (E + o - .01), y, z + h * .04 - .08 * f), (s * (E - .03), y, z - .05 * f)]; row += half[::-1] if s < 0 else half[1:]
         rows.append(row)
     p.grid(rows, 'snow')
 
@@ -214,6 +216,8 @@ def plank_door(k, x, z, w, h, y, col=DEEP, trim=TRIM, hinge=-1, turn=0, brace=Tr
             for s in (-1, 1): p.board((x + s * (w / 2 + .055), y, z), (x + s * (w / 2 + .055), y, z + h), .11, .07, (0, -1, 0), tone(trim, .03, q), ends=(0, 0))
             p.board((x - w / 2 - .15, y, z + h + .06), (x + w / 2 + .15, y, z + h + .06), .12, .085, (0, -1, 0), tone(trim, .03, q))
     if inside: k.window(x, z + .02, w, h, y - .004, inside, 1, spill=1.3)
+    elif not turn:
+        with Shapes(k) as p: p.put([(x - w / 2 - .02, y + .02, z), (x + w / 2 + .02, y + .02, z), (x + w / 2 + .02, y + .02, z + h + .02), (x - w / 2 - .02, y + .02, z + h + .02)], [(0, 1, 2, 3)], tone(col, .02, q) * .25)
     with k.at(x + hinge * w / 2, y - .02, z, rz=hinge * turn), Shapes(k) as p:
         a, b = sorted((0, -hinge * w)); p.flat([(a + .01, .02), (b - .01, .02), (b - .01, h), (a + .01, h)], lambda u, v: (u, -.03, v), tone(col, .04, q)); f = (0, -1, 0)
         if turn: p.flat([(a + .01, .02), (b - .01, .02), (b - .01, h), (a + .01, h)], lambda u, v: (a + b - u, 0, v), tone(col, .04, q))
@@ -256,7 +260,7 @@ def stonework(p, a, b, z0, z1, seed=0, wet=.30, rocks=.55, out=.08):
     q = random.Random(seed); a, b = Vector((*a[:2], 0)), Vector((*b[:2], 0)); L = (b - a).length; t = (b - a) / L; n = Vector((t.y, -t.x, 0)); at = lambda u, v, o=0.: a + t * u + n * o + Vector((0, 0, v)); bump = lambda u, v: .022 * math.sin(u * 2.1 + v * 1.3 + seed) + .016 * math.sin(u * 4.3 - v * 2.7 + seed * 2)
     foot = min(max(wet, z0), z1)
     if foot < z1 - .05: p.flat([(0, foot - .04), (L, foot - .04), (L, z1), (0, z1)], lambda u, v: at(u, v, bump(u, v)), tone(STONE, .04, q), 'stone', step=1.0)
-    if foot > z0 + .05: p.flat([(0, z0), (L, z0), (L, foot), (0, foot)], lambda u, v: at(u, v, .07 + bump(u, v)), WET, 'stone', step=1.3); p.board(at(0, foot, .035), at(L, foot, .035), .07, .004, (0, 0, 1), tone('ice', .04, q), 'ice', ends=(0, 0), edges='')
+    if foot > z0 + .05: p.flat([(-.05, z0), (L + .05, z0), (L + .05, foot), (-.05, foot)], lambda u, v: at(u, v, .06 + bump(u, v)), WET, 'stone', step=1.3); p.board(at(0, foot, .035), at(L, foot, .035), .07, .004, (0, 0, 1), tone('ice', .04, q), 'ice', ends=(0, 0), edges='')
     for _ in range(round(L * max(z1 - foot, 0) * rocks)):
         w, h = q.uniform(.42, .85), q.uniform(.26, .44); u, v = q.uniform(w / 2, max(L - w / 2, w / 2)), q.uniform(foot + h / 2, max(z1 - h / 2, foot + h / 2))
         if L > w: p.board(at(u, v - h / 2, -.03), at(u + q.uniform(-.03, .03), v + h / 2, -.03), w, out * q.uniform(.7, 1.3) + .03, n, tone(q.choice(ROCKS), .05, q), 'stone')
@@ -273,7 +277,7 @@ def small_lantern(k, v, s=1., p=.8, r=7., color='lamp', down=1):
     """A glazed six-sided iron lantern with a cap of snow, its foot at v."""
     ring = lambda q, z: [(q * math.cos(a), q * math.sin(a), z) for a in (i * math.tau / 6 + .26 for i in range(6))]
     with k.at(*v, k=s):
-        with Shapes(k) as p_: p_.grid([ring(.05, 0), ring(.09, .05)], 'char', 'metal', 30, True); p_.grid([ring(.075, .05), ring(.115, .30)], color, 'led', 20, True, glow=1); p_.grid([ring(.15, .29), ring(.12, .36), ring(.03, .48)], 'char', 'metal', 30, True); p_.put(ring(.15, .29), [tuple(range(6))[::-1]], 'char', 'metal'); p_.drift(0, 0, .35, .27, .27, .17, n=7, sharp=2)
+        with Shapes(k) as p_: p_.put(ring(.09, .0), [tuple(range(6))[::-1]], 'char', 'metal'); p_.grid([ring(.09, 0), ring(.09, .06)], 'char', 'metal', 30, True); p_.grid([ring(.075, .05), ring(.115, .30)], color, 'led', 20, True, glow=1); p_.grid([ring(.15, .29), ring(.12, .36), ring(.03, .48)], 'char', 'metal', 30, True); p_.put(ring(.15, .29), [tuple(range(6))[::-1]], 'char', 'metal'); p_.drift(0, 0, .35, .27, .27, .17, n=7, sharp=2)
         k.lamp(0, 0, .18, r, color, p, .11, 1, down)
 
 def bracket_lantern(k, x, y, z, s=.9, p=.55, r=4.5, out=.34):
@@ -284,12 +288,12 @@ def bracket_lantern(k, x, y, z, s=.9, p=.55, r=4.5, out=.34):
 def barn_lamp(k, x, y, z, out=.42, p=.75, r=5.5, shade='teal'):
     """An enamel lamp on a bent pipe, on a wall that faces -y."""
     o = Vector((x, y - out, z - .02)); ring = lambda q, h: [o + Vector((q * math.cos(i * math.tau / 8), q * math.sin(i * math.tau / 8), h)) for i in range(8)]
-    with Shapes(k) as s: s.rope([(x, y, z), (x, y - out * .45, z + .15), (x, y - out * .95, z + .12), o], .018, 'char', 3, 'metal'); s.grid([ring(.17, -.12), ring(.13, -.04), ring(.04, .03)], shade, 'metal', 50, True); s.grid([ring(.15, -.07), ring(.168, -.12)], TRIM, 'metal', 50, True)
-    k.ball(.055, (o.x, o.y, o.z - .09), col='lamp', n=1, glow=1, m='led'); k.lamp(o.x, o.y, o.z - .16, r, 'lamp', p, .08, .8, down=1)
+    with Shapes(k) as s: s.rope([(x, y, z), (x, y - out * .45, z + .15), (x, y - out * .95, z + .12), o], .018, 'char', 3, 'metal'); s.grid([ring(.17, -.12), ring(.13, -.04), ring(.04, .03)], shade, 'metal', 50, True); s.put(ring(.15, -.10), [tuple(range(8))[::-1]], '#ffd58c', 'led', glow=1)
+    k.ball(.075, (o.x, o.y, o.z - .12), col='lamp', n=1, glow=1, m='led'); k.lamp(o.x, o.y, o.z - .16, r, 'lamp', p, .08, .8, down=1)
 
 def lamp_post(k, x, y, z, h=3.1, p=.95, r=8.):
     """A cast iron street lamp."""
-    with Shapes(k) as s: s.log((x, y, z - .2), (x, y, z + .55), .11, 'char', m='metal', n=6, k2=.75); s.log((x, y, z + .55), (x, y, z + h), .055, 'char', m='metal', n=6, segs=2); s.board((x - .24, y - .02, z + h - .32), (x + .24, y - .02, z + h - .32), .05, .04, (0, -1, 0), 'char', 'metal'); s.drift(x, y, z, .7, .6, .16, seed=int(y * 9), n=9)
+    with Shapes(k) as s: s.log((x, y, z - .2), (x, y, z + .55), .11, 'char', m='metal', n=6, k2=.75); s.log((x, y, z + .55), (x, y, z + h), .055, 'char', m='metal', n=6, segs=2); s.beam((x - .24, y, z + h - .32), (x + .24, y, z + h - .32), .04, .05, 'char', 'metal'); s.drift(x, y, z, .7, .6, .16, seed=int(y * 9), n=9)
     small_lantern(k, (x, y, z + h), 1.35, p, r, down=0); k.solid(x, y, .22, h=3)
 
 def lights_on_a_line(k, a, b, sag=.45, n=None, p=.30, every=4, size=.055):
@@ -301,11 +305,11 @@ def lights_on_a_line(k, a, b, sag=.45, n=None, p=.30, every=4, size=.055):
         if i % every == every // 2: k.lamp(v.x, v.y, v.z - size, 3.6, 'lamp', p, size, .5)
 
 def ice_lantern(k, x, y, z, s=1., p=.55):
-    """A bucket of water left out overnight and turned over, with a candle in it."""
+    """A bucket of water left out overnight and turned over, with a candle in it. p=0: it glows, but does not light its surroundings."""
     ring = lambda q, h: [(q * math.cos(i * math.tau / 8), q * math.sin(i * math.tau / 8), h) for i in range(8)]
     with k.at(x, y, z, k=s):
         with Shapes(k) as r: r.grid([ring(.20, -.03), ring(.19, .16), ring(.16, .33)], mix(lin('ice'), lin('candle'), .5), 'ice', 60, True, glow=.40); r.put(ring(.16, .33), [tuple(range(8))], 'candle', 'led', glow=.9)
-        k.lamp(0, 0, .42, 3.4, 'candle', p, .10, .8)
+        if p: k.lamp(0, 0, .42, 3.4, 'candle', p, .10, .8)
 
 
 # ---------- jetties, steps, railings ----------
@@ -315,7 +319,8 @@ def jetty(k, a, b, w, z, seed=0, tall=(), gap=2.0, sag=.05, snow=.7, foot=None, 
     q = random.Random(seed); a, b = Vector((*a, 0)), Vector((*b, 0)); L = (b - a).length; t = (b - a) / L; s = Vector((t.y, -t.x, 0)); at = lambda u, v, h=0.: a + t * u + s * v + Vector((0, 0, z + h - sag * math.sin(math.pi * min(max(u / L, 0), 1)))); n = max(1, round(L / gap)); m = round(L / .235)
     with Shapes(k) as p:
         for i in range(m):
-            u0, u1 = L * i / m + .010, L * (i + 1) / m - .010; h, l, r = q.uniform(-.010, .010), w / 2 + q.uniform(-.05, .06), w / 2 + q.uniform(-.05, .06); c = tone(col, .09, q); V = [at(u0, -l, h), at(u0, r, h), at(u1, r, h), at(u1, -l, h)]; D = Vector((0, 0, .06)); V += [v - D for v in V]; p.put(V, [(0, 1, 2, 3), (1, 5, 6, 2), (3, 7, 4, 0)] + ([(0, 4, 5, 1)] if i == 0 else []) + ([(2, 6, 7, 3)] if i == m - 1 else []), c)
+            u0, u1 = L * i / m - .012, L * (i + 1) / m + .012; h, l, r = .008 * (-1) ** i + q.uniform(-.004, .004), w / 2 + q.uniform(-.05, .06), w / 2 + q.uniform(-.05, .06); c = tone(col, .09, q); V = [at(u0, -l, h), at(u0, r, h), at(u1, r, h), at(u1, -l, h)]; D = Vector((0, 0, .06)); V += [v - D for v in V]        # the planks overlap a little, so nothing shines through
+            p.put(V, [(0, 1, 2, 3), (1, 5, 6, 2), (3, 7, 4, 0)] + ([(0, 4, 5, 1)] if i == 0 else []) + ([(2, 6, 7, 3)] if i == m - 1 else []), c)
         for e in (-1, 1): c = [at(L * i / n, e * (w / 2 - .10), -.15) for i in range(n + 1)]; [p.board(c0, c1, .17, .04, s * e, tone(POST, .06, q), ends=(0, 0)) for c0, c1 in zip(c, c[1:])]
         for e in (-1, 1):
             for i in range(n + 1):
@@ -333,7 +338,7 @@ def steps(k, a, b, w, seed=0, rail='', col=TIMBER, snow=True):
     """Wooden steps down from a to b. rail: a handrail on the left or right side (l, r) going down."""
     q = random.Random(seed); a, b = Vector(a), Vector(b); n = max(2, round((a.z - b.z) / .21)); flat = Vector((b.x - a.x, b.y - a.y, 0)); t = flat.normalized(); s = Vector((t.y, -t.x, 0)); run = flat.length / n
     with Shapes(k) as p:
-        for e in (-1, 1): p.board(a + s * e * w / 2 + Vector((0, 0, -.12)), b + s * e * w / 2 + Vector((0, 0, .02)), .22, .05, s * e, tone(POST, .06, q))
+        for e in (-1, 1): p.beam(a + s * e * w / 2 + Vector((0, 0, -.12)), b + s * e * w / 2 + Vector((0, 0, .02)), .05, .22, tone(POST, .06, q))
         for i in range(1, n):
             c = a.lerp(b, i / n) + t * run * .5; V = [c - s * w / 2 - t * run * .5, c - s * w / 2 + t * run * .5, c + s * w / 2 + t * run * .5, c + s * w / 2 - t * run * .5]; p.put([v + Vector((0, 0, h)) for h in (0, -.06) for v in V], [(3, 2, 1, 0), (1, 2, 6, 5)], tone(col, .08, q))
             if snow: e = q.choice((-1, 1)); d = c + s * e * w * .20; p.drift(d.x, d.y, d.z - .005, w * q.uniform(.5, .7), run * .95, .07, math.degrees(math.atan2(s.y, s.x)), seed + i, 8, 4)
@@ -464,22 +469,22 @@ class Hull:
         wide = self.stern + (1 - self.stern) * math.sin(math.pi / 2 * min(t / .46, 1)) if t < .46 else max(math.cos(math.pi / 2 * ((t - .46) / .54) ** 1.8), 0); sharp = max(0, (t - .55) / .45); keel = self.H * (.30 * max(0, (t - .74) / .26) ** 2 + .16 * max(0, (.18 - t) / .18) ** 2)
         y = self.B / 2 * wide * math.sin(math.pi / 2 * u) ** (self.full + sharp * .7) + .012; z = keel + (self.rail_z(t) - keel) * (1 - math.cos(math.pi / 2 * u)) ** (1.05 - .35 * sharp); x = self.L * (t - .5) + self.rake * (u ** 1.1 * max(0, (t - .70) / .30) ** 1.6 - .5 * u * max(0, (.15 - t) / .15)); return Vector((x - inward * .6 * (t > .9), -max(y - inward, .004), z + inward * .5 * (u < .5)))
 
-def shell(p, hull, bands, inside='oak', rail='walnut', n=9, floor=0.):
-    """A hull in bands of color. bands: (u0, u1, color) from the keel to the rail; the last one is the top plank."""
+def shell(p, hull, bands, inside='oak', rail='walnut', n=9, floor=.3):
+    """A hull in bands of color. bands: (u0, u1, color) from the keel to the rail; the last one is the top plank. floor: where the bottom boards lie, 0 at the keel, 1 at the rail."""
     T = [i / (n - 1) for i in range(n)]; flip = lambda P: [Vector((v.x, -v.y, v.z)) for v in P[::-1]]
     for u0, u1, c in bands: R = [[hull.at(t, u) for t in T] for u in ((u0, (u0 + u1) / 2, u1) if u1 - u0 > .3 else (u0, u1))]; p.grid(R, c, 'wood', 50); p.grid([flip(r) for r in R], c, 'wood', 50)
-    R = [[hull.at(t, u, .035) for t in T] for u in (1, .62, max(floor, .06))]; p.grid(R, inside, 'wood', 50); p.grid([flip(r) for r in R], inside, 'wood', 50); p.grid([R[2], flip(R[2])[::-1]], lin(inside) * .8 if isinstance(inside, str) else inside * .8, 'wood', 50)
+    R = [[hull.at(t, u, .035 + .05 * max(0, (t - .7) / .3)) for t in T] for u in (1, (1 + floor) / 2, floor)]; p.grid(R, inside, 'wood', 50); p.grid([flip(r) for r in R], inside, 'wood', 50); p.grid([[Vector((v.x, -v.y, v.z)) for v in R[2]], R[2]][::-1], lin(inside) * .8 if isinstance(inside, str) else inside * .8, 'wood', 50)
     for f in (lambda P: P, lambda P: [Vector((v.x, -v.y, v.z)) for v in P]): p.rail(f([hull.at(t, 1) + Vector((0, 0, .012)) for t in T]), .075, .055, rail, sides='tlr')
-    p.rail([Vector((v.x + .015, 0, v.z)) for v in (hull.at(1, u) for u in (0, .5, 1.))] + [Vector((hull.at(1, 1).x + .05, 0, hull.rail_z(1) + .09))], .06, .06, rail, up=(1, 0, 0), sides='tlr'); E = [hull.at(0, u) for u in (0, .35, .7, 1)]; p.put(E + flip(E), [tuple(range(8))[::-1]], bands[-1][2]); E = [v + Vector((.05, 0, 0)) for v in E]; p.put(E + flip(E), [tuple(range(8))], inside)
+    p.rail([Vector((v.x + .015, 0, v.z)) for v in (hull.at(1, u) for u in (0, .5, 1.))] + [Vector((hull.at(1, 1).x + .05, 0, hull.rail_z(1) + .09))], .06, .06, rail, up=(1, 0, 0), sides='tlr'); E = [hull.at(0, u) for u in (0, .35, .7, 1)]; p.put(E + flip(E), [tuple(range(8))], bands[-1][2]); E = [v + Vector((.05, 0, 0)) for v in E]; p.put(E + flip(E), [tuple(range(8))[::-1]], inside)
 
-def rowing_boat(k, hull, bands, inside='pine', rail='walnut', seed=0, snow=True):
+def rowing_boat(k, hull, bands, inside='pine', rail='walnut', seed=0, snow=True, floor=.66):
     """A Finnish rowing boat with three thwarts and its oars shipped."""
     q = random.Random(seed)
     with Shapes(k) as p:
-        shell(p, hull, bands, inside, rail)
-        for t in (.22, .47, .72): v = hull.at(t, .72); p.box(v.x - .12, v.x + .12, v.y + .03, -v.y - .03, v.z, v.z + .05, tone(inside, .06, q))
+        shell(p, hull, bands, inside, rail, floor=floor)
+        for t in (.22, .47, .72): v = hull.at(t, .84); p.box(v.x - .12, v.x + .12, v.y + .03, -v.y - .03, v.z, v.z + .05, tone(inside, .06, q))
         for s in (-1, 1): a, b = Vector((hull.L * .32, s * hull.B * .10, hull.H * 1.0)), Vector((-hull.L * .42, s * hull.B * .25, hull.H * 1.08)); d = (b - a).normalized(); p.log(a, b, .028, tone('pine', .05, q), n=4); p.board(b - d * .05, b + d * .46, .15, .03, (0, 0, 1), tone('pine', .05, q))
-        if snow: v = hull.at(.82, .8); p.drift(v.x - .05, 0, hull.H * .72, .62, hull.B * .42, .20, seed=seed, n=9); p.drift(-hull.L * .37, 0, hull.H * .55, .46, hull.B * .45, .17, seed=seed + 1, n=9)
+        if snow: v = hull.at(.82, .8); p.drift(v.x - .05, 0, hull.H * .74, .62, hull.B * .42, .20, seed=seed, n=9); p.drift(-hull.L * .37, 0, hull.H * .62, .46, hull.B * .45, .17, seed=seed + 1, n=9)
 
 def boat_on_trestles(k, hull, bands, rail='walnut', seed=0, high=.42, snow=.17):
     """Laid up for the winter: upside down on two trestles, snow along its keel."""
