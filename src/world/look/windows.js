@@ -90,6 +90,7 @@ const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
       float d = length(vUv - vec2(.5 + (vPane.x - .5) * .4, .62));
       vec3 lit = mix(vec3(1.5, .86, .30), vec3(.95, .34, .08), smoothstep(.0, .75, d)) * (.55 + .55 * uLamp);
       float here = step(.5, arrived(vP, .5));          // as long as it is only drawn, a lit window is a flat warm patch
-      gl_FragColor = vec4(mix(mix(paper(vP, vN, 0.), vec3(.03, .045, .12), here), mix(vec3(1., .571, .133), lit, here), vPane.y), 1.);
+      float shines = vPane.y * mix(onSheet(vP), 1., max(here, 1. - uSheet));               // the islets are not on the sheet, and neither is their light
+      gl_FragColor = vec4(mix(mix(paper(vP, vN, 0.), vec3(.03, .045, .12), here), mix(vec3(1., .571, .133), lit, here), shines), 1.);
     }`,
 });

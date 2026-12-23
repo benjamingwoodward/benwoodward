@@ -1,4 +1,4 @@
-// Things that stay where they are, such as lamps, windows, chimneys and fires. Only those near the camera are drawn, the farthest first,
+// Things that stay where they are, such as lamps, chimneys and fires. Only those near the camera are drawn, the farthest first,
 // because paint that lies closer has to come later. Each thing is made of a few strokes that share its numbers.
 import * as T from 'three';
 import { makeDabs } from './dabs.js';

@@ -3,7 +3,7 @@
 //   const air = makeAir(kit);            kit: see ../index.js
 //   scene.add(air.group, air.sky);       sky (stars, moon, northern lights) is seen by the mirror under the water, group is not
 //   air.follow({ drive, road });         once, when there is a car to follow
-//   air.dress(part);                     for every part of the world that arrives: its lamps, windows and chimneys
+//   air.dress(part);                     for every part of the world that arrives: its lamps and chimneys
 //   air.update(camera, time, dt);        once per frame, before anything is drawn
 //   air.burst('confetti', 120, point);   throws something into the air, see spray.js
 //   air.shed(tree);                      shakes a tree, one of the solids, so that it loses snow, leaves or whatever it carries, see shaken.js

@@ -1,6 +1,5 @@
-// What an engineer writes on a drawing: a few measures, which way is north, and the names of the places. Every number is measured on the island
-// itself. While the island loads, the page shows the same (scripts/draw-island.mjs). It also writes the names, because letters of the page stay
-// sharp on every screen, so they are only drawn here on request.
+// What an engineer writes on a drawing: which way is north, and the names of the places. While the island loads, the page shows the same
+// (scripts/draw-island.mjs). It also writes the names, because letters of the page stay sharp on every screen, so they are only drawn here on request.
 import { story as chapters } from '../../../data/story.ts';
 import { story } from '../../story.js';
 import { letter } from './letters.js';
@@ -21,8 +20,6 @@ const NAMES = {
   finland: [1.2, 25.5, -1], run: [-14.4, 16.5, -1], pure: [-.4, 21.5, 1], redo: [.2, 12.5, -1], top: [0, 14.8, 1],
 };
 
-const meters = v => `${v.toFixed(v < 100 ? 1 : 0)} m`;
-const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
 /** How wide a text is, in meters, with capitals of this height. */
 const widthOf = (text, size) => letter(text).width * size;
 
@@ -33,16 +30,6 @@ function write(table, text, point, { size = 1, x = 0, y = 0, align = .5, weight 
     const at = k => [left + line[k] * size, y + line[k + 1] * size];
     if (Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]) > 1e-4) table.stroke(point, at(i - 2), at(i), { weight, begin: begin + .2 * line[i] / width, reach: size / SMALLEST });
   }
-}
-
-/** A measure beside the straight line from a to b: two thin lines outward, the line between them with its ticks, and the true length. out: how far it is moved. */
-function measure(table, a, b, out, { size = 1, weight = .3, begin = .7 } = {}) {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), along = b.map((v, i) => (v - a[i]) / length), far = Math.hypot(...out), way = out.map(v => v / far), look = { weight, begin, reach: size / SMALLEST };
-  const p = add(a, out), q = add(b, out), tick = add(along, way).map(v => v * size * .3);
-  for (const [from, to] of [[a, p], [b, q]]) table.add([...add(from, way, .15), ...add(to, way, size * .35)], look);
-  for (const end of [p, q]) table.add([...add(end, tick, -1), ...add(end, tick)], { ...look, weight: .5 });
-  table.add([...p, ...q], look);
-  write(table, meters(length), p.map((v, i) => (v + q[i]) / 2), { size, y: size * .4, begin: begin + .1 });
 }
 
 /** The ten places: a line from the road to the name, and next to the name how old Ben was there. */
@@ -74,15 +61,8 @@ function rose(table) {
   write(table, 'N', at(0, 1.42), { size: 3, weight: .8 });
 }
 
-/** How long the bridge is: the part of the road that has no ground under it. */
-function span(table, ground) {
-  const { road } = ground.info, over = road.map(([x, z, y], i) => (y - ground.height(x, z) > .6 ? i : -1)).filter(i => i >= 0), [a, b] = [over[0], over.at(-1)];
-  if (!over.length || b - a !== over.length - 1) return;
-  const side = road[a][3] + .4, from = beside(road, a, side, ground), to = beside(road, b, side, ground), far = beside(road, a, side + 8, ground);
-  measure(table, from, [to[0], from[1], to[2]], far.map((v, i) => (i === 1 ? 0 : v - from[i])), { size: 1.5 });
-}
-
 /** What can be read from the air. table: as for planOf in plan.js, and with stroke() as in table.js. ground: from the stage. named: with the names of the places. */
 export function noteIsland(table, ground, named = false) {
-  for (const note of named ? [names, rose, span] : [rose, span]) note(table, ground);
+  if (named) names(table, ground);
+  rose(table);
 }

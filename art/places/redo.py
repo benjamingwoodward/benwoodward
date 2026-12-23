@@ -6,6 +6,8 @@ Three machines stand along it, one for each number of the story. Everything is d
 """
 import sys; sys.path.insert(0, __file__.rsplit('/places', 1)[0])
 import re
+import stone
+from mathutils.bvhtree import BVHTree
 from tech import *
 
 k = Kit('redo')
@@ -412,6 +414,62 @@ def around():
     for s in (19.6, 22.8, 28.4): p, right, up = along(s); a = p + right * .8; k.lamp(a.x, a.y, a.z + .5, 3.2, p=.28, size=.03, halo=.1)
 
 
+# ---------- the rock garden across the road ----------
+GRANITE, MOSS, IVY = ('#a38c88', '#b89d92', '#96827f', '#c2a394'), ('#5f7a48', '#7c7f46', '#4f6a4a'), ('#6a8f52', '#9c5238', '#dc6636')      # the stone of the hill, what grows on it, and ivy from its roots down to its red tips
+# y along the wall, height of the top, width, how far it stands out, where its front looks, how far that leans back
+BLOCKS = [(-2.60, 14.55, 1.10, .28, -18, 9, dict(flare=18)), (-1.80, 13.86, 1.00, .80, -6, 9), (-1.20, 14.30, 1.05, .42, -12, 7), (-.90, 15.02, 1.15, .22, -22, 6),      # steps at the left
+          (-.12, 13.58, 1.20, .74, -16, 6, dict(dip=(0, 0))), (-.50, 14.66, 1.30, .40, 22, 5), (.15, 14.70, 1.80, .06, -12, 5), (.88, 14.62, 1.00, .28, -30, 5), (-.05, 15.42, 1.35, .32, -10, 7, dict(low=14.46)),      # the lantern's ledge, the niche behind it, what hangs over it
+          (1.02, 14.12, .80, .34, -6, 10), (1.10, 14.95, 1.10, .16, -18, 8), (1.72, 13.72, .95, .66, -20, 9), (2.15, 14.42, 1.10, .22, -8, 8), (2.95, 13.80, .95, .46, -4, 10)]      # the right side
+LOOSE = [(17.45, -1.0, 0, .34), (17.68, .70, 0, .26), (17.85, 2.0, 0, .30), (16.80, 2.30, 14.80, .36)]      # boulders: x, y, height (0: on the ground), radius
+DRAPES = [(-.98, .42, 1.15, 3), (1.18, 1.88, .70, 8), (-2.45, -1.55, .70, 5)]      # ivy: from y to y, how long, and a seed
+PLANTS = [('rose', 16.75, -2.60, .95), ('fern', 16.52, -.66, .42), ('fern', 16.72, 1.05, .45), ('fern', 17.24, .80, .40), ('heather', 16.26, -1.80, .21, dict(n=0)), ('heather', 17.20, 1.62, .21, dict(n=0)),
+          ('juniper', 15.64, -.72, .92), ('juniper', 15.95, .55, .60), ('bush', 17.45, 2.75, .95)]      # x, y and height
+
+def cut(y): return float(np.interp(y, (-3.0, -1.5, 1.0, 2.6), (15.18, 15.92, 16.80, 17.06)))      # x of the smooth wall that the road left in the hill
+
+def broken(y, top, wide, out, turn, lean, low=None, dip=(.06, -.05), flare=0):
+    """A block that has come loose from that wall. low: where it ends below (None: in the ground). dip: how its top slopes. flare: how far its left side opens."""
+    q = random.Random(f'{y} {top}'); front, along, up = stone.heading(turn), stone.heading(turn + 90), np.array([0, 0, 1.]); p = np.array([cut(y), y, top]); face = p + front * out; level = stone.unit((*dip, 1))
+    planes = [(stone.heading(turn, lean), face), (level, p), (-front, p - front * .5), (front * .15 - up, face - up * (top - low if low else 4)), (front * q.uniform(.6, 1.) + level, face - front * .14)]
+    for side, away in ((1, q.uniform(-20, 2)), (-1, q.uniform(-2, 20) + flare)):      # both ends, and the worn corners beside them
+        n, end = stone.heading(turn + side * 90 + away, q.uniform(3, 12)), along * side * wide / 2; planes += [(n, p + end), (stone.unit(front * q.uniform(.8, 1.4) + n * (1, 1, 0) + up * .15), face + end - n * q.uniform(.08, .20))]
+    return stone.Body(p - up * .1, planes, reach=6)
+
+def rock_garden():
+    """Where the road was cut into the hill it left one smooth wall in the shade. Here blocks have come loose, and a lantern, moss, ferns and ivy have found a place. Needs the rock that rock.py built last."""
+    q = np.random.default_rng(5); V, F = stone.join([broken(*b[:6], **dict(*b[6:])) for b in BLOCKS] + [stone.boulder(x, y, r, q, .8, .22, z=z or float(ground(x, y))) for x, y, z, r in LOOSE])
+    in_sight = lambda P: (P[:, 2] > ground(P[:, 0], P[:, 1]) - .10) & (P[:, 0] > [cut(y) - .04 for y in P[:, 1]])
+    V, T, of = stone.triangulate(V, F, .36, in_sight); N = stone.smooth_normals(V, T, 24).reshape(-1, 3, 3)
+    mossy = np.array([stone.unit(stone.newell(V[f]))[2] > .86 and V[f][:, 2].mean() > 13.7 for f in F])      # every level top but the lantern's
+    tint = np.array([lin(q.choice(MOSS if m else GRANITE)) * q.uniform(.88, 1.10) for m in mossy])
+    for m, on in (('stone', ~mossy[of]), ('leaf', mossy[of])): stone.lay(k, V[T[on]].reshape(-1, 3), N[on].reshape(-1, 3), np.repeat(tint[of[on]], 3, 0), m)
+    hill = np.load(os.path.join(stone.BUILD, 'rock.npz'))['static/P'].reshape(-1, 3, 3); m = hill.mean(1); P = np.concatenate([V[T], hill[(np.abs(m[:, 1]) < 6) & (np.abs(m[:, 0] - 15.5) < 4)]]).reshape(-1, 3)
+    surface = BVHTree.FromPolygons([tuple(p) for p in P], np.arange(len(P)).reshape(-1, 3).tolist())
+    for drape in DRAPES: ivy(surface, *drape)
+    lantern(k, (16.98, -.12, 13.58), 1.2, p=.55, r=4.2)
+    for kind, x, y, h, *more in PLANTS:                # on whatever stone is there, or on the ground
+        top = None if kind in ('rose', 'bush') else surface.ray_cast(Vector((x, y, 30)), Vector((0, 0, -1)))[0]
+        k.meta['spots'].append(dict(id='bush_' + kind, node='static', at=[x, y, top.z - .08 if top else 0], f=[0, 1, 0], h=h, **dict(*more)))
+    for y, top, wide, out, turn, *_ in BLOCKS:         # the car stops at what stands out, and at the boulders
+        if out > .3 and top < 15:
+            with k.at(cut(y), y, top - 3, rz=turn): k.solid(0, 0, 2 * out, wide, h=3)
+    for x, y, z, r in LOOSE[:3]: k.solid(x, y, 2 * r, h=1, z=float(ground(x, y)) - .5)
+
+def ivy(surface, y0, y1, longest, seed):
+    """Ivy that comes over the edge of the rock between y0 and y1 and hangs down in tongues, in front of whatever stone is there."""
+    q = random.Random(seed); front, down = Vector(stone.heading(-14)), Vector((0, 0, -1)); n, steps = round((y1 - y0) / .16), 6; V, tips = [], []
+    for i in range(n + 1):
+        u = i / n; y = y0 + (y1 - y0) * u + q.uniform(-.03, .03); foot = Vector((cut(y), y, 0)); rim = surface.ray_cast(foot - front * .12 + Vector((0, 0, 30)), down)[0].z; out = -.10
+        long = longest * math.sin(math.pi * (.15 + .7 * u)) * (q.uniform(.35, .5) if i % 3 == 0 else q.uniform(.75, 1.05))      # every third strand is short, which makes the tongues
+        V += [foot - front * .45 + Vector((0, 0, rim + .05)), foot - front * .12 + Vector((0, 0, rim + .12))]
+        for j in range(1, steps + 1):                  # it lies on the stone, and where the stone steps back it hangs free
+            z = rim - long * j / steps; hit = surface.ray_cast(foot + front * 3 + Vector((0, 0, z)), -front, 6)[0]; out = max(out - .05, (hit - foot).dot(front) if hit else -.1); V.append(foot + front * (out + .07 + q.uniform(0, .05)) + Vector((0, 0, z)))
+        tips.append(V[-1].z)
+    w = steps + 2; F = [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j) for i in range(n) for j in range(w - 1)]; green, brown, red = (lin(c) for c in IVY)
+    def turning(P, C): t = np.clip((P[:, 2:3] - min(tips)) / longest, 0, 1); return red * (1 - t) ** 2 + brown * 2 * t * (1 - t) + green * t ** 2
+    k.mesh(V, F, keep=True, smooth=180, col=IVY[0], m='leaf', grad=turning)
+
+
 with k.at(OX, OY, FLOOR, rz=TURN):
     terrace(); conveyor(); freight(); hall(); hall_inside(); office(); office_inside(); roof_garden(); gate(); vault(); outbound(); truck(); van(); robots(); corner(); around()
-lockers(); peel(k, ground); k.save()
+lockers(); rock_garden(); peel(k, ground); k.save()

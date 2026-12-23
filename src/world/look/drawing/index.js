@@ -5,7 +5,7 @@
 //   snow.js      which lines of snow are left out
 //   table.js     how lines are stored                      ribbons.js   draws them, with the shaders in pens.js
 //   plan.js      the lines on the ground: road, coast      contour.js   finds lines of equal height
-//   notes.js     names and measures                        letters.js   the alphabet
+//   notes.js     names, and north                           letters.js   the alphabet
 //   grove.js     the plants beside the road                clouds.js    the outlines of their crowns
 //   paper.js     what things are drawn on, as a shader     sheet.js     the same from the air: the sheet of the page
 //   arrival.js   where the paint has arrived, for everybody. spread.js finds the way that it takes
