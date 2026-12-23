@@ -9,6 +9,7 @@ const TREE_HEIGHT = { spruce: 6.2, pine: 6.4, birch: 5.6, bare: 5, oak: 5 };
 export const FINE_LAYER = 1;                           // small detail: not for mirrors and other side pictures
 export const CLOSE_LAYER = 3;                          // the single pieces of a place near the camera, and what is too far away for a mirror
 export const MIRROR_LAYER = 4;                         // the same place as one shape, see afar.js: up close only mirrors use that
+const SLACK = 1;                                       // meters: when pieces become one shape, their corners move by less than this
 
 // Blender's x east, y north, z up becomes the browser's x east, y up, z south
 const turn = new T.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1), back = turn.clone().invert();
@@ -26,7 +27,7 @@ function letGo() { this.array = null; }
 
 /** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). whole: see afar.js. */
 export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length }, { lo, hi }) {
-  const g = new T.BufferGeometry(), attribute = (array, size, whole) => new T.BufferAttribute(array, size, whole).onUpload(letGo);
+  const g = new T.BufferGeometry(), attribute = (array, size, normalized) => new T.BufferAttribute(array, size, normalized).onUpload(letGo);
   g.setAttribute('position', attribute(position, 3));
   g.setAttribute('normal', attribute(normal, 4, true));
   g.setAttribute('tint', attribute(tint, 4, true));
@@ -35,8 +36,8 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
   if (way) g.setAttribute('way', attribute(way, 4, true));
   if (coat) g.setAttribute('coat', attribute(coat, 2));
   g.setIndex(attribute(index, 1));
-  g.setDrawRange(0, whole);
   g.userData.whole = whole;
+  chooseList(g, false);
   g.boundingBox = new T.Box3(vector(lo), vector(hi));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
   return g;
@@ -44,8 +45,9 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
 
 /** A shape can have a second, shorter list of triangles behind the first one, see lighten in afar.js. short: draws that one from now on. */
 export function chooseList(geometry, short) {
-  const { whole } = geometry.userData, rest = geometry.index.count - whole;
-  if (short && rest) geometry.setDrawRange(whole, rest); else geometry.setDrawRange(0, whole);
+  const { whole } = geometry.userData, rest = geometry.index.count - whole, [start, count] = short && rest ? [whole, rest] : [0, whole];
+  geometry.setDrawRange(start, count);
+  geometry.userData.count = count;
 }
 
 /** Where every node of a place rests on the island. */
@@ -127,13 +129,35 @@ export function makePlace(name, entry, ground) {
   };
 }
 
-/** A whole place as one mesh, see afar.js. A camera with userData.rough = true gets the fewest triangles, others only from far away, see sight.js. */
-function joinedMesh({ name, box }, shape) {
-  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry), { whole } = shape, rough = shape.index.length - whole;
+// What is outside the picture is left out by three.js. But it looks at a ball around each shape, and around a long wall that ball is huge.
+// So here the boxes count, right before something is drawn: `picture` is what the camera sees that is drawing now.
+const picture = new T.Frustum(), view = new T.Matrix4(), around = new T.Box3();
+const lookThrough = ({ projectionMatrix, matrixWorldInverse }) => picture.setFromProjectionMatrix(view.multiplyMatrices(projectionMatrix, matrixWorldInverse));
+
+/** For a piece: outside the picture it has no triangles. */
+function drawIfSeen(renderer, scene, camera) {
+  const { boundingBox, drawRange, userData: { count } } = this.geometry;
+  lookThrough(camera);
+  drawRange.count = picture.intersectsBox(around.copy(boundingBox).applyMatrix4(this.matrixWorld)) ? count : 0;
+}
+
+/**
+ * A whole place as one mesh, see afar.js. A camera with userData.rough = true gets the fewest triangles, others only from far away, see sight.js.
+ * Of its list it draws the stretch from the first to the last piece in the picture, but the car always as a whole.
+ */
+function joinedMesh({ name, alone, box }, shape, pieces) {
+  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry);
+  const boxes = pieces.map(({ geometry: { boundingBox }, matrixWorld }) => boundingBox.clone().applyMatrix4(matrixWorld).expandByScalar(SLACK));
+  const outside = i => !alone && !picture.intersectsBox(boxes[i]);
   mesh.name = 'joined';
   mesh.userData = { place: name, node: 'static', afar: true, shadow: false, rough: false };                // its shadow would fall on its own pieces
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    if (camera.userData.rough || mesh.userData.rough) geometry.setDrawRange(whole, rough); else geometry.setDrawRange(0, whole);
+    const starts = shape.starts[camera.userData.rough || mesh.userData.rough ? 1 : 0];
+    let first = 0, end = pieces.length;
+    lookThrough(camera);
+    while (first < end && outside(first)) first++;
+    while (end > first && outside(end - 1)) end--;
+    geometry.setDrawRange(starts[first], starts[end] - starts[first]);
   };
   return mesh;
 }
@@ -143,20 +167,20 @@ function joinedMesh({ name, box }, shape) {
  * If the worker has joined the pieces, that shape comes first, and no camera sees the pieces before sight.js says so.
  */
 export function addPieces(place, part, arrays) {
-  const made = [], joined = arrays[place.files[part]?.pieces.length];
-  if (joined) {
-    made.push(joinedMesh(place, joined));
-    place.group.add(made[0]);
-    made[0].updateMatrixWorld(true);
-  }
+  const file = place.files[part], pieces = [], shape = arrays[file?.pieces.length];
   for (const [id, node] of Object.entries(place.entry.nodes)) for (const k of node[part] ?? []) {
-    const mesh = new T.Mesh(geometryOf(arrays[k], place.files[part].pieces[k]));
+    const mesh = pieces[k] = new T.Mesh(geometryOf(arrays[k], file.pieces[k]));
     mesh.name = id;
     mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), lines: arrays[k].lines };
-    if (part === 'fine') mesh.layers.set(FINE_LAYER); else if (joined) mesh.layers.disableAll();
+    if (!place.alone) mesh.onBeforeRender = drawIfSeen;
+    if (part === 'fine') mesh.layers.set(FINE_LAYER); else if (shape) mesh.layers.disableAll();
     place.nodes[id].add(mesh);
     mesh.updateMatrixWorld(true);
-    made.push(mesh);
+  }
+  const made = shape ? [joinedMesh(place, shape, pieces), ...pieces] : pieces;
+  if (shape) {
+    place.group.add(made[0]);
+    made[0].updateMatrixWorld(true);
   }
   place.models.push(...made);
   return made;

@@ -31,6 +31,21 @@ def number(text, h, at, rz=0, body=BODY, face='#ffe3b0', glow=.7, deep=.24, tilt
         k.lamp(0, -deep / 2 - .55, h * .25, 3.5 + h * 1.8, 'lamp', .8 + h * .5, .08, 0)
 
 
+def rounded(w, h, r, n=5):
+    """A rectangle with round corners as a line of points, with its middle at 0."""
+    return [(x + r * math.cos(t), y + r * math.sin(t)) for x, y, a in ((w / 2 - r, h / 2 - r, 0), (r - w / 2, h / 2 - r, 90), (r - w / 2, r - h / 2, 180), (w / 2 - r, r - h / 2, 270)) for t in (math.radians(a + 90 * i / n) for i in range(n + 1))]
+
+def spaced(line, gap):
+    """Points on a closed line, all the same way apart."""
+    P = [Vector(p) for p in line]; legs = [(a, b, (b - a).length) for a, b in zip(P, P[1:] + P[:1])]; whole = sum(l for *_, l in legs); n = round(whole / gap); out = []
+    for i in range(n):
+        s = whole * i / n
+        for a, b, l in legs:
+            if s <= l: out.append(tuple(a.lerp(b, s / l) if l else a)); break
+            s -= l
+    return out
+
+
 # ---------- small things that people leave behind ----------
 def table(w, d, at, rz=0, h=.74, col=TOP, legs=POST):
     with k.at(*at, rz=rz):
@@ -197,12 +212,17 @@ def robot(at, rz=0):
 # ---------- 22: the big tent ----------
 def tent22():
     """Two masts, a timber floor, and everything one could wish for at four in the morning. Its number hangs in the sky."""
-    w, d, eave, peak, a = 8.0, 5.4, 3.0, 5.7, 1.95; W, D, beam = w + .8, d + .8, peak + .12; top = beam + 2.75; k.solid(0, .5, 7.2, 3.6, 3)
+    w, d, eave, peak, a = 8.0, 5.4, 3.0, 5.7, 1.95; W, D, beam = w + .8, d + .8, peak + .12; top = beam + 3.30; k.solid(0, .5, 7.2, 3.6, 3)
     k.box(w + .5, d + .5, .5, (0, 0, -.34), col='plank', m='wood', b=.02, seg=1, sub=1.2); k.box(2.2, .42, .5, (0, -d / 2 - .42, -.42), col='plank', m='wood', b=.02, seg=1)
     with k.at(0, 0, .16):
         frame(w, d, eave, (-w / 2, -w / 6, w / 6, w / 2), t=.18)
         for s in (1, -1): k.tube([(s * a, 0, 0), (s * a, 0, top)], .095, col=POST, n=7, round=False, m='wood'); k.ball(.14, (s * a, 0, top + .04), col='gold', n=1, m='metal'); pennant(k, (s * a, 0, top - .30), 1.25, .58, 14 + 8 * s, 'orange', .11); festoon(k, (s * a, -.05, top - .55), (s * (W / 2 - .2), -D / 2 + .1, eave + .22), .55, gap=.62, r=.06)
-        k.box(2 * a + .5, .18, .18, (0, 0, beam), col=POST, m='wood', b=.014, seg=1); number('22', 1.85, (0, 0, beam + .18), deep=.30, glow=.85)
+        k.box(2 * a + .5, .18, .18, (0, 0, beam), col=POST, m='wood', b=.014, seg=1)
+        # The road comes back above this tent, so the number stands on a board and can be read from both sides. Alone, a 22 from behind reads like two other letters.
+        z, bw, bh = beam + .20, 3.40, 2.42; k.plate(bw, bh, .10, .50, (0, 0, z + bh / 2), col=BODY, b=.015, seg=1)
+        rim = [(x, 0, z + bh / 2 + y) for x, y in rounded(bw, bh, .50)]; k.tube(rim, .065, col='gold', n=6, round=False, closed=True, m='metal')
+        for turn in (0, 180):
+            with k.at(rz=turn): number('22', 1.70, (0, -.12, z + bh / 2 - 1.0), body='#cf4a1c', deep=.14, glow=.85); bulbs(k, [(x, -.09, q) for x, _, q in spaced(rim, .46)], .05)
         cloth = lambda n, m: ['orange' if (i + m) % 4 == 0 else 'cream' for i in range(n)]
         for turn in (0, 180):
             f = roof_point(W, D, eave + .12, peak, a, .50); cols = cloth(9, 0)
@@ -367,7 +387,7 @@ with k.at(0, 0, LEVEL):
     k.box(.62, .42, .66, (10.9, 38.5, 0), (0, 0, 28), 'mustard', m='metal', b=.03, seg=1); k.solid(10.9, 38.5, .7, h=.7)                 # power for everybody
     cable([(11.1, 38.8), (13.0, 40.0), (15.6, 40.6), (17.2, 39.9), (18.0, 37.2), (20.4, 38.0), (22.0, 37.4), (23.2, 36.4)], r=.036); cable([(10.8, 38.8), (9.9, 41.2), (6.0, 41.8), (3.4, 40.6), (2.2, 38.9)], r=.036)
 FLAGS = ('orange', 'teal', '#ffd84d', 'cream', 'red')
-peak15, peak19, peak22, peak22b = island_point(T15, 0, -1.8, LEVEL + 3.95), island_point(T19, 0, 0, LEVEL + 5.45), island_point(T22, -1.95, 0, LEVEL + 8.35), island_point(T22, 1.95, 0, LEVEL + 8.35); left, right = island_point(STAGE, -2.12, 1.05, LEVEL + 6.0), island_point(STAGE, 2.12, 1.05, LEVEL + 6.0)
+peak15, peak19, peak22, peak22b = island_point(T15, 0, -1.8, LEVEL + 3.95), island_point(T19, 0, 0, LEVEL + 5.45), island_point(T22, -1.95, 0, LEVEL + 8.90), island_point(T22, 1.95, 0, LEVEL + 8.90); left, right = island_point(STAGE, -2.12, 1.05, LEVEL + 6.0), island_point(STAGE, 2.12, 1.05, LEVEL + 6.0)
 festoon(k, peak15, peak19, .85, every=9, p=.8, flags=FLAGS); festoon(k, peak19, left, .65, every=9, p=.8, flags=FLAGS); festoon(k, right, peak22, .6, every=8, p=.8, flags=FLAGS); festoon(k, peak22b, island_point(BOARD, -1.95, .42, 4.52 + 6.6), .55, gap=.5)
 place(*BOARD, lambda: k.tube([(-1.95, .42, 5.0), (-1.95, .42, 6.65)], .045, col='iron', n=5, round=False, m='metal'), 4.52)
 

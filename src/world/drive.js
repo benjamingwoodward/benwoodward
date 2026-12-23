@@ -32,6 +32,7 @@ const LOCK = .64;                                      // how far the front whee
 const HOP = 3.6;                                       // m/s upward
 const EASES = 1.8, PICKS_UP = 2.6;                     // m/s2: how calmly it slows down where there is something to see, and how it picks up again behind that
 const LEANS = 1;                                       // m/s: with the foot down the car goes about this much faster than the help would like
+const SETTLES = 4;                                     // m/s2: at most this hard it brakes by itself for somebody who lets go to read
 const LIFTED = 1.6, CLOSE_BY = 7;                      // meters: how high a rescue lifts the car, and how far it carries it over
 
 // Four springs carry a body that weighs 1. It sinks SAG into them when it stands still, and wobbles about 1.35 times per second.
@@ -67,7 +68,7 @@ function bumps(x, z) {
 }
 
 /**
- * ground: from loadGround. road: from makeRoad. surface: (x, z) -> name, from loadSurface.
+ * ground: from makeGround. road: from makeRoad. surface: (x, z) -> name, from loadSurface.
  * solids, floors, loose: from collect. solids may also be a finished makeSolids, to share it with the camera.
  * frozen: the stream is ice where it runs through snow.
  */
@@ -104,10 +105,10 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   const nose = { x: 0, z: -1 }, right = { x: 1, z: 0 };                                                   // where the nose points, and where its right side is
   const under = { grip: 9, hold: 9, top: 12 }, feet = [0, 0, 0, 0], feetBefore = [0, 0, 0, 0];            // what the four wheels stand on
   const box = { x: 0, z: 0, ux: 1, uz: 0, round: .34, half: [CAR.width / 2 - .34, CAR.length / 2 - .34], radius: 0, y: 0, vx: 0, vz: 0, turn: 0 }, contact = {};
-  const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0 };                // what the driver wants, and the help they get
+  const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0, halt: 0 };       // what the driver wants, and the help they get
   let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
   let air = 0, wet = 0, kind = 'dirt', hopWanted = 0, hopAgain = 0, hitAgain = 0, held = 0, heldTo = 0, outward = 0, leaves = 0, owed = 0, help = .8, calm = false;
-  let sights = [], line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, soaked = 0, stuck = 0;
+  let sights = [], places = [], line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, soaked = 0, stuck = 0;
   const tail = { x: 0, z: 0 }, circle = { x: 0, z: 0, time: 0 };
 
   function aim() {
@@ -219,13 +220,14 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
    * Nobody should need practice to stay on the road. As long as the visitor leaves the wheel alone, the car keeps to the lane it is in, and it
    * eases off before sharp bends and where there is something new to see. A short press moves it over a little. Only who keeps steering away from
    * the middle of the road wants to turn off, and then this lets go. It also lets go beside the road, and when the car points away from it.
-   * Fills hint: share is how much of the steering it does (0 to 1), steer where it wants the wheels, ease how much gas it takes away.
+   * Fills hint: share is how much of the steering it does (0 to 1), steer where it wants the wheels, ease how much gas it takes away, and halt how hard
+   * it brakes when nobody touches the pedals.
    */
   function guide(v) {
     const turned = Math.abs(input.steer) > .04 ? Math.sign(input.steer) : 0;
     held = turned && turned === heldTo ? held + STEP : 0;
     heldTo = turned;
-    hint.share = hint.ease = 0;
+    hint.share = hint.ease = hint.halt = 0;
     if (!help || input.exact || v < 1) { leaves = 1; return; }
 
     // Everything seen in the direction the car goes along the road: how far right of the middle it is, and how far to the left it points.
@@ -254,6 +256,10 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     hint.steer = clamp(wanted, -most, most);
     hint.ease = trust * help * Math.max(smooth(-.4, 1.6, v - pace), smooth(1, 1.8, Math.abs(wanted) / most));
     hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves);
+
+    // Who lets go where there is something to read wants to stay. The car comes to rest before the end of that place.
+    const here = line === road && places.find(({ from, to }) => spot.s > from && spot.s < to);
+    if (here) hint.halt = trust * Math.min(v * v / 2 / (way > 0 ? here.to - spot.s : spot.s - here.from), SETTLES);
   }
 
   // ---------- wheels on the road ----------
@@ -294,7 +300,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const parked = fast < .35 && steep < 1 && (idle || pause > 0);                                        // it holds itself, even on a hill
 
     const heavy = GRAVITY * mix(.42, 1, smooth(EASY, 1.25, steep)) / (1 + steep * steep) * rests;         // slopes pull it down, but gently. Only on cliffs they win
-    const rolling = mix(idle ? 1.5 + .17 * fast : .05 * fast, 3.5 + .1 * fast, hint.ease) + 1.5 * Math.max(fast - (v > 0 ? under.top * 1.08 : 5.2), 0);
+    const rolling = mix(idle ? Math.max(1.5 + .17 * fast, hint.halt) : .05 * fast, 3.5 + .1 * fast, hint.ease) + 1.5 * Math.max(fast - (v > 0 ? under.top * 1.08 : 5.2), 0);
     const scrub = .55 * Math.abs(speed.yaw * v * Math.sin(steer)), wading = wet > WADING / 2 ? (.35 + 2.1 * wet) * fast : 0;
     const drag = Math.min((rolling + scrub + wading) * rests, fast / STEP);
     const ahead = parked ? -v * toward(14) / STEP : push * weight - climb * heavy - Math.sign(v) * drag;
@@ -569,6 +575,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     },
     /** Where along the main road there is something new to see: [{ from, to, speed }], in meters and m/s. There the car eases down as before a bend. */
     set sights(list) { sights = list; },
+    /** Where along the main road there is something to read: [{ from, to }]. Who lets go there comes to rest before the end of it. */
+    set places(list) { places = list; },
     /** How much the car helps to follow the road, 0 to 1. */
     get help() { return help; }, set help(v) { help = clamp(v); },
     /** For visitors who prefer less motion: the way back to the road is a plain cut. */

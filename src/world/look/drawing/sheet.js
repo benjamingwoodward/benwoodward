@@ -4,7 +4,9 @@
 import { AWAY } from '../../ui/air.js';
 
 const PEN = .11, THINNEST = .85;                       // how wide a line of weight 1 is: in meters of the island, and in pixels of the page at least
-const LOW = 35, HIGH = 90;                             // meters: a camera above HIGH sees the sheet, one below LOW things that stand in the landscape
+const LOW = 35;                                        // meters: a camera below this sees things that stand in the landscape
+/** A camera above this sees the sheet and nothing else. In meters. */
+export const HIGH = 90;
 /** The islets around the island are not on the sheet. They are farther from its middle than everything that belongs to it. In meters. */
 export const ISLETS = 93;
 /** Ice on the water has the color of the water: everything that is not higher than this, in meters above the sea. */

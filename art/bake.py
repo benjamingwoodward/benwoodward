@@ -1,6 +1,6 @@
 """Works out how light falls on everything and packs it for the browser.
 
-    python bake.py porvoo shed          bake some places (the rest of the island still casts its shade on them)
+    python bake.py town shed            bake some places (the rest of the island still casts its shade on them)
     python bake.py ground               bake the ground
     python bake.py all                  everything
     options: --rays 128 (more is smoother), --ground 1024 (texels across the ground)

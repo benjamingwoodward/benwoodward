@@ -49,15 +49,22 @@ function shores({ info: { n, size }, heights }) {
 /** How far every point of a grid is from the coast, and less than 0 on land. Each point asks its neighbors which piece of the coast is closest to them. */
 function toCoast(coast) {
   const middle = (SIDE - 1) / 2, near = new Int32Array(SIDE * SIDE).fill(-1), far = new Float32Array(SIDE * SIDE).fill(Infinity), place = k => (k - middle) * CELL, index = v => Math.round(v / CELL + middle);
-  const offer = (i, j, c) => { const d = Math.hypot(coast[c][0] - place(i), coast[c][1] - place(j)), k = j * SIDE + i; if (d < far[k]) { far[k] = d; near[k] = c; } };
+  const offer = (i, j, c) => { const x = coast[c][0] - place(i), z = coast[c][1] - place(j), d = x * x + z * z, k = j * SIDE + i; if (d < far[k]) { far[k] = d; near[k] = c; } };
+  const ask = (i, j, p, q) => { if (p >= 0 && q >= 0 && p < SIDE && q < SIDE && near[q * SIDE + p] >= 0) offer(i, j, near[q * SIDE + p]); };
   coast.forEach(([x, z], c) => offer(index(x), index(z), c));
   for (const side of [1, -1, 1, -1]) for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++) {
     const i = side > 0 ? a : SIDE - 1 - a, j = side > 0 ? b : SIDE - 1 - b;
-    for (const [p, q] of [[i - side, j], [i, j - side], [i - side, j - side], [i + side, j - side]]) if (p >= 0 && q >= 0 && p < SIDE && q < SIDE && near[q * SIDE + p] >= 0) offer(i, j, near[q * SIDE + p]);
+    ask(i, j, i - side, j);
+    ask(i, j, i, j - side);
+    ask(i, j, i - side, j - side);
+    ask(i, j, i + side, j - side);
   }
   for (let j = 0; j < SIDE; j++) {                     // from west to east, the coast is crossed first onto the land and then off it
-    const z = place(j) + 1e-4, crossings = coast.flatMap(([x, y], c) => { const [p, q] = coast[(c + 1) % coast.length]; return y > z === q > z ? [] : [x + (z - y) / (q - y) * (p - x)]; });
-    for (let i = 0; i < SIDE; i++) if (crossings.filter(x => x < place(i)).length % 2) far[j * SIDE + i] *= -1;
+    const z = place(j) + 1e-4, crossings = coast.flatMap(([x, y], c) => { const [p, q] = coast[(c + 1) % coast.length]; return y > z === q > z ? [] : [x + (z - y) / (q - y) * (p - x)]; }).sort((a, b) => a - b);
+    for (let i = 0, passed = 0; i < SIDE; i++) {
+      while (crossings[passed] < place(i)) passed++;
+      far[j * SIDE + i] = Math.sqrt(far[j * SIDE + i]) * (passed % 2 ? -1 : 1);
+    }
   }
   return { at: (i, j) => far[j * SIDE + i], place };
 }

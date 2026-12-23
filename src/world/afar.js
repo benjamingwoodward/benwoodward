@@ -10,12 +10,13 @@ const DIRECTIONS = ['normal', 'way'];
 /** All pieces in one list of corners and triangles, each where it rests. A piece can be there several times. facts: see factsOf in place.js. */
 function gather(pieces, facts) {
   const chosen = pieces.flatMap((piece, i) => facts[i].rests.map(matrix => ({ piece, matrix, count: piece.position.length / 3 })));
-  const corners = chosen.reduce((n, { count }) => n + count, 0), all = {};
+  const corners = chosen.reduce((n, { count }) => n + count, 0), all = { starts: [0] };
   for (const [name, [List, size]] of Object.entries(LISTS)) if (chosen.every(({ piece }) => piece[name])) all[name] = new List(corners * size);
-  all.index = new Uint32Array(chosen.reduce((n, { piece }) => n + piece.index.length, 0));
+  pieces.forEach(({ index }, i) => all.starts.push(all.starts[i] + index.length * facts[i].rests.length));
+  all.index = new Uint32Array(all.starts.at(-1));
   let corner = 0, at = 0;
   for (const { piece, matrix, count } of chosen) {
-    for (const name in all) if (name !== 'index') all[name].set(piece[name], corner * LISTS[name][1]);
+    for (const name in LISTS) all[name]?.set(piece[name], corner * LISTS[name][1]);
     move(all, corner, count, matrix);
     for (let i = 0; i < piece.index.length; i++) all.index[at++] = piece.index[i] + corner;
     corner += count;
@@ -57,20 +58,23 @@ function twinsOf({ position, normal, tint }, cell) {
   return first;
 }
 
-/** The triangles that are left when twins become one. */
-function thin(index, first) {
-  const left = new Uint32Array(index.length);
-  let n = 0;
-  for (let i = 0; i < index.length; i += 3) {
-    const a = first[index[i]], b = first[index[i + 1]], c = first[index[i + 2]];
-    if (a !== b && b !== c && c !== a) { left[n++] = a; left[n++] = b; left[n++] = c; }
+/** The triangles that are left when twins become one. starts: where each piece begins in the list, and where the last one ends. */
+function thin({ index, starts = [0, index.length] }, first) {
+  const left = new Uint32Array(index.length), moved = [0];
+  let n = 0, i = 0;
+  for (const end of starts.slice(1)) {
+    for (; i < end; i += 3) {
+      const a = first[index[i]], b = first[index[i + 1]], c = first[index[i + 2]];
+      if (a !== b && b !== c && c !== a) { left[n++] = a; left[n++] = b; left[n++] = c; }
+    }
+    moved.push(n);
   }
-  return left.subarray(0, n);
+  return { index: left.subarray(0, n), starts: moved };
 }
 
 /** The same piece with a second, shorter list of triangles behind the first one, for weak devices. `whole` is how many numbers the first one has. */
 export function lighten(piece, cell) {
-  const { index } = piece, light = thin(index, twinsOf(piece, cell)), both = new index.constructor(index.length + light.length);
+  const { index } = piece, light = thin(piece, twinsOf(piece, cell)).index, both = new index.constructor(index.length + light.length);
   both.set(index);
   both.set(light, index.length);
   return { ...piece, index: both, whole: index.length };
@@ -80,19 +84,19 @@ export function lighten(piece, cell) {
  * pieces: from unpackPieces, with what drawPiece in painter.js adds. facts: see factsOf in place.js.
  * cells: two sizes in meters. Corners this close become one, first for a place across the valley, then for the view from the air and for mirrors.
  * Returns a shape like the pieces, in island coordinates. Its triangles for the first size come first; `whole` is how many numbers they have.
+ * starts: for both sizes where each piece begins, so that nobody has to draw a whole place who sees only a part of it.
  */
 export function joinPieces(pieces, facts, [near, far]) {
-  const all = gather(pieces, facts), fair = thin(all.index, twinsOf(all, near)), rough = thin(fair, twinsOf(all, far));
+  const all = gather(pieces, facts), fair = thin(all, twinsOf(all, near)), rough = thin(fair, twinsOf(all, far)), whole = fair.index.length;
 
   // keep only the corners that are still in use
   const place = new Int32Array(all.position.length / 3).fill(-1), kept = [];
-  for (const i of fair) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
-  const extra = kept.length;
-  for (const i of rough) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
-  const joined = { whole: fair.length, index: new (kept.length > 65535 ? Uint32Array : Uint16Array)(fair.length + rough.length) };
-  [fair, rough].forEach((list, k) => { for (let i = 0; i < list.length; i++) joined.index[(k ? fair.length : 0) + i] = place[list[i]]; });
-  for (const name in all) {
-    if (name === 'index') continue;
+  for (const { index } of [fair, rough]) for (const i of index) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
+  const joined = { whole, starts: [fair.starts, rough.starts.map(at => whole + at)], index: new (kept.length > 65535 ? Uint32Array : Uint16Array)(whole + rough.index.length) };
+  fair.index.forEach((i, k) => { joined.index[k] = place[i]; });
+  rough.index.forEach((i, k) => { joined.index[whole + k] = place[i]; });
+  for (const name in LISTS) {
+    if (!all[name]) continue;
     const [List, size] = LISTS[name], from = all[name], to = joined[name] = new List(kept.length * size);
     kept.forEach((i, n) => { for (let k = 0; k < size; k++) to[n * size + k] = from[i * size + k]; });
   }

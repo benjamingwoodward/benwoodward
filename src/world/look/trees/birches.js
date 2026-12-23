@@ -1,21 +1,29 @@
 // Birches in leaf: thin limbs that rise steeply and hang at their ends. The bark and the way they grow are used in bare.js as well.
 import { TONE } from './dress.js';
 import { footing, outline } from './foot.js';
-import { add, cross, dot, ease, KIND, mix, Plant, toward, unit, UP } from './plant.js';
+import { add, cross, dot, ease, KIND, mix, Plant, toward, unit, UP, within } from './plant.js';
 
 const DOWN = [0, -1, 0];
+const ABOVE = .12;                                     // the lift of the marks on the bark: strokes of bark grow in the distance and lean out from the sides of a thin stem, and would cover them
 
 /** White bark with black marks. The foot of an old birch is rough and dark. */
 export function whiteBark(t, stem, { height, old = .5 }) {
-  t.tube(stem, 6, TONE.wood, { light: .45, sky: .7 });
-  t.bark(stem, { colors: [TONE.woodLight, TONE.woodLight, TONE.wood, TONE.frost], to: .62, width: .075, length: .42, cover: 1.9, light: .58, sky: .92 });
+  t.tube(stem, 6, TONE.woodLight, { light: .25, sky: .75 });
+  t.bark(stem, { colors: [TONE.woodLight, TONE.woodLight, TONE.wood, TONE.frost], to: .62, width: .075, length: .42, cover: 1.9, light: .60, sky: .92, rough: .12 });
   t.bark(stem, { colors: [TONE.wood, TONE.woodDark], from: .58, to: .92, width: .05, length: .4, cover: 1.4, light: .5, sky: .85 });
-  for (let i = 0; i < height * 14; i++) {
+  // where branches were, there are broad black scars, most of them below the crown. By these a birch is known from far away
+  for (let i = 0, many = 18 + 2.4 * height; i < many; i++) {
+    const { p, d, r } = stem.at(.045 + .6 * ((i + t.random()) / many) ** 1.7), n = toward(i * 2.4 + t.about(.5));
+    if (r < .03) continue;
+    if (i % 2) t.patch(add(p, n, r * .95), n, cross(d, n), r * 1.9, r * .85, TONE.mark);    // where strokes are too broad for them, on a small computer
+    t.stroke(add(p, n, r), n, t.jitter(cross(d, n), .18), { mark: 'dab', length: r * t.between(1.2, 2.1), width: r * t.between(.45, .9), color: TONE.mark, light: .3, sky: .8, lift: ABOVE, kind: KIND.wood, wind: 0, rank: .02 + .6 * t.random() ** 2, limits: within(r * 2.4, r * 4.8) });
+  }
+  for (let i = 0; i < height * 10; i++) {
     const s = Math.pow(t.random(), 1.2) * .8, { p, d, r } = stem.at(s), n = toward(t.random() * 6.283), low = s * height < .7 * old;
     if (r < .022) continue;
     t.stroke(add(p, n, r), n, low ? t.jitter(d, .3) : t.jitter(cross(d, n), .22), low
-      ? { mark: 'dry', length: t.between(.14, .30), width: r * t.between(.5, .8), color: TONE.mark, light: .3, sky: .7, lift: .02, kind: KIND.wood, wind: 0, rank: .3 * t.random() }
-      : { mark: t.random() < .5 ? 'flick' : 'dab', length: r * t.between(.8, 1.9), width: r * t.between(.22, .46), color: TONE.mark, light: .3 + t.about(.2), sky: .8, lift: .025, kind: KIND.wood, wind: 0, rank: .15 + .7 * t.random() });
+      ? { mark: 'dry', length: t.between(.14, .30), width: r * t.between(.5, .8), color: TONE.mark, light: .3, sky: .7, lift: ABOVE, kind: KIND.wood, wind: 0, rank: .3 * t.random() }
+      : { mark: t.random() < .5 ? 'flick' : 'dab', length: r * t.between(.8, 1.9), width: r * t.between(.22, .46), color: TONE.mark, light: .3 + t.about(.2), sky: .8, lift: ABOVE, kind: KIND.wood, wind: 0, rank: .15 + .7 * t.random(), limits: within(r * 1.1, r * 3) });
   }
 }
 
@@ -23,8 +31,8 @@ export function whiteBark(t, stem, { height, old = .5 }) {
 export function grow(t, { height, stems, spread, wide, first, bare = false }) {
   const trunks = [], limbs = [], twigs = [], R = height * wide;
   for (let k = 0; k < stems; k++) {
-    const turn = k * 6.283 / stems + t.about(.6) + 1, part = k ? t.between(.72, .92) : 1, tall = height * part, tilt = stems > 1 ? spread * t.between(.7, 1.2) : spread * .3, group = +(stems > 1);
-    const stem = t.limb([Math.cos(turn) * .07 * group, -.12, Math.sin(turn) * .07 * group], add(toward(turn, 0).map(v => v * tilt), UP), tall + .1, [(.035 + height * .0125) * Math.sqrt(part), .008], { wild: .07, pull: [0, .10, 0], steps: 12 });
+    const turn = k * 6.283 / stems + t.about(.6) + 1, part = k ? t.between(.72, .92) : 1, tall = height * part, tilt = stems > 1 ? spread * t.between(.7, 1.2) : spread * .3, group = +(stems > 1), r = (.035 + height * .0125) * Math.sqrt(part) * (group ? .84 : 1), apart = group * (.03 + .7 * r);
+    const stem = t.limb([Math.cos(turn) * apart, -.12, Math.sin(turn) * apart], add(toward(turn, 0).map(v => v * tilt), UP), tall + .1, [r, .008], { wild: .07, pull: [0, .10, 0], steps: 12 });
     trunks.push(stem);
     if (bare) for (let i = 0; i < 4; i++) { const u = .84 + .05 * i; twigs.push({ from: stem.at(u).p, way: add(UP, toward(i * 2.4), .45), long: R * .34, out: toward(i * 2.4), q: 1, u: 1 }); }      // its top
     let a = t.random() * 6;

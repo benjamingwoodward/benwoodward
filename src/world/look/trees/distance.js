@@ -24,7 +24,8 @@ export function tier(t, at, turn, reach, high, { hang, load }) {
     const way = add(tip, top, -1), up = add(out, UP, 1.1), snowy = t.random() < load;
     if (snowy) drift(t, at, between(top, tip, .36), between(top, tip, .97), [-out[2], 0, out[0]], reach * 1.15 / many);
     t.stroke(between(top, tip, .4), up, way, { mark: 'needles', length: far * .8, width: Math.min(high * .8, far * .42), color: t.random() < .3 ? TONE.light : TONE.leaf, light: .42 + t.about(.14), kind: KIND.needle, sky: .8, lift: 0, foot: true, rank: .1 * t.random(), stay: i < 2, wind: .2, limits });
-    if (snowy) t.stroke(add(between(top, tip, .7), UP, .06), up, way, { mark: 'loaded', length: far * .44, width: Math.min(high * .4, far * .2), color: t.random() < .3 ? TONE.frost : TONE.snow, light: .5, kind: KIND.snow, sky: .95, lift: .02, rank: .14 * t.random(), stay: i < 2, wind: 0, limits });
+    // the snow is lifted far above the needles: seen edge on, the larger stroke would win, and only the rim of the snow would be left
+    if (snowy) t.stroke(add(between(top, tip, .7), UP, .06), up, way, { mark: 'dab', length: far * .44, width: Math.min(high * .4, far * .22), color: t.random() < .3 ? TONE.frost : TONE.snow, light: .5, kind: KIND.snow, sky: .95, lift: .16, rank: .14 * t.random(), stay: i < 2, wind: 0, limits });
   }
   for (let i = 0; i < ring.length; i++) t.solid.far.push(heart, ring[(i + 1) % ring.length], ring[i]);
 }

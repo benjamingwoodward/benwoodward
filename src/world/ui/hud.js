@@ -57,7 +57,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     const before = state;
     state = hud.dataset.state = next;
     document.documentElement.classList.toggle('driving', isOpen());
-    if (next === 'drive' && before !== 'fly') say(touch ? 'Thumb down, and pull.' : 'Arrow keys to drive. M opens the map.');
+    if (next === 'drive' && before !== 'fly') say(touch ? 'Drag to drive.' : 'Arrow keys to drive. M opens the map.');
     if (!isOpen()) { cards.close(); map(false); hint(null); label(null); }
     if (next === 'island' && before === 'loading') { opening.begin(); say('The island is ready. Press Enter to drive.'); }
     if (next === 'island' && before !== 'loading') delete hud.dataset.new;

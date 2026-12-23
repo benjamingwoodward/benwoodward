@@ -17,7 +17,7 @@ import { makeSight } from './sight.js';
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
 const CELLS = [.12, .4], PHONE_CELLS = [.2, .5], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
-const SHORT = { defender: .03, animals: .04, props: .05, way: .05, start: .05, finish: .05, shed: .05, shop: .05 };       // the same up close, for weak devices. Only where it saves much
+const SHORT = { animals: .04, props: .05, way: .05, start: .05, finish: .05, shed: .05, shop: .05 };       // the same up close, for weak devices. Only where it saves much
 const HORIZON = 'isles';                               // small islands all around. They are in every picture, so they come first
 const SCATTERED = 90;                                  // meters: rocks and signposts stand all over the island, so some are always near. As one shape they would be of no use
 const SEEN = 250;                                      // a thing is drawn up to this many times its own size away. Beyond that it is a speck
@@ -104,7 +104,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     const entry = index.places[name], file = entry[part];
     if (!file) return [];
     const join = part === 'big' && (name === CAR ? CAR_CELLS : !entry.alone && (name === HORIZON || !isScattered(entry)) && (phone ? PHONE_CELLS : CELLS)), copies = name === CAR ? { wheel: wheelsOf(entry) } : {};
-    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: SHORT[name], keep: name === CAR }, urgencyOf(name, part));
+    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: SHORT[name] }, urgencyOf(name, part));
     loaded += file.bytes;
     return arrays;
   };

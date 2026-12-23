@@ -13,7 +13,8 @@ function spruceBranch(t, from, turn, pitch, reach, { q, droop, load, high }) {
   const at = s => { const k = Math.min(steps - 1, Math.floor(s * steps)), f = s * steps - k; return { p: points[k].map((v, i) => mix(v, points[k + 1][i], f)), d: unit(add(points[k + 1], points[k], -1)) }; };
   const wide = Math.min(.17, .10 + reach * .06), middle = at(.55), limits = within(high * .7, reach * 1.1);
 
-  t.stroke(add(middle.p, UP, -.03), add(out, UP, .7), middle.d, { mark: 'dab', length: reach * .95, width: Math.min(.34, reach * .46 + .04), color: TONE.deep, light: .35 + t.about(.15), sky: .42, lift: 0, rank: .3 + .5 * t.random(), limits, ...NEEDLE });
+  // the dark body of the branch has a stroke for each side. A single one would be seen edge on, and then half of it lies in front of the snow
+  for (const k of [-1, 1]) t.stroke(add(add(middle.p, UP, -.05), side, k * .03), add(add(side.map(v => v * k), out, .4), UP, .45), middle.d, { mark: 'dab', length: reach * .8, width: Math.min(.19, reach * .22 + .03), color: TONE.deep, light: .35 + t.about(.15), sky: .42, lift: 0, rank: .3 + .5 * t.random(), limits, ...NEEDLE });
   const many = Math.max(2, Math.round(reach / .15));
   for (let i = 0; i < many; i++) {
     const s = mix(.22, .96, (i + t.random() * .6) / many), { p, d } = at(s), outer = ease(.3, 1, s), long = mix(.34, .22, s) * (.55 + .45 * Math.min(1, reach / .7));
@@ -32,15 +33,15 @@ function spruceBranch(t, from, turn, pitch, reach, { q, droop, load, high }) {
 
   // snow lies in cushions, thick over the outer half, and rolls over the tip
   if (reach > .22 && t.random() < load) {
-    const { p, d } = at(.62), long = reach * t.between(.62, .78), across = Math.min(.30, reach * .30 + .05), thick = .05 + .07 * Math.min(1, reach), over = add(p, UP, .035);
+    const { p, d } = at(.62), long = reach * t.between(.62, .78), across = Math.min(.30, reach * .30 + .05), thick = .05 + .07 * Math.min(1, reach), over = add(p, UP, .035), cushion = within(across * 1.1, long);
     const axis = [d, along(UP, d), null]; axis[2] = cross(axis[0], axis[1]);
     if (reach > .3) t.lump(over, [long * .5, thick, across * .62], { axes: axis, color: TONE.snow, light: .5, kind: KIND.snow, sky: .8, fine: 0, rough: .08, way: d });
-    const lay = (u, v, length, width, light, rank) => {                              // a stroke on the cushion, u along it, v across
-      const n = unit(add(add(axis[1].map(x => x * Math.sqrt(Math.max(.08, 1 - u * u * .8 - v * v * .8))), axis[0], u * .55), axis[2], v * .8));
-      t.stroke(add(add(add(over, axis[0], u * long * .5), axis[2], v * across * .62), axis[1], thick * Math.sqrt(Math.max(0, 1 - u * u * .8 - v * v * .8))), n, add(axis[0], axis[2], t.about(.35)), { mark: t.random() < .7 ? 'loaded' : 'dab', length, width, color: t.random() < .25 ? TONE.frost : TONE.snow, light, sky: .97, kind: KIND.snow, lift: .10, rank, wind: 0, limits });
+    const lay = (u, v, mark, length, width, turn, light, rank) => {                  // a stroke on the cushion, u along it, v across
+      const up = Math.sqrt(Math.max(0, 1 - u * u * .8 - v * v * .8)), n = unit(add(add(axis[1].map(x => x * Math.max(.28, up)), axis[0], u * .55), axis[2], v * .8));
+      t.stroke(add(add(add(over, axis[0], u * long * .5), axis[2], v * across * .62), axis[1], thick * up), n, add(axis[0], axis[2], t.about(turn)), { mark, length, width, color: t.random() < .25 ? TONE.frost : TONE.snow, light, sky: .97, kind: KIND.snow, lift: .10, rank, wind: 0, limits: cushion });
     };
-    lay(.05, 0, long * .8, across * .8, .55, .05 + .2 * t.random());
-    if (reach > .34) for (let i = 0; i < 6; i++) { const v = (i % 3 - 1) * .7 + t.about(.2), u = (i < 3 ? -.35 : .5) + t.about(.25); lay(u, v, long * t.between(.35, .55), across * t.between(.32, .5), .5 + t.about(.06), t.random()); }
+    for (const v of [-.7, .7]) lay(v * .35, v, 'dab', long * .68, across * .8, .3, .55, .05 + .2 * t.random());      // broad ones, again one for each side
+    if (reach > .34) for (let i = 0; i < 6; i++) lay((i < 3 ? -.35 : .5) + t.about(.25), (i % 3 - 1) * .7 + t.about(.2), t.random() < .6 ? 'loaded' : 'dab', long * t.between(.3, .5), across * t.between(.35, .55), .9, .5 + t.about(.06), t.random());
   }
 }
 

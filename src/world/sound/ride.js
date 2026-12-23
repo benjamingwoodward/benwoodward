@@ -44,7 +44,7 @@ export class Ride {
     const some = (name, n) => Array.from({ length: n }, (_, i) => `${name}:${i}`);
     return [
       ...some('motor', FIRES.length), 'dirt', 'thump:0', 'thump:1', 'wood:0', 'stone:0', 'hop', 'horn', 'asphalt', 'scrape', 'splash', 'snow',
-      ...some('plank', 5), 'deck', ...some('cobble', PACES.length), 'powder', 'metal', 'parcel', 'cone', 'barrel',
+      ...some('plank', 5), 'deck', ...some('cobble', PACES.length), 'powder', 'rustle:0', 'metal', 'parcel', 'cone', 'barrel',
     ];
   }
 
@@ -138,7 +138,10 @@ export class Ride {
   hit(speed, solid) {
     const loud = clamp(speed / 7, .12, 1);
     this.say(HITS[solid?.m] ?? 'wood:0', loud * .55, mix(1.1, .92, loud));
-    if (solid?.m === 'tree') this.say('powder', loud * .3, 1.2);
+    if (solid?.m === 'tree') {
+      this.say('powder', loud * .3, 1.2);
+      this.say('rustle:0', loud * .3);
+    }
     if (speed > 3) this.say('thump:1', loud * .4);
   }
   prop({ kind }, speed) { this.say(PROPS[kind] ?? 'parcel', clamp(speed / 6, .1, 1) * .45); }

@@ -19,6 +19,8 @@ const THINGS = {
   creak: { loud: .30, far: 8, hall: .2, loose: true, kinds: 3 },
   cloth: { loud: .25, far: 8, hall: .2, loose: true },
   latch: { loud: .36, far: 8, hall: .25, loose: true },
+  rustle: { loud: .40, far: 14, hall: .2, loose: true, kinds: 3 },
+  plop: { loud: .32, far: 14, hall: .4, loose: true, kinds: 3 },
   parcel: { loud: .46, far: 8, hall: .2, loose: true },
   stamp: { loud: .28, far: 8, hall: .15 },
   servo: { loud: .09, far: 8, hall: .2, kinds: 7 },
@@ -69,7 +71,7 @@ export class Spots {
   pop(at, volume, late = 0, side = 0) {
     const { desk } = this, heard = this.heard(at, 14, volume), when = desk.now + late;
     desk.play('parcel', { ...heard, when, volume: .30 * heard.volume, pitch: 1.7 + late, pan: clamp(heard.pan + side, -1, 1), hall: .3 });
-    desk.play('leaves', { ...heard, when: when + .06, volume: .10 * heard.volume, pitch: 1.25, hall: .3, rise: .1, fall: 1.4, seconds: .4 });
+    desk.play(`rustle:${Math.floor(Math.random() * 3)}`, { ...heard, when: when + .04, volume: .26 * heard.volume, pitch: 1.15, hall: .3 });
   }
   /** The finish line: paper from all sides, and the people cheer. */
   finish(at, volume) {

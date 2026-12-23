@@ -21,6 +21,7 @@
 //   arrive('here', x, z, radius)   from now on exactly this circle is finished, and those told right after it. The rest is a sketch (again)
 //   finish()                optional: the sketch itself is complete at once, no line is still being drawn
 //   shake(at, strength)     optional: something has hit the tree at this point, from 0 to 1
+//   burst(kind, count, at, options)   optional: throws confetti, snow or drops into the air, see look/air/spray.js
 //   dispose()
 // No shader may use more than 16 textures: that is all WebGL 2 promises, and iPhones have no more. The one of the ground uses 14.
 import * as T from 'three';

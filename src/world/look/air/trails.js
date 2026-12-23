@@ -1,5 +1,5 @@
 // What the car throws up: snow, dust, sand, grass and water from its wheels, leaves that dance behind it, its breath in the cold, and what comes down when it bumps into something.
-import { COLORS, DENSE } from './spray.js';
+import { any, COLORS, DENSE } from './spray.js';
 
 /** For each surface. from: the speed at which it begins, in m/s. rate: strokes for every meter a wheel rolls. slide: for every meter it slides. */
 const SURFACES = {
@@ -14,7 +14,7 @@ const FOAM = { kind: 'powder', colors: COLORS.water };
 const WINTER = -14;                                    // west of here lies snow on trees and roofs, see trees/planting.js
 const ROOF = 2.2, EAVES = 3.4, REST = 2;               // what is higher than this is a house, and its snow slides off this high above the car, both in meters. Seconds until more can come down
 
-const { random, cos, sin, abs, hypot, max, min } = Math, any = list => list[random() * list.length | 0];
+const { random, cos, sin, abs, hypot, max, min } = Math;
 
 /** Where the car touches a solid: the point of it that is closest to the middle of the car, [x, z]. */
 function touch(car, { x, z, ux, uz, half, radius }) {
@@ -24,8 +24,8 @@ function touch(car, { x, z, ux, uz, half, radius }) {
   return [x + a * ux - b * uz, z + a * uz + b * ux];
 }
 
-/** spray: see spray.js */
-export function makeTrails({ U }, spray) {
+/** spray: see spray.js. shaken: see shaken.js */
+export function makeTrails({ U }, spray, shaken) {
   const owed = [0, 0, 0, 0], colorsOf = ({ kind, colors = COLORS[kind] }) => colors;                  // owed: parts of strokes that each wheel still has to throw
   let dense = 1, leaves = 0, breath = 0, rest = 0, still = false;            // rest: seconds until something can come down again. still: for visitors who prefer less motion
   let nx = 0, nz = -1;                                 // where the car looks
@@ -67,12 +67,6 @@ export function makeTrails({ U }, spray) {
     }
   };
 
-  /** A tree lets go of what it carries: snow in winter, else some leaves or petals. */
-  const shaken = ({ at: [x, y, z], h }, winter) => {
-    const petals = U.uPetals.value > U.uLeaves.value, colors = winter ? COLORS.powder : petals ? COLORS.petal : COLORS.leaf;
-    for (const share of [.35, .5, .65]) spray.burst(winter ? 'powder' : 'leaf', winter ? 12 : 7, { x, y: y + h * share, z }, { wide: 1.9 - 1.6 * share, out: .5, up: winter ? -.3 : .4, colors });
-  };
-
   return {
     follow({ drive }) {
       const { car } = drive;
@@ -92,7 +86,7 @@ export function makeTrails({ U }, spray) {
         const winter = car.x < WINTER, hard = min(speed / 8, 1), [x, z] = solid.at ? touch(car, solid) : [car.x - sin(car.yaw) * 2.2, car.z - cos(car.yaw) * 2.2];
         spray.burst(winter ? 'powder' : 'dust', 3 + 9 * hard, { x, y: car.y + .6, z }, { wide: .3, out: .8 + 1.2 * hard, up: .7 + hard });
         if (rest > 0 || speed < 1.2) return;
-        if (solid.crown) shaken(solid, winter); else if (winter && solid.top > car.y + ROOF) {
+        if (solid.crown) shaken(solid); else if (winter && solid.top > car.y + ROOF) {
           spray.burst('powder', 34, { x, y: min(solid.top, car.y + EAVES), z }, { wide: 1.5, out: .6, up: -.4 });
         } else return;
         rest = REST;

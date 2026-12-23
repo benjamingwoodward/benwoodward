@@ -11,7 +11,7 @@ const { long, soft, dry } = BRUSH;
 
 /** What water looks like. Works in both kinds of shader. */
 export const WATER = /* glsl */`
-uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShineY;
+uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShineY, uCalm;
 /* What the water mirrors at P (see reflection.js for the picture). wave: how far it is bent, in parts of the picture. Where no land shows in the water it is only the sky.
    A painter's trick: near a bank reflections are pressed together, so that whole houses and their windows fit into a narrow river. */
 vec3 mirrored(vec3 P, vec2 wave, float blur) {
@@ -25,22 +25,42 @@ vec3 waterMix(vec3 P, vec3 mirror, float r) {
   vec3 V = normalize(cameraPosition - P), deep = tone(mix(uZenith, uCool, .3) * mix(.22, .40, r));
   return mix(deep, mirror, .62 + .38 * pow(clamp(1. - V.y, 0., 1.), 3.));
 }
-/* The path that a low sun or the moon lays on the water: single bright dabs, many in its middle, few beside it. r: a random number of the dab. */
-float glitter(vec3 P, float r) {
+/* The path that a low sun or the moon lays on the water: how many of the dabs at P shine, 0 to 1. Many do in its middle, few beside it. In the morning at the end it
+   spreads over all of the sea, and gathers where a breeze ruffles it. */
+float pathOfLight(vec3 P) {
   vec3 v = normalize(P - cameraPosition);
-  float aside = acos(clamp(dot(normalize(v.xz + 1e-4), normalize(uSun.xz + 1e-4)), -1., 1.)), wide = .05 + .55 * abs(v.y), steep = (abs(v.y) - uShineY) / .32;
-  return step(r, .85 * exp(-aside * aside / (wide * wide) - steep * steep)) * smoothstep(.0, .08, uSun.y) * smoothstep(.02, .5, lum(uSunC));
+  float aside = acos(clamp(dot(normalize(v.xz + 1e-4), normalize(uSun.xz + 1e-4)), -1., 1.)), wide = .05 + .55 * abs(v.y) + .75 * uGold, steep = (abs(v.y) - uShineY) / (.32 + .18 * uGold);
+  float share = .85 * exp(-aside * aside / (wide * wide) - steep * steep);
+  if (uGold > 0.) share = mix(share, min(share * 1.6 + .05, .85) * smoothstep(.30, .75, noise(P.xz * .022 + uTime * .012)), uGold);
+  return share * smoothstep(.0, .08, uSun.y) * smoothstep(.02, .5, lum(uSunC));
 }
-vec3 shining() { return tone(uSunC / (lum(uSunC) + .25) * 1.7); }
+/* A dab in that path shines for some seconds and goes out, while others light up, so the water is never still. Every dab has only one color. So before it takes another one
+   it is drawn in to one end, and then it is pulled anew. r: its random numbers. x: 1 if it shines. y, z: from where to where it reaches now, 0 to 1. */
+vec3 glitter(vec3 P, vec4 r) {
+  float share = pathOfLight(P); if (share < .002) return vec3(0., 0., 1.);
+  float turn = fract(r.z + uTime * (.03 + .03 * r.w) * (1. - uCalm)); bool on = turn < share;
+  float since = on ? turn : turn - share, left = (on ? share : 1.) - turn, soon = min(.05, (since + left) * .4);
+  vec2 reach = vec2(clamp(1. - left / soon, 0., 1.), min(since / soon, 1.));
+  return vec3(on, r.x < .5 ? reach : 1. - reach.yx);
+}
+/* The color of such a dab. In the morning light it is a deep gold, and some are orange. r: a random number. */
+vec3 shining(float r) { return tone(uSunC / (lum(uSunC) + .25) * 1.7 * mix(vec3(1.), mix(vec3(1., .78, .62), vec3(.95, .32, .30), r * r), uGold)); }
 /* Behind the edge of the first daylight, many dabs flash up in gold for a moment. r: a random number of the dab. */
 vec3 gilded(vec3 c, vec3 P, float r) { return mix(c, mix(vec3(1., .47, .16), vec3(1., .74, .36), fract(r * 7.3)), .9 * step(r, .6 * morning(P.xz).y)); }
 /* From high above one sees the ground through the water along the coast. It lies around the island like a pale ribbon. away: meters from the shore. */
-vec3 shallow(vec3 c, float away) { return uAir > 0. ? mix(c, tone((uUp + uSunC * .15) * vec3(.10, .42, .46)), uAir * .55 * exp(-max(away, 0.) / 2.4)) : c; }
+vec3 shallow(vec3 c, float away) { return uAir > 0. ? mix(c, tone((uUp + uSunC * .15) * vec3(.10, .42, .46) * (1. + .5 * uGold)), uAir * .55 * exp(-max(away, 0.) / (2.4 + uGold))) : c; }
+/* The sea in the morning, as a painter would compose it: rose at the top of the picture, lilac in the middle, and a clear blue at the bottom.
+   Every stroke is a little ahead or behind, so clean colors lie side by side instead of being mixed. r: a random number of the stroke. */
+vec3 morningSea(vec3 P, float r) {
+  vec3 v = P - cameraPosition; float high = dot(v, uUpward) / dot(v, cross(uUpward, uRight)) * uPx / 500., t = clamp((.95 - high) / 1.3 + (r - .5) * .42, 0., 1.) * 2.;
+  return tone(t < 1. ? mix(uHorizon, uHaze, t) : mix(uHaze, uZenith, t - 1.));
+}
 /* The open sea far out: its waves turn toward the sky above, so it is darker than the horizon, and it grows calmer with distance. r: random numbers of a stroke. */
 vec3 openSea(vec3 P, vec4 r) {
   vec3 v = P - cameraPosition; float d = length(v), calm = exp(-d * .004), tilt = .10 + (r.y - .3) * (.05 + .22 * calm);
   vec3 up = normalize(vec3(v.x, abs(v.y) + d * abs(tilt), v.z)), c = waterMix(P, tone(skyColor(up) + northSheen(up)), r.w) * (1. - .10 * calm * r.z);
-  return mix(c, tone(mix(uHorizon, uHaze, .5)), .55 * (1. - exp(-max(d - 60., 0.) * mist(P.xz) * .45)));
+  c = mix(c, tone(mix(uHorizon, uHaze, .5)), .55 * (1. - exp(-max(d - 60., 0.) * mist(P.xz) * .45)));
+  return uGold > 0. ? mix(c, morningSea(P, r.w), uGold) : c;
 }
 `;
 
@@ -58,7 +78,7 @@ void main() {
   float t = uTime * .10 + r.w * 40.; vec2 p = (id + r.xy) * s + vec2(sin(t), cos(t * .7)) * .25 * s;
   vec3 P = vec3(p.x, 0., p.y), N = vec3(0., 1., 0.), E = cameraPosition - P;
   float dist = length(E), coast = offshore(p), open = uAir * smoothstep(6., 14., coast), much;
-  float share = min(enough(.55, E.y / dist, LEAN, LAYERS), 1.) * smoothstep(EDGE, EDGE - 30., length(p)), least = mix(LEAST, ABOVE, open);
+  float share = min(enough(.55, E.y / dist, LEAN, LAYERS), 1.) * smoothstep(EDGE, EDGE - 30., length(p)), least = mix(LEAST, clamp(1.1 * uPx / dist, 5.5, ABOVE), open);
   /* From high above a small device has to save so many strokes that none would be left on the water around the island. Then a few hundred large ones take over */
   if (s > 4.) { share *= uAir * smoothstep(.9, 1.2, least * uThin * dist / (.15 * s * uPx)); least /= max(uThin, 1.); } else share *= mix(1., .55, open);
   float big = fit(.30 * s * uPx / dist, least, 30., share, cellRank(cell), r.z, much);
@@ -76,14 +96,17 @@ void main() {
     if (gold) { P.xz += g.xy * .72; len = min(len, min(1.7, (.025 + .045 * q.x) * dist)); wid = min(wid, min(.42, (.010 + .006 * q.y) * dist)); }
   }
 
+  vec3 path = gold ? vec3(0., 0., 1.) : glitter(P, q); if (path.z - path.y < .03) return;
+
   /* dabs lie level in the picture, as a painter pulls them, but from high above those along the coast follow it */
   vec3 D = normalize(vec3(uRight.x, (q.w - .5) * .05, uRight.z)); float swell = sin(dot(p, vec2(.35, .8)) * 1.3 + uTime * .55 + r.w * 3.) * .5 + .5;
   if (uAir > 0.) {
     vec2 g = vec2(offshore(p + vec2(1., 0.)), offshore(p + vec2(0., 1.))) - coast, along = normalize(vec2(-g.y, g.x) + 1e-4);
-    D = normalize(mix(D, vec3(along.x, 0., along.y) * sign(dot(along, D.xz) + 1e-4), uAir * smoothstep(4., 2., coast)));
+    D = normalize(mix(D, vec3(along.x, 0., along.y) * sign(dot(along, D.xz) + 1e-4), uAir * smoothstep(4., 2., coast) * (1. - path.x)));
   }
+  P += D * len * ((path.y + path.z) * .5 - .5); len *= path.z - path.y;
   vec3 S; float n = (q.x < .55 ? ${soft}. : q.x < .8 ? ${long}. : ${dry}.) + floor(r.w * 4.); vec2 k = corner(position.xy, n, 1.);
-  place(P + vec3(0., 3. * away, 0.), N, D, len, wid / .74, k, .02 + .02 * r.w + .01 / s + (gold ? .06 : 0.), mix(LEAN, .04, uAir), S); vUv = brush(k, n, 1.); if (!leads()) return;
+  place(P + vec3(0., 3. * away, 0.), N, D, len, wid / .74, k, .02 + .02 * r.w + .01 / s + (gold ? .06 : .03 * path.x), mix(LEAN, .04, uAir), S); vUv = brush(k, n, 1.); if (!leads()) return;
 
   vec2 wave = vec2((q.x - .5) * .012, (q.y - .5) * .045 + (swell - .5) * .022) * clamp(14. / dist, .25, 1.4);
   vec3 c = waterMix(P, mirrored(P, wave, 1.5), r.w);
@@ -92,8 +115,9 @@ void main() {
     vec3 m = mirrored(P, vec2(wave.x * .3, float(i) * .022 + wave.y * .4), 1.);
     c = max(c, m * smoothstep(.75, 1.1, max(m.r, m.g)) * (1. - abs(float(i)) * .22));
   }
+  if (uGold > 0.) c = mix(c, openSea(P, q), uGold);
   c = mix(c, gold ? mix(vec3(1., .33, .07), mix(vec3(1., .52, .08), vec3(1., .75, .36), step(.6, q.w)), step(.25, q.w)) : vec3(.42, .15, .27), gold ? .9 : .45 * shine);
-  c = shallow(mix(c * (.88 + .22 * swell), shining(), .85 * glitter(P, q.z)), coast); c = gilded(turnHue(c, (q.w - .5) * .22, 1.12), P, q.z);
+  c = shallow(mix(c * (.88 + .22 * swell), shining(q.x), .85 * path.x), coast); c = gilded(turnHue(c, (q.w - .5) * .22, 1.12), P, q.z);
   vC = c; vC2 = turnHue(c, (r.w - .5) * .5, 1.1) * (.84 + .34 * q.z);
   relief(P, N, D, S, .3, .4, c); vDry = .30 + .25 * r.y + away * .5;
 }`;
@@ -105,7 +129,7 @@ void main() {
   if (here < 1.) c = chart(vP);
   if (here > 0.) {
     vec2 q = vP.xz * .7 + uTime * vec2(.04, .07), r = vec2(noise(q * 1.3) - .5, noise(q * 1.7 + 9.) - .5);
-    c = mix(c, shallow(mix(waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80, openSea(vP, vec4(.5)), smoothstep(20., 60., coast)), coast), here);
+    c = mix(c, shallow(mix(waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80, openSea(vP, vec4(.5)), max(smoothstep(20., 60., coast), uGold)), coast), here);
     if (uDawn.w > 0.) {                                // the first gold is brushed on in level pulls, so its edge is frayed
       float pull = floor(dot(vP.xz, vec2(-uRight.z, uRight.x)) / 1.3 + 2. * noise(vP.xz * .05));
       c = mix(c, vec3(1., .56, .32), .45 * morning(vP.xz + uDawn.xy * (hash4(vec2(pull, 3.)).x - .5) * 40.).y);

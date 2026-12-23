@@ -71,7 +71,7 @@ Everything on the island is modeled in Python with Blender's `bpy` (Python 3.13,
 python island.py              # the shape of the ground, only after a change to the plan
 python ground.py              # the ground for the browser, only after island.py
 python places/shop.py         # models one place
-python bake.py shop           # works out how light falls on it
+python bake.py shop ground    # works out how light falls on it, and on the ground around it
 python split.py               # packs everything into public/world/
 ```
 

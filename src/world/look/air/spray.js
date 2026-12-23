@@ -12,6 +12,7 @@ export const DENSE = [.33, .5, .85, 1];                 // and which share of wh
  * at the end, in meters. long: length by width. fast: what speed adds to the length, in seconds. spin: turns per second. much, cover, blur: see dabs.js.
  * flat: 1 for bits of paper that turn over and over. light: 1 for what shines by itself. thin: how much sun shines through it. Dust is brighter than the road it comes from.
  * most: how long it may be on the screen, in thousandths of the picture's height. The camera drives through all this, and right in front of it a leaf would be a block.
+ * veil, foliage and needle come down from a tree and have the time to land, see shaken.js.
  */
 const KINDS = {
   powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .10, to: .50, long: 1.6, fast: .06, spin: 0, much: .66, cover: 1, blur: .50, brush: BRUSH.dab, most: 130 },
@@ -20,6 +21,9 @@ const KINDS = {
   grass: { life: 1.05, fall: 7.5, drag: .9, from: .04, to: .035, long: 4, fast: 0, spin: 1.4, much: 1, cover: 1, blur: 0, brush: BRUSH.flick, most: 80 },
   water: { life: 1.0, fall: 9, drag: .5, from: .11, to: .07, long: 1.4, fast: .17, spin: 0, much: .95, cover: .9, blur: 0, brush: BRUSH.flick, most: 120 },
   leaf: { life: 2.3, fall: 1.9, drag: 2.1, from: .14, to: .12, long: 1.6, fast: 0, spin: .8, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, thin: 1, most: 32 },
+  veil: { life: 2.0, fall: 4.2, drag: 1.9, from: .06, to: .30, long: 1.7, fast: .09, spin: 0, much: .62, cover: 1, blur: .60, brush: BRUSH.dab, most: 110 },
+  foliage: { life: 3.4, fall: 3.1, drag: 2.1, from: .15, to: .13, long: 1.6, fast: 0, spin: .6, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, thin: 1, most: 32 },
+  needle: { life: 2.2, fall: 5.5, drag: 1.7, from: .06, to: .055, long: 4, fast: 0, spin: .9, much: 1, cover: 1, blur: 0, brush: BRUSH.flick, thin: 3, most: 60 },
   paint: { life: 1.8, fall: 5.2, drag: .8, from: .14, to: .10, long: 2.6, fast: .06, spin: .15, much: 1, cover: 1, blur: 0, brush: BRUSH.loaded, most: 90 },
   breath: { life: 2.8, fall: -.40, drag: 2.2, from: .07, to: .52, long: 1.3, fast: .02, spin: 0, much: .30, cover: .9, blur: .60, brush: BRUSH.soft, most: 90 },
   confetti: { life: 4.8, fall: 2.6, drag: 1.9, from: .13, to: .13, long: 1.6, fast: 0, spin: .5, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, flat: 1, thin: 1, most: 36 },
@@ -28,10 +32,13 @@ const KINDS = {
 };
 const NAMES = Object.keys(KINDS), LONGEST = Math.max(...Object.values(KINDS).map(({ life }) => life)) * 1.3;            // seconds until the last stroke is surely gone
 
+/** One of a list, by chance. */
+export const any = list => list[Math.random() * list.length | 0];
 const rgb = (...colors) => colors.map(color => (typeof color === 'string' ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : color));
-/** The colors of each kind, if nobody asks for others. */
+const SNOW = rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb');
+/** The colors of each kind, if nobody asks for others. Foliage and needles always have those of their tree. */
 export const COLORS = {
-  powder: rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb'), dust: rgb('#efcda6', '#dfb893', '#f6e0c2', '#cbaaa0'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
+  powder: SNOW, veil: SNOW, dust: rgb('#efcda6', '#dfb893', '#f6e0c2', '#cbaaa0'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
   grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: rgb('#e6f2fa', '#bcd8ec', '#ffffff'), leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
   paint: rgb('#e2563c', '#f0b03e', '#3f86c8', '#fff3ea'), confetti: rgb('#e2563c', '#f0b03e', '#3f86c8', '#5c9a47', '#fff3ea', '#e8889c'), spark: rgb('#fff1cc', '#ffd98a', '#ffc060'),
   flash: rgb('#fff1cc'), petal: rgb('#ffe3ea', '#f7c3d0', '#fff6f2'), rubber: rgb('#a9a3b4', '#8d8aa2', '#beb6bc'),
@@ -55,15 +62,16 @@ void main() {
   /* the air slows it down */
   float eased = (1. - exp(-move.z * t)) / move.z; vec3 w = aFling.xyz * exp(-move.z * t) - vec3(0., move.y * eased, 0.);
   vec3 P = aBorn.xyz + aFling.xyz * eased + uWind * (t - eased) * .6 - vec3(0., move.y / move.z * (t - eased), 0.);
-  float floor_ = max(landAt(P.xz), -.02) + .05; if (P.y < floor_) { P.y = floor_; w = vec3(0.); }
+  float floor_ = max(landAt(P.xz), -.02) + .05, lies = max(floor_ - P.y, 0.) * move.z / max(move.y, .1);        /* for how long it has been lying there: in P it sinks on and on */
+  if (lies > 0.) { P.y = floor_; w = vec3(0.); }
   vec3 E = P - cameraPosition; float dist = length(E); if (dot(E, uAhead) < .3) return;
 
-  vec3 V = E / dist, D = w - V * dot(w, V), idle = onScreen(own * 40. + t * move.w * 6.28); float speed = length(D), clear_ = 1. - see.z;
+  vec3 V = E / dist, D = w - V * dot(w, V), idle = onScreen(own * 40. + (t - lies) * move.w * 6.28); float speed = length(D), clear_ = 1. - see.z;
   float wid = max(mix(size.x, size.y, pow(age, .6)) * (.7 + .6 * own) * mix(1., smoothstep(1., .72, age), clear_), (2.2 + 1.6 * SORT[kind].y) * dist / uPx), len = wid * size.z + speed * size.w;
   float fit = min(SORT[kind].w * dist / uPx / len, 1.); wid *= fit; len *= fit;
   D = speed > .4 && move.w < .5 ? normalize(D + idle * speed * .15) : idle;
   vec3 c = tone(fogged(toLinear(aTint.rgb) * (caught(P) * 1.1 + uSunC * .35 * SORT[kind].z), P));
-  if (SORT[kind].x > 0.) { float turned = sin(t * (6. + 7. * own) + own * 60.); wid *= .18 + .82 * abs(turned); c *= turned > 0. ? 1.12 : .72; }      /* paper shows its bright side, its edge, its dark side */
+  if (SORT[kind].x > 0.) { float turned = sin((t - lies) * (6. + 7. * own) + own * 60.); wid *= .18 + .82 * abs(turned); c *= turned > 0. ? 1.12 : .72; }      /* paper shows its bright side, its edge, its dark side */
   if (SORT[kind].y > 0.) c = toLinear(aTint.rgb) * mix(vec3(1.5, 1.35, .9), vec3(1.4, .40, .07), smoothstep(.05, .75, age));             /* it cools down from white over gold to orange */
   if (see.z == 1.) widest = 1e3;                         /* a glow has no edges, so it may be wide */
   vC = c; vC2 = turnHue(c, (own - .5) * .5, 1.1) * (.80 + .3 * own);
@@ -78,10 +86,12 @@ export function makeSpray(kit) {
   const mesh = makeDabs(kit, { name: 'spray', count: most, attributes, order: 17, vertex: VERTEX });
   let room = most, next = 0, now = 0, changed = false, last = -99, quiet = false, dense = 1;
 
-  /** Throws one stroke. kind: a name from KINDS. vx, vy, vz: meters per second. color: three numbers from 0 to 255. */
-  const put = (kind, x, y, z, vx, vy, vz, color) => {
+  /** How many there may be of so many strokes: fewer on weak devices, none for visitors who prefer less motion. */
+  const share = count => (quiet ? 0 : Math.ceil(count * dense));
+  /** Throws one stroke. kind: a name from KINDS. vx, vy, vz: meters per second. color: three numbers from 0 to 255. later: seconds until it starts. */
+  const put = (kind, x, y, z, vx, vy, vz, color, later = 0) => {
     const i = next * 4;
-    born[i] = x; born[i + 1] = y; born[i + 2] = z; born[i + 3] = now;
+    born[i] = x; born[i + 1] = y; born[i + 2] = z; born[i + 3] = now + later;
     fling[i] = vx; fling[i + 1] = vy; fling[i + 2] = vz; fling[i + 3] = NAMES.indexOf(kind) + Math.random() * .98;
     tint[i] = color[0]; tint[i + 1] = color[1]; tint[i + 2] = color[2];
     next = (next + 1) % room;
@@ -90,18 +100,17 @@ export function makeSpray(kit) {
   };
 
   return {
-    group: mesh, put,
+    group: mesh, put, share,
     /**
      * Throws many at once, in all directions. Everything in the last part can be left out. wide: how far around the point they start, in meters. out, up: how fast
      * they leave it. vx, vz: how fast all of them move already. colors: each is '#e2563c' or [226, 86, 60]. Nothing happens for visitors who prefer less motion.
      */
     burst(kind, count, { x, y, z }, { wide = .2, out = 1.5, up = 2, vx = 0, vz = 0, colors } = {}) {
-      if (quiet) return;
-      const list = colors ? rgb(...colors) : COLORS[kind];
-      if (kind === 'spark') put('flash', x, y, z, vx, 0, vz, COLORS.flash[0]);                           // from afar one sees the light more than the sparks
-      for (let i = 0; i < count * dense; i++) {
+      const list = colors ? rgb(...colors) : COLORS[kind], many = share(count);
+      if (many && kind === 'spark') put('flash', x, y, z, vx, 0, vz, COLORS.flash[0]);                           // from afar one sees the light more than the sparks
+      for (let i = 0; i < many; i++) {
         const a = Math.random() * 2 * Math.PI, r = wide * (.4 + .6 * Math.random()), v = out * (.4 + .8 * Math.random());
-        put(kind, x + Math.cos(a) * r, y, z + Math.sin(a) * r, vx + Math.cos(a) * v, up * (.35 + .9 * Math.random()), vz + Math.sin(a) * v, list[Math.random() * list.length | 0]);
+        put(kind, x + Math.cos(a) * r, y, z + Math.sin(a) * r, vx + Math.cos(a) * v, up * (.35 + .9 * Math.random()), vz + Math.sin(a) * v, any(list));
       }
     },
     quality(level) { room = COUNTS[level]; next %= room; dense = DENSE[level]; mesh.geometry.instanceCount = room; },

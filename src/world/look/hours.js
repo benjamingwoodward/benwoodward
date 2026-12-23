@@ -59,6 +59,16 @@ export const AIR = {
   sky: ['#ffe2b4', '#f4cfb8', '#b8c4dc', '#7ba0d2', '#4877ba', '#ffe8cc', '#a6a6cc'].map(pigment), line: ['#c8e6ff'],
 };
 
+/**
+ * The end of the drive, once the camera has risen from the summit: a clear morning that stays. The sun has climbed a little higher over the sea behind the island. The sea
+ * takes rose and blue from the sky, with gold on it that never stands still (gold: how far it spreads), the shade is soft and violet, and the lamps are still lit.
+ */
+export const MORNING = {
+  sun: [10, 14], sunC: ['#ffc27a', 3.8], up: ['#8ea6f2', .72], low: ['#a69ee6', .54], ground: ['#a08eaa', .36], cool: ['#5c62cc'], pools: [0, 0, .12],
+  zenith: pigment('#5c8ccc'), horizon: pigment('#efb4ae'), haze: pigment('#a69fd4'), fog: .0008, lamp: 1.4, beams: 0, petals: 0, leaves: 0, snow: 0, stars: 0, aurora: 0, gold: 1,
+  sky: PALETTES.sunrise.sky.map(pigment), line: ['#c8e6ff'],
+};
+
 /** What skies.js needs of every hour. */
 export const SKIES = HOURS.map(({ name, sun, moon }) => ({ sun, moon, colors: PALETTES[name].sky }));
 

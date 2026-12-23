@@ -1,7 +1,7 @@
 // The painted look. Everything is made of separate brush strokes that sit in space on the things they paint. Under them lies a dark, rich
 // underpainting, and under that the construction drawing on ink blue paper.
 //
-// This file puts the parts together. See plain.js for what a look has to offer.
+// This file puts the parts together. See ../view.js for what a look has to offer.
 import * as T from 'three';
 import { makeAir } from './air/index.js';
 import { DAB, makeBrushes, makeCoat } from './brushes.js';
@@ -13,7 +13,7 @@ import { PAPER } from './drawing/paper.js';
 import { CELL } from './field.js';
 import { makeFinish } from './finish.js';
 import { makeGround } from './ground.js';
-import { AIR, HOURS, SKIES } from './hours.js';
+import { AIR, HOURS, MORNING, SKIES } from './hours.js';
 import { makeFlare, makeLamps } from './lamps.js';
 import { noiseTable, withTable } from './noise.js';
 import { FAR, Strokes } from './painter.js';
@@ -76,7 +76,7 @@ export function createLook(stage) {
   };
 
   return {
-    scene, material, casters: [trees.group], lights: HOURS, air: AIR,
+    scene, material, casters: [trees.group], lights: HOURS, air: AIR, morning: MORNING,
 
     dress(part) {
       for (const mesh of part.models) {

@@ -64,7 +64,7 @@ const welcome = {
       pen.fillStyle = INK; pen.fillRect(-key / 2, -key / 2, key, key);
       pen.fillStyle = PAPER; pen.beginPath(); pen.moveTo(-key * .3, key * .2); pen.lineTo(key * .3, key * .2); pen.lineTo(0, -key * .3); pen.fill();
       pen.restore();
-    } else {                                           // where the finger comes down, and where it pulls
+    } else {                                           // where the finger comes down, and where it goes
       pen.strokeStyle = INK; pen.lineWidth = h * .025; pen.lineCap = pen.lineJoin = 'round';
       pen.beginPath(); pen.arc(x0, y0 - step * .4, step * 1.05, 0, Math.PI * 2); pen.stroke();
       pen.beginPath(); pen.arc(x0 + step * .4, y0 - step * .75, step * .4, 0, Math.PI * 2); pen.fill();
@@ -72,7 +72,7 @@ const welcome = {
     }
     pen.fillStyle = INK; pen.textAlign = 'left'; pen.textBaseline = 'alphabetic';
     pen.font = `700 ${h * .188}px ${DISPLAY}`;
-    (shown === 'keys' ? ['Arrow', 'keys', 'drive.'] : ['Thumb', 'down,', 'pull.']).forEach((line, i) => pen.fillText(line, left, h * (.534 + i * .188), w * .92 - left));
+    (shown === 'keys' ? ['Arrow', 'keys', 'drive.'] : ['Drag', 'to', 'drive.']).forEach((line, i) => pen.fillText(line, left, h * (.534 + i * .188), w * .92 - left));
   },
 };
 

@@ -1,7 +1,8 @@
-// The island itself: water, wind, leaves, birds, ice. Quiet things that are only noticed when they are missing.
+// The island itself: water, wind, leaves, birds, ice. Quiet things that are only noticed when they are missing,
+// and what answers when somebody touches a tree or the water.
 import { TURN, clamp, mix, wander } from './numbers.js';
 import { HALF, QUARTER, THIRD, both, hit, loop } from './recording.js';
-import { blow, cracks, slide, whistle } from './tools.js';
+import { blow, burst, cracks, slide, whistle } from './tools.js';
 
 /** Bubbles: each one closes, and its note jumps up a little. That is all that running water is. */
 function bubbles(out, rate, roll, often, low, high, loud) {
@@ -81,6 +82,23 @@ export const nature = {
       blow(out, rate, roll, .7, t => 850 + 700 * force(t), t => .2 * force(t) ** 1.6);
       cracks(out, rate, roll, [700, 700, 2300, .003, .009, .20, 2.4], force);
     });
+  }),
+
+  /** A tree is shaken once: its leaves swish to and fro a few times, and come to rest. */
+  rustle: hit(.8, HALF, .5, (out, rate, roll) => {
+    const shakes = [0, .12, .23, .36, .51].map((at, i) => [at * mix(.88, 1.12, roll()), .64 ** i * mix(.8, 1.2, roll())]);                // seconds, how strong
+    const swish = x => x > 0 ? x * Math.exp(1 - x) : 0, force = t => shakes.reduce((sum, [at, much]) => sum + much * swish((t * .8 - at) / .035), 0);
+    blow(out, rate, roll, .8, t => 1000 + 700 * force(t), t => .14 * force(t));
+    cracks(out, rate, roll, [2600, 900, 3600, .002, .009, .5, 2], force);
+  }, .006),
+  /** Something small falls into the water. The hole it makes closes with a deep note that rises, and the drops it threw up fall back. */
+  plop: hit(.9, HALF, .5, (out, rate, roll) => {
+    burst(out, rate, roll, { low: 500, high: 2400, fade: .20, rise: .004, loud: 1.6 });
+    slide(out, rate, { at: .02, from: 150, to: 330, glide: .05, fade: .28, rise: .012 });
+    for (let i = 0; i < 26; i++) {
+      const hz = 420 * 3.4 ** roll(), late = roll() ** 1.7;
+      slide(out, rate, { at: mix(.03, .66, late), from: hz, to: hz * mix(1.2, 1.7, roll()), glide: .016, fade: mix(.04, .10, roll()), rise: .003, loud: .32 * roll() ** 1.4 * (1 - .5 * late) });
+    }
   }),
 
   /** The river under the bridge: broad and slow. */

@@ -73,10 +73,15 @@ def columns(P, X, F, step):
         c = np.round(X[:, k:k + 3] / 255 * LIGHT).astype(np.int64); out += split_bytes(differences(c[:, 1]), 1) + split_bytes(c[:, 0] - c[:, 1], 1) + split_bytes(c[:, 2] - c[:, 1], 1)
     r = lambda v: [round(float(a), 4) for a in v]; return out + split_bytes(zig(differences(F.ravel())), 3), dict(nv=len(P), ni=F.size, lo=r(lo), hi=r(P.max(0)))
 
+def write(name, data):
+    """The old file stays until the new one is complete, because somebody may read it at any moment."""
+    f = os.path.join(WEB, name); os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f + '.new', 'wb') as new: new.write(data)
+    os.replace(f + '.new', f)
+
 def save(name, cols):
     """Gzip with a fresh start for every column, because each has its own statistics."""
-    z = zlib.compressobj(9, zlib.DEFLATED, 31, 9); data = b''.join(part for c in cols for part in (z.compress(c), z.flush(zlib.Z_BLOCK))) + z.flush()
-    f = os.path.join(WEB, name); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'wb').write(data)
+    z = zlib.compressobj(9, zlib.DEFLATED, 31, 9); data = b''.join(part for c in cols for part in (z.compress(c), z.flush(zlib.Z_BLOCK))) + z.flush(); write(name, data)
     return dict(file=f'{name}?{hashlib.sha256(data).hexdigest()[:8]}', bytes=len(data))                 # a changed file gets a new address, so browsers may keep the old one forever
 
 def alone(name):
@@ -127,14 +132,18 @@ def attempt(name):
     try: return place(name)
     except Exception as problem: print(f'{name:10s} LEFT OUT, it cannot be read: {problem!r}')
 
+def finished():
+    """The places that are in places.json now."""
+    f = os.path.join(WEB, 'places.json'); return json.load(open(f))['places'] if os.path.exists(f) else {}
+
 def main(names):
     """names: the places to do again, all of them if the list is empty."""
-    index = os.path.join(WEB, 'places.json'); old = json.load(open(index))['places'] if os.path.exists(index) else {}
-    have = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, 'models')) if f.endswith('.json') and f[:-5] != EXAMPLE)
-    places = {n: attempt(n) if not names or n in names or n not in old else old[n] for n in have}; places = {n: p for n, p in places.items() if p}
-    with open(index, 'w') as f: json.dump(dict(land=land(), places=places), f, separators=(',', ':'))
+    have = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, 'models')) if f.endswith('.json') and f[:-5] != EXAMPLE); old = finished()
+    new = {n: attempt(n) for n in have if not names or n in names or n not in old}; ground = land()
+    places = {**finished(), **new}; places = {n: places[n] for n in have if places.get(n)}               # read again, because somebody else may have finished a place in the meantime
+    index = json.dumps(dict(land=ground, places=places), separators=(',', ':')).encode(); write('places.json', index)
     total = lambda part: sum(p[part]['bytes'] for p in places.values() if part in p) // 1024
-    print(f"places.json {os.path.getsize(index) // 1024} KB, big shapes {total('big')} KB, fine detail {total('fine')} KB")
+    print(f"places.json {len(index) // 1024} KB, big shapes {total('big')} KB, fine detail {total('fine')} KB")
 
 
 if __name__ == '__main__': main(sys.argv[1:])

@@ -78,15 +78,15 @@ export class Plant {
     return new Limb(points, radii);
   }
 
-  /** Paints the bark of a limb between two shares of its length. colors: columns to pick from. */
-  bark(limb, { colors, from = 0, to = 1, width = .07, length = .4, cover = 1.6, sky = .75, mark = 'long', light = .5 }) {
+  /** Paints the bark of a limb between two shares of its length. colors: columns to pick from. rough: how much light and dark strokes differ. */
+  bark(limb, { colors, from = 0, to = 1, width = .07, length = .4, cover = 1.6, sky = .75, mark = 'long', light = .5, rough = .22 }) {
     const long = limb.length * (to - from), steps = Math.max(1, Math.round(long / (length * .6)));
     for (let i = 0; i < steps; i++) {
       const t = mix(from, to, (i + .5) / steps), { p, d, r } = limb.at(t), thin = r < .03;
       const w = thin ? Math.max(2.3 * r, .014) : Math.min(width, r * 1.1), many = thin ? 2 : Math.max(3, Math.round(cover * Math.PI * 2 * r / w)), turn = this.random() * 6.28, side = unit(cross(d, Math.abs(d[1]) > .8 ? [1, 0, 0] : UP)), other = cross(d, side), limits = within(thin ? .07 : r * 1.1 + .04, length * 2.5);
       for (let k = 0; k < many; k++) {
         const a = turn + k / many * 6.283 + (thin ? 0 : this.about(.2)), n = add(side.map(v => v * Math.cos(a)), other, Math.sin(a));
-        this.stroke(add(add(p, n, thin ? 0 : r), d, thin ? 0 : this.about(length * .3)), n, thin ? d : this.jitter(d, .08), { mark, length: length * this.between(.8, 1.25), width: w * this.between(.85, 1.2), color: colors[Math.floor(this.random() * colors.length)], light: light + this.about(.22), kind: KIND.wood, sky: sky * (.75 + .25 * n[1]), lift: .01, wind: 0, rank: this.random() * (thin ? 1 : .6), limits });
+        this.stroke(add(add(p, n, thin ? 0 : r), d, thin ? 0 : this.about(length * .3)), n, thin ? d : this.jitter(d, .08), { mark, length: length * this.between(.8, 1.25), width: w * this.between(.85, 1.2), color: colors[Math.floor(this.random() * colors.length)], light: light + this.about(rough), kind: KIND.wood, sky: sky * (.75 + .25 * n[1]), lift: .01, wind: 0, rank: this.random() * (thin ? 1 : .6), limits });
       }
     }
   }
@@ -110,6 +110,12 @@ export class Plant {
     const skin = (list, i, j, k, l) => { const [a, b, c, d] = [rings[i][k], rings[i][l], rings[j][k], rings[j][l]]; list.push(a, b, c, b, d, c); };
     for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) skin(fine ? this.solid.fine : this.solid.index, i - 1, i, k, k + 1);
     if (!fine) for (let i = 0; i < rings.length - 1; i += coarse) for (let k = 0; k < 3; k++) skin(this.solid.far, i, Math.min(i + coarse, rings.length - 1), Math.round(k * sides / 3), Math.round((k + 1) * sides / 3));
+  }
+
+  /** A small mark on the dark shape, pointed at both ends of d. It is only there close by. n: the side it shows. */
+  patch(p, n, d, length, width, color, { light = .3, kind = KIND.wood, sky = .7 } = {}) {
+    const up = cross(n, d), corners = [[d, -.5 * length], [up, -.5 * width], [d, .5 * length], [up, .5 * width]].map(([way, k]) => this.corner(add(p, way, k), n, color, light, kind, sky, d, [0, 0], p));
+    this.solid.fine.push(corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]);
   }
 
   /** A lump of leaves or snow: a rough ball with half axes `size` along `axes`. fine: 0 for 8 faces, 1 for 32. hidden: it only throws a shadow. near: from far away something else stands for it. */

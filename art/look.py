@@ -1,7 +1,7 @@
 """A quick picture of places at dusk, without the browser: for judging shapes while modelling.
 
-    python look.py porvoo out.png --at -30,-10,3 --from 24,-26,14 --fov 35 --size 960x600 --samples 24
-    --at is what to look at (x,y,z), --from is where the camera stands relative to it. Several places: porvoo,shed. --ground 0 hides the ground. --day 1 for daylight.
+    python look.py town out.png --at -30,-10,3 --from 24,-26,14 --fov 35 --size 960x600 --samples 24
+    --at is what to look at (x,y,z), --from is where the camera stands relative to it. Several places: town,shed. --ground 0 hides the ground. --day 1 for daylight.
     Things made with Kit(name, alone=True) stand on a plain floor instead of the island.
 """
 import json, math, os, sys

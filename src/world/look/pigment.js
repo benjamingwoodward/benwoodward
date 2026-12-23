@@ -14,17 +14,17 @@ export function pigment(hex) {
  * What the shaders below need besides the light. hours.js fills the first ones.
  * uHour: the number of the sky, see skies.js. uShineY: how high the sun or the moon is painted, 0 to 1.
  * uPx: size on the screen of one meter at one meter distance, for a picture 1000 high. uAir: 0 on the road, 1 high above the island.
- * uFlare: see lamps.js. uDawn: see dawn.js.
+ * uFlare: see lamps.js. uDawn: see dawn.js. uGold: 1 in the morning at the end, see hours.js.
  */
 export const uniforms = () => ({
   uCool: { value: new T.Vector3() }, uPaper: { value: new T.Vector3() }, uLine: { value: new T.Vector3() }, uPools: { value: new T.Vector3() },
   uSky: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uHour: { value: 0 }, uShineY: { value: 0 },
-  uPx: { value: 1000 }, uAir: { value: 0 }, uFlare: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() },
+  uPx: { value: 1000 }, uAir: { value: 0 }, uFlare: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
   uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
 });
 
 export const MIX = /* glsl */`
-uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uDawn; uniform float uPx, uAir; uniform sampler2D uColor, uShore;
+uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uDawn; uniform float uPx, uAir, uGold; uniform sampler2D uColor, uShore;
 
 vec4 hash4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 vec4 hash4(vec3 p) { vec4 q = fract(vec4(p.xyzx) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
@@ -38,8 +38,12 @@ vec2 morning(vec2 xz) {
 }
 /* The day dissolves the mist of the dawn. */
 float mist(vec2 xz) { return uDawn.w > 0. ? mix(uFog, uDawn.w, morning(xz).x) : uFog; }
-/* From high above, the islets far out melt into the blue, so that the island stands alone in its sea. From here on all haze comes from this function. */
-vec3 veiled(vec3 c, vec3 P) { return mix(mix(c, fogged(c, P), mist(P.xz) / max(uFog, 1e-6)), uHaze, uAir * .6 * smoothstep(80., 170., length(P.xz))); }
+/* From high above, the islets far out melt into the blue, so that the island stands alone in its sea. In the morning at the end only those behind it do.
+   From here on all haze comes from this function. */
+vec3 veiled(vec3 c, vec3 P) {
+  float far = smoothstep(80., 170., length(P.xz)) * mix(1., smoothstep(-40., 60., dot(P, cross(uUpward, uRight))), uGold);
+  return mix(mix(c, fogged(c, P), mist(P.xz) / max(uFog, 1e-6)), uHaze, uAir * .6 * far);
+}
 #define fogged veiled
 /* Turns a color around the wheel (a, in radians) without changing how light it is. s: more or less color. */
 vec3 turnHue(vec3 c, float a, float s) {
@@ -95,7 +99,7 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   if (uBeams > 0.) warm += worldBeams(q, mat3(uCarM) * N) * uBeams;
   vec3 c = a * (warm + cool);
   float w = lum(warm), f = w / (w + lum(cool) + 1e-4), l = lum(c);
-  c = mix(c, l * uCool / (lum(uCool) + .22), .20 * (1. - f));            // deep shadows lean toward one common blue
+  c = mix(c, l * uCool / (lum(uCool) + .22), mix(.20, .36, uGold) * (1. - f));            // deep shadows lean toward one common blue
   c = mix(vec3(lum(c)), c, 1.06 + .28 * f * (1. - f));                   // and color is strongest where light turns into shade
   return max(c, 0.) + glowing(a, glow * more);
 }
@@ -119,7 +123,8 @@ vec3 lacquer(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float r, fl
   vec3 V = normalize(cameraPosition - P), R = reflect(-V, N), above = onBlack(skyColor(normalize(vec3(R.x, abs(R.y) + .10, R.z)))) + northSheen(R), rays = mix(vec3(lum(uSunC)), uSunC, .3) * sun;
   float up = smoothstep(.35, .95, N.y), edge = pow(turned(dot(N, V)), 4.), bevel = smoothstep(.25, .5, N.y) * smoothstep(.9, .7, N.y);
   float toSun = smoothstep(.1, .7, dot(normalize(N.xz + 1e-4), normalize(uSun.xz)));
-  vec3 c = a * (rays * max(dot(N, uSun), 0.) + skylight(N) * sky * sky) * .8 + uCool * .010;
+  vec3 day = rays * max(dot(N, uSun), 0.); day /= 1. + .9 * lum(day);           // a high sun behind the car would bleach the dark metal over the spare wheel
+  vec3 c = a * (day + skylight(N) * sky * sky) * .8 + uCool * .010;
   vec3 shine = sky * (above * (up * mix(.03, .13, r * r) + .07 * edge * smoothstep(-.3, .3, N.y)) + bevel * mix(onBlack(uHorizon) * .05, uHorizon * .20, toSun));
   shine += rays * pow(max(dot(R, uSun), 0.), 120.) * mix(.4, 1.6, smoothstep(.4, 1.2, lum(uSunC))) * smoothstep(-.1, .3, N.y) * (1. - .93 * up);
   return c + (shine + lamplight(lamp) * (.006 + .08 * edge + .04 * bevel) * smoothstep(-.6, .3, N.y)) * clean;

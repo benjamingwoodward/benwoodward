@@ -7,9 +7,10 @@ export function contour(at, columns, rows, level) {
   // The line enters and leaves a cell through its sides. Each side has a number, and `joined` knows the sides that a line runs on to.
   const joined = new Map(), join = (a, b) => { for (const [p, q] of [[a, b], [b, a]]) if (joined.has(p)) joined.get(p).push(q); else joined.set(p, [q]); };
   const across = (i, j) => (j * columns + i) * 2, down = (i, j) => (j * columns + i) * 2 + 1;
-  let above = Array.from({ length: columns }, (_, i) => at(i, 0) > level);
+  const read = (row, j) => { for (let i = 0; i < columns; i++) row[i] = at(i, j) > level; return row; };
+  let above = read(new Uint8Array(columns), 0), below = new Uint8Array(columns);
   for (let j = 1; j < rows; j++) {
-    const below = Array.from({ length: columns }, (_, i) => at(i, j) > level);
+    read(below, j);
     for (let i = 1; i < columns; i++) {
       const a = above[i - 1], b = above[i], c = below[i], d = below[i - 1];
       if (a === b && b === c && c === d) continue;
@@ -21,7 +22,7 @@ export function contour(at, columns, rows, level) {
       join(sides[0], sides[1]);
       if (sides.length > 2) join(sides[2], sides[3]);
     }
-    above = below;
+    [above, below] = [below, above];
   }
   const pointOn = side => {
     const upright = side % 2, k = (side - upright) / 2, i = k % columns, j = (k - i) / columns, a = at(i, j), b = upright ? at(i, j + 1) : at(i + 1, j), t = (level - a) / (b - a);
