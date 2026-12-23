@@ -1,8 +1,10 @@
 // What hands make: pencil, brush, paper, buttons, a rubber stamp. The island is a drawing that gets painted, and this is how that sounds.
 import { Filter, TURN, clamp, hertz, hush, mix, wander } from './numbers.js';
 import { HALF, THIRD, hit } from './recording.js';
-import { WAVE } from './song.js';
+import { BEAT, WAVE } from './song.js';
 import { burst, cracks, ring, slide } from './tools.js';
+
+const LIGHT = [74, 76, 81, 83, 86, 88, 93, 95, 98];    // D E A B: they fit on every chord of the song, and lie above the tune
 
 /** Something drawn over paper. from and to: hertz at the beginning and the end. grain: how rough the paper is. */
 export function paper(out, rate, roll, { at = 0, seconds, from, to, sharp = 1.1, grain = .6, loud = 1 }) {
@@ -78,6 +80,21 @@ export const hands = {
       }
     }
   }, .02, 2),
+
+  /**
+   * The first daylight: a chord of rubbed glasses that opens from the right to the left, as long as the paint has run, the highest ones last.
+   * Of every tone there are two, very close together, and the higher they are, the more they glitter.
+   */
+  dawn: hit(8, THIRD, .4, (sides, rate, roll) => sides.forEach((side, ear) => LIGHT.forEach((note, i) => {
+    const hz = hertz(note), way = i / (LIGHT.length - 1), from = Math.round(way * (WAVE - BEAT) * rate), glitter = wander(roll, 40 + 20 * way);
+    const loud = (587 / hz) ** .6 * Math.sqrt(1 + (ear ? 1 : -1) * mix(.75, -.75, way));
+    const tone = ring(new Float32Array(side.length - from), rate, [[hz, 1, 8], [hz * mix(1.001, 1.0025, roll()), .8, 8], [hz * 2, .06, 4]], loud);
+    let swell;
+    for (let j = 0; j < tone.length; j++) {
+      if (j % 32 === 0) swell = Math.sin(Math.PI / 2 * Math.min(1, j / rate / BEAT)) ** 2 * (1 + mix(.1, .6, way) * glitter(j / side.length));
+      side[from + j] += tone[j] * swell;
+    }
+  })), .02, 2),
 
   /** Breath on a note: it swells for exactly one beat and then takes its time to go. The brush plays these, on whatever chord the music is on. */
   breath: hit(3.2, THIRD, .4, (sides, rate, roll, note) => {

@@ -34,7 +34,7 @@ hx, hy, hz = arm.reach(ARM, SIZE, *rest); k.solid(hx, hy, 1.8, h=2.7, z=hz - CRA
 stacks = {}
 for name, (u, v) in PILES.items():
     a = math.radians(PAD[2]); x, y = PAD[0] + u * math.cos(a) - v * math.sin(a), PAD[1] + u * math.sin(a) + v * math.cos(a)
-    with on(x, y, PAD[2]): yard.pallet(k); k.spot(name, 0, 0, PALLET); stacks[name] = k.point(0, 0, PALLET + CRATE / 2)
+    with on(x, y, PAD[2]): yard.pallet(k); k.solid(0, 0, CRATE + .1, CRATE + .1, PALLET + CRATE); k.spot(name, 0, 0, PALLET); stacks[name] = k.point(0, 0, PALLET + CRATE / 2)
 (ax, ay, az), (bx, by, bz) = stacks.values()
 for i, (at, rz, paint) in enumerate(((arm.reach(ARM, SIZE, *rest), rest[0], '#ef5a24'), ((ax, ay, az), 20, '#1f7a78'), ((bx, by, bz), 6, '#edbd35'), ((bx + .03, by, bz + CRATE), 19, '#2f78c4'))):
     with k.node(f'crate{i + 1}', at, (0, 0, rz)): yard.crate(k, CRATE, i + 1, paint)
@@ -54,7 +54,7 @@ with on(66.6, -4.2, 82): machines.ramp(k)
 with on(42.9, -5.6, 30): yard.bench(k)
 with k.at(42.9, -5.6, ground(42.9, -5.6) + .84, rz=30): machines.tunnel(k)
 with on(66.8, 3.2, -30): machines.mast(k)
-machines.plane(k, (58.0, .4, 11.3), (4, -16, 20))      # from here its circle stays over the yard. Further west there are trees in the way
+machines.plane(k, (54.0, 4.0, 12.0), (4, -16, 20))      # from here its circle keeps clear of the trees on the hill and 7 m away from the camera on the road
 
 # a photo of the real thing next to each of them. The one of the arm hangs on the right door
 for id, x, y, rz, w, h, col in (('seis', 54.3, 11.3, 34, 1.1, 1.07, '#24467a'), ('ecar', 48.4, -12.7, 16, 1.1, 1.1, '#1f7a78')):

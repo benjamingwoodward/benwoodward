@@ -38,7 +38,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
   let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
   let told = null, toldFor = 0, patience = LOST;       // the hint that shows, for how long already, and how long the car stands before the next one
-  let clear = false, finished = null;                  // nothing covers the island any more; it is painted all over (null: nowhere)
+  let clear = false, finished = null, earned = false;  // nothing covers the island any more; it is painted all over (null: nowhere); it has been once, and then it stays like that for the rest of the visit
   let bloom = Infinity, wave = 0;                      // seconds until all of it gets painted, and until the camera may rise after that
   let newest = 0, playing = false;                     // the last road meter with a sound of the brush; something can be heard
   let fromRoad = false;                                // the key that is down now went down on the road
@@ -60,10 +60,10 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
    * Only where the visitor has been there is paint, and before the first drive one spot around the car: that is where it begins.
    * All of the island gets painted at the end, and for those who prefer less motion as soon as they are on the road.
    */
-  function paint(all = state === 'end' || tale.reached.size === story.length || calm && !inAir()) {
+  function paint(all = earned || state === 'end' || tale.reached.size === story.length || calm && !inAir()) {
     if (all === finished) return;                      // the rest comes with the car, see update
     const { look, car, road } = island;
-    finished = all;
+    finished = earned = all;
     if (all) return look.arrive('all');
     look.arrive('here', car.x, car.z, tale.reached.size ? PAINTED : SPOT);
     for (const { id, s } of story) if (tale.reached.has(id)) { const { x, z } = road.at(s); look.arrive(x, z, PAINTED); }
@@ -107,6 +107,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     tale.leave();
     island.auto.stop();
     island.overview.rise(island.chase.view, next === 'end');
+    if (next === 'end') sound.play('dawn');
     go(next);
     paint();
   }

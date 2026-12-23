@@ -101,7 +101,8 @@ export function bank(sheet, { az, el, wide, thick, lit, dark, rise = 0, much = 1
     const u = (i + random()) / count * 2 - 1, lump = .62 + .38 * Math.sin(u * 7 + lumps[0]) * Math.sin(u * 3.1 + lumps[1]), thin = Math.sqrt(1 - u * u * .96) * lump, v = row / (rows - 1);
     const x = az + u * wide / 2, y = el + (v - .3) * thick * thin + u * rise + spread() * .12, body = mixed(lit, dark, smooth(.05, .8, v + spread() * .2));
     stroke(x, y, (4 + 8 * random()) * (.45 + .65 * thin), thick / rows * (1.2 + .6 * random()) * (.5 + .6 * thin),
-      spread() * 2.5 + Math.atan2(rise * 2, wide) / RAD, random() < .6 ? soft : random() < .6 ? long : dry, mixed(sky(x, y), body, clear * (.35 + .65 * clamp(thin * 1.2))), { dryness: .30 + .25 * (1 - thin), loose: .7 });
+      spread() * 2.5 + Math.atan2(rise * 2, wide) / RAD, random() < .6 ? soft : random() < .6 ? long : dry,
+      mixed(sky(x, y), body, clear * (.35 + .65 * clamp(thin * 1.2))), { dryness: .30 + .25 * (1 - thin), loose: .7 });
   }
 }
 
@@ -142,7 +143,8 @@ export function heap(sheet, { az, el, wide, tall, lit, body, dark, from, puffs =
 export function streaks(sheet, { az, count, reach, fire, ember, ash }) {
   const { random, spread, stroke, sky } = sheet;
   for (let j = 0; j < count; j++) {
-    const side = j % 2 ? 1 : -1, start = 5 + reach * (j / count) ** 1.15, slope = .05 + .24 * random() ** 1.3, wide = 14 + 26 * random(), thick = .5 + 1.5 * random() ** 1.6, bend = spread() * .7;
+    const side = j % 2 ? 1 : -1, start = 5 + reach * (j / count) ** 1.15, slope = .05 + .24 * random() ** 1.3;
+    const wide = 14 + 26 * random(), thick = .5 + 1.5 * random() ** 1.6, bend = spread() * .7;
     const color = start < reach * .4 ? mixed(fire, ember, start / reach / .4) : mixed(ember, ash, clamp((start - reach * .4) / reach / .5));
     for (let i = 0, n = Math.round(wide / 2.6); i < n; i++) {
       const u = (i + random()) / n, x = start + u * wide, thin = Math.sin(Math.PI * clamp(.06 + u * .9)) ** .8, y = 1 + slope * x + Math.sin(u * 3 + j) * bend + spread() * thick * .4;
@@ -152,7 +154,10 @@ export function streaks(sheet, { az, count, reach, fire, ember, ash }) {
   }
 }
 
-/** Light around the sun or the moon: strokes that run around it, fainter with distance. It is no perfect ring: it reaches farther to some sides. disc: size of the light itself, 0 for none. */
+/**
+ * Light around the sun or the moon: strokes that run around it, fainter with distance. It is no perfect ring: it reaches farther to some sides.
+ * disc: size of the light itself, 0 for none.
+ */
 export function halo(sheet, { az, el, color, reach, much, disc = 0, white = color, count = 420 }) {
   const { random, spread, stroke } = sheet, near = Math.min(reach * .3, 5), turn = random() * 6;
   for (let i = 0; i < 40; i++) {

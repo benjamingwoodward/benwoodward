@@ -53,7 +53,7 @@ export function makeStars(kit) {
   const stars = makeDabs(kit, { name: 'stars', count: STARS[3], layer: 0, order: -8, vertex: SKY + STAR }), moon = makeDabs(kit, { name: 'moon', count: DISC + GLOW, layer: 0, order: -6, vertex: SKY + MOON });
   group.add(stars, moon);
   return {
-    group, far: true,
+    group, far: true, late: true,
     quality(level) { stars.geometry.instanceCount = STARS[level]; },
     update() {
       // The moon stands where the light comes from, only lower, so that it can be seen from the car. When the light has to jump, it is dark for a moment, and so is the moon.

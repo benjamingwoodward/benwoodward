@@ -109,6 +109,7 @@ def bicycle(k):
         k.tube([(x + r * math.cos(i * math.tau / 16), 0, z + r * math.sin(i * math.tau / 16)) for i in range(16)], .030, col=RUBBER, n=4, closed=True, round=False); k.tube([(x + (r - .05) * math.cos(i * math.tau / 12), 0, z + (r - .05) * math.sin(i * math.tau / 12)) for i in range(12)], .018, col=CREAM, n=3, closed=True, round=False)
         for i in range(4): a = i * math.pi / 4 + .3; rod(k, (x - (r - .05) * math.cos(a), 0, z - (r - .05) * math.sin(a)), (x + (r - .05) * math.cos(a), 0, z + (r - .05) * math.sin(a)), .009, '#c3ced8', 3)
         k.cyl(.04, .10, (x, 0, z), (90, 0, 0), n=6, b=0, mid=True, **STEEL)
+    k.solid(0, 0, 1.8, .4, 1)
     P = dict(bb=(-.08, 0, .30), seat=(-.22, 0, .78), head=(.36, 0, .82), low=(.39, 0, .70), saddle=(-.26, 0, .94), stem=(.33, 0, .98))
     for a, b, q in (('bb', 'seat', .026), ('seat', 'head', .026), ('bb', 'low', .030), ('stem', 'low', .026)): rod(k, P[a], P[b], q, **red)
     rod(k, P['low'], (f[0], 0, f[1]), .024, **red); rod(k, P['bb'], (w[0], 0, w[1]), .020, **red); rod(k, P['seat'], (w[0], 0, w[1]), .018, **red); rod(k, P['seat'], P['saddle'], .018, **STEEL)

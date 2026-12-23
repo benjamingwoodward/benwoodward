@@ -41,7 +41,8 @@ const rows: Partial<Record<ChapterId, number[]>> = {
   #story > :global(*) { padding-inline: max(var(--gutter), (100% - 1180px) / 2); }
   #story :global(:is(h2, h3)) { font-family: var(--font-display); text-wrap: balance; }
 
-  .intro { --title: clamp(60px, 11.6vw, 152px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 6vw, 92px); align-items: end; padding-block: calc(var(--bar) + clamp(40px, 6vw, 80px)) clamp(40px, 5vw, 72px); }
+  /* On a narrow phone the title is as large as one line allows. It is 5.9 times as wide as its font size. */
+  .intro { --title: min(max(60px, 11.6vw), (100vw - 2 * var(--gutter)) / 5.9, 152px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 6vw, 92px); align-items: end; padding-block: calc(var(--bar) + clamp(40px, 6vw, 80px)) clamp(40px, 5vw, 72px); }
 
   /* The title is lettered between the four guide lines of a technical drawing, across the whole sheet. Heights are those of the font.
      The portrait stands on the same line as the letters. */

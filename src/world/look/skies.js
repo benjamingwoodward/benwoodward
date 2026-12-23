@@ -25,7 +25,8 @@ const SKIES = [
   { name: 'spring morning', idea: 'big heaps of cloud with fresh blue between them', view: -76, paint(sheet, p) {
     wash(sheet, { size: 9, wild: 24, calm: 1.5, way: (az, el) => 24 + 14 * Math.sin(az * .09 + el * .2) });
     heaps(sheet, { lit: p[5], body: mixed(p[5], p[6], .42), dark: p[6], from: 38 },
-      [[-56, 1.0, 17, 3.0, 6], [-80, .8, 13, 2.0, 6], [-98, 2.6, 33, 10, 10, .3], [-60, 6.4, 18, 4.6, 8, .5], [-150, 2, 34, 9, 9], [-20, 2.6, 28, 8, 8], [28, 2, 30, 8, 9], [96, 2.4, 36, 10, 9], [160, 1.6, 26, 7, 8]]);
+      [[-56, 1.0, 17, 3.0, 6], [-80, .8, 13, 2.0, 6], [-98, 2.6, 33, 10, 10, .3], [-60, 6.4, 18, 4.6, 8, .5], [-150, 2, 34, 9, 9], [-20, 2.6, 28, 8, 8],
+        [28, 2, 30, 8, 9], [96, 2.4, 36, 10, 9], [160, 1.6, 26, 7, 8]]);
   } },
   { name: 'summer morning', idea: 'one tall cloud over the sea', view: -127, paint(sheet, p) {
     wash(sheet, { size: 16, wild: 6, calm: 2, way: az => 7 * Math.sin(az * .05) });
@@ -39,12 +40,14 @@ const SKIES = [
   } },
   { name: 'autumn evening', below: true, idea: 'burning streaks that run together where the sun went', view: 147, paint(sheet, p) {
     const from = 196;
-    wash(sheet, { size: 14, wild: 5, calm: 2, way: (az, el) => 26 * Math.tanh(aside(az, from) / 45) * smooth(0, 14, el), glow: { az: from, el: 1, reach: 46, much: .85, color: toLab('#ffc46a') } });
+    wash(sheet, { size: 14, wild: 5, calm: 2, way: (az, el) => 26 * Math.tanh(aside(az, from) / 45) * smooth(0, 14, el),
+      glow: { az: from, el: 1, reach: 46, much: .85, color: toLab('#ffc46a') } });
     streaks(sheet, { az: from, count: 46, reach: 150, fire: toLab('#ff8a3c'), ember: toLab('#f4694e'), ash: p[6] });
   } },
   { name: 'low winter sun', idea: 'a thin veil, and behind it a pale sun', view: 119, paint(sheet, p) {
     const sun = { az: 137, el: 7.6 }, around = circling(sun.az, sun.el);
-    wash(sheet, { size: 13, wild: 7, calm: 2.2, way: (az, el) => around(az, el) * smooth(19, 9, Math.hypot(aside(az, sun.az), el - sun.el)), glow: { ...sun, reach: 44, much: .8, color: p[5] } });
+    wash(sheet, { size: 13, wild: 7, calm: 2.2, way: (az, el) => around(az, el) * smooth(19, 9, Math.hypot(aside(az, sun.az), el - sun.el)),
+      glow: { ...sun, reach: 44, much: .8, color: p[5] } });
     halo(sheet, { ...sun, color: toLab('#fff6dc'), reach: 17, much: .9, disc: 1.3, white: toLab('#fffbe6'), count: 300 });
     banks(sheet, { lit: p[1], dark: mixed(p[6], p[1], .45), clear: .6 }, [[106, 2.6, 56, 1.3], [165, 3.6, 56, 1.3], [90, 11, 50, 1.6, -1]]);
   } },
@@ -57,8 +60,9 @@ const SKIES = [
     wash(sheet, { size: 15, wild: 6, calm: 2.4, way: (az, el) => 14 * smooth(3, 10, el), rest: { az: -24, el: 12, reach: 22 } });
     banks(sheet, { lit: p[5], dark: mixed(p[6], p[1], .5), clear: .7 }, [[-48, 2.4, 44, 1.0]]);
   } },
-  { name: 'winter night', idea: 'nothing but blue, and stillest where the stars stand', view: -78, paint(sheet) { wash(sheet, { size: 15, wild: 6, calm: 2.4, way: (az, el) => -14 * smooth(2, 9, el),
-    rest: { az: -84, el: 11, reach: 26 } }); } },
+  { name: 'winter night', idea: 'nothing but blue, and stillest where the stars stand', view: -78, paint(sheet) {
+    wash(sheet, { size: 15, wild: 6, calm: 2.4, way: (az, el) => -14 * smooth(2, 9, el), rest: { az: -84, el: 11, reach: 26 } });
+  } },
   { name: 'northern lights', idea: 'dark, clean and upright, because the lights hang in front of it (see air/)',
     view: -71, paint(sheet) { wash(sheet, { size: 9, wild: 7, calm: 2.6, way: upright(sheet, 4) }); } },
   { name: 'first thaw', below: true, idea: 'a low dark bank under the last curtain', view: -24, paint(sheet, p) {

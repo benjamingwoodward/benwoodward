@@ -486,7 +486,7 @@ def gate(k, x, y, turn):
             with k.at(s * w / 2, 0, h - .05): k.mesh([(0, -.56, 0), (0, .56, 0), (0, 0, .62)], [(0, 1, 2)[::s]], col=LIME, m='plaster', keep=True, smooth=0)
             with k.at(s * .69, th / 2 - .06, 0, rz=-s * 74 + (180 if s > 0 else 0)):                                             # wrought iron leaves, standing open toward the yard
                 pole(k, [(0, 0, .14), (.68, 0, .14)], .022); pole(k, [(0, 0, 1.05), (.68, 0, 1.24)], .022); [pole(k, [(.68 * i / 4, 0, .05), (.68 * i / 4, 0, 1.14 + .19 * i / 4)], .020) for i in range(5)]
-            k.solid(s * 1.0, 0, .55, .55, h=2.5)
+        k.solid(0, 0, w, th, h=2.5)                    # the way through it is narrower than the car, which would get stuck there with its nose
         with k.at(rz=90): saddle(k, [(0, h + .74), (.62, h + .02), (.86, h - .12)], w + .5, snow_edge(w + .5, .10, .12, .04, 2), t=.20, board=.16, seed=9)
         candle_lamp(k, (0, 0, 1.44), .95, 5.5, 1., 'lamp', snow=False)
 

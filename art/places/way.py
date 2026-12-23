@@ -83,14 +83,18 @@ def wall(s0, s1, side, high=.24, drain=None):
     """A dry stone wall with broad cap stones, and what it holds back. drain: where melt water comes through it."""
     S = np.linspace(s0, s1, max(3, round((s1 - s0) / 1.5))); x, y = edge((s0 + s1) / 2, side, 1.4)[:2]; snow = SNOW(x, y); base = lambda s: road_at(s)[2]; fall = lambda s: min(1, (s - s0) / 1.6 + .35, (s1 - s) / 1.6 + .35)      # it starts and ends low
     line = [(s, base(s) + high * (fall(s) - 1)) for s in S]; sweep(line, [(.80, -.9), (.92, high)], side, GRANITE, 'stone', ends=False)
-    rows = []                                          # the earth behind it, down into the slope
-    for m, z in line: P = [road_at(m, side * (HALF(m) + o))[:2] for o in (1.24, 2.2, 3.2)]; g = [level(*p) for p in P]; rows.append([(*P[0], z + high - .04), (*P[1], max(z + high + .02, g[1] + .08)), (*P[2], g[2] - .15)])
+    rows = []                                          # the earth behind it, down into the slope. At both ends it sinks into the ground
+    for m, z in line:
+        P = [road_at(m, side * (HALF(m) + o))[:2] for o in (1.24, 2.2, 3.2)]; g = [level(*p) for p in P]; end = m in (s0, s1)
+        rows.append([(*p, low - .06 if end else up) for p, low, up in zip(P, g, (z + high - .04, max(z + high + .02, g[1] + .08), g[2] - .15))])
     F = [(i * 3 + j, (i + 1) * 3 + j, (i + 1) * 3 + j + 1, i * 3 + j + 1) for i in range(len(rows) - 1) for j in range(2)]; k.mesh([v for r in rows for v in r], [f if side < 0 else f[::-1] for f in F], col='snow' if snow else '#9a7a3c', m='snow' if snow else 'leaf', keep=True, smooth=60)
     s = s0
     while s < s1 - .4:
         L = min(q.uniform(.85, 1.7), s1 - s); m = s + L / 2; X, Y, _, t = edge(m, side, 1.02); z = base(m) + high * fall(m)
-        with k.at(X, Y, z - .03, rz=t + q.uniform(-4, 4)): k.box(L - .09, .54 + q.uniform(0, .14), .22 + q.uniform(-.05, .09), rot=(q.uniform(-3, 3), q.uniform(-2.5, 2.5) - math.degrees(math.atan2(base(s + L) - base(s), L)), 0), col=GRANITE, m='stone', b=.06, seg=1, j=.12); k.solid(0, 0, L, .5, h=1)
-        if snow: k.tube([(*edge(s + .08, side, 1.04)[:2], z + .20), (X, Y, z + .24), (*edge(s + L - .08, side, 1.04)[:2], z + .20)], .15, col='snow', m='snow', n=6, round=False)
+        deep, tall = .54 + q.uniform(0, .14), .22 + q.uniform(-.05, .09); lean = (q.uniform(-3, 3), q.uniform(-2.5, 2.5) - math.degrees(math.atan2(base(s + L) - base(s), L)), 0)
+        with k.at(X, Y, z - .03, rz=t + q.uniform(-4, 4)):
+            k.box(L - .09, deep, tall, rot=lean, col=GRANITE, m='stone', b=.06, seg=1, j=.12); k.solid(0, 0, L, .5, h=1)
+            if snow: k.box(L - .16, deep - .12, tall + .07, (0, .02, 0), lean, col='snow', m='snow', b=.05, seg=1, j=.05)          # a slice of snow on every stone
         s += L
     if drain:                                          # a dark arch, and an iron grate in the road in front of it
         x, y, z, t = edge(drain, side, .82)
@@ -164,7 +168,7 @@ def bunting(P):
 guard_stones(46, 60, 1); guard_stones(84, 101, 1); guard_stones(112, 138, 1, 5.2)
 guard(149.5, 163.5, 1, up=.44); guard(223, 246, -1, lamp=5); guard(267, 280.6, -1, lamp=5)                                        # the bay behind the hackathons, and the river bank up to the bridge
 guard(352.5, 357, -1); guard(383.5, 405, -1, lamp=4); guard(423.5, 456.5, -1, lamp=4)
-wall(386.5, 402, 1, drain=394); wall(405, 437, 1, drain=431)
+wall(386.5, 402, 1, drain=394); wall(405, 415, 1); wall(425.5, 437, 1, drain=431)          # open where the parcel lockers stand
 for i, s in enumerate(range(10, 194, 16)): reflector(s, 1 if i % 2 else -1); reflector(s + 5, -1 if i % 2 else 1)
 for s in np.arange(197.5, 283, 9.): stake(s, -1)
 for s in range(50, 459, 50): milestone(s)
@@ -173,7 +177,7 @@ for s, side, col, out in ((65, -1, 'falu', 2.2), (133, 1, 'sky', 4.2), (187, -1,
 signs(18.4, -59.0, 160, [('way1', -1, 2.12, -18), ('way2', -1, 1.66, 22)], size=1.25)                    # by the jetty, in the first picture and out of the way after it: the workshop lies ahead, the town behind the hill
 signs(-36.4, -25.5, 165, [('way3', 1, 2.12, 8), ('way4', -1, 1.66, -10)], snow=True)                    # behind the bridge: the lane to the sauna, the lane by the river
 signs(-25.0, 8.3, -98, [('way5', -1, 2.1, 0)], snow=True)                                               # where the lane by the river comes up again
-bunting([(*edge(s, 1, o)[:2], ground(*edge(s, 1, o)[:2]) + h) for s, o, h in ((419.5, 2.2, 2.8), (426.5, 3.0, 2.8), (433.5, 3.0, 2.7), (440, 2.4, 2.9))])
+bunting([(*edge(s, 1, o)[:2], ground(*edge(s, 1, o)[:2]) + h) for s, o, h in ((426.5, 3.0, 2.8), (433.5, 3.0, 2.7), (440, 2.4, 2.9))])
 
 
 # ---------- lights in the edge of the road ----------

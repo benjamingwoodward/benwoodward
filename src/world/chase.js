@@ -18,6 +18,7 @@ const DEGREE = Math.PI / 180;
 const BOOM = 8.8, HEIGHT = 3.6;                        // behind the car, and above the road
 const SHORTEST = 1;                                    // never closer than this, and that only between houses, when somebody looks around there
 const CHEST = 1.25;                                    // above the road: the point of the car that must stay visible
+const HEADROOM = .65;                                  // below banners over the road
 
 // How the picture is built. Shares are counted from the middle of the picture to its edge.
 const LENS = .404, WIDE = 1.78;                        // half the height of what it sees, one meter away, in a picture of 16 to 9: 44 degrees
@@ -80,6 +81,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   const card = { turn: 0, tilt: 0, back: 0, up: 0, lens: 0, tall: 0 }, view = { at: [0, 0, 0], look: [0, 0, 1], lens: 44, roll: 0 };
   const orbit = { yaw: makeSoft(), up: makeSoft(), rest: 9 };                                             // how far somebody has turned the view
   const costs = new Float32Array(DIRECTIONS.length);
+  const gates = solids.all.filter(({ m }) => m === 'board').map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
   let dt = 0, time = 0, cuts = -1, jump = true;        // jump: be there at once in this frame, instead of moving there
   let next = 0, wanted = 0, stands = 0, tremble = 0, flight = null;
 
@@ -105,6 +107,17 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       trust: (1 - smooth(half - .2, half + 1.6, Math.abs(car.side))) * (1 - smooth(.55, 1.15, askew)),
       back: Math.atan2(from.x - car.x, from.z - car.z), front: Math.atan2(car.x - to.x, car.z - to.z), rise: (car.y - from.y) / BOOM,
     };
+  }
+
+  /** How much lower a camera at this height must hang to pass below the banners over the road. It ducks in time and comes up again behind them. */
+  function duck(car, here, length, height) {
+    let most = 0;
+    if (here?.line !== road) return most;
+    for (const { s, bottom } of gates) {
+      const ahead = (s - car.s) * here.way + length;   // so far the camera has to go until it is there
+      most = Math.max(most, (height + HEADROOM - bottom) * smooth(7, 1.5, ahead) * smooth(-4.5, -.5, ahead));
+    }
+    return most;
   }
 
   // ---------- what is in the way ----------
@@ -209,7 +222,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     // How far away it hangs, and whether another direction is better.
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
     const length = (BOOM + .07 * speed + moves.back.value) * mix(1, 1.12, tall);
-    const above = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
+    const high = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
+    const above = high - duck(car, here, length, y + high) * trust;
     wanted = choose(car, here, { base, yaw: base + swing, to: base + turn, length, above, sees: wide });
     const yaw = base + swing + glide(dodge, wanted, mix(.55, .8, smooth(2, 8, speed))) + orbit.yaw.value;
 

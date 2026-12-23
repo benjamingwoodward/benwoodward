@@ -6,7 +6,7 @@ export const pigments = {
   coral: ['#a9493a', '#d87f56', '#f0b27a'], green: ['#2f6b47', '#5c9a47', '#a9c84f'], red: ['#7a1f2e', '#b2312f', '#d9573c'], ochre: ['#a85a1c', '#d6902c', '#efbb4e'],
   violet: ['#4b2f78', '#7c4c9e', '#ae78c0'], blue: ['#2a4b92', '#4a78c0', '#8fb6e6'], rose: ['#87305a', '#c2557a', '#e892a8'], teal: ['#15606a', '#2b9390', '#74c8b8'],
   fir: ['#1c5a4a', '#2f8a63', '#7cc08a'], ember: ['#b23f1c', '#e8692c', '#f7a552'], gold: ['#b06f16', '#e6a92f', '#ffe08a'], wood: ['#5d3b2c', '#8f6243', '#bf9063'],
-  button: ['#cf5a22', '#ee7434', '#f9a75c'], sand: ['#b98a5a', '#dcb67f', '#f2dcae'], cream: ['#c9b48c', '#ece0c0', '#fffaf0'], snow: ['#8fa8d8', '#cfdcf2', '#ffffff'], slate: ['#3a3f63', '#5f678f', '#8f98bd'],
+  button: ['#e0642a', '#f07a3a', '#fbb06a'], sand: ['#b98a5a', '#dcb67f', '#f2dcae'], cream: ['#c9b48c', '#ece0c0', '#fffaf0'], snow: ['#8fa8d8', '#cfdcf2', '#ffffff'], slate: ['#3a3f63', '#5f678f', '#8f98bd'],
 };
 
 /** The color of each place: its age on the card, and its piece of the road. */

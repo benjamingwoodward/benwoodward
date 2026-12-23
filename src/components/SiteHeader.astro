@@ -15,7 +15,8 @@ import SocialIcon from "./SocialIcon.astro";
   </nav>
 </header>
 <style>
-  /* Two paper tabs that hang from the top edge, like those of the island. The story passes between them. */
+  /* Two paper tabs that hang from the top edge, like those of the island. The story passes between them.
+     On a phone they would nearly touch, so there they are one bar. */
   .story-bar { position: sticky; z-index: 5; top: 0; display: flex; align-items: flex-start; justify-content: space-between; height: var(--bar); margin-bottom: calc(var(--bar) * -1); padding-inline: calc(var(--gutter) - 16px); font-family: var(--font-display); pointer-events: none; }
   .to-island, nav { min-height: 52px; background: var(--paper); border-radius: 0 0 var(--corner) var(--corner); pointer-events: auto; }
   a { display: flex; align-items: center; text-decoration: none; }
@@ -25,5 +26,7 @@ import SocialIcon from "./SocialIcon.astro";
   nav { display: flex; padding-inline: 5px; }
   nav a { justify-content: center; width: 44px; }
   nav a:hover { background: var(--ink); color: var(--paper); }
+  @media (max-width: 460px) { .story-bar { height: 52px; margin-bottom: -52px; background: var(--paper); pointer-events: auto; } }
+  @media (max-width: 380px) { .to-island { gap: 10px; padding-right: 8px; } }
   @media print { .story-bar { display: none; } }
 </style>

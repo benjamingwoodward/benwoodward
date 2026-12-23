@@ -112,12 +112,14 @@ class Car(Kit):
         try: yield self
         finally: self.stack.pop()
 
-    def spin(self, profile, n=32, start=0, crisp=38, below=None, **mat):
-        """Turned around the local z axis. profile: (radius, height) from the middle of the front outward and then back; the outside is on its left. below(x): what lies higher than that is left out."""
+    def spin(self, profile, n=32, start=0, crisp=38, below=None, tones=None, **mat):
+        """Turned around the local z axis. profile: (radius, height) from the middle of the front outward and then back; the outside is on its left. below(x): what lies higher than that is left out. tones: a color for every point of the profile, they blend into each other."""
         P = np.array(profile, float); d = unit(np.diff(P, axis=0)); out = np.stack([-d[:, 1], d[:, 0]], 1); a = np.radians(start) + np.arange(n) * math.tau / n; c, e = np.cos(a), np.sin(a); i = np.arange(n); j = (i + 1) % n; F = np.concatenate([np.stack([i, i + n, j + n], 1), np.stack([i, j + n, j], 1)])
         for i, m in enumerate(out):
             ends = [unit(m + out[j]) if 0 <= j < len(out) and m @ out[j] > math.cos(math.radians(crisp)) else m for j in (i - 1, i + 1)]; around = lambda q, w: np.stack([q * c, q * e, np.full(n, w)], 1)
-            V, N = np.concatenate([around(*P[i]), around(*P[i + 1])]), np.concatenate([around(*q) for q in ends]); t = V[F]; w = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); G = F if (w * N[F].sum(1)).sum() > 0 else F[:, ::-1]; mid = t.mean(1); self.emit(V, N, G if below is None else G[mid[:, 1] < below(mid[:, 0])], **mat)
+            V, N = np.concatenate([around(*P[i]), around(*P[i + 1])]), np.concatenate([around(*q) for q in ends]); t = V[F]; w = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); G = F if (w * N[F].sum(1)).sum() > 0 else F[:, ::-1]; mid = t.mean(1)
+            if tones: mat['col'] = np.repeat([lin(tones[i]), lin(tones[i + 1])], n, 0)
+            self.emit(V, N, G if below is None else G[mid[:, 1] < below(mid[:, 0])], **mat)
         return self
 
     def strip(self, A, B, up=(0, 0, 1), sides=(1, -1), **mat):
@@ -641,34 +643,38 @@ def names(k):
 # ---------- the spare wheel ----------
 SPARE, COVER = (.062, -2.075, 1.072), dict(col='#24252b', m='metal', gloss=.7)
 def spare(k):
-    """The spare wheel under its smooth round cover."""
+    """The spare wheel under its smooth round cover: brushed metal, a little lighter than the paint, with a soft ring of light toward its edge."""
     with k.node('spare', at=[a - b for a, b in zip(SPARE, HINGE)], parent='tailgate'), k.at(rx=90, k=1.03):
-        k.spin([(0, .291), (.08, .2905), (.16, .2885), (.23, .2850), (.30, .2798), (.345, .2750), (.372, .271)], 64, **COVER); k.spin([(.372, .271), (.383, .275), (.392, .272), (.397, .264)], 64, **{**COVER, 'col': '#5d606a'})             # a raised line runs around the edge
-        k.spin([(.397, .264), (.412, .252), (.421, .234), (.425, .210)], 64, **COVER); k.spin([(.425, .210), (.425, .085), (.418, .070)], 64, col='#2b2c31', m='plain', gloss=.25); k.spin([(.418, .070), (.10, .062), (.10, 0)], 64, **DARK)
+        k.spin([(0, .291), (.08, .2905), (.16, .2885), (.23, .2850), (.265, .2824), (.30, .2798), (.345, .2750), (.372, .271), (.383, .275), (.392, .272), (.397, .264)], 64,
+               tones=['#3a3d45', '#3a3d45', '#3b3e46', '#41444d', '#4b4f59', '#5d616c', '#6c707b', '#575b65', '#969ba7', '#5a5e68', '#4c505a'], **COVER)          # a raised line runs around its edge and catches the light
+        k.spin([(.397, .264), (.412, .252), (.421, .234), (.425, .210)], 64, tones=['#4c505a', '#3f424b', '#34363e', '#2b2d34'], **COVER); k.spin([(.425, .210), (.425, .085), (.418, .070)], 64, col='#2b2c31', m='plain', gloss=.25); k.spin([(.418, .070), (.10, .062), (.10, 0)], 64, **DARK)
 
 
 # ---------- the wheel ----------
-def blocks(k, S, **mat):
-    """Tread blocks and spokes. S: blocks x section points x 2 ends x 3. The section runs from one hidden foot over the top to the other."""
-    V, N, F = [], [], []
+def blocks(k, S, shades=None, **mat):
+    """Tread blocks and spokes. S: blocks x section points x 2 ends x 3. The section runs from one hidden foot over the top to the other. shades: a color for every side between two of its points."""
+    V, N, F, C = [], [], [], []
     for b in np.asarray(S, float):
         mid = b.mean((0, 1)); m = len(b); faces = [b[[i, i, i + 1, i + 1], [0, 1, 1, 0]] for i in range(m - 1)] + [b[:, 0], b[:, 1]]
-        for q in faces:
+        for i, q in enumerate(faces):
             c = unit(np.cross(q[1] - q[0], q[2] - q[0]) + np.cross(q[2] - q[0], q[-1] - q[0])); f = np.array([(0, i, i + 1) for i in range(1, len(q) - 1)]) + len(V); out = c @ (q.mean(0) - mid) > 0; V += list(q); N += [c if out else -c] * len(q); F += list(f if out else f[:, ::-1])
+            if shades: C += [lin(shades[i if i < m - 1 else 0])] * len(q)
+    if shades: mat['col'] = np.array(C)
     k.emit(np.array(V), np.array(N), np.array(F), **mat)
 
 def wheel(k):
-    """One wheel around its axle, outer face toward +x: a tall tire with thick blocks, twenty spokes, a light cap."""
-    tire, rim = dict(col='#1e1d21', m='plain', gloss=.12), dict(col='#15161b', m='metal', gloss=.85); turn = lambda x, r, a: np.array([x, r * math.sin(a), r * math.cos(a)]); step = math.tau / 30
+    """One wheel around its axle, outer face toward +x: a tall tire with thick blocks, twenty spokes with one light edge each, a light cap."""
+    tire, hub = dict(col='#181c25', m='plain', gloss=.12), dict(col='#15161b', m='metal', gloss=.85); rim = {**hub, 'col': '#33353d', 'glow': .03}          # the painter darkens every narrow face, except those with a trace of glow
+    gap = {**DARK, 'm': 'metal'}; turn = lambda x, r, a: np.array([x, r * math.sin(a), r * math.cos(a)]); step = math.tau / 30
     with k.node('wheel'):
         with k.at(ry=90):
-            k.spin([(.352, .134), (.396, .112), (.400, 0), (.396, -.112), (.352, -.134), (.300, -.130), (.28, -.10), (0, -.09)], 40, **{**tire, 'col': '#121115'}); k.spin([(.292, .122), (.300, .131), (.352, .134)], 40, **tire)
-            k.spin([(.266, .112), (.272, .124), (.288, .126), (.292, .122)], 40, **rim); k.spin([(0, .036), (.258, .040), (.266, .112)], 40, **DARK); k.spin([(.185, .066), (.187, .097), (.204, .099), (.206, .066)], 40, **rim)
-            k.spin([(.050, .096), (.081, .094)], 24, **rim); k.spin([(.081, .094), (.083, .101), (.097, .100), (.099, .060)], 24, **{**STEEL, 'col': '#43464f'}); k.spin([(0, .112), (.028, .111), (.037, .107), (.040, .092)], 24, col='#c4c9d2', m='metal', gloss=.7)
+            k.spin([(.352, .134), (.396, .112), (.400, 0), (.396, -.112), (.352, -.134), (.300, -.130), (.28, -.10), (0, -.09)], 40, **{**tire, 'col': '#0e1016'}); k.spin([(.292, .122), (.300, .131), (.352, .134)], 40, **tire)
+            k.spin([(.266, .112), (.272, .124), (.288, .126), (.292, .122)], 40, **rim); k.spin([(0, .036), (.258, .040), (.266, .112)], 40, **gap); k.spin([(.188, .066), (.190, .1055), (.201, .1065), (.203, .066)], 40, **rim)
+            k.spin([(.050, .096), (.081, .094)], 24, **hub); k.spin([(.081, .094), (.083, .101), (.097, .100), (.099, .060)], 24, **{**STEEL, 'col': '#43464f'}); k.spin([(0, .112), (.028, .111), (.037, .107), (.040, .092)], 24, col='#c4c9d2', m='metal', gloss=.7)
         spokes = []
         for i in range(20):
-            a = i * math.tau / 20; e = np.array([0, math.cos(a), -math.sin(a)]); foot, tip = turn(.088, .080, a), turn(.112, .272, a); spokes.append([[foot - e * .0075 - [.03, 0, 0], tip - e * .0115 - [.035, 0, 0]], [foot - e * .0075, tip - e * .0115], [foot + e * .0075, tip + e * .0115], [foot + e * .0075 - [.03, 0, 0], tip + e * .0115 - [.035, 0, 0]]])
-        blocks(k, spokes, **rim); lugs = []
+            a = i * math.tau / 20; e = np.array([0, math.cos(a), -math.sin(a)]); foot, tip = turn(.088, .080, a), turn(.112, .272, a); spokes.append([[foot + e * w * .0075 - [d, 0, 0], tip + e * w * .0115 - [d, 0, 0]] for w, d in ((-1, .032), (-1, 0), (.45, 0), (1, .003), (1, .032))])
+        blocks(k, spokes, shades=['#0c0d10', '#33353d', '#757984', '#0c0d10'], **rim); lugs = []
         for i in range(30):
             for s in (1, -1): a = (i + (.5 if s < 0 else 0)) * step; w = step * .37; lugs.append([[turn(s * x, r, a - w * g), turn(s * x, r, a + w * g)] for x, r, g in ((.066, .396, 1), (.066, RADIUS, .96), (.118, RADIUS - .001, .96), (.141, .394, .96), (.145, .345 if (i % 2) else .358, .90), (.130, .340, .9))])
             for s in (1, -1): a = (i + (.02 if s < 0 else .52)) * step; w = step * .39; lugs.append([[turn(s * x, r, a - w), turn(s * x, r, a + w)] for x, r in ((.004, .396), (.006, RADIUS), (.050, RADIUS), (.052, .396))])
@@ -693,15 +699,15 @@ def shell(k):
 
 def trim(k, first, rounds=40, ways=40):
     """Takes away what nobody can see from outside. Like peel() in the kit, but with 1600 lines of sight from random points of every face, because the bottom of a groove shows only as a thin stripe.
-    Where one can see the back of a face, it gets a dark one, so that no edge ends in nothing. first: from this triangle on, all stay (the skin)."""
+    Where more than 5 mm2 of the back of a face can be seen, it gets a dark one, so that no edge ends in nothing. first: from this triangle on, all stay (the skin)."""
     import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
-    u = k.nodes['static']; P = np.concatenate(u.P); T = P.reshape(-1, 3, 3).astype(float); n = unit(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])); rays = RayMeshIntersector(trimesh.Trimesh(P, np.arange(len(P)).reshape(-1, 3), process=False)); chance = np.random.default_rng(1)
-    i = np.arange(rounds * ways); z = 1 - 1.4 * (i + .5) / len(i); D = np.stack([np.sqrt(1 - z * z) * np.cos(i * 2.39996), np.sqrt(1 - z * z) * np.sin(i * 2.39996), z], 1)[chance.permutation(len(i))]; front, back = seen = np.zeros((2, len(T)), bool); front[first:] = back[first:] = True
+    u = k.nodes['static']; P = np.concatenate(u.P); T = P.reshape(-1, 3, 3).astype(float); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); area = np.linalg.norm(n, axis=1) / 2; n = unit(n); rays = RayMeshIntersector(trimesh.Trimesh(P, np.arange(len(P)).reshape(-1, 3), process=False)); chance = np.random.default_rng(1)
+    i = np.arange(rounds * ways); z = 1 - 1.4 * (i + .5) / len(i); D = np.stack([np.sqrt(1 - z * z) * np.cos(i * 2.39996), np.sqrt(1 - z * z) * np.sin(i * 2.39996), z], 1)[chance.permutation(len(i))]; need = np.stack([np.ones(len(T)), 5e-6 * len(i) / np.maximum(area, 1e-12)]); free = np.zeros((2, len(T))); free[:, first:] = np.inf          # free lines of sight, in front and behind
     for d in np.split(D, rounds):
-        for side, known in zip((1, -1), seen):
-            t = np.flatnonzero(~known); i, j = np.nonzero((side * n[t] @ d.T > .04) & (T[t].mean(1)[:, 2:] + d[None, :, 2] * 2 > .1))          # the eye is at least two meters away, and above the ground
-            if len(i): free = ~rays.intersects_any((T[t[i]] * chance.dirichlet((1, 1, 1), len(i))[:, :, None]).sum(1) + side * n[t[i]] * .0006, d[j]); known[t[i[free]]] = True
-    back[first:] = False; B = T[back][:, ::-1].reshape(-1, 3).astype('f'); m = len(B); print(f'{(~front).sum()} of {len(T)} triangles are hidden and go, {back.sum()} get a dark back'); extra = dict(P=B, N=np.repeat(-n[back], 3, 0).astype('f'), C=np.tile(lin(DARK['col']), (m, 1)).astype('f'), mat=np.full(m, MATERIALS['plain'], 'u1'))
+        for side, count, enough in zip((1, -1), free, need):
+            t = np.flatnonzero(count < enough); i, j = np.nonzero((side * n[t] @ d.T > .04) & (T[t].mean(1)[:, 2:] + d[None, :, 2] * 2 > .1))          # the eye is at least two meters away, and above the ground
+            if len(i): clear = ~rays.intersects_any((T[t[i]] * chance.dirichlet((1, 1, 1), len(i))[:, :, None]).sum(1) + side * n[t[i]] * .0006, d[j]); np.add.at(count, t[i[clear]], 1)
+    front, back = free >= need; back[first:] = False; B = T[back][:, ::-1].reshape(-1, 3).astype('f'); m = len(B); print(f'{(~front).sum()} of {len(T)} triangles are hidden and go, {back.sum()} get a dark back'); extra = dict(P=B, N=np.repeat(-n[back], 3, 0).astype('f'), C=np.tile(lin(DARK['col']), (m, 1)).astype('f'), mat=np.full(m, MATERIALS['plain'], 'u1'))
     for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): old = np.concatenate(getattr(u, key)); setattr(u, key, [old[np.repeat(front, 3)], extra.get(key, np.zeros(m, old.dtype))])
 
 def facts(k):

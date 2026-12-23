@@ -8,6 +8,8 @@ from island import ground, road_at
 
 COPPER, CEDAR, CEDAR_DARK, BASALT, WET = '#cf6f3c', '#b97a4a', '#7d4b30', '#4a4c55', '#383b45'
 WARM, CYAN = '#ff9444', '#3fc4ee'                        # the two colors of light lines. Their glow stays low (.2 to .3): more of it only makes them white
+CALM = 'led'                                            # a material without loose brush strokes. A stroke that is seen from its edge stands up toward the eye, up to two meters
+                                                        # in front of its face. So level faces at eye height behind letters are calm, otherwise their strokes would cross the letters
 
 
 # ---------- drawing helpers ----------
@@ -168,11 +170,13 @@ def round_arrow(r=1, w=.24, a0=38, turn=262, n=30):
     t = math.radians(a0); out, along = Vector((math.cos(t), math.sin(t))), Vector((math.sin(t), -math.cos(t))); wing = lambda e: tuple(out * (r + e * w * 1.30))
     return arc(r + w / 2, a0, a0 + turn) + arc(r - w / 2, a0 + turn, a0) + [wing(-1), tuple(out * (r - w * .25) + along * w * 2.0), wing(1)]
 
-def board(k, id, w, h, at, rz=0, col='#262a38', rim=.11, deep=.30, light=0):
-    """A light box for numbers. The browser fills panel `id`. The back lies well behind the panel, so that no brush stroke reaches over it."""
+def board(k, id, w, h, at, rz=0, col='#262a38', rim=.11, deep=.28, lip=.06, light=0):
+    """A light box for numbers. The browser fills panel `id`. lip: how far the frame stands out in front of it.
+    The back lies well behind the panel and the frame is less than 30 cm deep. So no loose brush stroke comes to lie on the letters, see CALM."""
     with k.at(*at, rz=rz):
-        for s in (1, -1): block(k, rim, deep, h + 2 * rim, (s * (w + rim) / 2, deep / 2 - .06, -h / 2 - rim), col=col, m='metal'); block(k, w, deep, rim, (0, deep / 2 - .06, s * (h + rim) / 2 - rim / 2), col=col, m='metal')
-        block(k, w, .05, h, (0, deep - .10, -h / 2), col=col, m='metal'); k.panel(id, w, h, (0, 0, 0))
+        y = deep / 2 - lip
+        for s in (1, -1): block(k, rim, deep, h + 2 * rim, (s * (w + rim) / 2, y, -h / 2 - rim), col=col, m='metal'); block(k, w, deep, rim, (0, y, s * (h + rim) / 2 - rim / 2), col=col, m='metal')
+        block(k, w, .05, h, (0, deep - lip - .04, -h / 2), col=col, m='metal'); k.panel(id, w, h, (0, 0, 0))
         if light: k.lamp(0, -.7, -.1, 2.6, p=light, size=.03, halo=0)
 
 

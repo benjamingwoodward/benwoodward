@@ -49,7 +49,7 @@ def on_snow(X, Y, rz=0, up=0, size=1):
 def at(x, y, rz=0, up=0, size=1):
     with k.at(x, y, snow(x, y) + up, rz=rz, k=size): yield
 
-TENT, FIRE, DOME, SLED, BOARD, MAN, MAST, RING = (3.2, .5), (-.9, .75), (-8.9, 1.0), (-4.7, -1.2), (6.3, -2.0), (8.5, -1.5), (-11.4, 3.0), (-56.9, 37.4)
+TENT, FIRE, DOME, SLED, BOARD, MAN, MAST, RING = (3.2, .5), (-.9, .75), (-8.9, 1.0), (-4.7, -1.2), (6.3, -1.72), (8.5, -1.5), (-11.4, 3.0), (-56.9, 37.4)
 tent, fire, dome = F(*TENT), F(*FIRE), F(*DOME); z0 = ground(*fire) + .16
 for p, r in ((tent, 1.9), (fire, 2.0), (dome, 2.0), (F(*SLED), 1.0)): snow.level(*p, r, z0 if p != dome else ground(*dome) + .20, .9)
 snow.ring(*tent, 2.05, .6, .30, gap=204 - 62 - 90, half=34); snow.ring(*dome, 2.2, .6, .30, gap=204 + 84 - 90, half=30)
@@ -88,7 +88,7 @@ for s, side in ((194, 3.05), (203, 3.05), (213, 3.05), (236, 3.05), (192, -3.05)
 
 
 # ---------- the pond and the dial ----------
-mid = pond.line.mean(0); rings = [[(*(mid + (p - mid) * t), ICE) for p in np.r_[pond.line[::3], pond.line[:1]]] for t in (1.16, .92, .66, .36, .05)]; sheet(k, rings, col='#7fb6d6', m='ice', gloss=.75); (ax, ay), (bx, by) = R(219, 8.4), R(229.9, 7.2); k.floor((ax + bx) / 2, (ay + by) / 2, ICE, 12.6, 4.8, math.degrees(math.atan2(by - ay, bx - ax)))
+mid = pond.line.mean(0); rings = [[(*(mid + (p - mid) * t), ICE) for p in np.r_[pond.line[::3], pond.line[:1]]] for t in (1.16, .92, .66, .36, .05)]; (ax, ay), (bx, by) = R(219, 8.4), R(229.9, 7.2); k.floor((ax + bx) / 2, (ay + by) / 2, ICE, 12.6, 4.8, math.degrees(math.atan2(by - ay, bx - ax)))
 def ribbon(points, w, col, z=None, up=.012, m='snow', soft=5, gloss=0):
     """A long thin stroke on the snow or the ice: a ski track, the line of a skate, a crack."""
     P = ease([Vector((*p, 0)) for p in points], k=soft) if soft else [Vector((*p, 0)) for p in points]; rows = []
@@ -105,7 +105,7 @@ with at(*R(221.6, 4.4), 40): k.tube([(0, 0, -.2), (.10, 0, 1.28)], .026, col=WOO
 # ---------- boulders, stumps, the stream ----------
 for x, y, r, kk, rz, seed, line in ((*F(7.6, .9), .62, (1.2, 1, .85), 30, 3, .50), (*F(8.7, 1.5), .38, (1, 1.1, .8), 80, 5, .4), (*F(-4.4, 3.0), .50, (1.2, 1, .8), 10, 8, .45), (-39.6, 44.9, .66, (1.3, 1, .8), 40, 11, .5), (-24.6, 46.3, .72, (1.2, 1, .9), 10, 12, .5), (-44.6, 41.8, .72, (1.2, 1, .85), -30, 14, .5), (-59.9, 31.9, .70, (1.1, 1, .9), 20, 15, .5), (-58.6, 30.8, .42, (1.1, 1, .8), 70, 16, .4), (-36.6, 28.6, .60, (1.2, 1, .8), 0, 17, .4)):
     with k.at(x, y, snow(x, y) - .10): boulder(k, r, kk=kk, seed=seed, line=line, rz=rz, snow=.20); k.solid(0, 0, 1.8 * r, h=r)
-for x, y, r, h, seed in ((*F(-6.7, -2.5), .27, .44, 1), (*F(10.2, -2.2), .30, .50, 2), (-27.3, 45.2, .28, .46, 3), (-41.4, 41.8, .30, .42, 4)):
+for x, y, r, h, seed in ((*F(-6.7, -2.2), .27, .44, 1), (*F(10.2, -1.85), .30, .50, 2), (-27.3, 45.2, .28, .46, 3), (-41.4, 41.8, .30, .42, 4)):
     with k.at(x, y, snow(x, y) - .06): stump(k, r, h, .20, seed); k.solid(0, 0, 2 * r, h=h)
 S = island.stream; S = S[(S[:, 0] < -21) & (S[:, 0] > -43.5)][::2]; rows = []
 for i, (x, y, z, w) in enumerate(S): d = S[min(i + 1, len(S) - 1)] - S[max(i - 1, 0)]; n = np.array([-d[1], d[0]]) / math.hypot(d[0], d[1]); rows.append([(x + n[0] * w * s, y + n[1] * w * s, z + .05) for s in (-1.05, 0, 1.05)])
@@ -142,14 +142,14 @@ for i in range(6):
 # ---------- who lives here, and the trees around them ----------
 def lives(name, at, look, kind=None, up=-.03):
     """An animal. look: where its nose points, in degrees from east. kind: which one of animals.py."""
-    x, y = at; k.spot(name, x, y, snow(x, y) + up, look - 90); k.meta['spots'][-1]['kind'] = kind or name.rstrip('0123456789')
+    x, y = at; k.spot(name, x, y, max(snow(x, y), ground(x, y)) + up, look - 90); k.meta['spots'][-1]['kind'] = kind or name.rstrip('0123456789')
 along = lambda s: island.road_at(s)[3] + 90
 lives('deer1', R(209.6, 4.5), along(209.6) + 108)                                                    # it is about to cross the road, just like the one on the sign
-lives('deer2', (-31.9, 43.95), 42, 'graze'); lives('deer3', R(201.6, 5.8), along(201.6) + 150); lives('calf1', R(207.9, 5.5), along(207.9) + 96); lives('deer4', R(213.0, 7.9), along(213) - 25, 'graze'); lives('deer5', (-59.4, 34.8), 20)
-lives('fox1', F(7.4, -.35), 40); lives('curl1', F(-1.9, -.35), 150)
+lives('deer2', (-31.9, 43.95), 42, 'graze'); lives('deer3', R(201.6, 5.8), along(201.6) + 150); lives('calf1', R(207.9, 5.5), along(207.9) + 96); lives('deer4', R(213.0, 7.9), along(213) - 25, 'graze'); lives('deer5', R(221.5, 4.2), along(221.5) + 120); lives('deer6', R(233.2, -3.7), along(233) - 70)
+lives('fox1', R(227, -3.65), 49); lives('curl1', F(-1.9, -.35), 150)                                    # on the crest of the bank behind the snowman it watches the road
 lives('bird1', (-34.6, 47.75), 200, up=1.05); lives('bird2', (-30.6, 45.4), 190, up=2.35); lives('bird3', (-30.2, 48.15), 170, up=1.08)
 for a, b in ((0, 0), (.62, .36), (.62, -.36), (1.24, .72), (1.24, 0), (1.24, -.72)): x, y = R(226.4 + a * .8, 7.4 + b); k.spot('prop_snowball', x, y, ICE)                                         # six snowballs on the ice, for bowling
 for kind, spots in (('spruce', ((-18.2, 35.4), (-20.2, 32.4), (-24.0, 31.4), (-16.4, 37.4), (-24.4, 48.6), (-20.8, 48.2), (-38.6, 49.4), (-43.0, 46.0), (-61.2, 36.6), (-59.4, 40.4), (-34.4, 50.4))), ('birch', ((-41.8, 27.6), (-28.4, 50.2), (-47.8, 43.0))), ('pine', ((-56.2, 42.4),))):
     for x, y in spots: k.spot('tree_' + kind, x, y, ground(x, y))
 
-peel(k, ground); k.save()
+peel(k, ground); sheet(k, rings, col='#7fb6d6', m='ice', gloss=.75); k.save()          # the ice comes last: peel would leave teeth where it goes under the snow, and from the air they are drawn

@@ -95,6 +95,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   /** Everything on canvas is painted for the size that it has now, and all of it at once: no new window makes anything move again. */
   function repaint() {
     opening.measure();
+    names.repaint(paper);
     all('.margin canvas, .rim').forEach((canvas, i) => paintEdge(fresh(canvas), ['top', 'left', 'right', 'bottom'][i], canvas.clientWidth, canvas.clientHeight, [() => paper(0), paper, paper, () => paper(1)][i], i + 1));
     all('[data-painted] canvas').forEach(canvas => { if (canvas.clientWidth && !fits(canvas)) paintButton(canvas); });
     line.repaint();
@@ -114,9 +115,11 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   }
   const stamp = id => { line.reach(id); cards.first(id); };
 
-  function age(n) {
+  let years = 0, place = null;
+  /** The age beside the name. The road counts it up as far as the ring, but the card of a place lies there a few meters earlier, and both say the same. */
+  function writeAge() {
     find('.age').hidden = false;
-    find('.age b').textContent = n;
+    find('.age b').textContent = Math.max(years, story.find(({ id }) => id === place)?.age ?? 0);
   }
 
   // ---------------------------------------------------------------- the map
@@ -167,7 +170,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (!button || button.closest('dialog') || state === 'loading') return;
     const { tell: want, jump, photo, close, more } = button.dataset;
     if (want) wants[want] ? wants[want]() : go(want);
-    if (jump) { map(false); go('jump', jump); }
+    if (jump && touch && button.offsetWidth < 24) map(true);          // two stops this close: the finger may mean the other one, so the map asks
+    else if (jump) { map(false); go('jump', jump); }
     if (photo) photos.open(button.closest('.card'), +photo);
     if (more !== undefined) cards.turn();
     if (close === 'card') cards.dismiss();
@@ -176,6 +180,10 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   // A click must not take the focus away from the road, or the space bar would press the button again.
   hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
   hud.addEventListener('touchstart', () => {}, { passive: true });          // Safari only shows what a finger is pressing (:active) where somebody listens
+  // The name of a stop stands above the finger for as long as it is on the dot.
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) track.addEventListener(type, ({ target, pointerType }) => {
+    if (pointerType !== 'mouse') target.closest('button')?.toggleAttribute('data-down', type === 'pointerdown');
+  });
   // The brush goes over a button once more when somebody is about to press it.
   hud.addEventListener('pointerover', ({ target, relatedTarget, pointerType }) => {
     const button = target.closest('[data-painted]');
@@ -192,6 +200,9 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   const keyup = ({ code }) => press(code, false);
   addEventListener('keydown', keydown);
   addEventListener('keyup', keyup);
+  /** The style sheet counts in em, so in another window its transitions would run. What moves is there at once instead. */
+  const settle = () => hud.getAnimations({ subtree: true }).forEach(move => { if (move instanceof CSSTransition) move.finish(); });
+  addEventListener('resize', settle);
   let resizing = 0;
   const watcher = new ResizeObserver(() => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { repaint(); moved(); }); });
   for (const each of [hud, track]) watcher.observe(each);          // the line also changes when somebody only enlarges the text
@@ -202,8 +213,15 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   for (const id of reached) line.reach(id);
   if (reached.length) delete hud.dataset.new;          // who has been on the road before knows where it starts
   return {
-    on, show, where, stamp, age, sound, hint, note, free, spot, loading: opening.loading, car: chart.car,
-    card: id => { if (id && isOpen()) cards.open(id); else cards.close(); },
+    on, show, where, stamp, sound, hint, note, free, spot, loading: opening.loading, car: chart.car,
+    /** How old Ben is on this part of the road. */
+    age(n) { years = n; writeAge(); },
+    /** The car has reached a place, or left it (null). */
+    card(id) {
+      place = id;
+      writeAge();
+      if (id && isOpen()) cards.open(id); else cards.close();
+    },
     /** The world opens or closes the map. When it closes it, the visitor drives, so the keys belong to the car again. */
     map(open) {
       if (!open && hud.contains(document.activeElement)) document.activeElement.blur();
@@ -214,6 +232,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
       watcher.disconnect();
       removeEventListener('keydown', keydown);
       removeEventListener('keyup', keyup);
+      removeEventListener('resize', settle);
       document.documentElement.classList.remove('driving');
     },
   };

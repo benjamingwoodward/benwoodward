@@ -24,12 +24,18 @@ void main() {
   float thick = max(2.4, abs(cameraPosition.y) * aSpot.w * uPx / (dist * dist) * 1.7) * (.7 + .6 * r.z); if (thick > mix(60., 400., uAir)) return;
   thick = min(thick, mix(60., 7. + 7. * r.z, uAir));
   float n = (r.w < .6 ? ${BRUSH.soft}. : ${BRUSH.long}.) + floor(r.x * 4.); vec2 k = corner(position.xy, n, 1.);
-  vec3 D = normalize(vec3(-E.z, 0., E.x)); vec4 q = projectionMatrix * viewMatrix * vec4(P + D * len * k.x, 1.);
-  /* its lower half would sink into the flat water, so it sorts as if it lay a little closer */
-  float closer = min(thick * dist / max(abs(cameraPosition.y) * uPx, 1.) * .6, .5); vec4 z = projectionMatrix * viewMatrix * vec4(P - E * closer, 1.);
-  q.y += k.y * thick / 500. * q.w; q.z = (min(z.z / z.w, .9999) - .00001 * r.x) * q.w; gl_Position = q; vUv = brush(k, n, 1.); if (!leads()) return;
+  vec3 D = normalize(vec3(-E.z, 0., E.x)); D = normalize(mix(D, vec3(uRight.x, 0., uRight.z) * sign(dot(D, uRight) + 1e-4), uAir));
+  vec4 q = projectionMatrix * viewMatrix * vec4(P + D * len * k.x, 1.); q.y += k.y * thick / 500. * q.w;
+  if (uAir > .5) {                                     // from above it sorts as what it is, a thin skin on the water, so that it ends at the islets
+    vec3 ray = vec3((q.xy / q.w + projectionMatrix[2].xy) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]), -1.) * mat3(viewMatrix);
+    float far = (cameraPosition.y - .1 - .5 * r.x) / max(-ray.y, .01); q.z = (projectionMatrix[3][2] / far - projectionMatrix[2][2]) * q.w;
+  } else {                                             // seen flat its lower half would sink into the water, so it sorts as if it lay a little closer
+    float closer = min(thick * dist / max(abs(cameraPosition.y) * uPx, 1.) * .6, .5); vec4 z = projectionMatrix * viewMatrix * vec4(P - E * closer, 1.);
+    q.z = (min(z.z / z.w, .9999) - .00001 * r.x) * q.w;
+  }
+  gl_Position = q; vUv = brush(k, n, 1.); if (!leads()) return;
 
-  vec3 c = openSea(P, r); c = mix(c, shining(), .8 * glitter(P, r.z)); c = turnHue(c, (r.w - .5) * .16, 1.08); float calm = exp(-dist * .004);
+  vec3 c = openSea(P, r); c = mix(c, shining(), .8 * glitter(P, r.z)); c = gilded(turnHue(c, (r.w - .5) * .16, 1.08), P, r.z); float calm = exp(-dist * .004);
   vC = c; vC2 = turnHue(c, (r.x - .5) * .3, 1.08) * (1. + (r.y - .5) * .22 * calm); vShine = c * .1; vRelief = vec4(0., .5, 0., .3) * (.25 + .5 * calm);
   vDry = .26 + .25 * r.y;
 }`;

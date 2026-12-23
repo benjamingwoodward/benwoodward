@@ -90,7 +90,7 @@ def hanging_sign(k, x, y, z, kind):
         def hang(low, *at): [p.beam((x, c - .02 - u, z), (x, c - .02 - u, z - low), .02, .02, 'char', 'metal', caps=(0, 0)) for u in at]
         if kind == 'fish':
             body, *tail, back, side = [[(u, v - .33) for u, v in part] for part in fish(.84)]; hang(.20, .0, .26)
-            plate(body, .030, '#e6edf2'); [plate(part, .022, '#e0662f') for part in (*tail, back)]; plate(side, .042, '#e0662f')
+            plate(body, .030, '#e6edf2'); [plate(part, .022, '#6fb0d6') for part in (*tail, back)]; plate(side, .042, '#6fb0d6')
             plate([(.29 + .036 * math.cos(a), .036 * math.sin(a) - .295) for a in (i * math.tau / 6 for i in range(6))], .042, 'char')
         else:
             hang(.20, -.20, .20); plate([(-.25, -.20), (-.20, -.46), (-.10, -.54), (.10, -.54), (.20, -.46), (.25, -.20)], .030, '#f3e7d3')
@@ -368,7 +368,7 @@ def harbor_boat(k):
             with k.at((x0 + x1) / 2, 0, 0, rz=s): [pane(k, e * .42, z0 + .56, .56, .50, 1, 1, -w, 'home', cap=False, sill=False, snow=False, fw=.07) for e in (-1, 1)]
         with k.at(x1, 0, 0, rz=90): [pane(k, e * .32, z0 + .58, .46, .48, 1, 1, 0, 'home', cap=False, sill=False, snow=False, fw=.07) for e in (-1, 1)]
         with k.at(x0, 0, 0, rz=-90): plank_door(k, 0, z0 + .06, .62, 1.14, 0, 'teal', posts=False, brace=False)
-        k.lamp(x1 + .5, 0, z0 + .95, 4.2, 'lamp', .5, .08, 0); k.spot('smoke', -1.75, .36, z1 + .95)
+        k.lamp(x1 + .5, 0, z0 + .95, 4.2, 'lamp', .5, .08, 0); k.spot('smoke-boat', -1.75, .36, z1 + .95)
         lights_on_a_line(k, (bow.x + .04, 0, bow.z + .10), head, .25, 10, every=5); lights_on_a_line(k, head, (stern.x - .02, 0, stern.z + .75), .35, 10, every=5)
         with Shapes(k) as p: p.beam((stern.x + .02, 0, stern.z - .1), (stern.x - .03, 0, stern.z + .82), .05, .05, TRIM)
 

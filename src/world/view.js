@@ -39,7 +39,7 @@ export async function openView(canvas, createLook, { phone = false, ...options }
   const high = lands => (lands ? 0 : T.MathUtils.smoothstep(camera.position.y, ROAD, AIR));
 
   /** The light of another place at once, with its shadows. */
-  const cut = s => { light.cut(s, high()); shadow.drawAll(); };
+  const cut = s => { light.cut(s, high()); shadow.drawAll(light.next[0]); };
 
   return {
     stage, look, light, shadow, lamplight, cut,
@@ -63,8 +63,8 @@ export async function openView(canvas, createLook, { phone = false, ...options }
       first = false;
       U.uTime.value = time;
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
-      light.update(dt, s, shadow.fits(), high(lands));
-      shadow.update(dt);
+      light.update(dt, s, shadow, high(lands));
+      shadow.update(dt, light.next);
       stage.sight.update(camera, jumped);
       look.render(camera, time, dt, jumped);
     },

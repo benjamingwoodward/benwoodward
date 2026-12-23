@@ -119,19 +119,6 @@ def lay(k, P, N, C, m='stone', gloss=0., glow=0.):
     u = k.cur; full = lambda v, t='f': np.full(len(P), v, t)
     for name, v in zip(('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'), (P.astype('f'), N.astype('f'), np.clip(C, 0, 1).astype('f'), full(gloss), full(glow), full(MATERIALS[m], 'u1'), full(k.is_small, '?'))): getattr(u, name).append(v)
 
-def strike(bodies, o, d):
-    """How far a ray from o along d gets before it meets one of the bodies, or None."""
-    o, d, found = np.asarray(o, float), unit(d), []
-    for b in bodies:
-        near, far = 0., 60.
-        for n, p in b.planes:
-            f, g = n @ d, n @ (p - o)
-            if abs(f) < 1e-9: near = near if g > 0 else 99.
-            elif f < 0: near = max(near, g / f)
-            else: far = min(far, g / f)
-        if near < far: found.append(near)
-    return min(found, default=None)
-
 class Heights:
     """How high the finished rock is at a plan point. None where there is none. Without corners and triangles: the rock that rock.py built last."""
     def __init__(self, V=None, T=None):

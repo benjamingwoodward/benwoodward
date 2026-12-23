@@ -2,7 +2,7 @@
 // Both are pulls of a soft, nearly dry brush, and both get stronger when it snows.
 import * as T from 'three';
 import { BRUSH } from '../materials.js';
-import { float, makeDabs, vec3 } from './dabs.js';
+import { float, makeDabs, vec } from './dabs.js';
 import { TOWER } from './halos.js';
 import { makeNear } from './near.js';
 
@@ -13,7 +13,7 @@ const HEADLIGHTS = /* glsl */`
 void main() {
   gl_Position = vec4(2., 2., 2., 1.); float strong = uBeams * uDark * (.55 + 1.1 * uSnow); if (strong < .01) return;
   float id = float(gl_InstanceID), k = floor(id / 2.) / ${float(PULLS)}, side = mod(id, 2.) * 2. - 1.; vec4 r = hash4(vec2(id, 17.)); mat4 M = inverse(uCarM);
-  vec3 L = (M * vec4(${vec3(...LAMP)} * vec3(side, 1., 1.), 1.)).xyz;
+  vec3 L = (M * vec4(${vec(...LAMP)} * vec3(side, 1., 1.), 1.)).xyz;
   vec3 way = normalize(mat3(M) * vec3((r.x - .5) * .62 + side * .05, (r.y - .5) * .13 - .045, -1.));
   float start = .1 + 5. * k * k, len = mix(2.6, 8., k) * (.8 + .4 * r.z), middle = start + len * .5; vec3 P = L + way * middle;
   P.y = max(P.y, landAt(P.xz) + .12); vC = mix(vec3(1., .84, .56), vec3(1., .66, .34), k) * .75; vC2 = vC * vec3(1., .82, .66); widest = 110.;
@@ -23,7 +23,8 @@ void main() {
 const LIGHTHOUSE = /* glsl */`
 attribute vec4 aTower, aShine; attribute float aSeen; uniform float uAurora;     /* aTower: place, and the size of its lamp. aShine: color, and a number of its own */
 void main() {
-  gl_Position = vec4(2., 2., 2., 1.); float strong = uDark * aSeen * (1. - .85 * uAurora) * arrived(aTower.xyz, .5); if (strong < .01) return;     /* the northern lights have the sky for themselves, and a tower that is still a drawing gives no light */
+  /* the northern lights have the sky for themselves, and a tower that is still a drawing gives no light */
+  gl_Position = vec4(2., 2., 2., 1.); float strong = uDark * aSeen * max(1. - 2.2 * uAurora, 0.) * arrived(aTower.xyz, .5); if (strong < .01) return;
   int n = gl_InstanceID % ${ARM * 2 + 1}; float turn = uTime * ${(Math.PI * 2 / ROUND).toFixed(4)} * mix(1., .4, uCalm) + aShine.w * 6.28; vec3 E = normalize(cameraPosition - aTower.xyz);
   /* it flares up when it looks at us */
   vec3 arm = vec3(cos(turn), -.02, sin(turn)); float facing = pow(abs(dot(normalize(E.xz), arm.xz)), 60.);
@@ -32,7 +33,7 @@ void main() {
   float k = float((n - 1) % ${ARM}) / ${float(ARM)}, other = n > ${ARM} ? -1. : 1.; vec4 r = hash4(vec2(float(n), 23.));
   vec3 way = normalize(arm * other + vec3(arm.z, 0., -arm.x) * (r.x - .5) * .10 + vec3(0., (r.y - .5) * .07, 0.));
   float start = 1. + ${float(LONG)} * .55 * k * k, len = mix(16., ${float(LONG)} * .6, k), middle = start + len * .5;
-  vC = mix(vec3(1., .88, .64), vec3(.95, .62, .40), k) * .8; vC2 = vC * vec3(.95, .85, .85); widest = 110.;
+  vC = mix(vec3(1., .90, .74), vec3(.80, .64, .72), k) * .8; vC2 = vC * vec3(.92, .86, .98); widest = 110.;     /* gold alone would turn brown on a blue night */
   dab(aTower.xyz + way * middle, way, len, .5 + middle * .10, (r.w < .5 ? ${BRUSH.soft}. : ${BRUSH.long}.) + floor(r.z * 4.), r.w < .3 ? 1. : -1., 0.);
   look(strong * mix(.26, .07, k) * (1. + .8 * uSnow), 0., .6, 1.);
 }`;
@@ -43,7 +44,7 @@ export function makeBeams(kit) {
   let count = 0;
   group.add(cones, towers.mesh);
   return {
-    group,
+    group, late: true,
     dress({ lamps }) { for (const { p, c, halo } of lamps) if (halo > TOWER) towers.add(p, [[0, 0, 0, halo], [...c, count++ * .37]]); },
     quality(level) { cones.geometry.instanceCount = level ? PULLS * 2 : PULLS; towers.quality(level); },
     update({ camera }) {

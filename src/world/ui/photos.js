@@ -1,7 +1,8 @@
 // Photos, large: prints side by side on the dark sheet. A finger, the wheel, the arrow keys or the two buttons move the strip.
 
 export function makePhotos(hud, { reduced, tell }) {
-  const table = hud.querySelector('.photos'), strip = table.querySelector('.strip'), count = table.querySelector('.place'), ease = getComputedStyle(hud).getPropertyValue('--ease');
+  const table = hud.querySelector('.photos'), strip = table.querySelector('.strip'), count = table.querySelector('.place'), arrows = [...table.querySelectorAll('[data-turn]')];
+  const ease = getComputedStyle(hud).getPropertyValue('--ease'), glide = reduced ? 'instant' : 'smooth';
   let from = null;
 
   const center = print => print.offsetLeft + print.offsetWidth / 2 - strip.clientWidth / 2;
@@ -10,9 +11,15 @@ export function makePhotos(hud, { reduced, tell }) {
   const show = (print, behavior) => strip.scrollTo({ left: center(print), behavior });
   function turn(step) {
     const next = current()[step < 0 ? 'previousElementSibling' : 'nextElementSibling'];
-    if (next) show(next, reduced ? 'instant' : 'smooth');
+    if (next) show(next, glide);
   }
-  function mark() { if (strip.children.length) count.textContent = `${[...strip.children].indexOf(current()) + 1} of ${strip.children.length}`; }
+  function mark() {
+    const { length } = strip.children;
+    if (!length) return;
+    const now = [...strip.children].indexOf(current());
+    count.textContent = `${now + 1} of ${length}`;
+    arrows.forEach((arrow, i) => arrow.setAttribute('aria-disabled', now === [0, length - 1][i]));
+  }
 
   function enlarge(small) {
     const print = document.createElement('figure'), image = small.querySelector('img').cloneNode(), words = document.createElement('figcaption');
@@ -42,9 +49,10 @@ export function makePhotos(hud, { reduced, tell }) {
 
   strip.addEventListener('scroll', mark, { passive: true });
   table.addEventListener('click', ({ target }) => {
-    const button = target.closest('button');
+    const button = target.closest('button'), print = target.closest('figure');
     if (button?.dataset.turn) turn(+button.dataset.turn);
-    else if (button || !target.closest('figure')) table.close();
+    else if (print) show(print, glide);                // one at the side comes forward
+    else if (target !== count) table.close();          // beside "1 of 5" are the arrows: nobody wants to leave there
   });
   table.addEventListener('keydown', event => {
     const step = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[event.code];

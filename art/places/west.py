@@ -98,7 +98,7 @@ def campfire(k, x=-56.7, y=6.9):
             p.log(A, B, .19, tone('bark', .08, q), tone('pine', .06, q), n=7, caps=(1, 1))
             p.drift((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2 + .15, l * .62, .30, .10, math.degrees(math.atan2(t.y, t.x)), a, 9, 3.5)
             for v in (A.lerp(B, .2), A.lerp(B, .8)): p.log((v.x, v.y, v.z - .5), (v.x, v.y, v.z - .1), .13, tone('bark', .08, q), n=5, caps=(0, 0))
-    k.lamp(x, y, z + .55, 7.5, 'ember', 1.7, .22, 1.2); k.solid(x, y, 1.1, h=.8); k.spot('smoke', x, y, z + 1.3)
+    k.lamp(x, y, z + .55, 7.5, 'ember', 1.7, .22, 1.2); k.solid(x, y, 1.1, h=.8); k.spot('fire', x, y, z + .10); k.spot('smoke-fire', x, y, z + 1.3)
 
 def surveyor(k):
     """Somebody is measuring the town across the river and drawing it: a level on its tripod, a drawing board, a staff in the snow."""
@@ -133,9 +133,10 @@ def photo_board(k, id, x, y, rz, seed=0):
         with Shapes(k) as p:
             for s in (-1, 1):
                 p.beam((s * (w / 2 + .16), .04, -.6), (s * (w / 2 + .16), .04, z0 + h + .30), .13, .13, tone(POST, .05, q), caps=(0, 0))
-                p.board((s * (w / 2 + .045), -.03, z0 - .09), (s * (w / 2 + .045), -.03, z0 + h + .09), .10, .05, (0, -1, 0), tone(TRIM, .02, q), ends=(0, 0))
-            for v in (z0 - .045, z0 + h + .045): p.board((-w / 2 - .09, -.03, v), (w / 2 + .09, -.03, v), .10, .055, (0, -1, 0), tone(TRIM, .02, q))
-            p.box(-w / 2 - .10, w / 2 + .10, -.03, .05, z0 - .09, z0 + h + .09, RED, 'boards', skip='flru'); a = z0 + h + .22; X = w / 2 + .42
+                p.board((s * (w / 2 + .045), 0, z0 - .09), (s * (w / 2 + .045), 0, z0 + h + .09), .10, .08, (0, -1, 0), tone(TRIM, .02, q), ends=(0, 0))
+            for v in (z0 - .045, z0 + h + .045): p.board((-w / 2 - .09, 0, v), (w / 2 + .09, 0, v), .10, .085, (0, -1, 0), tone(TRIM, .02, q))
+            p.box(-w / 2 - .10, w / 2 + .10, 0, .05, z0 - .09, z0 + h + .09, RED, 'boards', skip='flru'); a = z0 + h + .22; X = w / 2 + .42
+            p.put([(-w / 2 - .06, 0, z0 - .06), (w / 2 + .06, 0, z0 - .06), (w / 2 + .06, 0, z0 + h + .06), (-w / 2 - .06, 0, z0 + h + .06)], [(0, 1, 2, 3)], 'paper', 'cloth')     # paper behind the photo, which has ragged edges
             for s in (-1, 1):
                 p.put([(-X, 0, a + .30), (X, 0, a + .30), (X, s * .44, a + .30 - .44 * T), (-X, s * .44, a + .30 - .44 * T)], [(3, 2, 1, 0) if s > 0 else (0, 1, 2, 3)], RAFTER, 'boards')
                 p.board((-X, s * .44, a + .29 - .44 * T), (X, s * .44, a + .29 - .44 * T), .10, .04, (0, s, 0), TRIM, edges='lrb')

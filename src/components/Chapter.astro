@@ -119,7 +119,7 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
   }
   @media (max-width: 760px) {
     .chapter { grid-template-columns: minmax(0, 1fr); row-gap: 30px; }
-    .beside { position: static; grid-template-columns: 104px 1fr 88px; column-gap: 16px; align-items: end; }
+    .beside { position: static; grid-template-columns: minmax(64px, 104px) 1fr minmax(56px, 88px); column-gap: 16px; align-items: end; }
     .beside .measure { align-self: center; }
     .ledger { grid-template-columns: 1fr; }
     .shelf-drawing { grid-template-columns: 1fr; row-gap: 26px; }

@@ -4,11 +4,14 @@ import * as T from 'three';
 import { TILE } from './brushes.js';
 import { GLASS, METAL, SIGN } from './materials.js';
 
+const ISLETS = 95;                                     // meters from the middle of the island. Out there are only the islets
+
 /** One coat of paint made of strokes that all have a single color. m: place on the surface in meters, x runs along the strokes. For fragment shaders. */
 export const COAT = /* glsl */`
 uniform sampler2D uCoatA, uCoatB;
 struct Coat { vec2 off, id, slope; float streak; };        /* off: from here to the middle of this stroke, in meters. id: two random numbers of this stroke */
-/* Which stroke lies at q. Close by this is read without blending: between two strokes that would be the middle of neither, and a thin line of a wrong color. dx, dy: how q changes from pixel to pixel. */
+/* Which stroke lies at q. Close by this is read without blending: between two strokes that would be the middle of neither, and a thin line of a wrong color.
+   dx, dy: how q changes from pixel to pixel. */
 vec4 strokeAt(vec2 q, vec2 dx, vec2 dy) {
   if (max(dot(dx, dx), dot(dy, dy)) > 2e-5) return textureGrad(uCoatA, q, dx, dy);
   int side = textureSize(uCoatA, 0).x; return texelFetch(uCoatA, ivec2(floor(q * float(side))) & (side - 1), 0);
@@ -67,7 +70,8 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
 }
 void main() {
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
-  Coat k = coatAt(vCoat, 1.); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(C, k.id.y, -k.off / vec2(.4, .1)), edge = length(fwidth(N));
+  float broad = dot(vP.xz, vP.xz) > ${(ISLETS * ISLETS).toFixed(1)} ? 4. : 1.;                       // nobody comes near the islets, so they are painted with a broad brush
+  Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C, edge), here);
   gl_FragColor = vec4(c, 1.);

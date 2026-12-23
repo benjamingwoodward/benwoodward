@@ -5,7 +5,7 @@ import { FINE_LAYER } from './place.js';
 import { FONTS, signFor } from './signs.js';
 
 const NEAR = 50;                                       // meters between the car and a sign when it begins to load
-const LIVELY = 24, OFTEN = .08;                        // up to here signs may move, and this many seconds lie between two of their pictures
+const LIVELY = 24, OFTEN = .08;                        // up to here signs may move, unless they have a reach of their own, and this many seconds lie between two of their pictures
 const SHARP = 330, PLAIN = 220;                        // pixels per meter, on computers and on phones
 const FULL = 6;                                        // light that counts as full in the baked models
 
@@ -122,9 +122,10 @@ export function makePanels({ stage, look, phone }) {
       for (const one of list) {
         const far = one.moves ? 0 : point.copy(one.panel.p).distanceTo(car);
         if (far < NEAR && !one.asked) open(one).catch(() => {});                    // then the board stays empty
-        one.since = far < LIVELY ? one.since + OFTEN : 0;
+        const lively = far < (one.sign.reach ?? LIVELY);
+        one.since = lively ? one.since + OFTEN : 0;
         now.since = one.since;
-        if (one.pen && far < LIVELY) redraw(one);
+        if (one.pen && lively) redraw(one);
       }
     },
   };

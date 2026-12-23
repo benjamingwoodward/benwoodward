@@ -10,6 +10,7 @@ const SURFACES = {
 };
 const PIPE = [.47, .42, 2.19], COLD = [196, 384];      // where the exhaust is on the car (right, up, back), and between which road meters breath can be seen
 const WET = .05;                                       // from here on the car is in the water, see drive.js
+const FOAM = { kind: 'powder', colors: COLORS.water };
 const WINTER = -14;                                    // west of here lies snow on trees and roofs, see trees/planting.js
 const ROOF = 2.2, EAVES = 3.4, REST = 2;               // what is higher than this is a house, and its snow slides off this high above the car, both in meters. Seconds until more can come down
 
@@ -26,23 +27,30 @@ function touch(car, { x, z, ux, uz, half, radius }) {
 /** spray: see spray.js */
 export function makeTrails({ U }, spray) {
   const owed = [0, 0, 0, 0], colorsOf = ({ kind, colors = COLORS[kind] }) => colors;                  // owed: parts of strokes that each wheel still has to throw
-  let dense = 1, leaves = 0, breath = 0, rest = 0;     // rest: seconds until something can come down again
+  let dense = 1, leaves = 0, breath = 0, rest = 0, still = false;            // rest: seconds until something can come down again. still: for visitors who prefer less motion
+  let nx = 0, nz = -1;                                 // where the car looks
 
-  const fromWheels = (car, nx, nz, dt) => {
+  /** One stroke from a wheel. aside: how fast it flies to the right, back: and how fast to the rear, in m/s. */
+  const kick = (car, wheel, how, aside, back, up) => spray.put(how.kind, wheel.x + (random() - .5) * .24, wheel.ground + .09, wheel.z + (random() - .5) * .24,
+    car.vx * .25 - nz * aside - nx * back, up, car.vz * .25 + nx * aside - nz * back, any(colorsOf(how)));
+  /** All wheels throw something outward at once, so the car comes down between two fans. */
+  const fan = (car, how, count, out, up) => car.wheels.forEach((wheel, i) => {
+    for (let k = 0; k < count * dense; k++) kick(car, wheel, how, (i & 1 ? 1 : -1) * out * (.4 + .8 * random()), out * (random() - .4) * .6, up * (.35 + .9 * random()));
+  });
+
+  const fromWheels = (car, dt) => {
     const speed = abs(car.speed), locked = car.brake > .9 && speed > 5 ? speed * .35 : 0, slip = max(abs(car.slip) - .6, 0) + locked;
     for (let i = 0; i < 4; i++) {
       const wheel = car.wheels[i], how = car.wet > WET ? SURFACES.water : SURFACES[wheel.surface];
       if (!how || wheel.load < .05) continue;
       owed[i] += (max(speed - how.from, 0) * how.rate + (i > 1 ? slip : slip * .4) * how.slide) * dt * dense * (i > 1 ? 1 : .5);
       for (; owed[i] >= 1; owed[i]--) {
-        const aside = (i & 1 ? 1 : -1) * (.25 + random() * .9) + car.slip * .35, back = speed * (.05 + .22 * random()), up = (.35 + random()) * (.5 + min(speed * .16 + slip * .12, 2));
-        const x = wheel.x + (random() - .5) * .24, z = wheel.z + (random() - .5) * .24;
-        spray.put(how.kind, x, wheel.ground + .09, z, -nz * aside - nx * back + car.vx * .25, up, nx * aside - nz * back + car.vz * .25, any(colorsOf(how)));
+        kick(car, wheel, how, (i & 1 ? 1 : -1) * (.25 + random() * .9) + car.slip * .35, speed * (.05 + .22 * random()), (.35 + random()) * (.5 + min(speed * .16 + slip * .12, 2)));
       }
     }
   };
   /** What lies on the ground dances behind the car. */
-  const stir = (car, nx, nz, dt) => {
+  const stir = (car, dt) => {
     const petals = U.uPetals.value > U.uLeaves.value, loose = max(U.uLeaves.value, U.uPetals.value);
     leaves += loose > .15 && car.speed > 2.5 ? car.speed * loose * 1.6 * dt * dense : 0;
     for (; leaves >= 1; leaves--) {
@@ -50,7 +58,7 @@ export function makeTrails({ U }, spray) {
       spray.put('leaf', car.x - nx * 2.3 - nz * aside, car.y + .1, car.z - nz * 2.3 + nx * aside, car.vx * .45 - nz * push, .8 + random() * 1.6, car.vz * .45 + nx * push, any(petals ? COLORS.petal : COLORS.leaf));
     }
   };
-  const breathe = (car, nx, nz, dt) => {
+  const breathe = (car, dt) => {
     const [right, up, back] = PIPE;
     breath += (7 + 5 * car.throttle) * dt * dense;
     for (; breath >= 1; breath--) {
@@ -69,12 +77,12 @@ export function makeTrails({ U }, spray) {
     follow({ drive }) {
       const { car } = drive;
       drive.on('land', speed => {
-        const surface = SURFACES[car.wet > WET ? 'water' : car.surface] ?? SURFACES.dirt, how = { wide: .25, out: .8 + speed * .25, up: .5 + speed * .22, vx: car.vx * .3, vz: car.vz * .3, colors: colorsOf(surface) };
-        for (const { x, z, ground } of car.wheels) spray.burst(surface.kind, 2 + speed * 1.6, { x, y: ground + .08, z }, how);
+        if (!still) fan(car, SURFACES[car.wet > WET ? 'water' : car.surface] ?? SURFACES.dirt, 2 + speed * 1.6, 1 + speed * .3, .4 + speed * .16);
       });
       drive.on('splash', hard => {
-        const how = { wide: .3, out: 1.2 + 2.4 * hard, up: 1.6 + 2.6 * hard, vx: car.vx * .35, vz: car.vz * .35 };
-        for (const { x, z, ground } of car.wheels) spray.burst('water', 5 + 12 * hard, { x, y: ground + .15, z }, how);
+        if (still) return;
+        fan(car, FOAM, 3 + 6 * hard, 1.2 + 2 * hard, .3 + .7 * hard);
+        fan(car, SURFACES.water, 6 + 14 * hard, 1.6 + 2.8 * hard, 1.8 + 2.8 * hard);
       });
       drive.on('prop', ({ kind, cx, cy, cz }, speed) => {
         if (kind !== 'snowball' || speed < .8) return;
@@ -93,10 +101,12 @@ export function makeTrails({ U }, spray) {
     quality(level) { dense = DENSE[level]; },
     update({ car, calm, s, dt }) {
       rest -= dt;
+      still = calm;
       if (!car || calm || car.carried) return;
-      const nx = -sin(car.yaw), nz = -cos(car.yaw);
-      if (car.air < .1) { fromWheels(car, nx, nz, dt); stir(car, nx, nz, dt); }
-      if (s > COLD[0] && s < COLD[1]) breathe(car, nx, nz, dt);
+      nx = -sin(car.yaw);
+      nz = -cos(car.yaw);
+      if (car.air < .1) { fromWheels(car, dt); stir(car, dt); }
+      if (s > COLD[0] && s < COLD[1]) breathe(car, dt);
     },
   };
 }

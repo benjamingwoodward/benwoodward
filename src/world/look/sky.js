@@ -57,8 +57,9 @@ void main() {
   // tide: how far the new sky has come. Its strokes are pulled along with the border, beginning at the end (start) that comes first.
   // An old stroke leaves as soon as all of it is covered
   float tide = smoothstep(0., .8, uSkies.z) * 1.1, mine = 0., whole = 1.;
-  if (hour == uSkies.y) { mine = tide - first; whole = clamp(mine / max(last - first, 1e-4), 0., 1.); }
-  else if (hour == uSkies.x) mine = last + .1 - tide;
+  float ripe = 1.;                                     // near the border both skies meet in one color, so that no stroke stands out like a hole
+  if (hour == uSkies.y) { mine = tide - first; whole = clamp(mine / max(last - first, 1e-4), 0., 1.); ripe = max(smoothstep(0., .45, mine), smoothstep(.75, 1.1, tide)); }
+  else if (hour == uSkies.x) { mine = last + .1 - tide; ripe = max(smoothstep(.1, .55, mine), smoothstep(.35, 0., tide)); }
   if (mine <= 0. || whole < .12) return;
   vec3 d = toward(a); vec4 seen = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.3) return;
   float full = skyPaint(a), grow = smoothstep(0., .1, mine), come = skyArrived(d, r);
@@ -75,7 +76,7 @@ void main() {
 
   // lamps that flare up throw their light on the strokes of the sky behind them
   vec3 lamp = uFlare.xyz - cameraPosition, off = cross(d, lamp), glow = vec3(1., .58, .22) * uFlare.w * .16 * exp(-dot(off, off) * .1) * step(0., dot(d, lamp));
-  vec3 c = toLinear(aTint.rgb) * aTint.a * 4. + glow, L = normalize(uUpward * .8 - uRight * .6); float q = fract(r * 57.31);
+  vec3 c = mix(tone(heaven(a)), toLinear(aTint.rgb) * aTint.a * 4., .25 + .75 * ripe) + glow, L = normalize(uUpward * .8 - uRight * .6); float q = fract(r * 57.31);
   vC = c; vC2 = turnHue(c, (q - .5) * .22, 1.06) * (.95 + .10 * fract(r * 91.7)); vShine = c * .08;
   vRelief = vec4(dot(L, D), dot(L, S), dot(L, D) * .5, dot(L, S) * .5) * .36;
   vDry = fract(aWay.z) + (1. - full) * .12;

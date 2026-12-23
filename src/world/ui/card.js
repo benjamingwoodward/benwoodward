@@ -57,17 +57,20 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
   }
   function dry() { painting.forEach(stop => stop()); painting = []; }
 
-  /** Numbers on a measure count up while the measure is drawn. */
+  /** Numbers on a measure count up while the measure is drawn. One that is cut off by the edge of the card stands still, or somebody would read a wrong number. */
   function measure() {
+    const edge = slot.querySelector('.body').getBoundingClientRect().bottom;
     slot.querySelectorAll('.facts p').forEach((fact, i) => {
+      if (fact.getBoundingClientRect().bottom > edge) return;
       const number = fact.querySelector('.number'), text = number.textContent, whole = parseInt(text), rest = text.slice(String(whole).length), start = performance.now() + 250 + i * 150;
       fact.querySelector('.measure').animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 700 * pace, delay: 250 + i * 150, easing: ease, fill: 'backwards' });
+      let frame = 0;
       const step = now => {
         const t = Math.min(Math.max((now - start) / 500 / pace, 0), 1);
         number.textContent = t < 1 ? Math.floor(whole * t) + rest.replace('½', '') : text;
         if (t < 1) frame = requestAnimationFrame(step);
       };
-      let frame = requestAnimationFrame(step);
+      step(start);
       painting.push(() => { cancelAnimationFrame(frame); number.textContent = text; });
     });
   }
@@ -85,13 +88,13 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     slot.getAnimations({ subtree: true }).forEach(animation => animation.cancel());          // it may still have been on its way out
     slot.querySelector('.body').scrollTop = 0;
     fit();
+    if (!reduced) measure();
     slot.animate([beside(slot, '2.5rem'), { opacity: 1, transform: 'none' }], { duration: 230 * pace, easing: ease });
     say(slot.firstElementChild.getAttribute('aria-label'));
     requestAnimationFrame(() => {                      // by then the world has said whether this is the first visit
       if (slot?.dataset.id !== id) return;
       paintPrints();
       paintAge(fresher.delete(id) && !reduced ? 550 * pace : 0);
-      if (!reduced) measure();
     });
     moved();
   }

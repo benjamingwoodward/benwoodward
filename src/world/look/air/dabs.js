@@ -83,6 +83,6 @@ export const makeStrokes = ({ U, GLSL }, { vertex, ...options }) => makeMesh(opt
   uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${GLSL.PLACE}${AIR}${vertex}`, fragmentShader: GLSL.DAB, side: T.DoubleSide, alphaToCoverage: true,
 }));
 
-/** A number for a shader. */
+/** Numbers for a shader. */
 export const float = v => (Number.isInteger(v) ? `${v}.` : String(v));
-export const vec3 = (...v) => `vec3(${v.map(float).join(', ')})`;
+export const vec = (...v) => `vec${v.length}(${v.map(float).join(', ')})`;

@@ -41,7 +41,7 @@ export function makeSkids(kit) {
   };
 
   return {
-    group: mesh,
+    group: mesh, late: true,
     quality(level) { room = COUNTS[level]; next %= room; mesh.geometry.instanceCount = room; },
     update({ time, dt, car, s }) {
       mesh.visible = time - last < LASTS;

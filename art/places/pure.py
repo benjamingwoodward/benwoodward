@@ -295,7 +295,7 @@ def drop(s, n=12):
 def kiosk():
     """Takes a sample and prints a health report. The paper is panel `report`; node paper slides down out of its slot."""
     with k.at(13.55, 25.2, ground(13.55, 25.2) - .02, rz=-62):
-        block(k, 1.24, .62, .14, col=FOOTING, m='stone'); [block(k, .16, .52, 2.06, (s * .48, .04, .14), col='white', m='metal') for s in (1, -1)]; block(k, .80, .52, .62, (0, .04, .14), col='white', m='metal'); block(k, .80, .52, .24, (0, .04, 1.96), col='white', m='metal'); block(k, .80, .06, 1.20, (0, .18, .76), col='#2f3348', m='metal')
+        block(k, 1.24, .62, .14, col=FOOTING, m='stone'); [block(k, .16, .52, 2.06, (s * .48, .04, .14), col='white', m=CALM) for s in (1, -1)]; block(k, .80, .52, .62, (0, .04, .14), col='white', m='metal'); block(k, .80, .52, .24, (0, .04, 1.96), col='white', m='metal'); block(k, .80, .06, 1.20, (0, .18, .76), col='#2f3348', m='metal')
         with moving(k, 'paper', 0, -.06, 1.90): k.panel('report', .70, 1.0, (0, 0, -.55)); sheet(k, [(-.37, .05, -1.07), (.37, .05, -1.07), (.37, .05, .02), (-.37, .05, .02)], [(0, 1, 2, 3)], both=True, col='paper')
         block(k, .84, .10, .08, (0, -.24, 1.90), col=COPPER, m='metal'); k.cyl(.13, .05, (-.20, -.21, .44), (90, 0, 0), '#2f3348', m='metal', n=10, b=0); k.cyl(.075, .04, (-.20, -.25, .44), (90, 0, 0), CYAN, m='led', n=8, b=0, glow=.26)
         block(k, 1.40, .90, .10, (0, -.08, 2.20), col=CEDAR_DARK, m='wood'); sign(k, drop(.66), .12, (0, -.10, 2.36), col='#5cd0f0', glow=.22); k.lamp(0, -.42, 2.08, 3.2, p=.42, size=.05, halo=.2); k.solid(0, 0, 1.2, .7, h=2.4)
@@ -307,7 +307,7 @@ def signs():
         board(k, 'pure', 1.2, .9, (0, 0, 1.52), col=CEDAR_DARK, rim=.13); prism(k, [(-.42, 2.22), (.12, 2.42), (.52, 2.24), (.52, 2.16), (.12, 2.32), (-.42, 2.12)], -1.05, 1.05, col='#3a4058', m='shingle'); prism(k, [(-.40, 2.25), (.12, 2.44), (.50, 2.26), (.46, 2.42), (.12, 2.60), (-.36, 2.41)], -1.0, 1.0, col='snow', m='snow'); k.lamp(0, -.55, 2.12, 3.2, p=.50, size=.05, halo=.3); k.solid(0, .1, 1.9, .3, h=2)
     x, y, _, t = road_at(378.5, -3.75)
     with k.at(x, y, ground(x, y), rz=t + 14):           # sold: a white post with a hanging board, the last thing before the road goes on
-        block(k, .14, .14, 1.86, (0, .04, -.2), col='white', m='wood'); block(k, 1.06, .10, .10, (.42, .04, 1.44), col='white', m='wood'); [block(k, .05, .05, .14, (.50 + s * .26, .04, 1.30), col='char', m='metal') for s in (1, -1)]; board(k, 'sold', .60, .40, (.50, 0, 1.02), col='white', rim=.07, deep=.24); k.lamp(.50, -.42, 1.40, 2.6, p=.36, size=.045, halo=.3); k.solid(.3, 0, 1.1, .15, h=2)
+        block(k, .14, .14, 1.86, (0, .04, -.2), col='white', m='wood'); block(k, 1.06, .10, .10, (.42, .04, 1.44), col='white', m='wood'); [block(k, .05, .05, .14, (.50 + s * .26, .04, 1.30), col='char', m='metal') for s in (1, -1)]; board(k, 'sold', .60, .40, (.50, 0, 1.02), col='white', rim=.07, deep=.16, lip=.02); k.lamp(.50, -.42, 1.40, 2.6, p=.36, size=.045, halo=.3); k.solid(.3, 0, 1.1, .15, h=2)
 
 def odds():
     """Things people left standing around."""

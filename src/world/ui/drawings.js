@@ -1,4 +1,4 @@
-// Ten small front views, one per place, for the stamps, the map and the cards without photos.
+// Ten small front views, one per place: for the cards, the road line on the ending, and the article.
 // Each stands on the line y = 60 of a 64 x 64 field. Lines take their color and weight from the style sheet.
 // Class "fine" marks detail that is left out when the drawing is small, and "on-paint" what lies on light paint: on dark paper those lines are ink.
 

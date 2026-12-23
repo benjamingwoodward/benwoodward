@@ -37,6 +37,15 @@ def read(u, n):
 
 
 # ---------- cutting ----------
+def middles(P, T, most):
+    """The point by which each triangle is sorted into a piece: the middle of the body that it belongs to, so that no roof or wall is torn in two. Only bodies larger than `most` are cut, by their triangles."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    _, at = np.unique(np.round(P / STEP).astype(np.int64), axis=0, return_inverse=True); C = at.ravel()[T]; n = C.max() + 1
+    body = connected_components(coo_matrix((np.ones(len(C) * 2), (np.r_[C[:, 0], C[:, 1]], np.r_[C[:, 1], C[:, 2]])), (n, n)), False)[1][C[:, 0]]; q = P[T].reshape(len(T), 9); m = body.max() + 1
+    lo, hi = np.full((m, 3), 1e9), np.full((m, 3), -1e9)
+    for k in range(3): np.minimum.at(lo, body, P[T[:, k]]); np.maximum.at(hi, body, P[T[:, k]])
+    whole = (hi - lo).max(1) <= most; return np.where(whole[body][:, None], (lo + hi)[body] / 2, P[T].mean(1))
+
 def pieces(center, reach):
     """Cut a cloud of triangles in two until every part is small enough. Returns lists of triangle numbers, in their old order."""
     todo, done = [np.arange(len(center))], []
@@ -85,7 +94,7 @@ def place(name):
         for part, on in (('big', ~small), ('fine', small)):
             if not on.any(): continue
             T = F[on]; nodes[id][part] = []; whole = id != 'static' or alone(name)                        # what moves stays in one piece
-            for t in pieces(P[T].mean(1), 1e9 if whole else REACH): cols, head = columns(P, X, T[t], step); nodes[id][part].append(len(found[part])); found[part].append((cols, head))
+            for t in pieces(P[T].mean(1) if whole else middles(P, T, REACH), 1e9 if whole else REACH): cols, head = columns(P, X, T[t], step); nodes[id][part].append(len(found[part])); found[part].append((cols, head))
     out = dict(step=step, nodes=nodes, **(dict(alone=True) if alone(name) else {}))
     for part, list_ in found.items():
         if list_: out[part] = dict(save(f'places/{name}.{part}.bin', [b''.join(c) for c in zip(*(cols for cols, _ in list_))]), pieces=[head for _, head in list_])

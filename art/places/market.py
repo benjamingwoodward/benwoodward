@@ -175,6 +175,7 @@ def stall(k, x, y, rz, paint, name, goods, a=RED, b=CREAM, tent=False, mast=0, i
             mantle(k, [(-w / 2, 0, top - .03), (w / 2, 0, top - .03)], .34, .14, x); at = (0, -d / 2 - .38, h + .04)
         else: rise = .98; snowy_roof(k, w + .20, -d / 2 - .22, d / 2 + .14, h + .02, rise); [k.mesh([(-w / 2, q * d / 2, h), (w / 2, q * d / 2, h), (0, q * d / 2, h + rise)][::-q], [(0, 1, 2)], col=paint, m='boards', keep=True, smooth=0) for q in (-1, 1)]; stripes(k, w + .02, [(-d / 2 + .02, h - .02), (-d / 2 - .20, h - .07), (-d / 2 - .42, h - .20)], a, b, drop=.17); at = (0, -d / 2 - .06, h + .05)
         sign(k, name, .27, .24 * len(name) + .16, .36, at, a if tent else paint if paint != RED else '#7c1d18', CREAM); garland(k, swag(-w / 2, w / 2, -d / 2 - .08, .90, .16), .07, .30, x); k.lamp(0, -.15, 2.05, 6.5, 'lamp', 1.7, .10, .9); k.ball(.09, (0, -.10, 2.12), col='lamp', n=1, m='led', glow=1); k.solid(0, 0, w, d, h=2.6)
+        if mast: k.solid(mast * (w / 2 - .02), -d / 2 + .02, .16, h=5.35)          # so that the camera keeps away from it
         goods(k, w, d); return k.point(mast * (w / 2 - .02), -d / 2 + .02, 5.32)
 
 def mug(k, at=(0, 0, 0), col='white', s=1., turn=0):
@@ -184,11 +185,12 @@ def mug(k, at=(0, 0, 0), col='white', s=1., turn=0):
 def bottle(k, at, col, h=.36, r=.058): k.lathe([(r, 0), (r, h * .55), (r * .42, h * .74), (r * .42, h), (0, h)], at, col=col, n=7, m='metal', gloss=.7)
 
 def glogi(k, w, d):
-    """Hot spiced berry juice: a big copper kettle, enamel mugs, bottles, oranges. A huge mug hangs out over the street."""
+    """Hot spiced berry juice: a big copper pot with a ladle in it, enamel mugs, bottles, oranges. A huge mug hangs out over the street."""
     y = -d / 2 + .10; top = 1.0; q = random.Random(4); cups = (RED, 'white', '#3f7fa6', 'white', RED, 'mustard')
     with k.at(-.60, y + .10, top):
-        k.cyl(.24, .12, col='iron', n=12, b=0, m='metal'); block(k, .22, .03, .05, (0, -.235, .035), col='ember', m='led', hide='b', glow=1); k.lathe([(.18, .12), (.29, .18), (.325, .32), (.28, .48), (.17, .56), (.05, .62), (.05, .68), (0, .70)], col='#c8683a', n=14, m='metal', gloss=.75, smooth=60)
-        k.tube([(-.26, -.03, .34), (-.42, -.05, .42), (-.47, -.06, .55)], [.055, .040, .034], col='#c8683a', n=6, m='metal', round=False, gloss=.7); k.tube([(-.21, 0, .54), (-.16, 0, .80), (.16, 0, .80), (.21, 0, .54)], .022, col='iron', n=5, m='metal', round=False); k.spot('steam', -.47, -.06, .60)
+        k.cyl(.24, .12, col='iron', n=12, b=0, m='metal'); block(k, .22, .03, .05, (0, -.235, .035), col='ember', m='led', hide='b', glow=1); k.lathe([(.25, .12), (.30, .17), (.30, .52)], col='#a8562e', n=14, m='metal', gloss=.75, smooth=40); k.lathe([(.30, .50), (.345, .51), (.345, .58), (.29, .58), (.28, .50)], col='#e6a56c', n=14, m='metal', gloss=.75)
+        k.lathe([(0, .53), (.28, .52)], col='#7d1524', n=12, m='plain', gloss=.8); k.tube([(.06, .06, .50), (.14, .10, .78), (.20, .12, .98), (.27, .14, .96)], .020, col='iron', n=5, m='metal', round=False); k.spot('steam', -.05, 0, .60)
+        for s in (1, -1): k.tube([(s * .29, -.10, .40), (s * .41, -.09, .43), (s * .41, .09, .43), (s * .29, .10, .40)], .026, col='iron', n=5, m='metal', round=False)
     for i in range(5): mug(k, (-.02 + i * .165, y - .06 + q.uniform(-.02, .02), top), cups[i], 1.1, q.uniform(-60, 40))
     for i in range(3): mug(k, (.16 + i * .17, y + .13, top), cups[i + 2], 1.1, q.uniform(-60, 40))
     for i in range(4): k.ball(.075, (.88 + .075 * math.cos(i * 2.1) * (i < 3), y + .05 + .075 * math.sin(i * 2.1) * (i < 3), top + (.07 if i < 3 else .18)), col='#f08a1d', n=1, m='plain')

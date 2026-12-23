@@ -58,6 +58,8 @@ for f in sorted(os.listdir(BUILD)):
 POND = (-4.0, -38.3, 4.35, 2.5)                                                          # its middle and half its length and width. valley.py digs it, island.py does not know it as a shore
 OPEN = [(-13, 17, -47, -31, 0), (-16, 2, -58, -43, 4)]                                # the lawn with the pond, see valley.py: x from, to, y from, to, and how tall a tree may be
 PADS = [*PLACES.values(), *(p for plot in plots().values() for p in plot.get('pads', []))]
+RUN = [p for p in plots()['valley']['pads'] if p['w'] > 3.5] + [box(8, -32.5, 13, 3.7, 0)]        # the soapbox track and its ramp: racers and their flags need air on both sides
+WALL = np.array([road_at(s, side)[:2] for a, b in ((417, 425), (437, 449)) for s in range(a, b + 1) for side in (3, 4.2, 5.5)])        # behind the low wall on the hill everything stays low: on a phone the camera looks across it at the car
 WATER = [(stream[:, :2], stream[:, 3] + .8)] + [(line[:, :2], line[:, 3] + 1.6) for line, _ in lanes.values()]
 
 def misfit(kind, x, y, h):
@@ -69,6 +71,8 @@ def misfit(kind, x, y, h):
     if from_road(x, y) < 1.6 + r * (.7 if tree else .3): return 'road'
     if any((np.hypot(P[:, 0] - x, P[:, 1] - y) - w).min() < 0 for P, w in WATER): return 'lane or stream'
     if any(inside_box(x, y, p) < .3 + r * .3 for p in PADS): return 'place'
+    if any(inside_box(x, y, p) < (1.6 + r * .5 if tree else .8) for p in RUN): return 'soapbox track'
+    if h > .6 and (np.hypot(WALL[:, 0] - x, WALL[:, 1] - y) < .7 + r).any(): return 'low wall'
     if any(math.hypot(x - a, y - b) < (max(1.2, (r + c) * .45) if tree and other else .5 if tree or other else (r + c) * .5) for a, b, c, other in STANDING): return 'another plant'
     z = foot(x, y); near, wide = ([foot(x + math.cos(a) * d, y + math.sin(a) * d) - z for a in np.arange(8) * math.pi / 4] for d in (.4, r * .7))
     if max(map(abs, near)) > (.9 if tree else .5) or tree and max(wide) > h * .4: return 'cliff'
@@ -144,8 +148,8 @@ group('pine', 67.6, 10.6, [4.6, 3.4], .8, 1.8)
 # ---------- autumn: gold on both sides, a red maple here and there, spruces so that the gold has something to shine against ----------
 group('birch', 48.4, 40.8, [7.6, 6.2, 4.6], 2.4, 1.8, -45)
 group('birch', 40.4, 46.0, [8.0, 6.8, 5.6, 4.2, ('oak', 6.0)], 3.4, 1.8, -30)
-group('birch', 25.6, 53.4, [7.6, 6.6, ('spruce', 8.2), ('spruce', 6.0)], 2.8, 2)
-group('spruce', 33.0, 52.4, [8.4, 7.0, 5.4, ('birch', 6.4), 3.6], 2.4, 1.6, -15)
+group('birch', 25.6, 53.4, [7.6, 6.6, ('spruce', 6.0)], 2.8, 2)
+group('spruce', 33.0, 52.4, [7.0, 5.4, ('birch', 6.4), 3.6], 2.4, 1.6, -15)
 group('oak', 10.6, 57.4, [5.8, 4.6], 1.8, 1.8)
 group('pine', 1.6, 60.4, [7.4, 6.0, 4.2], 2.6, 1.2)                                     # the northern headland, a dark sign against the evening sky
 group('birch', -10.6, 53.6, [7.6, 6.4, ('oak', 5.2), ('spruce', 8.4)], 2.4, 2)
@@ -187,14 +191,14 @@ for s, away, many in ((129, -2.6, 1), (145, 2.8, 1), (162, 3, 1), (183, 2.8, 1),
 for s, away, many in ((187, 2.8, 3), (193, 3, 4), (212, 2.6, 3), (237, 2.8, 4), (242, 2.6, 4), (277, 2.4, 3), (282, 2.4, 3), (241, -2.6, 3), (248, -2.4, 2), (257, -2.4, 3), (263, -2.4, 4), (272, -2.2, 2)): verge('stalks', s, away, many)
 for s, away, many in ((190, 3.4, 1), (213, 3.4, 1), (239, 3.4, 2), (280, 3, 2)): verge('thicket', s, away, many)
 for s, away, many in ((189, 4, 2), (195, 4, 2), (211, 4, 2), (236, 4, 2), (243, 4, 1)): verge('sapling', s, away, many)
-for s, away, many in ((349, -2.6, 2), (354, -2.6, 2), (363, 2.4, 1), (373, 2.4, 2)): verge('thicket', s, away, many, season='thaw')
+for s, away, many in ((349, -2.6, 2), (354, -2.6, 2), (363, 2.4, 1)): verge('thicket', s, away, many, season='thaw')
 for s, away, many in ((361, 2.4, 2), (369, 2.6, 2), (376, 2.4, 2)): verge('grass', s, away, many, season='thaw')
 for s, away, many in ((381, -2.4, 3), (385, 2.4, 3), (388, -2.4, 4), (404, -2.4, 3), (424, -2.4, 4), (429, -2.4, 3), (434, -2.4, 3)): verge('heather', s, away, many)
 for s, away, many in ((384, -3, 1), (391, -3, 2), (427, -3, 2)): verge('juniper', s, away, many, h=1.2)
-for s, away, many in ((440, -2.2, 3), (446, -2.2, 3), (448, 2.2, 2)): verge('stalks', s, away, many)
+verge('stalks', 448, 2.2, 2, h=.46)
 for x, y, many in ((32, -58, 2), (45.5, -56, 2), (54.5, -45, 2), (66, -31, 2), (70, -8, 2), (69, 14, 2)): patch('rose', x, y, many)
-for x, y, many in ((57, -44.6, 4), (47.6, -59.2, 3), (-4.4, -35.9, 3), (.2, -38.0, 4), (-2.4, -40.7, 2), (68.4, 29.6, 3), (-54.6, -29, 3), (-40.4, -29, 3)): patch('reeds', x, y, many, 2, 2)
-for x, y, kind, many in ((16.6, -38.6, 'lupin', 3), (17.8, -41.2, 'parsley', 4), (20.8, -43.2, 'lupin', 3), (24.6, -43.9, 'parsley', 4), (22.2, -36.8, 'parsley', 3), (25.2, -35.4, 'lupin', 3), (35, 9, 'juniper', 1), (35, -18, 'fern', 2), (28, 51, 'heather', 3), (41, 46, 'fern', 2), (57, 44, 'juniper', 2), (5, 57, 'heather', 4), (44, -50, 'juniper', 2), (50, -47, 'juniper', 1),
+for x, y, many in ((57, -44.6, 4), (47.6, -59.2, 3), (-4.4, -35.9, 3), (68.4, 29.6, 3), (-54.6, -29, 3), (-40.4, -29, 3)): patch('reeds', x, y, many, 2, 2)
+for x, y, kind, many in ((16.6, -38.6, 'lupin', 3), (24.6, -43.9, 'parsley', 4), (22.2, -36.8, 'parsley', 3), (25.2, -35.4, 'lupin', 3), (35, 9, 'juniper', 1), (35, -18, 'fern', 2), (28, 51, 'heather', 3), (41, 46, 'fern', 2), (57, 44, 'juniper', 2), (5, 57, 'heather', 4), (44, -50, 'juniper', 2), (50, -47, 'juniper', 1),
                          (-14, 53, 'sapling', 2), (-16, -25, 'sapling', 2), (-22, 24, 'juniper', 1), (-46, 44, 'sapling', 2), (-52, 45, 'sapling', 2), (66.6, 34, 'juniper', 2), (-23, 49, 'sapling', 2)): patch(kind, x, y, many)      # at the feet of the boulders, and in the grass of the orchard
 for at in SUNK: k.meta['spots'].append(dict(id='sunk', node='static', at=at, f=[0, 1, 0]))      # planting.js leaves these out
 k.save(); print('stand', sum(placed.values()), dict(placed), '\nrefused', dict(refused), '\nsunk', len(SUNK))

@@ -2,6 +2,7 @@
 //
 // Nothing here cuts. While you drive, the light follows the road. When you jump, it takes about two seconds to get there.
 // If the sun would have to run across the sky, a cloud passes instead: it fades out, moves, and comes back.
+// The shadows of a new sun take a while to draw, see shadow.js. Until they are there the old sun goes on shining, so no place is left without light.
 import * as T from 'three';
 
 /**
@@ -45,9 +46,11 @@ export const LIGHTS = [
 const SPECIAL = ['name', 'at', 'sun', 'moon'];
 const SETTLE = .7;                                     // seconds until two thirds of the way to a new light are done
 const CLOUD = .8;                                      // seconds a cloud needs to cover the sun
+const EARLY = .15;                                     // so far on the way to the next light the cloud comes. Then the sun is hidden about half way
 const FAR = 35 * Math.PI / 180;                        // the sun does not travel further than this. A cloud passes instead
+const STEP = 22.5 * Math.PI / 180;                     // while the sun turns along the road, its shadows follow in steps of this size
 
-const smooth = t => t * t * (3 - 2 * t);
+const smooth = t => t * t * (3 - 2 * t), unsmooth = v => .5 - Math.sin(Math.asin(1 - 2 * v) / 3);
 const clamp = v => Math.min(Math.max(v, 0), 1);
 
 /** A direction from an angle (from east toward north) and a height in degrees. */
@@ -85,26 +88,39 @@ export function makeLight(U, lights = LIGHTS, air = null) {
   const rowOf = (light, without) => new Float32Array(columns.flatMap(key => (light[key] === undefined ? without(key) : numbersOf(light[key]))));
   const keys = lights.map(light => ({ from: light.at[0], to: light.at[1], moon: !!light.moon, sun: toward(...light.sun), row: rowOf(light, empty) }));
   const above = air && { sun: toward(...air.sun), row: rowOf(air, key => empty(key).fill(NaN)) };
-  const goal = new Float32Array(keys[0].row.length), now = new Float32Array(goal.length), goalSun = new T.Vector3(), sun = U.uSun.value;
-  let clear = 1, goalClear = 1;                        // 1: the sun shines, 0: it is behind a cloud
+  const goal = new Float32Array(keys[0].row.length), now = new Float32Array(goal.length), goalSun = new T.Vector3(), turned = new T.Vector3(), sun = U.uSun.value;
+  let clear = 1;                                       // 1: the sun shines, 0: it is behind a cloud
+
+  // does the sun turn from the light before to this one, or does a cloud pass?
+  keys.forEach((b, i) => { const a = keys[i - 1]; b.turns = !!a && a.moon === b.moon && a.sun.angleTo(b.sun) < FAR * 1.5; });
+
+  /** All suns along the road that get shadows, in order. Where the sun turns there may be one on the way. from: the road meter where the shadows of this one take over. */
+  const suns = keys.flatMap((b, i) => {
+    const a = keys[i - 1];
+    if (!b.turns) return { from: a ? a.to + (b.from - a.to) * EARLY : 0, sun: b.sun };
+    const steps = Math.ceil(a.sun.angleTo(b.sun) / STEP);
+    return Array.from({ length: steps }, (_, k) => ({
+      from: a.to + (b.from - a.to) * unsmooth((k + .5) / steps),
+      sun: a.sun.clone().lerp(b.sun, (k + 1) / steps).normalize(),
+    }));
+  });
+  const next = [suns[0].sun, suns[0].sun];             // the sun whose shadows belong here, and the one that comes after it
 
   /** Works out which light belongs to road meter s, seen from the road (high = 0) or from the air (1). */
   const aim = (s, high) => {
-    let i = keys.findIndex(key => s <= key.to);
+    let i = keys.findIndex(key => s <= key.to), n = 0;
     if (i < 0) i = keys.length - 1;
     const b = keys[i], a = keys[i - 1] ?? b, way = s >= b.from || a === b ? 1 : (s - a.to) / (b.from - a.to), t = smooth(clamp(way));
     for (let k = 0; k < goal.length; k++) goal[k] = a.row[k] + (b.row[k] - a.row[k]) * t;
-    if (a.moon === b.moon && a.sun.angleTo(b.sun) < FAR * 1.5) {
-      goalSun.lerpVectors(a.sun, b.sun, t).normalize();
-      goalClear = 1;
-    } else {
-      goalSun.copy(way < .5 ? a.sun : b.sun);
-      goalClear = smooth(clamp(Math.abs(way * 2 - 1) * 1.25 - .25));
-    }
+    if (b.turns) goalSun.lerpVectors(a.sun, b.sun, t).normalize(); else goalSun.copy(way < EARLY ? a.sun : b.sun);
+    while (suns[n + 1]?.from <= s) n++;
+    next[0] = suns[n].sun;
+    next[1] = (suns[n + 1] ?? above ?? suns[n]).sun;                              // from the end of the road the camera rises
     if (!above || !high) return;
     for (let k = 0; k < goal.length; k++) if (!Number.isNaN(above.row[k])) goal[k] += (above.row[k] - goal[k]) * high;
-    if (goalSun.angleTo(above.sun) < FAR) goalSun.lerp(above.sun, high).normalize(); else if (high > .5) goalSun.copy(above.sun);
-    goalClear += (1 - goalClear) * high;
+    if (goalSun.angleTo(above.sun) < FAR) goalSun.lerp(above.sun, high).normalize(); else goalSun.copy(above.sun);
+    next[1] = next[0];                                                            // and from up here it can only go down to the car
+    next[0] = above.sun;
   };
 
   /** Hands the light over to the shaders. */
@@ -115,20 +131,19 @@ export function makeLight(U, lights = LIGHTS, air = null) {
   };
 
   return {
-    /**
-     * Call once per frame. s: where the car is. high: 0 on the road, 1 in the air.
-     * shadowsFit: false while the shadows still belong to an old sun, which then waits behind its cloud.
-     */
-    update(dt, s, shadowsFit = true, high = 0) {
+    /** Whose shadows are needed: those of the present sun, and those of the one that comes next. */
+    next,
+    /** Call once per frame. s: where the car is. shadows: they say how far the sun may go, see shadow.js. high: 0 on the road, 1 in the air. */
+    update(dt, s, shadows, high = 0) {
       aim(s, high);
-      const k = 1 - Math.exp(-dt / SETTLE), away = sun.angleTo(goalSun), hide = away > FAR || !shadowsFit;
+      const k = 1 - Math.exp(-dt / SETTLE), step = dt / CLOUD, far = sun.angleTo(goalSun) > FAR, cloud = far && shadows.fit(goalSun);
       for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * k;
-      const want = hide ? 0 : goalClear, step = dt / CLOUD;
-      clear += Math.min(Math.max(want - clear, -step), step);
-      if (away < FAR) sun.lerp(goalSun, k).normalize(); else if (clear < .01) sun.copy(goalSun);
+      clear += Math.min(Math.max((cloud ? 0 : 1) - clear, -step), step);
+      if (cloud && clear < .01) sun.copy(goalSun);
+      if (!far && shadows.fit(turned.copy(sun).lerp(goalSun, k).normalize())) sun.copy(turned);
       show();
     },
     /** This light at once, for the first picture. */
-    cut(s, high = 0) { aim(s, high); now.set(goal); sun.copy(goalSun); clear = goalClear; show(); },
+    cut(s, high = 0) { aim(s, high); now.set(goal); sun.copy(goalSun); clear = 1; show(); },
   };
 }

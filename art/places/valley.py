@@ -92,25 +92,41 @@ def checks(n, rows, size, col=('white', INK)):
 
 
 # ---------- the start: scaffolding and boards ----------
+OUT, LEGS = HALF + .33, (0, 2.8, 5.0, 7.1, 9.2)      # the outer side of the kerbs, and where the ramp has legs
+def flanks():
+    """White boards along both sides of the ramp, so that the line of the kerbs goes on up to the roof, and a floor that holds them together. All of it and the legs share their corners:
+    from the air only big bodies are drawn with lines, and single boards are not (bodies.js). Returns the lower outer corner of the boards at s, on the left (1) or on the right (-1)."""
+    S = (0, 1.4, 2.8, 3.6, 5.0, 7.1, 9.2, 10.3, DOWN - .4); q = random.Random(3); tops = {side: [.14 + q.uniform(-.03, .06) for _ in S] for side in (1, -1)}; corner = lambda s, side: on(s, side * OUT, -.26)
+    for side in (1, -1):
+        ring = lambda i: [corner(S[i], side), on(S[i], side * (HALF - .01), -.26), on(S[i], side * (HALF - .01), tops[side][i]), on(S[i], side * OUT, tops[side][i])]
+        for i, (a, b) in enumerate(((0, 2), (2, 4), (4, 5), (5, 6), (6, 8))):
+            V = [p for j in range(a, b + 1) for p in ring(j)]; F = [(4 * j + e, 4 * j + 4 + e, 4 * j + 4 + (e + 1) % 4, 4 * j + (e + 1) % 4) for j in range(b - a) for e in (1, 2, 3)]         # its underside belongs to the floor
+            k.mesh(V, [f[::side] for f in F] + ([(0, 1, 2, 3)[::side]] if not i else []), col=(PALE if (i, side) == (2, 1) else (WHITE, '#f1e4ca', '#fffaf0')[(i + side) % 3]), m='wood', smooth=38, keep=True)       # one of them is new and was never painted
+    row = lambda s: [on(s, side * w, -.26) for side, w in ((1, OUT), (1, HALF - .01), (-1, HALF - .01), (-1, OUT))]
+    for i, (a, b) in enumerate(zip(S, S[1:])): A, B = row(a), row(b); k.mesh(A + B, [(e, e + 4, e + 5, e + 1) for e in range(3)], col=BOARDS[i % 4], m='boards', smooth=0, keep=True)
+    flat([[on(0, HALF - .01, -.26), on(0, .01 - HALF, -.26), on(0, .01 - HALF), on(0, HALF - .01)]], WOOD)
+    return corner
+
 def tower():
     """High enough to be a little afraid, and built from whatever lay around: no two boards are alike. The platform has a roof, so that the car waits in the dry."""
     q = random.Random(11); s = -.05
     while s < FOOT - .01:                              # the deck
-        e = s + q.uniform(.36, .74); e = FOOT if FOOT - e < .3 else e; skew = q.uniform(-.05, .05); l, r = (HALF + q.uniform(.06, .24) for _ in '12')
-        flat([[on(s + .015, -r), on(e - .015 + skew, -r), on(e - .015 - skew, l), on(s + .015, l)]], q.choice(DECK) if q.random() < .84 else q.choice(PAINTS), 'boards', both=True); s = e
-    for side in (1, -1):                               # what carries it: three timbers on each side, spliced
-        for i, (a, b) in enumerate(((-.1, 4.3), (4.0, 8.3), (8.0, DOWN + .3))): strip([on(s, side * (HALF + .05), -.13 - .05 * (i % 2)) for s in np.linspace(a, b, 5)], .13, .26, BOARDS[(i + side) % 4])
+        e = s + q.uniform(.36, .74); e = FOOT if FOOT - e < .3 else e; skew = q.uniform(-.05, .05); w = HALF + .04
+        flat([[on(s + .015, -w), on(e - .015 + skew, -w), on(e - .015 - skew, w), on(s + .015, w)]], q.choice(DECK) if q.random() < .84 else q.choice(PAINTS), 'boards'); s = e
+    corner = flanks()
+    for side in (1, -1):
         rail = (RED, RED, PALE) if side > 0 else ('white', WOOD, 'white')              # the red paint did not last
-        posts = (.1, 2.8, 5.0, 7.1, 9.2); feet = []
-        for i, col in enumerate(rail): a, b = ((.0, 3.4), (3.0, 6.4), (6.0, 9.5))[i]; strip([on(s, side * (HALF + .17), .74 + .05 * (i % 2)) for s in np.linspace(a, b, 4)], .08, .19, col)
-        for i, s in enumerate(posts):
-            p = on(s, side * (HALF + .17)); g = Vector((p.x + q.uniform(-.12, .12), p.y + side * .10, low(p.x, p.y))); up = 2.58 if i < 2 else q.uniform(.82, 1.12)
-            beam(g - Vector((0, 0, .3)), p + Vector((0, 0, up)), q.uniform(.15, .21), col=BOARDS[(i * 3 + side) % 4]); feet.append((g, p))
+        feet = []
+        for i, col in enumerate(rail): a, b = ((.0, 3.4), (3.0, 6.4), (6.0, 9.5))[i]; strip([on(s, side * (HALF + .23), .74 + .05 * (i % 2)) for s in np.linspace(a, b, 4)], .08, .19, col)
+        for i, s in enumerate(LEGS):                   # each leg begins at a corner of the side boards, and a post stands on them
+            w = q.uniform(.17, .22); top = [corner(s, side), on(s + w, side * OUT, -.26), on(s + w, side * (OUT - w), -.26), on(s, side * (OUT - w), -.26)]; m = sum(top, Vector()) / 4; g = Vector((m.x + q.uniform(-.12, .12), m.y + side * .10, low(m.x, m.y)))
+            foot = [p + g - m - Vector((0, 0, p.z - m.z + .3)) for p in top]; col = BOARDS[(i * 3 + side) % 4]; k.mesh(top + foot, [(j, (j + 1) % 4, (j + 1) % 4 + 4, j + 4)[::side] for j in range(4)], col=col, m='wood', smooth=0, keep=True)
+            p = on(s + w / 2, side * (HALF + .23)); beam(p, p + Vector((0, 0, 2.58 if i < 2 else q.uniform(.82, 1.12))), .16, col=col); feet.append((g, p))
         for i, ((a, b), (c, d)) in enumerate(zip(feet, feet[1:])):                       # crossed timbers between the posts, some of them too long
             if (d - c).z < .9: continue
             for (u, v), more in (((a.lerp(b, .08), d.lerp(c, .12)), .04), ((b.lerp(a, .16), c.lerp(d, .06)), (.16, .02, .10)[i % 3])): w = (v - u) * more; beam(u - w, v + w, q.uniform(.09, .13), .16, BOARDS[int(q.random() * 4)] if (i, side) != (1, 1) else SEA)
-    for i, s in enumerate((.1, 2.8, 5.0, 7.1)):        # and across, one of them is crooked
-        a, b = (on(s, side * (HALF + .17)) for side in (1, -1)); c, d = (Vector((p.x, p.y, low(p.x, p.y) + .25)) for p in (a, b)); beam(c, b - Vector((0, 0, .25 + .7 * (i == 1))), .12, col=BOARDS[i]); beam(d, a - Vector((0, 0, .25)), .12, col=BOARDS[(i + 2) % 4])
+    for i, s in enumerate(LEGS[:-1]):                  # and across, one of them is crooked
+        a, b = (on(s + .1, side * (HALF + .23)) for side in (1, -1)); c, d = (Vector((p.x, p.y, low(p.x, p.y) + .25)) for p in (a, b)); beam(c, b - Vector((0, 0, .25 + .7 * (i == 1))), .12, col=BOARDS[i]); beam(d, a - Vector((0, 0, .25)), .12, col=BOARDS[(i + 2) % 4])
     x, y, z, a = way(1.35)
     with k.at(x, y, z + 2.62, rz=a): roof(2.15, 1.75, .95)
     d = (on(0) - on(1)).normalized(); g = low(on(0).x + d.x * 1.3, on(0).y + d.y * 1.3)               # the ladder at its back, the only way up
@@ -261,7 +277,7 @@ def herd():
 
 
 def build():
-    tower(); ribbon(); curbs(); finish(); water(); snow(); footbridge(); jetty(); orchard(); herd()
+    tower(); ribbon(); curbs(); finish(); snow(); footbridge(); jetty(); orchard(); herd()
     turns = []                                         # the big curves get their boards
     for i in np.flatnonzero(np.abs(BEND) > .13):
         if not DOWN + 2 < i * STEP < FINISH: continue
@@ -277,6 +293,6 @@ def build():
     with k.node('racer', (x, y, z), (0, 0, a + 180)): soapbox(k, True, 'racer')
     for i, s in enumerate(np.linspace(1.5, LONG - .4, 45)): k.spot(f'run_{i:02d}', *way(s)[:3])                    # the way of the car
     k.spot('goal', *way(FINISH)[:3])
-    peel(k, ground); k.save()
+    peel(k, ground); water(); k.save()                 # the water comes last: peel would take away what lies under its banks and leave teeth, and from the air they are drawn
 
 if __name__ == '__main__': build()

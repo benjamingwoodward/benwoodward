@@ -1,7 +1,8 @@
 // Shadows of the sun and the moon.
 //
-// The island stands still, so its shadows are drawn once, and again only when the light has turned a little or a new place has arrived.
-// That takes a while, so it is spread over several frames, into a second map that then fades in over the first.
+// The island stands still, so its shadows are drawn once for every light, and again only when a new place has arrived.
+// That takes a while, so it is spread over several frames: first what stands near the car, then the rest. There are two maps for it.
+// One is in use, and meanwhile the other one is drawn for the light that comes next. When that light is there, it fades in over the first.
 // The car and everything else that moves near it have a small, sharp map of their own that is drawn in every frame.
 import * as T from 'three';
 
@@ -11,8 +12,10 @@ const TALL = 14;                                       // hardly anything on the
 const LIFT = .05;                                      // shadows start this many meters behind what throws them, so that surfaces do not shade themselves
 const FRESH = 4;                                       // sending a shape to the graphics card for the first time takes about as long as drawing it this many times
 const RICH = { triangles: 250000, objects: 40 }, PLAIN = { triangles: 25000, objects: 8 };       // of the large map per frame
+const AHEAD = .5, HURRY = 5;                           // times as much: as long as nobody waits for the map, and at most when the sun has to wait for its shadows
 const DIM = .015;                                      // light weaker than this throws no visible shadow
-const ELSEWHERE = .6;                                  // radians: if the light has turned this far while a map is being drawn, nobody needs that map any more
+const NEAR = 45;                                       // meters around the car: once everything in there is drawn, a map can be used, and the rest follows
+const CLOSE = .32;                                     // radians: nobody notices that shadows belong to a sun that is so far away from the real one
 
 const paint = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
 const triangles = ({ geometry: { index, attributes, userData }, count = 1 }) => (userData.whole ?? (index ?? attributes.position).count) / 3 * count;
@@ -25,7 +28,7 @@ function makeMap(size) {
   // every picture needs a color part too, so take the smallest there is
   const target = new T.WebGLRenderTarget(size, size, { format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture });
   const camera = new T.OrthographicCamera();
-  return { target, camera, matrix: new T.Matrix4(), toward: new T.Vector3(0, 1, 0), size };
+  return { target, camera, matrix: new T.Matrix4(), toward: new T.Vector3(0, 1, 0), size, news: -1, usable: false, whole: false };
 }
 
 /** Turns the camera of a map so that it looks along the light. */
@@ -73,9 +76,9 @@ function makeCopies(culled) {
  * Meshes with userData.moves go into the small map. Those with userData.shadow === false throw none.
  */
 export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { size = 4096, casters = [] } = {}) {
-  let shown = makeMap(size), next = makeMap(size), job = null, fade = 1, stale = true, most = RICH;
+  let shown = makeMap(size), next = makeMap(size), job = null, fade = 1, news = 0, most = RICH;                          // news: how often something new has arrived
   const small = makeMap(1024), still = makeCopies(false), moving = makeCopies(true);
-  const box = new T.Box3(), point = new T.Vector3(), center = new T.Vector3(), sun = U.uSun.value;
+  const box = new T.Box3(), ball = new T.Sphere(), point = new T.Vector3(), center = new T.Vector3(), sun = U.uSun.value;
 
   // The browser refuses to draw anything that reads a map which does not exist yet. So all of them are there from the start, even if neither sun nor moon shines in the first picture.
   for (const { target } of [shown, next, small]) renderer.initRenderTarget(target);
@@ -111,36 +114,45 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     renderer.autoClear = autoClear;
   };
 
-  /** Starts a new large map for where the light is now. */
-  const begin = () => {
-    turn(next, sun);
+  /** Meters from the car to an object. The ground is everywhere, and so are trees and stones, which are many in one. */
+  const distance = ({ isInstancedMesh, geometry, matrixWorld }) => {
+    if (isInstancedMesh || !geometry.boundingSphere) return 0;
+    ball.copy(geometry.boundingSphere).applyMatrix4(matrixWorld);
+    return ball.distanceToPoint(point.setFromMatrixPosition(car.matrixWorld));
+  };
+
+  /** Starts to draw the map that is not in use, for a sun that stands there. */
+  const begin = light => {
+    turn(next, light);
     box.makeEmpty();
     for (const p of land) box.expandByPoint(point.copy(p).applyMatrix4(next.camera.matrixWorldInverse));
     box.max.z += 10;
     frame(next, box);
-    const list = collect();
+    const all = collect().map(copy => ({ copy, far: distance(copy) })).sort((a, b) => a.far - b.far);
     for (const { copy } of still.pairs) copy.visible = false;
-    job = { list, at: 0 };
-    stale = false;
+    Object.assign(next, { news, usable: false, whole: false });
+    job = { map: next, list: all.map(({ copy }) => copy), near: all.filter(({ far }) => far < NEAR).length, at: 0 };
   };
 
-  /** Draws the next few objects of the large map. */
-  const proceed = ({ triangles: limit, objects }) => {
-    const { list, at } = job;
+  /** Draws the next few objects of the large map. share: how many times as much as usual. */
+  const proceed = share => {
+    const { map, list, near, at } = job, limit = most.triangles * share, objects = most.objects * share;
     let end = at;
     for (let sum = 0; end < list.length && sum < limit && end - at < objects; end++) {
       const copy = list[end], fresh = copy.geometry.index?.array;                      // place.js lets go of the numbers once they are there
       copy.visible = true;
       sum += triangles(copy) * (fresh ? FRESH : 1);
     }
-    draw(next, still, at === 0);
+    draw(map, still, at === 0);
     for (let i = at; i < end; i++) list[i].visible = false;
     job.at = end;
-    if (end < list.length) return;
-    [shown, next] = [next, shown];
-    job = null;
-    fade = 0;
+    map.usable = end >= near;
+    map.whole = end === list.length;
+    if (map.whole) job = null;
   };
+
+  /** From now on the other map is in use. start: 0 if it fades in, 1 if it is there at once. */
+  const swap = start => { [shown, next] = [next, shown]; fade = start; };
 
   /** The small map around the car. It moves in steps of whole pixels, otherwise the edges of shadows would crawl. */
   const drawMoving = () => {
@@ -168,25 +180,33 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     U.uShadowFade.value = fade;
   };
 
-  /** How far the light may turn before the shadows are drawn again. The lower it stands, the faster they grow. */
-  const patience = () => Math.max(sun.y * 6, .6) * Math.PI / 180;
+  const off = ({ toward }, light) => toward.angleTo(light);                                 // from the sun of a map to another sun
+  const belongs = (map, light) => off(map, light) < .01;
+  const serves = (map, light) => map.whole && map.news === news && belongs(map, light);
+  const lack = light => !serves(shown, light) && !serves(next, light);
+  const fit = light => off(shown, light) < CLOSE || next.usable && off(next, light) < CLOSE;
+
+  /** How much of a map to draw in this frame. If the sun waits for it, slow devices draw more at a time. */
+  const share = (dt, now) => (!belongs(job.map, now) ? AHEAD : fit(now) ? 1 : Math.min(Math.max(dt * 60, 1), HURRY));
 
   return {
     /** Something new stands on the island. */
-    refresh() { stale = true; },
-    /** Do the shadows belong to where the light comes from now? */
-    fits: () => shown.toward.angleTo(sun) < .16,
+    refresh() { news++; },
+    /** Are there shadows for a sun that stands there? */
+    fit,
     /** Everything at once, for the first picture. */
-    drawAll() { begin(); proceed({ triangles: Infinity, objects: Infinity }); fade = 1; publish(); },
+    drawAll(light) { begin(light); proceed(Infinity); swap(1); publish(); },
     /** level: 0 to 3, how much the device can do. */
     quality(level) { most = level > 1 ? RICH : PLAIN; small.camera.userData.rough = level < 2; },
-    /** Call once per frame, after the light. */
-    update(dt) {
+    /** Call once per frame, after the light, with the sun whose shadows are needed now, and the one that comes next. */
+    update(dt, [now, soon]) {
       const { x, y, z } = U.uSunC.value, lit = Math.max(x, y, z) > DIM;
-      if (job && next.toward.angleTo(sun) > ELSEWHERE) begin();
-      else if (job) proceed(most);
-      else if (fade < 1) fade = lit ? Math.min(fade + dt / FADE, 1) : 1;
-      else if (stale || shown.toward.angleTo(sun) > patience()) begin();
+      if (job && !belongs(job.map, now) && !belongs(job.map, soon)) job = null;
+      if (job) proceed(share(dt, now));
+      if (fade < 1) fade = lit ? Math.min(fade + dt / FADE, 1) : 1;
+      else if (next.usable && off(next, sun) < off(shown, sun) || next.whole && next.news > shown.news && belongs(next, now)) swap(lit ? 0 : 1);
+      else if (!job && serves(shown, now)) { if (lack(soon)) begin(soon); }
+      else if (!job && lack(now)) begin(now);
       publish();
       if (lit) drawMoving();
       U.uShadowCarTexel.value = lit ? 1 / small.size : 0;

@@ -1,7 +1,7 @@
 // What the signs of the island show: Ben's photos, words, and small screens that move. The models leave flat faces free for them (k.panel in
 // art/kit.py), and panels.js hangs them up. The words and photos come from data/story.ts.
 import { photos, portraits, story } from '../data/story.ts';
-import { tremor } from './places/motion.js';
+import { orders, tremor } from './places/motion.js';
 
 const INK = '#2c3350', PAPER = '#fbf6e9', CREAM = '#f7ecd2', BOARD = '#15161b', RED = '#c8372c', BLUE = '#1c3f8f', GREEN = '#8dffc4', AMBER = '#ffb347';
 const DISPLAY = '"National Park", "Trebuchet MS", sans-serif', TEXT = '"Letter Serif", Georgia, serif';
@@ -79,7 +79,7 @@ const welcome = {
 const ROLL = '0528M194$36K7';
 /** A board of falling letters, as in old railway stations. When the car arrives, they roll until each has found its place. text(now): what it says then. */
 const flaps = (cells, text) => ({
-  glow: .16,
+  glow: .16, reach: 36,                                // soon enough that they stand still when a car at full speed can read them
   show(now) {
     const goal = text(now).padStart(cells);
     return [...goal].map((letter, i) => now.since > .5 + i * .17 ? letter : ROLL[(Math.floor(now.since * 13) + i * 5) % ROLL.length]).join('');
@@ -97,6 +97,15 @@ const flaps = (cells, text) => ({
     });
   },
 });
+
+/** The counter of the shop: one more with every ring of the bell. Only the flaps that change roll. */
+const counter = {
+  ...flaps(5),
+  show() {
+    const [last, now] = [orders.count - 1, orders.count].map(n => String(Math.max(n, 0)).padStart(5, '0')), { since } = orders;
+    return [...now].map((letter, i) => (letter === last[i] || since > .35 + i * .12 ? letter : ROLL[(Math.floor(since * 13) + i * 5) % ROLL.length])).join('');
+  },
+};
 
 /** Glowing digits on black. Each has a place of its own, so nothing wobbles while the time runs. A blank is as wide as a colon. */
 const digits = (text, color = AMBER) => ({
@@ -187,7 +196,7 @@ const SIGNS = {
     warn: words(['could cause severe damage', 'to your nervous system if the', 'voltage is high enough'], { font: TEXT, weight: 400, size: .92 }),
   },
   shed: { arm: { photo: photoOf('robot-arm') }, seis: { photo: photoOf('seismometer') }, ecar: { photo: photoOf('electric-car') }, scope, trace, lcd: digits(({ shaking }) => `SHAKING ${(shaking * 9.9).toFixed(1)}`, '#e8f0ff') },
-  shop: { counter: flaps(5, ({ since }) => String(Math.floor(Math.max(since - 1.4, 0) / 2.6)).padStart(5, '0')), screen: words(['New order!'], { ink: '#ffffff', paper: BLUE, size: .4 }) },
+  shop: { counter },
   hack: {
     win: { photo: photoOf('first-place') }, count: digits(timeLeft),
     board: { photo: photoOf('billboard'), corners: [[.0935, .1985], [.9605, .1950], [.9770, .3850], [.1060, .4080]] },

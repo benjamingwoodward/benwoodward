@@ -8,8 +8,9 @@ import island from "../../data/island-lines.json";
 import { name, now, story, type Chapter, type ChapterId } from "../../data/story";
 import { map } from "../../lib/island-map";
 import { story as road } from "../../world/story.js";
-import { onPaper, VIEWS } from "../../world/ui/air.js";
+import { VIEWS } from "../../world/ui/air.js";
 import { drawings } from "../../world/ui/drawings.js";
+import { leader } from "../../world/ui/names.js";
 import "../../world/ui/hud.css";
 
 // ---- the drawings of the island: one for wide screens, one for upright ones. All numbers in paths are decimeters
@@ -24,17 +25,26 @@ const turns: Record<string, [from: number, to: number, groups: number]> = {
   cliffs: [0.45, 0.7, 6], outlines: [0.4, 0.85, 24], folds: [0.48, 0.9, 16], crowns: [0.62, 0.95, 12], note: [0.6, 0.8, 1], letters: [0.7, 1, 5], windows: [0.85, 1, 8],
 };
 /** What the small line of text says meanwhile, and from when on. */
-const steps: [from: number, text: string][] = [[0, "Drawing the coast"], [0.25, "Drawing the road"], [0.45, "Drawing the houses"], [0.65, "Drawing the trees"], [0.82, "Writing the names"], [1, "Mixing the paint"]];
+const steps: [from: number, text: string][] = [[0, "Drawing the coast"], [0.25, "Drawing the road"], [0.45, "Drawing the houses"], [0.65, "Drawing the trees"], [0.85, "Lighting the windows"], [1, "Mixing the paint"]];
 
 /** How long a line is: relative steps after its first point. */
 const lengthOf = (line: string) => numbers(line.split("l")[1]).reduce((sum, _, i, moves) => i % 2 ? sum + Math.hypot(moves[i - 1], moves[i]) : sum, 0);
+/** A group of lines as one path. After the first, each line begins as far away as it is from the end of the one before, because small numbers are shorter. */
+const pathOf = (group: string[]) => {
+  let [x, y] = [0, 0];
+  return group.map((line, i) => {
+    const [a, b, ...moves] = numbers(line), start = i ? `m${a - x} ${b - y}` : `M${a} ${b}`;
+    [x, y] = moves.reduce(([x, y], v, k) => k % 2 ? [x, y + v] : [x + v, y], [a, b]);
+    return start.replace(" -", "-") + line.slice(line.indexOf("l"));
+  }).join("");
+};
 /** Groups of lines that are drawn at the same time. The lines on the water follow each other, away from the coast. */
 const strokes = (lines: Line[]) => lines.flatMap(([part, width, strength, path], k) => {
   const [first, last, groups] = turns[part], later = part === "sea" ? lines.slice(0, k).filter(([other]) => other === part).length * 0.09 : 0, from = first + later, to = last + later;
   const all = path.split(/(?=M)/), size = Math.ceil(all.length / groups), count = Math.ceil(all.length / size), span = count > 1 ? (to - from) / (count + 1) * 2 : to - from;
   return Array.from({ length: count }, (_, i) => {
     const group = all.slice(i * size, (i + 1) * size), begin = count > 1 ? from + (to - from - span) * i / (count - 1) : from;
-    return { part, d: group.join(""), style: `--from:${+begin.toFixed(3)};--span:${+span.toFixed(3)};--long:${Math.ceil(Math.max(...group.map(lengthOf)))};--weight:${width};--strong:${strength}` };
+    return { part, d: pathOf(group), style: `--from:${+begin.toFixed(3)};--span:${+span.toFixed(3)};--long:${Math.ceil(Math.max(...group.map(lengthOf)))};--weight:${width};--strong:${strength}` };
   });
 });
 const written = ["note", "letters"];
@@ -50,7 +60,7 @@ const views = (Object.keys(VIEWS) as View[]).map(view => {
  * All of it is open water, however the view sways, and no name touches another one or its line. On upright screens there is only room for the start.
  */
 const water: Record<View, Partial<Record<ChapterId, [x: number, y: number, side: 1 | -1]>>> = {
-  wide: { start: [392, 284, 1], child: [600, -186, 1], shed: [487, -248, 1], shop: [250, -318, 1], hack: [-127, -355, -1], finland: [-582, -192, -1], run: [-200, -318, -1], pure: [-76, -355, 1], redo: [160, -318, 1], top: [-25, -318, 1] },
+  wide: { start: [392, 284, 1], child: [600, -186, 1], shed: [487, -248, 1], shop: [282, -357, 1], hack: [-140, -357, -1], finland: [-582, -192, -1], run: [-200, -318, -1], pure: [-118, -357, 1], redo: [179, -357, 1], top: [35, -357, 1] },
   tall: { start: [382, 460, 1] },
 };
 /** Where the ring of each chapter lies on the road, in meters from the start. */
@@ -67,13 +77,15 @@ const names = views.map(({ view }) => ({
   places: story.flatMap((chapter, i) => {
     const at = water[view][chapter.id];
     if (!at) return [];
-    const [x, y, side] = at, foot = footOf(chapter.id), [a, b] = onPaper(foot, VIEWS[view]);
-    return { ...chapter, side, foot: foot.join(" "), from: (0.8 + i * 0.019).toFixed(3), style: `--x:${x};--y:${y};--dx:${(a * 10 - x).toFixed(1)};--dy:${(b * 10 - y).toFixed(1)}` };
+    const [x, y, side] = at, foot = footOf(chapter.id);
+    return { ...chapter, side, foot: foot.join(" "), from: (0.8 + i * 0.019).toFixed(3), style: [["--x", x], ["--y", y], ...leader(x, y, foot, VIEWS[view])].map(entry => entry.join(":")).join(";") };
   }),
 }));
 
 // ---- the map and the road line
 
+/** How much room a stop has on the road line up to the nearest other one, as a part of the whole line. */
+const roomOf = (id: ChapterId) => Math.min(...road.filter(stop => stop.id !== id).map(({ s }) => Math.abs(s - rings[id]))) / map.length;
 /** The part of each drawing that is on the map. */
 const frames: Record<View, [x: number, y: number, width: number, height: number]> = { wide: [-750, -320, 1500, 710], tall: [-730, -450, 1460, 900] };
 /** The box around closed shapes: left, top, right, bottom. */
@@ -159,7 +171,7 @@ const summit = story[story.length - 1];
       <canvas></canvas>
       <ol>
         {story.map(({ id, place }, i) => (
-          <li data-stop={id} style={`--at:${(rings[id] / map.length).toFixed(4)};--turn:${i}`}>
+          <li data-stop={id} style={`--at:${(rings[id] / map.length).toFixed(4)};--room:${roomOf(id).toFixed(4)};--turn:${i}`}>
             <div class="view"><canvas></canvas><svg><use href={`#view-${id}`} /></svg></div>
             <button type="button" tabindex="-1" data-jump={id}><span>{place}</span></button>
           </li>

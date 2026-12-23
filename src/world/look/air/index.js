@@ -24,17 +24,27 @@ import { makeTrails } from './trails.js';
 import { makeWind } from './wind.js';
 
 export function makeAir(kit) {
-  const { U } = kit, group = new T.Group(), sky = new T.Group();
+  const { U, renderer } = kit, group = new T.Group(), sky = new T.Group();
   U.uPixel = { value: 1 };                             // the size of one real pixel, in thousandths of the picture's height
   U.uDark = { value: 0 };                              // 0 by day, 1 when the lamps are what gives light
   U.uCalm = { value: 0 };                              // 1 for visitors who prefer less motion
   const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit);
   const things = [makeStars(kit), makeAurora(kit), makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeMarks(kit), makeSkids(kit), makeRings(kit, spray), makeTrails(kit, spray), spray];
   const now = { camera: null, time: 0, dt: 0, calm: false, car: null, s: 0 };                       // what every thing is told. s: the road meter where the car is, or where it left the road
-  let ride = null;
+  const join = thing => (thing.far ? sky : group).add(thing.group), end = root => root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
+  let ride = null, pictures = 0, gone = false;
   group.name = 'air';
   sky.name = 'night sky';
-  for (const thing of things) if (thing.group) (thing.far ? sky : group).add(thing.group);
+  for (const thing of things) if (thing.group && !thing.late) join(thing);
+
+  /** What is seen only in winter, at night or after a slide comes when the first pictures are there. Its shaders are translated one after the other, and nobody waits for them. */
+  const bringLate = async camera => {
+    for (const thing of things.filter(({ late }) => late)) {
+      await renderer.compileAsync(thing.group, camera, group.parent);
+      if (gone) return end(thing.group);
+      join(thing);
+    }
+  };
 
   return {
     group, sky,
@@ -50,13 +60,16 @@ export function makeAir(kit) {
       wind.update(camera, time, dt, now.calm);
       if (car) tracks.update(car, dt);
       for (const thing of things) thing.update?.(now);
+      if (++pictures === 3) bringLate(camera);
     },
     /** level: 0 (weak phone) to 3 (strong computer). */
     quality(level) { tracks.quality(level); for (const thing of things) thing.quality?.(level); },
     resize(width, height) { U.uPixel.value = 1000 / height; },
     dispose() {
+      gone = true;
       tracks.dispose();
-      for (const root of [group, sky]) root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
+      end(group);
+      end(sky);
     },
   };
 }

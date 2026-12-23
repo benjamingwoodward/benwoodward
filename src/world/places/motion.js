@@ -82,6 +82,9 @@ export function makePassing(car, { x, z }, meters) {
 /** How the ground shakes around the workshop, from -1 to 1. shed.js works it out, its needle and the paper behind it (signs.js) show it. */
 export const tremor = { now: 0 };
 
+/** The orders of the shop: how many there have been in this visit, and how many seconds ago the last one came. shop.js counts them, the counter outside (signs.js) shows them. */
+export const orders = { count: 0, since: Infinity };
+
 const UP = new T.Vector3(0, 1, 0), FRONT = new T.Vector3(0, 0, 1), here = new T.Vector3(), ahead = new T.Vector3();
 const tilt = new T.Euler(0, 0, 0, 'YXZ'), rolled = new T.Quaternion();
 const AHEAD = .2;                                      // meters, to find out where a line is going

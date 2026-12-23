@@ -169,7 +169,11 @@ def servers():
 def office():
     """The upper floor: one long cedar room, glass around the corner that looks down the road."""
     cx, cy, w, d, e = (U0 + U1) / 2, (V0 + V1) / 2, U1 - U0, V1 - V0, .055; gx, gy = CORNER; h = HEAD - UP
-    block(k, w + .1, d + .1, .32, (cx, cy, HALL), col=DARK, m='metal'); plane(k, (U0, V0, HALL - .02), (0, d, 0), (w, 0, 0), 1.2, col=CEILING, m='boards'); line(k, [(U1 + .05, V0 - .09, HALL + .03), (U0 - .09, V0 - .09, HALL + .03), (U0 - .09, V1 + .09, HALL + .03), (U1 + .05, V1 + .09, HALL + .03)], WARM)
+    # its floor slab: four sides, a narrow rim on top, and the cedar ceiling of the hall below, which is calm in the corner behind the number
+    x0, x1, y0, y1, low, c = U0 - e, U1 + e, V0 - e, V1 + e, HALL - .02, 2.4; skirt(k, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], (low, UP), col=DARK, m='metal')
+    for x, y, a, b in ((x0, y0, x1 - x0, .08), (x0, y1 - .08, x1 - x0, .08), (x0, y0 + .08, .08, y1 - y0 - .16), (x1 - .08, y0 + .08, .08, y1 - y0 - .16)): plane(k, (x, y, UP), (a, 0, 0), (0, b, 0), 9, col=DARK, m='metal')
+    for x, y, a, b, m in ((x0, y0, c, c, CALM), (x0, y0 + c, c, y1 - y0 - c, 'boards'), (x0 + c, y0, x1 - x0 - c, y1 - y0, 'boards')): plane(k, (x, y, low), (0, b, 0), (a, 0, 0), 1.2, col=CEILING, m=m)
+    line(k, [(U1 + .05, V0 - .09, HALL + .03), (U0 - .09, V0 - .09, HALL + .03), (U0 - .09, V1 + .09, HALL + .03), (U1 + .05, V1 + .09, HALL + .03)], WARM)
     plane(k, (gx, V0, UP), (U1 - gx, 0, 0), (0, 0, h), 1.2, col=CEDAR, m='boards'); plane(k, (U0, gy, UP), (0, 0, h), (0, V1 - gy, 0), 1.2, col=CEDAR, m='boards'); plane(k, (U1, V0, UP), (0, d, 0), (0, 0, h), 1.2, col=CEDAR, m='boards'); plane(k, (U0, V1, UP), (0, 0, h), (w, 0, 0), 1.2, col=CEDAR, m='boards')
     for x, y in ((gx, V0), (U1, V0), (U1, V1), (U0, V1), (U0, gy)): block(k, .18, .18, h, (x, y, UP), col=CEDAR_DARK, m='wood')
     with k.at((gx + U1) / 2, V0, UP): pane(.02, .52, 1.45, 1.30, seed=.21)
@@ -193,7 +197,7 @@ def desk(x, y, rz, h, seed):
     with k.at(x, y, UP, rz=rz): block(k, 1.35, .68, .07, (0, 0, h), col='#e0b070', m='wood'); [block(k, .12, .52, h, (s * .52, 0, 0), col='white', m='metal') for s in (1, -1)]; screen(k, .74, .46, (-.12, .12, h + .07), 0, seed=seed); mug(k, (.48, -.12, h + .07), 'orange')
 
 def office_inside():
-    f, (gx, gy) = UP, CORNER; plane(k, (U0, V0, f + .01), (gx - U0, 0, 0), (0, gy - V0, 0), 1.1, col='#cf9f62', m='boards'); plane(k, (U0, gy - .04, f), (gx - U0, 0, 0), (0, 0, HEAD - f), 1.1, col='#e2b67e', m='boards'); plane(k, (gx - .04, V0, f), (0, 0, HEAD - f), (0, gy - V0, 0), 1.1, col='#d8a76c', m='boards')
+    f, (gx, gy) = UP, CORNER; plane(k, (U0, V0, f + .01), (gx - U0, 0, 0), (0, gy - V0, 0), 1.1, col='#cf9f62', m=CALM); plane(k, (U0, gy - .04, f), (gx - U0, 0, 0), (0, 0, HEAD - f), 1.1, col='#e2b67e', m='boards'); plane(k, (gx - .04, V0, f), (0, 0, HEAD - f), (0, gy - V0, 0), 1.1, col='#d8a76c', m='boards')
     with k.at(-1.55, gy - .16, f + .92): block(k, 2.1, .06, 1.15, col='#fbf8f0', m='metal'); sign(k, round_arrow(.27, .11), .04, (-.58, -.11, .60), col='orange', glow=.1); [sign(k, [(x, z), (x + w, z), (x + w, z + .16), (x, z + .16)], .04, (0, -.11, 0), col=c, glow=.05) for x, z, w, c in ((.02, .78, .36, 'teal'), (.50, .78, .32, 'navy'), (.02, .46, .52, 'mustard'), (.02, .18, .30, 'navy'), (.42, .18, .40, 'teal'))]     # a loop and some boxes, as on every whiteboard
     desk(.75, 1.10, 6, .76, 21); desk(-2.25, .20, 78, 1.06, 24); desk(1.55, -.75, -70, .76, 27); chair(.65, .28, 186, 'mustard'); chair(.75, -.85, 100, '#4a8f9c')
     with k.at(gx - .24, .0, f, rz=-90):                 # shelves full of books and boxes, in large blocks of color
@@ -270,7 +274,7 @@ def gate():
         block(k, 2.26, .90, .46, (0, 0, 2.62), col='orange', m='metal'); block(k, 1.5, .08, .10, (0, -.50, 2.72), col='white', m='metal'); line(k, [(-.74, -.51, 2.60), (.74, -.51, 2.60)], WARM)
         with moving(k, 'press', 0, 0, belt + 1.02):
             k.cyl(.40, .13, col='#23263a', m='metal', n=24, b=.02, seg=1); k.cyl(.34, .12, (0, 0, .13), col=CREAM, m='metal', n=24, b=.02, seg=1); block(k, .20, .20, .75, (0, 0, .25), col='#8f9bb0', m='metal')
-        board(k, 'n1', 2.30, .79, (-.05, -.16, 3.64), -28, light=.25); block(k, .9, .30, .16, (0, .06, 3.06), col=DARK, m='metal')
+        board(k, 'n1', 2.30, .79, (-.05, -.16, 3.64), -28, light=.25); block(k, .9, .28, .16, (0, .06, 3.06), col=DARK, m='metal')
         k.lamp(0, -.62, 2.35, 3.6, p=.60, size=.05, halo=.15); k.lamp(-1.0, -1.4, 2.2, 3.8, p=.36, size=.04, halo=0)
 
 def vault():
@@ -285,7 +289,7 @@ def vault():
         block(k, .62, .26, .30, (1.12, .10, .36), col='#465072', m='metal'); block(k, .62, .26, .30, (1.12, .10, -.66), col='#465072', m='metal'); k.lamp(-.2, -1.0, 1.10, 3.2, p=.40, size=.04, halo=0)
     x, y, z = -3.33, -3.48, 3.12                        # its number hangs at the corner of the office, over the ring for everybody who comes up the road
     board(k, 'n2', 2.30, .72, (x, y, z), -42, rim=.08, light=.24)
-    with k.at(x, y, z, rz=-42): block(k, 1.1, .34, .14, (0, .38, -.07), col=DARK, m='metal')
+    with k.at(x, y, z, rz=-42): block(k, 1.1, .28, .14, (0, .35, -.07), col=DARK, m='metal')
 
 def outbound():
     """Number three: letters leave through glass tubes that rise over the gate and end in trumpets, out over the valley."""
@@ -312,7 +316,8 @@ def wheel(x, y, r=.38, w=.26):
 
 def cab(x, front, rise, w, col, glass_z):
     """The driver's end of a truck or van: x is where the box begins, front where the bumper is."""
-    k.slab([(x, .42), (front - .08, .42), (front, .66), (front - .04, glass_z), (front - .50, rise), (x, rise + .03)], w, col=col, m='metal', b=.05, seg=1)
+    k.slab([(x, .42), (front - .08, .42), (front, .66), (front - .04, glass_z), (x, glass_z)], w, col=col, m='metal', b=.05, seg=1)
+    k.slab([(x, glass_z), (front - .04, glass_z), (front - .50, rise), (x, rise + .03)], w, col=col, m=CALM, b=.05, seg=1)        # a loose stroke would lean out over the windscreen
     n = Vector((rise - glass_z, .46)).normalized() * .035; q = [(front - .04 - .03, glass_z + .07), (front - .50 + .05, rise - .09)]; sheet(k, [(q[0][0] + n.x, -w / 2 + .12, q[0][1] + n.y), (q[0][0] + n.x, w / 2 - .12, q[0][1] + n.y), (q[1][0] + n.x, w / 2 - .12, q[1][1] + n.y), (q[1][0] + n.x, -w / 2 + .12, q[1][1] + n.y)], [(0, 1, 2, 3)], col='#1a2436', m='glass', gloss=1)
     for s in (1, -1): V = [(x + .14, s * (w / 2 + .012), glass_z + .02), (front - .22, s * (w / 2 + .012), glass_z + .02), (front - .60, s * (w / 2 + .012), rise - .12), (x + .14, s * (w / 2 + .012), rise - .10)]; sheet(k, V, [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], col='#1a2436', m='glass', gloss=1); block(k, .08, .34, .18, (front + .0, s * (w / 2 - .30), .74), col='#fff0c8', m='led', glow=.55)
     block(k, .18, w + .06, .26, (front - .02, 0, .34), col=DARK, m='metal')

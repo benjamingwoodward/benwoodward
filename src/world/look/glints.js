@@ -10,15 +10,18 @@ const REACH = 11;                                      // meters from the light.
 /** For the shaders of the water. */
 export const GLINTS = /* glsl */`
 uniform vec4 uGlints[${MANY}];                          /* x, height and z of a light, and how strong it is */
-/* How golden the water is at P, 0 to 1. In a still mirror the light would be seen at one spot between its foot and the eye. Waves pull that spot into a column. */
-float golden(vec3 P) {
-  float most = 0., H = max(cameraPosition.y, .5);
+/* z: how golden the water is at P, 0 to 1. xy: the way from there to the middle of the golden column, so that dabs can gather in it.
+   In a still mirror a light would be seen at one spot between its foot and the eye. Waves pull that spot into a column. */
+vec3 golden(vec3 P) {
+  vec4 sum = vec4(0., 0., 1e-9, 0.); float H = max(cameraPosition.y, .5);
   for (int i = 0; i < ${MANY}; i++) {
-    vec4 L = uGlints[i]; vec2 way = cameraPosition.xz - L.xz, q = P.xz - L.xz; float far = length(way); way /= far;
-    float spot = far * L.y / (L.y + H), along = dot(q, way) / spot, aside = dot(q, vec2(-way.y, way.x)) / min(.22 + .012 * far, .8);
-    if (along > .08) { float l = log(along); most = max(most, L.w * exp(-aside * aside - l * l * 1.6) * smoothstep(${REACH.toFixed(1)}, 3., length(q))); }
+    vec4 L = uGlints[i]; vec2 way = cameraPosition.xz - L.xz, q = P.xz - L.xz; float away = dot(q, q), far = length(way); if (away > ${(REACH * REACH).toFixed(1)}) continue;
+    way /= far; float spot = far * L.y / (L.y + H), along = dot(q, way) / spot, wide = min(.55 + .03 * far, 2.); if (along < .08) continue;
+    vec2 side = vec2(-way.y, way.x); float aside = dot(q, side), l = log(along);
+    float g = L.w * exp(-aside * aside / (wide * wide) - l * l * 1.6) * smoothstep(${REACH.toFixed(1)}, 3., sqrt(away));
+    sum += vec4(-side * aside, 1., 0.) * g * g * g * g; sum.w = max(sum.w, g);                                 // between two columns no dab has to jump
   }
-  return min(most * uLamp, 1.);
+  return vec3(sum.xy / sum.z, min(sum.w * uLamp, 1.));
 }
 `;
 

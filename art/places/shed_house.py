@@ -254,6 +254,7 @@ def rain_barrel(k):
 
 def ladder(k, foot, head, n=9, w=.52, col='#dba45f'):
     """Leaned against the eave: somebody still works on the panels."""
+    k.solid(foot[0] + .3, foot[1], .7, w, 1.8)
     a, b = Vector(foot), Vector(head); s = (b - a).cross(Vector((0, 0, 1))).normalized() * w / 2
     for q in (1, -1): rod(k, tuple(a + s * q), tuple(b + s * q * .86), .042, col, 4, 'wood')
     for i in range(n): t = (i + .6) / n; p, u = a.lerp(b, t), s * (1 - .14 * t); rod(k, tuple(p + u), tuple(p - u), .030, col, 4, 'wood')

@@ -6,7 +6,8 @@ import { pigment } from './pigment.js';
 /**
  * sunC: the warm family. up, low, ground: the cool family, light from the sky on faces that look up, sideways and down. cool: what deep shadows lean toward.
  * sky: colors as they should look in the finished picture. Five from the horizon upward, then a cloud in the light and in the shade.
- * sun: only where this light comes from another side than in ../light.js, because the picture needs it there: on the sign at the start, and on the tents. line: the drawing under the paint. pools: two numbers move the pattern of the cloud shadows, the third says how deep they are.
+ * sun: only where this light comes from another side than in ../light.js, because the picture needs it there: on the sign at the start, and on the tents.
+ * line: the drawing under the paint. pools: two numbers move the pattern of the cloud shadows, the third says how deep they are.
  */
 const PALETTES = {
   'spring dawn': { sun: [-106, 12], sunC: ['#ffbe86', 2.5], up: ['#94aef4', .62], low: ['#b99fce', .44], ground: ['#a08c98', .34], cool: ['#6a66cc'],

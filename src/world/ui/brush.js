@@ -64,7 +64,7 @@ export function pull(line, width, colors, { seed = 1, dry = .5, scale = 1, shift
 
   // the hairs: how the paint slopes at each, which pigment it carries, and from where to where it touches the paper
   const height = Array.from({ length: count }, () => roll());
-  const hairs = height.map((h, i) => {
+  const hairs = height.map((_, i) => {
     const side = (i + .5) / count * 2 - 1, rim = Math.abs(side) ** 5;
     return {
       side: side + roll(-.3, .3) / count, thick: width / count * roll(1.2, 1.7),

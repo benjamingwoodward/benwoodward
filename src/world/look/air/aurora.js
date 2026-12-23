@@ -2,7 +2,7 @@
 // They are made only of upright strokes. The lower ends together draw one bright soft line, and upward the strokes thin out into violet.
 import * as T from 'three';
 import { BRUSH } from '../materials.js';
-import { float, makeDabs, vec3 } from './dabs.js';
+import { float, makeDabs, vec } from './dabs.js';
 
 /**
  * Each curtain is a curve through points: angle around the horizon (from east toward north), height of the lower edge, and how far it reaches
@@ -33,7 +33,7 @@ const VERTEX = /* glsl */`
 attribute vec4 aSpot, aCloth; uniform float uAurora, uAuroraShare;
 const int VEIL = 0, TIPS = 1, RAYS = 2, HEM = 3;
 const vec4 SIZE[${CLOTH.length}] = ${table('vec4', CLOTH.map(({ wide, long }) => `vec4(${[...wide, ...long].map(float).join(', ')})`))};
-const vec3 PAINT[${CLOTH.length}] = ${table('vec3', CLOTH.map(({ much, cover, blur }) => vec3(much, cover, blur)))};
+const vec3 PAINT[${CLOTH.length}] = ${table('vec3', CLOTH.map(({ much, cover, blur }) => vec(much, cover, blur)))};
 const vec2 START[${CLOTH.length}] = ${table('vec2', CLOTH.map(({ up, foot }) => `vec2(${float(up)}, ${float(foot)})`))};
 const float DEGREE = .0174533, FAR = 300.;
 vec3 toward(vec2 a) { a *= DEGREE; return vec3(cos(a.x) * cos(a.y), sin(a.y), -sin(a.x) * cos(a.y)); }
@@ -80,7 +80,7 @@ export function makeAurora(kit) {
   Object.assign(U, { uAuroraShare: { value: 1 }, uNorth: { value: new T.Vector3() }, uNorthD: { value: new T.Vector3(...FROM).normalize() } });
   const group = makeDabs(kit, { name: 'northern lights', count: spots.length / 4, layer: 0, order: -7, vertex: VERTEX, attributes: { aSpot: attribute(spots), aCloth: attribute(cloth) } });
   return {
-    group, far: true,
+    group, far: true, late: true,
     quality(level) { U.uAuroraShare.value = SHARES[level]; },
     update({ time }) {
       group.visible = U.uAurora.value > .01;

@@ -78,10 +78,12 @@ export function makePanes(kit, room = 600) {
 /** A warm or a dark pane. The water mirrors it too. */
 const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
   uniforms: U,
-  vertexShader: /* glsl */`
-    attribute vec4 pane; varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
+  vertexShader: /* glsl */`${GLSL.ARRIVED}
+    uniform float uSheet; attribute vec4 pane; varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
     void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(instanceMatrix) * vec3(0., 0., 1.));
-      vPane = pane; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      /* on the sheet, a window that is only drawn lies on top of the lines around it, as on the page */
+      vec3 e = (viewMatrix * w).xyz; float far = length(e); e *= 1. - uSheet * step(arrived(vP, .5), .5) * (.4 + .003 * far) / far;
+      vPane = pane; vUv = uv; gl_Position = projectionMatrix * vec4(e, 1.); }`,
   fragmentShader: /* glsl */`${GLSL.LIT}${GLSL.PAPER}
     varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
     void main() {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { share, town } from "../src/data/poster.ts";
-import { links, name, photos, portraits, story } from "../src/data/story.ts";
+import { name, photos, portraits, story } from "../src/data/story.ts";
 import { get, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
 
 const site = "https://benwoodward.bio";
@@ -270,8 +270,9 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
     for (let y = 0; y < await page.evaluate(() => document.documentElement.scrollHeight); y += height * 0.8) { await page.evaluate(y => scrollTo(0, y), y); await page.waitForTimeout(30); }
     const outside = await page.evaluate(() => {
       const edge = document.documentElement.clientWidth;
-      const cut = [...document.querySelectorAll(".reading :is(h2, h3, p, a, dt, dd, figcaption), .site-end *")].filter(part => part.checkVisibility() && !part.closest(".sr-only, svg")).filter(part => part.getBoundingClientRect().right > edge + 1);
-      return { page: document.documentElement.scrollWidth - edge, cut: cut.map(part => part.textContent.trim().slice(0, 30)), jumps: window.jumps };
+      const parts = [...document.querySelectorAll(".reading :is(h2, h3, p, a, dt, dd, figcaption, img, svg, canvas), .site-end *")].filter(part => part.checkVisibility() && !part.closest(".sr-only") && !part.parentElement.closest("svg"));
+      const cut = parts.filter(part => part.getBoundingClientRect().right > edge + 1).map(part => part.textContent.trim().slice(0, 30) || `${part.tagName} in ${part.closest("[id]")?.id}`);
+      return { page: document.documentElement.scrollWidth - edge, cut, jumps: window.jumps };
     });
     assert.deepEqual({ page: outside.page, cut: outside.cut }, { page: 0, cut: [] });
     assert.ok(outside.jumps < 0.05, `layout shift ${outside.jumps.toFixed(3)}`);
@@ -284,6 +285,19 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
     await close();
   });
 }
+
+await check("The bar over the story is closed, or open wide enough for the story to pass", async () => {
+  const { page, close } = await open();
+  for (const width of [320, 360, 390, 430, 460, 461, 600, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const { gap, closed } = await page.locator(".story-bar").evaluate(bar => {
+      const [left, right] = [...bar.children].map(tab => tab.getBoundingClientRect()), { width, height } = bar.getBoundingClientRect();
+      return { gap: right.left - left.right, closed: getComputedStyle(bar).backgroundColor === getComputedStyle(bar.firstElementChild).backgroundColor && width === document.documentElement.clientWidth && height === left.height };
+    });
+    assert.ok(gap >= 0 && (closed || gap >= 80), `at ${width} pixels there is a gap of ${Math.round(gap)}`);
+  }
+  await close();
+});
 
 await check("The island never gets absurdly tall, however tall the window is", async () => {
   const { page, close } = await open({ viewport: { width: 1024, height: 12000 } });

@@ -8,9 +8,9 @@ import { away, between, heading, makeEars, makeGaze } from './senses.js';
  * neck, head: how they are bent to graze, in radians. Minus is down.
  */
 const KINDS = {
-  deer: { stroll: .9, trot: 2.3, size: 1, nose: [1.3, 1], neck: -1.66, head: 1 },
+  deer: { stroll: .9, trot: 2.3, size: 1, nose: [1.3, 1], neck: -1.4, head: .32 },
   graze: { stroll: .9, trot: 2.3, size: 1, nose: [.5, 1], neck: 0, head: 0 },
-  calf: { stroll: .9, trot: 2.3, size: .6, nose: [.8, .6], neck: -1.66, head: 1, young: true },
+  calf: { stroll: .9, trot: 2.3, size: .6, nose: [.8, .6], neck: -1.4, head: .32, young: true },
   sheep: { stroll: .5, trot: 1.6, size: .6, nose: [.7, .6], neck: 0, head: -1.26, brave: true },
 };
 const ALERT = 17, CLOSE = 3.2;                         // meters: it lifts its head, and it is time to leave

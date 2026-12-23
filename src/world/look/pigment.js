@@ -14,22 +14,32 @@ export function pigment(hex) {
  * What the shaders below need besides the light. hours.js fills the first ones.
  * uHour: the number of the sky, see skies.js. uShineY: how high the sun or the moon is painted, 0 to 1.
  * uPx: size on the screen of one meter at one meter distance, for a picture 1000 high. uAir: 0 on the road, 1 high above the island.
- * uFlare: see lamps.js.
+ * uFlare: see lamps.js. uDawn: see dawn.js.
  */
 export const uniforms = () => ({
   uCool: { value: new T.Vector3() }, uPaper: { value: new T.Vector3() }, uLine: { value: new T.Vector3() }, uPools: { value: new T.Vector3() },
   uSky: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uHour: { value: 0 }, uShineY: { value: 0 },
-  uPx: { value: 1000 }, uAir: { value: 0 }, uFlare: { value: new T.Vector4() }, uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
+  uPx: { value: 1000 }, uAir: { value: 0 }, uFlare: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() },
+  uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
 });
 
 export const MIX = /* glsl */`
-uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare; uniform float uPx, uAir; uniform sampler2D uColor, uShore;
+uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uDawn; uniform float uPx, uAir; uniform sampler2D uColor, uShore;
 
 vec4 hash4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 vec4 hash4(vec3 p) { vec4 q = fract(vec4(p.xyzx) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 float lum(vec3 c) { return dot(c, vec3(.25, .65, .10)); }
+/* The morning at the end: the edge of the day runs over the sea and the island. uDawn: which way it goes (x, z), how far it has come in meters, and how dense
+   the air of the day is (0: no edge anywhere). x: 0 where the night still lies, 1 where the day is. y: how much of the first gold lies there. */
+vec2 morning(vec2 xz) {
+  if (uDawn.w <= 0.) return vec2(1., 0.);
+  float past = uDawn.z - dot(xz, uDawn.xy) + 20. * noise(xz * .06), day = smoothstep(0., 12., past);
+  return vec2(day, day * exp(-max(past - 12., 0.) / 60.) * min(uSunC.x, 1.));
+}
+/* The day dissolves the mist of the dawn. */
+float mist(vec2 xz) { return uDawn.w > 0. ? mix(uFog, uDawn.w, morning(xz).x) : uFog; }
 /* From high above, the islets far out melt into the blue, so that the island stands alone in its sea. From here on all haze comes from this function. */
-vec3 veiled(vec3 c, vec3 P) { return mix(fogged(c, P), uHaze, uAir * .6 * smoothstep(80., 170., length(P.xz))); }
+vec3 veiled(vec3 c, vec3 P) { return mix(mix(c, fogged(c, P), mist(P.xz) / max(uFog, 1e-6)), uHaze, uAir * .6 * smoothstep(80., 170., length(P.xz))); }
 #define fogged veiled
 /* Turns a color around the wheel (a, in radians) without changing how light it is. s: more or less color. */
 vec3 turnHue(vec3 c, float a, float s) {
@@ -44,7 +54,7 @@ vec3 tone(vec3 c) { return 1. - exp(-${EXPOSURE.toFixed(1)} * c - vec3(.010, .00
    uPools: two numbers move the pattern, the third says how deep the shadows of the clouds are. */
 float pools(vec2 xz) {
   vec2 p = xz * .026 + uPools.xy + uTime * .0012;
-  return mix(1., smoothstep(.36, .56, noise(p) * .68 + noise(p * 2.7 + 5.) * .32), uPools.z);
+  return mix(1., smoothstep(.36, .56, noise(p) * .68 + noise(p * 2.7 + 5.) * .32), uPools.z) * morning(xz).x;
 }
 /* Does the sun reach P? One look into each map is enough for a stroke, because all of it gets the same light. That is how shadows end in strokes and not in lines. */
 float reached(highp sampler2DShadow map, vec3 q) { return max(abs(q.x - .5), abs(q.y - .5)) > .499 || q.z > 1. ? 1. : textureLod(map, q, 0.); }
@@ -79,8 +89,9 @@ vec3 northSheen(vec3 d) { return uNorth * pow(max(dot(d, normalize(uNorthD * vec
 vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   vec3 q = (uCarM * vec4(P, 1.)).xyz; nearCar(q, N, sky, lamp);
 
-  float more = flare(P);
-  vec3 warm = uSunC * smoothstep(.015, .56, dot(N, uSun)) * sun + lamplight(lamp) * more, cool = (skylight(N) + northern(N)) * sky * sky;
+  float more = flare(P), gold = morning(P.xz).y;                         // the first light is redder, and it lies on everything that is not turned away
+  vec3 day = uSunC * mix(vec3(1.), vec3(1.2, .66, .28), gold) * smoothstep(.015, mix(.56, .26, gold), dot(N, uSun)) * sun;
+  vec3 warm = day + lamplight(lamp) * more, cool = (skylight(N) + northern(N)) * sky * sky;
   if (uBeams > 0.) warm += worldBeams(q, mat3(uCarM) * N) * uBeams;
   vec3 c = a * (warm + cool);
   float w = lum(warm), f = w / (w + lum(cool) + 1e-4), l = lum(c);
@@ -89,7 +100,8 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   return max(c, 0.) + glowing(a, glow * more);
 }
 
-/* How far a surface turns away from the viewer: 0 face-on, 1 at its edge. facing: the dot product. Rounding can make that a little larger than 1, and pow() of less than 0 is undefined. */
+/* How far a surface turns away from the viewer: 0 face-on, 1 at its edge. facing: the dot product. Rounding can make that a little larger than 1,
+   and pow() of less than 0 is undefined. */
 float turned(float facing) { return clamp(1. - facing, 0., 1.); }
 /* What glossy paint mirrors in direction d: the sky, a dark line of trees and hills, and the ground around P. */
 vec3 around(vec3 d, vec3 P) {
@@ -99,8 +111,9 @@ vec3 around(vec3 d, vec3 P) {
 }
 /* What black paint and dark glass show of the light l: how bright it is, up to a limit, and hardly its color. Under a burning sky it would be a brown car otherwise. */
 vec3 onBlack(vec3 l) { vec3 blue = mix(uZenith, uCool, .5); float bright = lum(l); return mix(l / max(bright, 1e-4), blue / lum(blue), .9) * min(bright, .6); }
-/* Gloss paint of color a, as on a black car. Planes that look up carry a little of the sky in long pulls, everything else stays deep and quiet, and the round edges of the roof and the
-   shoulders catch one narrow line of light, warm where they face the sun. r: a random number of the stroke. clean: 1 on a plane, 0 on seams and sharp edges, where a reflection would only sparkle. */
+/* Gloss paint of color a, as on a black car. Planes that look up carry a little of the sky in long pulls, everything else stays deep and quiet,
+   and the round edges of the roof and the shoulders catch one narrow line of light, warm where they face the sun.
+   r: a random number of the stroke. clean: 1 on a plane, 0 on seams and sharp edges, where a reflection would only sparkle. */
 vec3 lacquer(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float r, float clean) {
   nearCar((uCarM * vec4(P, 1.)).xyz, N, sky, lamp);
   vec3 V = normalize(cameraPosition - P), R = reflect(-V, N), above = onBlack(skyColor(normalize(vec3(R.x, abs(R.y) + .10, R.z)))) + northSheen(R), rays = mix(vec3(lum(uSunC)), uSunC, .3) * sun;

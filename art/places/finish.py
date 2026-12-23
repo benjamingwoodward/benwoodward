@@ -7,6 +7,7 @@ Bright, exact event technology between crooked medieval walls. Places are given 
 """
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from market import *
+from camp import ice_lantern
 
 LINE = 345                                             # road meter of the finish line. The nose of the car crosses it when its middle is at 343
 BLUE, SKY, ICE, STEEL, FLAME = '#1c3f8f', '#4f8fd6', '#eef2f7', '#c3cfdc', '#f4511e'
@@ -108,6 +109,13 @@ def flag(k, i, s, side, kind, high=5.4):
 
 
 # ---------- the square behind the line ----------
+def snow_bank(k, a, b, side=-3.25):
+    """What the plough has left along the square, with ice lanterns on it. A car slides along it and does not get caught between the things behind."""
+    P = [road_at(s, side)[:2] for s in np.linspace(a, b, max(3, round((b - a) / .7) + 1))]; mantle(k, [(x, y, ground(x, y) - .06) for x, y in P], .80, .52, round(a))
+    for p, q in zip(P, P[1:]):
+        with k.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, ground(*p), math.degrees(math.atan2(q[1] - p[1], q[0] - p[0]))): k.solid(0, 0, math.dist(p, q) + .06, .62, h=.5)
+    for t in (.16, .84): x, y = road_at(a + (b - a) * t, side)[:2]; ice_lantern(k, (x, y, ground(x, y) + .40), .9, .55, 4.)
+
 def photo_board(k, w=1.28, h=1.70):
     """The picture of the day, under a small roof."""
     z0 = .74; b = w / 2 + .11; top = z0 + h + .12; k.panel('run', w, h, (0, -.10, z0 + h / 2))
@@ -118,19 +126,14 @@ def photo_board(k, w=1.28, h=1.70):
     k.lamp(0, -.95, top - .35, 5, 'lamp', 1.5, .08, .5); cap(k, 2.0, 1.0, .16, (0, .05, -.04), round=True); k.solid(0, 0, 2 * b + .1, .3, h=2)
 
 def medal_rack(k):
-    """Medals for everybody who arrives. Each hangs in a node of its own and swings when a car passes."""
+    """Medals for everybody who arrives. Each hangs in a node of its own and swings when somebody crosses the line."""
     w, h = 2.1, 1.62; turn = math.degrees(k.stack[-1].to_euler().z)
-    for s in (1, -1): pole(k, [(s * w / 2, 0, 0), (s * w / 2, 0, h)], .045, ICE); pole(k, [(s * w / 2, -.34, .03), (s * w / 2, .34, .03)], .045, ICE)
+    for s in (1, -1): z = low(k, s * w / 2, 0); pole(k, [(s * w / 2, 0, z), (s * w / 2, 0, h)], .045, ICE); pole(k, [(s * w / 2, -.34, z + .03), (s * w / 2, .34, z + .03)], .045, ICE)
     pole(k, [(-w / 2 - .06, 0, h), (w / 2 + .06, 0, h)], .045, ICE); sign(k, 'WELL RUN', .25, 1.72, .36, (0, 0, h + .04), BLUE, ICE); mantle(k, [(-.86, 0, h + .40), (.86, 0, h + .40)], .14, .10, 2)
     for i in range(6):
         with k.node(f'medal{i + 1}', k.point(-.80 + i * .32, -.05, h), (0, 0, turn)):
             faces(k, [[(-.012, 0, -.62), (.012, 0, -.62), (.085, 0, -.02), (.02, 0, -.02)], [(-.012, -.008, -.62), (.012, -.008, -.62), (-.02, -.008, -.02), (-.085, -.008, -.02)]], (BLUE, FLAME)[i % 2], 'cloth'); k.cyl(.125, .035, (0, .012, -.71), (90, 0, 0), GOLD, n=12, b=0, m='metal', gloss=.7); k.slab(star(.068, 5, .5), .02, (0, -.055, -.71), col='#fff0b8', b=0, m='sign')
     k.lamp(0, -.7, 1.7, 4.5, 'lamp', 1.0, .06, .3); k.solid(0, 0, w, .3, h=1.6)
-
-def podium(k):
-    """Three steps for the winners. Anybody may stand on it for a photo."""
-    for x, h, n, c in ((0, .92, '1', FLAME), (-.86, .66, '2', BLUE), (.86, .48, '3', BLUE)): block(k, .84, .84, h + .05, (x, 0, -.05), col=c, m='wood', sub=.8); block(k, .88, .88, .07, (x, 0, h - .01), col=ICE, m='wood', hide=''); letters(k, n, .40, (x, -.50, h * .5), ICE); cap(k, .34, .74, .10, (x + .22, 0, h + .05))
-    k.solid(0, 0, 2.6, .9, h=1); k.lamp(0, -1.2, 1.3, 5, '#dbe9ff', .9, .06, 0)
 
 def table(k):
     """Water and bananas."""
@@ -152,9 +155,10 @@ def rest_place(k):
 if __name__ == '__main__':
     k = Kit('finish'); blue_line(k)
     with k.at(*road_at(LINE)): gantry(k); mat(k); tape(k)
-    for draw, s, side, rz in ((medal_rack, 347.1, -4.4, 34), (photo_board, 349.7, -3.6, 34), (podium, 353.0, -3.7, 36), (table, 349.4, -6.4, 52), (rest_place, 351.0, -5.4, 40)):
+    for draw, s, side, rz in ((rest_place, 347.3, -4.3, 40), (photo_board, 349.7, -3.6, 34), (table, 349.4, -6.4, 52), (medal_rack, 352.9, -4.55, 34)):
         with beside(k, s, side, rz): draw(k)
     for i, s in enumerate((346.9, 349.0, 351.1, 353.2)): barrier(k, s, 1, (None, 'HELSINKI')[i % 2], (ICE, BLUE)[i % 2], (3, 0, 2, 0)[i])
     barrier(k, 336.8, -1, 'HELSINKI'); cheer(k, 346.8, 3.3, 'HYVÄ', 'mustard', '#7a1b28', -7); cheer(k, 351.2, 3.4, 'JAKSAA', ICE, BLUE, 6)
-    for i, (s, side, kind) in enumerate(((347.95, 3.1, 'finland'), (350.05, 3.2, FLAME), (352.15, 3.3, 'finland'), (354.25, 3.3, BLUE), (354.2, -3.2, 'finland'), (354.5, -4.4, FLAME))): flag(k, i + 1, s, side, kind)
+    for i, (s, side, kind) in enumerate(((346.4, 3.15, 'finland'), (347.95, 3.15, FLAME), (349.5, 3.2, 'finland'), (350.2, -7.3, BLUE), (351.6, -7.0, 'finland'))): flag(k, i + 1, s, side, kind)       # none further on: the camera comes through there
+    snow_bank(k, 345.6, 348.35); snow_bank(k, 349.25, 352.0)
     peel(k, ground); k.save()

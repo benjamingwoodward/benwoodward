@@ -15,6 +15,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 - Order of headings, landmarks, names of links and buttons, double ids, and the contrast of all lettering in the article.
 - The keyboard alone: the way to the story and back, opening a photo, turning, closing, and the focus afterwards.
 - No sideways scrolling and no text cut off at 360, 390, 768, 1024, 1440 and 1600 pixels, and almost no layout shift while scrolling.
+- The bar over the story is one piece on phones. In wider windows the gap between its two tabs is at least 80 pixels.
 - The first screen stays below 1.4 times its width in a window 12,000 pixels high.
 - The island waits for a click when less motion is preferred, does not load for visitors of the article, and gives way to its picture where WebGL 2 is missing.
 - The page stands still while somebody drives, and a link into the story ends the drive.

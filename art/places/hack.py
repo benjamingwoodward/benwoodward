@@ -337,6 +337,7 @@ def billboard():
     for x in (-2.9, -1.0, 1.0, 2.9): k.box(.10, .12, h + .1, (x, .30, bottom - .05), col='iron', m='metal', b=0); k.tube([(x, .34, top - .1), (x, .95, bottom - .55)], .028, col='iron', n=4, round=False, m='metal')
     # the catwalk hangs low enough that its rail does not cover the picture
     deck = bottom - 1.02; k.box(w + .5, .72, .07, (0, -.42, deck), col='steel', m='metal', b=.010, seg=1, sub=1.6); k.box(w + .5, .05, .13, (0, -.80, deck - .04), col='mustard', m='metal', b=0)
+    k.solid(0, -.42, w + .5, .8, h=1.0, z=deck)                                            # for the camera: a car that stands behind the platform must not disappear
     for x in (-3.3, -1.65, 0, 1.65, 3.3): k.tube([(x, -.76, deck), (x, -.76, deck + .86)], .024, col='mustard', n=4, round=False, m='metal')
     for zz in (.46, .86): k.tube([(-3.3, -.05, deck + zz), (-3.3, -.76, deck + zz), (3.3, -.76, deck + zz), (3.3, -.05, deck + zz)], .024, col='mustard', n=4, round=False, m='metal')
     for x in (-2.7, -.9, .9, 2.7): k.tube([(x, .30, deck + .55), (x, -.10, deck + .02), (x, -.70, deck + .02)], .035, col='iron', n=4, round=False, m='metal')

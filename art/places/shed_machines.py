@@ -201,6 +201,7 @@ def ramp(k, L=3.8, tilt=17):
     """A launch ramp: two rails on a trestle, a rubber cord and a sled. The plane on it waits for wind from the sea. It shoots toward -y."""
     rail = lambda s, y: (s * .21, y, .42 + (L / 2 - y) * math.tan(math.radians(tilt))); a, b = L / 2, -L / 2; pole = dict(col='#f2e5c9', n=4, m='wood')
     for s in (1, -1): rod(k, rail(s, a), rail(s, b), .055, FLAME, 4, 'wood')
+    k.solid(0, 0, .75, L, 1.6)
     for i in range(5): y = a - .10 - i * (L - .2) / 4; p, q = rail(1, y), rail(-1, y); rod(k, p, q, .035, **pole); [rod(k, (s * .21, y, r[2]), (s * (.21 + .16 * r[2] / 1.6), y, -.10), .045, **pole) for s, r in ((1, p), (-1, q))]
     for i in range(4):
         y0, y1 = a - .10 - i * (L - .2) / 4, a - .10 - (i + 1) * (L - .2) / 4
@@ -234,7 +235,7 @@ def tunnel(k):
 
 def mast(k, h=6.2):
     """A tall pole with a striped windsock. `sock` turns around z with the wind; it hangs toward its own -y."""
-    k.cyl(.075, h, col=WHITE, n=6, b=0, r2=.05, sub=2.0); [k.cyl(.082, .36, (0, 0, z), col='#e0301e', n=6, b=0) for z in (1.6, 3.0, 4.4)]; k.ball(.10, (0, 0, h + .06), col=BRASS['col'], n=1, m='metal', gloss=.7)
+    k.cyl(.075, h, col=WHITE, n=6, b=0, r2=.05, sub=2.0); [k.cyl(.082, .36, (0, 0, z), col='#e0301e', n=6, b=0) for z in (1.6, 3.0, 4.4)]; k.ball(.10, (0, 0, h + .06), col=BRASS['col'], n=1, m='metal', gloss=.7); k.solid(0, 0, .15, h=h)
     with part(k, 'sock', 0, 0, h - .28):
         rod(k, (0, 0, 0), (0, -.40, 0), .025, **IRON); S = [(.28, 0, .30), (.66, -.05, .27), (1.04, -.16, .235), (1.42, -.34, .20), (1.80, -.58, .165), (2.14, -.86, .13)]; n = 9
         def hoop(s): y, z, r = s; return [(r * math.cos(i * math.tau / n), -y - r * math.sin(i * math.tau / n) * .30 * (y > .4), z + r * math.sin(i * math.tau / n)) for i in range(n)]

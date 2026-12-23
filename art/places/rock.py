@@ -104,7 +104,8 @@ def summit(rng):
     """Everything inside the last turn of the road. The lighthouse grows out of its highest rock."""
     path = [(-1, -10.4), (5.5, -10.8), (12.2, -8.4), (16.0, -3), (16.6, 3), (15.3, 9), (11.4, 14.2), (5.5, 16.8), (-1.5, 17.2), (-8.2, 15.4)]; c = Cliff(path[:7], rng, ((6, 11), (5, 9)), reach=7)
     knoll = whaleback(11.6, 10.4, 8, 4.8, 3.6, rng, -46, 14.2, .8, 6, (.42, .95, 2.1)); rim = backs(edge(*path[:6]), rng, (6, 9), (3.4, 4.6), (-.1, .5), (.6, 1.5), 2.6, step=.74, turn=(4, 16))
-    north = backs(edge(*path[6:], (-10.6, 13.4)), rng, (8, 12), (5.2, 6.6), (-.35, .1), (1.4, 2.4), 6.6, turn=(4, 16))       # one smooth face from the road up to the rim. The rim is low there: behind it the sun comes up
+    north = backs(edge(*path[6:], (-10.6, 13.4)), rng, (7, 10), (4.8, 6), (-.35, .1), (.3, .9), 4.4, turn=(4, 16))             # the rim is low there: behind it the sun comes up
+    for s, right, long, wide, high in ((349.4, 6.6, 7.5, 3.6, 3.4), (364.4, 5.5, 8, 3.8, 2.9), (371.8, 5.2, 7, 3.2, 2.2), (379.4, 5.6, 8.5, 3.8, 3.0)): x, y, z, t = road_at(s, right); north.append(whaleback(x, y, long, wide, high, rng, t + 90 + rng.uniform(-9, 9), z - .5, .8, 6, (.22, .7, 2.2)))      # and low rocks at its foot, with a ledge full of snow behind them
     x, y, z, t = road_at(357.5, 3.3); o, turn = np.array([x, y, z - .06]), t + 180 + 52; north.append(whaleback(*(o - heading(turn) * 2.6)[:2], 6, 4.6, 3.3, rng, t + 90, z - .4, .8, 6))       # a small cave in a bay beside the road, it looks at whoever comes up
     carve('summit', c.blocks(rng, lambda x, y: -.9, tall=.12, shift=.6) + rim + north + [knoll], [cave(o, turn, 1.6, 1.65, 1.1), cave(o, turn, 3.6, 2.7, .02)]); gnome(o, turn, 1.1)
 

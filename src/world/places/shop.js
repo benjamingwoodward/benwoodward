@@ -1,8 +1,9 @@
 // The shop. When the car comes, somebody orders something: the bell rings, the printer prints the label, a parcel goes down the old slide, and the drone
 // flies one out. The rollers carry the others into the trailer. The horn is an order, too.
 import { makeDrone } from './drone.js';
-import { awake, isFar, makePath, makeSpring, makeSwing, smooth } from './motion.js';
+import { awake, isFar, makePassing, makePath, makeSpring, makeSwing, orders, smooth } from './motion.js';
 
+const COMES = 16;                                      // meters between the car and the bell when the first order comes: from there one sees the counter and the slide
 const EVERY = 7.8;                                     // seconds between two orders
 const PRINT = .9, LINE = .1875, LINES = 4;             // so many seconds after an order the label is printed, line by line, as it sounds
 const SEND = 2, FLY = 3.4;                             // then the parcel goes down the slide, and the drone sets off
@@ -65,20 +66,21 @@ function makeRollers(parcels, from, to) {
   };
 }
 
-export function create({ part, parts, spot, play, calm }) {
+export function create({ part, parts, spot, car, play, calm }) {
   const bell = part('bell'), printer = part('printer'), tail = part('cat_tail'), pad = part('drone'), sliders = parts('slider'), riders = parts('rider');
   if (!bell || !printer || !pad || !sliders.length || !riders.length) return {};
   const swing = makeSwing({ period: 1.3, calm: .7 }), jolt = makeSpring({ period: .3, calm: .35 });
   const rollers = makeRollers(riders, spot('belt_start'), spot('belt_end'));
   const slide = makeSlide(sliders, spot('slide_start'), spot('slide_end'), at => play('parcel', { at }));
   const drone = makeDrone({ drone: pad, rotors: parts('rotor'), points: TOUR, seconds: 13, rises: 1.7 });
+  const comes = makePassing(car, bell.object.position, COMES);
   let time = 0, order = Infinity, flies = false;       // order: seconds since the last one
 
   const ask = () => { if (order > FLY) order = 0; };
 
   /** What happens after an order, step by step. */
   function work(before) {
-    if (!before) { swing.push(2.4); play('ding', { at: bell.object.position }); }
+    if (!before) { orders.count++; swing.push(2.4); play('ding', { at: bell.object.position }); }
     for (let line = 0; line < LINES; line++) if (passes(PRINT + line * LINE, before, order)) jolt.push(.28);
     if (passes(PRINT, before, order)) play('print', { at: printer.object.position });
     if (passes(SEND, before, order)) slide.send();
@@ -86,7 +88,7 @@ export function create({ part, parts, spot, play, calm }) {
   }
 
   return {
-    enter: ask,
+    leave: comes,                                      // so that it notices when the car has left by the map
     honk: ask,
     tick(dt, near) {
       if (isFar(near)) {
@@ -95,10 +97,12 @@ export function create({ part, parts, spot, play, calm }) {
         order = Infinity;
         return;
       }
+      if (comes()) ask();
       const lively = awake(near), before = order;
       time += dt;
       if (!calm && lively > .5 && order > EVERY && order < Infinity) order = 0;
       else { order += dt; work(before); }
+      orders.since = order;
       bell.turn('x', swing.step(dt));
       printer.move(0, jolt.step(dt, 0) * .5, 0);
       printer.turn('z', jolt.value);

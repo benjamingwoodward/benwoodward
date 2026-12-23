@@ -113,7 +113,11 @@ def around(P, n=32):
     """The outline as seen from the hole: one point for each of n directions."""
     P = np.array([p[:2] for p in ease([Vector((*p, 0)) for p in P], True, 5)]) - HOLE; a = np.arctan2(P[:, 1], P[:, 0]); o = np.argsort(a); a, r = a[o], np.hypot(*P[o].T); t = np.arange(n) * math.tau / n - math.pi + 1e-3; r = np.interp(t, np.r_[a - math.tau, a, a + math.tau], np.r_[r, r, r]); return np.stack([np.cos(t) * r, np.sin(t) * r], 1)
 out = around(edge); square = out / np.abs(out).max(1)[:, None] * HALF; up = lambda P, z: [(*world(x + HOLE[0], y + HOLE[1]), z) for x, y in np.r_[P, P[:1]]]; mix = lambda t: square + (out - square) * t
-sheet(k, [up(mix(t), SEA) for t in (1, .72, .46, .24, .09, 0)], col='#a5cfe4', m='ice', gloss=.55); sheet(k, [up(square, SEA), up(square, -.30)], (*world(*HOLE), -.1), col='#d5eef8', m='ice', gloss=.6, smooth=30)
+def ice():
+    """In two halves. split.py cuts what is longer than 14 m, and from the air that cut would be a line with stairs. This one is straight and lies under the jetty.
+    One half is lower by the thickness of a card, because what shares its corners counts as one."""
+    for half, z in ((range(8, 25), SEA - .004), (range(24, 41), SEA)): sheet(k, [[(*world(x + HOLE[0], y + HOLE[1]), z) for x, y in mix(t)[np.array(half) % 32]] for t in (1, .72, .46, .24, .09, 0)], col='#a5cfe4', m='ice', gloss=.55)
+sheet(k, [up(square, SEA), up(square, -.30)], (*world(*HOLE), -.1), col='#d5eef8', m='ice', gloss=.6, smooth=30)
 sheet(k, [up(square * t, -.10) for t in (1, .6, .2, .01)], col='#16707f', m='glass', gloss=.95); GLOW = np.array([*world(HOLE[0] + .35, HOLE[1] - .3), 0]); shine(k, lambda P: .10 + .75 * np.exp(-(np.linalg.norm((P - GLOW)[:, :2], axis=1) / .55) ** 2)); k.lamp(*GLOW[:2], .06, 3.6, '#7fe3f0', 1.1, .12, .8)
 with at(HOLE[0], HOLE[1] + HALF, z=0):                                                                                                                                   # the ladder
     for s in (1, -1): k.tube([(s * .24, -.10, -.5), (s * .24, -.10, PIER + .50), (s * .24, .04, PIER + .62), (s * .24, .34, PIER + .60), (s * .24, .40, PIER)], .034, col='#d9b27c', m='wood', n=6, round=False)
@@ -156,4 +160,8 @@ for name, x, y, z, look in (('husky1', -.55, 1.85, YARD, 60), ('perch1', -1.95, 
 for kind, x, y, h in (('birch', 8.0, -1.0, 6.4), ('spruce', 7.6, -2.8, 8), ('spruce', 8.8, 2.7, 3.8), ('spruce', 10.2, 1.0, 4.4)):                  # the low ones: from the air one sees the soapbox track behind them
     wx, wy = world(x, y); k.spot('tree_' + kind, wx, wy, island.ground(wx, wy)); k.meta['spots'][-1]['h'] = h
 
-peel(k, island.ground); k.save()
+def core():
+    """A plain room inside the log walls. Nobody sees it, and as a `sign` it gets no brush strokes. But from the air only big bodies are drawn with lines (bodies.js), and a wall of single logs is none."""
+    w, a, b = 1.66, -.74, 2.16; P = [(-w, a), (w, a), (w, b), (-w, b)]
+    with at(2.45, .45, -90, z=1.5): k.mesh([(x, y, z) for z in (.10, 1.68) for x, y in P], [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], m='sign', smooth=0, keep=True)
+peel(k, island.ground); ice(); core(); k.save()        # these two come last: peel takes away what is hidden, and would leave teeth where the ice goes under the shore

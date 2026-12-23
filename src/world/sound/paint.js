@@ -16,7 +16,7 @@ export class Paint {
 
   static get recordings() {
     const some = (name, n) => Array.from({ length: n }, (_, i) => `${name}:${i}`);
-    return [...some('draw', LINES), ...some('brush', BRUSHES), ...NOTES.map(note => `breath:${note}`), 'wave'];
+    return [...some('draw', LINES), ...some('brush', BRUSHES), ...NOTES.map(note => `breath:${note}`), 'wave', 'dawn'];
   }
 
   /** A pencil draws long lines, one after the other. amount: from 0, one line far away, to 1, a hand that draws a whole house. */
@@ -45,6 +45,12 @@ export class Paint {
     for (let i = Math.round(amount * 2.4); i >= 0; i--) this.stroke(now + i * mix(.2, .42, random()), mix(.3, 1, amount) * this.fresh);
     this.waiting = Math.max(this.waiting, amount * this.fresh);
     this.fresh *= .82;
+  }
+
+  /** The camera rises from the summit, and two seconds later the first daylight runs over the sea and the island. */
+  dawn() {
+    const { desk, music } = this, at = music.next + Math.round((desk.now + 2.1 - music.next) / BEAT) * BEAT;
+    desk.play('dawn', { when: at, volume: .36, hall: .5, to: this.canvas });
   }
 
   /** One pull of the brush. */

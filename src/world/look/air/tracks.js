@@ -1,5 +1,5 @@
 // What wheels press into the ground: a picture of the whole island that remembers where they rolled and where they slid.
-// ground.js reads it for every stroke, so a track is not a line on top of the paint. The strokes themselves turn and darken. For hard ground see skids.js.
+// earth.js reads it for every stroke, so a track is not a line on top of the paint. The strokes themselves turn and darken. For hard ground see skids.js.
 import * as T from 'three';
 import { asideOf, slideOf } from './wheels.js';
 
@@ -12,7 +12,7 @@ const STEP = .07;                                      // a wheel prints again a
 const PRESS = { snow: .7, deepsnow: 1, sand: .9, grass: .55, dirt: .4 }, SMEAR = { dirt: .6, snow: .3, grass: .8, ice: .3 };
 
 /**
- * For ground.js, after `struct Earth` and `onMap`. Call trodden(e, p) at the end of earthAt.
+ * For earth.js, after `struct Earth` and `onMap`. Call trodden(e, p) at the end of earthAt.
  * uTracks: red and green say which way the wheel went (as a doubled angle, because a track has no front), blue is earth that was torn up, alpha is depth.
  */
 export const TRACKS = /* glsl */`

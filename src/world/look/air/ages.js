@@ -7,14 +7,19 @@ import { letter } from '../drawing/letters.js';
 
 const NAMED = [0, 8, 15, 19, 20, 22];                 // the ages that the story names
 /**
- * long, wide: how far a letter of height 1 is stretched along the road and across it. most: the widest a number may get. left: how far its middle lies left of
- * the middle of the road, all in meters. The numbers are this long because they are read from 15 to 25 meters away and from low above the road. Closer
- * than that the own car hides them, until it passes them on the right.
+ * long, wide: how far a letter of height 1 is stretched along the road and across it. most: the widest a number may get. side: how far its middle lies to the
+ * right of the middle of the road. lean: how far it goes to the right with every meter ahead, so that it stands upright in the eyes of somebody who comes
+ * around the bend. All in meters. They are this long because they are read from 15 to 30 meters away. Closer than that the own car hides them.
  */
-const USUAL = { long: 8.5, wide: 1.9, most: 2.2, left: 1.35 };
-/** The 0 lies next to the parked car, in the line of the first ring, like the height in a contour line. back: how far its middle lies before that of the ring. */
-const FIRST = { long: 3.2, wide: 1.9, most: 1.9, left: 1.6, back: 2.8 };
-const RING = 3.3;                                      // from the middle of a ring to where a number may end, in meters
+const USUAL = { long: 8.5, wide: 1.9, most: 2.2, side: -1.15, lean: .06 };
+const OTHERS = {
+  /* It lies next to the parked car, in the line of the first ring, like the height in a contour line. back: how far its middle lies before that of the ring. */
+  0: { long: 3.2, wide: 1.9, most: 1.9, side: -1.6, lean: 0, back: 2.8 },
+  /* The road falls there, and the car hides more of what is ahead. So it is longer, and on the right, where it can be seen beside the car. */
+  20: { ...USUAL, long: 12, side: 1.2, lean: .04 },
+};
+const EDGE = .1;                                       // no number comes closer to the edge of the road
+const BEFORE = .5;                                     // a number ends this many meters before the card of its chapter opens
 /** How broad the lines are: those along the road as a share of its letters' width, those across it in meters. If they were stretched like the letters, they would be blocks. */
 const PEN = { along: .145, across: .62 };
 
@@ -30,16 +35,17 @@ function meterOf(age) {
 export const birthdays = () => Array.from({ length: story.at(-1).age + 1 }, (_, year) => ({ year, s: meterOf(year) }));
 
 /**
- * The numbers on the road: [{ kind, width, lines, scale, pen, place }, ...]. kind: the surface. width and lines: see letter().
- * scale: how far a letter of height 1 is stretched, and pen: how broad the brush is, both across the road and along it, in meters. place(x, y): where a point of the text lies, [x, y, z].
- * The number plate of the car turns to a new age at meterOf(age). There the car rolls over the number, or it has just done so if there is a ring.
+ * The numbers on the road: [{ width, lines, scale, pen, place }, ...]. width and lines: see letter(). scale: how far a letter of height 1 is stretched, and
+ * pen: how broad the brush is, both across the road and along it, in meters. place(x, y): where a point of the text lies, [x, y, z].
+ * The number plate of the car turns to a new age at meterOf(age). If a card opens there, the car has just rolled over the number, otherwise it is in the middle of it.
  */
 export const numbersOn = line => NAMED.map(age => {
-  const s = meterOf(age), { long, wide, most, left, back } = age ? USUAL : FIRST, { width, lines } = letter(String(age)), across = Math.min(wide, most / width);
-  let from = back ? s - back - long / 2 : story.some(ring => Math.abs(ring.s - s) < 1) ? s - RING - long : s - long / 2;
-  while (line.kind(from) !== line.kind(s)) from += .25;                      // no number lies half in the snow
+  const s = meterOf(age), { long, wide, most, side, lean, back } = OTHERS[age] ?? USUAL, { width, lines } = letter(String(age)), across = Math.min(wide, most / width), card = story.some(chapter => chapter.age === age);
+  let to = back ? s - back + long / 2 : card ? s - BEFORE : s + long / 2;
+  while (line.kind(to) !== line.kind(to - long)) to -= .25;                 // no number lies half on earth and half on asphalt
+  const room = line.width(to - long / 2) / 2 - EDGE - (across * width + lean * long) / 2, middle = Math.min(Math.max(side, -room), room);
   const scale = [across, long], pen = [PEN.along * across, Math.min(PEN.along * long, PEN.across)];
-  return { kind: line.kind(s), width, lines, scale, pen, place: (x, y) => { const p = line.at(from + y * long, (x - width / 2) * across - left); return [p.x, p.y, p.z]; } };
+  return { width, lines, scale, pen, place: (x, y) => { const p = line.at(to + (y - 1) * long, (x - width / 2) * across + middle + (y - .5) * long * lean); return [p.x, p.y, p.z]; } };
 });
 
 /** Tells how far a point of the text is from the lines of a number: 0 in their middle, 1 at the edge of the pen. */

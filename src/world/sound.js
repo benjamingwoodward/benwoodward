@@ -99,6 +99,7 @@ export function makeSound({ context: given, shelf: filled } = {}) {
     ...Object.fromEntries(touch),
     draw: ({ amount }) => paint.draw(amount),
     paint: ({ amount }) => paint.paint(amount),
+    dawn: () => paint.dawn(),
     horn: () => ride.horn(),
   };
 
