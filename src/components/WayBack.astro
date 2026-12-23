@@ -1,0 +1,20 @@
+---
+// Below the story: the town as the driver sees it, as the way back to the island.
+import { town } from "../data/poster";
+---
+<figure class="way-back">
+  <img src={town.src} srcset={town.srcset} sizes="(min-width: 1180px) 1180px, 92vw" width={town.width} height={town.height} alt={town.alt} loading="lazy" decoding="async" />
+  <figcaption>
+    <span class="caption">{town.caption}</span>
+    <a href="#world">Back to the island</a>
+  </figcaption>
+</figure>
+<style>
+  .way-back { position: relative; padding-bottom: clamp(64px, 7.5vw, 108px); }
+  img { width: 100%; background: var(--blue-deep); }
+  figcaption { display: grid; justify-items: start; gap: 22px; margin-top: 12px; }
+  .caption { font: 400 15px/1.4 var(--font-display); color: var(--ink-soft); }
+  a { padding-block: 9px; font: 400 clamp(19px, 1.6vw, 23px)/1.3 var(--font-display); text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  /* the whole picture can be pressed */
+  a::after { content: ""; position: absolute; inset: 0; }
+</style>

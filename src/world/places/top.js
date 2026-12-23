@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { awake, breeze, headingOf, makePassing, makeSpring } from './motion.js';
 
-const OPEN = 1.35, STAYS = 2.2;                        // how far a letter box opens, in radians, and for how many seconds. Its name is on the door, so it closes again
+const GREETS = 5.6;                                    // meters between the car and the letter boxes: they come into full view now
+const OPEN = 1.35, STAYS = 3.4;                        // how far a letter box opens, in radians, and for how many seconds. Its name is on the door, so it closes again
 const VOICES = [1, 1.06, .95];                         // no two boxes sound the same
 const SHUT = { wide: .22, tall: 1.9 };                 // the size of the closed umbrella, compared to the open one
 const ARRIVED = 19;                                    // meters between the car and the lighthouse when it comes into the picture
@@ -32,7 +33,7 @@ export function create({ part, car, calm, play, sees, apart }) {
   const umbrella = part('umbrella'), beam = part('beam'), hoist = part('hoist'), rope = part('rope'), flag = part('flag'), scope = part('scope');
   const doors = ['door_linkedin', 'door_x', 'door_github'].map(part);
   if (!umbrella || !doors[1]) return {};
-  const boxes = doors.map((door, i) => makeBox(door, VOICES[i], play)), here = doors[1].object.position, comes = makePassing(car, here, 10);
+  const boxes = doors.map((door, i) => makeBox(door, VOICES[i], play)), here = doors[1].object.position, comes = makePassing(car, here, GREETS);
   const tower = umbrella.object.position, cloth = makeSpring({ period: 1.3, calm: .5, at: 1 }), winch = makeSpring({ period: 7, calm: 1 });
   const gaze = makeSpring({ period: 1.4, calm: .8 }), looks = scope && headingOf(scope), hangs = new T.Vector3();
   let time = 0, ready = false, wait = 0, aim = 0;      // ready: the umbrella is closed and the parcel is on the ground. aim: where the telescope wants to look
@@ -41,7 +42,8 @@ export function create({ part, car, calm, play, sees, apart }) {
   return {
     honk() { if (car.y > here.y - 4) greet(); },
     tick(dt, near) {
-      const above = car.y > here.y - 4, arrived = above && Math.hypot(car.x - tower.x, car.z - tower.z) < ARRIVED, alive = calm ? 0 : awake(near);       // the road passes below the lighthouse once before it gets up here
+      const above = car.y > here.y - 4, arrived = above && Math.hypot(car.x - tower.x, car.z - tower.z) < ARRIVED;           // the road passes below the lighthouse once before it gets up here
+      const alive = calm ? 0 : awake(near);
       time += dt;
       if (comes() && above) greet();
       for (const box of boxes) box.tick(dt);

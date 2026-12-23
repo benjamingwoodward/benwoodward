@@ -1,11 +1,12 @@
 // Conducts the song, a little ahead of time. Which voices may play depends on the places the car has reached, how loud they are on where it is.
 import { Ensemble, recordings } from './ensemble.js';
 import { mix } from './numbers.js';
-import { ANYWHERE, BEAT, FORM, PARTS, STEP, line } from './song.js';
+import { ANYWHERE, BEAT, FORM, PARTS, STEP, WAVE, line } from './song.js';
 import { PHRASES, SCENES, VOICES } from './voices.js';
 
 const AHEAD = .8;                                      // seconds between writing a beat down and hearing it. Longer than any hiccup of the page
 const SINGERS = ['glass', 'strings', 'kantele', 'mallet', 'toy', 'piano'];     // who can take over the tune, newest first
+const SUMMIT = SCENES.at(-1);
 const ACCENTS = [1, .62, .74, .62, .86, .62, .74, .62];                        // how loud each sixteenth of half a bar is
 
 export class Music {
@@ -15,33 +16,34 @@ export class Music {
   round = 0;
   guest = 0;                                           // until when a new voice introduces itself
   star = null;                                         // the new voice, which then has the tune until the part is over
+  feast = false;                                       // the lift and the tune after it: everybody plays, even if the car stands still
   hear = null;                                         // somebody who wants to know every beat before it is played: { at, chord, climb }
 
   // ---------------------------------------------------------------- what the story asks for
 
   /**
    * The car has reached a place: its voice joins. Takes one id or a list, and does nothing for a place it knows already.
-   * Only the last one introduces itself, so a jump on the map does not play ten phrases at once.
-   * Returns the seconds until the fullest moment if the summit was reached, otherwise 0.
+   * Only the last one introduces itself, so a list of ten does not play ten phrases at once.
+   * 'top' alone is the car that arrives at the summit. Then it returns the seconds until the paint should set off, otherwise 0.
    */
   reach(ids) {
-    let top = 0;
     for (const id of [ids].flat()) {
       if (this.places.has(id)) continue;
       this.places.add(id);
-      if (PHRASES[id]) this.greeting = id;
-      if (id === 'top') { this.greeting = this.star = null; top = this.lift(); }
+      this.greeting = id in PHRASES ? id : null;
     }
     this.gather();
-    return top;
+    return ids === 'top' && !this.feast ? this.lift() : 0;
   }
 
-  /** Two bars that climb, and then the tune with everybody. Returns the seconds until that moment, so that the picture can meet it. */
+  /** One bar that climbs, and then the tune with everybody. Returns the seconds until the paint has to set off, to be at the horizon with the first note of the tune. */
   lift() {
     if (!this.desk) return 0;
+    this.greeting = this.star = null;
     this.part = -1;
-    this.beat = 0;
-    return this.next + 8 * BEAT - this.desk.now;
+    this.beat = this.guest = 0;
+    this.feast = true;
+    return this.next + 4 * BEAT - WAVE - this.desk.now;
   }
 
   /** Sound was switched on: begin with the next breath. */
@@ -56,7 +58,7 @@ export class Music {
   gather() {
     if (!this.desk) return;
     const order = ['start', ...Object.keys(PHRASES), 'top'], last = Math.max(...[...this.places].map(id => order.indexOf(id)));
-    for (const [name, { from }] of Object.entries(VOICES)) if (this.places.has(from) || order.indexOf(from) <= last + 2) this.desk.shelf.ask(...recordings(name));
+    for (const [name, { from }] of Object.entries(VOICES)) if (this.place === SUMMIT || order.indexOf(from) <= last + 2) this.desk.shelf.ask(...recordings(name));
   }
 
   /** The next sixteenth, for sounds that want to be in time. */
@@ -74,6 +76,8 @@ export class Music {
       this.beat += missed;
       this.notes = null;
     }
+    const place = SCENES.find(({ until }) => meters < until);
+    if (place !== this.place) { this.place = place; this.gather(); }
     if (this.greeting) this.greet();
     while (this.next < desk.now + AHEAD) {
       if (this.guest && this.next > this.guest && this.beat % 4 === 0) {    // the newcomer has said hello
@@ -81,12 +85,12 @@ export class Music {
         if (this.part === 0) { this.part = 1; this.beat = 0; }              // nobody wants to wait for the end of the clearing now
       }
       while (this.beat >= 4 * this.song.tune.length) this.turn();
-      if (this.beat % 8 === 0 || !this.scene) this.scene = SCENES.find(({ until }) => meters < until);
+      if (this.beat % 8 === 0 || !this.scene) this.scene = place;
       if (this.beat % 4 === 0 || !this.notes) this.compose(this.beat >> 2);
       this.balance(energy, night);
       const from = this.beat % 4 * 4;
       for (const note of this.notes) if (note.step >= from && note.step < from + 4) this.band.perform(note, this.next + (note.step - from) * STEP);
-      this.hear?.({ at: this.next, chord: this.chord(from), climb: this.part < 0 ? this.beat / 8 : undefined });
+      this.hear?.({ at: this.next, chord: this.chord(from), climb: this.part < 0 ? this.beat / 4 : undefined });
       this.next += BEAT;
       this.beat++;
     }
@@ -96,6 +100,7 @@ export class Music {
   turn() {
     this.star = null;
     this.beat -= 4 * this.song.tune.length;
+    this.feast = this.part < 0;
     this.part = this.part < 0 ? FORM.length - 1 : this.part + 1;
     if (this.part === FORM.length) { this.part = 0; this.round++; }
   }
@@ -111,7 +116,7 @@ export class Music {
   compose(bar) {
     const { part, scene, harmony } = this;
     this.notes = [];
-    this.swell = part < 0 ? mix(.6, 1, bar) : FORM[part][1] * (.94 + .12 * Math.sin(Math.PI * (bar % 4 + .5) / 4));                 // four bars are one breath
+    this.swell = part < 0 ? .5 : FORM[part][1] * (.94 + .12 * Math.sin(Math.PI * (bar % 4 + .5) / 4));                 // four bars are one breath
     this.leads = new Map(this.singers(part));
     for (const [name, voice] of Object.entries(VOICES)) {
       if (!this.here(name) || !scene.mix[name]) continue;
@@ -123,7 +128,7 @@ export class Music {
     this.melody(bar);
   }
 
-  write(voice, step, note, long, loud) { this.notes.push({ voice, step, note, long, loud: loud * this.swell * (this.part < 0 ? 1 + .25 * step / 16 : 1) }); }
+  write(voice, step, note, long, loud) { this.notes.push({ voice, step, note, long, loud: loud * this.swell * (this.part < 0 ? 1 + step / 16 : 1) }); }
   sing(voice, notes, octaves, loud) { for (const { at, note, long } of notes) this.write(voice, at * 2, note + 12 * octaves, long * 2, loud); }
 
   /** The figure a voice repeats, on the notes of the chord. */
@@ -151,7 +156,7 @@ export class Music {
     const { part, round, scene: { answer }, song, leads } = this, climb = part < 0;
     if (this.next >= this.guest) {                                          // nobody talks over the newcomer
       const tune = song.again && (round + part) % 2 ? song.again : song.tune;
-      for (const [name, octaves] of leads) this.sing(name, tune[bar], octaves, VOICES[name].solo * (climb ? 1.1 : 1));
+      for (const [name, octaves] of leads) this.sing(name, tune[bar], octaves, VOICES[name].solo * (climb ? 1.5 : 1));
       if (answer && this.here(answer) && !leads.has(answer)) this.sing(answer, song.answer[bar], VOICES[answer].lift, .7 * VOICES[answer].solo);
     }
     if (climb || bar < song.tune.length - 1) return;
@@ -167,19 +172,21 @@ export class Music {
       return [who, VOICES[who].lift + (high && who === wanted ? 1 : 0)];
     });
   }
-  here(name) { return this.places.has(VOICES[name].from); }
+  /** At the summit everybody is here, also for those who took a short cut over the map. */
+  here(name) { return this.places.has(VOICES[name].from) || this.scene === SUMMIT && this.places.has('top'); }
 
   // ---------------------------------------------------------------- who is heard
 
   /** Who is how loud, here on the road and at this point of the piece. */
   balance(energy, night) {
+    if (this.feast) energy = 1;
     for (const [name, voice] of Object.entries(VOICES)) {
       let share = this.here(name) ? this.scene.mix[name] ?? 0 : 0;
       if (this.leads.has(name)) share = Math.max(share, .9);
       if (voice.drives) share *= mix(.3, 1, energy) * mix(1, .75, night);
       if (voice.figure && !voice.few) share *= this.song.calm ?? 1;
       if (this.next > this.guest) this.band.level(name, share, 1.1);
-      if (voice.sweep) this.band.sweep(name, this.part < 0 ? 1.3 : .5 - .5 * Math.cos((this.round * 160 + this.part * 32 + this.beat) * Math.PI / 20));
+      if (voice.sweep) this.band.sweep(name, this.feast ? 1.2 : .5 - .5 * Math.cos((this.round * 160 + this.part * 32 + this.beat) * Math.PI / 20));
     }
   }
 

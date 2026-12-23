@@ -3,6 +3,7 @@ import { hertz, mix } from './numbers.js';
 import { BEAT, STEP } from './song.js';
 
 const LINES = 6, BRUSHES = 8;                          // how many recordings of each there are
+const LIFT = [1, 3, 2, 1];                              // strokes on every beat of the lift: the brush is dipped, then the paint runs away from the car
 const NOTES = [59, 62, 65, 68, 71, 74, 77, 80];        // the breath is recorded on these, everything in between is played a little faster or slower
 const { random } = Math;
 
@@ -15,7 +16,7 @@ export class Paint {
 
   static get recordings() {
     const some = (name, n) => Array.from({ length: n }, (_, i) => `${name}:${i}`);
-    return [...some('draw', LINES), ...some('brush', BRUSHES), ...NOTES.map(note => `breath:${note}`)];
+    return [...some('draw', LINES), ...some('brush', BRUSHES), ...NOTES.map(note => `breath:${note}`), 'wave'];
   }
 
   /** A pencil draws long lines, one after the other. amount: from 0, one line far away, to 1, a hand that draws a whole house. */
@@ -47,18 +48,20 @@ export class Paint {
   }
 
   /** One pull of the brush. */
-  stroke(when, loud) {
+  stroke(when, loud, hall = .3) {
     this.number = (this.number + 1 + Math.floor(random() * (BRUSHES - 1))) % BRUSHES;              // never the same twice in a row
     this.desk.play(`brush:${this.number}`, {
-      when, volume: .17 * loud * mix(.7, 1, random()), pitch: mix(.78, 1.22, random()), pan: (random() - .5) * .7, hall: .3, to: this.canvas,
+      when, volume: .17 * loud * mix(.7, 1, random()), pitch: mix(.78, 1.22, random()), pan: (random() - .5) * .7, hall, to: this.canvas,
     });
   }
 
   /** The music tells every beat that it is about to play. climb: 0 to 1 while everything rises to the summit, otherwise nothing. */
   beat({ at, chord, climb }) {
     const { desk } = this;
-    if (climb !== undefined) {                                                                    // the whole island is being painted: more and more brushes, on every beat
-      for (let i = 0; i <= climb * 2.2; i++) this.stroke(Math.max(at - .5 + i * .23, desk.now), mix(.35, 1.1, climb));
+    if (climb !== undefined) {                                                                    // the whole island is being painted, all the way to the horizon
+      const strokes = LIFT[climb * 4];
+      for (let i = 0; i < strokes; i++) this.stroke(Math.max(at - .3 + i * BEAT / strokes, desk.now), climb ? 1.3 - climb : .5, mix(.2, 1, climb));
+      if (!climb) desk.play('wave', { when: at + BEAT, volume: .24, hall: .3, to: this.canvas });
       this.waiting = mix(.45, 1.1, climb);
     }
     if (!this.waiting) return;

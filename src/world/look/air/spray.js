@@ -1,0 +1,105 @@
+// Everything quick: what the car throws up and knocks down (see trails.js), paint and confetti when a ring is reached, and whatever the places ask for.
+// It is one list that goes around: the oldest stroke becomes the newest. The shader works out where each one is from its birth alone.
+import * as T from 'three';
+import { BRUSH } from '../materials.js';
+import { float, makeDabs } from './dabs.js';
+
+const COUNTS = [200, 260, 480, 600];                   // how many strokes can be in the air, by quality
+export const DENSE = [.33, .5, .85, 1];                 // and which share of what is asked for is thrown
+
+/**
+ * life: seconds. fall: how it is pulled down, in m/s2, or up if negative. drag: how soon the air stops it, per second. from, to: width at the beginning and
+ * at the end, in meters. long: length by width. fast: what speed adds to the length, in seconds. spin: turns per second. much, cover, blur: see dabs.js.
+ * flat: 1 for bits of paper that turn over and over. light: 1 for what shines by itself.
+ */
+const KINDS = {
+  powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .09, to: .46, long: 1.35, fast: .05, spin: 0, much: .66, cover: 1, blur: .30, brush: BRUSH.soft },
+  dust: { life: 1.6, fall: -.12, drag: 2.7, from: .14, to: .80, long: 1.5, fast: .04, spin: 0, much: .34, cover: .95, blur: .40, brush: BRUSH.soft },
+  sand: { life: .95, fall: 6, drag: 1.2, from: .045, to: .15, long: 1.6, fast: .035, spin: 0, much: .85, cover: 1, blur: .10, brush: BRUSH.dab },
+  grass: { life: 1.05, fall: 7.5, drag: .9, from: .04, to: .035, long: 4, fast: 0, spin: 1.4, much: 1, cover: 1, blur: 0, brush: BRUSH.flick },
+  water: { life: .95, fall: 9, drag: .5, from: .055, to: .11, long: 1.5, fast: .05, spin: 0, much: .92, cover: .85, blur: .05, brush: BRUSH.drop },
+  leaf: { life: 2.3, fall: 1.9, drag: 2.1, from: .10, to: .09, long: 1.6, fast: 0, spin: .8, much: 1, cover: 1, blur: 0, brush: BRUSH.dab },
+  paint: { life: 1.8, fall: 5.2, drag: .8, from: .14, to: .10, long: 2.6, fast: .06, spin: .15, much: 1, cover: 1, blur: 0, brush: BRUSH.loaded },
+  breath: { life: 2.8, fall: -.40, drag: 2.2, from: .07, to: .52, long: 1.3, fast: .02, spin: 0, much: .30, cover: .9, blur: .60, brush: BRUSH.soft },
+  confetti: { life: 4.8, fall: 2.6, drag: 1.9, from: .13, to: .13, long: 1.6, fast: 0, spin: .5, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, flat: 1 },
+  spark: { life: .72, fall: 9, drag: .4, from: .046, to: .020, long: 2, fast: .075, spin: 0, much: 1, cover: .85, blur: .10, brush: BRUSH.drop, light: 1 },
+};
+const NAMES = Object.keys(KINDS), LONGEST = Math.max(...Object.values(KINDS).map(({ life }) => life)) * 1.3;            // seconds until the last stroke is surely gone
+
+const rgb = (...colors) => colors.map(color => (typeof color === 'string' ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : color));
+/** The colors of each kind, if nobody asks for others. */
+export const COLORS = {
+  powder: rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb'), dust: rgb('#cfa27c', '#b98c6e', '#dcb891', '#a98a86'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
+  grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: rgb('#e6f2fa', '#bcd8ec', '#ffffff'), leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
+  paint: rgb('#e2563c', '#f0b03e', '#3f86c8', '#fff3ea'), confetti: rgb('#e2563c', '#f0b03e', '#3f86c8', '#5c9a47', '#fff3ea', '#e8889c'), spark: rgb('#fff1cc', '#ffd98a', '#ffc060'),
+  petal: rgb('#ffe3ea', '#f7c3d0', '#fff6f2'), rubber: rgb('#a9a3b4', '#8d8aa2', '#beb6bc'),
+};
+
+const row = (name, keys, type = `vec${keys.length}`) => `const ${type} ${name}[${NAMES.length}] = ${type}[](${NAMES.map(kind => `${type}(${keys.map(key => float(KINDS[kind][key] ?? 0)).join(', ')})`).join(', ')});`;
+const VERTEX = /* glsl */`
+attribute vec4 aBorn, aFling, aTint;                     /* aBorn: where and when. aFling: how fast, and the kind with a random number behind the point */
+${row('MOVE', ['life', 'fall', 'drag', 'spin'])} ${row('SIZE', ['from', 'to', 'long', 'fast'])}
+${row('LOOK', ['much', 'cover', 'blur', 'brush'])} ${row('SORT', ['flat', 'light'])}
+void main() {
+  gl_Position = vec4(2., 2., 2., 1.); int kind = int(aFling.w); float own = fract(aFling.w) * 1.01, t = uTime - aBorn.w;
+  vec4 move = MOVE[kind], size = SIZE[kind], see = LOOK[kind]; float age = t / (move.x * (.65 + .6 * own)); if (age < 0. || age >= 1.) return;
+
+  /* the air slows it down */
+  float eased = (1. - exp(-move.z * t)) / move.z; vec3 w = aFling.xyz * exp(-move.z * t) - vec3(0., move.y * eased, 0.);
+  vec3 P = aBorn.xyz + aFling.xyz * eased + uWind * (t - eased) * .6 - vec3(0., move.y / move.z * (t - eased), 0.);
+  float floor_ = max(landAt(P.xz), -.02) + .05; if (P.y < floor_) { P.y = floor_; w = vec3(0.); }
+  vec3 E = P - cameraPosition; float dist = length(E); if (dot(E, uAhead) < .3) return;
+
+  vec3 V = E / dist, D = w - V * dot(w, V), idle = onScreen(own * 40. + t * move.w * 6.28); float speed = length(D), clear_ = 1. - see.z;
+  float wid = max(mix(size.x, size.y, pow(age, .6)) * (.7 + .6 * own) * mix(1., smoothstep(1., .72, age), clear_), 2.2 * dist / uPx), len = wid * size.z + speed * size.w;
+  D = speed > .4 && move.w < .5 ? normalize(D + idle * speed * .15) : idle;
+  vec3 c = tone(fogged(toLinear(aTint.rgb) * caught(P) * 1.1, P));
+  if (SORT[kind].x > 0.) { float turned = sin(t * (6. + 7. * own) + own * 60.); wid *= .18 + .82 * abs(turned); c *= turned > 0. ? 1.12 : .72; }      /* paper shows its bright side, its edge, its dark side */
+  if (SORT[kind].y > 0.) c = toLinear(aTint.rgb) * mix(vec3(1.5, 1.35, .9), vec3(1.4, .40, .07), smoothstep(.05, .75, age));             /* it cools down from white over gold to orange */
+  vC = c; vC2 = turnHue(c, (own - .5) * .5, 1.1) * (.80 + .3 * own);
+  dab(P, D, len, wid, see.w + floor(own * 3.99), own < .5 ? 1. : -1., .06);
+  look(see.x * smoothstep(0., .05, age) * mix(1. - smoothstep(.35, 1., age), 1., clear_ * clear_), see.y, see.z, 0.);
+}`;
+
+export function makeSpray(kit) {
+  const most = COUNTS[3], born = new Float32Array(most * 4).fill(-99), fling = new Float32Array(most * 4), tint = new Uint8Array(most * 4);
+  const attributes = { aBorn: new T.InstancedBufferAttribute(born, 4), aFling: new T.InstancedBufferAttribute(fling, 4), aTint: new T.InstancedBufferAttribute(tint, 4, true) }, lists = Object.values(attributes);
+  for (const list of lists) list.setUsage(T.DynamicDrawUsage);
+  const mesh = makeDabs(kit, { name: 'spray', count: most, attributes, order: 17, vertex: VERTEX });
+  let room = most, next = 0, now = 0, changed = false, last = -99, quiet = false, dense = 1;
+
+  /** Throws one stroke. kind: a name from KINDS. vx, vy, vz: meters per second. color: three numbers from 0 to 255. */
+  const put = (kind, x, y, z, vx, vy, vz, color) => {
+    const i = next * 4;
+    born[i] = x; born[i + 1] = y; born[i + 2] = z; born[i + 3] = now;
+    fling[i] = vx; fling[i + 1] = vy; fling[i + 2] = vz; fling[i + 3] = NAMES.indexOf(kind) + Math.random() * .98;
+    tint[i] = color[0]; tint[i + 1] = color[1]; tint[i + 2] = color[2];
+    next = (next + 1) % room;
+    changed = true;
+    last = now;
+  };
+
+  return {
+    group: mesh, put,
+    /**
+     * Throws many at once, in all directions. Everything in the last part can be left out. wide: how far around the point they start, in meters. out, up: how fast
+     * they leave it. vx, vz: how fast all of them move already. colors: each is '#e2563c' or [226, 86, 60]. Nothing happens for visitors who prefer less motion.
+     */
+    burst(kind, count, { x, y, z }, { wide = .2, out = 1.5, up = 2, vx = 0, vz = 0, colors } = {}) {
+      if (quiet) return;
+      const list = colors ? rgb(...colors) : COLORS[kind];
+      for (let i = 0; i < count * dense; i++) {
+        const a = Math.random() * 2 * Math.PI, r = wide * (.4 + .6 * Math.random()), v = out * (.4 + .8 * Math.random());
+        put(kind, x + Math.cos(a) * r, y, z + Math.sin(a) * r, vx + Math.cos(a) * v, up * (.35 + .9 * Math.random()), vz + Math.sin(a) * v, list[Math.random() * list.length | 0]);
+      }
+    },
+    quality(level) { room = COUNTS[level]; next %= room; dense = DENSE[level]; mesh.geometry.instanceCount = room; },
+    update({ time, calm }) {
+      now = time;
+      quiet = calm;
+      mesh.visible = now - last < LONGEST;
+      if (changed) for (const list of lists) list.needsUpdate = true;
+      changed = false;
+    },
+  };
+}

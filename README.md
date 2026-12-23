@@ -51,14 +51,14 @@ Addresses that search engines know from the time before are redirected in `verce
 
 ## Pictures of the island
 
-When the island has changed, two things need a refresh:
+When the island has changed, its pictures need a refresh:
 
 ```sh
-npm run drawing                                              # the line drawing on the first screen
-npm run view -- wide.png tall.png --share wide.png           # the pictures in public/island/
+npm run drawing               # the line drawing on the first screen, and what stands in for the island where it cannot run
+npm run view -- town.png      # the town from the bridge: the end of the story, and the card for shared links
 ```
 
-`view` cuts and saves the picture that stands in for the island where it cannot run (wide for screens, tall for phones) and the one that link previews show. `src/data/poster.ts` holds their addresses and descriptions.
+`view` starts from a large screenshot of the running island. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
 
 ## Visitors
 

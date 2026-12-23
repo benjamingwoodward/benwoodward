@@ -30,7 +30,10 @@ float bump(float x) { return exp(-x * x); }                /* not with pow(): be
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y);
+}
 
 /* The lines that single hairs leave behind. */
 float hairs(float x, float y, float s, float fine) {
@@ -98,8 +101,9 @@ void main() {
 const SMOOTH = { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: 4, depthBuffer: false };
 
 /** Draws one full picture with a fragment shader. */
-function bake(renderer, target, fragmentShader, uniforms = {}) {
-  const material = new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, depthTest: false, depthWrite: false });
+export function bake(renderer, target, fragmentShader, uniforms = {}, options = {}) {
+  const material = new T.ShaderMaterial({ ...options, uniforms,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, depthTest: false, depthWrite: false });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), material), scene = new T.Scene();
   sheet.frustumCulled = false;
   scene.add(sheet);
@@ -153,7 +157,8 @@ export function makeCoat(renderer, atlas, size = 1024) {
   for (let i = 0; i < COUNT; i++) {
     const x = random(), y = (i / COUNT + random() * .02) % 1, turn = (random() + random() - 1) * TURN, length = LENGTH * (.6 + .8 * random()), width = WIDTH * (.7 + .7 * random());
     const depth = random(), kind = KINDS[random() * 5 | 0] + (random() * 4 | 0), id = random() + Math.floor(random() * 255);
-    for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { a.push(x + u, y + v, length, width); b.push(turn, depth, kind, id); }    // copies all around, so that the tile has no seam
+    // copies all around, so that the tile has no seam
+    for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { a.push(x + u, y + v, length, width); b.push(turn, depth, kind, id); }
   }
   const quad = new T.PlaneGeometry(1, 1), strokes = new T.InstancedBufferGeometry();
   strokes.index = quad.index;

@@ -1,9 +1,10 @@
 // The sky: strokes on a sphere around the viewer. What each sky looks like is composed in skies.js, here it is drawn.
-// While one light of the day turns into the next, the new sky is painted over the old one, stroke by stroke. Stars, moon and northern lights are in air/.
+// While one light of the day turns into the next, the new sky is painted over the old one, stroke by stroke: a clearer or darker one comes down from
+// above, a burning one climbs up from the horizon where the sun is. So the sky is a picture at every moment of the way. Stars, moon and northern lights are in air/.
 import * as T from 'three';
 import { DAB } from './brushes.js';
 import { MOON } from './hours.js';
-import { composeSky } from './skies.js';
+import { composeSky, FROM_ABOVE } from './skies.js';
 import { CORNER } from './shapes.js';
 import { PLACE, QUAD } from './strokes.js';
 import { WATER } from './water.js';
@@ -14,7 +15,8 @@ uniform vec3 uSky[7];
 vec2 angles(vec3 d) { return vec2(atan(d.z, d.x), asin(clamp(d.y, -1., 1.))); }
 vec3 toward(vec2 a) { return vec3(cos(a.x) * cos(a.y), sin(a.y), sin(a.x) * cos(a.y)); }
 vec3 heaven(vec2 a) {
-  vec3 d = toward(a), c = mix(uSky[0], uSky[1], smoothstep(-.01, .065, a.y)); c = mix(c, uSky[2], smoothstep(.05, .15, a.y)); c = mix(c, uSky[3], smoothstep(.13, .29, a.y)); c = mix(c, uSky[4], smoothstep(.27, .62, a.y));
+  vec3 d = toward(a), c = mix(uSky[0], uSky[1], smoothstep(-.01, .065, a.y)); c = mix(c, uSky[2], smoothstep(.05, .15, a.y));
+  c = mix(c, uSky[3], smoothstep(.13, .29, a.y)); c = mix(c, uSky[4], smoothstep(.27, .62, a.y));
   float s = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), uSun), 0.); return c + uSunC * (pow(s, 40.) * .20 + pow(s, 700.) * 1.2);
 }
 /* 1: closed paint, 0: bare paper */
@@ -29,31 +31,54 @@ void main() {
   vec3 d = normalize(vD); vec2 a = angles(d), g = a * 57.29578;
   float ink = (rule(g.x, .5) + rule(g.y, .5)) * .07 + (rule(g.x / 5., .9) + rule(g.y / 5., .9)) * .20, o = acos(clamp(dot(d, uSun), -1., 1.)) * 57.29578;
   ink += rule(o / 10., 1.) * .42 * step(2., o) + line(o - 3., 1.4) * .7;
-  vec3 sheet = uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55, c = mix(sheet, tone(heaven(a)), smoothstep(.45, 1.05, skyPaint(a) + (noise(g * .45) - .5) * .4) * skyArrived(d, 1.));
-  if (d.y < 0.) c = mix(uPaper * .64, openSea(cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4), vec4(.5)), uBeyond);      // the sea behind everything that is drawn as water
+  vec3 sheet = uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55,
+    c = mix(sheet, tone(heaven(a)), smoothstep(.20, .80, skyPaint(a) + (noise(g * .45) - .5) * .4) * skyArrived(d, 1.));
+  // the sea behind everything that is drawn as water
+  if (d.y < 0.) c = mix(uPaper * .64, openSea(cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4), vec4(.5)), uBeyond);
   gl_FragColor = vec4(c, 1.);
 }`;
 
 /* The sky is painted after everything that stands in front of it, and its topmost strokes come first. So hardly any paint is wasted on what nobody sees.
-   aSpot: angles, length, width. aWay: direction, brush + 32 * how many strokes lie on this one, dryness, and the number of the sky with a random number
-   behind the point. aTint: color, and how strongly it shines (1/4 is normal). Moon, stars and northern lights hang in front of .99994, see air/. */
+   aSpot: angles, length, width. aWay: direction, brush + 32 * how many strokes lie on this one, dryness (and 1 more if it comes late), and the
+   number of the sky with a random number behind the point. aTint: color, and how strongly it shines (1/4 is normal). Moon, stars and northern lights hang in front of .99994, see air/. */
 const STROKE = /* glsl */`
-uniform vec3 uSkies; attribute vec4 aSpot, aWay, aTint;         /* uSkies: the number of the old sky, of the new one, and how much of the new one is there */
+attribute vec4 aSpot, aWay, aTint;
+uniform vec3 uSkies; uniform vec2 uComes;
+/* uSkies: the number of the old sky, of the new one, and how much of the new one is there. uComes: where its sun is around the horizon, and 1 if it comes from above */
+/* When the new sky reaches a point, from 0 to 1. r: a random number */
+float turnOf(vec2 a, float r) {
+  float up = smoothstep(-.03, .30, a.y), aside = .5 - .5 * cos(a.x - uComes.x), o = mix(up, aside, .3);
+  return mix(mix(o, 1. - o, uComes.y), r, .08);
+}
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
-  vec2 a = aSpot.xy; float r = fract(aWay.w), hour = floor(aWay.w), mine = hour == uSkies.x ? 1. - uSkies.z : hour == uSkies.y ? uSkies.z : 0.; if (mine <= 0.) return;
+  vec2 a = aSpot.xy, reach = vec2(cos(aWay.x) / max(cos(a.y), .2), sin(aWay.x)) * aSpot.z; float r = fract(aWay.w), hour = floor(aWay.w);
+  float one = turnOf(a + reach, r), two = turnOf(a - reach, r), first = min(one, two), last = max(one, two), start = one < two ? 1. : -1.;
+  // tide: how far the new sky has come. Its strokes are pulled along with the border, beginning at the end (start) that comes first.
+  // An old stroke leaves as soon as all of it is covered
+  float tide = smoothstep(0., .8, uSkies.z) * 1.1, mine = 0., whole = 1.;
+  if (hour == uSkies.y) { mine = tide - first; whole = clamp(mine / max(last - first, 1e-4), 0., 1.); }
+  else if (hour == uSkies.x) mine = last + .1 - tide;
+  if (mine <= 0. || whole < .12) return;
   vec3 d = toward(a); vec4 seen = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.3) return;
-  float full = skyPaint(a), grow = smoothstep(0., .1, smoothstep(0., .75, mine) * 1.1 - r), come = skyArrived(d, r); if (r > full || grow <= 0. || come <= 0.) return;      // come: it is pulled out from its start
+  float full = skyPaint(a), grow = smoothstep(0., .1, mine), come = skyArrived(d, r);
+  // the first rays shoot out of the sun when the paint has reached the horizon, see beyond() in drawing/arrival.js
+  if (aWay.z >= 1.) come *= clamp((uBeyond * 3. - 1.5 - acos(clamp(dot(d, uSun), -1., 1.)) * .9 - r * .2) / .35, 0., 1.);
+  if (r > full || come <= 0.) return;
+  if (whole == 1.) { whole = come; start = -1.; }
 
   float n = mod(aWay.y, 32.), over = floor(aWay.y / 32.) + (hour == uSkies.y ? 0. : 128.); vec2 k = corner(position.xy, n, 1.);
   vec3 E = normalize(vec3(-sin(a.x), 0., cos(a.x))), U = cross(E, d); U *= sign(U.y + 1e-5);
-  vec3 D = E * cos(aWay.x) + U * sin(aWay.x), S = -E * sin(aWay.x) + U * cos(aWay.x), P = d + D * aSpot.z * (come * (k.x + 1.) - 1.) + S * aSpot.w * grow / .74 * k.y;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * P, 1.); gl_Position.z = gl_Position.w * (.99994 + over * 2.2e-7); vUv = brush(k, n, 1.); if (!leads()) return;
+  vec3 D = E * cos(aWay.x) + U * sin(aWay.x), S = -E * sin(aWay.x) + U * cos(aWay.x), P = d + D * aSpot.z * start * (1. - whole * (1. - start * k.x)) + S * aSpot.w * grow / .74 * k.y;
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * P, 1.); gl_Position.z = gl_Position.w * (.99994 + over * 2.2e-7);
+  vUv = brush(k, n, 1.); if (!leads()) return;
 
-  vec3 c = toLinear(aTint.rgb) * aTint.a * 4., L = normalize(uUpward * .8 - uRight * .6); float q = fract(r * 57.31);
+  // lamps that flare up throw their light on the strokes of the sky behind them
+  vec3 lamp = uFlare.xyz - cameraPosition, off = cross(d, lamp), glow = vec3(1., .58, .22) * uFlare.w * .16 * exp(-dot(off, off) * .1) * step(0., dot(d, lamp));
+  vec3 c = toLinear(aTint.rgb) * aTint.a * 4. + glow, L = normalize(uUpward * .8 - uRight * .6); float q = fract(r * 57.31);
   vC = c; vC2 = turnHue(c, (q - .5) * .22, 1.06) * (.95 + .10 * fract(r * 91.7)); vShine = c * .08;
   vRelief = vec4(dot(L, D), dot(L, S), dot(L, D) * .5, dot(L, S) * .5) * .36;
-  vDry = aWay.z + (1. - full) * .12;
+  vDry = fract(aWay.z) + (1. - full) * .12;
 }`;
 
 const LAST = 100;                                      // drawn after everything else that is not transparent
@@ -65,7 +90,8 @@ export function makeSky({ stage, U, GLSL }, hours) {
     uniforms: U, depthWrite: false, fragmentShader: `${GLSL.LIT}${GLSL.PAPER}${WATER}${HEAVEN}${PAGE}`,
     vertexShader: 'varying vec3 vD; void main() { vec4 p = vec4(position.xy, 1., 1.), v = inverse(projectionMatrix) * p; vD = transpose(mat3(viewMatrix)) * v.xyz; gl_Position = p; }',
   });
-  const paint = new T.ShaderMaterial({ uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${HEAVEN}${STROKE}`, fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true, depthFunc: T.LessDepth });
+  const paint = new T.ShaderMaterial({ uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${HEAVEN}${STROKE}`,
+    fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true, depthFunc: T.LessDepth });
   const dome = new T.Mesh(new T.PlaneGeometry(2, 2), page), strokes = new T.Group(), skies = [];
   dome.name = 'sky'; strokes.name = 'sky strokes';
   dome.renderOrder = LAST;
@@ -101,7 +127,8 @@ export function makeSky({ stage, U, GLSL }, hours) {
     }
   };
 
-  const now = U.uSkies = { value: new T.Vector3() };
+  const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() };
+  const turnTo = (from, to, much) => { now.value.set(from, to, much); if (hours[to]) comes.value.set(-hours[to].sun[0] * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
   let last = 0, waiting = false, begun = false, gone = false;
 
   return {
@@ -115,9 +142,9 @@ export function makeSky({ stage, U, GLSL }, hours) {
       last = hour;
       U.uShineY.value = Math.sin(Math.asin(U.uSun.value.y) * (hours[Math.round(hour)].moon ? MOON : 1));
       if (jumped) waiting = false; else if (speed > JUMP) waiting = true;
-      if (!waiting) shown.set(Math.floor(hour + 1e-3), Math.floor(hour + 1e-3) + 1, Math.max(hour - Math.floor(hour + 1e-3), 0));
+      if (!waiting) turnTo(Math.floor(hour + 1e-3), Math.floor(hour + 1e-3) + 1, Math.max(hour - Math.floor(hour + 1e-3), 0));
       else if (speed < 1) {
-        if (Math.round(hour) !== shown.y) shown.set(shown.z < .5 ? shown.x : shown.y, Math.round(hour), 0);
+        if (Math.round(hour) !== shown.y) turnTo(shown.z < .5 ? shown.x : shown.y, Math.round(hour), 0);
         shown.z = Math.min(shown.z + dt / REPAINT, 1);
         waiting = shown.z < 1 && shown.x !== shown.y;
       }

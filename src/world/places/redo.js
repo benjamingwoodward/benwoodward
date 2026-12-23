@@ -5,7 +5,7 @@ import { awake, headingOf, isFar, makePath, makeSpring, pose, smooth, wrap } fro
 
 const BELT = .5;                                       // meters per second
 const STAMP = { deep: .28, down: .3, stays: .5, up: 1, ready: 1.2 };          // how far it comes down in meters, and when it is where, in seconds
-const BOTS = 1;                                        // meters per second
+const BOTS = 1, WHEELBASE = .56;                       // meters per second, and meters between the wheels of a robot
 const MAIL = { speed: 4.5, pause: 3.6, out: 13 };      // letters: meters per second, seconds between two, and how many meters they fly over the valley
 const GREEN = [[111, 232, 166], [205, 250, 222]];
 const SHINE = 6;                                       // meters: lamps so close to the big letters light them up
@@ -66,13 +66,21 @@ function makeBelt({ parts, part, play, look }, points) {
   };
 }
 
-/** A small robot on its way. On an open way it turns around at the end. */
-function makeBot(bot, points, closed) {
+/** A small robot on its way. On an open way it turns around at the end. On grass it leans with the ground, in the hall the floor is flat. */
+function makeBot(bot, points, closed, ground) {
   const { x, y, z } = bot.object.position, front = headingOf(bot), rest = new T.Vector3(x, y, z), here = new T.Vector3(), ahead = new T.Vector3();
   let nearest = 0;
   points.forEach((point, i) => { if (point.distanceTo(rest) < points[nearest].distanceTo(rest)) nearest = i; });
   const path = makePath(points.map((point, i) => i === nearest ? rest : point), { closed }), begin = path.find(rest), pace = makeSpring({ period: 1.6, calm: 1 });
   let at = begin, side = 1, yaw = front, waits = 0;
+  /** Puts it there. */
+  function stand() {
+    const east = -Math.sin(yaw) * WHEELBASE / 2, south = -Math.cos(yaw) * WHEELBASE / 2, high = (dx, dz) => ground.height(here.x + dx, here.z + dz);
+    const nose = high(east, south), tail = high(-east, -south), left = high(south, -east), right = high(-south, east), level = (nose + tail + left + right) / 4;
+    const grass = smooth(.16, .04, here.y - level);
+    pose(bot, here.x, here.y + (level - here.y) * grass, here.z, yaw, grass * Math.atan2(nose - tail, WHEELBASE), grass * Math.atan2(left - right, WHEELBASE));
+  }
+
   return {
     /** It stops, and looks at whoever honks. */
     startle() { waits = 2.2; },
@@ -85,7 +93,7 @@ function makeBot(bot, points, closed) {
       path.at(at, here);
       const sees = waits ? car : ahead, goal = at === begin && !waits ? front : Math.atan2(here.x - sees.x, here.z - sees.z);
       yaw += wrap(goal - yaw) * (1 - Math.exp(-3.5 * dt));
-      pose(bot, here.x, here.y, here.z, yaw);
+      stand();
     },
     reset() { at = begin; side = 1; yaw = front; pace.set(0); pose(bot, x, y, z, front); },
   };
@@ -123,7 +131,8 @@ export function create(ctx) {
   const { place, part, car, play, calm } = ctx, spots = [...place.spots].sort((a, b) => a.id < b.id ? -1 : 1);
   const line = start => spots.filter(({ id }) => id.startsWith(start)).map(({ p }) => p);        // the points of a belt, a way or a tube
   if (!part('press') || !part('ring') || !line('loop_').length) return {};
-  const belt = makeBelt(ctx, line('loop_')), bots = [makeBot(part('bot1'), line('bot1_'), false), makeBot(part('bot2'), line('bot2_'), true)];
+  const belt = makeBelt(ctx, line('loop_')), { ground } = ctx.stage;
+  const bots = [makeBot(part('bot1'), line('bot1_'), false, ground), makeBot(part('bot2'), line('bot2_'), true, ground)];
   const letters = [1, 2, 3].map(i => makeLetter(part(`letter${i}`), [...line(`mail${i}_`), ...line(`mail_out${i}`)]));
   const name = part('letters_redo'), hops = makeSpring({ period: .9, calm: .3 });
   const lamps = name ? place.lamps.filter(({ p }) => p.distanceTo(name.object.position) < SHINE) : [];

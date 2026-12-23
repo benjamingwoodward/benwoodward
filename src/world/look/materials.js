@@ -37,7 +37,8 @@ const HOW = {
     layers: [layer(.16, .85, .45, [dry, long, loaded], { turn: .03, hue: .16, value: .11 })] },
   stone: { along: 'level', pitch: .24, accents: ['#7a6aa6', '#c79a86', '#5b6b8e'], rim: layer(.14, 1.0, .40, [loaded, knife], { light: 1.10 }),
     layers: [layer(.26, .75, .60, [knife], { turn: .06, hue: .18, value: .10 })],
-    rough: { along: 'down', accents: ['#7a6aa6', '#c79a86', '#5b6b8e'], rim: layer(.16, .9, .40, [knife], { light: 1.12 }),      // rocks: short broad slabs of the palette knife, never longer than twice their width
+    // rocks: short broad slabs of the palette knife, never longer than twice their width
+    rough: { along: 'down', accents: ['#7a6aa6', '#c79a86', '#5b6b8e'], rim: layer(.16, .9, .40, [knife], { light: 1.12 }),
       layers: [layer(.50, .95, .70, [knife], { turn: .50, hue: .10, value: .06, over: .02 })] } },
   metal: { along: 'long', accents: ['#6a78b8'],
     layers: [layer(.20, 1.5, .50, [soft, knife], { value: .08 })] },
@@ -62,7 +63,8 @@ const HOW = {
 
 /** The same by material number, as in art/kit.py. Glass (10) is left to windows.js and to the car. */
 export const METAL = 6, SNOW = 7, GLASS = 10, SIGN = 16;
-export const MATERIALS = ['plain', 'wood', 'boards', 'plaster', 'brick', 'stone', 'metal', 'snow', 'cloth', 'leaf', 'glass', 'carpaint', 'shingle', 'cobble', 'ice', 'led', 'sign'].map(name => HOW[name] ?? HOW.plain);
+export const MATERIALS = ['plain', 'wood', 'boards', 'plaster', 'brick', 'stone', 'metal', 'snow', 'cloth',
+  'leaf', 'glass', 'carpaint', 'shingle', 'cobble', 'ice', 'led', 'sign'].map(name => HOW[name] ?? HOW.plain);
 
 /**
  * The car is different: only planes that look up (mean normal above `up`) and are larger than `least` square meters get a few long strokes, and that is the roof.

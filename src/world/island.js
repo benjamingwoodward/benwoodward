@@ -93,8 +93,8 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
     },
-    /** One picture. time: seconds since the beginning. */
-    draw(time, dt) { view.draw(time, dt, at.s, jumped); jumped = false; },
+    /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. */
+    draw(time, dt, lands) { view.draw(time, dt, at.s, jumped, lands); jumped = false; },
     stop() { view.stop(); },
   };
 }

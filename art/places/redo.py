@@ -283,13 +283,15 @@ def vault():
     with k.at(-3.02, -.22, HOLE):                       # the door stands open, its face to the road
         k.cyl(1.07, .22, (0, .22, 0), (90, 0, 0), '#465072', m='metal', n=40, b=0, gloss=.45); wedges(k, .85, 1.06, .10, 10, (0, -.05, 0), cols=steel, gap=2, steps=4, m='metal', gloss=.5); sign(k, check_mark(1.12, .27), .10, (0, -.13, 0), col='#6fe8a6', glow=.20)
         block(k, .62, .26, .30, (1.12, .10, .36), col='#465072', m='metal'); block(k, .62, .26, .30, (1.12, .10, -.66), col='#465072', m='metal'); k.lamp(-.2, -1.0, 1.10, 3.2, p=.40, size=.04, halo=0)
-    board(k, 'n2', 1.70, .54, (-2.45, -2.35, 2.67), -42, rim=.07, light=.24)
+    x, y, z = -3.33, -3.48, 3.12                        # its number hangs at the corner of the office, over the ring for everybody who comes up the road
+    board(k, 'n2', 2.30, .72, (x, y, z), -42, rim=.08, light=.24)
+    with k.at(x, y, z, rz=-42): block(k, 1.1, .34, .14, (0, .38, -.07), col=DARK, m='metal')
 
 def outbound():
     """Number three: letters leave through glass tubes that rise over the gate and end in trumpets, out over the valley."""
     cx, cy, turn = -5.0, .95, -25; ahead = Vector((-math.cos(math.radians(turn)), -math.sin(math.radians(turn)), 0)); start = Vector((cx + .09, cy + .18, 0))
     with k.at(cx, cy, 0, rz=turn):
-        block(k, 2.36, .90, 2.10, (0, .15, 0), col=CREAM, m='metal'); block(k, 2.50, 1.04, .14, (0, .15, 2.10), col=COPPER, m='metal', gloss=.5); block(k, 2.50, 1.04, .20, (0, .15, 0), col=DARK, m='metal'); board(k, 'n3', 1.90, .655, (0, -.44, 1.66), 0, light=.25)
+        block(k, 2.36, .90, 2.10, (0, .15, 0), col=CREAM, m='metal'); block(k, 2.50, 1.04, .14, (0, .15, 2.10), col=COPPER, m='metal', gloss=.5); block(k, 2.50, 1.04, .20, (0, .15, 0), col=DARK, m='metal'); board(k, 'n3', 2.10, .74, (0, -.44, 1.62), 0, light=.25)
         for i in range(3): k.cyl(.33, .16, ((i - 1) * .74, .20, 2.24), col=COPPER, m='metal', n=20, b=0, r2=.27, gloss=.5)
         block(k, .18, .18, 7.0, (-1.5, .85, 0), col=DARK, m='metal')         # a mast with three arms carries the tubes
         for z in (3.86, 4.98, 6.53): block(k, .11, .80, .11, (-1.5, .45, z), col=DARK, m='metal')

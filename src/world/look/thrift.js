@@ -1,6 +1,6 @@
 // Keeps every picture affordable. Each kind of stroke tells how many it wants to draw. When that comes close to what the device can take, the
 // smallest stroke gets a little larger, so there are fewer of them everywhere. That happens slowly, so nobody sees it, and at once before it is too much.
-import { LEAST } from './pack.js';
+import { Vector3 } from 'three';
 
 /** strokes: per picture. thin: how much larger the smallest stroke is than on a strong computer. By level, see ../quality.js. */
 const LEVELS = [{ strokes: 45000, thin: 3 }, { strokes: 110000, thin: 1.9 }, { strokes: 260000, thin: 1.24 }, { strokes: 400000, thin: 1 }];
@@ -9,42 +9,50 @@ const WIDEST = 48;                                     // no stroke is wider on 
 const NARROW = .75;                                    // an upright picture is measured by its height but seen by its width, so its strokes are finer. 0: not at all, 1: as fine as the picture is narrow
 const LOW = 15, HIGH = 60;                             // meters above the ground. From high up the whole island is in the picture, and that takes so few strokes that every level can have fine ones
 const SETTLE = 1.2;                                    // seconds until a new height counts, because the ground under the camera can fall away suddenly
+const GROW = .5;                                       // seconds that a stroke takes to appear or to go, see `slowly` in strokes.js
+const SAVE = .3, SPEND = .8;                           // seconds until most of a change has happened, when the smallest stroke becomes larger, and when it becomes smaller again
 
 const known = new WeakMap();
 
-/** There is one for everything that shares the uniforms U, no matter who asks first. It adds uThin, uWidest and uAbove to them. */
+/** There is one for everything that shares the uniforms U, no matter who asks first. It adds uThin, uWidest, uAbove and uBefore to them. */
 export function thriftOf(U) {
   if (!known.has(U.uPx)) known.set(U.uPx, makeThrift());
   const thrift = known.get(U.uPx);
-  Object.assign(U, { uThin: thrift.thin, uWidest: thrift.widest, uAbove: thrift.above });
+  Object.assign(U, { uThin: thrift.thin, uWidest: thrift.widest, uAbove: thrift.above, uBefore: thrift.before });
   return thrift;
 }
 
 function makeThrift() {
-  const thin = { value: 1 }, widest = { value: WIDEST }, above = { value: 0 }, wants = {}, then = {};
-  let level = null, hurry = true, clock = 0, fine = 1;
+  const thin = { value: 1 }, widest = { value: WIDEST }, above = { value: 0 }, before = { value: new Vector3() }, wants = {}, then = {};
+  let level = null, hurry = true, clock = 0, passed = 0, fine = 1;
   const high = () => Math.min(Math.max((above.value - LOW) / (HIGH - LOW), 0), 1);
   /** Where `thin` stands as long as there is no need to save. */
   const enough = () => fine * (level.thin + (1 - level.thin) * high());
   return {
-    /** Uniforms: the smallest stroke is LEAST * thin wide, the widest is `widest`, and the camera is `above` meters over the ground. wants: how many strokes each kind has drawn. */
-    thin, widest, above, wants,
+    /**
+     * Uniforms: the smallest stroke is LEAST * thin wide, see pack.js, the widest is `widest`. The camera is `above` meters over the ground, and half a second ago it was
+     * at the place `before`. wants: how many strokes each kind has drawn.
+     */
+    thin, widest, above, before, wants,
     /** A new level comes slowly, over a second or so. atOnce: for pictures that stand alone. */
     quality(number, atOnce = !level) {
       level = LEVELS[number];
       if (atOnce) { thin.value = enough(); hurry = true; }
     },
-    /** Tells how high the camera is. aspect: width of the picture through its height. now: in seconds. jumped: the camera is somewhere else than before. */
-    rise(meters, aspect, now, jumped) {
+    /** Tells where the camera is. meters: how high above the ground. aspect: width of the picture through its height. now: in seconds. jumped: it is somewhere else than before. */
+    move(eye, meters, aspect, now, jumped) {
+      const dt = Math.min(now - clock, .1), follow = seconds => (jumped ? 1 : 1 - Math.exp(-dt / seconds));
       fine = Math.min(aspect, 1) ** NARROW;
       widest.value = WIDEST * fine;
-      above.value += (meters - above.value) * (jumped ? 1 : 1 - Math.exp(-Math.min(now - clock, .1) / SETTLE));
+      above.value += (meters - above.value) * follow(SETTLE);
+      before.value.lerp(eye, follow(GROW));
       clock = now;
+      passed += dt;
     },
     /** How much the camera sees the island from above: 0 for a driver, 1 high up in the air. */
     get high() { return high(); },
     /**
-     * kind: 'models', 'ground' and so on. count: how many strokes it draws now. jumped: see `rise`.
+     * kind: 'models', 'ground' and so on. count: how many strokes it draws now. jumped: see `move`.
      * Returns true if `thin` has changed at once, so that it pays to count again.
      */
     weigh(kind, count, jumped) {
@@ -55,7 +63,8 @@ function makeThrift() {
       const goal = Math.max(enough(), thin.value * Math.sqrt(all / (level.strokes * CLOSE)));
       if (goal > thin.value * 1.03 && (jumped || hurry) || all > level.strokes) { thin.value = Math.max(goal, thin.value * 1.01); return true; }
       hurry = false;
-      thin.value += (goal - thin.value) * (goal > thin.value ? .10 : jumped ? 1 : .02);
+      thin.value += (goal - thin.value) * (jumped ? 1 : 1 - Math.exp(-passed / (goal > thin.value ? SAVE : SPEND)));
+      passed = 0;                                      // the first kind in every frame does it for all
       return false;
     },
   };

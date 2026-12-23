@@ -10,9 +10,9 @@ import { thriftOf } from './thrift.js';
 const SIDE = 8, TILES = 4096;                          // cells along the side of a tile, and tiles per picture at most
 const REACH = 2.6;                                     // cells. So far a stroke may stick out of its tile
 
-/** For the vertex shader: the size of the cells, the number of this cell, a rank from 0 to 1 that is spread evenly over neighbors, and `fit`. */
+/** For the vertex shader, after PLACE of strokes.js: the size of the cells, the number of this cell, a rank from 0 to 1 that is spread evenly over neighbors, and `fit`. */
 export const CELL = /* glsl */`
-attribute vec3 tile; uniform float uThin, uWidest;
+attribute vec3 tile; uniform float uThin, uWidest, uAbove; uniform vec3 uBefore;
 float cellSize() { return tile.z; }
 ivec2 cellId() { int n = int(position.z); return ivec2(tile.xy) + ivec2(n % ${SIDE}, n / ${SIDE}); }
 float cellRank(ivec2 c) { int v = 0; for (int b = 0; b < 4; b++) { int i = (c.x >> b) & 1, j = (c.y >> b) & 1; v |= (((i ^ j) << 1) | j) << (2 * (3 - b)); } return (float(v) + .5) / 256.; }
@@ -23,8 +23,12 @@ float enough(float cover, float facing, float lean, float most) { facing = clamp
    wide: its width on the screen. least, most: how wide strokes of this kind may be, all in thousandths of the picture's height. share: see \`enough\`.
    rank: see cellRank. pick: a random number, so that neighbors do not leave together. much: comes back as 0 to 1, how far it has left already. */
 float fit(float wide, float least, float most, float share, float rank, float pick, out float much) {
-  least *= uThin; much = smoothstep(.8, 1.25, wide / min(most * (.7 + .6 * pick), uWidest * 1.1));
-  return smoothstep(0., .12, wide / least - .7 - .3 * rank) * smoothstep(0., .15, share * 1.15 - rank) * max(1., least / wide) * (1. - much * much);
+  least *= uThin; most = min(most * (.7 + .6 * pick), uWidest * 1.1); much = smoothstep(.8, 1.25, wide / most);
+  float size = smoothstep(0., .12, wide / least - .7 - .3 * rank) * smoothstep(0., .15, share * 1.15 - rank) * max(1., least / wide) * (1. - much * much); if (size <= 0.) return 0.;
+  /* it can be seen from \`first\` to \`last\`, and a third of that is the most it may take to grow. The large ones also go slowly. For the finest ones nothing would take over */
+  vec2 p = (vec2(cellId()) + .5) * cellSize(); vec3 P = vec3(p.x, cameraPosition.y - uAbove, p.y);              /* about where it is, that will do */
+  float dist = distance(P, cameraPosition), way = abs(distance(P, uBefore) - dist), first = dist * wide / (least * (.7 + .3 * rank)), last = dist * wide / (most * 1.25);
+  return size * slowly(first - dist, way, (first - last) / 3.) * (cellSize() > .5 ? slowly(dist - last, way, (first - last) / 5.) : 1.);
 }
 `;
 

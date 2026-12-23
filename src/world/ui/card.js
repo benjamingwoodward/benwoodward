@@ -94,14 +94,14 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     if (slot?.dataset.id === id || !prepare(id)) return;
     close();
     slot = prepare(id);
-    slot.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     hud.prepend(slot);                                 // first in the page, so that the first Tab leads into it
+    slot.getAnimations({ subtree: true }).forEach(animation => animation.cancel());          // it may still have been on its way out
     const card = slot.firstElementChild;
     slot.scrollTop = upright.matches ? peek(slot) : 0;
     slot.querySelector('.body').scrollTop = 0;
     fit();
     const from = reduced ? { opacity: 0 } : upright.matches ? { transform: `translateY(${peek(slot)}px)` } : { opacity: 0, transform: 'translateX(2.5rem)' };
-    card.animate([from, { opacity: 1, transform: 'none' }], { duration: 230 * pace, easing: ease });
+    slot.animate([from, { opacity: 1, transform: 'none' }], { duration: 230 * pace, easing: ease });          // not the card itself: moving that would change how far the sheet scrolls
     say(card.getAttribute('aria-label'));
     requestAnimationFrame(() => {                      // by then the world has said whether this is the first visit
       if (slot?.dataset.id !== id) return;
@@ -119,7 +119,8 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     dry();
     if (pulled) { pulled = false; tell('photo', false); }
     const to = reduced ? { opacity: 0 } : upright.matches ? { transform: `translateY(${old.scrollTop}px)` } : { opacity: 0, transform: 'translateX(1.5rem)' };
-    old.firstElementChild.animate([{ opacity: 1, transform: 'none' }, to], { duration: 150 * pace, easing: 'ease-in', fill: 'forwards' }).finished.then(() => { if (slot !== old) old.remove(); }, () => {});
+    const leaving = old.animate([{ opacity: 1, transform: 'none' }, to], { duration: 150 * pace, easing: 'ease-in', fill: 'forwards' });
+    leaving.finished.then(() => { old.remove(); leaving.cancel(); }, () => {});          // not finished: the card is needed again
     moved();
   }
 

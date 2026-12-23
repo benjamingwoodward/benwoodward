@@ -25,6 +25,9 @@ ${ATLAS}
 bool leads() { return uFirst > .5 ? position.x < 0. && position.y < 0. : position.x > 0. && position.y > 0.; }
 /* Detail where the eye goes: toward the edges of the picture the smallest strokes are broader, and there are fewer of them. 1 in the middle. E: from the stroke to the eye. */
 float loose(vec3 E, float dist) { float c = dot(E, vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) / dist; return 1. + .9 * (1. / max(c * c, .4) - 1.); }
+/* A stroke takes half a second to grow or to go, no matter how fast the camera moves. Returns its size, 0 to 1. left: how far it is from the edge of the range in which it can be
+   seen, in meters for example. way: how far it gets in half a second. most: it may take no more than that, or it would never be complete. */
+float slowly(float left, float way, float most) { return clamp(left / max(min(way, most), .001), 0., 1.); }
 /* A stroke is a flat dab at P that runs along D. It leans toward the viewer where the surface turns away, so outlines break up,
    but it sorts as if it lay on the surface (lift: meters above it). k: the corner. S: comes back as the direction across the stroke. */
 void place(vec3 P, vec3 N, vec3 D, float len, float wid, vec2 k, float lift, float lean, out vec3 S) {
@@ -56,15 +59,18 @@ const STROKE = /* glsl */`
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
   int number = int(position.z); if (number > int(run.x >> 24)) return;                                         // this block is not full
-  int n = int(run.x & 0xFFFFFFu) + number; uvec4 a = paintA(n); readCopy(int(run.y & 0xFFFFu));
-  vec3 P = toWorld(placeOf(a)), E = cameraPosition - P; float dist = length(E), px = uPx / dist, thin = uThin * uBroad * (1. + max(dist - SUBJECT * uAbove, 0.) / FADE) * loose(E, dist);
-  float grow = smoothstep(1., 1.3, reachOf(a) * size * px / thin); if (grow <= 0.) return;                     // too small to see from here
-  vec3 q = normalOf(a), N = turned(q); if (dot(N, E) < -.12 * dist) return;                                    // on the far side
+  int n = int(run.x & 0xFFFFFFu) + number; uvec4 a = paintA(n); readCopy(int(run.y & 0x7FFFu));
+  vec3 P = toWorld(placeOf(a)), E = cameraPosition - P; float dist = length(E), px = uPx / dist, fine = uBroad * (1. + max(dist - SUBJECT * uAbove, 0.) / FADE) * loose(E, dist), thin = uThin * fine;
+  float reach = reachOf(a) * size * uPx / thin; if (reach <= dist) return;                                     // too small to see from here
+  vec3 q = normalOf(a), N = turned(q); float turn = dot(N, E) / dist; if (turn <= -.12) return;                // on the far side
+  /* the same half a second ago. What moves by itself was somewhere else then, too, so it does not count */
+  vec3 F = (run.y & 0x8000u) > 0u ? E : uBefore - P; float then = length(F);
+  float grow = smoothstep(dist, dist * 1.3, reach) * slowly(reach - dist, abs(then - dist), reach / 3.) * slowly(turn + .12, abs(dot(N, F) / then - turn), .25);
   uint part = (run.y >> 16) & 7u, salt = (run.y >> 19) & 31u; vec4 r = randomOf(a, salt * 8u);
   float here = min(arrived(P, r.x), float(run.y >> 24) / 255.); if (here <= 0.) return;
 
   Stroke s = strokeOf(a, paintB(n), P, N, turned(directionOf(a, q)), size, r); s.lamp = max(s.lamp, copyLamp); bend(s); if (s.len <= 0.) return;
-  float wide = s.wid * px, big = grow * max(1., LEAST * thin / wide); s.wid *= big; s.len *= mix(1., big, LONGER);
+  float wide = s.wid * px, big = grow * max(1., min(LEAST * thin / wide, max(LEAST * fine / wide, min(TIMES, MOST / s.wid)))); s.wid *= big; s.len *= mix(1., big, LONGER);
 
   /* No stroke is wider than uWidest on the screen. A wider one falls apart into 2, 4 or 8 lanes. A new lane opens slowly, so nothing jumps */
   float much = s.wid * px / uWidest, from = 0., share = 1.;
@@ -91,13 +97,13 @@ void main() {
 /**
  * free: how many vec4 of its own every copy has. bend: void bend(inout Stroke s, vec4 free0, ...), moves or colors a stroke before it gets its light,
  * len = 0 leaves it out. light: void light(Stroke s, float away), the light itself. Both may bring lines of their own before them, and both know
- * vec3 foot (where the copy stands) and float size (how large it is). longer: see FAR in pack.js. The uniform
+ * vec3 foot (where the copy stands) and float size (how large it is). far: one of FAR in pack.js. The uniform
  * uBroad makes all strokes of this material broader.
  */
-export function strokeMaterial({ U, GLSL }, uniforms, { free = 0, bend = SWAY, light = LIGHT, longer = FAR.trees.longer } = {}) {
+export function strokeMaterial({ U, GLSL }, uniforms, { free = 0, bend = SWAY, light = LIGHT, far = FAR.trees } = {}) {
   const more = Array.from({ length: free }, (_, i) => i), fetch = i => `texelFetch(uCopies, at + ivec2(${i}, 0), 0)`, texels = texelsOf(free);
   const COPY = /* glsl */`
-uniform highp sampler2D uCopies; uniform float uThin, uWidest, uAbove, uBroad; attribute uvec2 run;
+uniform highp sampler2D uCopies; uniform float uThin, uWidest, uAbove, uBroad; uniform vec3 uBefore; attribute uvec2 run;
 vec4 copyX, copyY, copyZ${more.map(i => `, free${i}`).join('')}; vec3 copyLamp, foot; float size;
 void readCopy(int n) {
   ivec2 at = ivec2(n % ${COPIES} * ${texels}, n / ${COPIES}); vec4 q = ${fetch(3)};
@@ -107,6 +113,6 @@ vec3 toWorld(vec3 p) { vec4 q = vec4(p, 1.); return vec3(dot(copyX, q), dot(copy
 vec3 turned(vec3 d) { return normalize(vec3(dot(copyX.xyz, d), dot(copyY.xyz, d), dot(copyZ.xyz, d))); }`;
   return new T.ShaderMaterial({
     uniforms: Object.assign(Object.create(U), uniforms), fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true,
-    vertexShader: `${define({ LEAST, FADE, LONGER: longer, SUBJECT })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${UNPACK}${FETCH}${COPY}${bend}\n${light}\n${STROKE.replace('bend(s)', `bend(s${more.map(i => `, free${i}`).join('')})`)}`,
+    vertexShader: `${define({ LEAST, FADE, SUBJECT, LONGER: far.longer, TIMES: far.times, MOST: far.most })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${UNPACK}${FETCH}${COPY}${bend}\n${light}\n${STROKE.replace('bend(s)', `bend(s${more.map(i => `, free${i}`).join('')})`)}`,
   });
 }

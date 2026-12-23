@@ -8,7 +8,7 @@
 //   paper.js     what things are drawn on, as a shader     sheet.js     the same from the air: the sheet of the page
 //   arrival.js   where the paint has arrived, for everybody
 import * as T from 'three';
-import { plantsOf } from '../trees/planting.js';
+import { plantsOf, sunkIn } from '../trees/planting.js';
 import { makeArrival } from './arrival.js';
 import { drawCrowns } from './crowns.js';
 import { drawFoot } from './feet.js';
@@ -74,7 +74,7 @@ export function makeDrawing({ stage, U }) {
         if (lines.tops) tops.push(lines.tops);
       }
       drawHill(far, tops, ground);
-      if (onSheet) drawCrowns(crowns, plantsOf({ name, spots }, ground));
+      if (onSheet) drawCrowns(crowns, plantsOf({ name, spots }, ground, sunkIn(stage.known)));
       showNear(near);
       showFar(far);
       showFar(crowns, true);

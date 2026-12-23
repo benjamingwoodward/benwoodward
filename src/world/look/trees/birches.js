@@ -106,7 +106,7 @@ function lace(t, { from, way, long, out, u, upright = 0, frost = .5 }) {
   net(from, way, long, 'twigs', pick(TONE.leaf, TONE.deep, TONE.warm), .45, .3 + .7 * t.random());
   net(add(from, way, long * .3), hang, long * 1.1, 'twigs', pick(TONE.leaf, TONE.leaf, TONE.light), .5, .3 + .7 * t.random());
   if (t.random() < frost) net(add(add(from, way, long * .2), UP, .03), hang, long, 'twigs', TONE.frost, .55, .3 + .7 * t.random());
-  if (t.random() < .5) net(from, t.random() < .5 ? hang : way, long * t.between(1.1, 1.5), 'haze', pick(TONE.light, TONE.light, TONE.cool, TONE.frost), .52, .12 * t.random(), t.random() < .12);
+  if (t.random() < .5) net(from, t.random() < .5 ? hang : way, long * t.between(1.1, 1.5), 'haze', pick(TONE.light, TONE.light, TONE.cool, TONE.frost), .52, .12 * t.random(), t.random() < .3);
 }
 
 /** Snow that lies on a limb. */

@@ -1,23 +1,24 @@
-// Lights in the water: under every lamp and every lit window near the shore stands a column of golden dabs, the way painters have always done it.
+// Lights in the water: under every lamp and every lit window near the shore stand a few golden dabs in a column, the way painters have always done it.
 // They are for pictures without a mirror (see reflection.js): on small devices, and from high above the island.
 import * as T from 'three';
 
 const MANY = 44;                                       // lights at most, the strongest ones
 const CLOSE = 1.3;                                     // meters. Lights closer to each other than this share a column
 const SHORE = [2.5, 5, 7.5], HIGH = 9;                 // meters. So far from the water, and so high above it, a light still shows
+const REACH = 11;                                      // meters from the light. There its column has faded away
 
 /** For the shaders of the water. */
 export const GLINTS = /* glsl */`
 uniform vec4 uGlints[${MANY}];                          /* x, height and z of a light, and how strong it is */
-/* How many dabs at P are golden, 0 to 1. In a still mirror the light would be seen at one spot between its foot and the eye. Waves pull that spot into a column. */
+/* How golden the water is at P, 0 to 1. In a still mirror the light would be seen at one spot between its foot and the eye. Waves pull that spot into a column. */
 float golden(vec3 P) {
-  float sum = 0., H = max(cameraPosition.y, .5);
+  float most = 0., H = max(cameraPosition.y, .5);
   for (int i = 0; i < ${MANY}; i++) {
     vec4 L = uGlints[i]; vec2 way = cameraPosition.xz - L.xz, q = P.xz - L.xz; float far = length(way); way /= far;
     float spot = far * L.y / (L.y + H), along = dot(q, way) / spot, aside = dot(q, vec2(-way.y, way.x)) / min(.22 + .012 * far, .8);
-    if (along > .08) { float l = log(along); sum += L.w * exp(-aside * aside - l * l * 1.6); }
+    if (along > .08) { float l = log(along); most = max(most, L.w * exp(-aside * aside - l * l * 1.6) * smoothstep(${REACH.toFixed(1)}, 3., length(q))); }
   }
-  return min(sum * uLamp, 1.);
+  return min(most * uLamp, 1.);
 }
 `;
 

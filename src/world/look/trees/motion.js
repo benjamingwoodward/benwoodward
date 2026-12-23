@@ -32,13 +32,13 @@ vec3 colorOf(int row, int column, float tone) { return min(texelFetch(uDress, iv
 
 /** Turns a stroke of a plant into a stroke of this copy: its dress, its place in the wind, and light that shines through leaves. See strokeMaterial in ../strokes.js. */
 export const BEND = /* glsl */`${MOTION}
-vec3 moved; float leafy;
+vec3 moved; float leafy, low;
 void bend(inout Stroke s, vec4 number) {
   Plant p = plantAt(int(number.x + .5)); ivec3 code = ivec3(s.color * 255. + .5); vec4 r = fract(s.rnd * vec4(7.1, 5.3, 9.7, 3.9)); int column = code.x, kind = code.z, row = int(p.dress + r.x);
   vec4 parts = texelFetch(uDress, ivec2(16, row), 0), more = texelFetch(uDress, ivec2(17, row), 0);
   float share = kind == ${KIND.leaf} ? parts.r : kind == ${KIND.flower} ? parts.g : kind == ${KIND.snow} ? parts.b : kind == ${KIND.ground} ? (column == 15 ? more.r : parts.a) : 1.;
   if (r.y > share) { s.len = 0.; return; }
-  s.color = colorOf(row, column, s.color.g); leafy = kind == ${KIND.leaf} || kind == ${KIND.needle} || kind == ${KIND.flower} ? more.b : 0.;
+  s.color = colorOf(row, column, s.color.g); leafy = kind == ${KIND.leaf} || kind == ${KIND.needle} || kind == ${KIND.flower} ? more.b : 0.; low = more.a;
 
   float t = uTime * (3. + 2.5 * r.z) + r.w * 40., blow = .3 + .5 * length(uLean.xz) + 3. * p.shiver; vec3 flutter = vec3(sin(t), .5 * sin(t * 1.3 + 1.), cos(t * .9)) * s.wind * blow;
   moved = bent(s.P, p) + flutter * .018; s.P += moved; s.D = normalize(s.D + flutter * .10);
@@ -57,6 +57,7 @@ void light(Stroke s, float away) {
     float against = max(dot(normalize(s.P - cameraPosition), uSun), 0.) * smoothstep(.45, -.35, dot(s.N, uSun)); against *= against;
     if (against > .02) { s.glow = leafy * against * lum(uSunC) * .7 * s.sky.g * sunlight(s.P, uSun) / (1. + 5. * uLamp); s.color = min(s.color * mix(vec3(1.), vec3(1.16, 1.06, .72), against), 1.); }
   }
+  s.N = normalize(mix(s.N, vec3(0., 1., 0.), low));
   shade(s, away);
 }`;
 

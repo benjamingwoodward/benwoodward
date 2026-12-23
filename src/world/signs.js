@@ -180,7 +180,7 @@ const timeLeft = ({ time }) => { const t = 9999 - Math.floor(time) % 9999; retur
  */
 const SIGNS = {
   start: { sign: welcome },
-  way: { way1: way('Workshop', false), way2: way('Town'), way3: way('Sauna'), way4: way('River', false), way5: way('River', false) },
+  way: { way1: way('Workshop', false), way2: way('Town', false), way3: way('Sauna'), way4: way('River', false), way5: way('River', false) },
   child: {
     sketch: { photo: photoOf('drawing') }, car: { photo: photoOf('wooden-car') }, weld: { photo: photoOf('welding') },
     note: { photo: photoOf('drawing'), corners: [[.1405, .2297], [.388, .2297], [.388, .4117], [.1405, .4117]], ink: true },

@@ -3,7 +3,8 @@
 // tell them apart, and that is the cloud which fades behind it. One long recording of a hall would sound the same, but cost the processor more than twice as much.
 import { Filter, dice } from './numbers.js';
 
-const ECHOES = [.0570, .0629, .0731, .0829, .0858, .0943, .1053, .1139];     // seconds. No two of them have a common rhythm, so no tone rings on longer than the others
+// Seconds. Echoes that feed each other answer some tones much louder than others. These lengths were searched for: with them, every note of the piece rings alike.
+const ECHOES = [.0602, .0655, .0688, .0804, .0914, .0943, .1046, .1123];
 const FADE = 2.4;                                      // seconds until the cloud is gone
 const CLOUD = .62;                                     // how much of the first answers goes into it
 

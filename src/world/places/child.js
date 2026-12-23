@@ -23,7 +23,7 @@ export function create(ctx) {
       const size = 1 - lively + lively * smooth(.95, .35, apart);
       arc.object.visible = size > .02;
       arc.object.scale.setScalar(Math.max(size, .02));
-      arc.turn('z', Math.floor(turns) % 2 ? Math.PI : 0);
+      arc.turn('z', lively && Math.floor(turns) % 2 ? Math.PI : 0);
     });
     quiet -= dt;
     if (quiet > 0 || Math.hypot(car.x - current.x, car.z - current.z) > HEARD) return;

@@ -1,7 +1,8 @@
-// The site plan: the lines that lie on the ground and on the water. The road with its middle line and a tick for every year of the story,
-// the lanes, the shore, and around it lines on the water as on old charts.
+// The site plan: the lines that lie on the ground and on the water. The road with its middle line and a tick for every ring and every year of
+// the story, the lanes, the shore, and around it lines on the water as on old charts.
 // The page draws the same lines while the island loads (scripts/draw-island.mjs), so nothing in here needs a browser.
 import { story } from '../../story.js';
+import { birthdays } from '../air/ages.js';
 import { contour } from './contour.js';
 import { KIND } from './table.js';
 
@@ -36,16 +37,8 @@ export function beside(line, i, side, { height }) {
   return [x, Math.max(p[2], height(x, z)) + LIFT, z];
 }
 
-/** The road meter of every birthday between the rings, where the years are spread evenly (see ageAt in story.js), and of the rings: [[s, is it a ring?], ...]. */
-function years() {
-  const list = [[story[0].s, true]];
-  for (let i = 1; i < story.length; i++) {
-    const a = story[i - 1], b = story[i];
-    for (let age = a.age + 1; age < b.age; age++) list.push([a.s + (b.s - a.s) * (age - a.age) / (b.age - a.age), false]);
-    list.push([b.s, true]);
-  }
-  return list;
-}
+/** The road meters of all ticks: [[s, is it a ring?], ...], one for every ring and one for every birthday. The first birthday is the first ring. */
+const ticks = () => [...story.map(({ s }) => [s, true]), ...birthdays().slice(1).map(({ s }) => [s, false])];
 
 /** The shore of the island and of the river, as lists of [x, z]: where the ground meets the water. Single stones in the water are left out. */
 function shores({ info: { n, size }, heights }) {
@@ -93,7 +86,7 @@ export function planOf(table, ground) {
   const level = (part, lines, weight, begin) => lines.forEach(line => draw(part, line.flatMap(([x, z]) => [x, LIFT, z]), weight, begin));
   edges('road', road, 1, 0);
   draw('middle', road.flatMap((_, i) => beside(road, i, 0, ground)), .28, .1, { kind: KIND.axis });
-  for (const [s, ring] of years()) {
+  for (const [s, ring] of ticks()) {
     const i = Math.round(s / GAP), half = road[i][3], out = ring ? 1.1 : .5;
     for (const side of [1, -1]) table.add([...beside(road, i, side * (half - .25), ground), ...beside(road, i, side * (half + out), ground)], { part: 'tick', weight: ring ? 1 : .5, begin: .2, reach: ring ? ALWAYS : 6 });
   }

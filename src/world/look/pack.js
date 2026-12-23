@@ -12,16 +12,19 @@ export const FADE = 160, SUBJECT = 2;                  // SUBJECT: as a multiple
 
 /**
  * Far away only some strokes are left, those with a low rank. They grow, so that they still cover what all of them did, but only up to a limit. Before
- * they get there they fade out, and what lies under them is enough. A tree far away is three dabs of paint, but a wall has edges that nothing should cross.
+ * they get there they fade out, and what lies under them is enough. A tree far away is a few dabs of paint, but a wall has edges that nothing should cross.
  *   grow          how many times wider they may become
  *   wide, long    how large they may become, in meters
  *   longer        this share of the growth goes into the length, too
  *   above         how many times broader they are when the camera looks at the whole island from high above
+ *   stay          strokes with a lower rank never leave, because nothing lies under the crown of a birch. Only broad ones may have such a rank: a thin one would grow into a pole
+ *   times, most   where a level has broader strokes than a strong computer: how many times wider they may become there, and how wide in meters. Otherwise
+ *                 a slender spruce would be a pile of blobs
  */
 export const FAR = {
-  models: { grow: 2.2, wide: 1.2, long: 4.5, longer: .4, above: 1 },
-  trees: { grow: 16, wide: 1.5, long: 3, longer: .75, above: 1.6 },
-  flowers: { grow: 8, wide: .16, long: .8, longer: .75, above: 1.6 },           // petals and heart leave together, and before the blossom is as large as a plate
+  models: { grow: 2.2, wide: 1.2, long: 4.5, longer: .4, above: 1, stay: 0, times: 100, most: 100 },
+  trees: { grow: 16, wide: 1.5, long: 3, longer: .75, above: 1.6, stay: .02, times: 3, most: .45 },
+  flowers: { grow: 8, wide: .16, long: .8, longer: .75, above: 1.6, stay: 0 },  // petals and heart leave together, and before the blossom is as large as a plate
 };
 /** How wide the stroke with the lowest rank is on the screen when it has faded, compared with the smallest one, as a square. */
 const leastOf = (width, length, { grow, wide, long, longer }) => 1 / Math.max(1.2, Math.min(grow, wide / width, (long / length - 1 + longer) / longer)) ** 2;
@@ -80,7 +83,7 @@ export class Strokes {
     const angle = Math.atan2(d[0] * frame[6] + d[1] * frame[7] + d[2] * frame[8], d[0] * frame[3] + d[1] * frame[4] + d[2] * frame[5]);
     floats[f] = p[0]; floats[f + 1] = p[1]; floats[f + 2] = p[2]; floats[f + 3] = frame[0]; floats[f + 4] = frame[1]; floats[f + 5] = frame[2]; floats[f + 6] = lift;
     const least = leastOf(width, length, this.far), seen = Math.sqrt(least + (1 - least) * rank);
-    words[w] = normal | code(width / (LEAST * seen), REACH) << 24;
+    words[w] = normal | (rank < this.far.stay ? 255 : code(width / (LEAST * seen), REACH)) << 24;
     words[w + 1] = Math.round((angle / Math.PI + 2) * 512) & 1023 | code(length, LENGTH) << 10 | code(width, WIDTH) << 18 | brush << 26;
     words[w + 2] = material << 8 | Math.min(15, Math.ceil(wind * 15)) << 12 | byte(gloss) << 16 | byte(glow) << 24;
     words[w + 3] = byte(color[0]) | byte(color[1]) << 8 | byte(color[2]) << 16 | byte(sky[1]) >> 1 << 24;

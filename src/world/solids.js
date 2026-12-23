@@ -199,15 +199,15 @@ function toIsland(nodes, name, [x, y, z], isPoint) {
   return [x, y, z];
 }
 
-/** How far leaves and branches reach, as a share of the height. */
-const CROWN = { spruce: .22, pine: .24, birch: .26, oak: .32, bare: .12 };
+/** How tall a tree is if its place does not say, and how far its leaves reach, as a share of that. A bare one is mostly air. See art/places/grove.py. */
+const TREES = { spruce: [7.6, .15], pine: [8, .26], birch: [6.8, .25], oak: [5.8, .42], bare: [6.4, .12] };
 
-/** A tree as a solid: { kind, x, y, z, h } from place.js. */
-export const trunk = ({ kind, x, y, z, h }) => ({ at: [x, y, z], w: .44, d: 0, h, crown: h * (CROWN[kind] ?? .26), cone: kind === 'spruce', m: 'tree' });
+/** A tree as a solid. */
+const trunk = (kind, at, h = TREES[kind][0]) => ({ at, w: .44, d: 0, h, crown: h * TREES[kind][1], cone: kind === 'spruce', m: 'tree' });
 
 /** How far the leaves of a tree reach at the height y. A spruce is a cone, the others are a ball on a stem. */
-export function crownAt({ at, h, crown, cone }, y) {
-  const up = (y - at[1]) / h;
+export function crownAt({ top, h, crown, cone }, y) {
+  const up = 1 - (top - y) / h;
   if (up < .05 || up > 1) return 0;
   return cone ? crown * Math.min(1.15 * (1 - up), 1) : crown * Math.sqrt(Math.max(1 - ((up - .64) / .38) ** 2, 0));
 }
@@ -219,6 +219,8 @@ export function crownAt({ at, h, crown, cone }, y) {
  */
 export function collect(places) {
   const solids = [], floors = [], loose = [];
+  const sunk = places.flatMap(({ spots = [] }) => spots.filter(({ id }) => id === 'sunk'));               // there a rock has swallowed a tree
+  const isSunk = (x, z) => sunk.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < .01);
   for (const { name, nodes, solids: walls = [], floors: decks = [], spots = [], panels = [] } of places) {
     for (const solid of walls) {
       const at = toIsland(nodes, solid.node, solid.at, true), ax = toIsland(nodes, solid.node, solid.ax, false);
@@ -231,9 +233,9 @@ export function collect(places) {
     }
     const kind = name === 'forest' ? 'ice' : 'wood';                                                      // the floor in the forest is a frozen pond
     for (const deck of decks) floors.push({ kind, ...deck, place: name });
-    for (const { id, node, at, f = [0, 0, -1] } of spots) {
+    for (const { id, node, at, f = [0, 0, -1], h } of spots) {
       const [what, kind] = id.split('_'), [x, y, z] = toIsland(nodes, node, at, true);
-      if (what === 'tree') solids.push({ ...trunk({ kind, x, y, z, h: 6 }), place: name });
+      if (what === 'tree' && kind in TREES && !isSunk(x, z)) solids.push({ ...trunk(kind, [x, y, z], h), place: name });
       if (what !== 'prop') continue;
       const [ax, , az] = toIsland(nodes, node, f, false);
       loose.push({ kind, x, y, z, yaw: Math.atan2(-ax, -az) });

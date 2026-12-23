@@ -1,6 +1,7 @@
 // What hands make: pencil, brush, paper, buttons, a rubber stamp. The island is a drawing that gets painted, and this is how that sounds.
-import { Filter, TURN, clamp, hertz, mix, wander } from './numbers.js';
+import { Filter, TURN, clamp, hertz, hush, mix, wander } from './numbers.js';
 import { HALF, THIRD, hit } from './recording.js';
+import { WAVE } from './song.js';
 import { burst, cracks, ring, slide } from './tools.js';
 
 /** Something drawn over paper. from and to: hertz at the beginning and the end. grain: how rough the paper is. */
@@ -60,6 +61,23 @@ export const hands = {
     }
     for (const side of sides) slide(side, rate, { at: early * seconds * .25, from: 118, to: 104, glide: .05, fade: .16, rise: .03, loud: .16 });
   }, .01, 2),
+
+  /**
+   * The paint that runs over the whole island when the car is at the summit: close, bright and in the middle at first, then further away, wider and duller.
+   * At the horizon the sea rises, breaks, and ebbs away.
+   */
+  wave: hit(7, THIRD, .4, (sides, rate, roll) => {
+    const middle = hush(sides[0], roll), uneven = wander(roll, 40);
+    for (const side of sides) {
+      const brush = new Filter(rate, 1500, .8), sea = new Filter(rate, 300, .7);
+      for (let i = 0; i < side.length; i++) {
+        const t = i / rate, way = Math.min(1, t / WAVE), ebb = Math.max(0, t - WAVE), x = mix(middle[i], roll() * 2 - 1, way ** .5);
+        if (i % 32 === 0) { brush.tune(1500 * .4 ** way); sea.tune(140 + mix(160, 900, way ** 3) * Math.exp(-ebb / 1.2)); }
+        const near = Math.min(1, t / .6) ** 1.5 * (1 - .8 * way) * Math.exp(-ebb / .5), far = way ** 2.5 * Math.exp(-ebb / 1.1);
+        side[i] = near * brush.run(x).band * (1 + .6 * uneven(t / 7)) + 1.2 * far * sea.run(x).low;
+      }
+    }
+  }, .02, 2),
 
   /** Breath on a note: it swells for exactly one beat and then takes its time to go. The brush plays these, on whatever chord the music is on. */
   breath: hit(3.2, THIRD, .4, (sides, rate, roll, note) => {

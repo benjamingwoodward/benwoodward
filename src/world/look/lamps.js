@@ -1,6 +1,9 @@
-// How much lamplight reaches a point, for things that the bake does not know: trees, flowers, snow on a twig.
+// Lamplight for everything that the bake does not know.
 
-/** known: all places, from the stage. Returns lampsNear(x, y, z): three numbers from 0 to 255, stored like the lamplight of the models (the square root, 255 means 6). */
+/**
+ * How much lamplight reaches a point, for trees, flowers and the snow on a twig. known: all places, from the stage.
+ * Returns lampsNear(x, y, z): three numbers from 0 to 255, stored like the lamplight of the models (the square root, 255 means 6).
+ */
 export function makeLamps(known) {
   const lamps = known.filter(({ alone }) => !alone).flatMap(place => place.lamps);
   return (x, y, z) => {
@@ -12,5 +15,23 @@ export function makeLamps(known) {
       color.forEach((c, k) => { sum[k] += c * light; });
     }
     return sum.map(v => Math.min(Math.sqrt(v / 6), 1) * 255);
+  };
+}
+
+/**
+ * Some lamps flare up for a moment, for example when somebody honks at the big letters. Whoever wants that sets the `level` of a lamp: 1 is as usual,
+ * 4 is four times as bright. Returns a function for every frame. It fills uFlare: the middle of these lamps, and how much more light they give.
+ */
+export function makeFlare(known, { uFlare: { value: flare } }) {
+  const lamps = known.flatMap(place => place.lamps);
+  return () => {
+    let count = 0;
+    flare.set(0, 0, 0, 0);
+    for (const { p, level = 1 } of lamps) {
+      if (level <= 1) continue;
+      count++;
+      flare.set(flare.x + p.x, flare.y + p.y, flare.z + p.z, Math.max(flare.w, level - 1));
+    }
+    if (count) flare.set(flare.x / count, flare.y / count, flare.z / count, flare.w);
   };
 }

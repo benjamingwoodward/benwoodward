@@ -5,8 +5,9 @@
 export const TONE = { woodDark: 0, wood: 1, woodLight: 2, mark: 3, deep: 4, leaf: 5, light: 6, warm: 7, cool: 8, flower: 9, flowerB: 10, snow: 11, frost: 12, litter: 13, litterB: 14, grass: 15 };
 
 /* The other columns say how many strokes of a kind there are, 0 to 1: leaves, flowers, snow, litter on the ground, grass around the foot.
-   sway: how much the plant gives way to the wind. shine: how much light comes through its leaves. */
-const PARTS = { leaves: 1, flowers: 0, snow: 0, litter: 0, grass: 1, sway: 1, shine: .5 };
+   sway: how much the plant gives way to the wind. shine: how much light comes through its leaves. low: how much it takes the light of the meadow it stands in
+   instead of its own, because half of a tuft of grass would be black otherwise. */
+const PARTS = { leaves: 1, flowers: 0, snow: 0, litter: 0, grass: 1, sway: 1, shine: .5, low: 0 }, HERB = { flowers: 1, low: .7 };
 
 const GROUND = { spring: '#8f8048 #a08f56 #76a045', summer: '#8f8048 #a08f56 #628c3d', gold: '#e3a433 #c86f2a #96923f', rust: '#d8842f #a8502a #96923f', red: '#c8502a #8a2f2a #96923f', needles: '#7a5636 #94683c #5f8040' }, SNOW = '#f4f2f6 #d3dcf4';
 const dress = (parts, ...colors) => ({ ...PARTS, ...parts, colors: colors.join(' ').split(' ') });
@@ -48,7 +49,7 @@ const DRESSES = {
     dress({ leaves: .9, litter: 1, sway: .6 }, '#3a2f2c #66554a #8e7b69 #75804f', '#5a2226 #b03a28 #e0662d #f4a03e #7f3c4c', '#b9a25a #9a8248', SNOW, GROUND.red),
   ],
   apple: [                                             // in blossom, in leaf, with red apples
-    dress({ leaves: .75, flowers: 1, sway: .6 }, APPLE, '#5d7a44 #92b257 #c4d674 #e6dca0 #8ea88c', '#fbf0ee #f3bccb', SNOW, '#f0dfe0 #e3b7c3 #76a045'),
+    dress({ leaves: .9, flowers: 1, sway: .6 }, APPLE, '#8f8a62 #dcb6b8 #f9e3e0 #fdf3e8 #b7a5c2', '#fdf5f2 #f3bccb', SNOW, '#f0dfe0 #e3b7c3 #76a045'),
     dress({ litter: .2, sway: .6 }, APPLE, '#305a40 #568842 #96b24e #c0bd5a #4a8670', '#d4d08a #b0ba5a', SNOW, GROUND.summer),
     dress({ flowers: .22, litter: .8, sway: .6 }, APPLE, '#4a4a24 #8a8a34 #c4a840 #e2b848 #6a7c40', '#d23a28 #e8703a', SNOW, GROUND.gold),
   ],
@@ -66,28 +67,28 @@ const DRESSES = {
     dress({ ...CONE, ...COLD, sway: .3 }, '#33272e #54424a #7d6a72 #a59aa4', '#0f2030 #1f3b44 #3b5b56 #66785c #305274', '#33406a #4a5a8a', SNOW, GROUND.needles),
   ],
   meadow: [                                            // green, golden, straw in the snow: grass, ferns, parsley, reeds
-    dress({ flowers: 1 }, '#6f7c44 #8a9a4e #cdbb7c #6a4630', '#34602f #67a03c #a2c654 #cfd27a #4f8c62', '#fbf8ee #e4ebd0', SNOW, GROUND.spring),
-    dress({ flowers: 1 }, '#80683a #a4884a #dcc284 #5d3c2a', '#6a5a2c #a88a3e #d4b454 #e8cc78 #8a7c48', '#cdb4a0 #a88a80', SNOW, GROUND.gold),
-    dress({ flowers: 1, snow: 1, grass: 0, shine: .2 }, '#5d4638 #84684c #c8a878 #4f362c', '#5a4a44 #967a58 #c4a476 #dcc494 #827c92', '#bda79c #94808a', SNOW, GROUND.summer),
+    dress(HERB, '#6f7c44 #8a9a4e #cdbb7c #6a4630', '#467434 #74a640 #a8c856 #d2d47c #5c9462', '#fbf8ee #e4ebd0', SNOW, GROUND.spring),
+    dress(HERB, '#80683a #a4884a #dcc284 #5d3c2a', '#6a5a2c #a88a3e #d4b454 #e8cc78 #8a7c48', '#cdb4a0 #a88a80', SNOW, GROUND.gold),
+    dress({ ...HERB, snow: 1, grass: 0, shine: .2 }, '#5d4638 #84684c #c8a878 #4f362c', '#5a4a44 #967a58 #c4a476 #dcc494 #827c92', '#bda79c #94808a', SNOW, GROUND.summer),
   ],
   lupin: [                                             // blue, violet, rose
-    dress({ flowers: 1 }, '#6f7c44 #7d9450 #cdbb7c #6a4630', '#2f5a36 #5a9446 #92bc5c #c2cc78 #478664', '#4a5fc8 #9aa8ee', SNOW, GROUND.spring),
-    dress({ flowers: 1 }, '#6f7c44 #7d9450 #cdbb7c #6a4630', '#2f5a36 #5a9446 #92bc5c #c2cc78 #478664', '#8a4fb4 #cf9ae0', SNOW, GROUND.spring),
-    dress({ flowers: 1 }, '#6f7c44 #7d9450 #cdbb7c #6a4630', '#2f5a36 #5a9446 #92bc5c #c2cc78 #478664', '#e06a98 #f8bccb', SNOW, GROUND.spring),
+    dress(HERB, '#6f7c44 #7d9450 #cdbb7c #6a4630', '#2f5a36 #5a9446 #92bc5c #c2cc78 #478664', '#4a5fc8 #9aa8ee', SNOW, GROUND.spring),
+    dress(HERB, '#6f7c44 #7d9450 #cdbb7c #6a4630', '#2f5a36 #5a9446 #92bc5c #c2cc78 #478664', '#8a4fb4 #cf9ae0', SNOW, GROUND.spring),
+    dress(HERB, '#6f7c44 #7d9450 #cdbb7c #6a4630', '#2f5a36 #5a9446 #92bc5c #c2cc78 #478664', '#e06a98 #f8bccb', SNOW, GROUND.spring),
   ],
   fireweed: [                                          // in flower, and gone to seed
-    dress({ flowers: 1 }, '#7a4a44 #96604e #cdbb7c #6a4630', '#36602f #679a40 #9cbc54 #c8c06a #4f8462', '#c83c8c #ef86b8', SNOW, GROUND.summer),
-    dress({ flowers: 1 }, '#7a3c34 #a0523c #dcc284 #5d3c2a', '#7a3a28 #b85a32 #dc8a40 #e8b45a #8c5a50', '#d8c8c4 #b0a0a8', SNOW, GROUND.gold),
+    dress(HERB, '#7a4a44 #96604e #cdbb7c #6a4630', '#36602f #679a40 #9cbc54 #c8c06a #4f8462', '#c83c8c #ef86b8', SNOW, GROUND.summer),
+    dress(HERB, '#7a3c34 #a0523c #dcc284 #5d3c2a', '#7a3a28 #b85a32 #dc8a40 #e8b45a #8c5a50', '#d8c8c4 #b0a0a8', SNOW, GROUND.gold),
   ],
   sunflower: [
-    dress({ flowers: 1, sway: .7 }, '#6a4a2c #8a6236 #b89a5a #3a2418', '#2f5a30 #5a8c3c #92b04e #bcbc5c #478060', '#ffc61e #f09a18', SNOW, GROUND.summer),
+    dress({ ...HERB, sway: .7 }, '#6a4a2c #8a6236 #b89a5a #3a2418', '#2f5a30 #5a8c3c #92b04e #bcbc5c #478060', '#ffc61e #f09a18', SNOW, GROUND.summer),
   ],
   hollyhock: [                                         // rose and white, wine and salmon
-    dress({ flowers: 1, sway: .7 }, '#6f7c44 #7d9450 #cdbb7c #f2d25a', '#2f5a36 #5a8c44 #92b05a #bcbc6c #478060', '#e85a88 #fbe6e4', SNOW, GROUND.summer),
-    dress({ flowers: 1, sway: .7 }, '#6f7c44 #7d9450 #cdbb7c #f2d25a', '#2f5a36 #5a8c44 #92b05a #bcbc6c #478060', '#a82848 #f4a088', SNOW, GROUND.summer),
+    dress({ ...HERB, sway: .7 }, '#6f7c44 #7d9450 #cdbb7c #f2d25a', '#2f5a36 #5a8c44 #92b05a #bcbc6c #478060', '#e85a88 #fbe6e4', SNOW, GROUND.summer),
+    dress({ ...HERB, sway: .7 }, '#6f7c44 #7d9450 #cdbb7c #f2d25a', '#2f5a36 #5a8c44 #92b05a #bcbc6c #478060', '#a82848 #f4a088', SNOW, GROUND.summer),
   ],
   heather: [                                           // with red blueberry leaves in between
-    dress({ flowers: 1, sway: .3 }, '#4a3a30 #6a5444 #94806a #33406a', '#3a4a2c #6a7838 #a08a40 #c04a2c #4f6a58', '#a8508e #d08ac0', SNOW, GROUND.rust),
+    dress({ ...HERB, sway: .3 }, '#4a3a30 #6a5444 #94806a #33406a', '#3a4a2c #6a7838 #a08a40 #c04a2c #4f6a58', '#a8508e #d08ac0', SNOW, GROUND.rust),
   ],
 };
 
@@ -109,13 +110,13 @@ export function rowOf(name, season, luck = 0) {
 }
 
 const share = v => Math.round(Math.min(1, v) * 255), rgb = hex => { const v = parseInt(hex.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; };
-/** The table as a picture, COLUMNS wide. The last four columns: [leaves, flowers, snow, litter], [grass, sway, shine, 0]. */
+/** The table as a picture, COLUMNS wide. The last four columns: [leaves, flowers, snow, litter], [grass, sway, shine, low]. */
 export function dressTable() {
   const data = new Uint8Array(rows.length * COLUMNS * 4);
   rows.forEach((row, y) => {
     row.colors.forEach((hex, x) => data.set([...rgb(hex), 255], (y * COLUMNS + x) * 4));
     data.set([row.leaves, row.flowers, row.snow, row.litter].map(share), (y * COLUMNS + 16) * 4);
-    data.set([row.grass, row.sway, row.shine, 0].map(share), (y * COLUMNS + 17) * 4);
+    data.set([row.grass, row.sway, row.shine, row.low].map(share), (y * COLUMNS + 17) * 4);
   });
   return { data, width: COLUMNS, height: rows.length };
 }

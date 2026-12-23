@@ -6,7 +6,7 @@ import { add, KIND, mix, toward, unit, UP, within } from './plant.js';
 const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** A corner of a far shape. o: the middle it belongs to, the paint runs from there. */
-const corner = (t, o, p, n, color, light, kind = KIND.needle, sky = .6) => { const r = add(p, o, -1); return t.corner(p, unit(n), color, light, kind, sky, unit(add(r, UP, .01)), [Math.hypot(...r), Math.atan2(r[2], r[0]) * .5]); };
+const corner = (t, o, p, n, color, light, kind = KIND.needle, sky = .6) => { const r = add(p, o, -1); return t.corner(p, unit(n), color, light, kind, sky, unit(add(r, UP, .01)), [Math.hypot(...r), Math.atan2(r[2], r[0]) * .5], o); };
 
 /** Snow between two points of a branch, w wide to both sides. */
 function drift(t, o, from, to, side, w) {
@@ -35,21 +35,21 @@ export function spire(t, from, to, r) {
   for (let i = 0; i < 3; i++) t.solid.far.push(tip, ring[(i + 1) % 3], ring[i]);
 }
 
-/** A cloud of needles on a branch of a pine: flat below, lumpy above, with snow on top. size: half its length, height and width, along axes. */
-export function cloud(t, at, [a, b, c], [x, , z], load) {
+/** A cloud of needles on a branch of a pine: flat below, lumpy above, with snow on top. size: half its length, height and width, along axes. low, high: corners of its outline below and above. */
+export function cloud(t, at, [a, b, c], [x, , z], load, low = 7, high = 5) {
   const put = (u, v, w) => add(add(add(at, x, u * a), UP, v * b), z, w * c), out = p => add(p, at, -1), snowy = t.random() < load, start = t.random() * 6;
-  const ring = (many, far, low, high, paint) => Array.from({ length: many }, (_, i) => { const turn = start + (i + t.about(.28)) / many * 6.283, k = far * t.between(.84, 1.12); return paint(put(Math.cos(turn) * k, t.between(low, high), Math.sin(turn) * k), i); });
+  const ring = (many, far, from, to, paint) => Array.from({ length: many }, (_, i) => { const turn = start + (i + t.about(.28)) / many * 6.283, k = far * t.between(.84, 1.12); return paint(put(Math.cos(turn) * k, t.between(from, to), Math.sin(turn) * k), i); });
   const needles = (up, color, light, sky) => p => corner(t, at, p, add(unit(out(p)), UP, up), color, light, KIND.needle, sky), fan = (heart, rim, up) => rim.forEach((p, i) => { const q = rim[(i + 1) % rim.length]; t.solid.far.push(heart, ...(up ? [q, p] : [p, q])); });
-  const wide = ring(8, 1, -.32, .16, needles(-.1, TONE.deep, .4, .55)), top = ring(6, .68, .56, .92, needles(.6, TONE.leaf, .45, .9));
+  const wide = ring(low, 1, -.32, .16, needles(-.1, TONE.deep, .4, .55)), top = ring(high, .68, .56, .92, needles(.6, TONE.leaf, .45, .9));
   fan(needles(-1, TONE.deep, .25, .35)(put(0, -.5, 0)), wide, false);
   fan(needles(1, TONE.leaf, .55, .95)(put(t.about(.2), 1, t.about(.2))), top, true);
-  for (let i = 0, j = 0; i < 8 || j < 6;) {              // the side between the two rings: always the shorter step next
-    const p = wide[i % 8], q = top[j % 6];
-    if (j === 6 || i < 8 && i / 8 <= j / 6) t.solid.far.push(p, q, wide[++i % 8]); else t.solid.far.push(p, q, top[++j % 6]);
+  for (let i = 0, j = 0; i < low || j < high;) {         // the side between the two rings: always the shorter step next
+    const p = wide[i % low], q = top[j % high];
+    if (j === high || i < low && i / low <= j / high) t.solid.far.push(p, q, wide[++i % low]); else t.solid.far.push(p, q, top[++j % high]);
   }
   if (snowy) {
     const snow = (p, i) => corner(t, at, add(p, UP, .07), add(UP, out(p), .5), i % 2 ? TONE.snow : TONE.frost, .5, KIND.snow, .95);
-    fan(snow(put(0, 1.05, 0), 1), ring(6, .56, .66, .98, snow), true);
+    fan(snow(put(0, 1.05, 0), 1), ring(high, .56, .66, .98, snow), true);
   }
   // strokes around the rim, where the outline would be too clean, then on top
   const limits = within(b * 1.3, a), brush = (p, n, way, { up, white = false, stay = false }) => t.stroke(p, n, way, { mark: white ? 'loaded' : 'tuft', length: Math.min(.6, a * .75) * t.between(.8, 1.1), width: Math.min(.36, b * (white ? .5 : .95)), color: white ? TONE.snow : t.random() < up ? TONE.light : TONE.leaf, light: white ? .5 : mix(.34, .5, up), kind: white ? KIND.snow : KIND.needle, sky: mix(.55, .95, up), lift: .02, foot: !white, rank: .1 * t.random(), stay, wind: white ? 0 : .25, limits });

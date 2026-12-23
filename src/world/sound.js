@@ -36,7 +36,7 @@ const safely = (work, otherwise) => (...all) => { try { return work(...all); } c
  *   play(name, { volume, pitch, pan, at, amount })   volume and pitch: 1 is as it was meant. at: a point { x, y, z } it is heard from, for what happens on
  *                       the island. pan: -1 left to 1 right, for the rest. amount: 0 to 1, for draw and paint. The names are listed under `sounds`
  *   music.reach(ids)    the car has reached a place, or several. May be called before start(), and again for the same place.
- *                       Returns the seconds until the fullest moment for 'top', else 0
+ *                       Returns the seconds until the paint should set off for 'top', else 0. 2.25 seconds later everybody plays
  *   follow(drive)       lets landings, bumps, hops and splashes be heard
  *   dispose()
  */
@@ -142,7 +142,7 @@ export function makeSound({ context: given, shelf: filled } = {}) {
       if (sounds[name] && !at) sounds[name](options); else spots.play(name, options);
     }),
     music: {
-      reach: safely(ids => { for (const id of [ids].flat()) reached.add(id); return music?.reach(ids) ?? 0; }, 0),
+      reach: safely(ids => { for (const id of [ids].flat()) reached.add(id); const wait = music?.reach(ids) ?? 0; return heard ? wait : 0; }, 0),
     },
     follow(drive) { for (const event of ['land', 'hit', 'prop', 'hop', 'splash', 'rescue']) drive.on(event, safely((...facts) => { if (heard) ride[event](...facts); })); },
     dispose() {

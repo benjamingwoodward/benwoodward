@@ -36,6 +36,7 @@
     { "source": "/_astro/marathon.(.*)", "destination": "/photos/ben-woodward-helsinki-marathon.webp", "permanent": true },
     { "source": "/pureflow-poster.jpg", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
     { "source": "/_astro/pureflow-poster.(.*)", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
-    { "source": "/og-image.png", "destination": "/island/ben-woodward-island-share.jpg", "permanent": true }
+    { "source": "/og-image.png", "destination": "/island/ben-woodward-island-town-at-night.jpg", "permanent": true },
+    { "source": "/island/ben-woodward-island-share.jpg", "destination": "/island/ben-woodward-island-town-at-night.jpg", "permanent": true }
   ]
 }

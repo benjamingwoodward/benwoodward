@@ -4,7 +4,7 @@ import { makeMemory } from './memory.js';
 
 /**
  * id: as in src/data/story.ts. s: where its ring lies, in meters along the road. from, to: the stretch of road that belongs to it.
- * age: Ben's age at the ring, for the number plate.
+ * age: Ben's age when the chapter opens, for the number plate.
  */
 export const story = [
   { id: 'start', s: 5, from: 0, to: 25, age: 0 },
@@ -25,19 +25,22 @@ const memory = makeMemory('island-reached');           // what was reached, unti
 /** The chapter that the road belongs to at s. */
 export const chapterAt = s => story.find(({ to }) => s < to);
 
-/** Ben's age at s. It counts up evenly between the rings, so the number plate ticks like a mileage counter. */
+/** Where a chapter opens, in meters along the road. */
+const opens = ({ s }) => Math.max(s - BEFORE, 0);
+
+/** Ben's age at s. It counts up evenly from one chapter to the next, so the number plate ticks like a mileage counter, and wherever a card opens they say the same. */
 export function ageAt(s) {
-  const next = story.findIndex(chapter => chapter.s > s);
+  const next = story.findIndex(chapter => opens(chapter) > s);
   if (next < 1) return next ? story.at(-1).age : 0;
   const a = story[next - 1], b = story[next];
-  return Math.floor(a.age + (b.age - a.age) * (s - a.s) / (b.s - a.s) + 1e-6);
+  return Math.floor(a.age + (b.age - a.age) * (s - opens(a)) / (opens(b) - opens(a)) + 1e-6);
 }
 
 /** Events: `enter` (id) and `leave` (id) whenever the car comes to a ring and drives on, `first` (id) only the first time. */
 export function makeStory() {
   const reached = new Set(memory.recall()), { on, tell } = makeEvents();
   let current = null;
-  const inside = ({ s, side }, chapter) => s > chapter.s - BEFORE && s < chapter.s + AFTER && Math.abs(side) < ASIDE;
+  const inside = ({ s, side }, chapter) => s >= opens(chapter) && s < chapter.s + AFTER && Math.abs(side) < ASIDE;
   const leave = () => { if (current) tell('leave', current.id); current = null; };
 
   return {

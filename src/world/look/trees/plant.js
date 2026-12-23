@@ -1,5 +1,6 @@
 // One painted plant: its strokes, the dark shape under them, and the lines of its drawing.
 // All in meters and in the plant's own space: y is up, the foot stands at 0, 0, 0. Vectors are plain arrays, so this needs no three.js.
+import { rankAt } from '../pack.js';
 import { dice, FAR, Strokes } from '../painter.js';
 import { MARK } from './brushes.js';
 
@@ -19,6 +20,8 @@ export const UP = [0, 1, 0];
 export const within = (wide, long, grow = 4) => ({ grow, wide, long, longer: .75, stay: STAY });
 
 const CELL = 5;                                        // meters: strokes this close together are drawn or skipped as a group, see ../chunks.js
+/** Meters: no corner of the dark shape is farther from the heart of its part, along each axis. */
+export const WIDEST = 2;
 
 /** What a stroke belongs to. The shader treats each kind in its own way (see motion.js). */
 export const KIND = { wood: 0, leaf: 1, needle: 2, snow: 3, ground: 4, flower: 5 };
@@ -40,9 +43,9 @@ export class Plant {
     this.strokes = new Strokes(1024, far);
     this.limits = this.strokes.far;
     this.lines = [];
-    /* the dark shape: per corner a place, a normal, [column, light, kind], sky light, which way its coat of paint runs, and meters along and across it.
+    /* the dark shape: per corner a place, a normal, [column, light, kind], sky light, which way its coat of paint runs, meters along and across it, and the way to the heart of its part.
        index: its triangles. far: fewer of them, for a tree that is far away. hidden: more, that only throw a shadow */
-    this.solid = { position: [], normal: [], tint: [], sky: [], way: [], coat: [], index: [], far: [], hidden: [] };
+    this.solid = { position: [], normal: [], tint: [], sky: [], way: [], coat: [], heart: [], index: [], far: [], hidden: [] };
   }
 
   /** A random number around 0, at most k away. */
@@ -55,9 +58,11 @@ export class Plant {
    * One stroke at p. n: the side it shows. d: the way it runs. mark: which brush, see MARK. color: a column of the dress (dress.js). light: darker (0) or lighter (1).
    * sky: how much sky it sees, 0 to 1. Even the heart of a crown sees some, so its shade has color. foot: true if p is where the stroke starts, not its middle.
    * limits: how far this one may grow in the distance, if not like the others. stay: true for the few broad ones that are still there when all others have left.
+   * until: meters. It leaves when the smallest brush on the screen is this wide, instead of by its rank, so that a head and its stem go together.
    */
-  stroke(p, n, d, { mark = 'dab', length, width, color, light = .5, kind = KIND.leaf, sky = .8, lift = .02, rank = this.random(), stay = false, wind = .4, foot = false, limits = this.limits }) {
+  stroke(p, n, d, { mark = 'dab', length, width, color, light = .5, kind = KIND.leaf, sky = .8, lift = .02, rank = this.random(), stay = false, wind = .4, foot = false, limits = this.limits, until }) {
     const [first, many] = MARK[mark];
+    if (until) rank = rankAt(width / until, width, length, limits);
     n = unit(n); d = along(d, n);
     if (foot) p = add(p, d, length * .45);
     const s = Math.max(0, Math.min(255, (.3 + .7 * sky) * 255));
@@ -89,25 +94,25 @@ export class Plant {
     }
   }
 
-  /** A corner of the dark shape. */
-  corner(p, n, color, light, kind, sky, way, coat) {
-    const { position, normal, tint, sky: s, way: w, coat: c } = this.solid;
-    position.push(...p); normal.push(...n); tint.push(color, light * 255, kind); s.push(.3 + .7 * sky); w.push(...way); c.push(...coat);
+  /** A corner of the dark shape. heart: the middle of the part it belongs to. The part can shrink into it. */
+  corner(p, n, color, light, kind, sky, way, coat, heart) {
+    const { position, normal, tint, sky: s, way: w, coat: c, heart: h } = this.solid;
+    h.push(...add(heart, p, -1)); position.push(...p); normal.push(...n); tint.push(color, light * 255, kind); s.push(.3 + .7 * sky); w.push(...way); c.push(...coat);
     return position.length / 3 - 1;
   }
 
-  /** The dark shape of a limb. upper: the color of its bark above `change`, a share of its length. */
-  tube(limb, sides, color, { light = .35, sky = .6, to = 1, upper = color, change = .4 } = {}) {
+  /** The dark shape of a limb. upper: the color of its bark above `change`, a share of its length. coarse: how many of its steps are one step from far away. */
+  tube(limb, sides, color, { light = .35, sky = .6, to = 1, upper = color, change = .4, coarse = 3 } = {}) {
     const rings = []; let far = 0;
     limb.points.forEach((p, i) => {
       if (i / (limb.points.length - 1) > to + 1e-6) return;
       const { d } = limb.at(Math.min(i / (limb.points.length - 1), .999)), side = unit(cross(d, Math.abs(d[1]) > .8 ? [1, 0, 0] : UP)), other = cross(d, side), r = limb.radii[i] * .92;
       if (i) far += Math.hypot(...add(p, limb.points[i - 1], -1));
-      rings.push(Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * 6.2832, n = add(side.map(v => v * Math.cos(a)), other, Math.sin(a)); return this.corner(add(p, n, r), n, i / (limb.points.length - 1) > change ? upper : color, light, KIND.wood, sky, d, [far, a * r]); }));
+      rings.push(Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * 6.2832, n = add(side.map(v => v * Math.cos(a)), other, Math.sin(a)); return this.corner(add(p, n, r), n, i / (limb.points.length - 1) > change ? upper : color, light, KIND.wood, sky, d, [far, a * r], p); }));
     });
     const skin = (list, i, j, k, l) => { const [a, b, c, d] = [rings[i][k], rings[i][l], rings[j][k], rings[j][l]]; list.push(a, b, c, b, d, c); };
     for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) skin(this.solid.index, i - 1, i, k, k + 1);
-    for (let i = 0; i < rings.length - 1; i += 3) for (let k = 0; k < 3; k++) skin(this.solid.far, i, Math.min(i + 3, rings.length - 1), Math.round(k * sides / 3), Math.round((k + 1) * sides / 3));
+    for (let i = 0; i < rings.length - 1; i += coarse) for (let k = 0; k < 3; k++) skin(this.solid.far, i, Math.min(i + coarse, rings.length - 1), Math.round(k * sides / 3), Math.round((k + 1) * sides / 3));
   }
 
   /** A lump of leaves or snow: a rough ball with half axes `size` along `axes`. fine: 0 for 8 faces, 1 for 32. hidden: it only throws a shadow. near: from far away something else stands for it. */
@@ -115,7 +120,7 @@ export class Plant {
     const { points, faces } = BALLS[fine], rows = points.map(q => {
       const bump = 1 + this.about(rough), o = axes.reduce((sum, axis, k) => add(sum, axis, q[k] * size[k] * bump), [0, 0, 0]), n = unit(axes.reduce((sum, axis, k) => add(sum, axis, q[k] / size[k]), [0, 0, 0]));
       const w = along(Math.abs(dot(way, n)) > .95 ? [n[1], n[2], n[0]] : way, n), across = cross(n, w);
-      return this.corner(add(at, o), n, color, light, kind, sky * (.72 + .28 * n[1]), w, [dot(o, w), dot(o, across)]);
+      return this.corner(add(at, o), n, color, light, kind, sky * (.72 + .28 * n[1]), w, [dot(o, w), dot(o, across)], at);
     });
     for (const f of faces) this.solid[hidden ? 'hidden' : 'index'].push(...f.map(i => rows[i]));
     if (!hidden && !near && kind !== KIND.snow) for (const f of BALLS[0].faces) this.solid.far.push(...f.map(i => rows[i]));
@@ -126,11 +131,11 @@ export class Plant {
 
   /** The finished plant as plain arrays, so that a background worker can hand it over. */
   finish() {
-    const { position, normal, tint, sky, way, coat, index, far, hidden } = this.solid, four = (list, Numbers, k) => { const out = new Numbers(list.length / 3 * 4); list.forEach((v, i) => { out[(i / 3 | 0) * 4 + i % 3] = Math.round(v * k); }); return out; };
+    const { position, normal, tint, sky, way, coat, heart, index, far, hidden } = this.solid, four = (list, Numbers, k) => { const out = new Numbers(list.length / 3 * 4); list.forEach((v, i) => { out[(i / 3 | 0) * 4 + i % 3] = Math.round(v * k); }); return out; };
     return {
       height: this.height, lines: this.lines, strokes: this.strokes.finish({ cell: CELL }),
       solid: index.length ? {
-        position: Float32Array.from(position), normal: four(normal, Int8Array, 127), way: four(way, Int8Array, 127), tint: four(tint, Uint8Array, 1), coat: Float32Array.from(coat),
+        position: Float32Array.from(position), normal: four(normal, Int8Array, 127), way: four(way, Int8Array, 127), tint: four(tint, Uint8Array, 1), heart: four(heart, Int8Array, 127 / WIDEST), coat: Float32Array.from(coat),
         sky: Uint8Array.from(sky, v => Math.max(0, Math.min(255, v * 255))), index: Uint16Array.from(index), far: Uint16Array.from(far), shadow: Uint16Array.from([...index, ...hidden]),
       } : null,
     };

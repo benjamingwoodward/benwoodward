@@ -5,38 +5,57 @@
 //   air.follow({ drive, road });         once, when there is a car to follow
 //   air.dress(part);                     for every part of the world that arrives: its lamps, windows and chimneys
 //   air.update(camera, time, dt);        once per frame, before anything is drawn
+//   air.burst('confetti', 120, point);   throws something into the air, see spray.js
 import * as T from 'three';
 import { makeAurora } from './aurora.js';
+import { makeBeams } from './beams.js';
+import { makeFire } from './fire.js';
+import { makeHalos } from './halos.js';
+import { makeLeaves } from './leaves.js';
+import { makeMarks } from './marks.js';
+import { makeRings } from './ring.js';
+import { makeSkids } from './skids.js';
+import { makeSmoke } from './smoke.js';
 import { makeSnow } from './snow.js';
+import { makeSpray } from './spray.js';
 import { makeStars } from './stars.js';
 import { makeTracks } from './tracks.js';
+import { makeTrails } from './trails.js';
 import { makeWind } from './wind.js';
 
 export function makeAir(kit) {
-  const { U } = kit, group = new T.Group(), sky = new T.Group(), wind = makeWind(kit), tracks = makeTracks(kit);
-  const things = [makeStars(kit), makeAurora(kit), makeSnow(kit)];
-  let drive = null;
+  const { U } = kit, group = new T.Group(), sky = new T.Group();
   U.uPixel = { value: 1 };                             // the size of one real pixel, in thousandths of the picture's height
+  U.uDark = { value: 0 };                              // 0 by day, 1 when the lamps are what gives light
+  U.uCalm = { value: 0 };                              // 1 for visitors who prefer less motion
+  const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit);
+  const things = [makeStars(kit), makeAurora(kit), makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeMarks(kit), makeSkids(kit), makeRings(kit, spray), makeTrails(kit, spray), spray];
+  const now = { camera: null, time: 0, dt: 0, calm: false, car: null, s: 0 };                       // what every thing is told. s: the road meter where the car is, or where it left the road
+  let ride = null;
   group.name = 'air';
   sky.name = 'night sky';
-  for (const thing of things) (thing.far ? sky : group).add(thing.group);
+  for (const thing of things) if (thing.group) (thing.far ? sky : group).add(thing.group);
 
   return {
     group, sky,
-    follow(ride) { drive = ride.drive; for (const thing of things) thing.follow?.(ride); },
+    burst: spray.burst,
+    follow(what) { ride = what; for (const thing of things) thing.follow?.(what); },
     dress(part) { for (const thing of things) thing.dress?.(part); },
     update(camera, time, dt) {
-      const calm = !!drive?.calm;
-      wind.update(camera, time, dt, calm);
-      if (drive) tracks.update(drive.car, Math.max(1 - U.uSnow.value * 3, 0) * .4, dt);
-      for (const thing of things) thing.update?.({ camera, time, dt, calm });
+      const car = ride?.drive.car ?? null, dark = Math.min(Math.max((U.uLamp.value - .5) / .8, 0), 1);
+      Object.assign(now, { camera, time, dt, car, calm: !!ride?.drive.calm });
+      if (car && car.line === ride.road) now.s = car.s;
+      U.uDark.value = dark * dark * (3 - 2 * dark);
+      U.uCalm.value = now.calm ? 1 : 0;
+      wind.update(camera, time, dt, now.calm);
+      if (car) tracks.update(car, dt);
+      for (const thing of things) thing.update?.(now);
     },
     /** level: 0 (weak phone) to 3 (strong computer). */
     quality(level) { tracks.quality(level); for (const thing of things) thing.quality?.(level); },
     resize(width, height) { U.uPixel.value = 1000 / height; },
     dispose() {
       tracks.dispose();
-      for (const thing of things) thing.dispose?.();
       for (const root of [group, sky]) root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
     },
   };

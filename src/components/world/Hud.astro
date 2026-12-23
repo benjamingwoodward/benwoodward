@@ -107,13 +107,13 @@ const summit = story[story.length - 1];
 ---
 <div class="hud" data-state="loading" data-new>
   <svg class="defs" aria-hidden="true">
-    {Object.entries(drawings).map(([id, view]) => <symbol id={`view-${id}`} viewBox="0 0 64 64" set:html={view} />)}
+    {Object.entries(drawings).map(([id, view]) => <symbol id={`view-${id}`} viewBox="0 0 64 64"><g class="small-view" set:html={view} /></symbol>)}
     {/* the car from the side, for the road line */}
     <symbol id="car" viewBox="0 0 92 40">
       <path d="M6 30V9q0-4 4-4h46q3 0 5 2l9 10h12q5 0 5.5 4l1 9h-6a10 10 0 0 0-20 0H33a10 10 0 0 0-20 0z" />
-      <path class="glass" d="M12 9.5h11.5v7.5H12zM26 9.5h12.5v7.5H26zM41 9.5h14l6.5 7.5H41z" />
+      <path class="car-glass" d="M12 9.5h11.5v7.5H12zM26 9.5h12.5v7.5H26zM41 9.5h14l6.5 7.5H41z" />
       <path d="M1.5 11h3v14h-3zM10 2.5h43v1.6H10z" /><circle cx="23" cy="31" r="7.6" /><circle cx="72.5" cy="31" r="7.6" />
-      <circle class="glass" cx="23" cy="31" r="2.6" /><circle class="glass" cx="72.5" cy="31" r="2.6" />
+      <circle class="car-glass" cx="23" cy="31" r="2.6" /><circle class="car-glass" cx="72.5" cy="31" r="2.6" />
     </symbol>
   </svg>
 
@@ -121,9 +121,9 @@ const summit = story[story.length - 1];
   <div class="drawing" aria-hidden="true">
     {views.map(({ view, box, ground, lines, notes }) => (
       <svg class={`draft ${view}`} viewBox={box}>
-        <path id={`land-${view}`} class="land" d={ground} />
-        <g id={`lines-${view}`} class="lines">{lines.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>
-        {notes.length > 0 && <g class="lines">{notes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>}
+        <path id={`land-${view}`} class="island-land" d={ground} />
+        <g id={`lines-${view}`} class="island-lines">{lines.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>
+        {notes.length > 0 && <g class="island-lines">{notes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>}
       </svg>
     ))}
   </div>

@@ -13,7 +13,7 @@ import { ageAt, story } from './story.js';
 
 const SPOT = 7, PAINTED = 38, PLACE = 54;              // meters around the car that are painted: before anybody drives, on the road, and at a ring, where it is the whole place
 const TOUCH = 12;                                      // meters of new road between two sounds of the brush
-const PATIENCE = 8000;                                 // milliseconds that the first picture waits for the places that are still loading, then the road is open anyway
+const PATIENCE = 60000, HURRY = 4000;                  // milliseconds that the drawing of the page waits for places that are still loading: usually, and once somebody wants to drive
 const BEGIN = /^(Arrow(Up|Left|Right)|Key[WAD])$/;     // keys that begin the drive. The down arrow still scrolls to the article
 const PULL = 24;                                       // pixels to pull on the picture with a finger, for the same
 const SILENT = ['start', 'top'];                       // the sign at the start and the ending page say it already
@@ -22,6 +22,7 @@ const LOST = 3.5, AGAIN = 40;                          // seconds without moving
 const TOLD = { drive: 12, auto: 6 }, MOVED = 4;        // seconds that the hints stay, and meters after which the first one is understood
 const REST = 1.2;                                      // seconds that the car stands still at the summit before the ending comes
 const SUMMIT = 455, PUSH = 1.5;                        // meters along the road, and seconds behind them after which it comes anyway, because many arrive with a finger on the key
+const WAVE = 4;                                        // seconds between the moment when the paint sets off over the whole island and the one when the camera rises
 const LOW = 5, HIGH = 50;                              // meters that the camera is above the car when the island begins to sound far away, and when it does completely
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -33,10 +34,11 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
  */
 export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let island = null, state = 'loading', free = hud.free(), age = -1, reading = false, charted = false;
-  let still = 0, driven = 0, climbs = false, above = 0;                         // since the car was taken over: seconds at rest, meters by hand; it came from below; seconds at the summit
+  let still = 0, driven = 0, climbs = false, above = 0, over = false;           // since the car was taken over: seconds at rest, meters by hand; it came from below; seconds at the summit; the drive is over
   let told = null, toldFor = 0, patience = LOST;       // the hint that shows, for how long already, and how long the car stands before the next one
   let clear = false, finished = null;                  // nothing covers the island any more; it is painted all over (null: nowhere)
-  let bloom = Infinity, newest = 0, playing = false;   // seconds until all of it gets painted; the last road meter with a sound of the brush
+  let bloom = Infinity, wave = 0;                      // seconds until all of it gets painted, and until the camera may rise after that
+  let newest = 0, playing = false;                     // the last road meter with a sound of the brush; something can be heard
   let fromRoad = false;                                // the key that is down now went down on the road
   const inAir = () => state !== 'fly' && state !== 'drive', wish = {}, where = {}, point = new Vector3();
 
@@ -83,7 +85,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     if (leaves) island.life.begin();
     if (leaves && sound.wanted !== false) listen(true);
     still = driven = above = 0;
-    climbs = false;
+    climbs = over = false;
     island.chase.fly(shots, seconds).then(arrived => {
       if (!arrived || state !== 'fly') return;         // another flight has begun, or the visitor is back in the air
       go('drive');
@@ -150,7 +152,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     const { s } = island.at;
     climbs ||= s < SUMMIT;
     above = climbs && s > SUMMIT ? above + dt : 0;
-    return above > PUSH || climbs && tale.current === 'top' && driven > MOVED && still > REST;
+    return above > PUSH || climbs && tale.current?.id === 'top' && driven > MOVED && still > REST;
   }
 
   // ---------------------------------------------------------------- what others say
@@ -169,12 +171,12 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
 
   tale.on('enter', id => {
     const until = sound.music.reach(id);               // at the summit the whole island gets painted, together with the music
-    if (id === 'top' && !finished) bloom = until;
+    if (id === 'top' && !finished) { bloom = until; wave = until + WAVE; }
     if (SILENT.includes(id)) return;
     hud.card(id);
     sound.play('open');
   });
-  tale.on('leave', () => { bloom = Infinity; hud.card(null); });
+  tale.on('leave', () => { bloom = Infinity; over = false; hud.card(null); });
   tale.on('first', id => {
     hud.stamp(id);
     sound.play('stamp');
@@ -209,16 +211,16 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       sound.follow(island.drive);
       sound.music.reach([...tale.reached]);
       island.auto.on('start', () => tell('auto'));
-      island.auto.on('end', () => rise('end'));
+      island.auto.on('end', () => { over = true; });
       if (state === 'loading') return;
       if (!inAir()) go('drive');
       if (clear) paint();
     },
 
-    /** The first picture is there. As soon as nothing is missing in it, it takes the place of the drawing, and the road is open. */
-    async open() {
+    /** The first picture is there. As soon as nothing is missing in it, it takes the place of the drawing, and the road is open. wish: resolves when somebody wants to drive. */
+    async open(wish) {
       sound.play('draw', { amount: 1 });
-      await Promise.race([island.stage.complete, pause(PATIENCE)]);
+      await Promise.race([island.stage.complete, pause(PATIENCE), wish.then(() => pause(HURRY))]);
       island.look.finish?.();
       go('island');
     },
@@ -236,12 +238,14 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       if (state === 'drive') {
         tale.update(at);
         giveHints(dt);
-        if (arrived(dt) && !auto.active) rise('end');
+        over ||= arrived(dt) && !auto.active;
+        if (over && wave <= 0) rise('end');
       }
       hud.where(at.s);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
       if (now !== age) hud.age(age = now);
 
+      wave -= dt;
       if ((bloom -= dt) <= 0) paint(true);
       if (!finished && !inAir()) {
         look.arrive(car.x, car.z, tale.current ? PLACE : PAINTED);

@@ -18,7 +18,10 @@ const BLUR = /* glsl */`
 uniform sampler2D uPicture; uniform vec2 uStep; varying vec2 vUv;
 void main() {
   vec3 c = texture2D(uPicture, vUv).rgb * .19;
-  for (int i = 1; i < 6; i++) { vec2 o = uStep * float(i) * 1.6; c += (texture2D(uPicture, vUv + o).rgb + texture2D(uPicture, vUv - o).rgb) * exp(-float(i * i) * .10) * .19; }
+  for (int i = 1; i < 6; i++) {
+    vec2 o = uStep * float(i) * 1.6;
+    c += (texture2D(uPicture, vUv + o).rgb + texture2D(uPicture, vUv - o).rgb) * exp(-float(i * i) * .10) * .19;
+  }
   gl_FragColor = vec4(c * .82, 1.);
 }`;
 const LAST = /* glsl */`
@@ -28,7 +31,8 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   vec3 c = texture2D(uPicture, vUv).rgb; vec2 p = vUv * uSize, q = vUv - .5;
   float most = max(c.r, max(c.g, c.b)); if (most > 1.) c = mix(c / most, vec3(1.), min((most - 1.) * .10, .5));             /* a golden window stays golden */
-  vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));      /* lamps glow golden, cold lights keep their color */
+  /* lamps glow golden, cold lights keep their color */
+  vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
   float weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + (hash(floor(p / 1.5)) - .5) * .5;
   gl_FragColor = vec4(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 1.);
 }`;

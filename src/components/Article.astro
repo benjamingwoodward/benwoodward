@@ -2,6 +2,7 @@
 // The whole story in words and photos, below the island. Everything here is plain HTML and needs no script.
 import Chapter from "./Chapter.astro";
 import IslandMap from "./IslandMap.astro";
+import WayBack from "./WayBack.astro";
 import { now, portraits, story, type ChapterId } from "../data/story";
 
 const [portrait] = portraits;
@@ -23,6 +24,7 @@ const rows: Partial<Record<ChapterId, number[]>> = {
     <div class="map"><IslandMap /></div>
   </header>
   {chapters.map(chapter => <Chapter chapter={chapter} rows={rows[chapter.id]} />)}
+  <WayBack />
 </article>
 <dialog id="album" aria-label="Photos">
   <ol></ol>

@@ -30,20 +30,20 @@ def lump(at, r, col='snow', m='snow', turn=0, gloss=0):
 
 
 # ---------- things in the street ----------
-def tufts(P, r, n, seed=0, a='spruce', b='moss', long=.20):
-    """Loose needles along a line of points, for spruce garlands."""
+def tufts(P, r, n, seed, long):
+    """Loose needles along a line of points, for spruce garlands: n for each meter."""
     q = random.Random(seed); F = Faces(); P = [Vector(p) for p in P]
     for A, B in zip(P, P[1:]):
         d = B - A; L = d.length; d.normalize(); u = d.cross(Vector((0, 0, 1))); u = u.normalized() if u.length > .1 else Vector((1, 0, 0)); v = d.cross(u)
         for _ in range(max(1, round(L * n))):
             t, g = q.random(), q.uniform(0, 6.283); o = u * math.cos(g) + v * math.sin(g); p = A.lerp(B, t) + o * r * .4; way = (o * q.uniform(.5, 1.) + d * q.choice((-1, 1)) * q.uniform(.4, 1.)).normalized(); s = way.cross(o).normalized() * long * .20
-            F.tri(tuple(p - s), tuple(p + s), tuple(p + way * long * q.uniform(.7, 1.15)), blend(a, b, q.uniform(0, .6)), tuple(o))
+            F.tri(tuple(p - s), tuple(p + s), tuple(p + way * long * q.uniform(.7, 1.15)), blend('spruce', 'moss', q.uniform(0, .6)), tuple(o))
     return F
 
 def swag(a, b, sag=.5, star=0, seed=0, at=.5, gap=.85):
     """A thick garland of spruce with warm bulbs across the street. star: how wide the paper star is that hangs from it, and at: where (0 to 1)."""
     a, b = Vector(a), Vector(b); L = (b - a).length; along = lambda t: a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t))); n = max(6, round(L / .6)); P = [along(i / n) for i in range(n + 1)]
-    k.tube([tuple(p) for p in P], .08, col='spruce', m='leaf', n=5, round=False); tufts(P, .09, 11, seed, long=.27).draw(k, 'leaf'); F = Faces(); m = max(4, round(L / gap))
+    k.tube([tuple(p) for p in P], .08, col='spruce', m='leaf', n=5, round=False); tufts(P, .09, 11, seed, .27).draw(k, 'leaf'); F = Faces(); m = max(4, round(L / gap))
     for i in range(m):
         t = (i + .5) / m; p = along(t)
         if not star or abs(t - at) * L > .4: F.bulb(p.x, p.y, p.z - .16, .09)
@@ -95,18 +95,15 @@ def swept(x, y, rz, w, doors, seed=0, wide=.48, high=.36, off=.40):
     for i in range(0, len(X), 2):
         if X[i + 1] - X[i] > .5: drift(k, [at(X[i] + (X[i + 1] - X[i]) * j / 4, -off) for j in range(5)], wide, high, seed + i, ground, AGAINST)
 
-def gate(x, y, rz, w=1.4, h=1.85, col='walnut', seed=0, lamp=True, roofed=True):
+def gate(x, y, rz, w=1.4, h=1.85, col='walnut', seed=0, lamp=True):
     """A plank gate between two houses, with its own little snowy roof."""
     z = max(ground(x, y), min(ground(x + .5, y), ground(x - .5, y))); c = rgb(col); F = Faces()
     with k.at(x, y, z, rz=rz):
         cladding(k, Outline([(-w / 2, h - .18), (-w * .28, h - .03), (0, h), (w * .28, h - .03), (w / 2, h - .18)]), .05, h, col, 'boards', step=9)
         for e in (.35, h - .50): F.board(-w / 2 + .05, w / 2 - .05, e, e + .12, -.045, c * .75, sides='b')
-        for s in (-1, 1): F.block(s * w / 2 - .08, s * w / 2 + .08, -.08, .08, -.15, h + (.30 if roofed else .14), c * .85, 'fklr' + ('' if roofed else 't'))
-        if roofed: F.block(-w / 2 - .16, w / 2 + .16, -.09, .09, h + .16, h + .30, c * .85, 'fkb')
-        F.draw(k)
-        if roofed:
-            with k.at(rz=90): gable_roof(k, .46, h + .30, -w / 2 - .14, w / 2 + .14, 36, .14, .06, trim=col, snow=.19, hang=.10, seed=seed)
-        else: [pillow(k, s * w / 2, 0, h + .13, .20, .20, .09, seed + s) for s in (-1, 1)]
+        for s in (-1, 1): F.block(s * w / 2 - .08, s * w / 2 + .08, -.08, .08, -.15, h + .30, c * .85, 'fklr')
+        F.block(-w / 2 - .16, w / 2 + .16, -.09, .09, h + .16, h + .30, c * .85, 'fkb'); F.draw(k)
+        with k.at(rz=90): gable_roof(k, .46, h + .30, -w / 2 - .14, w / 2 + .14, 36, .14, .06, trim=col, snow=.19, hang=.10, seed=seed)
         if lamp: lantern(k, (0, -.20, h - .26), .85, 4, .5)
 
 def little_spruce(x, y, z, h=.85, seed=0, pot='terracotta'):
@@ -130,18 +127,18 @@ def snow_lantern(x, y, r=.32, seed=0):
     lump((x, y, z + b * .8 + 4 * b * 1.32), b); k.lathe([(r * .55, 0), (r * .45, b * 2), (r * .16, b * 4.4)], (x, y, z + .03), col='candle', n=6, m='led', glow=1); k.lamp(x, y, z + .20, 3.2, 'candle', .8, .05, .9)
 
 def ice_lantern(x, y, z, r=.15, light=True):
-    """Jäälyhty: a bucket of water left out in the frost, turned over, with a candle in the hollow. The whole block glows."""
-    k.lathe([(r * .92, -.06), (r, .10), (r * .94, .27)], (x, y, z), col=blend('ice', HONEY, .62), m='ice', n=8, glow=.62); k.lathe([(r * .94, .27), (r * .80, .30), (r * .52, .29), (r * .40, .20)], (x, y, z), col='ice', m='ice', n=8, glow=.12)
-    F = Faces(); F.bulb(x, y, z + .29, .055); F.draw(k, 'led', glow=1)
+    """Jäälyhty: a bucket of water left out in the frost, turned over, with a candle in the hollow. The ice is blue at its foot and glows near the flame."""
+    k.lathe([(r * .92, -.06), (r, .09)], (x, y, z), col=blend('ice', HONEY, .25), m='ice', n=8, glow=.08); k.lathe([(r, .09), (r * .97, .25)], (x, y, z), col=blend('ice', HONEY, .8), m='ice', n=8, glow=.20)
+    k.lathe([(r * .97, .25), (r * .82, .29), (r * .55, .28), (r * .45, .22)], (x, y, z), col='ice', m='ice', n=8, glow=.10); F = Faces(); F.bulb(x, y, z + .30, .062); F.draw(k, 'led', glow=1)
     if light: k.lamp(x, y, z + .36, 3.0, HONEY, .55, .07, .7)
 
 def ice_lanterns(number, *places):
     """Ice lanterns in the snow along the front of a house, one for each place. They lead the way up the lane."""
     for i, u in enumerate(places): x, y = on(number, u, .27, 0)[:2]; ice_lantern(x, y, ground(x, y) + .15, light=i == 0)
 
-def kicksled(x, y, rz, tip=0):
+def kicksled(x, y, rz):
     """Potkukelkka: a chair on long steel runners that you kick along. Half of Finland went to school on one."""
-    with k.at(x, y, ground(x, y) + .02, rz=rz, rx=tip):
+    with k.at(x, y, ground(x, y) + .02, rz=rz):
         F = Faces(); c = rgb('pine')
         for s in (-1, 1):
             k.tube([(s * .18, -.80, .22), (s * .18, -.70, .06), (s * .18, -.50, .02), (s * .18, .86, .02)], .022, col='steel', m='metal', n=4, round=False, gloss=.5)
@@ -149,9 +146,9 @@ def kicksled(x, y, rz, tip=0):
         F.block(-.19, .19, -.40, .06, .36, .40, c, 'fklrt'); F.block(-.18, .18, .09, .13, .52, .68, c, 'fkt'); F.draw(k)
         k.tube([(-.30, .18, .86), (.30, .18, .86)], .028, col='walnut', m='wood', n=4, round=False); pillow(k, 0, -.17, .40, .36, .42, .08, 3)
 
-def sled(x, y, rz, lean=0, col='red', z=None):
+def sled(x, y, rz, lean=0, col='red'):
     """A child's wooden sled. lean: degrees when it stands against a wall."""
-    with k.at(x, y, (ground(x, y) if z is None else z) + .02, rz=rz), k.at(rx=lean):
+    with k.at(x, y, ground(x, y) + .02, rz=rz), k.at(rx=lean):
         F = Faces()
         for s in (-1, 1):
             k.tube([(s * .18, -.60, .28), (s * .18, -.48, .08), (s * .18, -.34, .02), (s * .18, .44, .02)], .028, col='pine', m='wood', n=4, round=False)
@@ -186,28 +183,28 @@ def firewood(x, y, z, rz, w=1.3, h=.85, deep=.36, seed=0):
         F.board(-w / 2, w / 2, 0, h - .04, -deep / 2, rgb('bark') * .5, sides='none'); [F.quad((s * w / 2, -deep / 2, 0), (s * w / 2, deep / 2, 0), (s * w / 2, deep / 2, h * .94), (s * w / 2, -deep / 2, h * .94), rgb('bark'), (s, 0, 0)) for s in (-1, 1)]
         F.draw(k); pillow(k, 0, 0, h - .03, w + .06, deep + .10, .15, seed)
 
-def cat(x, y, z, rz, col='#3a3638', chest='white', s=1):
+def cat(x, y, z, rz, col, chest='white'):
     """A cat that sits and watches the street."""
-    with k.at(x, y, z, rz=rz, k=s * 1.2):
+    with k.at(x, y, z, rz=rz, k=1.2):
         k.lathe([(.10, 0), (.11, .06), (.07, .18), (.04, .25)], (0, .03, 0), col=col, m='cloth', n=6, smooth=80); lump((0, -.02, .28), (.075, .07, .065), col, 'cloth'); lump((0, -.075, .13), (.045, .03, .09), chest, 'cloth'); F = Faces()
         for u in (-1, 1): F.tri((u * .02, -.05, .325), (u * .072, -.03, .305), (u * .055, -.04, .385), rgb(col), (0, -1, 0)); F.tri((u * .02, -.03, .325), (u * .072, -.01, .305), (u * .055, -.03, .385), rgb(col), (0, 1, 0))
         F.draw(k, 'cloth'); k.tube([(.05, .10, .03), (.14, .08, .03), (.15, -.04, .03), (.08, -.11, .03)], .024, col=col, m='cloth', n=4, round=False)
 
-def hanging_lantern(x, y, z, drop=.12):
+def hanging_lantern(x, y, z):
     """A lantern on a short chain."""
-    k.tube([(x, y, z), (x, y, z - drop)], .015, m='metal', n=4, round=False); lantern(k, (x, y, z - drop - .43), 1.15, 5.2, .85)
+    k.tube([(x, y, z), (x, y, z - .12)], .015, m='metal', n=4, round=False); lantern(k, (x, y, z - .55), 1.15, 5.2, .6)
 
 def table(x, y, r=.32):
     """A small cafe table with a candle lantern on it."""
     z = ground(x, y); k.cyl(.18, .04, (x, y, z), col='char', m='metal', n=8, b=0); k.cyl(.03, .62, (x, y, z), col='char', m='metal', n=4, b=0); k.cyl(r, .05, (x, y, z + .62), col='walnut', m='wood', n=12, b=0)
     sheet(k, [[(x + p * r * math.cos(a), y + p * r * math.sin(a), z + .665 + e) for a in (i * math.tau / 10 for i in range(11))] for p, e in ((1., 0), (.96, .06), (.55, .09), (0, .07))], loop=True); lantern(k, (x, y, z + .73), .8, 3.2, .5)
 
-def chair(x, y, rz=0, col='sage', fur=True):
+def chair(x, y, rz, col):
     """A folding chair, with a sheepskin to sit on."""
     with k.at(x, y, ground(x, y), rz=rz):
         for s in (-1, 1): k.tube([(s * .19, -.18, 0), (s * .19, .16, .42)], .020, m='metal', n=4, round=False); k.tube([(s * .19, .18, 0), (s * .19, -.16, .42), (s * .19, .20, .44), (s * .19, .28, .88)], .020, m='metal', n=4, round=False)
         F = Faces(); c = rgb(col); F.block(-.21, .21, -.20, .20, .41, .45, c, 'flrkt'); F.block(-.21, .21, .235, .27, .62, .84, c, 'fkt'); F.draw(k)
-        if fur: sheet(k, [[(u * .20, v, e) for v, e in ((-.23, .34), (-.21, .47), (.17, .48), (.21, .62), (.25, .86), (.30, .84))] for u in (-1, 0, 1)], 'cream', 'cloth', (0, -.4, 1))
+        sheet(k, [[(u * .20, v, e) for v, e in ((-.23, .34), (-.21, .47), (.17, .48), (.21, .62), (.25, .86), (.30, .84))] for u in (-1, 0, 1)], 'cream', 'cloth', (0, -.4, 1))
 
 def menu_board(x, y, rz):
     """A folding board with a cup of something hot chalked on it."""
@@ -277,7 +274,7 @@ def cup(col='white'):
     chains(.18, -.34)
 
 def ball_of_wool(col='red'):
-    k.ball(.23, (0, 0, -.40), col=col, n=2, m='cloth'); [k.tube([(s * .30, 0, -.68), (-s * .25, 0, -.14)], .022, col='gold', m='sign', n=4, round=False, gloss=.5) for s in (-1, 1)]; [lump((-s * .255, 0, -.13), .045, 'gold', 'sign') for s in (-1, 1)]; chains(.22, -.16)
+    k.ball(.23, (0, 0, -.40), col=col, n=2, m='cloth'); [k.tube([(s * (.33 - .63 * t), 0, -.72 + .62 * t) for t in (0, .3, .7, 1)], .026, col='gold', m='sign', n=4, round=False, gloss=.5) for s in (-1, 1)]; [lump((-s * .30, 0, -.10), .05, 'gold', 'sign') for s in (-1, 1)]; chains(.22, -.16)
 
 def open_book():
     for s in (-1, 1): flat_sign([(0, -.20), (s * .13, -.15), (s * .34, -.18), (s * .34, -.62), (s * .13, -.60), (0, -.64)][::s], .03, 'cream'); flat_sign([(0, -.15), (s * .38, -.12), (s * .38, -.67), (0, -.71)][::s], .015, 'falu')
@@ -329,7 +326,7 @@ def bunting(x0, x1, z, y=-.28, lamps=0): fairy([(x0, y, z), (x1, y, z)], sag=.05
 def garland_over(x, w, z, y=-.10):
     """Spruce along the top of a shop window or a door, with warm bulbs in it."""
     n = max(4, round(w / .3)); P = [(x - w / 2 + w * i / n, y, z + .035 * math.sin(i * 1.9)) for i in range(n + 1)]; P = [(P[0][0] - .04, y, z - .42)] + P + [(P[-1][0] + .04, y, z - .42)]
-    k.tube(P, .06, col='spruce', m='leaf', n=4, round=False); tufts(P, .07, 11, 3, long=.21).draw(k, 'leaf'); F = Faces(); m = max(3, round(w / .5))
+    k.tube(P, .06, col='spruce', m='leaf', n=4, round=False); tufts(P, .07, 11, 3, .21).draw(k, 'leaf'); F = Faces(); m = max(3, round(w / .5))
     for i in range(m): F.bulb(x - w / 2 + w * (i + .5) / m, y - .12, z - .02 + .035 * math.sin(i * 2.3), .06)
     F.draw(k, 'led', glow=1)
 
@@ -369,7 +366,7 @@ def bakery():
         k.solid(1.3, -.65, 2.2, 1.3, h=.8)
     home(12, x, y, z, rz, w=4.8, d=4.5, h=4.75, ridge='across', pitch=46, paint=MINT, clad=[(0, 2.55, 'wood'), (2.55, 4.75, 'wood'), (4.75, 99, 'boards')], side_clad=[(0, 2.55, 'wood'), (2.55, 99, 'wood')],
          front=[entry(-1.42, col='falu', wreath=True, room='shop', glazed=True, stairs=dict(rail=-1)), shop(.86, w=1.95, trim='teal', name='LEIPOMO', letters='butter', show=bread), win(-1.42, 3.0, .78, 1.22, head='crown', deco='star'), win(0, 3.0, .78, 1.22, head='crown', deco='bow'), win(1.42, 3.0, .78, 1.22, head='crown', deco='star'), win(0, 5.25, .80, 1.05, head='gable', deco='star')],
-         right=[win(-1.3), win(-1.1, 3.0), win(.9, 3.0, lit=0)], rich='front right', chimneys=[(-1.0, 2.9, .75)], lean=.006, sag=.05, seed=11, extra=signs, bank=.45)
+         right=[win(-1.3), win(-1.1, 3.0), win(.9, 3.0, deco='star', lit=0)], rich='front right', chimneys=[(-1.0, 2.9, .75)], lean=.006, sag=.05, seed=11, extra=signs, bank=.45)
     for i, (u, v, h) in enumerate(((-2.32, .42, .90), (-.12, .52, .72), (2.05, .52, .85))): gx, gy = at(u, v); little_spruce(gx, gy, ground(gx, gy), h, i + 1)
     candle(at, -.78, .42, z - .02 - .165); sx, sy = at(1.55, 1.05); snow_lantern(sx, sy, .32, 1); swept(x, y, rz, 4.8, [(-1.42, 1.0)], 3); standing(at, .45, 1.12, kicksled, turn=rz + 74)
 
@@ -403,8 +400,8 @@ def cafe():
         with k.at(1.685, .465, 0, rz=45): oriel(k, 1.44, .46, 3.0, 6.35, OCHRE, col=BLUE_TIN, deco=('bow', 'star', None, None), seed=55); hanging_lantern(0, -.24, 2.80)      # everybody can see from the bridge where the coffee is
         with k.at(2.15, 2.5, 0, rz=90):
             with arm(-1.42, 3.05, .84): cup()
-            wall_lamp(k, .05, 2.05, r=5, p=.75); bunting(-1.3, 1.6, 4.44, lamps=1)
-        wall_lamp(k, -1.42, 2.05, r=5, p=.75); bunting(-2.1, .75, 4.44, lamps=1); garland_over(0, 2.3, 2.40, -.22)
+            wall_lamp(k, .05, 2.05, r=5, p=.75); bunting(-1.3, 1.6, 4.28, -.40, lamps=1)
+        wall_lamp(k, -1.42, 2.05, r=5, p=.75); bunting(-2.1, .75, 4.28, -.40, lamps=1); garland_over(0, 2.3, 2.40, -.22)
     dormers = [dict(at=(-.45, 0), turn=0, w=1.2, h=1.0, z=4.62, y=.10, deco='star'), dict(at=(2.15, 2.55), turn=90, w=1.2, h=1.0, z=4.62, y=.10, deco='star')]
     corner_house(k, x, y, z, P, 4.52, sides, OCHRE, roof=BLUE_TIN, clad=[(0, 2.55, 'wood'), (2.55, 99, 'wood')], dormers=dormers, chimneys=[(-.9, 2.5, .55)], sag=.03, seed=51, solids=[(-.45, 2.0, 3.5, 4.5), (1.2, 2.5, 2.1, 3.2)], extra=details)
     candle(front(x + 1.68, y + .46, 45), .72, .30, ground(x + 2.4, y + .2) + .02)
@@ -417,7 +414,7 @@ def cafe():
 def right_side():
     """Two storeys and pointed gables, their backs against the rock."""
     x, y, rz = beside(320.7, 1); z = 4.62; at = front(x, y, rz)
-    def details(): wall_lamp(k, -.30, 2.0, p=.7); downpipe(k, 1.72, -.45, 4.4); mailbox(-.36, .78, 'red')
+    def details(): wall_lamp(k, -.30, 2.0, p=.7); downpipe(k, 1.72, 4.4); mailbox(-.36, .78, 'red')
     home(14, x, y, z, rz, w=3.6, d=3.9, h=4.45, pitch=45, paint=GOLD, clad=[(0, 2.45, 'wood'), (2.45, 99, 'boards')], front=[entry(-1.0, w=.96, leaves=1, col='duck', stairs=dict(rail=-1)), win(.28, w=.72, deco='bow'), win(1.22, w=.72, deco='tree'), win(-1.15, 2.88, blind='blind1'), win(.02, 2.88, deco='star'), win(1.18, 2.88)],
          right=[win(.8, 2.88)], rich='front', dormers=[dict(x=0, w=1.4, h=1.15, z=4.5, y=.02, head='gable', deco='star')], chimneys=[(1.0, 2.3, .6)], lean=-.008, tilt=.006, sag=.05, seed=12, extra=details, ice=[(1.0, 1.0)])
     swept(x, y, rz, 3.6, [(-1.0, .85)], 7); shovel(*at(.02, .06), ground(*at(.02, .2)), rz); candle(at, -.42, .55, ground(*at(-.42, .55)) + .02); ice_lanterns(14, .72, 1.55)
@@ -427,27 +424,27 @@ def right_side():
         arm(-.52, 3.05, .78)
         with hinged(k, 'sign', -.52, -.45, 3.05, rz=90): open_book()      # swings when the car passes
         wall_lamp(k, -.50, 2.0, p=.7); garland_over(.80, 2.15, 2.40, -.22); cat(1.42, -.32, .53, 15, '#2f2b2e')
-    home(16, x, y, z, rz, w=4.7, d=3.9, h=3.7, ridge='across', pitch=53, paint='falu', clad=[(0, 2.6, 'wood'), (2.6, 99, 'boards')], front=[entry(-1.45, col='#31507f', hood='gable', room='shop', glazed=True, stairs=dict(rail=-1)), shop(.80, w=1.80, trim='white', name='KIRJAT', letters='char', show=books), win(-.72, 3.35, .74, 1.12, deco='star'), win(.72, 3.35, .74, 1.12, deco='bow'), win(0, 5.0, .58, .72, head='gable', nz=2, lit=0)],
+    home(16, x, y, z, rz, w=4.7, d=3.9, h=3.7, ridge='across', pitch=53, paint='falu', clad=[(0, 2.6, 'wood'), (2.6, 99, 'boards')], front=[entry(-1.45, col='#31507f', hood='gable', room='shop', glazed=True, stairs=dict(rail=-1)), shop(.80, w=1.80, trim='white', name='KIRJAT', letters='char', show=books), win(-.72, 3.35, .74, 1.12, deco='star'), win(.72, 3.35, .74, 1.12, deco='bow'), win(0, 5.0, .58, .72, head='gable', nz=2, deco='star', lit=0)],
          right=[win(-.9), win(.9, lit=0)], rich='front right', chimneys=[(.9, 2.6, .55)], lean=.010, sag=.05, seed=13, extra=details)
     swept(x, y, rz, 4.7, [(-1.45, .95)], 9); bx, by = at(1.02, .42); bench(k, 1.3, (bx, by, ground(bx, by)), rz, 'oak', snow=.07); candle(at, -.62, .55, ground(*at(-.62, .55)) + .02); ice_lanterns(16, 2.12)
 
     x, y, rz = beside(330.75, 1); z = 6.22; at = front(x, y, rz)
     def details():
         with arm(-.36, 2.52, .74): boot()
-    home(18, x, y, z, rz, w=3.6, d=3.9, h=2.62, kind='mansard', pitch=28, paint=PINK, roof=GREEN_TIN, clad=[(0, 99, 'wood')], front=[entry(-1.05, w=.96, leaves=1, col='teal', wreath=True, room='shop', glazed=True, stairs={}), win(.22, w=.72, deco='cat'), win(1.18, w=.72, deco='bow')], dormers=[dict(x=-.85, w=1.15, h=1.06, z=2.79, y=.12, deco='star'), dict(x=.85, w=1.15, h=1.06, z=2.79, y=.12, lit=0)],
+    home(18, x, y, z, rz, w=3.6, d=3.9, h=2.62, kind='mansard', pitch=28, paint=PINK, roof=GREEN_TIN, clad=[(0, 99, 'wood')], front=[entry(-1.05, w=.96, leaves=1, col='teal', wreath=True, room='shop', glazed=True, stairs={}), win(.22, w=.72, deco='cat'), win(1.18, w=.72, deco='bow')], dormers=[dict(x=-.85, w=1.15, h=1.06, z=2.79, y=.12, deco='star'), dict(x=.85, w=1.15, h=1.06, z=2.79, y=.12, deco='bow', lit=0)],
          rich='front', chimneys=[(.3, 2.5, .6)], lean=-.006, sag=.04, seed=14, extra=details, ice=[(.62, .9)])
     swept(x, y, rz, 3.6, [(-1.05, .8)], 11); standing(at, .72, .62, kicksled, turn=rz + 100); skis(*at(.70, .03), ground(*at(.7, .1)), rz, 1.6, 'red'); ice_lanterns(18, -.32, 1.55)
 
     x, y, rz = beside(334.75, 1, 1.0, 3); z = 7.0; at = front(x, y, rz)
-    def details(): wall_lamp(k, -.42, 2.0, p=.7); downpipe(k, 1.82, -.7, 4.3)
+    def details(): wall_lamp(k, -.42, 2.0, p=.7); downpipe(k, 1.82, 4.3)
     home(20, x, y, z, rz, w=3.8, d=3.9, h=4.35, ridge='across', pitch=52, paint=GREEN, clad=[(0, 2.45, 'wood'), (2.45, 4.35, 'wood'), (4.35, 99, 'boards')], front=[entry(-1.1, w=1.0, col='falu2', stairs={}), win(.24, w=.72, deco='tree'), win(1.20, w=.72, deco='lamp'), win(-1.12, 2.92, deco='star'), win(.02, 2.92, blind='blind4'), win(1.16, 2.92), win(0, 4.72, .66, .95, head='crown', deco='star')],
          left=[win(.6, far=True), win(.6, 2.92, far=True)], rich='front', chimneys=[(-.8, 2.4, .6)], lean=.008, sag=.05, seed=15, extra=details)
     swept(x, y, rz, 3.8, [(-1.1, .85)], 13); candle(at, -.40, .50, ground(*at(-.4, .5)) + .02); sx, sy = at(.95, .75); snow_lantern(sx, sy, .30, 2); ice_lanterns(20, 1.62)
 
     x, y, rz = beside(342.3, 1, .9); z = 7.98; at = front(x, y, rz)
     def details(): wall_lamp(k, 1.74, 2.0, p=.7)
-    home(24, x, y, z, rz, w=3.6, d=2.8, h=2.62, pitch=46, paint=OCHRE, clad=[(0, 99, 'boards')], front=[entry(-1.0, w=.96, leaves=1, col='teal', stairs={}), win(.24, w=.72, deco='tree'), win(1.18, w=.72, deco='bow')], right=[win(0, lit=0)], left=[win(0)], chimneys=[(.6, 1.6, .55)], lean=.006, sag=.05, seed=16, extra=details, ice=[(1.2, .8), (-1.5, .4)])
-    swept(x, y, rz, 3.6, [(-1.0, .85)], 15); sx, sy = at(.7, .55); sled(sx, sy, rz + 65, col='falu'); ice_lanterns(24, -1.62, .10); sx, sy = at(-2.2, .28); snowman(sx, sy, rz - 38); k.solid(sx, sy, .5, h=1)
+    home(24, x, y, z, rz, w=3.6, d=2.8, h=2.62, pitch=46, paint=OCHRE, clad=[(0, 99, 'boards')], front=[entry(-1.0, w=.96, leaves=1, col='teal', stairs={}), win(.24, w=.72, deco='tree'), win(1.18, w=.72, deco='bow')], right=[win(0, deco='bow', lit=0)], left=[win(0)], chimneys=[(.6, 1.6, .55)], lean=.006, sag=.05, seed=16, extra=details, ice=[(1.2, .8), (-1.5, .4)])
+    swept(x, y, rz, 3.6, [(-1.0, .85)], 15); sx, sy = at(.7, .55); sled(sx, sy, rz + 65, col='falu'); ice_lanterns(24, -1.62, .10)
 
 def left_side():
     """Low houses with their backs to the river, seen from the lane and from the far bank."""
@@ -470,7 +467,7 @@ def left_side():
     x, y, rz = beside(329.5, -1); z = 5.95; at = front(x, y, rz)
     def details():
         with arm(.42, 2.95, .74): key()
-        wall_lamp(k, .30, 1.98, p=.7); downpipe(k, -1.70, -.8, 3.5)
+        wall_lamp(k, .30, 1.98, p=.7); downpipe(k, -1.70, 3.5)
     home(15, x, y, z, rz, w=3.6, d=3.2, h=3.55, ridge='across', pitch=49, paint=OCHRE, clad=[(0, 2.45, 'wood'), (2.45, 99, 'boards')], front=[entry(1.02, w=1.0, col='falu2', stairs={}), win(-.14, w=.72, deco='cat'), win(-1.08, w=.72, deco='bow'), win(-.62, 2.86, deco='star'), win(.62, 2.86, blind='blind3')], back=[win(-.8, far=True, lit=0), win(.8, far=True), win(-.6, 2.86, far=True), win(.6, 2.86, far=True)],
          rich='front', chimneys=[(-.7, 1.9, .55)], lean=-.010, sag=.04, seed=23, extra=details)
     swept(x, y, rz, 3.6, [(1.02, .85)], 21); shovel(*at(-.62, .05), ground(*at(-.6, .2)), rz, broom=True); ice_lanterns(15, .22, -1.40); weather_station(*on(15, .95, -2.6, 5.4))
@@ -484,17 +481,18 @@ def left_side():
 def river_lane():
     """Homes on the lower lane, opposite the warehouses."""
     def lamp_and(x, *more): return lambda: (wall_lamp(k, x, 2.0, r=5, p=.75), [f() for f in more])
-    home(3, -33.9, -6.8, 2.86, -90, w=4.0, d=3.3, h=2.6, paint='white', trim='duck', clad=[(0, 99, 'wood')], front=[win(-1.45, w=.70, lit=0), win(-.45, w=.70, deco='bow'), entry(.72, col='teal', stairs={}), win(1.66, w=.38, nx=1)], dormers=[dict(x=-.1, w=1.5, h=1.1, z=2.62, y=.04, head='gable', deco='star')], rich='front', chimneys=[(1.1, 1.9, .6)], lean=.008, sag=.05, seed=31, extra=lamp_and(.02), ice=[(-1.0, .9)])
-    home(5, -33.95, -1.65, 2.98, -90, w=3.6, d=3.6, h=2.85, ridge='across', pitch=50, paint=BLUE, clad=[(0, 99, 'boards')], front=[entry(-1.0, w=.98, leaves=1, col='falu', wreath=True, stairs={}), win(.24, w=.72, lit=0), win(1.18, w=.72, deco='star'), win(0, 3.25, .74, 1.0, head='crown', deco='bow')], rich='front', chimneys=[(.8, 2.2, .55)], lean=-.008, sag=.05, seed=32, extra=lamp_and(-.33, lambda: downpipe(k, 1.70, -.3, 2.8)))
-    home(7, -33.6, 2.35, 3.2, -94, w=3.9, d=3.4, h=2.6, kind='mansard', pitch=28, paint='falu', roof=BLUE_TIN, clad=[(0, 99, 'wood')], front=[win(1.35, w=.72, deco='star'), win(.40, w=.72, deco='lamp'), entry(-.95, col='char', stairs={})], dormers=[dict(x=-.95, w=1.12, h=1.0, z=2.76, y=.10, deco='star'), dict(x=.95, w=1.12, h=1.0, z=2.76, y=.10, lit=0)], rich='front', chimneys=[(0, 2., .6)], lean=.006, sag=.05, seed=33, extra=lamp_and(-.18), ice=[(.9, .9)])
+    home(3, -33.9, -6.8, 2.86, -90, w=4.0, d=3.3, h=2.6, paint='white', trim='duck', clad=[(0, 99, 'wood')], front=[win(-1.45, w=.70, deco='star', lit=0), win(-.45, w=.70, deco='bow'), entry(.72, col='teal', stairs={}), win(1.66, w=.38, nx=1)], dormers=[dict(x=-.1, w=1.5, h=1.1, z=2.62, y=.04, head='gable', deco='star')], rich='front', chimneys=[(1.1, 1.9, .6)], lean=.008, sag=.05, seed=31, extra=lamp_and(.02), ice=[(-1.0, .9)])
+    home(5, -33.95, -1.65, 2.98, -90, w=3.6, d=3.6, h=2.85, ridge='across', pitch=50, paint=BLUE, clad=[(0, 99, 'boards')], front=[entry(-1.0, w=.98, leaves=1, col='falu', wreath=True, stairs={}), win(.24, w=.72, deco='bow', lit=0), win(1.18, w=.72, deco='star'), win(0, 3.25, .74, 1.0, head='crown', deco='bow')], rich='front', chimneys=[(.8, 2.2, .55)], lean=-.008, sag=.05, seed=32, extra=lamp_and(-.33, lambda: downpipe(k, 1.70, 2.8)))
+    home(7, -33.6, 2.35, 3.2, -94, w=3.9, d=3.4, h=2.6, kind='mansard', pitch=28, paint='falu', roof=BLUE_TIN, clad=[(0, 99, 'wood')], front=[win(1.35, w=.72, deco='star'), win(.40, w=.72, deco='lamp'), entry(-.95, col='char', stairs={})], dormers=[dict(x=-.95, w=1.12, h=1.0, z=2.76, y=.10, deco='star'), dict(x=.95, w=1.12, h=1.0, z=2.76, y=.10, deco='bow', lit=0)], rich='front', chimneys=[(0, 2., .6)], lean=.006, sag=.05, seed=33, extra=lamp_and(-.18), ice=[(.9, .9)])
     home(9, -32.55, 6.75, 3.95, -112, w=3.2, d=2.6, h=2.6, ridge='across', pitch=49, paint=GOLD, front=[entry(-.85, w=.94, leaves=1, col='teal', stairs={}), win(.55, w=.85, deco='bow'), win(0, 2.95, .62, .85, head='gable', deco='star')], left=[win(0, lit=0)], rich='front left', chimneys=[(.6, 1.6, .5)], lean=-.01, sag=.04, seed=34, extra=lamp_and(-.15))
     for x, y, rz, w, doors, seed in ((-33.9, -6.8, -90, 4.0, [(.72, .9)], 31), (-33.95, -1.65, -90, 3.6, [(-1.0, .85)], 33), (-33.6, 2.35, -94, 3.9, [(-.95, .9)], 35), (-32.55, 6.75, -112, 3.2, [(-.85, .8)], 37)): swept(x, y, rz, w, doors, seed, .32, .30, .26)
 
 def square():
     """The south edge of the market square."""
-    home(2, -23.97, -26.45, 3.0, -148.3, w=4.4, d=3.8, h=2.65, paint=PINK, clad=[(0, 99, 'wood')], front=[win(-1.6, w=.72, lit=0), win(-.62, w=.72, deco='star'), entry(.62, col='falu', wreath=True, stairs={}), win(1.80, w=.42, nx=1)], right=[win(-.9), win(.9), win(0, 3.0, .6, .85)], dormers=[dict(x=0, w=1.6, h=1.15, z=2.66, y=.04, head='gable', deco='bow')], rich='front right', chimneys=[(1.2, 2.2, .6)], lean=.006, sag=.05, seed=41, extra=lambda: wall_lamp(k, 1.42, 2.0, r=5, p=.75))
-    home(1, -33.2, -29.2, 2.45, -168, w=4.8, d=3.8, h=2.6, paint=GREEN, front=[win(-1.8, w=.72, lit=0), win(-.85, w=.72, deco='bow'), entry(.45, col='falu2', stairs={}), win(1.65, deco='star')], left=[win(0), win(0, 3.0, .6, .85, deco='star')], right=[win(0), win(0, 3.0, .6, .85)], chimneys=[(-1.0, 2.2, .6)], lean=-.006, sag=.06, seed=42, extra=lambda: wall_lamp(k, -.18, 2.0, r=5, p=.75))
-    home(4, -22.0, -32.6, 2.45, -58.3, w=4.0, d=3.4, h=2.6, ridge='across', pitch=48, paint=GOLD, front=[entry(-.95, w=1., col='teal', stairs={}), win(.75, w=.9, deco='bow'), win(0, 3.0, .7, .95, deco='star')], right=[win(0, lit=0)], rich='front right', chimneys=[(.8, 2.0, .6)], lean=.008, sag=.05, seed=43, extra=lambda: wall_lamp(k, -.16, 2.0, r=5, p=.7))
+    home(2, -23.97, -26.45, 3.0, -148.3, w=4.4, d=3.8, h=2.65, paint=PINK, clad=[(0, 99, 'wood')], front=[win(-1.6, w=.72, deco='bow', lit=0), win(-.62, w=.72, deco='star'), entry(.62, col='falu', wreath=True, stairs={}), win(1.80, w=.42, nx=1)], right=[win(-.9), win(.9), win(0, 3.0, .6, .85)], dormers=[dict(x=0, w=1.6, h=1.15, z=2.66, y=.04, head='gable', deco='bow')], rich='front right', chimneys=[(1.2, 2.2, .6)], lean=.006, sag=.05, seed=41, extra=lambda: wall_lamp(k, 1.42, 2.0, r=5, p=.75))
+    home(1, -33.2, -29.2, 2.45, -168, w=4.8, d=3.8, h=2.6, paint=GREEN, front=[win(-1.8, w=.72, deco='star', lit=0), win(-.85, w=.72, deco='bow'), entry(.45, col='falu2', stairs={}), win(1.65, deco='star')], left=[win(0), win(0, 3.0, .6, .85, deco='star')], right=[win(0), win(0, 3.0, .6, .85)], back=[win(-1.45, w=.72, deco='tree'), win(1.40, w=.72)], chimneys=[(-1.0, 2.2, .6)], lean=-.006, sag=.06, seed=42, extra=lambda: wall_lamp(k, -.18, 2.0, r=5, p=.75))
+    at = front(-33.2, -29.2, -168); swept(*at(0, -3.8), 12, 4.8, [(0, .8)], 45); u, v = at(0, -4.02); firewood(u, v, ground(u, v), 12, 1.35, 1.05, seed=6)      # what you see of it when you come up from the south
+    home(4, -22.0, -32.6, 2.45, -58.3, w=4.0, d=3.4, h=2.6, ridge='across', pitch=48, paint=GOLD, front=[entry(-.95, w=1., col='teal', stairs={}), win(.75, w=.9, deco='bow'), win(0, 3.0, .7, .95, deco='star')], right=[win(0, deco='star', lit=0)], rich='front right', chimneys=[(.8, 2.0, .6)], lean=.008, sag=.05, seed=43, extra=lambda: wall_lamp(k, -.16, 2.0, r=5, p=.7))
 
 def garlands():
     """Spruce and bulbs from house to house, with a star in each. The stars hang so that the driver sees two or three of them behind each other,
@@ -509,12 +507,16 @@ def passage():
         for s in (-1, 1): F.block(s * .92 - .16, s * .92 + .16, -1.85, .45, -.95, .12, rgb('stone2'), 'fklrt'); pillow(k, s * .92, -.70, .11, .38, 2.3, .16, 3 + s)
         F.draw(k, 'stone')
     px, py = a(0, -1.32); parcel_locker(px, py, z - .02, rz); k.solid(-18.6, -5.2, 1.6, h=3)
+    for u, v, turn in ((-.72, 2.86, 12), (-.08, 3.0, -24)): px, py = a(u, v); k.spot('prop_parcel', px, py, ground(px, py), turn)      # two that were too big for it
     fairy([on(14, 1.6, .05, 3.9), on(16, 2.1, .05, 3.1)], .34, .10); fairy([(-18.4, -6.35, 8.0), (-18.4, -4.35, 7.9)], .34, .10)
 
 def yard():
-    """A small garden between the last two houses: a birch, a swing and a cat that owns the fence."""
-    A, B = on(20, -1.95, -.25, 0)[:2], on(24, 1.85, -.25, 0)[:2]; pickets(A, B, .90, 'white', open_at=.70); cx, cy = A[0] * .72 + B[0] * .28, A[1] * .72 + B[1] * .28; cat(cx, cy, ground(cx, cy) + .92, -118, '#c9823f', 'cream')
-    swing(-17.45, 9.12, -118); k.spot('tree_birch', -16.5, 8.95, ground(-16.5, 8.95)); sheaf(*on(24, 1.62, -.42, 0)[:2]); drift(k, [(-16.4, 8.25), (-17.4, 8.35), (-18.4, 8.5)], .35, .3, 41, ground)
+    """A small garden between the last two houses: a birch, a swing and a cat on the fence, nose to nose with the snowman outside."""
+    A, B = on(20, -1.95, -.25, 0)[:2], on(24, 1.85, -.25, 0)[:2]; pickets(A, B, .90, 'white', open_at=.19)
+    along = lambda t, out=0: (A[0] + (B[0] - A[0]) * t - .843 * out, A[1] + (B[1] - A[1]) * t + .543 * out)
+    x, y = along(.45); cat(x, y, ground(x, y) + .92, -165, '#c9823f', 'cream'); x, y = along(.68, .46); snowman(x, y, -48); k.solid(x, y, .5, h=1); sheaf(*along(.88, .04))
+    for t, out, up in ((.12, .70, 0), (.40, .72, 0), (.26, .71, .50)): x, y = along(t, out); k.spot('prop_snowball', x, y, ground(x, y) + up)      # the next one has only been begun, and the car may knock it over
+    swing(-17.45, 9.12, -118); k.spot('tree_birch', -16.5, 8.95, ground(-16.5, 8.95)); drift(k, [(-16.4, 8.25), (-17.4, 8.35), (-18.4, 8.5)], .35, .3, 41, ground)
 
 def pickets(a, b, h=.90, col='white', open_at=None):
     """A picket fence. open_at: where along it a little gate stands ajar (0 to 1)."""
@@ -545,7 +547,7 @@ def swing(x, y, rz):
         k.tube([(-.82, 0, 1.78), (.82, 0, 1.78)], .055, col='driftwood', m='wood', n=4, round=False); pillow(k, 0, 0, 1.82, 1.6, .14, .12, 2); F = Faces(); F.block(-.25, .25, -.13, .07, .42, .46, rgb('oak'), 'fklrt'); F.draw(k); pillow(k, 0, -.03, .455, .46, .20, .12, 5)
 
 def snowman(x, y, rz):
-    """Says goodbye at the end of the lane, with a scarf and a pot for a hat."""
+    """Watches the lane, with a scarf and a pot for a hat."""
     with k.at(x, y, ground(x, y), rz=rz):
         lump((0, 0, .30), (.40, .38, .36)); lump((.02, 0, .82), (.29, .28, .27)); lump((0, -.01, 1.20), .20); F = Faces()
         for u, v, z in ((-.07, -.19, 1.26), (.07, -.19, 1.26), (.02, -.28, .92), (.03, -.27, .76)): lump((u, v, z), .034, 'char', 'sign')

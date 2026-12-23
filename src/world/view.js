@@ -35,7 +35,8 @@ export async function openView(canvas, createLook, { phone = false, ...options }
     U.uCarM.value.copy(car.matrixWorld).invert();
   };
 
-  const high = () => T.MathUtils.smoothstep(camera.position.y, ROAD, AIR);
+  /** How much of the light is that of the air. On the way down that of the road is the goal from the first moment, so that its sun and its shadows are there when the camera arrives. */
+  const high = lands => (lands ? 0 : T.MathUtils.smoothstep(camera.position.y, ROAD, AIR));
 
   /** The light of another place at once, with its shadows. */
   const cut = s => { light.cut(s, high()); shadow.drawAll(); };
@@ -54,15 +55,15 @@ export async function openView(canvas, createLook, { phone = false, ...options }
       camera.updateProjectionMatrix();
       look.resize(w, h, dpr);
     },
-    /** One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. */
-    draw(time, dt, s, jumped = false) {
+    /** One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. lands: it is on its way down to the road. */
+    draw(time, dt, s, jumped = false, lands = false) {
       renderer.info.reset();
       camera.updateMatrixWorld();
       if (first) cut(s);
       first = false;
       U.uTime.value = time;
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
-      light.update(dt, s, shadow.fits(), high());
+      light.update(dt, s, shadow.fits(), high(lands));
       shadow.update(dt);
       stage.sight.update(camera, jumped);
       look.render(camera, time, dt, jumped);

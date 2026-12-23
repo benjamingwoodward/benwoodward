@@ -58,9 +58,14 @@ export function nearestFirst(far, count, order) {
 }
 
 const frustum = new T.Frustum(), view = new T.Matrix4();
-/** The sides of what the camera sees, four numbers each: left, right, below, above and behind. The far end does not matter. */
+/**
+ * The sides of what the camera sees, four numbers each: left, right, below, above and behind. The far end does not matter. They stand a little outside
+ * of the picture, because strokes grow with the distance, and stick out of their chunk then.
+ */
 export function sidesOf(camera, sides) {
-  frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const { elements: e } = view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  for (let i = 0; i < 16; i += 4) { e[i] *= .98; e[i + 1] *= .98; }
+  frustum.setFromProjectionMatrix(view);
   frustum.planes.forEach(({ normal, constant }, i) => { const k = [0, 1, 2, 3, -1, 4][i] * 4; if (k >= 0) { sides[k] = normal.x; sides[k + 1] = normal.y; sides[k + 2] = normal.z; sides[k + 3] = constant; } });
   return sides;
 }

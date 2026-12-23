@@ -64,8 +64,8 @@ export function spruce(seed, { height = 7.4, wide = .155, foot = .35, droop = .5
       spruceBranch(t, add(here, UP, t.about(.07)), turn + (i + t.about(.3)) / many * 6.283, pitch, reach * t.between(.6, 1.2), { q, droop, load: load * heavy, high: mix(.6, .22, q) * size });
     }
     // the dark inside: one skirt per whorl, its hem a zigzag of branch tips
-    const drop = R * .16 + reach * (.30 + .3 * droop), n = many * 2, top = t.corner(add(here, UP, .16), UP, TONE.deep, .3, KIND.needle, .35, [1, 0, 0], [0, 0]), under = t.corner(add(here, UP, -drop * .35), [0, -1, 0], TONE.deep, .15, KIND.needle, .2, [1, 0, 0], [0, 0]), hem = [];
-    for (let i = 0; i < n; i++) { const a = turn + i / n * 6.283, far = reach * (i % 2 ? .50 : .76) * t.between(.9, 1.1), o = toward(a), p = add(add(here, o, far), UP, -drop * (i % 2 ? .55 : .8)); hem.push(t.corner(p, unit(add(o, UP, .5)), TONE.deep, .3, KIND.needle, .5, unit(add(o, UP, -.6)), [far, a * reach])); }
+    const drop = R * .16 + reach * (.30 + .3 * droop), n = many * 2, top = t.corner(add(here, UP, .16), UP, TONE.deep, .3, KIND.needle, .35, [1, 0, 0], [0, 0], here), under = t.corner(add(here, UP, -drop * .35), [0, -1, 0], TONE.deep, .15, KIND.needle, .2, [1, 0, 0], [0, 0], here), hem = [];
+    for (let i = 0; i < n; i++) { const a = turn + i / n * 6.283, far = reach * (i % 2 ? .50 : .76) * t.between(.9, 1.1), o = toward(a), p = add(add(here, o, far), UP, -drop * (i % 2 ? .55 : .8)); hem.push(t.corner(p, unit(add(o, UP, .5)), TONE.deep, .3, KIND.needle, .5, unit(add(o, UP, -.6)), [far, a * reach], here)); }
     for (let i = 0; i < n; i++) { const a = hem[i], b = hem[(i + 1) % n]; t.solid.index.push(top, b, a, under, a, b); }
     if (y >= next && q < .95) { const high = mix(.6, .22, q) * size; tier(t, here, turn, reach * 1.06, high, { hang: mix(.42, .1, q) + droop * .5, load: load * .85 }); next = y + high * .92; }
     if (layer++ % 3 === 0 && q < .93) for (const a of [0, 1.571]) for (const k of [0, 3.1416]) {      // the drawing: a zigzag up both sides
@@ -125,7 +125,7 @@ export function pine(seed, { height = 8.2, bare = .46, wide = .22, flat = .6, le
     const q = (i + t.random() * .5) / limbs, s = mix(bare, .97, q), { p, r } = stem.at(s), reach = R * t.between(.62, 1.1) * mix(1, .62, Math.pow(q, 1.6)) * (q < .2 ? .8 : 1), pitch = mix(.12, .85, q * (1.2 - flat * .7)) + t.about(.2);
     turn += 2.4 + t.about(.5);
     const limb = t.limb(p, toward(turn, pitch), reach, [Math.min(r * .62, .055), .014], { wild: .32, pull: [0, .35, 0], steps: 5 });
-    t.tube(limb, 4, TONE.mark, { light: .3, sky: .6 });
+    t.tube(limb, 4, TONE.mark, { light: .3, sky: .6, coarse: 5 });
     t.bark(limb, { colors: [TONE.mark, TONE.wood, TONE.woodDark], width: .05, length: .3, light: .42, sky: .65 });
     const many = Math.max(1, Math.round(reach * 1.7));
     for (let j = 0; j < many; j++) {
@@ -133,9 +133,10 @@ export function pine(seed, { height = 8.2, bare = .46, wide = .22, flat = .6, le
       pad(t, heart, [size, size * t.between(.42, .66), size * t.between(.7, .95)], turn + t.about(.5), { load });
       if (t.random() < .5) pad(t, add(add(heart, toward(t.random() * 6.28), size * .8), UP, size * t.between(-.35, .4)), [size * .55, size * t.between(.30, .42), size * .5], turn + t.about(1.5), { load });
     }
-    const out = toward(turn), mid = limb.at(.76).p, size = .56 * (.7 + height * .036);
-    cloud(t, add(mid, UP, .08), [reach * .25 + size * .8, size * .66, size * 1.05], [out, UP, toward(turn + 1.57)], load);
-    if (i % 2) cloud(t, add(add(limb.at(.42).p, UP, size * .7), toward(turn + 1.57), size * .5), [size * .85, size * .5, size * .7], [out, UP, toward(turn + 1.57)], load);
+    // from far away: one cloud for each limb, that rises with it, and a smaller one on every other
+    const { p: mid, d: way } = limb.at(.78), size = .56 * (.7 + height * .036) * t.between(.8, 1.2), axes = [unit([way[0], way[1] * .7, way[2]]), UP, toward(turn + 1.57 + t.about(.4))];
+    cloud(t, add(mid, UP, .06), [reach * .2 + size * .75, size * t.between(.72, 1), size * t.between(.9, 1.15)], axes, load);
+    if (i % 2) cloud(t, add(add(limb.at(.42).p, UP, size * .7), axes[2], size * t.about(.8)), [size * .85, size * .62, size * .72], axes, load, 5, 4);
     t.line(limb.at(0).p, limb.at(1).p, .3);
   }
   for (const { at, a, b } of t.pads) for (const o of [[1, 0, 0], [0, 0, 1]]) { t.line(add(add(at, o, -a), UP, -b * .3), add(at, UP, b), .6); t.line(add(at, UP, b), add(add(at, o, a), UP, -b * .3), .6); }

@@ -556,7 +556,7 @@ def rails(k):
 
 
 # ---------- along the sides ----------
-VENT = rounded([(.758, .806, .006), (.758, 1.150, .006), (.876, 1.150, .014), (.876, .876, .02), (.812, .806, .012)], .01, 2)
+VENT = rounded([(.758, .820, .006), (.758, 1.150, .006), (.876, 1.150, .014), (.876, .915, .02), (.796, .820, .012)], .01, 2)
 def handles(k):
     for y in (-.049, -.829):
         t, w = beside([(y, 1.117)])[0]; k.cut(BODY.moved(.002), oval(t, w - .002, .062, .048, 4, 20), hem=False, **DARK); k.bead(BODY, [(t + a, w) for a in np.linspace(-.105, .105, 5)], w=.036, h=.030, r=.010, sink=-.002, arc=1)
@@ -564,7 +564,7 @@ def handles(k):
 def vents(k):
     """The upright vent behind the front wheel."""
     k.floor_of(BODY, beside(VENT), .016)
-    for z in np.linspace(.880, 1.115, 6): k.bead(BODY, beside([(.750, z), (.884, z + .006)]), w=.026, h=.001, sink=.016, arc=1, **SATIN)
+    for z in np.linspace(.880, 1.115, 6): k.bead(BODY, beside([(.750, z), (float(np.interp(z, [.820, .915], [.804, .884])), z + .006)]), w=.026, h=.001, sink=.016, arc=1, **SATIN)
 
 def mirrors(k):
     for s in (1, -1):

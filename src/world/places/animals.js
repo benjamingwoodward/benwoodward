@@ -14,21 +14,24 @@ const AWAKE = 60;                                      // meters from the car. A
 const NEAR = 13;                                       // this close they are drawn even behind the camera, because of their shadows
 const HEARD = 26;                                      // the horn frightens up to this many meters away
 const CROUCH = .35, LEAP = .8, DIVE = .3;              // seconds: how the fox gets away
+const BOLD = 6.6, PASSED = 12;                         // meters: closer than this is too close for the fox, and up to here it takes leave when the car drives on
 
-/** It watches the car, and then it is gone: one leap over the nearest rock, and head first into the snow behind it. */
+/** It watches the car come, and then it is gone: one leap, over the rock behind it if there is one, and head first into the snow. */
 function fox(animal, { car, calm, play, look, solids, stage: { ground } }) {
   const { at, home, facing, pose: { body, head, tail } } = animal, gaze = makeGaze(animal, { far: 24, near: 17 }), ears = makeEars(animal, calm);
-  const rock = solids.near(home.x, home.z).filter(({ radius }) => radius > .3 && radius < .8).sort((a, b) => away(a, home) - away(b, home))[0];
+  const behind = q => away(q, home) < 3 && Math.abs(wrap(heading(home, q) - facing - Math.PI)) < 1.3;
+  const rock = solids.near(home.x, home.z).filter(q => q.radius > .3 && q.radius < .8 && behind(q)).sort((a, b) => away(a, home) - away(b, home))[0];
   const course = rock ? heading(home, rock) : facing + Math.PI, far = rock ? away(home, rock) + rock.radius + .5 : 2;
-  const landing = ground.height(home.x - Math.sin(course) * far, home.z - Math.cos(course) * far) - home.y;
-  let t = -1, time = 0;
+  const landing = ground.height(home.x - Math.sin(course) * far, home.z - Math.cos(course) * far) - ground.height(home.x, home.z);        // the snow is as deep there as here
+  let t = -1, time = 0, nearest = Infinity;           // t: seconds since it left, or less than 0. nearest: how close the car has been
   /** Leans forward, around its middle. A sitting body lies flat in the air then. */
   const lean = angle => { body.x = -angle; body.shift.set(0, .25 * (1 - Math.cos(angle)), .25 * Math.sin(angle)); head.x = Math.max(angle, 0) * .7; };
   const scare = () => { if (t < 0) { t = 0; play('hooves', { at: home, volume: .5, pitch: 1.6 }); } };
   return {
     scare,
     tick(dt, distance) {
-      if (distance < 9) scare();
+      nearest = Math.min(nearest, distance);
+      if (distance < BOLD || distance < PASSED && distance > nearest + .5) scare();
       if (t < 0) {
         gaze(dt, car, distance, animal.yaw);
         ears(dt);
@@ -43,7 +46,7 @@ function fox(animal, { car, calm, play, look, solids, stage: { ground } }) {
       at.set(home.x - Math.sin(course) * gone, home.y + landing * leap + 3.4 * leap * (1 - leap) - 1.1 * dive, home.z - Math.cos(course) * gone);
       lean(.45 * smooth(0, .6, turned) + .55 * smooth(0, .35, leap) + .9 * smooth(.4, 1, leap));
     },
-    rest() { t = -1; lean(0); },
+    rest() { t = -1; nearest = Infinity; lean(0); },
   };
 }
 

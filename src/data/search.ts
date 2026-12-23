@@ -1,6 +1,6 @@
 /** What search engines and link previews get to know about the page. */
 import { currentRole, socials } from "./profile";
-import { share } from "./poster";
+import { share, town } from "./poster";
 import { name, now, photos, portraits, updated } from "./story";
 
 export const site = "https://benwoodward.bio/";
@@ -42,6 +42,19 @@ const photoImages = photos.map(({ id, src, width, height, alt, caption, byBen })
   isPartOf: page,
 }));
 
+const townImage = {
+  "@type": "ImageObject",
+  "@id": `${site}#town`,
+  url: absolute(town.src),
+  contentUrl: absolute(town.src),
+  width: town.width,
+  height: town.height,
+  name: town.caption,
+  caption: town.alt,
+  creditText: name,
+  isPartOf: page,
+};
+
 export const graph = {
   "@context": "https://schema.org",
   "@graph": [
@@ -77,9 +90,10 @@ export const graph = {
         { "@type": "WebPageElement", "@id": `${site}#story`, name: "How I got here", url: `${site}#story` },
       ],
       primaryImageOfPage: { "@id": `${site}#portrait` },
-      image: photoImages.map(({ "@id": id }) => ({ "@id": id })),
+      image: [...photoImages, townImage].map(({ "@id": id }) => ({ "@id": id })),
       thumbnailUrl: absolute(share.src),
     },
     ...photoImages,
+    townImage,
   ],
 };

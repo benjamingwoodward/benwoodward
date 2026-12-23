@@ -22,9 +22,6 @@
   canvas { display: block; pointer-events: none; }
   svg { display: block; max-width: none; fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   .defs { position: absolute; width: 0; height: 0; }
-  .defs * { vector-effect: non-scaling-stroke; }
-  .inner { stroke: var(--inner, currentColor); }
-  .glass { fill: var(--behind, var(--blue)); stroke: none; }
 
   /* words that can be pressed */
   .plain { font: 400 1em/1.25 var(--font-display); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .32em; }
@@ -36,13 +33,11 @@
   .view > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 
   /* ---- the drawing of the island: one for wide and one for upright windows. --drawn runs from 0 to 1, and every group of lines knows when it is its turn ---- */
-  .drawing { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: minmax(0, 1fr) 8em / minmax(0, 1fr); grid-template: subgrid / minmax(0, 1fr); background: var(--sheet); }          /* the first is for browsers without subgrid */
-  .draft { grid-area: 1 / 1; width: calc(100% - 2 * var(--edge)); height: calc(100% - var(--edge)); margin: var(--edge) var(--edge) 0; }
+  .drawing { grid-area: 1 / 1; position: relative; }
+  .drawing::before { content: ""; position: absolute; inset: 0 0 -100cqh; background: var(--sheet); }          /* the sheet itself goes on under the name */
+  .draft { position: absolute; left: var(--edge); top: var(--edge); width: calc(100% - 2 * var(--edge)); height: calc(100% - var(--edge)); }
   @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */
   @container (orientation: portrait) { .wide { display: none; } }
-  .land { fill: #2a62c8; stroke: none; opacity: calc(.24 * clamp(0, (var(--drawn) - .55) * 2.5, 1)); }
-  .lines path { stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-opacity: var(--strong); stroke-dasharray: var(--long) 9999; stroke-dashoffset: calc(var(--long) * (1 - clamp(0, (var(--drawn) - var(--from)) / var(--span), 1))); opacity: calc((var(--drawn) - var(--from)) * 9999); }
-  .lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
   &[data-state="loading"] .drawing { animation: draw 3s ease-out both; }
   [data-state="ask"] > & .drawing { animation: none; --drawn: 1; }
   @media (prefers-reduced-motion: reduce) { .drawing { --drawn: 1; } }
@@ -195,7 +190,7 @@
   /* it is never higher than the picture. If there is more to read, the text scrolls, and the last line of the card stays where it is */
   .card { --behind: var(--paper); --side: 1.6em; position: relative; min-height: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; pointer-events: auto; }
   .card::before { content: ""; position: absolute; z-index: 1; inset: 0; border: var(--line) solid var(--ink); pointer-events: none; }
-  .body { min-height: 0; padding: 1.4em var(--side) .3em; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, var(--paper)) transparent; }
+  .body { min-height: 0; padding: 1.4em var(--side) .3em; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, var(--paper)) transparent; }
   /* the age stands between two guide lines like the lettering on a plan. First its center lines are drawn, then it is painted */
   .years { --tall: 5.2em; position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: var(--tall); margin-bottom: 1.1em; }
   .years::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--side)); border: solid color-mix(in srgb, var(--ink) 30%, transparent); border-width: 1px 0; }
@@ -262,7 +257,7 @@
 
   /* ---- slips: hints and messages ---- */
   [role="status"] { position: absolute; }
-  .slip { position: absolute; bottom: calc(100% - var(--floor, 100% - var(--strip)) + 1.5em); left: var(--middle, 50%); translate: -50% 0; padding: .95em 1.5em; background: var(--blue); font: 400 1em/1.3 var(--font-display); white-space: nowrap; pointer-events: auto; }
+  .slip { position: absolute; bottom: calc(100% - var(--floor, 100% - var(--strip)) + 1.5em); left: var(--middle, 50%); translate: -50% 0; padding: .95em 1.5em; background: var(--blue); font: 400 1em/1.3 var(--font-display); white-space: nowrap; }
   .slip::before { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
   .hint { display: flex; align-items: center; gap: 1.4em; }
   .keys { display: grid; grid-template-columns: repeat(3, 1.9em); gap: 4px; }
@@ -275,6 +270,8 @@
   &:not([data-state="fly"]) .skip { display: none; }
 
   /* ---- photos, large ---- */
+  /* no pinching: the page would stay enlarged on the road, where two fingers look around */
+  .photos, .strip { touch-action: pan-x; }
   .photos { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--chalk); user-select: text; -webkit-user-select: text; }
   .photos::backdrop { background: #0f2352f5; }
   .strip { position: absolute; inset: 0; display: flex; align-items: center; gap: 3em; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
@@ -361,6 +358,15 @@
     &[data-page]:not([data-state="fly"], [data-state="drive"]) .track { display: none; }
   }
 }
+
+/* ---- what stands on the page once and is shown in several places (<use>) ----
+   Some browsers look for the rules of such a copy at the original, others only inside the copy. So these rules name nothing that is around it. */
+.island-land { fill: #2a62c8; stroke: none; opacity: calc(.24 * clamp(0, (var(--drawn) - .55) * 2.5, 1)); }
+.island-lines path { stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-opacity: var(--strong); stroke-dasharray: var(--long) 9999; stroke-dashoffset: calc(var(--long) * (1 - clamp(0, (var(--drawn) - var(--from)) / var(--span), 1))); opacity: calc((var(--drawn) - var(--from)) * 9999); }
+.island-lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
+.small-view * { vector-effect: non-scaling-stroke; }
+.small-view .on-paint { stroke: var(--inner, currentColor); }
+.car-glass { fill: var(--behind, var(--blue)); stroke: none; }
 
 @property --drawn { syntax: "<number>"; inherits: true; initial-value: 0; }
 /* The coast is drawn at once, while the page still loads the rest. After that hud.js knows how far the island has come. */

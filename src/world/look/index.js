@@ -13,7 +13,8 @@ import { CELL } from './field.js';
 import { makeFinish } from './finish.js';
 import { makeGround } from './ground.js';
 import { AIR, HOURS, SKIES } from './hours.js';
-import { makeLamps } from './lamps.js';
+import { makeFlare, makeLamps } from './lamps.js';
+import { noiseTable, withTable } from './noise.js';
 import { FAR, Strokes } from './painter.js';
 import { MIX, SHADE, uniforms } from './pigment.js';
 import { makeReflection } from './reflection.js';
@@ -42,21 +43,26 @@ const clearMaterial = ({ stage, U, GLSL }) => new T.ShaderMaterial({
 });
 
 export function createLook(stage) {
-  const { renderer, U, COMMON, world, car, windows, groundMesh } = stage, scene = new T.Scene();
-  firstCornerLeads(renderer, U);                       // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
-  const atlas = makeBrushes(renderer), coat = makeCoat(renderer, atlas), LIT = `${COMMON}${MIX}${ARRIVED}`;
-  Object.assign(U, uniforms(), { uAtlas: { value: atlas.texture }, uCoatA: { value: coat.textures[0] }, uCoatB: { value: coat.textures[1] } });
+  const { renderer, U, world, car, windows, groundMesh } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
+  // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
+  firstCornerLeads(renderer, U);
+  const atlas = makeBrushes(renderer), coat = makeCoat(renderer, atlas), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
+  Object.assign(U, uniforms(), { uAtlas: { value: atlas.texture }, uNoise: { value: noise }, uCoatA: { value: coat.textures[0] }, uCoatB: { value: coat.textures[1] } });
 
-  const kit = { stage, renderer, U, GLSL: { COMMON, MIX, ARRIVED, LIT, SHADE, PAPER, PLACE, DAB, COAT, CELL }, lampsNear: makeLamps(stage.known), quality: 3 }, drawing = kit.drawing = makeDrawing(kit), arrival = kit.arrival = drawing.arrival;
-  const crowd = kit.crowd = makeCrowd(kit), under = underMaterial(kit), afar = underMaterial(kit, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 100 }), clear = clearMaterial(kit), panes = makePanes(kit);
+  const kit = { stage, renderer, U, GLSL: { COMMON, MIX, ARRIVED, LIT, SHADE, PAPER, PLACE, DAB, COAT, CELL }, lampsNear: makeLamps(stage.known), quality: 3 };
+  const drawing = kit.drawing = makeDrawing(kit), arrival = kit.arrival = drawing.arrival;
+  const flare = makeFlare(stage.known, U), crowd = kit.crowd = makeCrowd(kit), under = underMaterial(kit), clear = clearMaterial(kit), panes = makePanes(kit);
+  const afar = underMaterial(kit, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 100 });
 
   /** Materials for things that others bring along. The fragment shader has two more words: lit() mixes a color for its place in the light, put() hands it over. */
   const material = (vertexShader, fragmentShader, { uniforms: own, ...options } = {}) => Object.assign(new T.ShaderMaterial({
     uniforms: own ? Object.assign(Object.create(U), own) : U, vertexShader, fragmentShader: `${LIT}${WORDS}${fragmentShader}`,
   }), options);
 
-  const reflection = makeReflection(kit, scene), air = makeAir(kit), ground = makeGround(kit), water = makeWater(kit), sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat), trees = makeTrees(kit);
-  scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, windows, panes.mesh, water.flat, sea.mesh, trees.group, crowd.group, ground.field.group, water.field.group, air.group);
+  const reflection = makeReflection(kit, scene), air = makeAir(kit), ground = makeGround(kit), water = makeWater(kit);
+  const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat), trees = makeTrees(kit);
+  scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, windows, panes.mesh, water.flat, sea.mesh,
+    trees.group, crowd.group, ground.field.group, water.field.group, air.group);
   for (const mesh of [sky.strokes, water.flat]) mesh.layers.set(PAINT_LAYER);                        // not in the mirror
   /* Strokes are drawn first, so the underpainting only has to fill the gaps between them. The sky comes last. */
   [crowd, ground.field, water.field].forEach(({ group }, i) => { group.renderOrder = i - 3; });
@@ -74,7 +80,8 @@ export function createLook(stage) {
     dress(part) {
       for (const mesh of part.models) {
         const { clear: glass, afar: joined } = mesh.userData;
-        mesh.material = glass ? clear : joined ? afar : under;                     // a whole place as one shape is less exact, so it lies a little behind its strokes
+        // a whole place as one shape is less exact, so it lies a little behind its strokes
+        mesh.material = glass ? clear : joined ? afar : under;
         if (glass) mesh.renderOrder = 5;
       }
       if (part.windows) panes.take(part.windows);
@@ -97,8 +104,9 @@ export function createLook(stage) {
     render(camera, time, dt, jumped) {
       const px = 500 / Math.tan(camera.fov * Math.PI / 360), e = camera.matrixWorld.elements;
       camera.layers.enable(PAINT_LAYER);
-      U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(camera.position.y, ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]); U.uUpward.value.set(e[4], e[5], e[6]);
-      drawing.update(camera, dt); sky.update(dt, jumped);
+      U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(camera.position.y, ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
+      U.uUpward.value.set(e[4], e[5], e[6]);
+      flare(); drawing.update(camera, dt); sky.update(dt, jumped);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
       trees.update(camera, time, dt); air.update(camera, time, dt);
 
@@ -109,6 +117,6 @@ export function createLook(stage) {
     },
     /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. */
     arrival, arrive: arrival.arrive, finish: drawing.finish,
-    dispose() { for (const thing of [drawing, atlas, coat, under, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
+    dispose() { for (const thing of [drawing, atlas, coat, noise, under, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
   };
 }

@@ -1,0 +1,83 @@
+// Light in the air, as a painter does it. Around every lamp and every lit window lies a soft glow. Around street lamps that stand free, one can see the
+// strokes it is made of: short ones that run around the flame in rings, from gold over rose to violet. Falling snow makes all of it wider and stronger.
+import * as T from 'three';
+import { BRUSH } from '../materials.js';
+import { float } from './dabs.js';
+import { makeNear } from './near.js';
+
+export const TOWER = 2;                                // a lamp with more halo than this is a lighthouse, see beams.js
+/** Lanterns are large enough to light up the snow around them. The other lamps are bulbs. */
+export const isLantern = ({ halo, size }) => halo >= .7 && halo <= TOWER && size >= .06;
+/** Those on walls have less halo. Strokes around them would lie in front of the wall like confetti. */
+const standsFree = lamp => isLantern(lamp) && lamp.halo >= .9;
+/** Rings of short strokes around a street lamp. count: strokes in the ring. at: its radius as a share of the halo. much: how much paint. */
+const RINGS = [{ count: 9, at: .30, much: .60 }, { count: 13, at: .52, much: .48 }, { count: 17, at: .76, much: .35 }, { count: 21, at: 1.02, much: .22 }];
+const first = RINGS.map((_, i) => RINGS.slice(0, i).reduce((sum, { count }) => sum + count, 0)), STROKES = first.at(-1) + RINGS.at(-1).count, list = key => RINGS.map(ring => float(ring[key]));
+
+const SHARED = /* glsl */`
+/* The light of a lamp fades over rose into violet. Gold alone would turn gray on a blue night. far: 0 at the flame, 1 where the light ends */
+vec3 fading(vec3 c, float far) {
+  bool warm = c.r > c.b; vec3 rose = warm ? vec3(.80, .22, .15) : vec3(.20, .34, .85), violet = warm ? vec3(.27, .10, .30) : vec3(.12, .12, .50);
+  return far < .5 ? mix(c, rose, far * 2.) : mix(rose, violet, far * 2. - 1.);
+}
+/* How far the light reaches. It breathes a little. */
+float reachOf(float R, float own) { return R * (1. + .4 * uSnow) * (1. + .04 * sin(uTime * 1.2 + own * 40.) * (1. - uCalm)); }
+`;
+const GLOW = /* glsl */`
+attribute vec4 aLight, aShine, aAlong; attribute float aSeen;     /* aLight: place and radius. aShine: color, and a number of its own. aAlong: which way it is long, and how much longer than wide */
+void main() {
+  gl_Position = vec4(2., 2., 2., 1.); float own = aShine.w, R = reachOf(aLight.w, own); vec3 E = aLight.xyz - cameraPosition;
+  float px = R * uPx / length(E), strong = uDark * aSeen * (.8 + .7 * uSnow) * smoothstep(250., 120., px) * arrived(aLight.xyz, own); if (strong < .01 || dot(E, uAhead) < 0.) return;
+  float bright = mix(.40, .20, smoothstep(20., 110., px)); vC = fading(aShine.rgb, .08) * bright; vC2 = fading(aShine.rgb, .75) * bright;
+  bool flat_ = dot(aAlong.xyz, aAlong.xyz) > .5; widest = 1e3;
+  dab(aLight.xyz, flat_ ? aAlong.xyz : uRight, R * 2.5 * aAlong.w, R * 2.5, ${BRUSH.soft}., 1., R * .5); look(strong * .6, 0., 1., 0.);
+}`;
+const STROKE = /* glsl */`
+attribute vec4 aLight, aShine; attribute float aSeen;
+const int FIRST[${RINGS.length}] = int[](${first}); const float COUNT[${RINGS.length}] = float[](${list('count')}), AT[${RINGS.length}] = float[](${list('at')}), MUCH[${RINGS.length}] = float[](${list('much')});
+void main() {
+  gl_Position = vec4(2., 2., 2., 1.); if (uDark < .01) return; int n = gl_InstanceID % ${STROKES}, ring = 0; for (int i = 1; i < ${RINGS.length}; i++) if (n >= FIRST[i]) ring = i;
+  float own = aShine.w; vec4 r = hash4(vec3(own * 91., float(n), 3.)), q = hash4(vec3(own * 53., float(n), 8.));
+  float R = reachOf(aLight.w, own), px = R * uPx / distance(aLight.xyz, cameraPosition);
+  float much = uDark * aSeen * MUCH[ring] * smoothstep(26., 60., px) * smoothstep(210., 120., px) * (.55 + .7 * r.z) * (.8 + .7 * uSnow) * arrived(aLight.xyz, r.x);
+  if (much < .01 || dot(aLight.xyz - cameraPosition, uAhead) < 0.) return;
+  float a = (float(n - FIRST[ring]) + .7 * (r.x - .5)) / COUNT[ring] * 6.2832 + own * 6.28 + uTime * .03 * (ring % 2 == 1 ? -1. : 1.) * (1. - uCalm), at = R * AT[ring] * (.91 + .18 * r.y), part = at * 6.2832 / COUNT[ring];
+  vC = fading(aShine.rgb, float(ring) / 3.2 + (q.x - .5) * .22); vC2 = turnHue(vC, (q.y - .5) * .5, 1.1) * (.75 + .35 * q.z);
+  /* they lie in the air behind the lamp, so its post and whatever stands close behind it stay clear of them */
+  dab(aLight.xyz + onScreen(a) * at, onScreen(a + 1.5708 + (r.w - .5) * .3), part * (.80 + .5 * r.w), R * .095 * (.75 + .6 * r.x), (q.w < .6 ? ${BRUSH.loaded}. : ${BRUSH.long}.) + floor(r.x * 4.), r.z < .5 ? 1. : -1., -1.6);
+  look(much, .50, .15, 0.);
+}`;
+
+export function makeHalos(kit) {
+  const { U } = kit, group = new T.Group(), m = new T.Matrix4(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3();
+  const glows = makeNear(kit, { name: 'glow of lamps and windows', numbers: ['aLight', 'aShine', 'aAlong'], strokes: 1, most: 420, reach: [30, 40, 85, 110], order: 13, vertex: SHARED + GLOW });
+  const lanterns = makeNear(kit, { name: 'strokes around street lamps', numbers: ['aLight', 'aShine'], strokes: STROKES, most: 12, reach: [0, 20, 40, 48], order: 14, vertex: SHARED + STROKE });
+  let count = 0;
+  group.add(glows.mesh, lanterns.mesh);
+  return {
+    group,
+    dress({ lamps, windows }) {
+      for (const lamp of lamps) {                      // `level` of a lamp changes its strength at any time, see near.js
+        const { p, c, halo } = lamp, shine = [...c, count++ * .618034 % 1];
+        if (halo < .05 || halo > TOWER) continue;
+        glows.add(p, [[0, 0, 0, halo], shine, [0, 0, 0, 1]], lamp);
+        if (standsFree(lamp)) lanterns.add(p, [[0, 0, 0, halo], shine], lamp);
+      }
+      if (!windows) return;
+      const { pane } = windows.geometry.attributes;
+      for (let i = 0; i < windows.count; i++) {
+        if (pane.getY(i) < .5) continue;               // nobody is at home
+        windows.getMatrixAt(i, m);
+        m.extractBasis(x, y, z);
+        const wide = x.length(), high = y.length();
+        glows.add(new T.Vector3().setFromMatrixPosition(m).addScaledVector(z.normalize(), .25), [[0, 0, 0, high * .5 + .25], [1, .50, .17, count++ * .618034 % 1], [...x.divideScalar(wide), (wide + .7) / (high + .7)]]);
+      }
+    },
+    quality(level) { glows.quality(level); lanterns.quality(level); },
+    update({ camera }) {
+      const dark = U.uDark.value > .01;
+      glows.update(camera, dark);
+      lanterns.update(camera, dark);
+    },
+  };
+}

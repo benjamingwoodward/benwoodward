@@ -1,15 +1,16 @@
 # What was checked
 
-Two scripts check the finished site. They print one line for every check and fail when one fails. The commands are in the README.
+Two scripts check the finished site. They print one line for every check and fail when one fails. No wait is longer than 10 seconds, and a test that takes longer than three minutes stops and says where it was. The commands are in the README.
 
 ## The homepage: `npm run test:page`
 
 It opens the built site in Chromium, with the redirects of `vercel.json` as Vercel reads them.
 
 - Without JavaScript: the name, the picture of the island, every chapter, every number that has no photo beside it, and every photo with its size, description and caption.
-- Title, description, canonical address and link previews. The preview picture has the size that the page promises.
+- Title, description, canonical address and link previews. The preview picture is a JPEG below 250 KB in the size that the page promises.
 - Structured data: every reference leads somewhere, and names, links, photos and sizes match the page and the files.
 - Every address of a picture in the page and in the sitemap answers with a picture of the promised width that carries no camera data.
+- The style sheets hold no nested rules, so that browsers from the spring of 2023 can read them.
 - Old addresses of photos lead to the new photos.
 - Order of headings, landmarks, names of links and buttons, double ids, and the contrast of all lettering in the article.
 - The keyboard alone: the way to the story and back, opening a photo, turning, closing, and the focus afterwards.

@@ -8,6 +8,8 @@
 export const TEMPO = 80;
 /** Seconds. A step is a sixteenth, four of them are a beat, four beats are a bar. */
 export const STEP = 15 / TEMPO, BEAT = STEP * 4;
+/** So long the paint runs at the summit, from the car to the horizon: three beats. */
+export const WAVE = 3 * BEAT;
 /** The parts in the order they are played, again and again, and how loud. The clearing comes first: the tune should arrive, not be there already. */
 export const FORM = [['C', .85], ['A', .9], ['A', 1], ['B', 1.05], ['A', 1.1]];
 
@@ -81,24 +83,27 @@ export const SONG = {
       bells:   'F#4:8 | -:8 | B3:8 | -:8 | F#4:8 | -:8 | B3:8 | -:8',
     },
   },
-  /** The lift: two bars that only climb. They are played when the whole island gets painted, and lead into the tune with everybody. figures: what the players do instead of their own. */
+  /**
+   * The lift: one bar that only climbs, when the car reaches the summit. During its last three beats the paint runs over the island and the sea,
+   * and at the horizon waits the tune, with everybody. figures: what the players do instead of their own.
+   */
   L: {
     pickup: '',
-    tune:   'E4:4 G4:2 A4:2 | B4:2 C#5:2 E5:4',
-    answer: '-:8 | -:8',
+    tune:   'E4:2 A4:2 B4:1 C#5:1 E5:2',
+    answer: '-:8',
     figures: {
-      piano:   ['L...1...2...3...', 'L.1.2.3.4.5.6.7.'],
-      kantele: ['1.2.3.2.3.4.3.4.', '5.6.5.6.7.6.789a'],
-      arp:     ['2.3.2.3.4.3.4.5.', '4.5.6.5.6.7.89ab'],
-      mallet:  ['1...2...3...2...', '1..2..3..4..5.6.'],
-      drum:    ['h.......h...h...', 'h...h...h.b.b.bb'],
+      piano:   ['L.1.2.3.4.5.6.7.'],
+      kantele: ['1.2.3.4.456789ab'],
+      arp:     ['2.3.4.5.6.7.89ab'],
+      mallet:  ['1..2..3..4..5.6.'],
+      drum:    ['h...h...h.b.b.bb'],
     },
     deep: {
-      chords:  'Asus | A7',
-      bass:    'A2:8 | A2:4 E2:2 A2:2',
-      strings: 'E4:8 | E4:8',
-      glass:   'A5:4 B5:4 | C#6:4 E6:4',
-      bells:   'E4:8 | -:8',
+      chords:  'Asus A7',
+      bass:    'A2:4 E2:2 A2:2',
+      strings: 'E4:8',
+      glass:   'A5:2 B5:2 C#6:2 E6:2',
+      bells:   'E4:8',
     },
   },
 };

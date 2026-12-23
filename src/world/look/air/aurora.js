@@ -9,8 +9,8 @@ import { float, makeDabs, vec3 } from './dabs.js';
  * up from there, all in degrees, then how bright it is. The first hangs in the middle of the picture at road meter 344, the second at 366.
  */
 const CURTAINS = [
-  [[40, 2.9, 5, 0], [49, 3.0, 7, .55], [56, 4.0, 9.5, .95], [62, 5.0, 12, 1], [67, 4.7, 12.5, 1], [76, 5.0, 14, .95], [88, 8.2, 17, .75], [104, 12.5, 22, 0]],
-  [[-27, 2.4, 4, 0], [-16, 2.6, 6.5, .5], [-8, 3.5, 8.5, .95], [-2, 4.4, 10.5, 1], [3, 4.2, 11, 1], [11, 4.6, 12, .95], [20, 7.4, 15, .7], [31, 11.5, 19, 0]],
+  [[45, 2.9, 5, 0], [52, 3.0, 7.5, .55], [58, 4.0, 10, .95], [64, 5.0, 12, 1], [69, 4.7, 12.5, 1], [78, 5.0, 14, .95], [90, 8.2, 17, .75], [106, 12.5, 22, 0]],
+  [[-8, 2.4, 3, 0], [2, 2.6, 5, .5], [10, 3.5, 7, .95], [16, 4.4, 8.5, 1], [22, 4.2, 9, 1], [30, 4.6, 9.5, .95], [39, 6.8, 12, .7], [50, 10.5, 16, 0]],
 ];
 /**
  * What a curtain is made of, from the back to the front. count: strokes per curtain. wide: in degrees, long: as a share of how far it reaches up,
@@ -18,12 +18,12 @@ const CURTAINS = [
  * much: how much paint. cover: 1 is paint, 0 is light (see dabs.js). blur: how soft.
  */
 const CLOTH = [
-  { name: 'veil', count: 150, wide: [1.5, 2.1], long: [.50, 1.05], up: 0, foot: 3, much: .46, cover: .85, blur: .22 },
-  { name: 'tips', count: 80, wide: [1.0, 2.0], long: [.40, .75], up: .45, foot: 1, much: .40, cover: .6, blur: .5 },
-  { name: 'rays', count: 130, wide: [.4, 1.2], long: [.35, 1.20], up: 0, foot: 3, much: .60, cover: .5, blur: .15 },
-  { name: 'hem', count: 170, wide: [1.1, 1.8], long: [.12, .24], up: 0, foot: 1.8, much: .46, cover: .9, blur: .42 },
+  { name: 'veil', count: 56, wide: [2.1, 2.5], long: [.42, .85], up: 0, foot: 3, much: .66, cover: .85, blur: .30 },
+  { name: 'tips', count: 30, wide: [1.5, 2.4], long: [.38, .72], up: .45, foot: 1, much: .46, cover: .6, blur: .5 },
+  { name: 'rays', count: 76, wide: [.4, 1.2], long: [.32, 1.0], up: 0, foot: 3, much: .62, cover: .5, blur: .15 },
+  { name: 'hem', count: 84, wide: [1.4, 2.2], long: [.12, .24], up: 0, foot: 1.8, much: .50, cover: .9, blur: .42 },
 ];
-const SHARES = [.35, .45, .85, 1];                     // how many of the strokes are drawn, by quality
+const SHARES = [.6, .75, .9, 1];                       // how many of the strokes are drawn, by quality
 
 /** The green light that they throw on the island, for uNorth and uNorthD: its strength, and where it comes from (low in the northeast). */
 const GLOW = [.05, .30, .17], FROM = [.72, .41, -.56];

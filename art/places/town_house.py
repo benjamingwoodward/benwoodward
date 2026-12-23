@@ -14,9 +14,9 @@ STEP = .85                                             # walls have a corner at 
 
 
 # ---------- color ----------
-def rgb(color, by=1.):
-    """A palette color as linear light, a little darker or lighter."""
-    return np.clip((lin(color) if isinstance(color, str) else np.asarray(color, float)) * by, 0, 1)
+def rgb(color):
+    """A palette color as linear light. Multiply it to make it darker or lighter."""
+    return lin(color) if isinstance(color, str) else np.asarray(color, float)
 
 def blend(a, b, t): return rgb(a) * (1 - t) + rgb(b) * t
 
@@ -26,9 +26,10 @@ def smooth(a, b, x): t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 
 
 
 # ---------- many faces at once ----------
-PHI = (1 + 5 ** .5) / 2                                # a ball from twenty faces, for bulbs, snowballs and loaves
+PHI = (1 + 5 ** .5) / 2                                # a ball from twenty faces, for snowballs and loaves. ROUND has eighty, for bulbs
 BALL = np.array([(-1, PHI, 0), (1, PHI, 0), (-1, -PHI, 0), (1, -PHI, 0), (0, -1, PHI), (0, 1, PHI), (0, -1, -PHI), (0, 1, -PHI), (PHI, 0, -1), (PHI, 0, 1), (-PHI, 0, -1), (-PHI, 0, 1)]) / math.hypot(1, PHI)
 BALL_FACES = np.array([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)])
+ROUND = np.array([q for a, b, c in BALL[BALL_FACES] for q in ((a, a + b, a + c), (b, b + c, a + b), (c, a + c, b + c), (a + b, b + c, a + c))]); ROUND = (ROUND / np.linalg.norm(ROUND, axis=2)[..., None]).reshape(-1, 3)
 
 def emit(k, P, N, C, m='wood', gloss=0, glow=0):
     """Hand finished corners to the kit, moved to where we are drawing."""
@@ -45,7 +46,7 @@ def turned(u, v, out):
 
 class Faces:
     """Collects plain faces that share a material. `out` says roughly which way a face looks, so nobody has to think about winding."""
-    def __init__(self): self.P, self.C = [], []
+    def __init__(self): self.P, self.C, self.bulbs = [], [], []
 
     def tri(self, a, b, c, col, out):
         if not turned([b[i] - a[i] for i in (0, 1, 2)], [c[i] - a[i] for i in (0, 1, 2)], out): b, c = c, b
@@ -86,10 +87,11 @@ class Faces:
             if edge: self.quad((x0, y0, z0), (x1, y0, z1), (x1, y1, z1), (x0, y1, z0), col, ((x0 + x1) / 2 - cx, 0, (z0 + z1) / 2 - cz))
 
     def bulb(self, x, y, z, r=.06, col=HONEY):
-        """A small round light."""
-        P = BALL * r + (x, y, z); self.P += [tuple(P[i]) for i in BALL_FACES.ravel()]; self.C += [rgb(col)] * 60
+        """A small round light. Nothing shades it, so its outline has to be round."""
+        self.bulbs.append((ROUND * r + (x, y, z), rgb(col)))
 
     def draw(self, k, m='wood', gloss=0, glow=0):
+        for P, c in self.bulbs: emit(k, P, ROUND, np.tile(c, (len(P), 1)), m, gloss, glow)
         if not self.P: return
         t = np.array(self.P, float).reshape(-1, 3, 3); N = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); L = np.linalg.norm(N, axis=1); ok = L > 1e-9
         emit(k, t[ok].reshape(-1, 3), np.repeat(N[ok] / L[ok][:, None], 3, 0), np.array(self.C, float).reshape(-1, 3, 3)[ok].reshape(-1, 3), m, gloss, glow)
@@ -112,8 +114,8 @@ def hinged(k, name, x, y, z, rz=0):
 
 # ---------- old houses are never straight ----------
 @contextmanager
-def settled(k, lean=0, tip=0, tilt=0, sag=0, w=4., d=4., h=5., seed=0):
-    """Bends everything drawn inside, windows and lamps too, and puts moving pieces where their house has gone. lean, tip: meters sideways and forward per meter of height. tilt: how far
+def settled(k, lean=0, tilt=0, sag=0, w=4., d=4., h=5., seed=0):
+    """Bends everything drawn inside, windows and lamps too, and puts moving pieces where their house has gone. lean: meters sideways per meter of height. tilt: how far
     the floors slope along the front. sag: how deep the middle of the house has sunk."""
     u, M, start = k.cur, np.array(k.stack[-1]), len(k.cur.P); back = np.linalg.inv(M); q = random.Random(seed); a, b, c = (q.uniform(0, 6.28) for _ in range(3))
     first, old = {key: len(k.meta[key]) for key in ('windows', 'lamps', 'panels', 'spots')}, set(k.nodes)
@@ -121,7 +123,7 @@ def settled(k, lean=0, tip=0, tilt=0, sag=0, w=4., d=4., h=5., seed=0):
         x, y, z = P.T; up = np.clip(z / 1.1, 0, 1); up = up * up * (3 - 2 * up); high = np.clip(z / h, 0, 1.5)
         soft = .014 * np.sin(1.9 * x + .8 * z + a) + .010 * np.sin(1.1 * y - 1.3 * z + b)
         sunk = sag * (1 - (2 * x / w) ** 2) * (.45 + .55 * high) + sag * .5 * (1 - (2 * y / d - 1) ** 2) * high
-        return np.stack([x + lean * np.maximum(z, 0) + up * .012 * np.sin(1.5 * z + c), y + tip * np.maximum(z, 0) + up * soft * .6, z + up * (tilt * x - sunk + soft)], 1)
+        return np.stack([x + lean * np.maximum(z, 0) + up * .012 * np.sin(1.5 * z + c), y + up * soft * .6, z + up * (tilt * x - sunk + soft)], 1)
     yield
     move = lambda P: bend(P @ back[:3, :3].T + back[:3, 3]) @ M[:3, :3].T + M[:3, 3]
     for i in range(start, len(u.P)): u.P[i] = move(u.P[i].astype(float)).astype('f')
@@ -180,19 +182,19 @@ def cladding(k, shape, z0, z1, paint, how='boards', holes=(), step=STEP):
             for i in range(1, len(P) - 1): F.tri((P[0][0], 0, P[0][1]), (P[i][0], 0, P[i][1]), (P[i + 1][0], 0, P[i + 1][1]), col, (0, -1, 0))
     F.draw(k, how)
 
-def footing(k, w, drop, col='stone2', proud=.06):
+def footing(k, w, drop):
     """The granite under a wall w wide. drop(x): how far below the floor the ground is there (a negative number)."""
-    X = ruled([-w / 2 - proud, w / 2 + proud], STEP); low = [min(drop(x), -.1) - .3 for x in X]; F = Faces(); c = rgb(col)
+    proud = .06; X = ruled([-w / 2 - proud, w / 2 + proud], STEP); low = [min(drop(x), -.1) - .3 for x in X]; F = Faces(); c = rgb('stone2')
     for a, b, p, q in zip(X, X[1:], low, low[1:]): F.quad((a, -proud, p), (b, -proud, q), (b, -proud, 0), (a, -proud, 0), c, (0, -1, 0))
     F.draw(k, 'stone')
 
 
 # ---------- snow ----------
-def pillow(k, x, y, z, w, d, t=.08, seed=0, lop=0):
-    """A soft cushion of snow on a ledge: w along x, d along y, t thick. lop: how far it hangs over the front."""
+def pillow(k, x, y, z, w, d, t=.08, seed=0):
+    """A soft cushion of snow on a ledge: w along x, d along y, t thick."""
     q = random.Random(seed); n = max(1, round(w / .7)); e = min(.10, w * .22)
     U = [(0, 0), (e * .35, .7)] + [(e + (w - 2 * e) * i / n, q.uniform(.86, 1.12)) for i in range(n + 1)] + [(w - e * .35, .7), (w, 0)]
-    sheet(k, [[(x - w / 2 + u, y + v * d - lop * f, z + t * f * g) for v, f in ((-.5, 0), (-.54, .5), (-.30, 1.), (.5, .9))] for u, g in U])
+    sheet(k, [[(x - w / 2 + u, y + v * d, z + t * f * g) for v, f in ((-.5, 0), (-.54, .5), (-.30, 1.), (.5, .9))] for u, g in U])
 
 BANK, AGAINST = ((-1., 0), (-.62, .55), (-.10, 1.), (.50, .72), (1., 0)), ((-1., .86), (-.72, 1.), (-.25, .74), (.30, .34), (1., 0))      # how a drift is shaped across: free, and leaning on a wall
 
@@ -209,9 +211,9 @@ def drift(k, points, wide=.45, high=.28, seed=0, floor=None, shape=BANK):
         rows.append(row)
     sheet(k, rows)
 
-def roof_line(span, h, pitch, over=.34, kind='gable', th=.08):
+def roof_line(span, h, pitch, over=.34, kind='gable'):
     """The line the top of a roof draws from eaves to eaves. The lowest part is a little flatter, as on old roofs."""
-    t = lambda a: math.tan(math.radians(a)); e = span / 2 + over; up = th / math.cos(math.radians(pitch))
+    t = lambda a: math.tan(math.radians(a)); e = span / 2 + over; up = .08 / math.cos(math.radians(pitch))
     if kind == 'mansard': a = span * .17; f = h + a * t(68) + up; return [(-e, h - .02), (-span / 2 + .02, h + .24), (-span / 2 + a - .05, f), (0, f + (span / 2 - a + .05) * t(pitch)), (span / 2 - a + .05, f), (span / 2 - .02, h + .24), (e, h - .02)]
     f = span / 2 - .30; top = h + t(pitch) * span / 2 + up; zf = top - t(pitch) * f; return [(-e, zf - t(pitch - 11) * (e - f)), (-f, zf), (0, top), (f, zf), (e, zf - t(pitch - 11) * (e - f))]
 
@@ -245,11 +247,11 @@ def icicles_at(k, x, y, z, w=.7, n=5, long=.34, seed=0):
     for i in range(n):
         u, l, r = x - w / 2 + w * (i + q.uniform(.1, .9)) / n, long * q.uniform(.35, 1), q.uniform(.028, .042)
         for j in range(3): a, b = j * math.tau / 3, (j + 1) * math.tau / 3; F.tri((u + r * math.cos(a), y + r * math.sin(a), z), (u + r * math.cos(b), y + r * math.sin(b), z), (u, y, z - l), c, (math.cos((a + b) / 2), math.sin((a + b) / 2), 0))
-    F.draw(k, 'ice', gloss=.7)
+    F.draw(k, 'ice', gloss=.7, glow=.06)
 
 
 # ---------- roofs ----------
-def gable_roof(k, span, h, y0, y1, pitch=46, over=.34, rake=.24, kind='gable', col='char', m='shingle', trim='white', snow=.26, hang=.16, melt=(), seed=0):
+def gable_roof(k, span, h, y0, y1, pitch=46, over=.34, rake=.24, kind='gable', col='char', trim='white', snow=.26, hang=.16, melt=(), seed=0):
     """White boards along the edges, a dark lip above them and deep snow, ridge along y, over walls from y0 to y1 with eaves at h.
     Returns the height of the ridge. The roof itself is only drawn where the snow has slid off."""
     line = roof_line(span, h, pitch, over, kind); F, T, U = Faces(), Faces(), Faces(); c, white, under = rgb(col), rgb(trim), blend(trim, 'oak', .3) * .8
@@ -266,7 +268,7 @@ def gable_roof(k, span, h, y0, y1, pitch=46, over=.34, rake=.24, kind='gable', c
         for g, w in zip(Y, Y[1:]):
             T.quad((x, g, z - .17), (x, w, z - .17), (x, w, z - lip), (x, g, z - lip), white, (s, 0, 0)); F.quad((x + s * .03, g, z - lip), (x + s * .03, w, z - lip), (x + s * .03, w, z + .02), (x + s * .03, g, z + .02), c, (s, 0, 0))
             U.quad((x, g, z - .17), (x, w, z - .17), (s * span / 2, w, h - .02), (s * span / 2, g, h - .02), under, (0, 0, -1))
-    F.draw(k, m); T.draw(k, 'wood'); U.draw(k, 'wood')
+    F.draw(k, 'shingle'); T.draw(k, 'wood'); U.draw(k, 'wood')
     if snow and steep:
         e = .10; snow_cover(k, [(line[2][0] - e, line[2][1] - e * .5)] + line[2:5] + [(line[4][0] + e, line[4][1] - e * .5)], a, b, snow, hang * .75, .10, seed, melt)
         for (x, z), s in ((line[0], -1), (line[-1], 1)): gutter_snow(k, x - s * .10, a, b, z + .05, .24, .13, seed + s)
@@ -285,7 +287,7 @@ def inset(points, d):
     for i in range(n): (a, b, c), (p, q, r) = lines[i - 1], lines[i]; D = a * q - b * p; out.append(((c * q - b * r) / D, (a * r - c * p) / D))
     return out
 
-def hip_roof(k, points, h, bend, ridge, over=.34, col='char', m='shingle', trim='white', snow=.24, hang=.14, seed=0):
+def hip_roof(k, points, h, bend, ridge, over=.34, col='char', trim='white', snow=.24, hang=.14, seed=0):
     """A mansard roof over any outline: from every wall it rises steeply by `bend` (in, up), then flat under the snow to the ridge.
     points: the walls, counterclockwise. ridge: the two ends of the top, (x, y, z)."""
     q = random.Random(seed); F, T, U = Faces(), Faces(), Faces(); c, n = rgb(col), len(points); mx, my = (sum(p[i] for p in points) / n for i in (0, 1)); line = lambda a, b, t: tuple(a[i] + (b[i] - a[i]) * t for i in (0, 1, 2)); lift = lambda p, z: (p[0], p[1], p[2] + z)
@@ -297,7 +299,7 @@ def hip_roof(k, points, h, bend, ridge, over=.34, col='char', m='shingle', trim=
             F.quad(a, b, line(b, g, .5), line(a, e, .5), c, out); F.quad(line(a, e, .5), line(b, g, .5), g, e, c, out)
             F.quad(lift(a, .02), lift(b, .02), lift(b, -.05), lift(a, -.05), c, out); T.quad(lift(a, -.05), lift(b, -.05), lift(b, -.17), lift(a, -.17), rgb(trim), out)
             U.quad(lift(a, -.17), lift(b, -.17), line(*wall_top, (v + 1) / cut), line(*wall_top, v / cut), blend(trim, 'oak', .3) * .8, (0, 0, -1))
-    F.draw(k, m); T.draw(k, 'wood'); U.draw(k, 'wood'); near = [min(ridge, key=lambda r: math.dist(r[:2], p[:2])) for p in brow]; ph = [q.uniform(0, 6) for _ in range(3)]; G, corners = [], []
+    F.draw(k, 'shingle'); T.draw(k, 'wood'); U.draw(k, 'wood'); near = [min(ridge, key=lambda r: math.dist(r[:2], p[:2])) for p in brow]; ph = [q.uniform(0, 6) for _ in range(3)]; G, corners = [], []
     for i in range(n): cut = max(1, round(math.dist(brow[i], brow[(i + 1) % n]) / .7)); corners += [(i, v / cut) for v in range(cut)]
     for i, t in corners + corners[:1]:                  # walk around the brow and draw the snow from its lip up to the ridge
         j = (i + 1) % n; a, b = line(brow[i], brow[j], t), line(near[i], near[j], t); o = Vector((a[0] - mx, a[1] - my, 0)).normalized(); w = i * 3.1 + t * 2.2
@@ -322,9 +324,9 @@ def candle_bow(k, x, z, w=.56, y=-.01, col='walnut'):
     F, L = Faces(), Faces(); c = rgb(col); F.board(x - w / 2, x + w / 2, z, z + .05, y, c, sides='none')
     for s in (-1, 1): F.quad((x + s * w * .48, y, z + .05), (x, y, z + .22), (x, y, z + .155), (x + s * w * .39, y, z + .05), c, (0, -1, 0))
     for i in range(7):
-        u = x + (i - 3) * w * .150; b = z + .05 + (3 - abs(i - 3)) * .052; F.board(u - .018, u + .018, b, b + .08, y - .005, rgb('white'), sides='none')
-        L.quad((u, y - .008, b + .07), (u + .032, y - .008, b + .115), (u, y - .008, b + .210), (u - .032, y - .008, b + .115), rgb(HONEY), (0, -1, 0))
-    F.draw(k, 'sign'); L.draw(k, 'sign', glow=1)
+        u = x + (i - 3) * w * .150; b = z + .05 + (3 - abs(i - 3)) * .052; F.board(u - .020, u + .020, b, b + .085, y - .005, rgb('red'), sides='none')
+        for r, a, m, e, g, col in ((.040, .07, .125, .245, .008, EMBER), (.020, .085, .125, .195, .011, HONEY)): L.quad((u, y - g, b + a), (u + r, y - g, b + m), (u, y - g, b + e), (u - r, y - g, b + m), rgb(col), (0, -1, 0))
+    F.draw(k, 'sign'); L.draw(k, 'sign', glow=.8)
 
 def small_tree(k, x, z, h=.86, y=-.012):
     """A little Christmas tree on the window sill, with a star that nearly touches the top of the window."""
@@ -343,7 +345,7 @@ def sitting_cat(k, x, z, s=1., y=-.012, col='#2b2430', way=1):
 def reading_lamp(k, x, z, y=-.012, col='red'):
     """A lamp with a colored shade on the window sill."""
     F, L = Faces(), Faces(); F.board(x - .025, x + .025, z + .02, z + .30, y, rgb('gold'), sides='none'); F.board(x - .09, x + .09, z, z + .04, y, rgb('gold'), sides='none')
-    L.quad((x - .19, y - .01, z + .28), (x + .19, y - .01, z + .28), (x + .10, y - .01, z + .54), (x - .10, y - .01, z + .54), rgb(col), (0, -1, 0)); F.draw(k, 'sign'); L.draw(k, 'sign', glow=.5)
+    L.quad((x - .19, y - .01, z + .28), (x + .19, y - .01, z + .28), (x + .10, y - .01, z + .54), (x - .10, y - .01, z + .54), rgb(col), (0, -1, 0)); F.draw(k, 'sign'); L.draw(k, 'sign', glow=.12)
 
 def pane_seed(q, curtains=None, sill=None):
     """The number of a window. The painter reads out of it what is behind the glass: which curtains hang there (0 to 3, or none) and what stands on the sill ('candles', 'plant' or nothing)."""
@@ -351,19 +353,22 @@ def pane_seed(q, curtains=None, sill=None):
         s = round(q.random(), 4); there, t = s * 13 % 1 > .25, s * 57 % 1
         if there == (curtains is not None) and (not there or int(s * 97) % 4 == curtains) and ('candles' if t < .42 else 'plant' if t < .75 else None) == sill: return s
 
-def window(k, x, z, w=.76, h=1.22, nx=2, nz=3, trim='white', head='cap', room='home', lit=1, snow=.09, deco=None, star=('red', 'falu'), curtains=None, spill=.8, seed=0, far=False, blind=None):
+GLASS = .08                                            # how deep a pane lies in the wall. Bars and curtains need 4 cm of air before it, because the painter puts thick strokes on glass
+
+def window(k, x, z, w=.76, h=1.22, nx=2, nz=3, trim='white', head='cap', room='home', lit=1, snow=.09, deco=None, curtains=None, seed=0, far=False, blind=None):
     """A tall window: glass set back in the wall, thick glazing bars and a broad surround.
-    head: 'cap', 'gable', 'crown' (sawn from a board) or 'plain'. deco: what stands in it, 'star', 'bow', 'both', 'tree', 'cat' or 'lamp'. lit=0: nobody is home. blind: the name
-    of a dark roller blind that covers the light until something rolls it up. far: for backs that are only seen from across the river."""
-    q = random.Random(seed); F = Faces(); c = rgb(trim); x0, x1, z1, e, glass = x - w / 2, x + w / 2, z + h, .115, .08 if blind else .03
-    k.window(x, z, w, h, glass, room, lit, pane_seed(q, curtains, q.choice(('plant', None)) if deco == 'star' else None if deco else q.choice(('candles', 'candles', 'plant', None))), .2 if blind else spill)
-    if blind:                                           # hangs well in front of the glass, because the painter puts thick strokes on it
-        with hinged(k, blind, x, glass - .05, z1): B = Faces(); B.board(-w / 2 - .01, w / 2 + .01, -h - .01, 0, 0, rgb('#27356a'), sides='none', cut=9); B.draw(k, 'sign')
+    head: 'cap', 'gable', 'crown' (sawn from a board) or 'plain'. deco: what stands in it, 'star', 'bow', 'both', 'tree', 'cat' or 'lamp'.
+    lit=0: a dark room, where the star or the candles are the only light. blind: the name of a dark roller blind that covers the light until
+    something rolls it up. far: for backs that are only seen from across the river."""
+    q = random.Random(seed); F = Faces(); c = rgb(trim); x0, x1, z1, e = x - w / 2, x + w / 2, z + h, .115
+    k.window(x, z, w, h, GLASS, room, lit, pane_seed(q, curtains, q.choice(('plant', None)) if deco == 'star' else None if deco else q.choice(('candles', 'candles', 'plant', None))), .2 if blind else .8)
+    if blind:
+        with hinged(k, blind, x, GLASS - .05, z1): B = Faces(); B.board(-w / 2 - .01, w / 2 + .01, -h - .01, 0, 0, rgb('#27356a'), sides='none', cut=9); B.draw(k, 'sign')
     y = -.03 if far else -.07
     F.board(x0 - e, x0, z, z1, y, c, sides='l', cut=2); F.board(x1, x1 + e, z, z1, y, c, sides='r', cut=2)
     if not far:                                         # the inside of the opening, which catches the light of the room
-        for u, s in ((x0, 1), (x1, -1)): F.quad((u, y, z), (u, y, z1), (u, glass, z1), (u, glass, z), c, (s, 0, 0))
-        F.quad((x0, y, z1), (x1, y, z1), (x1, glass, z1), (x0, glass, z1), c, (0, 0, -1))
+        for u, s in ((x0, 1), (x1, -1)): F.quad((u, y, z), (u, y, z1), (u, GLASS, z1), (u, GLASS, z), c, (s, 0, 0))
+        F.quad((x0, y, z1), (x1, y, z1), (x1, GLASS, z1), (x0, GLASS, z1), c, (0, 0, -1))
     F.board(x0 - e, x1 + e, z1, z1 + .15, y - .005, c, sides='none' if far else 'lr'); F.board(x0 - e - .05, x1 + e + .05, z - .09, z, y - .05, c, sides='none' if far else 'lrb')
     for i in range(1, nx): u = x0 + w * i / nx; F.board(u - .028, u + .028, z, z1, .018, c, sides='none', cut=2)
     for i in range(1, nz): u = z + h * i / nz; F.board(x0, x1, u - .022, u + .022, .022, c, sides='none', cut=2)
@@ -380,8 +385,8 @@ def window(k, x, z, w=.76, h=1.22, nx=2, nz=3, trim='white', head='cap', room='h
         if head == 'cap': pillow(k, x, -.09, top - .005, w + 2 * e + .12, .18, snow * 1.3, seed + 1)
         if head == 'gable':
             for s in (-1, 1): sheet(k, [[(x + s * W * (1 - t), yy, top - .02 + (r + .02) * t + .065 + snow * f * g) for yy, f in ((-.155, 0), (-.165, .6), (-.10, 1), (0, .8))] for t, g in ((0, 0), (.08, .9), (1, 1.1))])
-    if deco in ('star', 'both'): paper_star(k, x, z + h * .62, min(.22, w * .30), col=star)
-    if deco in ('bow', 'both'): candle_bow(k, x, z + .02)
+    if deco in ('star', 'both'): paper_star(k, x, z + h * .62, min(.22, w * .30), **({} if lit else dict(col=(HONEY, EMBER), glow=1)))
+    if deco in ('bow', 'both'): candle_bow(k, x, z + .02, col='walnut' if lit else 'cream')
     if deco == 'tree': small_tree(k, x, z + .01, min(.90, h * .74))
     if deco == 'cat': sitting_cat(k, x - w * .10, z + .01, way=q.choice((-1, 1)))
     if deco == 'lamp': reading_lamp(k, x + w * .16, z + .01)
@@ -402,20 +407,20 @@ def shop_window(k, x, z=.52, w=1.7, h=1.32, trim='teal', name=None, letters='gol
     if show:
         with k.at(x, 0, z): show(w, deep)
 
-def door(k, x, w=1.10, h=1.92, leaves=2, col='teal', trim='white', fan=.34, hood='cap', room='home', seed=0, wreath=False, glazed=False):
+def door(k, x, w=1.10, h=1.92, leaves=2, col='teal', trim='white', hood='cap', room='home', seed=0, wreath=False, glazed=False):
     """Panelled doors set back into the wall, a row of glass above them, and a white surround with a little hood. glazed: shop doors, with a tall pane in every leaf."""
-    F, D = Faces(), Faces(); c, dc = rgb(trim), rgb(col); y, e = .06, .15; x0, x1 = x - w / 2, x + w / 2; top = h + (fan + .09 if fan else .02); L = w / leaves
+    F, D = Faces(), Faces(); c, dc = rgb(trim), rgb(col); y, e, fan = .06, .15, .34; x0, x1 = x - w / 2, x + w / 2; top = h + fan + .09; L = w / leaves
     for i in range(leaves):
         a, b = x0 + L * i, x0 + L * (i + 1); g, f = h * .37, h * .93
         if not glazed: D.board(a, b, 0, h, y, dc, sides='none')
         else:
             D.board(a, b, 0, g, y, dc, sides='none'); D.board(a, b, f, h, y, dc, sides='none'); D.board(a, a + .12, g, f, y, dc, sides='none', cut=2); D.board(b - .12, b, g, f, y, dc, sides='none', cut=2)
-            k.window(a + L / 2, g, L - .24, f - g, y + .02, 'shop', 1, pane_seed(random.Random(seed + i)), .9); D.board(a + .12, b - .12, g + (f - g) * .64, g + (f - g) * .64 + .045, y - .005, dc, sides='none')
+            k.window(a + L / 2, g, L - .24, f - g, y + .04, 'shop', 1, pane_seed(random.Random(seed + i)), .9)
+            if not wreath: D.board(a + .12, b - .12, g + (f - g) * .64, g + (f - g) * .64 + .045, y - .005, dc, sides='none')
         for g, f in ((.10, .28),) if glazed else ((.10, .28), (.35, .62), (.69, .93)): D.board(a + .09, b - .09, h * g, h * f, y - .025, dc * 1.22, sides='none')
     if leaves == 2: D.board(x - .03, x + .03, 0, h, y - .04, dc * .85, back=y)
-    if fan:
-        F.board(x0, x1, h, h + .09, y - .05, c, back=y); k.window(x, h + .09, w, fan, y, room, 1, pane_seed(random.Random(seed)), .5)
-        for i in range(1, 4): a = math.pi * i / 4; r = min(w / 2 / max(abs(math.cos(a)), 1e-3), fan / math.sin(a)); u, v = math.cos(a) * r, math.sin(a) * r; s, t = .018 * math.sin(a), .018 * math.cos(a); F.quad((x - s, y - .02, h + .09 + t), (x + s, y - .02, h + .09 - t), (x + u + s, y - .02, h + .09 + v - t), (x + u - s, y - .02, h + .09 + v + t), c, (0, -1, 0))
+    F.board(x0, x1, h, h + .09, y - .05, c, back=y); k.window(x, h + .09, w, fan, y + .02, room, 1, pane_seed(random.Random(seed)), .5)
+    for i in range(1, 4): a = math.pi * i / 4; r = min(w / 2 / max(abs(math.cos(a)), 1e-3), fan / math.sin(a)); u, v = math.cos(a) * r, math.sin(a) * r; s, t = .018 * math.sin(a), .018 * math.cos(a); F.quad((x - s, y - .02, h + .09 + t), (x + s, y - .02, h + .09 - t), (x + u + s, y - .02, h + .09 + v - t), (x + u - s, y - .02, h + .09 + v + t), c, (0, -1, 0))
     F.quad((x0, -.05, .01), (x1, -.05, .01), (x1, y, .01), (x0, y, .01), rgb('walnut'), (0, 0, 1))
     for a, b, s in ((x0 - e, x0, 1), (x1, x1 + e, -1)): F.board(a, b, 0, top, -.08, c, sides='l' if s > 0 else 'r'); u = x0 if s > 0 else x1; F.quad((u, -.08, 0), (u, -.08, top), (u, y, top), (u, y, 0), c, (s, 0, 0))
     F.board(x0 - e, x1 + e, top, top + .18, -.09, c, sides='lr'); F.quad((x0, -.09, top), (x1, -.09, top), (x1, y, top), (x0, y, top), c, (0, 0, -1)); W = w / 2 + e
@@ -433,13 +438,15 @@ def door(k, x, w=1.10, h=1.92, leaves=2, col='teal', trim='white', fan=.34, hood
     return top
 
 def wreath_at(k, x, y, z, r=.2, seed=0, bow='red'):
-    """A ring of spruce with a red bow."""
-    q = random.Random(seed); F, B = Faces(), Faces()
-    for i in range(22):
-        b = math.tau * i / 22 + q.uniform(-.1, .1); rr = r * q.uniform(.78, 1.08); u = b + 1.2 * (1 if i % 2 else -1); p = (x + rr * math.cos(b), y - q.uniform(.01, .04), z + rr * math.sin(b)); l, s = r * q.uniform(.5, .7), r * .17
-        F.tri((p[0] - s * math.sin(u), p[1], p[2] + s * math.cos(u)), (p[0] + s * math.sin(u), p[1], p[2] - s * math.cos(u)), (p[0] + l * math.cos(u), p[1] - .012, p[2] + l * math.sin(u)), blend('spruce', 'moss', q.uniform(0, .5)), (0, -1, 0))
-    for s in (-1, 1): B.tri((x, y - .06, z - r * .92), (x + s * r * .55, y - .06, z - r * .66), (x + s * r * .55, y - .06, z - r * 1.20), rgb(bow), (0, -1, 0)); B.quad((x, y - .055, z - r * .95), (x + s * r * .16, y - .055, z - r * .95), (x + s * r * .36, y - .055, z - r * 1.6), (x + s * r * .14, y - .055, z - r * 1.6), rgb(bow), (0, -1, 0))
-    F.draw(k, 'leaf'); B.draw(k, 'cloth')
+    """A thick ring of spruce with berries and a bow. Cut out like paper, so that it stays a wreath from far away and in front of a lit pane."""
+    q = random.Random(seed); F, B = Faces(), Faces(); n = 16; at = lambda a, s, d: (x + r * s * math.cos(a), y - d, z + r * s * math.sin(a)); out = (0, -1, 0)
+    for i in range(n):
+        a, b = math.tau * i / n, math.tau * (i + 1) / n; m = (a + b) / 2; c = blend('spruce', 'leaf', q.uniform(.05, .5)); lean = q.uniform(.05, .25)
+        F.quad(at(a, .62, 0), at(b, .62, 0), at(b, .82, .05), at(a, .82, .05), c * .7, out); F.quad(at(a, .82, .05), at(b, .82, .05), at(b, 1., 0), at(a, 1., 0), c, out)
+        F.tri(at(a, .96, .012), at(b, .96, .012), at(m + lean, q.uniform(1.18, 1.32), .01), c, out); F.tri(at(a, .66, .012), at(b, .66, .012), at(m - lean, q.uniform(.40, .50), .01), c * .8, out)
+    for a in (.25, 1.15, 2.05, 2.85, 5.95): u, v, w = at(a + q.uniform(-.15, .15), .82, .06); t = r * .13; B.quad((u - t, v, w), (u, v, w - t), (u + t, v, w), (u, v, w + t), rgb('red'), out)
+    for s in (-1, 1): B.quad((x, y - .065, z - r * .84), (x + s * r * .62, y - .065, z - r * .52), (x + s * r * .62, y - .065, z - r * 1.10), (x, y - .065, z - r * .96), rgb(bow), out); B.quad((x, y - .06, z - r * .92), (x + s * r * .20, y - .06, z - r * .92), (x + s * r * .46, y - .06, z - r * 1.72), (x + s * r * .16, y - .06, z - r * 1.72), rgb(bow) * .75, out)
+    F.draw(k, 'sign'); B.draw(k, 'sign')
 
 def steps(k, x, w, drop, run=.27, seed=0, rail=None, led_line=False, out=.34, col='granite'):
     """Stone steps in front of a door, from the floor down to the street `drop` below, with snow left at the sides.
@@ -458,19 +465,20 @@ def steps(k, x, w, drop, run=.27, seed=0, rail=None, led_line=False, out=.34, co
 
 
 # ---------- things on the outside of a house ----------
-def chimney_stack(k, x, y, z, top, w=.60, d=.50, snow=.16, smoke=True, col='brick'):
+def chimney_stack(k, x, y, z, top, w=.60, d=.50, snow=.16, col='brick'):
     """Brick with a wider head and a cap of snow around the flue. z is inside the roof, top above the ridge."""
     F, H = Faces(), Faces(); c = rgb(col); w, d = w / 2, d / 2; F.block(x - w, x + w, y - d, y + d, z, top - .26, c, 'fklr'); F.draw(k, 'brick')
     w += .06; d += .06; H.block(x - w, x + w, y - d, y + d, top - .26, top, c * .85, 'fklrb'); H.block(x - w * .5, x + w * .5, y - d * .5, y + d * .5, top, top + .16, rgb('char'), 'fklrt'); H.draw(k, 'brick')
-    if snow: ring = lambda s, z: [(x + s * w * a, y + s * d * b, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; sheet(k, [ring(1.02, top - .02), ring(1.10, top + snow * .45), ring(.92, top + snow), ring(.50, top + snow * .8)], loop=True)
-    if smoke: k.spot('smoke', x, y, top + .25)
+    ring = lambda s, z: [(x + s * w * a, y + s * d * b, z) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; sheet(k, [ring(1.02, top - .02), ring(1.10, top + snow * .45), ring(.92, top + snow), ring(.50, top + snow * .8)], loop=True)
+    k.spot('smoke', x, y, top + .25)
 
-def downpipe(k, x, z0, z1, out=.32, col='char'):
-    """A drainpipe from the eaves down to the street, with a tongue of ice under it."""
+def downpipe(k, x, z1, out=.32, col='char'):
+    """A drainpipe from the eaves at z1 down to the street, with a tongue of ice under it."""
+    z0 = ground(*k.point(x, -.3)[:2]) - k.point(x, 0)[2] + .15
     k.tube([(x, -out, z1 + .02), (x, -out, z1 - .10), (x, -.09, z1 - .42), (x, -.09, z0 + .26), (x, -.24, z0 + .08)], .045, col=col, m='metal', n=4, round=False, gloss=.25)
     sheet(k, [[(x + v * .20 * f, -.26 - g, z0 + e * .06 * f + .01) for v, e in ((-1, -.6), (0, 1), (1, -.6))] for g, f in ((-.08, .3), (.10, 1.), (.32, .85), (.50, .2))], 'ice', 'ice', gloss=.75)
 
-def lantern(k, at=(0, 0, 0), s=1., r=4.5, p=.55, col='char', color=HONEY):
+def lantern(k, at=(0, 0, 0), s=1., r=4.5, p=.55, col='char'):
     """An iron lantern with a candle, standing or hanging. Drawn from few faces, because the town has thirty of them."""
     F, L = Faces(), Faces(); c = rgb(col); ring = lambda a, z: [(-a, -a, z), (a, -a, z), (a, a, z), (-a, a, z)]
     def tier(f, a, z0, b, z1, tint):
@@ -480,23 +488,23 @@ def lantern(k, at=(0, 0, 0), s=1., r=4.5, p=.55, col='char', color=HONEY):
         tier(F, .105, 0, .105, .04, c); tier(F, .105, .04, .06, .04, c); tier(F, .125, .235, .035, .335, c * 1.3); tier(F, .035, .335, .035, .37, c)
         for x in (-.09, .09):
             for y in (-.09, .09): F.quad((x - .014, y, .04), (x + .014, y, .04), (x + .014, y, .235), (x - .014, y, .235), c, (0, y, 0)); F.quad((x, y - .014, .04), (x, y + .014, .04), (x, y + .014, .235), (x, y - .014, .235), c, (x, 0, 0))
-        tier(L, .078, .04, .078, .235, rgb(color)); F.draw(k, 'metal', gloss=.2); L.draw(k, 'led', glow=.9); k.lamp(0, 0, .14, r, color, p, .06, .7)
+        tier(L, .078, .04, .078, .235, rgb(HONEY)); F.draw(k, 'metal', gloss=.2); L.draw(k, 'led', glow=.9); k.lamp(0, 0, .14, r, HONEY, p, .06, .7)
 
 def wall_lamp(k, x, z, reach=.38, r=4.6, p=.62, col='char'):
     """A lantern on a curled iron bracket."""
     k.tube([(x, 0, z - .05), (x, -reach * .30, z + .16), (x, -reach * .75, z + .21), (x, -reach, z + .14), (x, -reach, z + .06)], .018, col=col, m='metal', n=4, round=False); lantern(k, (x, -reach, z - .45), 1.25, r, p, col)
 
-def dormer(k, x, w, h, slope, z, paint, trim='white', head='plain', pitch=48, how='boards', snow=.20, seed=0, y=0, win=(.60, .82), col='char', **pane):
+def dormer(k, x, w, h, slope, z, paint, trim='white', head='plain', pitch=48, how='boards', snow=.20, seed=0, y=0, col='char', **pane):
     """A small gabled house on the roof. Its front stands at y, with walls h high from z up. slope: pitch of the roof it sits on."""
-    t = math.tan(math.radians(slope)); shape = outline(w, h, pitch); ww, wh = win; sill = max(.14, h - wh - .02); L = h / t + .1; F, S = Faces(), Faces(); c = rgb(trim)
+    t = math.tan(math.radians(slope)); shape = outline(w, h, pitch); ww, wh = .60, .82; sill = max(.14, h - wh - .02); L = h / t + .1; F, S = Faces(), Faces(); c = rgb(trim)
     with k.at(x, y, z):
         cladding(k, shape, -.35, shape.height, paint, how, [(-ww / 2, ww / 2, sill, sill + wh)])
         for s in (-1, 1): F.board(min(s * w / 2, s * (w / 2 - .11)), max(s * w / 2, s * (w / 2 - .11)), -.3, h + .02, -.05, c, sides='none'); S.quad((s * w / 2, -.05, -.35), (s * w / 2, -.05, h), (s * w / 2, L, h), (s * w / 2, L, h - .02), rgb(paint), (s, 0, 0))
         F.draw(k); S.draw(k, how); window(k, 0, sill, ww, wh, 2, 2, trim, head, snow=.07, seed=seed, **pane); gable_roof(k, w, h, 0, shape.height / t + .1, pitch, .16, .18, col=col, trim=trim, snow=snow, hang=.10, seed=seed)
 
-def oriel(k, w, out, z0, z1, paint, trim='white', col='char', below='white', deco=(), star=('red', 'falu'), seed=0):
+def oriel(k, w, out, z0, z1, paint, trim='white', col='char', deco=(), seed=0):
     """A little tower that hangs on a corner, from z0 up to its eaves at z1: windows on three sides and a pointed helmet with a golden ball.
-    out: how far it stands out from the wall. below: the color of its underside. deco: what is in its windows, from the lower one to the upper ones."""
+    out: how far it stands out from the wall. deco: what is in its windows, from the lower one to the upper ones."""
     back = w - out; mid = (back - out) / 2; low, high = (z0 + .26, .70, 1.16), (z1 - 1.10, .60, .76); c = rgb(trim); deco = list(deco) + [None] * 4; n = 0
     for x, y, turn, panes in ((0, -out, 0, (low, high)), (w / 2, mid, 90, (high,)), (-w / 2, mid, -90, (high,)), (0, back, 180, ())):
         with k.at(x, y, 0, rz=turn):
@@ -504,26 +512,23 @@ def oriel(k, w, out, z0, z1, paint, trim='white', col='char', below='white', dec
             for u in (-w / 2, w / 2 - .10): F.board(u - .04, u + .14, z0, z1, -.04, c, sides='none')
             for a, b, y1 in ((z0 - .02, z0 + .12, -.07), (z1 - 1.38, z1 - 1.24, -.06), (z1 - .16, z1, -.08)): F.board(-w / 2 - .05, w / 2 + .05, a, b, y1, c, sides='b')
             F.draw(k)
-            for z, a, b in panes: window(k, 0, z, a, b, 2, 3 if b > 1 else 2, trim, 'plain', snow=.07, deco=deco[n], star=star, seed=seed + n); n += 1
-    F = Faces(); a, b = w / 2, w * .30; u = rgb(below); F.quad((-a, -out, z0), (a, -out, z0), (b, 0, z0 - .34), (-b, 0, z0 - .34), u, (0, -1, -1))      # a console carries it
-    for s in (-1, 1): F.tri((s * a, -out, z0), (s * a, 0, z0), (s * b, 0, z0 - .34), u, (s, 0, -1))
+            for z, a, b in panes: window(k, 0, z, a, b, 2, 3 if b > 1 else 2, trim, 'plain', snow=.07, deco=deco[n], seed=seed + n); n += 1
+    F = Faces(); a, b = w / 2, w * .30; F.quad((-a, -out, z0), (a, -out, z0), (b, 0, z0 - .34), (-b, 0, z0 - .34), c, (0, -1, -1))      # a console carries it
+    for s in (-1, 1): F.tri((s * a, -out, z0), (s * a, 0, z0), (s * b, 0, z0 - .34), c, (s, 0, -1))
     F.draw(k); hip_roof(k, [(-a, -out), (a, -out), (a, back), (-a, back)], z1, (w * .20, .80), [(0, mid, z1 + 2.)] * 2, .20, col, trim=trim, snow=.15, hang=.09, seed=seed)
     k.tube([(0, mid, z1 + 1.9), (0, mid, z1 + 2.75)], .025, m='metal', n=4, round=False); k.lathe([(0, z1 + 2.28), (.10, z1 + 2.38), (0, z1 + 2.48)], (0, mid, 0), col='gold', n=6, m='metal', gloss=.7)
 
-def cornice_line(k, w, z, trim='white', out=.22, brackets=0, holes=()):
-    """Mouldings under the eaves of a street front, open where a door reaches up to them. brackets: the distance between sawn brackets, 0 for none."""
+def cornice_line(k, w, z, trim='white', out=.22, holes=()):
+    """Mouldings under the eaves of a street front, open where a door reaches up to them."""
     F = Faces(); c = rgb(trim); F.board(-w / 2 - .10, w / 2 + .10, z - .08, z + .05, -out, c, sides='lrb')
     for a, b in free(-w / 2 - .05, w / 2 + .05, z - .36, z - .08, holes, .15): F.board(a, b, z - .36, z - .08, -.06, c, sides='b')
-    if brackets:
-        n = max(2, round((w - .2) / brackets))
-        for i in range(n + 1): x = -w / 2 + .1 + (w - .2) * i / n; F.block(x - .045, x + .045, -out + .03, -.06, z - .28, z - .08, c, 'flrb')
     F.draw(k)
 
 
 # ---------- a whole house ----------
 def win(x, z=.78, w=.74, h=1.20, **kw): return dict(draw=window, hole=(x - w / 2, x + w / 2, z, z + h), args=dict(x=x, z=z, w=w, h=h, **kw))
 def shop(x, z=.52, w=1.7, h=1.32, **kw): return dict(draw=shop_window, hole=(x - w / 2, x + w / 2, z, z + h), args=dict(x=x, z=z, w=w, h=h, **kw))
-def entry(x, w=1.10, h=1.92, fan=.34, stairs=None, **kw): return dict(draw=door, hole=(x - w / 2, x + w / 2, 0, h + (fan + .09 if fan else .02)), args=dict(x=x, w=w, h=h, fan=fan, **kw), stairs=stairs or {})
+def entry(x, w=1.10, h=1.92, stairs=None, **kw): return dict(draw=door, hole=(x - w / 2, x + w / 2, 0, h + .43), args=dict(x=x, w=w, h=h, **kw), stairs=stairs or {})
 
 def free(x0, x1, z0, z1, holes, pad):
     """The parts of a long board that no window or door interrupts."""
@@ -532,11 +537,11 @@ def free(x0, x1, z0, z1, holes, pad):
         if c < z1 and d > z0: X = [s for p, q in X for s in ((p, min(q, a - pad)), (max(p, b + pad), q)) if s[1] - s[0] > .05]
     return X
 
-def wall(k, shape, zones, paint, openings=(), trim='white', corner=.15, seed=0, cornice=None, rich=True, brackets=0, stone='stone2', curtains=0, star=('red', 'falu')):
+def wall(k, shape, zones, paint, openings=(), trim='white', corner=.15, seed=0, cornice=None, rich=True, curtains=0):
     """One side of a house: footing, boards, corner boards, belts, cornice, and its windows and doors.
     zones: (from, to, how) from bottom to top, with an own paint as a fourth value if wanted. cornice: height of the eaves if there is one.
     rich: with belts and mouldings, for the sides that people come close to."""
-    holes = [o['hole'] for o in openings]; W = shape.width; c = rgb(trim); F = Faces(); footing(k, W, lambda x: ground(*k.point(x, 0)[:2]) - k.point(x, 0)[2], stone)
+    holes = [o['hole'] for o in openings]; W = shape.width; c = rgb(trim); F = Faces(); footing(k, W, lambda x: ground(*k.point(x, 0)[:2]) - k.point(x, 0)[2])
     for i, (z0, z1, how, *own) in enumerate(zones): cladding(k, shape, z0 + (.01 if i else 0), z1, own[0] if own else paint, how, holes)
     if rich:
         for a, b in free(-W / 2 - .06, W / 2 + .06, 0, .15, holes, .15): F.board(a, b, -.02, .15, -.085, c, sides='none')
@@ -545,51 +550,51 @@ def wall(k, shape, zones, paint, openings=(), trim='white', corner=.15, seed=0, 
             for a, b in free(L - .04, R + .04, z0 - .09, z0 + .09, holes, .115): F.board(a, b, z0 - .09, z0 + .09, -.065, c, sides='b')
     for s in (-1, 1): x = s * W / 2; F.board(min(x + s * .05, x - s * corner), max(x + s * .05, x - s * corner), .10 if rich else 0, shape.top(x * .999), -.05, c, sides='l' if s > 0 else 'r')
     F.draw(k)
-    if cornice: cornice_line(k, W, cornice, trim, brackets=brackets, holes=[h for h in holes if h[2] == 0])
+    if cornice: cornice_line(k, W, cornice, trim, holes=[h for h in holes if h[2] == 0])
     for i, o in enumerate(openings):
         args = dict(o['args'])
         if o['draw'] is not shop_window: args.setdefault('trim', trim)
-        if o['draw'] is window: args = {'curtains': curtains if args.get('room', 'home') == 'home' else None, 'star': star, **args}
+        if o['draw'] is window: args = {'curtains': curtains if args.get('room', 'home') == 'home' else None, **args}
         if cornice and o['draw'] is door and cornice < 3: args['hood'] = None       # low eaves are hood enough
         if cornice and o['draw'] is window and cornice - .60 < o['hole'][3] < cornice: args['head'] = 'plain'      # no room for more below the eaves
         o['draw'](k, seed=seed + 31 * i, **args)
         if 'stairs' in o: x = o['args']['x']; p = k.point(x, -.55); steps(k, x, o['args']['w'] + .42, min(ground(p[0], p[1]) - p[2], -.10), seed=seed, **o['stairs'])
 
 def house(k, x, y, z, rz, w=4.4, d=3.9, h=2.5, ridge='along', pitch=46, kind='gable', paint='ochre', trim='white', clad=None, front=(), right=(), left=(), back=(), rich='front right left',
-          side_clad=None, roof='char', snow=.27, hang=.18, chimneys=(), dormers=(), lean=0, tip=0, tilt=0, sag=.03, seed=1, cornice=True, brackets=0, over=.34, stone='stone2', solid=True, extra=None, bank=.62, star=('red', 'falu'), ice=()):
+          side_clad=None, roof='char', snow=.27, hang=.18, chimneys=(), dormers=(), lean=0, tilt=0, sag=.03, seed=1, over=.34, extra=None, bank=.62, ice=()):
     """A house with its front in the middle of (x, y), floor at height z, turned rz degrees. h: height of the eaves above the floor.
     ridge: 'along' the street (you see the long side of the roof) or 'across' (you see a pointed gable). clad: (from, to, how) zones.
-    rich: the sides that people get close to. chimneys: (x, y, height above the ridge). star: the color of its paper stars.
+    rich: the sides that people get close to. chimneys: (x, y, height above the ridge).
     ice: (x, how wide) where icicles hang from the front eaves.
     dormers: settings for `dormer`. extra(): anything else fixed to the house, drawn in the front wall's space. bank: how far out from the front the snow and what stands in it keep the car away."""
     along = ridge == 'along'; curtains = seed % 4; span, length = (d, w) if along else (w, d); clad = clad or [(0, h, 'wood'), (h, 99, 'boards')]; t = math.tan(math.radians(pitch)); sides = (('front', 0, 0, 0, w, front), ('right', w / 2, d / 2, 90, d, right), ('back', 0, d, 180, w, back), ('left', -w / 2, d / 2, -90, d, left))
     with k.at(x, y, z, rz=rz):
-        with settled(k, lean, tip, tilt, sag, w, d, h + 2, seed):
+        with settled(k, lean, tilt, sag, w, d, h + 2, seed):
             for i, (side, ax, ay, turn, s, openings) in enumerate(sides):
                 flat = along == (side in ('front', 'back')); shape = outline(s, h) if flat else outline(s, h, pitch, kind); good = side in rich; zones = (clad if side == 'front' else side_clad or clad) if good else [(0, 99, 'boards')]
-                with k.at(ax, ay, 0, rz=turn): wall(k, shape, [q for q in zones if q[0] < shape.height - .1], paint, openings, trim, seed=seed + 100 * i, cornice=h if cornice and flat and good else None, rich=good, brackets=brackets, stone=stone, curtains=curtains, star=star)
+                with k.at(ax, ay, 0, rz=turn): wall(k, shape, [q for q in zones if q[0] < shape.height - .1], paint, openings, trim, seed=seed + 100 * i, cornice=h if flat and good else None, rich=good, curtains=curtains)
             top = outline(span, h, pitch, kind).height + .08 / math.cos(math.radians(pitch)); melt = [((cy - d / 2, -cx) if along else (cx, cy - d / 2)) + (.40,) for cx, cy, _ in chimneys]
             with k.at(0, d / 2, 0, rz=90 if along else 0): gable_roof(k, span, h, -length / 2, length / 2, pitch, over, kind=kind, col=roof, trim=trim, snow=snow, hang=hang, melt=melt, seed=seed)
             for cx, cy, up in chimneys: off = abs(cy - d / 2) if along else abs(cx); chimney_stack(k, cx, cy, top - off * t - .45, top + up)
-            for i, o in enumerate(dormers): dormer(k, **dict(dict(slope=68 if kind == 'mansard' else pitch, paint=paint, trim=trim, seed=seed + 50 + i, col=roof, curtains=curtains, star=star), **o))
+            for i, o in enumerate(dormers): dormer(k, **dict(dict(slope=68 if kind == 'mansard' else pitch, paint=paint, trim=trim, seed=seed + 50 + i, col=roof, curtains=curtains), **o))
             for i, (u, wide) in enumerate(ice): icicles_at(k, u, -over - .02, h - .17, wide, round(wide * 7), .46, seed + i)
             if extra: extra()
-        if solid: k.solid(0, d / 2 - .20, w + .1, d + .40); k.solid(0, -bank / 2, w + .1, bank, h=.8)
+        k.solid(0, d / 2 - .20, w + .1, d + .40); k.solid(0, -bank / 2, w + .1, bank, h=.8)
     return z + top
 
-def corner_house(k, x, y, z, points, h, sides, paint='ochre', trim='white', clad=None, bend=(.42, 1.10), top=.62, ridge=.5, roof='char', snow=.26, dormers=(), chimneys=(), lean=0, tilt=0, sag=.03, seed=1, solids=(), brackets=0, extra=None, star=('red', 'falu')):
+def corner_house(k, x, y, z, points, h, sides, paint='ochre', trim='white', clad=None, bend=(.42, 1.10), top=.62, ridge=.5, roof='char', snow=.26, dormers=(), chimneys=(), sag=.03, seed=1, solids=(), extra=None):
     """A house on any outline, for the corner of a block. points: its walls around (x, y), counterclockwise. sides: for each wall a list of
     openings. The mansard roof rises `bend` (in, up) on all sides and then `top` more to a short ridge."""
     clad = clad or [(0, 2.6, 'wood'), (2.6, 99, 'wood')]; X, Y = [p[0] for p in points], [p[1] for p in points]; mx, my = (min(X) + max(X)) / 2, (min(Y) + max(Y)) / 2
     with k.at(x, y, z):
-        with settled(k, lean, 0, tilt, sag, max(X) - min(X), max(Y) - min(Y), h + 2, seed):
+        with settled(k, 0, 0, sag, max(X) - min(X), max(Y) - min(Y), h + 2, seed):
             for i, openings in enumerate(sides):
                 a, b = points[i], points[(i + 1) % len(points)]; L = math.dist(a, b)
-                with k.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, rz=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))): wall(k, outline(L, h), clad, paint, openings, trim, min(.15, L * .08), seed + 40 * i, h, brackets=brackets, curtains=None, star=star)
+                with k.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, rz=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))): wall(k, outline(L, h), clad, paint, openings, trim, min(.15, L * .08), seed + 40 * i, h, curtains=None)
             hip_roof(k, points, h, bend, [(mx - ridge, my, h + bend[1] + top), (mx + ridge, my, h + bend[1] + top)], col=roof, trim=trim, snow=snow, seed=seed)
             for i, o in enumerate(dormers):
                 o = dict(o); (px, py), turn = o.pop('at'), o.pop('turn')
-                with k.at(px, py, 0, rz=turn): dormer(k, **dict(dict(x=0, slope=math.degrees(math.atan2(bend[1], bend[0])), paint=paint, trim=trim, seed=seed + 50 + i, col=roof, star=star), **o))
+                with k.at(px, py, 0, rz=turn): dormer(k, **dict(dict(x=0, slope=math.degrees(math.atan2(bend[1], bend[0])), paint=paint, trim=trim, seed=seed + 50 + i, col=roof), **o))
             for cx, cy, up in chimneys: chimney_stack(k, cx, cy, h + bend[1] - .1, h + bend[1] + top + up)
             if extra: extra()
         for s in solids: k.solid(*s)

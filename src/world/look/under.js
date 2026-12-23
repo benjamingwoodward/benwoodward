@@ -1,4 +1,5 @@
-// The underpainting: one closed coat of rich paint on every model. It carries the picture, a few long strokes on top are the second touch. It is also what the water mirrors.
+// The underpainting: one closed coat of rich paint on every model.
+// It carries the picture, a few long strokes on top are the second touch. It is also what the water mirrors.
 import * as T from 'three';
 import { TILE } from './brushes.js';
 import { GLASS, METAL, SIGN } from './materials.js';
@@ -7,8 +8,13 @@ import { GLASS, METAL, SIGN } from './materials.js';
 export const COAT = /* glsl */`
 uniform sampler2D uCoatA, uCoatB;
 struct Coat { vec2 off, id, slope; float streak; };        /* off: from here to the middle of this stroke, in meters. id: two random numbers of this stroke */
+/* Which stroke lies at q. Close by this is read without blending: between two strokes that would be the middle of neither, and a thin line of a wrong color. dx, dy: how q changes from pixel to pixel. */
+vec4 strokeAt(vec2 q, vec2 dx, vec2 dy) {
+  if (max(dot(dx, dx), dot(dy, dy)) > 2e-5) return textureGrad(uCoatA, q, dx, dy);
+  int side = textureSize(uCoatA, 0).x; return texelFetch(uCoatA, ivec2(floor(q * float(side))) & (side - 1), 0);
+}
 Coat coatAt(vec2 m, float size) {
-  vec2 q = m / (${TILE.toFixed(1)} * size); vec4 a = texture2D(uCoatA, q), b = texture2D(uCoatB, q);
+  vec2 q = m / (${TILE.toFixed(1)} * size); vec4 a = strokeAt(q, dFdx(q), dFdy(q)), b = texture2D(uCoatB, q);
   return Coat((a.rg - .5) * .25 * ${TILE.toFixed(1)} * size, a.ba, b.rg * 2. - 1., b.b);
 }
 /* Light on the thickness of the paint. X and Y: which way the coat runs in space. */
@@ -18,29 +24,43 @@ float embossed(vec2 slope, vec3 P, vec3 X, vec3 Y, float sun) {
 }`;
 
 const VERTEX = /* glsl */`
-attribute vec4 way; attribute vec2 coat; varying vec3 vWay; varying vec2 vCoat; varying float vSlim;
+attribute vec4 way; attribute vec2 coat; varying vec3 vWay; varying vec2 vCoat; varying float vSlim; uniform mat4 uCarM; uniform sampler2D uLand, uWay;
+/* Is this less than 20 centimeters above a road? See earth.js for the maps. */
+bool onRoad(vec3 P) { vec2 at = vec2(P.x, -P.z) / 160. + .5; return P.y < textureLod(uLand, at, 0.).x + .2 && textureLod(uWay, at, 0.).w > .8; }
 void main() {
   carry(); vWay = mat3(modelMatrix) * way.xyz; vCoat = coat; vSlim = way.w; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
   #ifdef USE_INSTANCING
   vWay = mat3(modelMatrix * instanceMatrix) * way.xyz;
   #endif
+  // a start line or a mat lies on the strokes of the road, and those stand up a little. So in depth it comes closer to the eye, except under the car
+  if (vN.y > .97 && onRoad(vP)) {
+    vec2 car = abs((uCarM * vec4(vP, 1.)).xz) - vec2(1.1, 2.5); float up = .3 * smoothstep(0., .6, max(car.x, car.y));
+    vec4 closer = projectionMatrix * viewMatrix * vec4(vP + normalize(cameraPosition - vP) * up, 1.); gl_Position.z = closer.z / closer.w * gl_Position.w;
+  }
 }`;
 
 const FRAGMENT = /* glsl */`
 varying vec3 vWay; varying vec2 vCoat; varying float vSlim;
-/* The color of the paint. k: the stroke of the coat that lies here, X and Y: along and across it. C: its middle, where it takes its light, so that shadows end in strokes and not in lines.
+/* The color of the paint. k: the stroke of the coat that lies here, X and Y: along and across it.
+   C: its middle, where it takes its light, so that shadows end in strokes and not in lines.
    edge: 0 on a plane, more on seams and sharp edges. */
 vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
-  int kind = int(vMat + .5); vec3 V = normalize(cameraPosition - vP), q = (uCarM * vec4(vP, 1.)).xyz, c; bool car = abs(q.x) < 1.05 && abs(q.z) < 2.45 && q.y > -.1 && q.y < 2.2, calm = car || kind == ${SIGN};       // letters and the car stay clean
-  float sun = sunAt(C, N), loose = calm ? .10 : .3, seam = car && kind != ${SIGN} && vGlow < .02 ? vSlim : 0.; bool lacquered = kind == 11 || car && kind == ${METAL}, dark = kind == ${GLASS} && vGlow < .02;
-  vec3 a = calm ? toLinear(vTint) * (.94 + .10 * k.id.y) : turnHue(toLinear(vTint), (k.id.x - .5) * .3, 1.12) * (.78 + .30 * k.id.y), M = normalize(N + X * (k.id.x - .5) * loose + Y * (k.id.y - .5) * loose);
-  if (lacquered) c = lacquer(a, vP, N, vSky, vLamp, sun, .35, (1. - smoothstep(.25, .8, edge)) * (1. - seam));
+  // letters and the car stay clean
+  int kind = int(vMat + .5); vec3 V = normalize(cameraPosition - vP), q = (uCarM * vec4(vP, 1.)).xyz, c;
+  bool car = abs(q.x) < 1.05 && abs(q.z) < 2.45 && q.y > -.1 && q.y < 2.2, calm = car || kind == ${SIGN};
+  // clean: light on narrow seams and edges would only sparkle
+  float sun = sunAt(C, N), loose = calm ? .10 : .3, seam = car && kind != ${SIGN} && vGlow < .02 ? vSlim : 0., clean = (1. - smoothstep(.25, .8, edge)) * (1. - seam);
+  bool lacquered = kind == 11 || car && kind == ${METAL}, dark = kind == ${GLASS} && vGlow < .02;
+  vec3 a = calm ? toLinear(vTint) * (.94 + .10 * k.id.y) : turnHue(toLinear(vTint), (k.id.x - .5) * .3, 1.12) * (.78 + .30 * k.id.y);
+  vec3 M = normalize(N + X * (k.id.x - .5) * loose + Y * (k.id.y - .5) * loose);
+  if (lacquered) c = lacquer(a, vP, N, vSky, vLamp, sun, .35, clean);
   else if (dark) c = darkGlass(vP, N, vSky, vLamp);
   else c = mixed(a, vP, M, vSky, vLamp, sun, vGlow);
   if (vGloss > .3 && !lacquered && !dark) c += around(reflect(-V, N), vP) * vSky * (vGloss - .3) * (.10 + 1.1 * pow(turned(dot(N, V)), 4.));
   if (car) {
-    c *= 1. - .75 * seam;                                                                          // light on narrow seams would only sparkle
-    c += onBlack(uHorizon) * uLamp * smoothstep(.6, .3, lum(uSunC)) * .5 * pow(turned(dot(N, V)), 5.) * (.15 + .85 * max(N.y, 0.)) * smoothstep(.99, .9, N.y) * (1. - seam);     // by night its outline stands out against the dark road
+    c *= 1. - .75 * seam;
+    // by night its outline stands out against the dark road
+    c += onBlack(uHorizon) * uLamp * smoothstep(.6, .3, lum(uSunC)) * .5 * pow(turned(dot(N, V)), 5.) * (.15 + .85 * max(N.y, 0.)) * smoothstep(.99, .9, N.y) * clean;
   }
   float e = embossed(k.slope, vP, X, Y, sun) * (calm ? .4 : 1.);
   return tone(fogged(c, vP)) * (1. + e * (e > 0. ? .5 : .4));

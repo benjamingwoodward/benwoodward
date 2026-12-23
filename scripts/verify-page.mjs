@@ -6,6 +6,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import sharp from "sharp";
+import { share, town } from "../src/data/poster.ts";
 import { links, name, photos, portraits, story } from "../src/data/story.ts";
 import { get, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
 
@@ -82,8 +83,9 @@ await check("Without JavaScript the whole story can be read", async () => {
 
 await check("Every photo is a real picture with its size, a description and a visible caption", async () => {
   const { page } = still;
+  assert.equal(await page.locator('#story img:not([loading="lazy"])').count(), 0, "the photos wait until somebody gets there");
   await loadPhotos(page);
-  for (const { src, alt, width, height, caption } of photos) {
+  for (const { src, alt, width, height, caption } of [...photos, town]) {
     const figure = page.locator("#story figure").filter({ has: page.locator(`img[src="${src}"]`) });
     assert.equal(await figure.count(), 1, `${src} stands in the article once`);
     const image = figure.locator("img");
@@ -106,8 +108,10 @@ await check("Title, description and link previews are complete", async () => {
   assert.equal(await still.page.locator('link[rel="canonical"]').getAttribute("href"), `${site}/`);
   assert.equal(await still.page.locator("html").getAttribute("lang"), "en");
   for (const kind of ["og", "twitter"]) assert.ok(meta[`${kind}:title`] && meta[`${kind}:description`] && meta[`${kind}:image`].startsWith(site) && meta[`${kind}:image:alt`], kind);
-  const { width, height } = await picture(meta["og:image"]);
+  const { width, height, format, size } = await picture(meta["og:image"]);
   assert.deepEqual([width, height], [+meta["og:image:width"], +meta["og:image:height"]]);
+  assert.deepEqual([meta["og:image"], format], [site + share.src, "jpeg"]);
+  assert.ok(size < 250_000, `the card has ${size} bytes`);
 });
 
 await check("The structured data is sound and says what the page says", async () => {
@@ -131,11 +135,12 @@ await check("The structured data is sound and says what the page says", async ()
   assert.equal(person.image.length, portraits.length);
 
   const described = all.filter(item => item["@type"] === "ImageObject");
-  assert.equal(described.length, photos.length + portraits.length);
+  const shown = [...photos, ...portraits, town];
+  assert.equal(described.length, shown.length);
   for (const { contentUrl, width, height, caption } of described) {
     const file = await picture(contentUrl);
     assert.deepEqual([width, height], [file.width, file.height], contentUrl);
-    const own = [...photos, ...portraits].find(({ src }) => site + src === contentUrl);
+    const own = shown.find(({ src }) => site + src === contentUrl);
     assert.equal(caption, own.alt);
   }
 });
@@ -151,9 +156,9 @@ await check("Every address of a picture answers, in the size it promises and wit
   }
 });
 
-await check("The sitemap lists every photo, and robots.txt names the sitemap", async () => {
+await check("The sitemap lists every picture, and robots.txt names the sitemap", async () => {
   const map = await (await get(`${base}/sitemap.xml`)).text(), listed = [...map.matchAll(/<image:loc>([^<]+)</g)].map(([, address]) => address);
-  for (const { src } of [...photos, ...portraits]) assert.ok(listed.includes(site + src), src);
+  for (const { src } of [...photos, ...portraits, town]) assert.ok(listed.includes(site + src), src);
   for (const address of listed) await picture(address);
   assert.equal(new Set(listed).size, listed.length);
   assert.ok(map.includes(`<loc>${site}/</loc>`));

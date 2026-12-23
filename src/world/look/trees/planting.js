@@ -12,6 +12,7 @@ const LEAFLESS = { thaw: THAW, winter: { ...THAW, ...Object.fromEntries(['grass'
 /* What grows where a place asks for flowers. */
 const FLOWERS = { spring: ['parsley', 'lupin', 'lupin', 'grass'], summer: ['sunflower', 'hollyhock', 'lupin', 'parsley', 'fireweed'], autumn: ['fireweed', 'grass', 'heather', 'fern'], late: ['heather', 'grass', 'fern'], winter: ['stalks'], thaw: ['grass', 'fern', 'stalks'] };
 
+const MORNING = -Math.PI / 4;                         // sunflowers look south-east, toward the sun and whoever comes along the road
 const chance = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 const one = (list, luck) => list[Math.floor(luck * list.length)];
 
@@ -21,7 +22,10 @@ function seasonAt(x, z) {
   return x < -14 || r < 13.5 ? 'winter' : around < -30 ? 'spring' : around > GOLD || r < 25 ? 'autumn' : 'summer';
 }
 
-/** All plants of a part: [{ kind, n, dress, soft, x, y, z, high, turn, luck, tree }]. high: how tall it should be. sunk: spots that lie deep inside the rock, see grove.py. */
+/** The spots of trees that lie so deep in the rock that only their tops would look out, see grove.py. places: all of them, [{ spots }]. */
+export const sunkIn = places => places.flatMap(({ spots }) => spots.filter(({ id }) => id === 'sunk'));
+
+/** All plants of a part: [{ kind, n, dress, soft, x, y, z, high, turn, luck, tree }]. high: how tall it should be. sunk: from sunkIn, these are left out. */
 export function plantsOf({ name, spots }, ground, sunk = []) {
   const list = [], home = ground.info.places[PLOT[name] ?? name]?.season;
   const add = (kind, { x, z, y = 0, h, n, turn, season = home ?? seasonAt(x, z) }) => {
@@ -29,7 +33,7 @@ export function plantsOf({ name, spots }, ground, sunk = []) {
     if (season === 'autumn' && foot > HILL) season = 'late';
     if (LEAFLESS[season]?.[kind]) { const [other, numbers] = LEAFLESS[season][kind]; kind = other; n = one(numbers, luck); }
     const number = n ?? pick(kind, h, luck), dress = rowOf(SPECIES[kind][number][0], season, chance(z, x));
-    list.push({ kind, n: number, dress, soft: swayOf(dress), x, y: foot, z, high: h ?? SPECIES[kind][number][1] * (.88 + .24 * chance(z, x)), turn: turn ?? luck * 44, luck, tree: false });
+    list.push({ kind, n: number, dress, soft: swayOf(dress), x, y: foot, z, high: h ?? SPECIES[kind][number][1] * (.88 + .24 * chance(z, x)), turn: turn ?? (kind === 'sunflower' ? MORNING + luck * .8 - .4 : luck * 44), luck, tree: false });
   };
   for (const { id, p, ...more } of spots) {
     if (sunk.some(({ p: q }) => Math.hypot(q.x - p.x, q.z - p.z) < .01)) continue;

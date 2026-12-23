@@ -1,8 +1,8 @@
 // The brushes for plants. One stroke leaves many small marks: ten leaves, a hanging birch twig, a fan of needles.
 // Same kind of picture as ../brushes.js: 4 x 8 strokes, slope of the paint, streaks of a second color, and how much paint there is.
 
-/** Where each kind starts, and how many variants it has. */
-export const MARK = { long: [0, 2], flick: [2, 2], loaded: [4, 2], dry: [6, 2], dab: [8, 4], leaves: [12, 4], hanging: [16, 4], needles: [20, 4], tuft: [24, 4], twigs: [28, 2], haze: [30, 2] };
+/** Where each kind starts, and how many variants it has. A row holds four. When a stroke is very wide on the screen it falls apart, and its parts take any brush of the same row. */
+export const MARK = { long: [0, 1], flick: [1, 1], leaf: [2, 2], loaded: [4, 2], dry: [6, 2], dab: [8, 4], leaves: [12, 4], hanging: [16, 4], needles: [20, 4], tuft: [24, 4], twigs: [28, 2], haze: [30, 2] };
 
 /** Draws height (red), how much paint there is (green) and the share of the second color (blue). x runs along a stroke, y across it. */
 export const LEAF_SHAPE = /* glsl */`
@@ -41,10 +41,16 @@ void bristles(vec2 p, float s, float wet, float taper, float round_) {
   float over = (side - .13) / .08, rim = exp(-over * over);
   paint = vec3(smoothstep(0., .22, d) * (.35 + .7 * (hair - .3) + .4 * rim) * (.5 + .5 * wet) * smoothstep(.12, .5, cover), cover, clamp(hair * .7 + streak * .4 - .05, 0., 1.));
 }
+/* One broad leaf with a point, or a petal, 1.4 widths long. Its veins are cut into the paint. */
+void broad(vec2 p, float s) {
+  float t = clamp((p.x - .02) / .96, 0., 1.), y = p.y - (h1(s) - .5) * .5 * (t * t - .3), side = .47 * pow(max(sin(3.1416 * pow(t, .66)), 0.), .8) - abs(y) + .03 * (n1(p.x * 11. + step(0., y) * 5. + s * 7.) - .5);
+  float hair = n1(y * 17. + s * 31. + p.x * 2.) * .6 + n1(y * 41. + s * 57.) * .4, ribs = abs(fract(p.x * 4.5 - abs(y) * 3.2) - .5), vein = max(1. - smoothstep(0., .022, abs(y)), .6 - .6 * smoothstep(.03, .12, ribs));
+  paint = vec3(smoothstep(0., .16, side) * (.4 + .5 * hair) * (1. - .6 * vein), smoothstep(-.01, .05, side), clamp(hair * .7 + .4 * vein, 0., 1.));
+}
 
 void main() {
   vec2 g = vUv * vec2(4., 8.), id = floor(g), q = fract(g), p = vec2(q.x, q.y - .5); float row = id.y, s = id.x + row * 4. + 1.;
-  if (row < 1.) { if (id.x < 2.) bristles(p, s, .55, .25, .2); else bristles(p, s, .85, .95, .3); }
+  if (row < 1.) { if (id.x < 1.) bristles(p, s, .55, .25, .2); else if (id.x < 2.) bristles(p, s, .85, .95, .3); else broad(p, s); }
   else if (row < 2.) { if (id.x < 2.) bristles(p, s, .92, 0., .35); else bristles(p, s, .08, 0., .3); }
   else if (row < 3.) bristles(p, s, .9, .15, 1.);
   else if (row < 4.) {                                   /* leaves: a loose handful, pointing away from the twig. 1.5 widths long */

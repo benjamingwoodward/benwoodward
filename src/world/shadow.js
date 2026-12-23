@@ -12,6 +12,7 @@ const LIFT = .05;                                      // shadows start this man
 const FRESH = 4;                                       // sending a shape to the graphics card for the first time takes about as long as drawing it this many times
 const RICH = { triangles: 250000, objects: 40 }, PLAIN = { triangles: 25000, objects: 8 };       // of the large map per frame
 const DIM = .015;                                      // light weaker than this throws no visible shadow
+const ELSEWHERE = .6;                                  // radians: if the light has turned this far while a map is being drawn, nobody needs that map any more
 
 const paint = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
 const triangles = ({ geometry: { index, attributes, userData }, count = 1 }) => (userData.whole ?? (index ?? attributes.position).count) / 3 * count;
@@ -182,7 +183,8 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     /** Call once per frame, after the light. */
     update(dt) {
       const { x, y, z } = U.uSunC.value, lit = Math.max(x, y, z) > DIM;
-      if (job) proceed(most);
+      if (job && next.toward.angleTo(sun) > ELSEWHERE) begin();
+      else if (job) proceed(most);
       else if (fade < 1) fade = lit ? Math.min(fade + dt / FADE, 1) : 1;
       else if (stale || shown.toward.angleTo(sun) > patience()) begin();
       publish();

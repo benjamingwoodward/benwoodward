@@ -1,19 +1,22 @@
-/** The still pictures of the island: one takes its place where it cannot run, one is shown when a link is shared. Made by scripts/view.mjs. */
-const file = (name: string, width?: number) => `/island/ben-woodward-island${name}${width ? `-${width}` : ""}.webp`;
+/** A still picture of the island in several sizes. The scripts that make the files, draw-island.mjs and view.mjs, read their names here. */
+const picture = (name: string, width: number, height: number, smaller: number[]) => {
+  const address = (size = "") => `/island/ben-woodward-island${name}${size}.webp`;
+  return { src: address(), srcset: [...smaller.map(w => `${address(`-${w}`)} ${w}w`), `${address()} ${width}w`].join(", "), width, height, smaller };
+};
 
-/**
- * Both posters are seen with the eye of src/world/ui/air.js, like the line drawing, so that one lies exactly on the other.
- * meters: how much of the island fits into the width. middle: where the point is that the eye looks at, in percent from the left and from the top.
- */
+/** What stands in the place of the island where it cannot run: for screens and, upright, for phones. */
 export const poster = {
   alt: "The small island of Ben Woodward’s life from above, with one road that winds from the beach up to the summit",
-  wide: { src: file(""), srcset: `${file("", 1000)} 1000w, ${file("", 1600)} 1600w, ${file("")} 2400w`, width: 2400, height: 1500, meters: 184, middle: [50, 44.3] },
-  tall: { src: file("-tall"), srcset: `${file("-tall", 720)} 720w, ${file("-tall")} 1200w`, width: 1200, height: 2400, meters: 170, middle: [50, 36] },
+  wide: picture("", 2400, 1500, [1000, 1600]),
+  tall: picture("-tall", 1200, 2400, [720]),
 };
 
-export const share = {
-  src: "/island/ben-woodward-island-share.jpg",
-  width: 1200,
-  height: 630,
-  alt: "The small island of Ben Woodward’s life from above, with one road that winds up to the summit",
+/** The town as the driver sees it from the bridge. It closes the story, as the way back to the island. */
+export const town = {
+  ...picture("-town-at-night", 2000, 1050, [800, 1200, 1600]),
+  caption: "The bridge into town on a winter night.",
+  alt: "Painted winter night on Ben Woodward’s island: a black car drives over a wooden bridge into a small town with red houses, lit windows and snow on the roofs",
 };
+
+/** The same view as a card, in the size and format that every link preview takes. */
+export const share = { src: town.src.replace(".webp", ".jpg"), width: 1200, height: 630, alt: town.alt };

@@ -147,7 +147,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
       wheel.surface = floor.kind ?? (wet > WADING ? 'water' : surface(wheel.x, wheel.z));
       const ways = SURFACES[wheel.surface] ?? SURFACES.dirt, px = wheel.x / ways.size, pz = wheel.z / ways.size;
       feet[i] = wheel.ground + ways.rough * busy * (bumps(px, pz) + .8 * bumps(px / 4.3 + 7, pz / 4.3));
-      const gap = feet[i] - at, travel = Math.max(gap, was - 4 * STEP, -HANG), rate = clamp((travel - was) / STEP, -5, 5);
+      const gap = Math.min(feet[i] - at, 2 * END), travel = Math.max(gap, was - 4 * STEP, -HANG), rate = clamp((travel - was) / STEP, -5, 5);
       now.travel[i] = travel;
       let force = 0;
       if (gap >= travel) {                             // it stands on something and does not hang free
@@ -280,14 +280,14 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
 
   /** Everything the ground does to the car in this step: it drives, brakes, holds it in the curve or lets it slide. */
   function tires(v, weight) {
-    const fast = Math.abs(v), steep = Math.hypot(climb, tilt), idle = input.gas < .02 && input.brake < .02, carried = Math.min(weight, 1);
+    const fast = Math.abs(v), steep = Math.hypot(climb, tilt), idle = input.gas < .02 && input.brake < .02, rests = Math.min(weight, 1);
     const push = pedals(v, 1 - smooth(CLIFF, WALL, steep));
     const parked = fast < .35 && steep < 1 && (idle || pause > 0);                                        // it holds itself, even on a hill
 
-    const heavy = GRAVITY * mix(.42, 1, smooth(EASY, 1.25, steep)) / (1 + steep * steep) * carried;       // slopes pull it down, but gently. Only on cliffs they win
+    const heavy = GRAVITY * mix(.42, 1, smooth(EASY, 1.25, steep)) / (1 + steep * steep) * rests;         // slopes pull it down, but gently. Only on cliffs they win
     const rolling = mix(idle ? 1.5 + .17 * fast : .05 * fast, 3.5 + .1 * fast, hint.ease) + 1.5 * Math.max(fast - (v > 0 ? under.top * 1.08 : 5.2), 0);
     const scrub = .55 * Math.abs(speed.yaw * v * Math.sin(steer)), wading = wet > WADING / 2 ? (.35 + 2.1 * wet) * fast : 0;
-    const drag = Math.min((rolling + scrub + wading) * carried, fast / STEP);
+    const drag = Math.min((rolling + scrub + wading) * rests, fast / STEP);
     const ahead = parked ? -v * toward(14) / STEP : push * weight - climb * heavy - Math.sign(v) * drag;
 
     // Sideways, tires resist up to their grip. Gas and brakes use some of it up. Beyond that the car slides.
@@ -298,7 +298,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (weight) {
       const most = under.grip * 1.18 / Math.max(fast, 2), angle = Math.atan2(slide, Math.max(fast, 2.5));
       const straighten = (angle - clamp(angle, -.16, .16)) * 2.6 * clamp(v / 2, -1, 1);                   // a long slide ends by itself
-      speed.yaw += (clamp(-v * Math.tan(steer) / CAR.base, -most, most) - straighten - speed.yaw) * toward((under.hold + 2.5) * carried);
+      speed.yaw += (clamp(-v * Math.tan(steer) / CAR.base, -most, most) - straighten - speed.yaw) * toward((under.hold + 2.5) * rests);
     }
     speed.x += (nose.x * ahead + right.x * across) * STEP;
     speed.z += (nose.z * ahead + right.z * across) * STEP;
@@ -435,11 +435,14 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (soaked > 1.4 || stuck > 1.4 || circle.time > 9) rescue();
   }
 
-  /** Is there room for the car on the road at s? */
-  function isFree(line, s) {
-    const p = line.at(s), there = { ...box, x: p.x, z: p.z, ux: Math.cos(p.yaw), uz: -Math.sin(p.yaw) };
-    return !solids.near(p.x, p.z).some(solid => !solid.off && solid.top > p.y + .22 && solid.bottom < p.y + CAR.height && touching(there, solid, contact));
+  /** Is there room for the car here? tight: so many meters may be missing. */
+  function isFree({ x, y, z, yaw }, tight = 0) {
+    const there = { ...box, x, z, ux: Math.cos(yaw), uz: -Math.sin(yaw) }, atItsHeight = solid => solid.top > y + .22 && solid.bottom < y + CAR.height;
+    return !solids.near(x, z).some(solid => !solid.off && atItsHeight(solid) && touching(there, solid, contact) && contact.depth > tight);
   }
+
+  /** The closest place to s where the car has room on this road. */
+  const roomOn = (line, s) => [0, 3, -3, 6, -6, 9, -9, 14].map(d => clamp(s + d, 3, line.length - 4)).find(s => isFree(line.at(s))) ?? s;
 
   /** Where the hand holds the car at t, from 0 to 1. over: how much of the way to the road is behind it. */
   function inHand({ from, to, leaps }, t) {
@@ -448,9 +451,9 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   }
 
   /** Would the hand carry the car through a hill, a wall or a tree? */
-  function isBlocked(way) {
+  function isBlocked(trip) {
     for (let t = .1; t < .95; t += .05) {
-      const { x, y, z } = inHand(way, t);
+      const { x, y, z } = inHand(trip, t);
       if (ground.height(x, z) > y) return true;
       if (solids.near(x, z).some(solid => !solid.off && solid.top > y && solid.bottom < y + CAR.height && outline(solid, x, z, contact).gap < 1.2)) return true;
     }
@@ -459,14 +462,13 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
 
   /**
    * The way a hand picks up a toy car: up, over to the road, and gently down. If the road is not close by, or if something is in between, there
-   * is a cut: the car goes up here and comes down there. Flying over roofs, with a camera that tries to follow, would only make dizzy.
+   * is a cut: the car goes up here and comes down there. Flying over roofs, with a camera that tries to follow, would only make people dizzy.
    */
   function rescue() {
     if (carry) return;
     let { line: way, s } = home, p = way.at(s);
     if (Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
-    s = [0, 3, -3, 6, -6, 9, -9, 14].map(d => clamp(s + d, 3, way.length - 4)).find(s => isFree(way, s)) ?? s;
-    p = way.at(s);
+    p = way.at(s = roomOn(way, s));
     const back = way !== road && Math.abs(wrap(now.yaw - p.yaw)) > 2, turn = wrap(p.yaw + (back ? Math.PI : 0) - now.yaw);
     carry = { t: 0, up: 0, time: calm ? STEP : 1.3, from: { ...now }, to: { ...p, yaw: now.yaw + turn } };
     carry.leaps = calm || Math.hypot(p.x - now.x, p.z - now.z) > CLOSE_BY || Math.abs(turn) > 1.6 || isBlocked(carry);
@@ -478,7 +480,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
 
   /** One step in the hand. The car swings a little, like something held from above. */
   function hang() {
-    const { from, to, leaps, time } = carry, t = Math.min(carry.t + STEP / time, 1), { over, up, x, y, z } = inHand(carry, t), cut = leaps && t >= .5 && carry.t < .5;
+    const { from, to, leaps, time } = carry, t = Math.min(carry.t + STEP / time, 1), { over, up, x, y, z } = inHand(carry, t);
+    const cut = leaps && t >= .5 && carry.t < .5;
     const ax = leaps ? 0 : (x - now.x) / STEP - speed.x, az = leaps ? 0 : (z - now.z) / STEP - speed.z;
     carry.t = t; carry.up = up;
     speed.x += ax; speed.z += az;
@@ -513,10 +516,14 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     car.air = air; car.bump = bump; car.wet = wet; car.carried = !!carry; car.lifted = carry?.up ?? 0;
   }
 
-  /** Puts the car somewhere, at rest. y is needed only where there is more than one floor. */
+  /** Puts the car somewhere, at rest. y is needed only where there is more than one floor. If a house stands there by now, it goes to the road. */
   function put(x, z, yaw, y) {
     ({ line, ...spot } = road.closest(x, z));
-    const from = y ?? Math.max(ground.height(x, z), spot.distance < 4 ? line.at(spot.s).y : -Infinity);
+    let from = y ?? Math.max(ground.height(x, z), spot.distance < 4 ? line.at(spot.s).y : -Infinity);
+    if (!isFree({ x, y: from, z, yaw }, .3)) {
+      ({ x, y: from, z, yaw } = line.at(roomOn(line, spot.s)));
+      spot = line.nearest(x, z, spot.s);
+    }
     Object.assign(now, { x, y: from, z, yaw, pitch: 0, roll: 0 });
     for (const key in speed) speed[key] = 0;
     steer = throttle = braking = pause = pushAhead = pushRight = climb = tilt = slip = bump = air = wet = soaked = stuck = held = outward = leaves = 0;

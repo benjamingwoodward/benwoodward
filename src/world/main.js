@@ -14,9 +14,13 @@ const LONGEST = .1;                                    // seconds: after a pause
 const TRIAL = 6, TOO_SLOW = 150;                       // pictures drawn behind the poster, and how many milliseconds each may take at most
 const RETURN = 10000;                                  // milliseconds that the browser has to give the graphics card back
 const FAILURES = 5;                                    // pictures in a row that may go wrong
+const HIDDEN = .25;                                    // seconds from one picture to the next as long as the drawing of the page covers them
 const parked = makeMemory('island-car');               // where the car stands, for whoever reloads the page or comes back to it
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
+
+/** Resolves when somebody has pressed a button although the island is not there yet. The interface remembers which one, see Hud.astro. */
+const wishIn = section => new Promise(done => { if (section.querySelector('.hud').dataset.wish) done(); else section.addEventListener('start', done, { once: true }); });
 
 /** Draws a few pictures that nobody sees, so that the first one that counts comes without a hitch. Tells whether they came fast enough. */
 async function rehearse(draw) {
@@ -56,7 +60,7 @@ export async function start(section, { strict = true } = {}) {
   const picture = dt => {
     time += dt;
     visit.update(dt);
-    island.draw(time, dt);
+    island.draw(time, dt, visit.state === 'fly');
   };
   const draw = stats?.watch(picture, () => island) ?? picture;
 
@@ -64,10 +68,11 @@ export async function start(section, { strict = true } = {}) {
 
   function loop(now) {
     frame = requestAnimationFrame(loop);
-    const passed = (now - last) / 1000;
+    const passed = (now - last) / 1000, covered = visit.state === 'loading';
+    if (covered && passed < HIDDEN) return;
     last = now;
     try {
-      island.quality.measure(passed);
+      if (covered) island.quality.wake(); else island.quality.measure(passed);
       draw(Math.min(passed, LONGEST));
       failures = 0;
     } catch (error) {
@@ -161,6 +166,6 @@ export async function start(section, { strict = true } = {}) {
     throw error;
   }
   run();
-  visit.open();
+  visit.open(wishIn(section));
   return { stop };
 }

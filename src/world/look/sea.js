@@ -15,7 +15,8 @@ const STROKE = /* glsl */`
 attribute vec4 aSpot, aDice;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
-  vec3 P = vec3(aSpot.x, 0., aSpot.y), E = P - cameraPosition; float dist = length(E), len = aSpot.z; vec4 r = aDice, seen = projectionMatrix * viewMatrix * vec4(P, 1.);
+  vec3 P = vec3(aSpot.x, 0., aSpot.y), E = P - cameraPosition; float dist = length(E), len = aSpot.z;
+  vec4 r = aDice, seen = projectionMatrix * viewMatrix * vec4(P, 1.);
   if (seen.w < 0. || abs(seen.x) > seen.w * 1.2 + len) return;
   float here = arrived(P, r.x); if (here <= r.y * .8) return;
 
