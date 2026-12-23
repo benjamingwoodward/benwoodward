@@ -24,7 +24,7 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
 ---
 <section class:list={["chapter", `chapter-${id}`, { plan: id === "redo" }]} id={id} aria-labelledby={`${id}-title`}>
   <div class="beside" aria-hidden="true">
-    <svg class="sketch" viewBox="0 0 64 64" set:html={drawings[id]} />
+    <div class="sketch"><canvas data-place={id}></canvas><svg viewBox="0 0 64 64" set:html={drawings[id]} /></div>
     <p class="measure">{stamp === age ? age : `Age ${stamp}`}</p>
     <IslandMap at={id} />
   </div>
@@ -51,7 +51,7 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
               <Photo photo={photo} sizes={`(min-width: 1180px) ${Math.round(share * 940)}px, (min-width: 761px) ${Math.round(share * 74)}vw, ${row.length === 1 ? 92 : Math.round(share * 92)}vw`} />
             </a>
             <figcaption>
-              <span class="measure">{photo.taken}</span>
+              <span class="measure" aria-hidden="true">{photo.taken}</span>
               <span class="caption">{photo.caption}</span>
             </figcaption>
           </figure>
@@ -63,8 +63,10 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
 <style>
   .chapter { --ground: var(--paper); display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--gap); padding-block: clamp(64px, 7.5vw, 108px); scroll-margin-top: calc(var(--bar) - 32px); }
   .beside { position: sticky; top: calc(var(--bar) + 28px); align-self: start; display: grid; gap: 18px; }
-  .sketch { fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linejoin: round; stroke-linecap: round; overflow: visible; }
-  .sketch :global(*) { vector-effect: non-scaling-stroke; }
+  .sketch { position: relative; }
+  .sketch svg { position: relative; fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linejoin: round; stroke-linecap: round; overflow: visible; }
+  .sketch :global(svg *) { vector-effect: non-scaling-stroke; }
+  .sketch canvas { position: absolute; inset: -8%; width: 116%; height: 116%; }
   .column { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(32px, 3.6vw, 52px); }
 
   h3 { max-width: 14em; font-size: clamp(38px, 5.2vw, 70px); line-height: 0.98; letter-spacing: -0.03em; }

@@ -1,71 +1,71 @@
 # Ben Woodward
 
-A personal portfolio built with Astro, Lausanne typography, and self-contained animated SVG machinery adapted from Operator. The public page is static HTML with small React illustration islands. The private visitor globe remains a separate, authenticated route.
+The personal site of Ben Woodward: [benwoodward.bio](https://benwoodward.bio/). It opens with a small 3D island. One road passes ten places, from the start on the beach to the summit, and at every place a card tells a part of the story. Below the island the same story stands in words and photos, as plain HTML that needs no script.
+
+Built with [Astro](https://astro.build) and [three.js](https://threejs.org). It runs on [Vercel](https://vercel.com) with the default settings for Astro.
 
 ## Commands
 
 ```sh
 npm ci
-npm run check
-npm run build
-npm run dev
-npm run build
+npm run dev             # work on the site, at localhost:4321
+npm run check           # types
+npm run build           # the finished site, in .vercel/output
+npm run test:page       # checks the finished homepage. Build first
+npm run test:visitors   # checks the private visitors page, with made-up visits
 ```
 
-Deploy on Vercel by importing this repository and using the default Astro settings.
+The tests open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots.
 
-## Content and visuals
+## Where things are
 
-- `src/data/profile.ts` owns work highlights, biography, gallery captions, and social links.
-- `src/components/` contains the page sections; `machines/` owns the SVG artwork and native animation lifecycle.
-- `src/styles/global.css` owns the shared palette, Lausanne faces, typography, and responsive layouts.
-- `src/assets/story/` holds normalized copies of the original photographs. Astro generates responsive WebP images during the build. Original public media is retained for fallback links.
-- `ASSET_PROVENANCE.md` records the source of the illustrations and supplied fonts.
+| Path | What |
+| --- | --- |
+| `src/data/story.ts` | All words and photos of the story. The article, the cards on the island, the image sitemap and the structured data read them from here, so they are changed only once. |
+| `src/data/profile.ts` | The current role and the links to other sites. |
+| `src/data/search.ts` | Title, description and structured data for search engines. |
+| `src/components/Article.astro`, `Chapter.astro` | The written story. |
+| `src/components/World.astro` | The first screen. `src/scripts/start-world.ts` decides when the island starts. |
+| `src/components/world/`, `src/world/ui/` | The interface over the island: buttons, cards, map. |
+| `src/world/`, `public/world/` | The island and its files. The scripts in `art/` model it. |
+| `src/styles/base.css` | Colors, lettering and spacing, shared by the article and the island. |
+| `src/pages/visitors.astro` | The private visitors page. |
 
-The header uses local SVG social icons with the existing profile destinations. The age timeline shows every supplied photo in uncropped, responsive collages; optional enlargement preserves keyboard navigation and focus return. Chapters without media are text-only, with no decorative timeline machinery.
+`ASSET_PROVENANCE.md` says where photos, fonts and drawings come from. `SEO_REVIEW.md` says what the page tells search engines, and `QA_REPORT.md` what was checked.
 
-Pureflow is a frameless inline entrance animation in the software chapter. It loads and plays once when visible, pauses offscreen/in background tabs, and holds its final frame without an exit or replay. Reduced motion, disabled JavaScript, blocked autoplay and failed media retain a responsive white-background poster. No video dialog or play button remains.
+## How the first screen starts
 
-Public branding, search/social metadata, structured data, accessible names and generated assets use **Ben Woodward**. Existing social profile handles/URLs are intentionally unchanged. The hero and metadata distinguish his founder background from his current GM role at Redo; they do not claim he founded Coverage or Redo.
+The name, one line and the links are there at once, over a line drawing of the island. When the page is done loading, the island loads behind it. It waits for a click if the visitor prefers less motion or saves data. It never loads for somebody who came for the article, or whose browser has no WebGL 2; there a picture takes its place.
 
-The charcoal footer sits beneath rounded white content corners, with social icons and a large white BW reveal that plays once when visible. The page's underlying root/body canvas is also charcoal for Safari overscroll. The hero's “Seconds building” counter measures elapsed whole seconds from March 18, 2003 at midnight UTC (a date-only assumption), recalculates from the real clock every second, and uses Operator's rolling-digit timing. No-JavaScript visits show the birth date instead of a stale number.
+`#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. The class `driving` on `<html>` keeps the page from scrolling while somebody drives.
 
-The hero runs one 72-second sequence, beginning with the bulldozer after the intro clears, followed by the forklift and helicopter. The six phases alternate delivery and pickup, with the complete trio repeating in opposite roles. The loading-screen helicopter is unchanged. Each purpose-built work machine plays one four-second action, then rests; existing card links support hover/focus replay. Machinery pauses outside the viewport and when the tab is hidden. Reduced-motion users and browsers without animation support get static illustrations. The public page does not load the visitor globe, Three.js, or the retired snake videos.
+## Photos
 
-Every page load and reload opens with a centered black BW reveal over orange, subtle React Bits ShapeWaves, and a helicopter that flies in, hooks the bottom edge, tugs, and banks upward to lift the panel (~6.35s total). No introductory text or visible Skip button; Escape exits early. The GPU effect loads only during a supported intro and is disposed on exit. Unsupported WebGPU retains plain orange. Direct anchor navigation, back/forward restores, reduced motion and no-JavaScript visits bypass the intro; reloading an anchor URL still replays it. `IntroGate.astro` provides first-paint gating and a timeout; `IntroSplash.astro` owns the animation. No session-storage gate is used. The underlying page is always server-rendered. Text is black on white/orange surfaces and white in the dark footer.
+The originals are in `src/assets/photos/`. To add one:
 
-## Browser verification
+1. Save it there under a name that says what it shows, such as `ben-woodward-helsinki-marathon.jpg`. The name becomes its address and should never change.
+2. Add it to the list at the top of `scripts/photos.mjs` and run `npm run photos`. This writes every size to `public/photos/`, without the private data that cameras store in a photo, such as time, place and phone.
+3. Give it a caption and a description in `src/data/story.ts`, and place it in a chapter.
+
+Addresses that search engines know from the time before are redirected in `vercel.json`.
+
+## Pictures of the island
+
+When the island has changed, two things need a refresh:
 
 ```sh
-npx playwright install chromium
-npm run test:browser
+npm run drawing                                              # the line drawing on the first screen
+npm run view -- wide.png tall.png --share wide.png           # the pictures in public/island/
 ```
 
-The suite starts local servers on ports 4331–4333 and a disposable HTTP store with synthetic visits. It clears the visitor-service environment for its processes, tests login and dashboard states, and closes the servers afterward. It writes screenshots and results to `/tmp/benwoodward-qa` (override with `QA_OUTPUT`). `CHROMIUM_PATH` can select an already-installed test browser.
-
-With `npm run dev` running, regenerate the social card and clean Pureflow poster using `npm run render:previews`. Set `PREVIEW_URL` if the preview is not on port 4321. This only renders local assets; it does not deploy anything.
-
-Run `npm run test:intro-seo` against the preview for opening-sequence, fallback, metadata, schema, favicon, and text-color checks. Use `BRAND_BROWSER=webkit` and `WEBKIT_PATH` to select an installed WebKit browser. `npm run render:social` regenerates only the social image. See `SEO_REVIEW.md` for SEO scope and limits.
-
-Run `npm run test:intro-first-frame` to verify the server-rendered logo stays undrawn until its reveal starts, and `npm run test:intro-lift` to sample hook attachment, the small curl below the panel, consistent strokes, delayed SVG repaint and viewport changes. Both support Chromium/WebKit. The helicopter shares the curtain's moving layer so it cannot drift beneath the edge when mobile painting lags.
-
-Run `npm run test:footer-age` for the footer reveal, UTC age arithmetic, live second ticks, digit rollover, timezone independence, responsive layouts and static fallbacks. It supports Chromium/WebKit and writes evidence to `/tmp/bio-footer-age-<engine>`.
-
-Run `npm run test:pureflow` for visible-only media loading, one-shot playback, alpha transparency, final-frame hold, five widths and poster fallbacks. It supports Chromium/WebKit and writes evidence to `/tmp/bio-pureflow-<engine>`.
-
-Run `npm run test:art` against the preview to sample the work machines' moving parts, stroke consistency, finite playback and static fallbacks, plus the timeline and entrance handoff. It supports the same Chromium/WebKit selection and writes evidence to `/tmp/benwoodward-art-<engine>`. The local-only art contact sheet is documented in `design/artwork/README.md`.
+`view` cuts and saves the picture that stands in for the island where it cannot run (wide for screens, tall for phones) and the one that link previews show. `src/data/poster.ts` holds their addresses and descriptions.
 
 ## Visitors
 
-`/visitors` is a private live view of who is on the site: a globe of visitor
-locations, time-range filters, durations, and a recent feed. The homepage
-pings `/api/hit`, which reads Vercel's geo headers and stores the visit.
+`/visitors` is a private live view of who is on the site: a globe of visitor locations, time ranges, durations and a recent feed. The homepage pings `/api/hit`, which reads the place from Vercel's headers and stores the visit.
 
 Environment variables (see `.env.example`):
 
-- `VISITS_KEY` — the password for `/visitors`. Typed once, then remembered by
-  an httpOnly cookie for six months. `/visitors?key=…` also works and is
-  exchanged for the cookie.
-- `KV_REST_API_URL`, `KV_REST_API_TOKEN` — injected by the Upstash Redis
-  integration on Vercel. Without them visits only reach the Vercel logs.
-- `VISITS_WEBHOOK_URL` — optional Slack/Discord webhook that gets each visit.
+- `VISITS_KEY`: the password for `/visitors`. Typed once, then remembered by an httpOnly cookie for six months. `/visitors?key=…` also works and is exchanged for the cookie. Without it the page does not exist.
+- `KV_REST_API_URL`, `KV_REST_API_TOKEN`: set by the Upstash Redis integration on Vercel. Without them visits only reach the Vercel logs.
+- `VISITS_WEBHOOK_URL`: optional. A Slack or Discord webhook that gets each visit.

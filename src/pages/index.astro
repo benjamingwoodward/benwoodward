@@ -6,11 +6,15 @@ import SiteHeader from "../components/SiteHeader.astro";
 import World from "../components/World.astro";
 import { share } from "../data/poster";
 import { description, graph, site, title } from "../data/search";
+import letters from "../world/ui/fonts/letter-serif-400.woff2?url";
+import park from "../world/ui/fonts/national-park-400.woff2?url";
+import parkBold from "../world/ui/fonts/national-park-700.woff2?url";
 import "../styles/base.css";
-import "../world/ui/tokens.css";
 import "../styles/home.css";
 
 const shareUrl = new URL(share.src, site).href;
+// The lettering of the first screen comes along with the page, so that the name does not change its shape.
+const firstFonts = [park, parkBold, letters];
 // "<" would let a text end the script element early.
 const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
 ---
@@ -25,8 +29,9 @@ const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
     <meta name="author" content="Ben Woodward" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <link rel="canonical" href={site} />
+    {firstFonts.map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
     <meta name="application-name" content="Ben Woodward" />
-    <meta name="theme-color" content="#f1efdf" />
+    <meta name="theme-color" content="#14306f" />
     <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />

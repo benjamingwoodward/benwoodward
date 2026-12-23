@@ -5,7 +5,7 @@ import SocialIcon from "./SocialIcon.astro";
 <footer class="site-end" id="contact">
   <div class="reach">
     <h2>Get in touch.</h2>
-    <a class="write" href={contactUrl} target="_blank" rel="noopener noreferrer">Message me <span aria-hidden="true">↗</span></a>
+    <a class="write" href={contactUrl} target="_blank" rel="noopener noreferrer"><canvas aria-hidden="true"></canvas><span>Message me <span aria-hidden="true">↗</span></span></a>
   </div>
   <div class="imprint">
     <p>© {new Date().getFullYear()} Ben Woodward</p>
@@ -17,11 +17,15 @@ import SocialIcon from "./SocialIcon.astro";
   </div>
 </footer>
 <style>
-  .site-end { padding: clamp(56px, 8vw, 110px) max(var(--gutter), (100% - 1180px) / 2) 28px; background: var(--ink); color: var(--paper); font-family: var(--font-display); }
+  .site-end { padding: clamp(56px, 8vw, 110px) max(var(--gutter), (100% - 1180px) / 2) 28px; background: var(--blue-deep); color: var(--chalk); font-family: var(--font-display); }
   .reach { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 40px; }
   h2 { font-size: clamp(44px, 7vw, 92px); line-height: 1; letter-spacing: -0.035em; }
-  .write { display: inline-flex; gap: 14px; align-items: center; min-height: 60px; padding: 0 30px; background: var(--accent); color: var(--ink); border-radius: var(--corner); font-weight: 700; font-size: 20px; text-decoration: none; }
-  .write:hover { background: color-mix(in srgb, var(--accent) 86%, white); }
+  /* One stroke of the brush, like the button that starts the drive. It is flat until scripts/paint-story.ts has painted it. */
+  .write { position: relative; display: grid; place-items: center; min-height: 62px; padding: 0 32px; background: var(--accent); color: var(--ink); font-weight: 700; font-size: 21px; text-decoration: none; }
+  .write[data-painted] { background: none; }
+  .write canvas { position: absolute; left: -8px; top: 0; width: calc(100% + 22px); height: 100%; pointer-events: none; }
+  .write > span { position: relative; }
+  .write:hover > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
   .imprint { display: flex; align-items: center; justify-content: space-between; margin-top: clamp(64px, 9vw, 130px); padding-top: 16px; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); font-size: 15px; }
   nav { display: flex; margin-right: -11px; }
   nav a { display: grid; place-items: center; width: 44px; height: 44px; }

@@ -1,6 +1,41 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
-    { "source": "/brand/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+    { "source": "/brand/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
+    { "source": "/photos/:file", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=2592000" }] },
+    { "source": "/island/:file", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=604800" }] },
+    { "source": "/world/(land|places/.*).bin", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ],
+  "redirects": [
+    { "source": "/ben-child-diagram.jpg", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
+    { "source": "/_astro/ben-child-diagram.(.*)", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
+    { "source": "/ben-child-car.jpg", "destination": "/photos/ben-woodward-wooden-car.webp", "permanent": true },
+    { "source": "/_astro/ben-child-car.(.*)", "destination": "/photos/ben-woodward-wooden-car.webp", "permanent": true },
+    { "source": "/ben-child-welding.jpg", "destination": "/photos/ben-woodward-welding.webp", "permanent": true },
+    { "source": "/_astro/ben-child-welding.(.*)", "destination": "/photos/ben-woodward-welding.webp", "permanent": true },
+    { "source": "/ben-builder-robot-arm.jpg", "destination": "/photos/ben-woodward-robot-arm.webp", "permanent": true },
+    { "source": "/_astro/ben-builder-robot-arm.(.*)", "destination": "/photos/ben-woodward-robot-arm.webp", "permanent": true },
+    { "source": "/ben-builder-seismometer.jpg", "destination": "/photos/ben-woodward-homemade-seismometer.webp", "permanent": true },
+    { "source": "/_astro/ben-builder-seismometer.(.*)", "destination": "/photos/ben-woodward-homemade-seismometer.webp", "permanent": true },
+    { "source": "/ben-builder-electric-car.jpg", "destination": "/photos/ben-woodward-electric-car-prototype.webp", "permanent": true },
+    { "source": "/_astro/ben-builder-electric-car.(.*)", "destination": "/photos/ben-woodward-electric-car-prototype.webp", "permanent": true },
+    { "source": "/hackathon-win.jpg", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
+    { "source": "/_astro/hackathon-win.(.*)", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
+    { "source": "/hackathon-billboard.jpg", "destination": "/photos/ben-woodward-redo-hackathon-billboard.webp", "permanent": true },
+    { "source": "/_astro/hackathon-billboard.(.*)", "destination": "/photos/ben-woodward-redo-hackathon-billboard.webp", "permanent": true },
+    { "source": "/mission-reindeer.jpg", "destination": "/photos/ben-woodward-reindeer-finland.webp", "permanent": true },
+    { "source": "/mission-snow-group.jpg", "destination": "/photos/ben-woodward-snow-finland.webp", "permanent": true },
+    { "source": "/_astro/mission-snow-group.(.*)", "destination": "/photos/ben-woodward-snow-finland.webp", "permanent": true },
+    { "source": "/mission-tampere.jpg", "destination": "/photos/ben-woodward-tampere-finland.webp", "permanent": true },
+    { "source": "/_astro/mission-tampere.(.*)", "destination": "/photos/ben-woodward-tampere-finland.webp", "permanent": true },
+    { "source": "/mission-temple.jpg", "destination": "/photos/ben-woodward-helsinki-finland-temple.webp", "permanent": true },
+    { "source": "/_astro/mission-temple.(.*)", "destination": "/photos/ben-woodward-helsinki-finland-temple.webp", "permanent": true },
+    { "source": "/mission-rollers.jpg", "destination": "/photos/ben-woodward-rollerblading-finland.webp", "permanent": true },
+    { "source": "/_astro/mission-rollers.(.*)", "destination": "/photos/ben-woodward-rollerblading-finland.webp", "permanent": true },
+    { "source": "/marathon.jpg", "destination": "/photos/ben-woodward-helsinki-marathon.webp", "permanent": true },
+    { "source": "/_astro/marathon.(.*)", "destination": "/photos/ben-woodward-helsinki-marathon.webp", "permanent": true },
+    { "source": "/pureflow-poster.jpg", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
+    { "source": "/_astro/pureflow-poster.(.*)", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
+    { "source": "/og-image.png", "destination": "/island/ben-woodward-island-share.jpg", "permanent": true }
   ]
 }

@@ -1,4 +1,4 @@
-/** The picture of the island that stands on the first screen until the island itself is there. Made by scripts/view.mjs. */
+/** The still pictures of the island: one takes its place where it cannot run, one is shown when a link is shared. Made by scripts/view.mjs. */
 const file = (name: string, width?: number) => `/island/ben-woodward-island${name}${width ? `-${width}` : ""}.webp`;
 
 export const poster = {

@@ -1,5 +1,5 @@
 /* Lives alongside the island; the page's <style> is scoped to Astro markup
-   and never reaches React output. Tokens come from global.css. */
+   and never reaches React output. Tokens come from visitors.css. */
 
 /* Shell: three fixed-height columns on desktop — KPIs + locations, the
    Recent list, then the globe owning the rest. Only the columns scroll. ---- */

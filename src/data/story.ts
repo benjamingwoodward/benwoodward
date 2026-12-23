@@ -21,7 +21,7 @@ export type Photo = {
   /** What can be seen, for people who cannot see it. */
   alt: string;
   caption: string;
-  /** Where it was taken, if that is certain, for the measure line under the photo. */
+  /** Where it was taken, for the measure line under the photo. Only where that is certain and new to the reader. */
   taken?: string;
   /** True where Ben made the picture. Only then the structured data names Ben as its creator. */
   byBen: boolean;
@@ -108,7 +108,6 @@ const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byB
   snow: {
     caption: "A snowy day with mission friends.",
     alt: "Ben Woodward and three friends one behind the other on a snowy path between birch trees in Finland",
-    taken: "Finland",
   },
   tampere: {
     caption: "By the river in Tampere.",
@@ -119,12 +118,10 @@ const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byB
   temple: {
     caption: "Outside the temple in Finland.",
     alt: "Ben Woodward in a long gray coat and a tie in front of the Helsinki Finland Temple at night",
-    taken: "Finland",
   },
   rollerblades: {
     caption: "On rollerblades with a mission companion.",
     alt: "Ben Woodward and a mission companion on rollerblades in white shirts, in front of a brick building with tall pines in Finland",
-    taken: "Finland",
   },
   marathon: {
     caption: "After the Helsinki Marathon.",

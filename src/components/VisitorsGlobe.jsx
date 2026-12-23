@@ -15,7 +15,7 @@ const RANGES = [
 const LIVE_MS = 30 * 60e3;
 const TOOLTIP_ROWS = 5;
 
-// Palette mirrors global.css; the canvas can't read CSS variables.
+// Palette mirrors visitors.css; the canvas can't read CSS variables.
 const SURFACE = "#e1e5da";
 const LAND = "#647762";
 const ACCENT = "#ff4f1f";

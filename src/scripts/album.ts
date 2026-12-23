@@ -19,7 +19,7 @@ function enlarge(link: HTMLAnchorElement) {
   const image = link.querySelector("img")!.cloneNode() as HTMLImageElement;
   const caption = document.createElement("p");
   image.sizes = "(orientation: landscape) 78vh, 92vw";
-  caption.textContent = link.parentElement!.querySelector("figcaption")!.textContent;
+  caption.textContent = link.parentElement!.querySelector(".caption")!.textContent;
   print.append(image, caption);
   return print;
 }

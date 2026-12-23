@@ -1,6 +1,6 @@
 /* The homepage: the island first, then the story in words and photos on a sheet of drawing paper.
    Colors and lettering are in base.css. Everything else stands in the component it belongs to. */
-:root { color-scheme: light; }
+:root { color-scheme: light; --bar: 64px; }
 html { background: var(--paper); color: var(--ink); font-family: var(--font-text); line-height: 1.5; scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--accent); color: var(--ink); }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
@@ -17,4 +17,10 @@ html.driving { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Printed, or saved as a PDF: only the story, with its blue pages. */
+@media print {
+  #world, .to-story { display: none; }
+  .plan, .site-end { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

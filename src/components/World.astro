@@ -1,12 +1,13 @@
 ---
-// The first screen: a picture of the island, and behind it the island itself as soon as it is there.
+// The first screen. The interface shows a line drawing of the island at once, and behind it the island itself gets ready.
+// Where the island cannot run, a picture of it stands here instead.
 import Hud from "./world/Hud.astro";
 import { poster } from "../data/poster";
 ---
 <section id="world" aria-label="The island" data-state="poster">
   <picture class="poster">
     <source media="(orientation: portrait)" srcset={poster.tall.srcset} sizes="100vw" width={poster.tall.width} height={poster.tall.height} />
-    <img src={poster.wide.src} srcset={poster.wide.srcset} sizes="100vw" width={poster.wide.width} height={poster.wide.height} alt={poster.alt} fetchpriority="high" decoding="async" />
+    <img src={poster.wide.src} srcset={poster.wide.srcset} sizes="100vw" width={poster.wide.width} height={poster.wide.height} alt={poster.alt} loading="lazy" decoding="async" />
   </picture>
   <canvas aria-hidden="true"></canvas>
   <Hud />
@@ -16,11 +17,15 @@ import { poster } from "../data/poster";
 </script>
 <style>
   /* As tall as the window, but never more than its width allows: crawlers open pages in windows ten thousand pixels high. */
-  #world { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 320px; max-height: max(1000px, 140vw); overflow: hidden; background: var(--ink); }
+  #world { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 320px; max-height: max(1000px, 140vw); overflow: hidden; background: var(--blue); }
   .poster, .poster img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .poster img { object-fit: cover; }
-  canvas { opacity: 0; }
-  #world[data-state="live"] canvas { opacity: 1; transition: opacity 0.9s ease-out; }
-  #world[data-state="live"] .poster { visibility: hidden; transition: visibility 0s 1s; }
+  canvas { visibility: hidden; }
+  #world[data-state="live"] canvas { visibility: visible; }
   :global(html.driving) #world { height: 100dvh; touch-action: none; }
+
+  /* The picture is only downloaded where it is needed. */
+  .poster { display: none; }
+  #world[data-state="off"] .poster { display: block; }
+  @media (scripting: none) { .poster { display: block; } }
 </style>
