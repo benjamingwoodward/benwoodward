@@ -27,6 +27,8 @@ async function start() {
   }
 }
 
+const whenLoaded = (run: () => void) => { if (document.readyState === "complete") run(); else addEventListener("load", run, { once: true }); };
+
 if (!able) section.dataset.state = "off";
 else {
   section.addEventListener("start", start);
@@ -39,11 +41,12 @@ else {
       if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 2000 });
       else setTimeout(start, 200);
     }, { threshold: 0.25 });
-    const watch = () => seen.observe(section);
-    if (document.readyState === "complete") watch();
-    else addEventListener("load", watch, { once: true });
+    whenLoaded(() => seen.observe(section));
   }
 }
+
+// Links glide to their chapter. An address like /#finland jumps there at once, because the island above it would start in passing.
+whenLoaded(() => setTimeout(() => root.classList.add("glides"), 300));
 
 // While somebody drives, the page stands still with the island filling the window.
 new MutationObserver(() => {

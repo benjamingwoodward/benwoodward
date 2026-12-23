@@ -1,48 +1,89 @@
 ---
-// The interface over the island: a sheet of ink blue drawing paper with the picture painted on it, cards of warm paper, and the map.
+// The interface over the island: a sheet of ink blue drawing paper, cards of warm paper, and the map.
 // First the sheet carries a drawing of the island, line by line, while the island itself is loading. ui/hud.js brings everything to life.
 // All words about Ben come from story.ts. Without JavaScript this shows the name, one line and the way to the article.
+import { readFile } from "node:fs/promises";
 import Photo from "../Photo.astro";
-import lines from "../../data/island-lines.json";
-import { name, now, story, type Chapter } from "../../data/story";
+import island from "../../data/island-lines.json";
+import { name, now, story, type Chapter, type ChapterId } from "../../data/story";
+import { poster } from "../../data/poster";
 import { map } from "../../lib/island-map";
 import { story as road } from "../../world/story.js";
+import { onPaper, VIEWS } from "../../world/ui/air.js";
 import { drawings } from "../../world/ui/drawings.js";
 import "../../world/ui/hud.css";
 
-// ---- the drawing of the island
+// ---- the drawings of the island: one for wide screens, one for upright ones. All numbers in paths are decimeters
 
-/** When each part is drawn, from 0 to 1, in how many groups, and how heavy its lines are. */
-const parts: [part: keyof typeof lines, from: number, to: number, groups: number, weight: number][] = [
-  ["coast", 0, 0.3, 1, 1.7], ["road", 0.12, 0.5, 6, 1.5], ["grid", 0.2, 0.6, 14, 0.5], ["stream", 0.4, 0.5, 1, 0.8], ["lanes", 0.45, 0.6, 1, 0.8],
-  ["cliffs", 0.45, 0.7, 6, 0.6], ["houses", 0.4, 0.88, 24, 1.1], ["trees", 0.62, 0.95, 10, 0.9], ["windows", 0.85, 1, 8, 0],
-];
+type Line = [part: string, width: number, strength: number, path: string];
+type View = keyof typeof VIEWS;
+const numbers = (path: string) => path.match(/-?\d+/g)!.map(Number);
+
+/** When each part is drawn, from 0 to 1, and in how many groups. */
+const turns: Record<string, [from: number, to: number, groups: number]> = {
+  coast: [0, 0.3, 1], sea: [0.08, 0.38, 3], road: [0.12, 0.5, 6], middle: [0.3, 0.55, 4], tick: [0.4, 0.55, 1], lane: [0.45, 0.6, 1], grid: [0.2, 0.6, 12], heights: [0.3, 0.6, 4],
+  cliffs: [0.45, 0.7, 6], outlines: [0.4, 0.85, 24], folds: [0.48, 0.9, 16], crowns: [0.62, 0.95, 12], note: [0.6, 0.8, 1], letters: [0.7, 1, 5], windows: [0.85, 1, 8],
+};
 /** What the small line of text says meanwhile, and from when on. */
-const steps: [from: number, text: string][] = [[0, "Drawing the coast"], [0.25, "Drawing the road"], [0.45, "Drawing the houses"], [0.7, "Drawing the trees"], [1, "Mixing the paint"]];
+const steps: [from: number, text: string][] = [[0, "Drawing the coast"], [0.25, "Drawing the road"], [0.45, "Drawing the houses"], [0.65, "Drawing the trees"], [0.82, "Writing the names"], [1, "Mixing the paint"]];
 
 /** How long a line is: relative steps after its first point. */
-const lengthOf = (line: string) => {
-  const moves = line.split("l")[1].match(/-?\d+/g)!.map(Number);
-  let sum = 0;
-  for (let i = 0; i < moves.length; i += 2) sum += Math.hypot(moves[i], moves[i + 1]);
-  return sum;
-};
-const strokes = parts.flatMap(([part, from, to, groups, weight]) => {
-  const all = lines[part].split(/(?=M)/).filter(Boolean), size = Math.ceil(all.length / groups), span = groups > 1 ? (to - from) / (groups + 1) * 2 : to - from;
-  return Array.from({ length: Math.ceil(all.length / size) }, (_, i) => {
-    const group = all.slice(i * size, (i + 1) * size), begin = groups > 1 ? from + (to - from - span) * i / (groups - 1) : from;
-    return { part, d: group.join(""), style: `--from:${begin.toFixed(3)};--span:${span.toFixed(3)};--long:${Math.ceil(Math.max(...group.map(lengthOf)))};--weight:${weight}` };
+const lengthOf = (line: string) => numbers(line.split("l")[1]).reduce((sum, _, i, moves) => i % 2 ? sum + Math.hypot(moves[i - 1], moves[i]) : sum, 0);
+/** Groups of lines that are drawn at the same time. The lines on the water follow each other, away from the coast. */
+const strokes = (lines: Line[]) => lines.flatMap(([part, width, strength, path], k) => {
+  const [first, last, groups] = turns[part], later = part === "sea" ? lines.slice(0, k).filter(([other]) => other === part).length * 0.09 : 0, from = first + later, to = last + later;
+  const all = path.split(/(?=M)/), size = Math.ceil(all.length / groups), count = Math.ceil(all.length / size), span = count > 1 ? (to - from) / (count + 1) * 2 : to - from;
+  return Array.from({ length: count }, (_, i) => {
+    const group = all.slice(i * size, (i + 1) * size), begin = count > 1 ? from + (to - from - span) * i / (count - 1) : from;
+    return { part, d: group.join(""), style: `--from:${+begin.toFixed(3)};--span:${+span.toFixed(3)};--long:${Math.ceil(Math.max(...group.map(lengthOf)))};--weight:${width};--strong:${strength}` };
   });
 });
+const written = ["note", "letters"];
+const views = (Object.keys(VIEWS) as View[]).map(view => {
+  const { ground, lines, map } = island[view], { wide, high } = VIEWS[view], all = lines as Line[];
+  return { view, ground, map, box: [-wide, -high, wide * 2, high * 2].map(meters => meters * 5).join(" "), lines: strokes(all.filter(([part]) => !written.includes(part))), notes: strokes(all.filter(([part]) => written.includes(part))) };
+});
+
+// ---- the names of the places on the first screen
+
+/**
+ * Where they stand, in decimeters from the middle of the drawing: the end of the line under the name, and on which side of it the name is (1 right, -1 left).
+ * All of it is open water, however the view sways, and no name touches another one or its line. On upright screens there is only room for the start.
+ */
+const water: Record<View, Partial<Record<ChapterId, [x: number, y: number, side: 1 | -1]>>> = {
+  wide: { start: [392, 284, 1], child: [600, -186, 1], shed: [487, -248, 1], shop: [250, -318, 1], hack: [-127, -355, -1], finland: [-582, -192, -1], run: [-200, -318, -1], pure: [-76, -355, 1], redo: [160, -318, 1], top: [-25, -318, 1] },
+  tall: { start: [382, 460, 1] },
+};
+/** Where the ring of each chapter lies on the road, in meters from the start. */
+const rings = Object.fromEntries(road.map(({ id, s }) => [id, s]));
+const { road: middle, length } = JSON.parse(await readFile("public/world/island.json", "utf8")) as { road: number[][]; length: number };
+/** The place itself: a point on the right side of the road, beside its ring. In meters: east, up, south. */
+const footOf = (id: string) => {
+  const i = Math.round(Math.min(rings[id] / length, 1) * (middle.length - 1)), [x, z, y, half] = middle[i], [a, b] = [middle[Math.max(i - 1, 0)], middle[Math.min(i + 1, middle.length - 1)]];
+  const far = Math.hypot(b[0] - a[0], b[1] - a[1]), out = (half + 0.7) / far;
+  return [x - (b[1] - a[1]) * out, y, z + (b[0] - a[0]) * out].map(v => +v.toFixed(2));
+};
+const names = views.map(({ view }) => ({
+  view, size: `--wide:${VIEWS[view].wide * 10};--high:${VIEWS[view].high * 10}`,
+  places: story.flatMap((chapter, i) => {
+    const at = water[view][chapter.id];
+    if (!at) return [];
+    const [x, y, side] = at, foot = footOf(chapter.id), [a, b] = onPaper(foot, VIEWS[view]);
+    return { ...chapter, side, foot: foot.join(" "), from: (0.8 + i * 0.019).toFixed(3), style: `--x:${x};--y:${y};--dx:${(a * 10 - x).toFixed(1)};--dy:${(b * 10 - y).toFixed(1)}` };
+  }),
+}));
 
 // ---- the map and the road line
 
-const { x, y, width, height } = map.box;
-/** Where a chapter's ring lies on the road line, from 0 at the start to 1 at the summit. */
-const along = Object.fromEntries(road.map(({ id, s }) => [id, (s / map.length).toFixed(4)]));
-/** Where the small drawing of a place stands on the map: meters east and south of its ring. */
-const beside: Record<string, [east: number, south: number]> = {
-  start: [1, 9], child: [-11, -8], shed: [-11, 0], shop: [-10, 7], hack: [0, 9.5], finland: [12, 9], run: [-12, -3], pure: [9, -9], redo: [11, 6], top: [2, 1],
+/** The part of each drawing that is on the map. */
+const frames: Record<View, [x: number, y: number, width: number, height: number]> = { wide: [-750, -320, 1500, 710], tall: [-730, -450, 1460, 900] };
+/** What the brush goes over when the car has been at a place: its houses, or the road around its ring. At the summit it is the whole island. Left, top, right, bottom. */
+const boxOf = (view: View, id: string, s: number) => {
+  const { buildings, way } = island[view].map, shapes = (buildings as Record<string, string>)[id];
+  if (id === "top") return view === "wide" ? "-690 -260 690 390" : "-690 -430 690 440";
+  if (!shapes) { const [x, y] = numbers(way).slice(Math.round(s / 3) * 2); return [x - 90, y - 60, x + 90, y + 60].join(" "); }
+  const points = shapes.split(/(?=M)/).flatMap(shape => { let x = 0, y = 0; return numbers(shape).reduce<[number, number][]>((all, v, i, values) => { if (i % 2) all.push([x += values[i - 1], y += v]); return all; }, []); });
+  return [Math.min, Math.max].flatMap(most => [0, 1].map(axis => points.reduce((best, point) => most(best, point[axis]), points[0][axis]))).join(" ");
 };
 
 // ---- the numbers on the cards
@@ -60,9 +101,15 @@ const measures = ({ text, numbers }: Chapter) => {
   const most = Math.max(...rest.map(({ value }) => amount(value))), scale = rest.length > 1 && new Set(rest.map(({ value }) => value.split(" ")[1])).size === 1;
   return { scale, facts: rest.map(fact => ({ ...fact, share: scale ? amount(fact.value) / most : 1 })) };
 };
+/** How many photos are on the card itself: as many as it takes to fill its width, so that they are not too high. The others are behind "4 photos". */
+const onCard = ({ photos }: Chapter) => {
+  let width = 0;
+  const last = photos.findIndex(photo => (width += photo.width / photo.height) > 1.75);
+  return last < 0 ? photos.length : last + 1;
+};
 const summit = story[story.length - 1];
 ---
-<div class="hud" data-state="loading">
+<div class="hud" data-state="loading" data-new>
   <svg class="defs" aria-hidden="true">
     {Object.entries(drawings).map(([id, view]) => <symbol id={`view-${id}`} viewBox="0 0 64 64" set:html={view} />)}
     {/* the car from the side, for the road line */}
@@ -74,12 +121,22 @@ const summit = story[story.length - 1];
     </symbol>
   </svg>
 
-  {/* the sheet: a narrow margin around the picture, and below it the name. While somebody drives, only the road line stays */}
+  {/* the drawing, on a whole sheet of paper. The island looks the same when it takes its place */}
+  <div class="drawing" aria-hidden="true">
+    {views.map(({ view, box, ground, lines, notes }) => (
+      <svg class={`draft ${view}`} viewBox={box}>
+        <path id={`land-${view}`} class="land" d={ground} />
+        <g id={`lines-${view}`} class="lines">{lines.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>
+        {notes.length > 0 && <g class="lines">{notes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>}
+      </svg>
+    ))}
+  </div>
+
+  {/* below the picture: the name, and while somebody drives the road line. At the end, paper all around the painted island */}
   <div class="margin top" aria-hidden="true"><canvas></canvas></div>
   <div class="margin left" aria-hidden="true"><canvas></canvas></div>
   <div class="margin right" aria-hidden="true"><canvas></canvas></div>
   <div class="sheet">
-    <svg class="draft" viewBox="-760 -410 1520 820" aria-hidden="true">{strokes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</svg>
     <canvas class="rim" aria-hidden="true"></canvas>
     <div class="page">
       <h1>{name}</h1>
@@ -105,8 +162,8 @@ const summit = story[story.length - 1];
     <div class="track" data-length={map.length} aria-hidden="true">
       <canvas></canvas>
       <ol>
-        {story.map(({ id, place }) => (
-          <li data-stop={id} style={`--at:${along[id]}`}>
+        {story.map(({ id, place }, i) => (
+          <li data-stop={id} style={`--at:${(rings[id] / map.length).toFixed(4)};--turn:${i}`}>
             <div class="view"><canvas></canvas><svg><use href={`#view-${id}`} /></svg></div>
             <button type="button" tabindex="-1" data-jump={id}><span>{place}</span></button>
           </li>
@@ -116,47 +173,54 @@ const summit = story[story.length - 1];
     </div>
   </div>
 
+  {/* the names of the places on the water. Each is a way to begin right there. On upright screens the start is only a hint for the eye: the button above does the same */}
+  {names.map(({ view, size, places }) => (
+    <ol class={`names ${view}`} style={size} aria-label="Places on the island" aria-hidden={view === "tall" ? "true" : undefined}>
+      {places.map(({ id, place, stamp, age, side, foot, from, style }) => (
+        <li data-stop={id} data-side={side} data-foot={foot} data-from={from} style={style}>
+          <i></i>
+          <button type="button" data-jump={id} tabindex={view === "tall" ? -1 : undefined}><span>{place}{id === "start" && <b class="new"> here</b>}</span><small aria-hidden="true">{stamp}</small>{age && <span class="sr-only">, {age}</span>}</button>
+        </li>
+      ))}
+    </ol>
+  ))}
+  <canvas class="wash" aria-hidden="true" hidden></canvas>
+
   <p class="corner label"><span>{name}</span><span class="age" hidden>age <b></b></span></p>
   <div class="corner tools">
-    <button type="button" data-tell="sound" aria-pressed="false"><span>Sound</span><svg viewBox="0 0 26 12" aria-hidden="true"><path class="off" d="M1 6h24" /><path class="on" d="M1 6h4l2-4 3 8 3-9 3 10 3-7 2 2h4" /></svg></button>
+    <button type="button" data-tell="sound" aria-label="Sound" aria-pressed="false"><span>Sound</span><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M1.5 6.2h3.6L10.5 1.5v15L5.1 11.8H1.5z" /><path class="off" d="M15 6l6 6M21 6l-6 6" /><path class="on" d="M14 6a4.4 4.4 0 0 1 0 6M17.2 3a8.8 8.8 0 0 1 0 12" /></svg></button>
     <button type="button" data-tell="map" aria-expanded="false" aria-controls="chart">Map</button>
-    <a href="#story" data-tell="read">Read it<span> instead</span></a>
+    <a href="#story" data-tell="read" aria-label="Read it instead"><span>Read it<i> instead</i></span></a>
   </div>
 
   <section class="chart" id="chart" aria-label="Map of the island" hidden>
-    <div class="island" data-box={`${x} ${y} ${width}`} style={`aspect-ratio:${width}/${height}`}>
-      <svg viewBox={`${x} ${y} ${width} ${height}`} aria-hidden="true">
-        {[13, 9.4, 6.2, 3.6, 1.6].map(meters => <><use class="wave" href="#island-coast" stroke-width={meters * 2 + 0.3} /><use class="sea" href="#island-coast" stroke-width={meters * 2 - 0.3} /></>)}
-        <use class="coast" href="#island-coast" />
-        <path class="height" d={map.heights} />
-        <path class="stream" d={map.stream} />
-        <path class="lane" d={map.lanes} />
-        <use class="road" href="#island-road" />
-        <use class="surface" href="#island-road" />
-      </svg>
+    <div class="island">
+      {views.map(({ view, map }) => (
+        <svg class={view} viewBox={frames[view].join(" ")} data-way={map.way} aria-hidden="true"><use href={`#land-${view}`} /><use href={`#lines-${view}`} /></svg>
+      ))}
+      {/* the paint: downloaded when somebody opens the map, and never shown itself. The canvas shows it where the brush was */}
+      {views.map(({ view }) => {
+        const { src, srcset, width, height, meters, middle } = poster[view];
+        return <img class={view} src={src} srcset={srcset} sizes="(orientation: portrait) 120vw, 60rem" width={width} height={height} data-meters={meters} data-middle={middle.join(" ")} alt="" loading="lazy" decoding="async" />;
+      })}
       <canvas aria-hidden="true"></canvas>
       <ol>
-        {story.map(({ id, place, age }) => {
-          const [east, south] = [map.stops[id].at[0] + beside[id][0], map.stops[id].at[1] + beside[id][1]];
-          return (
-            <li data-stop={id} style={`left:${((east - x) / width * 100).toFixed(2)}%;top:${((south - y) / height * 100).toFixed(2)}%`}>
-              <button type="button" data-jump={id}><span class="view"><canvas aria-hidden="true"></canvas><svg aria-hidden="true"><use href={`#view-${id}`} /></svg></span><span>{place}</span>{age && <span class="sr-only">, {age}</span>}</button>
-            </li>
-          );
-        })}
+        {story.map(({ id, place, age }) => (
+          <li data-stop={id} data-wide={boxOf("wide", id, rings[id])} data-tall={boxOf("tall", id, rings[id])}><button type="button" data-jump={id}><span>{place}</span>{age && <span class="sr-only">, {age}</span>}</button></li>
+        ))}
       </ol>
-      <svg class="marker" viewBox="-4 -5 8 10" aria-hidden="true"><path d="M-1.7-2.7q0-.6.6-.6h2.2q.6 0 .6.6v5.7q0 .6-.6.6h-2.2q-.6 0-.6-.6z" /><path class="glass" d="M-1.2-1.3h2.4v1h-2.4zM-1.2 2.2h2.4v.6h-2.4z" /></svg>
+      <svg class="marker" aria-hidden="true"><use href="#car" /></svg>
     </div>
     <button type="button" class="plain close" data-close="map">Close</button>
   </section>
 
   <div class="slip hint" data-hint="drive-keys" hidden>
     <span class="keys" aria-hidden="true"><kbd data-key="ArrowUp">↑</kbd><kbd data-key="ArrowLeft">←</kbd><kbd data-key="ArrowDown">↓</kbd><kbd data-key="ArrowRight">→</kbd></span>
-    <p>Drive with the arrow keys</p>
+    <p>Arrow keys to drive</p>
   </div>
   <div class="slip hint" data-hint="drive-touch" hidden>
     <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="40" r="19" /><g class="thumb"><circle cx="32" cy="40" r="8" /></g></svg>
-    <p>Put a thumb down anywhere and pull</p>
+    <p>Thumb down, and pull</p>
   </div>
   <p class="slip" data-hint="auto-keys" hidden>Press any arrow key to take the wheel</p>
   <p class="slip" data-hint="auto-touch" hidden>Pull anywhere to take the wheel</p>
@@ -179,34 +243,37 @@ const summit = story[story.length - 1];
   {/* a card is copied from here when the car arrives, so the page holds every text and photo only once, in the article */}
   <template>
     {story.slice(1, -1).map(chapter => {
-      const { scale, facts } = measures(chapter);
+      const { scale, facts } = measures(chapter), shown = onCard(chapter);
       return (
         <div class="slot" data-id={chapter.id}>
           <article class="card" aria-label={`${chapter.age}. ${chapter.title}`}>
-            <div class="years">
-              <div class="figure" data-text={chapter.stamp.replaceAll(",", "")} aria-hidden="true"><svg></svg><canvas></canvas></div>
-              <div class="view" aria-hidden="true"><canvas></canvas><svg><use href={`#view-${chapter.id}`} /></svg></div>
-              <p class="sr-only">{chapter.age}</p>
+            <div class="body">
+              <div class="years">
+                <div class="figure" data-text={chapter.stamp.replaceAll(",", "")} aria-hidden="true"><svg></svg><canvas></canvas></div>
+                <div class="view" aria-hidden="true"><canvas></canvas><svg><use href={`#view-${chapter.id}`} /></svg></div>
+                <p class="sr-only">{chapter.age}</p>
+              </div>
+              <h2>{chapter.title}</h2>
+              <p class="text">{pieces(chapter).map((part, i) => i % 2 ? <b class="number">{part}</b> : part)}</p>
+              {facts.length > 0 && (
+                <div class="facts" data-scale={scale}>
+                  {facts.map(({ value, label, share }) => <p style={`--share:${share.toFixed(3)}`}><b class="number">{value}</b><i class="measure"></i><span> {label}</span></p>)}
+                </div>
+              )}
+              {chapter.photos.length > 0 && (
+                <div class="prints">
+                  {chapter.photos.map((photo, i) => (
+                    <button type="button" class="print" data-photo={i} data-spare={i >= shown ? "" : undefined} data-caption={photo.caption} style={`--shape:${(photo.width / photo.height).toFixed(3)}`} aria-label={`Photo ${i + 1} of ${chapter.photos.length}: ${photo.caption}`}>
+                      <Photo photo={photo} sizes="(orientation: portrait) 40vw, 20rem" eager /><canvas></canvas>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <h2>{chapter.title}</h2>
-            <p class="text">{pieces(chapter).map((part, i) => i % 2 ? <b class="number">{part}</b> : part)}</p>
-            {facts.length > 0 && (
-              <div class="facts" data-scale={scale}>
-                {facts.map(({ value, label, share }) => <p style={`--share:${share.toFixed(3)}`}><b class="number">{value}</b><i class="measure"></i><span> {label}</span></p>)}
-              </div>
-            )}
-            {chapter.photos.length > 0 && (
-              <div class="prints">
-                {chapter.photos.map((photo, i) => (
-                  <button type="button" class="print" data-photo={i} data-caption={photo.caption} style={`--shape:${(photo.width / photo.height).toFixed(3)}`} aria-label={`Photo ${i + 1} of ${chapter.photos.length}: ${photo.caption}`}>
-                    <Photo photo={photo} sizes="(orientation: portrait) 40vw, 20rem" eager /><canvas></canvas>
-                  </button>
-                ))}
-              </div>
-            )}
             <div class="foot">
-              {chapter.photos.length > 2 && <button type="button" class="plain" data-photo="0">{chapter.photos.length} photos</button>}
+              {chapter.photos.length > shown && <button type="button" class="plain" data-photo="0">{chapter.photos.length} photos</button>}
               {chapter.links.map(({ label, href }) => <a class="plain" href={href} target="_blank" rel="noopener" set:text={label} />)}
+              <button type="button" class="plain more" data-more>More</button>
               <button type="button" class="plain close" data-close="card">Close</button>
             </div>
           </article>
@@ -223,8 +290,8 @@ const summit = story[story.length - 1];
   const wish = (what: string) => { hud.dataset.wish = what; section.dispatchEvent(new Event("start")); };
 
   hud.addEventListener("click", ({ target }) => {
-    const button = (target as Element).closest<HTMLElement>(".opening button");
-    if (button && waits()) wish(button.dataset.tell!);
+    const button = (target as Element).closest<HTMLElement>(".opening button, .names button");
+    if (button && waits()) wish(button.dataset.tell ?? `jump ${button.dataset.jump}`);
   });
   // The down arrow and the space bar still scroll to the article.
   addEventListener("keydown", ({ code, target, ctrlKey, metaKey, altKey }) => {

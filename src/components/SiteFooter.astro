@@ -23,7 +23,7 @@ import SocialIcon from "./SocialIcon.astro";
   /* One stroke of the brush, like the button that starts the drive. It is flat until scripts/paint-story.ts has painted it. */
   .write { position: relative; display: grid; place-items: center; min-height: 62px; padding: 0 32px; background: var(--accent); color: var(--ink); font-weight: 700; font-size: 21px; text-decoration: none; }
   .write[data-painted] { background: none; }
-  .write canvas { position: absolute; left: -8px; top: 0; width: calc(100% + 22px); height: 100%; pointer-events: none; }
+  .write canvas { position: absolute; left: -10px; top: 0; width: calc(100% + 44px); height: 100%; pointer-events: none; }  /* the brush runs dry behind the words */
   .write > span { position: relative; }
   .write:hover > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
   .imprint { display: flex; align-items: center; justify-content: space-between; margin-top: clamp(64px, 9vw, 130px); padding-top: 16px; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); font-size: 15px; }

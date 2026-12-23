@@ -44,7 +44,7 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
       )}
     </div>
     {shelves.map(row => (
-      <div class={`shelf shelf-of-${row.length}`}>
+      <div class={`shelf shelf-${row[0].photo.id}`}>
         {row.map(({ photo, shape, share }) => (
           <figure class={`photo-${photo.id}`} style={`--shape:${shape.toFixed(3)}`}>
             <a href={photo.src} data-photo>
@@ -98,7 +98,7 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
   .chapter-child { background: linear-gradient(var(--paper), transparent 240px calc(100% - 240px), var(--paper)), repeating-linear-gradient(#1d47a01f 0 1px, transparent 1px var(--grid)), repeating-linear-gradient(90deg, #1d47a01f 0 1px, transparent 1px var(--grid)); }
 
   /* The warning is drawn out as a detail. The frame on the drawing shows where it was cut from (see scripts/photos.mjs). */
-  .chapter-child .shelf-of-2:has(.photo-warning) { display: grid; grid-template-columns: 1fr 2.1fr; }
+  .shelf-drawing { display: grid; grid-template-columns: 1fr 2.1fr; }
   .photo-drawing { grid-area: 1 / 2; }
   .photo-warning { grid-area: 1 / 1; position: relative; }
   .photo-warning a { outline: 2px solid var(--accent); }
@@ -122,7 +122,7 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
     .beside { position: static; grid-template-columns: 104px 1fr 88px; column-gap: 16px; align-items: end; }
     .beside .measure { align-self: center; }
     .ledger { grid-template-columns: 1fr; }
-    .chapter-child .shelf-of-2:has(.photo-warning) { grid-template-columns: 1fr; row-gap: 26px; }
+    .shelf-drawing { grid-template-columns: 1fr; row-gap: 26px; }
     .photo-drawing, .photo-warning { grid-area: auto; }
     .photo-drawing a::before { content: none; }
     .photo-warning { width: 62%; }

@@ -20,11 +20,11 @@ const signs: Record<ChapterId, { drawing: [x: number, y: number]; name: [x: numb
   start: { drawing: [6, 45.5], name: [-0.4, 42], side: "end" },
   child: { drawing: [30, 42], name: [28, 59.4] },
   shed: { drawing: [47, 12], name: [45.4, -0.8] },
-  shop: { drawing: [39, -20], name: [39, -14] },
+  shop: { drawing: [40.2, -20], name: [40.2, -14] },
   hack: { drawing: [6.2, -49.6], name: [-1.2, -49], side: "end" },
   finland: { drawing: [-31, 7], name: [-26.4, 27], side: "start" },
   run: { drawing: [-31, -15.6], name: [-25, -31.4] },
-  pure: { drawing: [5, -26], name: [18, -27] },
+  pure: { drawing: [4.6, -26], name: [9.6, -27], side: "start" },
   redo: { drawing: [29, 20], name: [28, 26] },
   top: { drawing: [3, 3], name: [3, 8] },
 };
@@ -69,7 +69,7 @@ const drawingSize = 13;
         );
       })}
     </svg>
-    <canvas></canvas>
+    <canvas aria-hidden="true"></canvas>
   </div>
 )}
 <style>

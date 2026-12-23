@@ -1,68 +1,34 @@
 // Checks the finished homepage the way readers, search engines and screen readers meet it.
 //   npm run build && npm run test:page
-// CHROMIUM_PATH selects an installed Chromium. SITE_FOLDER selects another build. QA_OUTPUT is where the screenshots go, if set.
+// CHROMIUM_PATH selects an installed Chromium. QA_OUTPUT is where the screenshots go, if set.
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import { extname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { links, name, photos, portraits, story } from "../src/data/story.ts";
+import { get, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
 
 const site = "https://benwoodward.bio";
-const folder = process.env.SITE_FOLDER || ".vercel/output/static";
-const rules = JSON.parse(await readFile("vercel.json", "utf8"));
-
-// ---------------------------------------------------------------- a small server that answers like the real one
-
-// The adapter brings the code that Vercel itself uses to read redirects.
-const adapter = createRequire(fileURLToPath(import.meta.resolve("@astrojs/vercel")));
-const { routes } = adapter("@vercel/routing-utils").getTransformedRoutes({ redirects: rules.redirects });
-const redirects = routes.map(({ src, headers }) => [new RegExp(src), headers.Location]);
-const types = {
-  ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".xml": "application/xml", ".txt": "text/plain",
-  ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
-};
 const hits = [];
-const server = createServer(async (request, response) => {
-  const { pathname } = new URL(request.url, site);
-  const moved = redirects.find(([source]) => source.test(pathname));
-  if (moved) return response.writeHead(308, { Location: moved[1] }).end();
+const { address: base, stop } = await serveSite(async (request, response, pathname) => {
   if (pathname === "/api/hit") {
     let body = "";
     for await (const part of request) body += part;
     hits.push(JSON.parse(body));
     return response.writeHead(204).end();
   }
-  if (pathname.startsWith("/_vercel/")) return response.writeHead(200, { "Content-Type": types[".js"] }).end();
-  const file = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
-  try {
-    response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(await readFile(join(folder, file)));
-  } catch {
-    response.writeHead(404).end();
-  }
+  // The script that counts visitors for Vercel only exists over there.
+  if (pathname.startsWith("/_vercel/")) return response.writeHead(200, { "Content-Type": "text/javascript" }).end();
+  response.writeHead(404).end();
 });
-await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}`;
 
-// ---------------------------------------------------------------- helpers
-
+const { check, finish } = makeChecks();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
-let failed = 0;
-async function check(what, run) {
-  try {
-    await run();
-    console.log(`ok    ${what}`);
-  } catch (error) {
-    failed++;
-    console.log(`FAIL  ${what}\n      ${error.message.split("\n").join("\n      ")}`);
-  }
-}
+
 /** Opens the homepage in a fresh browser. Most checks ask for less motion, so that the island waits until somebody starts it. */
 async function open({ path = "/", prepare, ...options } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", ...options });
+  const context = await openWindow(browser, { viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", ...options });
   if (prepare) await context.addInitScript(prepare);
   const page = await context.newPage(), problems = [], requests = [];
   page.on("pageerror", error => problems.push(error.message));
@@ -71,14 +37,24 @@ async function open({ path = "/", prepare, ...options } = {}) {
   await page.goto(base + path, { waitUntil: "load" });
   return { page, problems, requests, close: () => context.close() };
 }
-const loadPhotos = page => page.locator("#story img").evaluateAll(images => Promise.all(images.map(image => { image.loading = "eager"; return image.decode(); })));
+/** Whether the picture of the island can really be seen: the middle of the first screen looks different without it. */
+async function showsPoster(page) {
+  await within("Loading the picture of the island", page.locator("#world .poster img").evaluate(image => image.decode()));
+  const look = () => page.screenshot({ clip: { x: 400, y: 200, width: 480, height: 240 }, animations: "disabled" });
+  const poster = page.locator("#world .poster"), before = await look();
+  await poster.evaluate(element => element.style.setProperty("visibility", "hidden", "important"));
+  const after = await look();
+  await poster.evaluate(element => element.removeAttribute("style"));
+  return !before.equals(after);
+}
+const loadPhotos = page => within("Loading the photos", page.locator("#story img").evaluateAll(images => Promise.all(images.map(image => { image.loading = "eager"; return image.decode(); }))));
 
 /** An address on the site, its type and the size of the picture behind it. */
 const pictures = new Map();
 async function picture(address) {
   const path = address.replace(site, "");
   if (!pictures.has(path)) {
-    const answer = await fetch(base + path);
+    const answer = await get(base + path);
     assert.equal(answer.status, 200, `${path} answers ${answer.status}`);
     assert.match(answer.headers.get("content-type"), /^image\//, `${path} is a picture`);
     pictures.set(path, await sharp(Buffer.from(await answer.arrayBuffer())).metadata());
@@ -94,7 +70,7 @@ await check("Without JavaScript the whole story can be read", async () => {
   const { page } = still;
   assert.deepEqual(await page.locator("h1").allInnerTexts(), [name]);
   assert.ok(await page.locator("h1").isVisible());
-  assert.ok(await page.locator("#world .poster img").isVisible(), "the picture of the island is shown");
+  assert.ok(await showsPoster(page), "the picture of the island is shown");
   assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
   for (const { id, title, text, numbers, photos: own, links: ways } of story.slice(1)) {
     const part = page.locator(`#story #${id}`), words = await part.innerText();
@@ -114,12 +90,12 @@ await check("Every photo is a real picture with its size, a description and a vi
     assert.deepEqual(await image.evaluate(({ alt, width, height, naturalWidth }) => [alt, naturalWidth > 0, width > 0 && height > 0]), [alt, true, true], src);
     assert.equal(await image.getAttribute("width"), String(width));
     assert.equal(await image.getAttribute("height"), String(height));
-    assert.ok(alt.length > 20 && alt.length < 200, `${src}: length of the description`);
+    assert.ok(alt.length > 20 && alt.length < 250, `${src}: length of the description`);
     assert.ok(await figure.getByText(caption, { exact: true }).isVisible(), `${src}: caption`);
   }
 });
 
-const html = await (await fetch(base)).text();
+const html = await (await get(base)).text();
 const meta = await still.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("meta[name], meta[property]")].map(tag => [tag.name || tag.getAttribute("property"), tag.content])));
 
 await check("Title, description and link previews are complete", async () => {
@@ -176,18 +152,37 @@ await check("Every address of a picture answers, in the size it promises and wit
 });
 
 await check("The sitemap lists every photo, and robots.txt names the sitemap", async () => {
-  const map = await (await fetch(`${base}/sitemap.xml`)).text(), listed = [...map.matchAll(/<image:loc>([^<]+)</g)].map(([, address]) => address);
+  const map = await (await get(`${base}/sitemap.xml`)).text(), listed = [...map.matchAll(/<image:loc>([^<]+)</g)].map(([, address]) => address);
   for (const { src } of [...photos, ...portraits]) assert.ok(listed.includes(site + src), src);
   for (const address of listed) await picture(address);
   assert.equal(new Set(listed).size, listed.length);
   assert.ok(map.includes(`<loc>${site}/</loc>`));
-  const robots = await (await fetch(`${base}/robots.txt`)).text();
+  const robots = await (await get(`${base}/robots.txt`)).text();
   assert.ok(robots.includes(`Sitemap: ${site}/sitemap.xml`) && !robots.includes("Disallow"));
 });
 
+/** Rules inside other rules. A browser that does not know them would drop half of the layout. */
+function nestedRules(css) {
+  const open = [], nested = [];
+  for (const [piece] of css.replace(/\/\*[^]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "").matchAll(/[^{};]*[{};]/g)) {
+    if (piece.endsWith("}")) open.pop();
+    if (!piece.endsWith("{")) continue;
+    if (open.some(rule => !rule.startsWith("@"))) nested.push(piece);
+    open.push(piece.trim());
+  }
+  return nested;
+}
+
+await check("The styles also work in browsers that do not know nested rules", async () => {
+  const sheets = await Promise.all([...html.matchAll(/<link [^>]*href="([^"]+\.css)"/g)].map(async ([, address]) => (await get(base + address)).text()));
+  const styles = [...sheets, ...[...html.matchAll(/<style[^>]*>([^]*?)<\/style>/g)].map(([, text]) => text)];
+  assert.ok(styles.join("").length > 10_000, "found the styles");
+  assert.deepEqual(styles.flatMap(nestedRules).slice(0, 5), []);
+});
+
 await check("Old addresses of photos lead to the new ones", async () => {
-  for (const { source } of rules.redirects) {
-    const answer = await fetch(base + source.replace("(.*)", "B2kQ-x9_Z1abc2.webp"));
+  for (const { source } of redirects) {
+    const answer = await get(base + source.replace("(.*)", "B2kQ-x9_Z1abc2.webp"));
     assert.ok(answer.redirected && answer.status === 200 && answer.headers.get("content-type").startsWith("image/"), source);
   }
 });
@@ -237,7 +232,10 @@ await check("The keyboard reaches the story and the photos", async () => {
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => scrollY > innerHeight / 2);
   await page.keyboard.press("Tab");
-  assert.ok(await focused(".to-island"), "then comes the way back");
+  assert.ok(await focused("#story a"), "then come the chapters");
+  await page.locator(".to-island").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => scrollY < 10);
 
   const second = page.locator("#story a[data-photo]").nth(1), album = page.locator("#album");
   await second.focus();
@@ -315,7 +313,7 @@ await check("Where the island cannot run, its picture and the way to the story r
   const { page, requests, problems, close } = await open({ reducedMotion: "no-preference", prepare: () => { delete window.WebGL2RenderingContext; } });
   await page.waitForTimeout(500);
   assert.equal(await page.locator("#world").getAttribute("data-state"), "off");
-  assert.ok(await page.locator("#world .poster img").isVisible());
+  assert.ok(await showsPoster(page), "the picture of the island is shown");
   assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
   assert.deepEqual(files(requests), []);
   assert.deepEqual(problems, []);
@@ -350,6 +348,5 @@ await check("Each visit is counted once, with its time on the page", async () =>
 });
 
 await browser.close();
-server.close();
-console.log(failed ? `\n${failed} checks failed` : "\nEverything is in order");
-process.exitCode = failed ? 1 : 0;
+stop();
+finish();

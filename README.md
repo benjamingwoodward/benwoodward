@@ -11,11 +11,11 @@ npm ci
 npm run dev             # work on the site, at localhost:4321
 npm run check           # types
 npm run build           # the finished site, in .vercel/output
-npm run test:page       # checks the finished homepage. Build first
+npm run test:page       # checks the finished homepage
 npm run test:visitors   # checks the private visitors page, with made-up visits
 ```
 
-The tests open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots.
+The tests look at the last build, so build first. They open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots.
 
 ## Where things are
 

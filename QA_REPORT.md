@@ -21,7 +21,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 
 ## The visitors page: `npm run test:visitors`
 
-It starts the site three times with different settings and a local store with three made-up visits: no page without a password, wrong and right password, the cookie, no indexing and no storing, the time ranges, three window widths, an empty, a broken and a missing store, and what the counter writes.
+It runs the finished site together with its server part, with different settings and a local store of three made-up visits: no page without a password, wrong and right password, the cookie, no indexing and no storing, the time ranges, three window widths, an empty, a broken and a missing store, and what the counter writes.
 
 ## What these checks do not cover
 
