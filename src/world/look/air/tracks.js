@@ -18,7 +18,7 @@ export const TRACKS = /* glsl */`
 uniform sampler2D uTracks;
 void trodden(inout Earth e, vec2 p) {
   vec2 uv = onMap(p); vec4 t = textureLod(uTracks, uv, 0.); if (t.a + t.b < .03) return;
-  vec2 w = t.rg * 2. - 1.; float a = .5 * atan(w.y, w.x), deep = smoothstep(.04, .55, t.a), h = .11 / 160.;
+  vec2 w = t.rg * 2. - 1.; float a = .5 * atan(w.y, w.x + 1e-5), deep = smoothstep(.04, .55, t.a), h = .11 / 160.;
   vec2 along = vec2(cos(a), sin(a)), wall = vec2(textureLod(uTracks, uv + vec2(h, 0.), 0.).a - textureLod(uTracks, uv - vec2(h, 0.), 0.).a, textureLod(uTracks, uv - vec2(0., h), 0.).a - textureLod(uTracks, uv + vec2(0., h), 0.).a);
   if (max(deep, t.b) > .25) e.dir = along;
   bool loose = e.kind == SNOW || e.kind == SAND;

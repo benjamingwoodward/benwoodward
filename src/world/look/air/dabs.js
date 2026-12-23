@@ -48,9 +48,10 @@ void dab(vec3 P, vec3 D, float len, float wid, float n, float flip, float pull) 
 const FRAGMENT = /* glsl */`
 uniform sampler2D uAtlas; varying vec2 vUv, vAt, vRidge; varying vec3 vC, vC2; varying vec4 vLook;
 void main() {
+  /* at an edge x can lie a little above 1, because a pixel is sampled in more than one place */
   vec4 b = texture2D(uAtlas, vUv); float tail = min(vLook.w, 1.), x = vAt.x * .5 + .5, r = vAt.y * vAt.y + vAt.x * vAt.x * (1. - tail);
   float a = mix(smoothstep(.24, .62, b.a), exp(-r * 2.4) * smoothstep(1., .5, r) * (.70 + .45 * b.b), vLook.z);
-  a *= mix(1., smoothstep(0., .22 / max(vLook.w, 1.), x) * pow(1. - x, 1.2) * 1.3, tail) * vLook.x; if (a < .003) discard;
+  a *= mix(1., smoothstep(0., .22 / max(vLook.w, 1.), x) * pow(max(1. - x, 0.), 1.2) * 1.3, tail) * vLook.x; if (a < .003) discard;
   vec3 c = mix(vC, vC2, b.b) * (1. + .45 * dot(b.rg * 2. - 1., vRidge) * (1. - vLook.z));
   gl_FragColor = vec4(c * a, a * vLook.y);
 }`;

@@ -22,7 +22,7 @@ void lay(float d, float height, float second) {
 void leaf(vec2 p, vec2 a, vec2 b, float w, float fat, float id) {
   vec2 e = b - a; float l = length(e); e /= l; vec2 q = vec2(dot(p - a, e) / l, dot(p - a, vec2(-e.y, e.x)) / w); float t = clamp(q.x, 0., 1.);
   q.y += fat * (h1(id * 6.7) - .5) * .9 * (t * t - .3);                                       /* no two dabs are straight */
-  float open = mix(1. - t, pow(sin(3.1416 * pow(t, .72 + .3 * h1(id * 8.3))), .55) + .22 * (n1(t * 4. + id * 7. + step(0., q.y) * 9.) - .5), fat), side = (open - abs(q.y)) * w;
+  float open = mix(1. - t, pow(max(sin(3.1416 * pow(t, .72 + .3 * h1(id * 8.3))), 0.), .55) + .22 * (n1(t * 4. + id * 7. + step(0., q.y) * 9.) - .5), fat), side = (open - abs(q.y)) * w;
   float hair = n1(q.y * 3. + id * 31.) * .5 + n1(q.y * 8. + q.x * 1.5 + id * 57.) * .5;
   lay(min(side, min(q.x, 1. - q.x - .12 * fat * hair) * l * .8 + .004), .30 + .45 * hair + q.y * (h1(id * 5.1) - .5) * .5 + .3 * h1(id * 9.7), clamp(h1(id * 3.3) * .8 + hair * .35, 0., 1.));
 }
@@ -32,13 +32,13 @@ void twig(vec2 p, vec2 a, vec2 b, float w0, float w1, float id) {
 }
 /* One pull with a bristle brush, 4 widths long. wet: how closed it stays. taper: how pointed it ends. round_: how round its ends are. */
 void bristles(vec2 p, float s, float wet, float taper, float round_) {
-  float x = p.x * 4., y = p.y * 2., t = p.x; y += (h1(s * 3.) - .5) * .5 * (pow(t * 2. - 1., 2.) - .33) + .03 * sin(x * 2. + s);
+  float x = p.x * 4., y = p.y * 2., t = p.x; y += (h1(s * 3.) - .5) * .5 * ((t * 2. - 1.) * (t * 2. - 1.) - .33) + .03 * sin(x * 2. + s);
   float hair = n1(y * 9. + s * 31. + .3 * sin(x)) * .5 + n1(y * 23. + s * 57.) * .5, streak = n2(vec2(x * 1.7 + s * 9., y * 14. + s));
   float open = .76 * (1. - taper * smoothstep(.1, 1., t)), side = open - abs(y) + .09 * (n1(x * 1.7 + sign(y) * 7. + s * 13.) - .5);
   float from = x - .16 - round_ * y * y - .15 * n1(y * 5. + s), to = 3.84 - round_ * y * y - (1. - wet) * 1.3 * pow(n1(y * 9. + s * 17.), 1.4) - x;
   float d = min(side, min(from, to) * .7), rough = smoothstep(.12, .62, hair * .6 + streak * .4), dry = clamp((1. - wet) * (.25 + t * 1.3), 0., 1.);
   float cover = smoothstep(-.03, .16, d); cover *= mix(1., rough, dry);
-  float rim = exp(-pow((side - .13) / .08, 2.));
+  float over = (side - .13) / .08, rim = exp(-over * over);
   paint = vec3(smoothstep(0., .22, d) * (.35 + .7 * (hair - .3) + .4 * rim) * (.5 + .5 * wet) * smoothstep(.12, .5, cover), cover, clamp(hair * .7 + streak * .4 - .05, 0., 1.));
 }
 

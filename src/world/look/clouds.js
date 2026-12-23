@@ -15,6 +15,34 @@ export const aside = (az, from) => ((az - from) % 360 + 540) % 360 - 180;
 /** Random numbers that are the same every time. */
 function dice(seed) { let s = seed * 9301 + 49297; return () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; }; }
 
+/**
+ * Puts the strokes of a sheet in the order in which the graphics card likes them best: the last one first. Whatever lies under others completely
+ * is left out, nobody misses it. Also writes down how many strokes lie on each one, as a multiple of 32 on top of the number of its brush.
+ */
+function stack(spots, ways) {
+  const FINE = .4 * RAD, LOW = -3 * RAD, WIDE = 900, HIGH = 116, covered = new Uint8Array(WIDE * HIGH), height = new Uint8Array(WIDE * HIGH), list = [];
+  for (let i = spots.length - 4; i >= 0; i -= 4) {
+    const [az, el, length, width] = spots.slice(i, i + 4), [turn, brush] = ways.slice(i, i + 2), kind = brush - brush % 4, c = Math.cos(turn), s = Math.sin(turn), round = 1 / Math.cos(el);
+    const along = Math.max(2, Math.ceil(length / FINE * 1.3)), across = Math.max(2, Math.ceil(width / FINE * 1.3)), closed = kind === dry ? 0 : kind === long ? .55 : .84, all = [], full = [];
+    let open = 0, over = 0;
+    for (let a = 0; a < along; a++) for (let b = 0; b < across; b++) {
+      const u = (a + .5) / along, v = (b + .5) / across - .5, x = (u - .5) * length, y = v * width;
+      const column = ((Math.round((az + (x * c - y * s) * round) / FINE) % WIDE) + WIDE) % WIDE, row = Math.round((el + x * s + y * c - LOW) / FINE), k = row * WIDE + column;
+      if (row < 0 || row >= HIGH) continue;
+      if (!covered[k]) open++;
+      over = Math.max(over, height[k]);
+      all.push(k);
+      if (u > .07 && u < closed && Math.abs(v) < .38) full.push(k);
+    }
+    if (open / (along * across) < .04) continue;
+    for (const k of all) height[k] = Math.min(over + 1, 127);
+    for (const k of full) covered[k] = 1;
+    ways[i + 1] += 32 * over;
+    list.push(i);
+  }
+  return list;
+}
+
 /** An empty sheet. colors: seven of them, from the horizon up, then a cloud in the light and in the shade. */
 export function makeSheet(colors, seed) {
   const random = dice(seed), spread = () => random() + random() - 1, spots = [], ways = [], tints = [], palette = colors.map(toLab);
@@ -36,7 +64,10 @@ export function makeSheet(colors, seed) {
       ways.push(turn * RAD, brush + Math.floor(random() * 4), dryness + .22 * random(), random());
       tints.push(...toRGB(near), Math.round(64 * power));
     },
-    done: () => ({ spots: new Float32Array(spots), ways: new Float32Array(ways), tints: new Uint8Array(tints) }),
+    done() {
+      const list = stack(spots, ways), pick = numbers => list.flatMap(i => numbers.slice(i, i + 4));
+      return { spots: new Float32Array(pick(spots)), ways: new Float32Array(pick(ways)), tints: new Uint8Array(pick(tints)) };
+    },
   };
 }
 
@@ -116,16 +147,19 @@ export function halo(sheet, { az, el, color, reach, much, disc = 0, white = colo
   for (let i = 0; i < count; i++) {
     const a = random() * 2 * Math.PI, uneven = 1 + .22 * Math.sin(a * 2 + turn) + .16 * Math.sin(a * 5 + turn * 2), far = reach * (1 - i / count) * (.75 + .5 * random()) + .4, share = far / (reach * uneven); if (share > 1) continue;
     const x = az + Math.cos(a) * far * 1.25, y = el + Math.sin(a) * far * .82, tangent = Math.atan2(Math.cos(a) * .82, -Math.sin(a) * 1.25) / RAD;
-    if (y > -.8) stroke(x, y, clamp(far * .7, 1.6, 7) * (.6 + .8 * random()), clamp(far * .2, .5, 1.8), tangent + spread() * 26, random() < .7 ? soft : long, mixed(sheet.sky(x, y), color, much * Math.exp(-share * 2.6) * smooth(1, .7, share)), { loose: .6 });
+    if (y > -.8) stroke(x, y, clamp(far * .7, 1.6, 7) * (.6 + .8 * random()) * (1 - .45 * Math.abs(Math.cos(a))), clamp(far * .2, .5, 1.8), tangent + spread() * 26, random() < .7 ? soft : long, mixed(sheet.sky(x, y), color, much * Math.exp(-share * 2.6) * smooth(1, .7, share)), { loose: .6 });
   }
   if (disc) for (let i = 0; i < 9; i++) stroke(az + spread() * disc * .2, el + spread() * disc * .2, disc * 1.9, disc, random() * 180, dab, white, { dryness: .1, loose: .2, power: 1.7 });
 }
 
-/** Rays that fan out from the sun: broad pulls of light, with the color of the sky between them. */
-export function rays(sheet, { az, el, light, count, reach, much = .6 }) {
-  const { random, spread, stroke } = sheet, each = 164 / count;
-  for (let j = 0; j < count; j++) for (let i = 0, middle = 8 + each * (j + .5 + spread() * .3), strong = much * (.55 + .7 * random()); i < 28; i++) {
-    const far = 3.5 + reach * ((i + random()) / 28) ** 1.2, a = (middle + spread() * each * .28) * RAD, x = az + Math.cos(a) * far, y = el * .6 + Math.sin(a) * far * .8;
-    stroke(x, y, clamp(far * .55, 3, 13), clamp(far * .07, .4, 1.9), Math.atan2(Math.sin(a) * .8, Math.cos(a)) / RAD, random() < .6 ? soft : long, mixed(sheet.sky(x, y), light, strong * Math.exp(-far / reach * 1.2)), { loose: .7 });
+/** Rays that fan out from the sun: a few thin veils, hardly lighter than the sky behind them. No two are equally wide, long or strong. */
+export function rays(sheet, { az, el, light, count, reach, much = .4 }) {
+  const { random, spread, stroke } = sheet, each = 156 / count;
+  for (let j = 0; j < count; j++) {
+    const middle = 12 + each * (j + .5 + spread() * .5), broad = .4 + .6 * random() ** 1.5, strong = much * (.5 + .7 * random()), end = reach * (.6 + .4 * random());
+    for (let i = 0, n = Math.round(18 + 16 * broad); i < n; i++) {
+      const u = (i + random()) / n, far = 3 + end * u ** 1.15, a = (middle + spread() * 2.4 * broad) * RAD, x = az + Math.cos(a) * far, y = el * .6 + Math.sin(a) * far * .8;
+      stroke(x, y, clamp(far * .55, 2.4, 11), clamp(far * .055, .35, 1.2) * (.6 + .6 * broad), Math.atan2(Math.sin(a) * .8, Math.cos(a)) / RAD, random() < .7 ? soft : dry, mixed(sheet.sky(x, y), light, strong * smooth(0, .10, u) * smooth(1, .3, u)), { loose: .3, dryness: .34 });
+    }
   }
 }

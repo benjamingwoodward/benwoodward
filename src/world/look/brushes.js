@@ -1,5 +1,6 @@
 // The brushes: 32 strokes drawn in code when the page loads. Each has bristle streaks, a wet start, a dry end and real thickness.
 import * as T from 'three';
+import { drawable } from './drawable.js';
 import { BRUSH, COLUMNS, ROWS } from './materials.js';
 
 /** For a vertex shader: where in the atlas stroke n is. k: the corner, -.5 to .5. flip: -1 mirrors the stroke. */
@@ -11,7 +12,7 @@ vec2 brush(vec2 k, float n, float flip) {
 
 /** The fragment shader of a stroke: two pigments that did not mix completely, and light on the ridges that the bristles left. */
 export const DAB = /* glsl */`
-uniform sampler2D uAtlas; varying vec2 vUv; varying vec3 vC, vC2, vShine; varying vec4 vRelief; varying float vDry;
+uniform sampler2D uAtlas; varying vec2 vUv; flat varying vec3 vC, vC2, vShine; flat varying vec4 vRelief; flat varying float vDry;
 void main() {
   vec4 b = texture2D(uAtlas, vUv); float a = clamp((b.a - vDry) / max(fwidth(b.a), .004) + .5, 0., 1.); if (a < .02) discard;
   vec2 n = b.rg * 2. - 1.; float d = dot(n, vRelief.xy); vec3 c = mix(vC, vC2, b.b); c *= 1. + d * (d > 0. ? .55 : .42);
@@ -25,6 +26,7 @@ export const TILE = 3.2;
 /* Draws height (red), how much paint there is (green) and streaks of a second color (blue). x runs along a stroke, y across it. */
 const SHAPE = /* glsl */`
 varying vec2 vUv;
+float bump(float x) { return exp(-x * x); }                /* not with pow(): below 0 that is undefined, and Safari makes use of it */
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
@@ -74,12 +76,14 @@ void main() {
   cover *= mix(1., smoothstep(.18, .5, hair * .6 + streak * .4), clamp((gap - 1.) * 2. + dry * .22, 0., 1.));
 
   /* paint is pushed to the rim, and piles up where the brush lands and where it lifts */
-  float rim = exp(-pow((side - .13) / .075, 2.)) * (.55 + .45 * n1(x * 2.3 + sign(y) * 4. + s));
-  float pile = exp(-pow((x - from - .22) / .13, 2.)) + .55 * exp(-pow((to - x - .16) / .10, 2.)) * (1. - .7 * dry);
+  float rim = bump((side - .13) / .075) * (.55 + .45 * n1(x * 2.3 + sign(y) * 4. + s));
+  float pile = bump((x - from - .22) / .13) + .55 * bump((to - x - .16) / .10) * (1. - .7 * dry);
   float H = smoothstep(.0, .22, d) * (.34 + ridge * (hair - .5) * .85 + .20 * (streak - .5) * ridge + .46 * rim + .40 * pile * step(row, 6.5)) * (.45 + .55 * wet);
   if (row > 4.5 && row < 5.5) H += .30 * smoothstep(.55, .0, side) * step(0., y) + .05 * grain;
   if (row > 6.5) H = smoothstep(0., .5, d) * (.55 + .25 * hair);
-  gl_FragColor = vec4(H * smoothstep(.12, .5, cover), cover, clamp(hair * .75 + streak * .35 - .02, 0., 1.), 1.);
+  float second = clamp(hair * .75 + streak * .35 - .02, 0., 1.);
+  if (row > 4.5 && row < 5.5) second = mix(.30, second, .40);                                           // a knife mixes well, or its slabs would look like wood
+  gl_FragColor = vec4(H * smoothstep(.12, .5, cover), cover, second, 1.);
 }`;
 
 /* Turns the height into a slope. */
@@ -111,7 +115,7 @@ function bake(renderer, target, fragmentShader, uniforms = {}) {
  * shape: another drawing with the same cells and channels, for leaves and needles.
  */
 export function makeBrushes(renderer, width = 2048, shape = SHAPE) {
-  const height = width / 2, raw = new T.WebGLRenderTarget(width, height, { type: T.HalfFloatType, depthBuffer: false }), atlas = new T.WebGLRenderTarget(width, height, SMOOTH);
+  const height = width / 2, raw = new T.WebGLRenderTarget(width, height, { ...drawable(renderer), depthBuffer: false }), atlas = new T.WebGLRenderTarget(width, height, SMOOTH);
   bake(renderer, raw, shape);
   bake(renderer, atlas, SLOPE, { uH: { value: raw.texture }, uPixel: { value: new T.Vector2(1 / width, 1 / height) } });
   raw.dispose();

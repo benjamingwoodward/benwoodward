@@ -89,8 +89,9 @@ function straighten(path, position, slack) {
 }
 
 /**
- * All lines of a model that are at least `shortest` meters long: [{ points: [x, y, z, ...], length, left, right, closed, material }], longest first.
- * left and right are the directions in which the faces on both sides look. closed: the line ends where it started. material: the number in the model.
+ * All lines of a model that are at least `shortest` meters long: [{ points: [x, y, z, ...], length, left, right, corners, bulges, closed, material }].
+ * left and right are the directions in which the faces on both sides look, and corners one corner of each of them. bulges: an outer edge, not an
+ * inner one. closed: the line ends where it started. material: the number in the model.
  */
 export function edgeLines(piece, { shortest = .15, slack = .012 } = {}) {
   const { position, index, tint } = piece, corner = weld(position), normal = facing(position, index), edges = sharpEdges(piece, corner, normal);
@@ -128,7 +129,13 @@ export function edgeLines(piece, { shortest = .15, slack = .012 } = {}) {
     if (length < shortest) continue;
     const path = straighten([...before.reverse(), a[e], b[e], ...after], position, slack), points = new Float32Array(path.length * 3);
     path.forEach((v, i) => { for (let k = 0; k < 3; k++) points[i * 3 + k] = position[v * 3 + k]; });
-    lines.push({ points, length, left: normal.subarray(left[e], left[e] + 3), right: normal.subarray(right[e], right[e] + 3), closed: path[0] === path.at(-1), material: tint ? tint[index[left[e]] * 4 + 3] : 0 });
+    const f = left[e], g = right[e];
+    let away = 0;                                      // how far the right face lies above the left one
+    for (let k = 0; k < 3; k++) away += ((position[index[g] * 3 + k] + position[index[g + 1] * 3 + k] + position[index[g + 2] * 3 + k]) / 3 - position[p + k]) * normal[f + k];
+    lines.push({
+      points, length, left: normal.subarray(f, f + 3), right: normal.subarray(g, g + 3), corners: [index[f], index[g]], bulges: away < 1e-4,
+      closed: path[0] === path.at(-1), material: tint ? tint[index[f] * 4 + 3] : 0,
+    });
   }
-  return lines.sort((p, q) => q.length - p.length);
+  return lines;
 }

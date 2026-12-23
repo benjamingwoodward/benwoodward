@@ -9,8 +9,8 @@ import { float, makeDabs, vec3 } from './dabs.js';
  * up from there, all in degrees, then how bright it is. The first hangs in the middle of the picture at road meter 344, the second at 366.
  */
 const CURTAINS = [
-  [[42, 2.6, 5, 0], [51, 3.1, 7.5, .55], [60, 3.9, 10, .95], [68, 4.4, 12, 1], [77, 5.4, 14, .95], [88, 7.8, 17, .75], [104, 12, 22, 0]],
-  [[-26, 2.2, 4, 0], [-14, 2.8, 6.5, .5], [-5, 3.3, 8.5, .95], [3, 3.9, 10.5, 1], [11, 5.0, 12, .95], [20, 7.4, 15, .7], [31, 11, 19, 0]],
+  [[40, 2.9, 5, 0], [49, 3.0, 7, .55], [56, 4.0, 9.5, .95], [62, 5.0, 12, 1], [67, 4.7, 12.5, 1], [76, 5.0, 14, .95], [88, 8.2, 17, .75], [104, 12.5, 22, 0]],
+  [[-27, 2.4, 4, 0], [-16, 2.6, 6.5, .5], [-8, 3.5, 8.5, .95], [-2, 4.4, 10.5, 1], [3, 4.2, 11, 1], [11, 4.6, 12, .95], [20, 7.4, 15, .7], [31, 11.5, 19, 0]],
 ];
 /**
  * What a curtain is made of, from the back to the front. count: strokes per curtain. wide: in degrees, long: as a share of how far it reaches up,
@@ -18,12 +18,15 @@ const CURTAINS = [
  * much: how much paint. cover: 1 is paint, 0 is light (see dabs.js). blur: how soft.
  */
 const CLOTH = [
-  { name: 'veil', count: 150, wide: [1.5, 2.1], long: [.50, 1.05], up: 0, foot: 3, much: .42, cover: .85, blur: .35 },
+  { name: 'veil', count: 150, wide: [1.5, 2.1], long: [.50, 1.05], up: 0, foot: 3, much: .46, cover: .85, blur: .22 },
   { name: 'tips', count: 80, wide: [1.0, 2.0], long: [.40, .75], up: .45, foot: 1, much: .40, cover: .6, blur: .5 },
-  { name: 'rays', count: 130, wide: [.4, 1.2], long: [.35, 1.20], up: 0, foot: 3, much: .55, cover: .5, blur: .25 },
-  { name: 'hem', count: 170, wide: [1.1, 1.8], long: [.12, .24], up: 0, foot: 1.6, much: .42, cover: .9, blur: .6 },
+  { name: 'rays', count: 130, wide: [.4, 1.2], long: [.35, 1.20], up: 0, foot: 3, much: .60, cover: .5, blur: .15 },
+  { name: 'hem', count: 170, wide: [1.1, 1.8], long: [.12, .24], up: 0, foot: 1.8, much: .46, cover: .9, blur: .42 },
 ];
 const SHARES = [.35, .45, .85, 1];                     // how many of the strokes are drawn, by quality
+
+/** The green light that they throw on the island, for uNorth and uNorthD: its strength, and where it comes from (low in the northeast). */
+const GLOW = [.05, .30, .17], FROM = [.72, .41, -.56];
 
 const table = (type, values) => `${type}[${values.length}](${values.join(', ')})`;
 const VERTEX = /* glsl */`
@@ -42,7 +45,7 @@ void main() {
   /* the cloth sways very slowly, and light wanders along it */
   float around = aSpot.x + 1.6 * sin(u * 5. + t * .060 + seed) + .7 * sin(u * 11. - t * .045), hem = aSpot.y * (1. + .10 * sin(u * 7. - t * .050 + seed) + .05 * sin(u * 15. + t * .07));
   float tall = aSpot.z * (.80 + .40 * noise(vec2(u * 9. + seed, t * .03))), light = aSpot.w * (.62 + .55 * noise(vec2(u * 7. - t * .035, seed + 2.)));
-  vec2 a = vec2(around, hem + tall * START[kind].x * (.8 + .4 * r.z)); float len = tall * mix(size.z, size.w, r.y), wide = mix(size.x, size.y, r.x);
+  vec2 a = vec2(around, hem + (r.z - .5) * .30 + tall * START[kind].x * (.8 + .4 * r.z)); float len = tall * mix(size.z, size.w, r.y), wide = mix(size.x, size.y, r.x);
   if (kind == HEM) len = clamp(len, 1.1, 2.4);
   a.y += len * .5; vec3 d = toward(a), D = normalize(toward(a + vec2(.3 * (r.w - .5), 6.)) - d); if (dot(d, uAhead) < -.2) return;
 
@@ -73,11 +76,15 @@ export function makeAurora(kit) {
       cloth.push(kind, i / count, u, n);
     }
   }));
-  kit.U.uAuroraShare = { value: 1 };
+  const { U } = kit, light = new T.Vector3(...GLOW);
+  Object.assign(U, { uAuroraShare: { value: 1 }, uNorth: { value: new T.Vector3() }, uNorthD: { value: new T.Vector3(...FROM).normalize() } });
   const group = makeDabs(kit, { name: 'northern lights', count: spots.length / 4, layer: 0, order: -7, vertex: VERTEX, attributes: { aSpot: attribute(spots), aCloth: attribute(cloth) } });
   return {
     group, far: true,
-    quality(level) { kit.U.uAuroraShare.value = SHARES[level]; },
-    update() { group.visible = kit.U.uAurora.value > .01; },
+    quality(level) { U.uAuroraShare.value = SHARES[level]; },
+    update({ time }) {
+      group.visible = U.uAurora.value > .01;
+      U.uNorth.value.copy(light).multiplyScalar(U.uAurora.value * (.92 + .08 * Math.sin(time * .21)));
+    },
   };
 }

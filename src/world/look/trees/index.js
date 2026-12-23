@@ -1,67 +1,61 @@
-// All trees and plants of the island. A look hands over its parts; every tree spot in them becomes a painted tree.
+// All trees and plants of the island. Each individual is painted once, stroke by stroke, and then stands in many places in different dresses.
 //
-// Each individual (species.js) is painted once, stroke by stroke, and then stands in many places in different dresses (dress.js).
+//   planting.js   what grows where      species.js   the individuals      dress.js   their colors through the year      motion.js   wind and bumps
+//   conifers.js, birches.js, broadleaf.js, meadow.js   how they are painted, with plant.js and foot.js      undercoat.js   the dark shape under the strokes
 import * as T from 'three';
 import { makeBrushes } from '../brushes.js';
 import { makeCrowd } from '../crowd.js';
-import { dice, Strokes } from '../painter.js';
 import { LEAF_SHAPE } from './brushes.js';
-import { dressOf, rowOf } from './dress.js';
-import { KIND } from './plant.js';
-import { plantOf, SPECIES } from './species.js';
-import { undercoat, undercoatMaterial } from './undercoat.js';
+import { BEND, LIGHT, makeMotion } from './motion.js';
+import { plantsOf } from './planting.js';
+import { makeUndercoat } from './undercoat.js';
 
-const chance = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
-const breathe = () => new Promise(done => { setTimeout(done, 0); });
-
-/** Which dress a tree wears at its place, if its spot does not say. */
-const seasonAt = { spring: 0, summer: 1, autumn: 2, winter: 3 };
+const ROOM = 2048;                                     // plants on the island, at most
+const STROKES = 120000;                                // of all individuals together
+const FIRST = 10, SLOWER = 4;                          // how urgent it is to paint a plant next to the car, and how many meters make it one step less urgent, see files.js
 
 export function makeTrees(kit) {
-  const { stage, renderer } = kit, group = new T.Group(), atlas = makeBrushes(renderer, 2048, LEAF_SHAPE), crowd = makeCrowd({ ...kit, U: { ...kit.U, uAtlas: { value: atlas.texture } } }), under = undercoatMaterial(kit), shade = new T.MeshBasicMaterial(), { places } = stage.ground.info;
+  const { stage, renderer, U } = kit, group = new T.Group(), atlas = makeBrushes(renderer, 2048, LEAF_SHAPE), motion = makeMotion(kit, ROOM), under = makeUndercoat(kit, motion, ROOM);
+  const own = { ...kit, U: Object.assign(Object.create(U), { uAtlas: { value: atlas.texture } }) }, crowd = makeCrowd(own, { kind: 'trees', room: STROKES, places: 12000, free: 1, uniforms: motion.uniforms, bend: BEND, light: LIGHT });
+  const painted = new Map(), upright = new T.Vector3(0, 1, 0), turned = new T.Quaternion(), car = stage.car.position;
+  let last = ROOM;
   group.name = 'trees';
-  group.add(crowd.group);
+  group.add(under.group, crowd.group);
 
-  /** Everything the painter needs to know about one tree. */
-  const copyOf = ({ kind, x, y, z, h, n, turn, season, snow }, home) => {
-    const luck = chance(x, z), plant = plantOf(kind, n ?? Math.floor(luck * 97)), cold = snow ?? home === 'winter', conifer = kind === 'spruce' || kind === 'pine';
-    return { plant, row: rowOf(SPECIES[kind].dress, season ?? (conifer ? +cold : seasonAt[home] ?? 1)), x, y, z, turn: turn ?? luck * 44, size: h ? h / plant.height : 1, lamp: kit.lampsNear?.(x, y + 1.5, z) ?? [0, 0, 0], luck };
+  /** The individual that all these copies show. It is painted in the background when it is needed for the first time. */
+  const individual = (key, copies) => {
+    const { kind, n } = copies[0], urgency = () => FIRST + Math.min(...copies.map(({ x, z }) => Math.hypot(x - car.x, z - car.z))) / SLOWER;
+    if (!painted.has(key)) painted.set(key, stage.files.load({ plant: [kind, n] }, urgency).then(([plant]) => ({ ...plant, model: crowd.model(plant.strokes) })));
+    return painted.get(key);
   };
 
-  /** Copies the strokes of one tree to its place, in the colors of its dress. */
-  const stamp = (all, { plant: { strokes }, row, luck, turn, size, x, y, z, lamp }) => {
-    const dress = dressOf(row), random = dice(luck * 1e6 | 0), share = [1, dress.leaves, dress.leaves, dress.snow, dress.litter, dress.flowers], colors = dress.colors.map(hex => { const v = parseInt(hex.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; });
-    let keep = all.count, k = keep;
-    all.stamp(strokes, turn, size, x, y, z, lamp);
-    for (const { places: P, bytes: B, turns: D } = all; k < all.count; k++) {
-      const b = k * 16, [column, tone, kind] = B.subarray(b + 4, b + 7);
-      if (random() > share[kind]) continue;
-      for (let q = 0; q < 3; q++) B[b + 4 + q] = Math.min(255, colors[column][q] * (.62 + .76 * tone / 255));
-      if (kind === KIND.snow) B[b + 7] = 7;
-      P.copyWithin(keep * 4, k * 4, k * 4 + 4); B.copyWithin(keep * 16, b, b + 16); D.copyWithin(keep * 8, k * 8, k * 8 + 8); keep++;
-    }
-    all.count = keep;
+  const put = (copy, plant) => {
+    const { x, y, z, turn, high } = copy, size = high / plant.height, matrix = new T.Matrix4().compose(new T.Vector3(x, y, z), turned.setFromAxisAngle(upright, turn), new T.Vector3(size, size, size)), lamp = kit.lampsNear(x, y + high * .4, z).map(v => v / 255);
+    // those with a dark shape are counted from the first row of the table on, in the order of the batch, and the others from the last
+    const number = plant.solid ? under.put(plant.solid, matrix) : --last;
+    motion.add({ ...copy, number, lamp });
+    plant.model.put({ matrix, lamp, numbers: [number] });
+    Object.assign(copy, { plant, size });              // for the drawing
   };
 
-  const plantList = async (list, home) => {
-    const copies = [];
-    for (const tree of list) if (SPECIES[tree.kind]) { copies.push(copyOf(tree, home)); await breathe(); }
-    if (!copies.length) return;
-    const { seen, shadow } = undercoat(copies), mesh = new T.Mesh(seen, under), caster = new T.Mesh(shadow, shade), strokes = new Strokes(copies.reduce((sum, { plant }) => sum + plant.strokes.count, 0));
-    mesh.name = 'trees'; mesh.userData.shadow = false; caster.visible = false;
-    group.add(mesh, caster);
-    for (const copy of copies) stamp(strokes, copy);
-    crowd.add(strokes);
+  /** Copies of the same individual come together, as soon as it is painted. */
+  const plant = async copies => {
+    const same = new Map();
+    for (const copy of copies) { const key = `${copy.kind} ${copy.n}`; same.set(key, [...same.get(key) ?? [], copy]); }
+    await Promise.allSettled([...same].map(async ([key, list]) => { const painting = await individual(key, list); for (const copy of list) put(copy, painting); }));
+    kit.drawing?.plant(copies.filter(copy => copy.plant));
+    stage.tell('planted');                             // the sun has to look at the island once more
   };
 
   return {
-    group, plantList,
-    /** Plants the trees of a part. Resolves when they stand. */
-    dress: ({ name, trees }) => plantList(trees, places[name]?.season),
-    update(camera) { return crowd.update(camera, 500 / Math.tan(camera.fov * Math.PI / 360)); },
-    quality(level) { crowd.quality(level); },
+    group,
+    /** Plants everything that grows in a part. Nobody has to wait for it: the plants come when they are painted. */
+    dress(part) { plant(plantsOf(part, stage.ground, stage.known.flatMap(({ spots }) => spots.filter(({ id }) => id === 'sunk')))); },
+    /** Call once per frame, before the picture. Returns the number of strokes. */
+    update(camera, time, dt) { motion.update(dt); under.update(camera); return crowd.update(camera, U.uPx.value); },
+    quality(level) { crowd.quality(level); under.quality(level); },
     /** Something bumps into a tree. at: [x, y, z] of its foot. strength: 0 to 1. */
-    shake() {},
-    dispose() { for (const { geometry } of group.children) geometry?.dispose(); atlas.dispose(); under.dispose(); shade.dispose(); crowd.dispose(); },
+    shake: motion.shake,
+    dispose() { for (const thing of [atlas, motion, under, crowd]) thing.dispose(); },
   };
 }

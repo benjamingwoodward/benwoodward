@@ -10,7 +10,7 @@
 //                           put(color, alpha)                   the end of every shader. All colors are linear
 //   scene                   where others may add their objects
 //   casters                 its own objects that throw shadows (trees)
-//   lights                  optional: its own list of lights, see light.js
+//   lights, air             optional: its own list of lights, and one for the island seen from the air, see light.js
 //   warm()                  optional: translates all shaders in the background, resolves when that is done
 //   resize(w, h, dpr)       the picture has a new size, in real pixels
 //   quality(level)          0 (weak phone) to 3 (strong computer)
@@ -18,7 +18,8 @@
 //   follow({ drive, road })  optional, called once: what the car does, for tracks and spray
 //   arrive(x, z, radius)    everything inside this circle shall be finished, the rest may still be a sketch. Called in every frame
 //   arrive('all')           everything shall be finished
-//   arrive('here', x, z)    everything becomes a sketch again, except around this point
+//   arrive('here', x, z, radius)   from now on exactly this circle is finished, and those told right after it. The rest is a sketch (again)
+//   finish()                the sketch itself is complete at once, no line is still being drawn (optional)
 //   shake(at, strength)     optional: something has hit the tree at this point, from 0 to 1
 //   dispose()
 import * as T from 'three';
@@ -39,12 +40,12 @@ export function createLook(stage) {
   };
 
   const solid = material(`${VERTEX} void main() { carry(); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`, `${VARYING} void main() {
-    vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float edge = pow(1. - max(dot(N, V), 0.), 4.);
+    vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float edge = pow(max(1. - max(dot(N, V), 0.), 0.), 4.);
     put(mix(lit(toLinear(vTint), vP, N, vSky, vLamp, vGlow), skyColor(reflect(-V, N)) * vSky, clamp(vGloss * vGloss * .16 + edge * vGloss * .7, 0., 1.)), 1.); }`);
 
   // glass shells: next to nothing face-on, a mirror of the sky at flat angles
   const clear = material(`${VERTEX} void main() { carry(); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`, `${VARYING} void main() {
-    vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float edge = pow(1. - abs(dot(N, V)), 4.);
+    vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float edge = pow(max(1. - abs(dot(N, V)), 0.), 4.);
     put(skyColor(reflect(-V, N * sign(dot(N, V)))) + vLamp * vLamp * uLamp, .05 + .75 * edge); }`, { transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
 
   const ground = material(`varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`, `
@@ -61,7 +62,7 @@ export function createLook(stage) {
     varying vec3 vP, vN; varying vec2 vU; varying vec4 vPane; void main() {
     vec3 V = normalize(cameraPosition - vP); float curtain = smoothstep(.30, .42, abs(vU.x - .5));
     vec3 c = vPane.y * mix(vec3(1., .52, .19), vec3(.9, .36, .12), curtain) * (.5 + .9 * exp(-4. * length(vU - vec2(.5, .62)))) * (.35 + 1.5 * uLamp) + vec3(.01, .014, .022);
-    put(fogged(mix(c, skyColor(reflect(-V, vN)), .06 + .94 * pow(1. - max(dot(vN, V), 0.), 5.)), vP), 1.); }`);
+    put(fogged(mix(c, skyColor(reflect(-V, vN)), .06 + .94 * pow(max(1. - max(dot(vN, V), 0.), 0.), 5.)), vP), 1.); }`);
 
   const mirror = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType });
   const water = material(`varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`, `
@@ -69,7 +70,7 @@ export function createLook(stage) {
     vec3 V = normalize(cameraPosition - vP); vec2 q = vP.xz * vec2(.9, .35) + uTime * vec2(.05, .12), ripple = vec2(noise(q * 2.) - .5, noise(q * 2.3 + 9.) - .5);
     vec3 c = skyColor(normalize(vec3(-V.x + ripple.x * .1, V.y + .02, -V.z + ripple.y * .1)));
     if (uMirrored > 0.) { vec4 m = uMirrorM * vec4(vP, 1.); c = mix(c, toLinear(texture2D(uMirror, m.xy / m.w + ripple * vec2(.010, .035)).rgb), uMirrored); }
-    float f = .10 + .90 * pow(1. - max(V.y, 0.), 4.); c = mix(vec3(.010, .030, .055) + uHaze * .05, c, clamp(f, 0., .92));
+    float f = .10 + .90 * pow(max(1. - max(V.y, 0.), 0.), 4.); c = mix(vec3(.010, .030, .055) + uHaze * .05, c, clamp(f, 0., .92));
     gl_FragColor = vec4(toSRGB(clamp(fogged(c, vP), 0., 1.)), 1.); }`, { uniforms: { uMirror: { value: mirror.texture }, uMirrorM: { value: new T.Matrix4() }, uMirrored: { value: 0 } } });
 
   const sky = material(`varying vec3 vD; void main() { vec4 p = vec4(position.xy, 1., 1.), v = inverse(projectionMatrix) * p; vD = transpose(mat3(viewMatrix)) * v.xyz; gl_Position = p; }`, `

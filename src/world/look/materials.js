@@ -13,47 +13,50 @@ const { long, loaded, soft, dry, dab, knife } = BRUSH;
  */
 const layer = (width, length, cover, brushes, more = {}) => ({ width, length, cover, brushes, turn: .05, hue: .10, value: .07, over: .05, ...more });
 
+/** Meters. What is narrower than this gets no strokes of its own: lamps, frames, rails and everything on a table stay clear, the underpainting is enough for them. */
+export const SMALL = .30;
+
 /**
+ * The underpainting already tells everything, so these are few and long strokes, where a painter would put a second touch: on large planes and along their edges.
  * along: which way the strokes run. 'down' the slope, 'long' the longest side of the face, 'level' sideways.
  * pitch: the width of a board or the height of a course, in meters. layers: from the first, large strokes to the last, small ones.
- * accents: colors that are mixed into a few strokes.
+ * rim: a layer that runs along the outline of the face, on corners, ridges and eaves. accents: colors that are mixed into a few strokes.
  * large, broad: a face with more square meters than `large` is painted in the way of `broad`, a big sheet of paper for example.
  * rough: the same for rocks, see howOf.
  */
 const HOW = {
-  plain: { along: 'long', accents: ['#8f7fb8', '#d89a6a'],
-    layers: [layer(.22, .8, 1.15, [long, loaded, soft], { turn: .06 }), layer(.09, .4, .3, [dry, long], { value: .16, hue: .2 })] },
-  wood: { along: 'long', accents: ['#8a5a6a', '#c98a5a'],
-    layers: [layer(.16, 1.1, 1.3, [loaded, long], { over: .04 }), layer(.05, .5, .35, [dry, long], { value: .16 })] },
-  boards: { along: 'down', pitch: .17, accents: ['#6d2f4a', '#d9702e', '#3f3a72'],
-    layers: [layer(.175, 1.35, 1.25, [long, loaded], { turn: .012, value: .10 }), layer(.12, .8, .55, [dry, long], { turn: .02, hue: .16, value: .16 }), layer(.04, .7, .30, [dry], { turn: .01, value: .30, hue: .2 })] },
-  plaster: { along: 'long', accents: ['#d9a48e', '#8f8fc0'],
-    layers: [layer(.34, .95, 1.4, [knife, long, soft], { turn: .5, value: .05 }), layer(.16, .5, .5, [dry, knife], { turn: .9, hue: .2, value: .09 })] },
-  brick: { along: 'level', pitch: .085, accents: ['#5d3a5e', '#d8885a'],
-    layers: [layer(.08, .22, 1.15, [dab, loaded], { turn: .03, hue: .18, value: .13 })] },
-  stone: { along: 'level', pitch: .24, accents: ['#7a6aa6', '#c79a86', '#5b6b8e'],
-    layers: [layer(.25, .42, 1.25, [knife, dab, loaded], { turn: .06, hue: .20, value: .13 }), layer(.10, .26, .40, [dry, knife], { turn: .4, hue: .3, value: .2 })],
-    rough: { along: 'long', accents: ['#7a6aa6', '#c79a86', '#5b6b8e'],      // rocks: broad pulls of the palette knife, a few for every side
-      layers: [layer(.46, 1.2, 1.4, [knife, knife, loaded], { turn: .30, hue: .14, value: .08, over: .06 }), layer(.19, .60, .28, [knife, dry], { turn: .5, hue: .22, value: .15, over: .08 })] } },
+  plain: { along: 'long', accents: ['#8f7fb8', '#d89a6a'], rim: layer(.10, 1.3, .40, [long, loaded], { light: 1.08 }),
+    layers: [layer(.24, 1.4, .55, [long, loaded, soft])] },
+  wood: { along: 'long', accents: ['#8a5a6a', '#c98a5a'], rim: layer(.09, 1.5, .40, [long, loaded], { light: 1.10 }),
+    layers: [layer(.18, 1.7, .55, [loaded, long], { over: .04 })] },
+  boards: { along: 'down', pitch: .17, accents: ['#6d2f4a', '#d9702e', '#3f3a72'], rim: layer(.10, 1.6, .55, [long, loaded], { light: 1.12 }),
+    layers: [layer(.175, 1.9, .55, [long, loaded], { turn: .012, value: .10 }), layer(.10, 1.1, .12, [dry, long], { turn: .02, hue: .16, value: .16 })] },
+  plaster: { along: 'long', accents: ['#d9a48e', '#8f8fc0'], rim: layer(.12, 1.4, .45, [long, soft], { light: 1.05 }),
+    layers: [layer(.36, 1.35, .60, [knife, long, soft], { turn: .35, value: .05 }), layer(.17, .7, .14, [dry, knife], { turn: .7, hue: .18, value: .08 })] },
+  brick: { along: 'level', accents: ['#5d3a5e', '#d8885a'], rim: layer(.10, 1.1, .40, [long, loaded], { light: 1.08 }),
+    layers: [layer(.16, .85, .45, [dry, long, loaded], { turn: .03, hue: .16, value: .11 })] },
+  stone: { along: 'level', pitch: .24, accents: ['#7a6aa6', '#c79a86', '#5b6b8e'], rim: layer(.14, 1.0, .40, [loaded, knife], { light: 1.10 }),
+    layers: [layer(.26, .75, .60, [knife], { turn: .06, hue: .18, value: .10 })],
+    rough: { along: 'down', accents: ['#7a6aa6', '#c79a86', '#5b6b8e'], rim: layer(.16, .9, .40, [knife], { light: 1.12 }),      // rocks: short broad slabs of the palette knife, never longer than twice their width
+      layers: [layer(.50, .95, .70, [knife], { turn: .50, hue: .10, value: .06, over: .02 })] } },
   metal: { along: 'long', accents: ['#6a78b8'],
-    layers: [layer(.14, .9, 1.0, [soft, knife], { value: .10 })] },
-  snow: { along: 'down', accents: ['#ffe3d2', '#cdd3f7', '#f6d9ea'],
-    layers: [layer(.34, 1.15, 1.35, [soft, loaded, knife], { turn: .10, hue: .02, value: .025, over: .10 }), layer(.17, .62, .65, [soft, long], { turn: .16, value: .04, over: .12 }), layer(.07, .34, .16, [dab, loaded], { turn: .3, value: .06, over: .1 })] },
-  cloth: { along: 'down', accents: ['#ffd29a'], large: 14,
-    layers: [layer(.16, .6, 1.2, [soft, long], { over: .04 })],
-    broad: { along: 'long', accents: [], layers: [layer(.46, 2.8, 1.2, [soft, long], { turn: .03, hue: .02, value: .035, over: .01 })] } },
+    layers: [layer(.20, 1.5, .50, [soft, knife], { value: .08 })] },
+  snow: { along: 'down', accents: ['#ffe3d2', '#cdd3f7', '#f6d9ea'], rim: layer(.16, 1.0, .50, [loaded, soft], { light: 1.03 }),
+    layers: [layer(.36, 1.6, .80, [soft, loaded, knife], { turn: .10, hue: .02, value: .025, over: .08 }), layer(.17, .8, .20, [soft, long], { turn: .16, value: .04, over: .10 })] },
+  cloth: { along: 'down', accents: ['#ffd29a'], large: 14, rim: layer(.09, 1.2, .40, [long, loaded], { light: 1.06 }),
+    layers: [layer(.20, 1.1, .55, [soft, long], { over: .04 })],
+    broad: { along: 'long', accents: [], layers: [layer(.46, 2.8, .90, [soft, long], { turn: .03, hue: .02, value: .035, over: .01 })] } },
   leaf: { along: 'down', accents: ['#c9b24a', '#31566a'],
-    layers: [layer(.12, .3, 1.5, [dab, long], { turn: .5, hue: .3, value: .16, over: .2 })] },
+    layers: [layer(.12, .34, 1.0, [dab, long], { turn: .5, hue: .3, value: .16, over: .2 })] },
   carpaint: { along: 'long', accents: ['#3a4a86'],
-    layers: [layer(.20, 1.7, .9, [soft, loaded], { turn: .02, value: .06, over: .02 }), layer(.05, 1.1, .22, [long, dry], { turn: .015, value: .4, over: .02 })] },
-  shingle: { along: 'down', pitch: .20, accents: ['#6a4f86', '#9a6a5a'],
-    layers: [layer(.20, .55, 1.3, [loaded, knife], { turn: .05, hue: .2, value: .12 }), layer(.10, .3, .4, [dry], { value: .2 })] },
+    layers: [layer(.20, 1.7, .45, [soft, loaded], { turn: .02, value: .06, over: .02 })] },
+  shingle: { along: 'down', pitch: .20, accents: ['#6a4f86', '#9a6a5a'], rim: layer(.13, 1.4, .60, [loaded, long], { light: 1.12 }),
+    layers: [layer(.21, 1.05, .60, [loaded, knife, long], { turn: .05, hue: .18, value: .11 })] },
   cobble: { along: 'level', pitch: .20, accents: ['#7f7ab0', '#c79a86'],
-    layers: [layer(.19, .26, 1.2, [dab, knife], { turn: .15, hue: .2, value: .14 })] },
+    layers: [layer(.20, .42, .60, [dab, knife], { turn: .15, hue: .2, value: .14 })] },
   ice: { along: 'down', accents: ['#ffffff'],
-    layers: [layer(.08, .4, .8, [long, loaded], { value: .1 })] },
-  led: { along: 'long', accents: ['#fff2c0'],
-    layers: [layer(.10, .3, .8, [loaded, dab], { value: .05 })] },
+    layers: [layer(.14, .9, .45, [long, loaded], { value: .08 })] },
+  led: { along: 'long', accents: [], layers: [] },     // what shines is clearest without strokes
   sign: { along: 'long', accents: [], layers: [] },    // letters: their shape stays as it is, and the underpainting alone gives them brush marks
 };
 
@@ -62,12 +65,12 @@ export const METAL = 6, SNOW = 7, GLASS = 10, SIGN = 16;
 export const MATERIALS = ['plain', 'wood', 'boards', 'plaster', 'brick', 'stone', 'metal', 'snow', 'cloth', 'leaf', 'glass', 'carpaint', 'shingle', 'cobble', 'ice', 'led', 'sign'].map(name => HOW[name] ?? HOW.plain);
 
 /**
- * The car is different: only planes that look up (mean normal above `up`) and are larger than `least` square meters get a few long strokes.
- * Its underpainting carries the rest, so that doors, lamps and wheels stay crisp.
+ * The car is different: only planes that look up (mean normal above `up`) and are larger than `least` square meters get a few long strokes, and that is the roof.
+ * Strokes are flat, so over the curved hood and the narrow edges they would hang in the air. The underpainting carries the rest: doors, lamps and wheels stay crisp.
  */
 export const CAR = MATERIALS.map((how, number) => number === 11
-  ? { along: 'long', accents: [], up: .55, least: .15, layers: [layer(.22, 1.5, .7, [loaded, long], { turn: .01, hue: .02, value: .02, over: 0 })] }
-  : { ...how, layers: [] });
+  ? { along: 'long', accents: [], up: .55, least: 2, layers: [layer(.22, 1.5, .7, [loaded, long], { turn: .01, hue: .02, value: .02, over: 0 })] }
+  : { ...how, layers: [], rim: null });
 const ROCKS = MATERIALS.map(how => how.rough ?? how);
 
 /** How the materials of a place are painted. */

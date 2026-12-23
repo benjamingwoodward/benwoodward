@@ -1,19 +1,24 @@
-// The site plan: the lines that lie on the ground. The road with its middle line and a tick for every year of the story, the lanes, the stream and the coast.
+// The site plan: the lines that lie on the ground and on the water. The road with its middle line and a tick for every year of the story,
+// the lanes, the shore, and around it lines on the water as on old charts.
+// The page draws the same lines while the island loads (scripts/draw-island.mjs), so nothing in here needs a browser.
 import { story } from '../../story.js';
-import { KIND, LineTable } from './table.js';
+import { contour } from './contour.js';
+import { KIND } from './table.js';
 
 const LIFT = .05;                                      // meters above the ground
-const SLACK = .03;                                     // a point that changes a line by less than this is left out
+const SLACK = .012, SEA_SLACK = .05;                    // a point that changes a line by less than this many meters is left out
 const ALWAYS = 1e3;                                    // the reach of lines that are never too small
 const GAP = .5;                                        // the points of the road are half a meter apart
+const SEA = [2.5, 5.5, 9, 13, 17.5, 22.5, 28, 34, 41, 49, 58];       // meters from the coast to each line on the water
+const CELL = 2, SIDE = 141;                            // how finely distances on the water are measured: a grid of so many meters, with so many points to each side
 
 /** Leaves out the points of a line that are not needed. points: [x, y, z, ...] */
-function simplify(points) {
+function simplify(points, slack) {
   const count = points.length / 3, keep = new Uint8Array(count), stack = [[0, count - 1]];
   keep[0] = keep[count - 1] = 1;
   while (stack.length) {
     const [a, b] = stack.pop(), ax = points[a * 3], ay = points[a * 3 + 1], az = points[a * 3 + 2], dx = points[b * 3] - ax, dy = points[b * 3 + 1] - ay, dz = points[b * 3 + 2] - az, l = dx * dx + dy * dy + dz * dz || 1;
-    let most = SLACK, worst = -1;
+    let most = slack, worst = -1;
     for (let i = a + 1; i < b; i++) {
       const x = points[i * 3] - ax, y = points[i * 3 + 1] - ay, z = points[i * 3 + 2] - az, t = Math.min(Math.max((x * dx + y * dy + z * dz) / l, 0), 1), d = Math.hypot(x - dx * t, y - dy * t, z - dz * t);
       if (d > most) { most = d; worst = i; }
@@ -31,30 +36,69 @@ export function beside(line, i, side, { height }) {
   return [x, Math.max(p[2], height(x, z)) + LIFT, z];
 }
 
-/** The road meter at which somebody turned each age: [[s, age, is there a ring?], ...]. Between two rings the years are spread evenly, see ageAt in story.js. */
+/** The road meter of every birthday between the rings, where the years are spread evenly (see ageAt in story.js), and of the rings: [[s, is it a ring?], ...]. */
 function years() {
-  const list = [[story[0].s, story[0].age, true]];
+  const list = [[story[0].s, true]];
   for (let i = 1; i < story.length; i++) {
     const a = story[i - 1], b = story[i];
-    for (let age = a.age + 1; age < b.age; age++) list.push([a.s + (b.s - a.s) * (age - a.age) / (b.age - a.age), age, false]);
-    list.push([b.s, b.age, true]);
+    for (let age = a.age + 1; age < b.age; age++) list.push([a.s + (b.s - a.s) * (age - a.age) / (b.age - a.age), false]);
+    list.push([b.s, true]);
   }
   return list;
 }
 
-/** All of it in one table of lines. ground: from the stage. */
-export function planOf(ground) {
-  const { info: { road, lanes, stream, coast } } = ground, table = new LineTable();
-  const draw = (points, weight, begin, more) => table.add(simplify(points), { weight, begin, reach: ALWAYS, ...more });
-  const edges = (line, weight, begin) => { for (const side of [1, -1]) draw(line.flatMap((p, i) => beside(line, i, side * p[3], ground)), weight, begin); };
-  edges(road, 1, 0);
-  draw(road.flatMap((_, i) => beside(road, i, 0, ground)), .25, .1, { kind: KIND.axis });
-  for (const [s, , ring] of years()) {
-    const i = Math.round(s / GAP), half = road[i][3], out = ring ? 1.1 : .5;
-    for (const side of [1, -1]) table.add([...beside(road, i, side * (half - .25), ground), ...beside(road, i, side * (half + out), ground)], { weight: ring ? 1 : .5, begin: .2, reach: ring ? ALWAYS : 6 });
+/** The shore of the island and of the river, as lists of [x, z]: where the ground meets the water. Single stones in the water are left out. */
+function shores({ info: { n, size }, heights }) {
+  const STEP = 2, NEAR = 6, meter = size / n, place = ([i, j]) => [(i * STEP + .5) * meter - size / 2, size / 2 - (j * STEP + .5) * meter];
+  return contour((i, j) => heights[j * STEP * n + i * STEP], n / STEP, n / STEP, 0).map(line => line.map(place)).filter(line => line.length * STEP * meter > NEAR);
+}
+
+/** How far every point of a grid is from the coast, and less than 0 on land. Each point asks its neighbors which piece of the coast is closest to them. */
+function toCoast(coast) {
+  const middle = (SIDE - 1) / 2, near = new Int32Array(SIDE * SIDE).fill(-1), far = new Float32Array(SIDE * SIDE).fill(Infinity), place = k => (k - middle) * CELL, index = v => Math.round(v / CELL + middle);
+  const offer = (i, j, c) => { const d = Math.hypot(coast[c][0] - place(i), coast[c][1] - place(j)), k = j * SIDE + i; if (d < far[k]) { far[k] = d; near[k] = c; } };
+  coast.forEach(([x, z], c) => offer(index(x), index(z), c));
+  for (const side of [1, -1, 1, -1]) for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++) {
+    const i = side > 0 ? a : SIDE - 1 - a, j = side > 0 ? b : SIDE - 1 - b;
+    for (const [p, q] of [[i - side, j], [i, j - side], [i - side, j - side], [i + side, j - side]]) if (p >= 0 && q >= 0 && p < SIDE && q < SIDE && near[q * SIDE + p] >= 0) offer(i, j, near[q * SIDE + p]);
   }
-  for (const { line } of Object.values(lanes)) edges(line, .3, .3);
-  edges(stream, .25, .4);
-  draw([...coast, coast[0]].flatMap(([x, z]) => [x, LIFT, z]), .8, .15);
+  for (let j = 0; j < SIDE; j++) {                     // from west to east, the coast is crossed first onto the land and then off it
+    const z = place(j) + 1e-4, crossings = coast.flatMap(([x, y], c) => { const [p, q] = coast[(c + 1) % coast.length]; return y > z === q > z ? [] : [x + (z - y) / (q - y) * (p - x)]; });
+    for (let i = 0; i < SIDE; i++) if (crossings.filter(x => x < place(i)).length % 2) far[j * SIDE + i] *= -1;
+  }
+  return { at: (i, j) => far[j * SIDE + i], place };
+}
+
+/** Rounds the corners of a line of [x, z]: every point moves toward its neighbors. The ends stay where they are, unless the line is closed. */
+function soften(line, rounds) {
+  const last = line.length - 1, closed = Math.hypot(line[0][0] - line[last][0], line[0][1] - line[last][1]) < 1e-3;
+  for (; rounds > 0; rounds--) line = line.map((p, i) => { const a = line[i - 1] ?? (closed && line[last - 1]), b = line[i + 1] ?? (closed && line[1]); return a && b ? [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4] : p; });
+  return line;
+}
+
+/** Lines on the water, each of them equally far from the coast everywhere, and rounder the further out: for every distance a list of lines of [x, z]. */
+function chartLines({ info: { coast } }) {
+  const { at, place } = toCoast(coast);
+  return SEA.map(away => contour(at, SIDE, SIDE, away).filter(line => line.length > 5).map(line => soften(line.map(p => p.map(place)), 4 + away * 1.2)));
+}
+
+/**
+ * Draws all of it. table: a LineTable, or anything else with add(points, look). ground: { info, height, heights } from the stage.
+ * look.part says what a line is: 'road', 'middle', 'tick', 'lane', 'coast' or 'sea'. The rest of the look is explained in table.js.
+ */
+export function planOf(table, ground) {
+  const { info: { road, lanes } } = ground;
+  const draw = (part, points, weight, begin, more) => table.add(simplify(points, part === 'sea' ? SEA_SLACK : SLACK), { part, weight, begin, reach: ALWAYS, ...more });
+  const edges = (part, line, weight, begin) => { for (const side of [1, -1]) draw(part, line.flatMap((p, i) => beside(line, i, side * p[3], ground)), weight, begin); };
+  const level = (part, lines, weight, begin) => lines.forEach(line => draw(part, line.flatMap(([x, z]) => [x, LIFT, z]), weight, begin));
+  edges('road', road, 1, 0);
+  draw('middle', road.flatMap((_, i) => beside(road, i, 0, ground)), .28, .1, { kind: KIND.axis });
+  for (const [s, ring] of years()) {
+    const i = Math.round(s / GAP), half = road[i][3], out = ring ? 1.1 : .5;
+    for (const side of [1, -1]) table.add([...beside(road, i, side * (half - .25), ground), ...beside(road, i, side * (half + out), ground)], { part: 'tick', weight: ring ? 1 : .5, begin: .2, reach: ring ? ALWAYS : 6 });
+  }
+  for (const { line } of Object.values(lanes)) edges('lane', line, .30, .3);
+  level('coast', shores(ground), 1, .1);
+  chartLines(ground).forEach((lines, i) => level('sea', lines, i < 3 ? .30 : i < 6 ? .22 : .14, .2 + i * .05));
   return table;
 }

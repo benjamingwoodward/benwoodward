@@ -5,10 +5,11 @@
  * One row per straight piece of a line, 12 numbers:
  *   the start (x, y, z) and how many meters along the line it is, the end in the same way,
  *   the length of the whole line, its reach, how it looks, and which way the faces on both sides look (both packed into one number).
- * A stroke of a letter keeps the point it belongs to instead (x, y, z), then where it starts and ends on the sheet: right, up, right, up, and nothing.
+ * A stroke of a letter or a tree keeps the point it belongs to instead (x, y, z), then where it starts and ends on the sheet: right, up, right, up, and
+ * nothing. A tree is filled. Therefore each of its strokes also knows how high above the foot its middle is, instead of the two faces.
  */
 export const ROW = 12;
-/** What a line is. Edges and soft edges (rocks, snow) know their two faces, so outlines can be told from the rest. An axis is dash-dotted, a note belongs to a text. */
+/** What a line is. Edges and soft edges (rocks, leaves) know their two faces, so outlines can be told from the rest. An axis is dash-dotted, a note belongs to a text. */
 export const KIND = { edge: 0, soft: 1, plain: 2, axis: 3, note: 4 };
 /** A line is left out where it would be shorter than SHORT on the screen, or closer than CLOSE to a longer one beside it. In thousandths of the picture's height. */
 export const SHORT = 16, CLOSE = 10;
@@ -19,6 +20,11 @@ function fold([x, y, z]) {
   let u = x / sum, v = z / sum;
   if (y < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)];
   return Math.round(u * 31 + 31) + Math.round(v * 31 + 31) * 64;
+}
+/** The direction again, from such a number. */
+export function unfold(n) {
+  const u = (n % 64) / 31 - 1, v = Math.floor(n / 64) / 31 - 1, y = 1 - Math.abs(u) - Math.abs(v), [x, z] = y < 0 ? [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)] : [u, v], l = Math.hypot(x, y, z);
+  return [x / l, y / l, z / l];
 }
 const seven = value => Math.round(Math.min(Math.max(value, 0), 1) * 127);
 const lookOf = (kind, seed, weight, begin) => kind + 8 * (seven(seed) + 128 * (seven(weight) + 128 * seven(begin)));
@@ -54,10 +60,10 @@ export class LineTable {
     return this;
   }
 
-  /** One straight stroke of a text at the point [x, y, z]. from, to: [right, up], in meters on the sheet. The text always faces the reader. */
-  stroke(point, from, to, { weight = .5, begin = .9, reach }) {
+  /** One straight stroke of a text at the point [x, y, z]. from, to: [right, up], in meters on the sheet. The text always faces the reader. middle: only for trees. */
+  stroke(point, from, to, { weight = .5, begin = .9, reach, middle = 0 }) {
     this.makeRoom(1);
-    this.floats.set([...point, ...from, ...to, 0, Math.hypot(to[0] - from[0], to[1] - from[1]), reach, lookOf(KIND.note, 0, weight, begin), 0], this.rows++ * ROW);
+    this.floats.set([...point, ...from, ...to, 0, Math.hypot(to[0] - from[0], to[1] - from[1]), reach, lookOf(KIND.note, 0, weight, begin), middle], this.rows++ * ROW);
   }
 
   /** Adds the rows of another table. */

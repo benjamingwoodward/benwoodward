@@ -1,7 +1,7 @@
 // Birches with and without leaves, the alders of the river bank, and bare bushes. Thin limbs that rise steeply and hang at their ends.
 import { TONE } from './dress.js';
 import { footing, outline } from './foot.js';
-import { add, cross, ease, KIND, mix, Plant, toward, unit, UP } from './plant.js';
+import { add, cross, dot, ease, KIND, mix, Plant, toward, unit, UP } from './plant.js';
 
 const DOWN = [0, -1, 0];
 
@@ -51,28 +51,48 @@ function draw(t, { trunks, limbs, twigs }) {
   outline(t, twigs.map(({ from, long }) => add(from, UP, -long * .5)));
 }
 
-/** A birch in leaf: airy, with hanging veils, and its white stem showing through. */
-export function birch(seed, { height = 6.8, stems = 1, spread = .12, wide = .27, first = .2 } = {}) {
-  const t = new Plant(seed), tree = grow(t, { height, stems, spread, wide, first }), { trunks, limbs, twigs } = tree;
+/**
+ * A mass of small leaves around a point of a limb: dark at its heart and below, lit on top and on the outside, ragged at the edge.
+ * a, b: half its width and height. out: away from the stem. outer: 0 near the stem, 1 at the end of the limb. veil: how likely twigs hang out of it.
+ */
+function clump(t, at, a, b, { out, outer, high, veil }) {
+  const start = t.random() * 6.283, tint = t.about(.07), warm = t.random() < .3, big = Math.sqrt(a / .34);
+  const spread = (many, far, visit) => {
+    for (let i = 0; i < many; i++) {
+      const y = .95 - 1.8 * (i + t.random()) / many, r = Math.sqrt(1 - y * y), turn = start + i * 2.39996 + t.about(.6), q = [Math.cos(turn) * r, y, Math.sin(turn) * r], k = t.between(...far);
+      visit([at[0] + q[0] * a * k, at[1] + q[1] * b * k, at[2] + q[2] * a * k], unit(add(add(q, out, .8), UP, .25)), ease(-.7, 1, q[1] * .75 + dot(q, out) * .6), q);
+    }
+  };
+  const hang = (k = .5) => t.jitter(add(DOWN, out, .45), k);
+  // broad strokes at the heart, then sprays of leaves that make the outline, then touches of light
+  spread(4, [.15, .55], (p, n, lit) => t.stroke(p, t.jitter(n, .3), hang(), { mark: 'dab', length: big * t.between(.34, .50), width: big * t.between(.22, .32), color: t.random() < .3 ? TONE.cool : lit > .55 && t.random() < .6 ? TONE.leaf : TONE.deep, light: mix(.38, .58, lit) + tint, sky: mix(.68, .92, lit), lift: 0, rank: .07 * t.random(), stay: t.random() < .25, wind: .3 }));
+  spread(9, [.62, 1.06], (p, n, lit) => {
+    const roll = t.random(), spray = t.random() < .78;
+    t.stroke(p, t.jitter(n, .4), hang(.7), { mark: spray ? 'leaves' : 'dab', length: big * (spray ? t.between(.30, .46) : t.between(.15, .24)), width: big * (spray ? t.between(.20, .30) : t.between(.08, .13)), color: roll < .2 * (1 - lit) ? TONE.cool : roll < .50 - .6 * lit ? TONE.deep : roll > 1.10 - .5 * lit ? (warm ? TONE.warm : TONE.light) : TONE.leaf, light: mix(.38, .62, lit) + .06 * high + tint + t.about(.08), sky: mix(.72, 1, lit), lift: .02 + .03 * lit, rank: .03 + .75 * t.random() ** 1.5, wind: .6 });
+  });
+  spread(6, [.92, 1.12], (p, n, lit) => {
+    if (lit < .5) return;
+    t.stroke(p, t.jitter(n, .4), hang(.9), { mark: t.random() < .65 ? 'leaves' : 'dab', length: big * t.between(.15, .26), width: big * t.between(.08, .15), color: t.random() < .3 ? TONE.warm : TONE.light, light: .56 + .1 * high + t.about(.1), sky: 1, lift: .06, rank: .2 + 1.8 * t.random(), wind: .8 });
+  });
+  // the ends of the twigs hang. Only at the outside, where a birch has its veils
+  for (let i = 0; i < 4 * outer * veil; i++) {
+    if (t.random() > veil) continue;
+    const turn = t.about(1.3), side = [out[0] * Math.cos(turn) - out[2] * Math.sin(turn), 0, out[0] * Math.sin(turn) + out[2] * Math.cos(turn)];
+    t.stroke(add(add(at, side, a * t.between(.35, .95)), DOWN, b * t.between(.25, .7)), t.jitter(add(side, UP, .2), .3), t.jitter(add(DOWN, side, .12), .12), { mark: 'hanging', length: t.between(.45, .70), width: t.between(.15, .21), color: t.random() < .3 ? TONE.light : t.random() < .25 ? TONE.warm : TONE.leaf, light: .5 + t.about(.12), sky: .95, lift: .04, foot: true, rank: .15 + .85 * t.random(), wind: 1 });
+  }
+}
+
+/** A birch in leaf: airy heaps of small leaves on steep limbs, twigs that hang at their ends, and the white stem showing through. */
+export function birch(seed, { height = 6.8, stems = 1, spread = .12, wide = .27, first = .26, veil = .5 } = {}) {
+  const t = new Plant(seed), tree = grow(t, { height, stems, spread, wide, first }), { trunks, limbs } = tree;
   trunks.forEach((stem, i) => whiteBark(t, stem, { height: i ? height * .8 : height }));
   for (const { limb, reach, q, out } of limbs) {
-    t.bark(limb, { colors: [TONE.woodDark], to: .8, length: .34, light: .3, sky: .6 });
-    // masses first: a few large sprays that hold the crown together, also from far away
-    for (let i = 0; i < 2 + reach * 2.2; i++) {
-      const u = t.between(.25, 1), outer = ease(.2, 1, u), at = add(t.jitter(limb.at(u).p, .10 + .12 * reach), DOWN, .10 + .12 * reach), size = t.between(.42, .66) * (.55 + .4 * Math.min(1.2, reach));
-      t.stroke(at, t.jitter(add(out, UP, .3 + .4 * q), .4), t.jitter(add(DOWN, out, .35), .5), { mark: 'leaves', length: size, width: size * t.between(.58, .74), color: t.random() < .62 - .45 * outer ? TONE.deep : t.random() < .2 ? TONE.cool : TONE.leaf, light: .32 + .22 * outer + .08 * q + t.about(.06), sky: mix(.42, .85, outer), lift: 0, rank: .006 + .09 * t.random(), wind: .35 });
-    }
-    if (reach > .45) t.lump(add(limb.at(.6).p, DOWN, .10 + .14 * reach), [.10 + .16 * reach, .16 + .20 * reach, .10 + .16 * reach], { color: TONE.deep, light: .4, sky: .55, rough: .35, hidden: true });
-  }
-  for (const { from, way, long, out, q, u } of twigs) {
-    // a twig sets off in its own direction and then hangs
-    const outer = ease(.2, 1, u), n = unit(add(out, UP, .35)), bend = add(from, way, long * .25), lit = .36 + .24 * outer + .10 * q, links = Math.max(1, Math.round(long / .38));
-    t.stroke(t.jitter(from, .06), t.jitter(n, .5), t.jitter(way, .4), { mark: 'leaves', length: t.between(.26, .40), width: t.between(.17, .25), color: t.random() < .2 ? TONE.light : t.random() < .3 ? TONE.deep : TONE.leaf, light: lit + t.about(.1), sky: mix(.5, .95, outer), lift: .03, foot: true, wind: .6 });
-    let p = bend;
-    for (let i = 0; i < links; i++) {
-      const d = t.jitter(add(DOWN, out, .16 - .1 * i), .17), step = long / links * 1.05, roll = t.random();
-      t.stroke(p, t.jitter(n, .45), d, { mark: 'hanging', length: step * 1.35, width: t.between(.14, .22), color: roll < .14 + .2 * outer ? TONE.light : roll < .22 + .2 * outer ? TONE.warm : roll < .5 ? TONE.leaf : roll < .62 ? TONE.cool : roll < .74 - .1 * outer ? TONE.deep : TONE.leaf, light: lit + .06 * i + t.about(.12), sky: mix(.55, 1, outer), lift: .04 + .05 * t.random(), foot: true, rank: .08 + .92 * t.random(), wind: .5 + .5 * i / links });
-      p = add(p, unit(d), step);
+    t.bark(limb, { colors: [TONE.woodDark], to: .85, length: .34, light: .3, sky: .6 });
+    const many = Math.max(1, Math.round(reach * 2.1)), size = (.20 + .10 * Math.min(1.6, reach)) * mix(1.05, .8, q);
+    for (let i = 0; i < many; i++) {
+      const u = many > 1 ? mix(.40, 1, i / (many - 1)) : .8, outer = ease(.35, 1, u), a = size * t.between(.85, 1.25) * mix(1.1, .9, outer), b = a * t.between(.85, 1.15), at = add(t.jitter(limb.at(Math.min(1, u + t.about(.06))).p, .06), DOWN, b * .45);
+      clump(t, at, a, b, { out, outer, high: q, veil: veil * mix(1.2, .3, q) });
+      t.lump(at, [a * .8, b * .8, a * .8], { color: TONE.deep, light: .4, sky: .55, rough: .3, fine: 0, hidden: true });
     }
   }
   draw(t, tree); footing(t, height * wide * 1.1, { leaves: 60 });
@@ -82,11 +102,11 @@ export function birch(seed, { height = 6.8, stems = 1, spread = .12, wide = .27,
 /** Twigs of a bare branch, from near a lace of fine lines, from far a violet haze. */
 function lace(t, { from, way, long, out, u, upright = 0, frost = .5 }) {
   const n = unit(add(out, UP, .3)), outer = ease(.2, 1, u), hang = unit(add(add(way, UP, mix(-1.1, .5, upright)), out, .25)), pick = (...list) => list[Math.floor(t.random() * list.length)];
-  const net = (p, d, size, mark, color, light, rank) => t.stroke(p, t.jitter(n, .45), t.jitter(d, .15), { mark, length: size, width: size * t.between(.48, .60), color, light: light + t.about(.1), sky: mix(.7, 1, outer), kind: KIND.wood, lift: color === TONE.frost ? .06 : .02, foot: true, wind: .4, rank });
+  const net = (p, d, size, mark, color, light, rank, stay = false) => t.stroke(p, t.jitter(n, .45), t.jitter(d, .15), { mark, length: size, width: size * t.between(.48, .60), color, light: light + t.about(.1), sky: mix(.7, 1, outer), kind: KIND.wood, lift: color === TONE.frost ? .06 : .02, foot: true, wind: .4, rank, stay });
   net(from, way, long, 'twigs', pick(TONE.leaf, TONE.deep, TONE.warm), .45, .3 + .7 * t.random());
   net(add(from, way, long * .3), hang, long * 1.1, 'twigs', pick(TONE.leaf, TONE.leaf, TONE.light), .5, .3 + .7 * t.random());
   if (t.random() < frost) net(add(add(from, way, long * .2), UP, .03), hang, long, 'twigs', TONE.frost, .55, .3 + .7 * t.random());
-  if (t.random() < .5) net(from, t.random() < .5 ? hang : way, long * t.between(1.1, 1.5), 'haze', pick(TONE.light, TONE.light, TONE.cool, TONE.frost), .52, .01 + .12 * t.random());
+  if (t.random() < .5) net(from, t.random() < .5 ? hang : way, long * t.between(1.1, 1.5), 'haze', pick(TONE.light, TONE.light, TONE.cool, TONE.frost), .52, .12 * t.random(), t.random() < .12);
 }
 
 /** Snow that lies on a limb. */

@@ -1,9 +1,13 @@
 // What grows below the trees and stands taller than the grass: stems, umbels, spires, reeds, ferns, garden flowers.
 // From the road these are seen small and only for a moment, so each has a few broad marks that say what it is, and fine ones for a closer look.
+import { FAR } from '../painter.js';
 import { TONE } from './dress.js';
 import { add, cross, ease, KIND, mix, Plant, toward, unit, UP } from './plant.js';
 
 const DOWN = [0, -1, 0];
+
+/* A small plant. In the distance its blossoms do not grow into slabs, they rather disappear, and the broad marks at the foot stay. */
+const plant = seed => new Plant(seed, FAR.flowers);
 
 /** A blade or a thin stem in two pulls of the brush, from its foot to its tip. lean: how far it goes to the side. bow: how much it bends over. Returns its tip. */
 function blade(t, foot, out, height, { lean = .25, bow = .3, width = .035, color = TONE.leaf, light = .5, mark = 'flick', rank = .1 + .9 * t.random(), kind = KIND.leaf } = {}) {
@@ -21,7 +25,7 @@ function clump(t, height, wide, many, colors = [TONE.deep, TONE.leaf]) {
 
 /** Tall grass with seed heads. */
 export function grass(seed, { height = .75, wide = .3, blades = 22, heads = .5 } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   clump(t, height * .62, wide, 6);
   for (let i = 0; i < blades; i++) {
     const a = i * 2.4 + t.about(.6), out = toward(a), high = height * t.between(.6, 1.12), roll = t.random();
@@ -34,7 +38,7 @@ export function grass(seed, { height = .75, wide = .3, blades = 22, heads = .5 }
 
 /** Cow parsley: white umbels on thin stems, feathery leaves below. */
 export function parsley(seed, { height = 1, stems = 4, wide = .3 } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   for (let i = 0; i < 7; i++) { const a = i * 2.4 + t.about(.4), out = toward(a, .35); t.stroke(add(at(a, .04), UP, t.between(.05, height * .4)), add(UP, out, .4), out, { mark: 'needles', length: t.between(.28, .42), width: t.between(.15, .22), color: i % 3 ? TONE.leaf : TONE.deep, light: .42 + t.about(.1), sky: .7, foot: true, rank: .04 + .5 * t.random(), wind: .45 }); }
   for (let i = 0; i < stems; i++) {
     const a = i * 2.4 + t.about(.4), out = toward(a), tip = blade(t, at(a, .05), out, height * t.between(.72, 1.05), { lean: t.between(.1, .34), bow: .06, width: .022, color: TONE.wood });
@@ -50,7 +54,7 @@ export function parsley(seed, { height = 1, stems = 4, wide = .3 } = {}) {
 
 /** Lupins, fireweed, foxgloves: a spire of blossoms that gets thinner and lighter toward its tip. slim: a loose spire with narrow leaves. */
 export function spire(seed, { height = .85, stems = 5, wide = .3, slim = false } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   for (let i = 0; i < stems * 3; i++) {
     const a = i * 2.4 + t.about(.4), out = toward(a, .3), y = height * (slim ? t.between(.1, .5) : t.between(.08, .38));
     t.stroke(add(at(a, wide * t.between(.1, .45)), UP, y), add(UP, out, .5), out, { mark: slim ? 'needles' : 'tuft', length: t.between(.16, .25), width: t.between(.10, .18), color: i % 4 ? TONE.leaf : TONE.deep, light: .42 + t.about(.1), sky: .7, foot: true, rank: .02 + .5 * t.random(), wind: .45 });
@@ -71,7 +75,7 @@ export function spire(seed, { height = .85, stems = 5, wide = .3, slim = false }
 
 /** Reeds at the shore. plume: feathery heads instead of brown clubs. */
 export function reeds(seed, { height = 1.6, wide = .5, stems = 18, plume = false } = {}) {
-  const t = new Plant(seed), wind = toward(t.random() * 6.28);
+  const t = plant(seed), wind = toward(t.random() * 6.28);
   clump(t, height * .5, wide, 5);
   for (let i = 0; i < stems; i++) {
     const a = i * 2.4 + t.about(.5), out = unit(add(toward(a), wind, .8)), foot = at(a, wide * Math.sqrt(i / stems)), high = height * t.between(.68, 1.08), tip = blade(t, foot, out, high, { lean: t.between(.02, .15), bow: t.between(.02, .10), width: .026, color: t.random() < .3 ? TONE.warm : TONE.leaf });
@@ -86,7 +90,7 @@ export function reeds(seed, { height = 1.6, wide = .5, stems = 18, plume = false
 
 /** A fern: fronds that rise and bow outward. */
 export function fern(seed, { height = .6, wide = .55, fronds = 9 } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   for (let i = 0; i < fronds; i++) {
     const a = i * 2.4 + t.about(.3), out = toward(a), long = wide * t.between(.8, 1.15), steps = 4;
     let p = at(a, .03);
@@ -101,7 +105,7 @@ export function fern(seed, { height = .6, wide = .55, fronds = 9 } = {}) {
 
 /** A sunflower with heavy leaves. All heads look the same way, toward the morning. */
 export function sunflower(seed, { height = 1.8, stalks = 3 } = {}) {
-  const t = new Plant(seed), face = unit([1, .12, 0]);
+  const t = plant(seed), face = unit([1, .12, 0]);
   for (let i = 0; i < stalks; i++) {
     const a = i * 2.1 + .5, foot = at(a, i ? .22 : 0), high = height * (i ? t.between(.68, .9) : 1), stalk = t.limb(foot, [t.about(.06), 1, t.about(.06)], high, [.022, .015], { wild: .05, steps: 5 }), top = stalk.at(1).p;
     t.bark(stalk, { colors: [TONE.leaf, TONE.deep], width: .035, length: .4, light: .5 });
@@ -117,7 +121,7 @@ export function sunflower(seed, { height = 1.8, stalks = 3 } = {}) {
 
 /** Hollyhocks against a warm wall. */
 export function hollyhock(seed, { height = 1.9, stalks = 4 } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   for (let i = 0; i < 8; i++) { const a = i * 2.4, out = toward(a, .2); t.stroke(add(at(a, .08), UP, t.between(.05, .4)), add(UP, out, .4), out, { mark: 'leaves', length: t.between(.28, .4), width: t.between(.2, .28), color: i % 3 ? TONE.leaf : TONE.deep, light: .42 + t.about(.08), sky: .7, foot: true, rank: .02 + .3 * t.random(), wind: .4 }); }
   for (let i = 0; i < stalks; i++) {
     const a = i * 2.4 + t.about(.3), high = height * t.between(.66, 1.05), stalk = t.limb(at(a, .16 * Math.sqrt(i)), [t.about(.08), 1, t.about(.08)], high, [.02, .008], { wild: .05, steps: 5 }), many = Math.round(high * 8), second = t.random() < .5;
@@ -134,8 +138,9 @@ export function hollyhock(seed, { height = 1.9, stalks = 4 } = {}) {
 
 /** Heather and blueberry: low cushions of the autumn wood. */
 export function heather(seed, { height = .34, wide = .55 } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   t.lump([0, 0, 0], [wide * .8, height * .62, wide * .7], { color: TONE.deep, light: .32, sky: .5, rough: .2 });
+  clump(t, height * .8, wide, 6, [TONE.leaf, TONE.deep, TONE.flower]);
   for (let i = 0; i < 74; i++) {
     const a = i * 2.4, far = Math.sqrt(i / 74), out = toward(a), p = add([Math.cos(a) * far * wide * .9, 0, Math.sin(a) * far * wide * .8], UP, height * .62 * Math.sqrt(1 - far * far * .9)), n = add(UP, out, far), purple = Math.sin(a * 1.3 + far * 5 + seed) > -.25;
     if (i % 2) t.stroke(p, add(out, UP, .6), t.jitter(add(UP, out, .5 * far), .25), { mark: 'tuft', length: t.between(.12, .2), width: t.between(.10, .16), color: purple ? TONE.leaf : t.random() < .5 ? TONE.warm : TONE.light, light: .42 + t.about(.1), sky: .8, lift: .01, foot: true, rank: .02 + .6 * t.random(), wind: .3 });
@@ -147,7 +152,7 @@ export function heather(seed, { height = .34, wide = .55 } = {}) {
 
 /** Dry stalks that stick out of the snow, each with a small white cap. */
 export function stalks(seed, { height = .65, many = 9, wide = .3 } = {}) {
-  const t = new Plant(seed);
+  const t = plant(seed);
   for (let i = 0; i < many; i++) {
     const a = i * 2.4 + t.about(.5), out = toward(a), high = height * t.between(.5, 1.1), umbel = t.random() < .45, tip = blade(t, at(a, wide * Math.sqrt(i / many)), out, high, { lean: t.between(.02, .3), bow: umbel ? .04 : t.between(.1, .4), width: .022, color: t.random() < .4 ? TONE.wood : TONE.leaf, kind: KIND.wood });
     if (i % 2) line(t, tip);

@@ -3,14 +3,14 @@ import * as T from 'three';
 import { BRUSH, GLASS } from './materials.js';
 import { dice, rgb } from './painter.js';
 
-const WARM = ['#ffd878', '#ffc04a', '#ffe496', '#ffa638', '#ffcb60'], NIGHT = ['#1f2c5c', '#27366e', '#1a2450', '#33427c'], LEAVES = ['#4c6b3a', '#6d8a3e', '#38543c'];
-const CLOTH = [['#ffe9c0', '#ffd49a'], ['#ff8f5a', '#e8663c'], ['#ffd9a0', '#f5b56a'], ['#f7e3d0', '#ffc9a0']];
-const WHITE = [255, 255, 255], NONE = [0, 0, 0], UP = Math.PI / 2;
+const WARM = ['#ffd878', '#ffc04a', '#ffe496', '#ffa638', '#ffcb60'], HONEY = ['#ffc55c', '#ffad3c', '#ffd588', '#ff9430', '#ffb94c'], NIGHT = ['#1f2c5c', '#27366e', '#1a2450', '#33427c'], LEAVES = ['#5f7f3c', '#8fa84e', '#a8b45a', '#4f7044'];
+const CLOTH = [['#ffe4b4', '#ffcc8c'], ['#ff8f5a', '#e8663c'], ['#ffd9a0', '#f5b56a'], ['#f8dec4', '#ffc090']];
+const WHITE = [255, 255, 255], NONE = [0, 0, 0], UP = Math.PI / 2, WINTER = -14;           // west of this x the lamps burn like honey
 
 /** Paints all windows of a place. mesh: see windowsOf in ../place.js. Adds to `out`, in island coordinates. */
 export function paintWindows(mesh, out) {
   const matrix = new T.Matrix4(), middle = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(), outward = new T.Vector3(), info = mesh.geometry.attributes.pane;
-  for (let i = 0; i < mesh.count; i++) {
+  for (let i = 0; i < mesh.instanceMatrix.count; i++) {
     mesh.getMatrixAt(i, matrix);
     matrix.extractBasis(right, up, outward);
     middle.setFromMatrixPosition(matrix);
@@ -29,10 +29,10 @@ export function paintWindows(mesh, out) {
       continue;
     }
     // the room: warm paint, brightest around its lamp
-    const lamp = (seed - .5) * .4, columns = Math.max(3, Math.round(width / .17));
+    const warm = middle.x < WINTER ? HONEY : WARM, lamp = (seed - .5) * .4, columns = Math.max(3, Math.round(width / .17));
     for (let k = 0; k < 2; k++) for (let c = 0; c < columns; c++) {
       const x = -.5 + (c + .5) / columns, near = 1 - Math.min(1, Math.hypot(x - lamp, .15) * 1.7);
-      dab(x, (k - .5) * .46 + loose() * .06, UP + loose() * .14, height * .58, width / columns * 1.25, BRUSH.loaded, pick(WARM), .22 + .22 * near + .08 * random(), .003 + .002 * random());
+      dab(x, (k - .5) * .46 + loose() * .06, UP + loose() * .14, height * .58, width / columns * 1.25, BRUSH.loaded, pick(warm), .22 + .22 * near + .08 * random(), .003 + .002 * random());
     }
     const cloth = CLOTH[seed * 97 % 4 | 0];
     if (seed * 13 % 1 > .25) for (const side of [-1, 1]) for (let k = 0; k < 3; k++) dab(side * (.47 - k * .055), .02 + loose() * .04, UP + side * k * .05, height * (.94 - k * .05), width * .085, BRUSH.long, cloth[k % 2], .16 + .05 * random(), .008 + k * .001);
@@ -41,14 +41,38 @@ export function paintWindows(mesh, out) {
     const story = seed * 57 % 1, sill = -.5;
     if (story < .42) for (let k = -3; k <= 3; k++) dab(k * .09, sill + .30 - Math.abs(k) * .055, 0, .045, .045, BRUSH.drop, '#fff6d0', .95, .014);
     else if (story < .75) {
-      dab(.18, sill + .08, UP, height * .14, width * .14, BRUSH.dab, '#9a4a2c', .05, .012);
-      for (let k = 0; k < 5; k++) dab(.18 + loose() * .22, sill + .22 + random() * .12, UP + loose() * 1.8, height * .20, width * .07, BRUSH.flick, pick(LEAVES), .05, .014);
+      const x = .18 + loose() * .12;                   // slim leaves that fan out from a pot, with the light of the room behind them
+      dab(x, sill + .07, 0, width * .12, height * .11, BRUSH.dab, '#b8643c', .22, .012);
+      for (let k = -3; k <= 3; k++) dab(x + k * .026, sill + .20 - Math.abs(k) * .012, UP - k * .30 + loose() * .2, height * (.21 - .02 * Math.abs(k)), width * .05, BRUSH.flick, pick(LEAVES), .20 + .12 * random(), .014);
     }
   }
 }
 
-/** What lies under those strokes, and what the water mirrors: a warm or a dark pane. */
-export const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
+/** The panes under those strokes, all windows of the island as one mesh. take(mesh) moves the windows of a place over there. */
+export function makePanes(kit, room = 600) {
+  const quad = new T.PlaneGeometry(1, 1), mesh = new T.InstancedMesh(quad, paneMaterial(kit), room), pane = new T.InstancedBufferAttribute(new Float32Array(room * 4), 4), matrix = new T.Matrix4();
+  quad.setAttribute('pane', pane);
+  mesh.name = 'panes';
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    take(windows) {
+      const from = windows.geometry.attributes.pane, count = Math.min(windows.count, room - mesh.count);
+      for (let i = 0; i < count; i++) {
+        windows.getMatrixAt(i, matrix);
+        mesh.setMatrixAt(mesh.count, matrix);
+        pane.copyAt(mesh.count++, from, i);
+      }
+      mesh.instanceMatrix.needsUpdate = pane.needsUpdate = true;
+      windows.count -= count;                          // nothing is drawn twice
+    },
+    dispose() { quad.dispose(); mesh.material.dispose(); mesh.dispose(); },
+  };
+}
+
+/** A warm or a dark pane. The water mirrors it too. */
+const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
   uniforms: U,
   vertexShader: /* glsl */`
     attribute vec4 pane; varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
@@ -57,6 +81,7 @@ export const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
     varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
     void main() {
       float d = length(vUv - vec2(.5 + (vPane.x - .5) * .4, .62)); vec3 lit = mix(vec3(1.5, .86, .30), vec3(.95, .34, .08), smoothstep(.0, .75, d)) * (.55 + .55 * uLamp);
-      gl_FragColor = vec4(mix(mix(paper(vP, vN, 0.), vec3(.03, .045, .12), step(.5, arrived(vP, .5))), lit, vPane.y), 1.);
+      float here = step(.5, arrived(vP, .5));          // as long as it is only drawn, a lit window is a flat warm patch
+      gl_FragColor = vec4(mix(mix(paper(vP, vN, 0.), vec3(.03, .045, .12), here), mix(vec3(1., .571, .133), lit, here), vPane.y), 1.);
     }`,
 });

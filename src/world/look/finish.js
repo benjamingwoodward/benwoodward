@@ -1,14 +1,17 @@
 // The last step: a soft glow around the brightest paint, the weave of the canvas, and a gentle grade.
 import * as T from 'three';
+import { drawable } from './drawable.js';
 
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-/* Keeps only what is brighter than paint can be: lamps and windows. */
+/* Keeps only what is brighter than paint can be: lamps and windows. A pixel that is "not a number" counts as black, or the glow would spread it over the whole picture.
+   The test for that looks at the bits, because Safari's compiler removes every other one. */
 const BRIGHT = /* glsl */`
-uniform sampler2D uPicture; uniform vec2 uPixel; varying vec2 vUv;
+uniform sampler2D uPicture; uniform vec2 uPixel; uniform float uFlat; varying vec2 vUv;
+vec3 sane(vec3 c) { return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec3(0x7f800000u))) ? vec3(0.) : c; }
 void main() {
   vec3 c = vec3(0.);
-  for (int i = 0; i < 4; i++) c += max(min(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb, 6.) - .92, 0.) * .25;
+  for (int i = 0; i < 4; i++) c += max(min(sane(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb), 6.) - .92 - uFlat, 0.) * .25;
   gl_FragColor = vec4(c, 1.);
 }`;
 const BLUR = /* glsl */`
@@ -19,23 +22,28 @@ void main() {
   gl_FragColor = vec4(c * .82, 1.);
 }`;
 const LAST = /* glsl */`
-uniform sampler2D uPicture, uGlow; uniform vec2 uSize; varying vec2 vUv;
+uniform sampler2D uPicture, uGlow; uniform vec2 uSize; uniform float uFlat; varying vec2 vUv;
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  vec3 c = min(texture2D(uPicture, vUv).rgb, 1.) + texture2D(uGlow, vUv).rgb * vec3(1., .62, .36) * .9; vec2 p = vUv * uSize, q = vUv - .5;
+  vec3 c = texture2D(uPicture, vUv).rgb; vec2 p = vUv * uSize, q = vUv - .5;
+  float most = max(c.r, max(c.g, c.b)); if (most > 1.) c = mix(c / most, vec3(1.), min((most - 1.) * .10, .5));             /* a golden window stays golden */
+  vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));      /* lamps glow golden, cold lights keep their color */
   float weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + (hash(floor(p / 1.5)) - .5) * .5;
-  gl_FragColor = vec4(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22), 1.);
+  gl_FragColor = vec4(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 1.);
 }`;
 
-/** Draw the scene into `picture`, then call show(). samples: how often the edges of a pixel are looked at. */
-export function makeFinish(renderer, samples = 4) {
-  const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, depthBuffer: false, ...options });
-  const picture = target({ samples, depthBuffer: true }), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() };
+/**
+ * Draw the scene into `picture`, then call show(). uFlat: a uniform, 1 while the picture has to equal the sheet of paper on the page exactly, see drawing/sheet.js. Then nothing glows.
+ * samples: how often the edges of a pixel are looked at.
+ */
+export function makeFinish(renderer, uFlat, samples = 4) {
+  const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { ...drawable(renderer), depthBuffer: false, ...options });
+  const picture = target({ ...drawable(renderer, samples), depthBuffer: true }), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() };
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
-  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel });
+  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
-  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size });
+  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);

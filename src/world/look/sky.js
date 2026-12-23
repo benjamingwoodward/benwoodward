@@ -1,37 +1,24 @@
-// The sky: large level strokes, close to each other in color, and one bright band along the horizon. It stays calm, so that everything in front of it can speak.
-// Stars, moon and northern lights are in air/.
+// The sky: strokes on a sphere around the viewer. What each sky looks like is composed in skies.js, here it is drawn.
+// While one light of the day turns into the next, the new sky is painted over the old one, stroke by stroke. Stars, moon and northern lights are in air/.
 import * as T from 'three';
 import { DAB } from './brushes.js';
-import { BRUSH } from './materials.js';
-import { dice } from './painter.js';
+import { MOON } from './hours.js';
+import { composeSky } from './skies.js';
+import { CORNER } from './shapes.js';
 import { PLACE, QUAD } from './strokes.js';
 import { WATER } from './water.js';
 
-/** The painted sky as a function. Angles in radians: x around the horizon, y up. uSky: see hours.js. */
+/** The plain sky as a function. Angles in radians: x around the horizon, y up. uSky: see hours.js. */
 export const HEAVEN = /* glsl */`
 uniform vec3 uSky[7];
 vec2 angles(vec3 d) { return vec2(atan(d.z, d.x), asin(clamp(d.y, -1., 1.))); }
 vec3 toward(vec2 a) { return vec3(cos(a.x) * cos(a.y), sin(a.y), sin(a.x) * cos(a.y)); }
-/* Clouds as a painter blocks them in: long flat banks. Wraps around the horizon without a seam. */
-float bank(vec2 a) {
-  vec2 p = vec2(cos(a.x), sin(a.x)) * (2.0 + 17. * a.y) + uTime * .002;
-  return noise(p) * .56 + noise(p * 2.1 + 5.) * .30 + noise(p * 4.7 + 11.) * .14;
-}
-vec3 ramp(float e) {
-  vec3 c = mix(uSky[0], uSky[1], smoothstep(-.01, .065, e)); c = mix(c, uSky[2], smoothstep(.05, .15, e)); c = mix(c, uSky[3], smoothstep(.13, .29, e));
-  return mix(c, uSky[4], smoothstep(.27, .62, e));
-}
-/* The light of the sky at a. r: random numbers of a stroke, so that neighbors differ a little. */
-vec3 heaven(vec2 a, vec4 r) {
-  vec3 d = toward(a); float b = bank(a), s = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), uSun), 0.);
-  vec3 c = ramp(a.y + (r.y - .5) * .016 + (b - .5) * .03);
-  /* the sun stands low, so the bellies of the clouds are lit */
-  float under = bank(a - vec2(0., .02)) - b, cloud = smoothstep(.52, .64, b + (r.x - .5) * .05) * smoothstep(.0, .05, a.y) * (1. - smoothstep(.22, .42, a.y));
-  c = mix(c, mix(uSky[6], uSky[5], smoothstep(-.05, .06, -under + (r.z - .5) * .04 + s * .03)), cloud * .62);
-  return c + uSunC * (pow(s, 40.) * .20 + pow(s, 700.) * 1.2);
+vec3 heaven(vec2 a) {
+  vec3 d = toward(a), c = mix(uSky[0], uSky[1], smoothstep(-.01, .065, a.y)); c = mix(c, uSky[2], smoothstep(.05, .15, a.y)); c = mix(c, uSky[3], smoothstep(.13, .29, a.y)); c = mix(c, uSky[4], smoothstep(.27, .62, a.y));
+  float s = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), uSun), 0.); return c + uSunC * (pow(s, 40.) * .20 + pow(s, 700.) * 1.2);
 }
 /* 1: closed paint, 0: bare paper */
-float skyPaint(vec2 a) { return clamp(1.10 - smoothstep(.30, .62, a.y + (noise(vec2(a.x * 3., a.y * 7.)) - .5) * .14 - (bank(a) - .5) * .20), 0., 1.); }
+float skyPaint(vec2 a) { return clamp(1.10 - smoothstep(.34, .66, a.y + (noise(vec2(cos(a.x), sin(a.x)) * 5. + a.y * 7.) - .5) * .22), 0., 1.); }
 `;
 
 /* The paper behind it: compass and height angles, and circles around the sun, washed with a thin coat of the sky. */
@@ -42,55 +29,103 @@ void main() {
   vec3 d = normalize(vD); vec2 a = angles(d), g = a * 57.29578;
   float ink = (rule(g.x, .5) + rule(g.y, .5)) * .07 + (rule(g.x / 5., .9) + rule(g.y / 5., .9)) * .20, o = acos(clamp(dot(d, uSun), -1., 1.)) * 57.29578;
   ink += rule(o / 10., 1.) * .42 * step(2., o) + line(o - 3., 1.4) * .7;
-  vec3 sheet = uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55, wash = tone(heaven(a, vec4(.5))) * .97;
-  vec3 c = mix(sheet, wash, smoothstep(.45, 1.05, skyPaint(a) + (noise(g * .45) - .5) * .4));
-  if (d.y < 0.) c = openSea(cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4), vec4(.5));      // the sea behind everything that is drawn as water
+  vec3 sheet = uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55, c = mix(sheet, tone(heaven(a)), smoothstep(.45, 1.05, skyPaint(a) + (noise(g * .45) - .5) * .4) * skyArrived(d, 1.));
+  if (d.y < 0.) c = mix(uPaper * .64, openSea(cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4), vec4(.5)), uBeyond);      // the sea behind everything that is drawn as water
   gl_FragColor = vec4(c, 1.);
 }`;
 
+/* The sky is painted after everything that stands in front of it, and its topmost strokes come first. So hardly any paint is wasted on what nobody sees.
+   aSpot: angles, length, width. aWay: direction, brush + 32 * how many strokes lie on this one, dryness, and the number of the sky with a random number
+   behind the point. aTint: color, and how strongly it shines (1/4 is normal). Moon, stars and northern lights hang in front of .99994, see air/. */
 const STROKE = /* glsl */`
-attribute vec4 aSpot, aDice;
+uniform vec3 uSkies; attribute vec4 aSpot, aWay, aTint;         /* uSkies: the number of the old sky, of the new one, and how much of the new one is there */
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
-  vec2 a = aSpot.xy; vec4 r = aDice; vec3 d = toward(a); vec4 seen = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.3) return;
-  float full = skyPaint(a); if (r.w > full) return;
+  vec2 a = aSpot.xy; float r = fract(aWay.w), hour = floor(aWay.w), mine = hour == uSkies.x ? 1. - uSkies.z : hour == uSkies.y ? uSkies.z : 0.; if (mine <= 0.) return;
+  vec3 d = toward(a); vec4 seen = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.3) return;
+  float full = skyPaint(a), grow = smoothstep(0., .1, smoothstep(0., .75, mine) * 1.1 - r), come = skyArrived(d, r); if (r > full || grow <= 0. || come <= 0.) return;      // come: it is pulled out from its start
 
-  /* strokes lie level and bend a little around the clouds */
-  float h = .02, b = bank(a); vec2 slope = vec2(bank(a + vec2(h, 0.)) - b, bank(a + vec2(0., h)) - b) / h, rim = vec2(-slope.y, slope.x); if (rim.x < 0.) rim = -rim;
-  vec2 along = normalize(vec2(1., 0.) + rim * .02 * smoothstep(.42, .54, b) * (1. - smoothstep(.64, .78, b)));
-  float turn = atan(along.y, along.x) + (r.y - .5) * .14; vec3 E = normalize(vec3(-sin(a.x), 0., cos(a.x))), U = cross(E, d); U *= sign(U.y + 1e-5);
-  vec3 D = E * cos(turn) + U * sin(turn), S = -E * sin(turn) + U * cos(turn), P = d + D * aSpot.z * position.x + S * aSpot.w * position.y;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * P, 1.); gl_Position.z = gl_Position.w * (.99995 - r.x * .00002);
+  float n = mod(aWay.y, 32.), over = floor(aWay.y / 32.) + (hour == uSkies.y ? 0. : 128.); vec2 k = corner(position.xy, n, 1.);
+  vec3 E = normalize(vec3(-sin(a.x), 0., cos(a.x))), U = cross(E, d); U *= sign(U.y + 1e-5);
+  vec3 D = E * cos(aWay.x) + U * sin(aWay.x), S = -E * sin(aWay.x) + U * cos(aWay.x), P = d + D * aSpot.z * (come * (k.x + 1.) - 1.) + S * aSpot.w * grow / .74 * k.y;
+  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * P, 1.); gl_Position.z = gl_Position.w * (.99994 + over * 2.2e-7); vUv = brush(k, n, 1.); if (!leads()) return;
 
-  vec3 c = turnHue(tone(heaven(a, r)), (r.y - .5) * .12, 1.08) * (.975 + .05 * r.z);
-  vC = c; vC2 = turnHue(c, (r.x - .5) * .25, 1.08) * (.94 + .12 * r.y); vShine = c * .10;
-  vec3 L = normalize(uUpward * .8 - uRight * .6); vRelief = vec4(dot(L, D), dot(L, S), dot(L, D) * .5, dot(L, S) * .5) * .42;
-  float n = full < .7 && r.x < .6 ? ${BRUSH.dry}. : r.z < .62 ? ${BRUSH.soft}. : r.z < .9 ? ${BRUSH.long}. : ${BRUSH.loaded}.;
-  vUv = brush(position.xy, n + mod(floor(r.z * 97.), 4.), 1.); vDry = .26 + .28 * r.y + (1. - full) * .12;
+  vec3 c = toLinear(aTint.rgb) * aTint.a * 4., L = normalize(uUpward * .8 - uRight * .6); float q = fract(r * 57.31);
+  vC = c; vC2 = turnHue(c, (q - .5) * .22, 1.06) * (.95 + .10 * fract(r * 91.7)); vShine = c * .08;
+  vRelief = vec4(dot(L, D), dot(L, S), dot(L, D) * .5, dot(L, S) * .5) * .36;
+  vDry = aWay.z + (1. - full) * .12;
 }`;
 
-/** Large strokes first: how many, how high up they reach, and their length and width in radians. No stroke is wider than a twentieth of the picture. */
-const LAYERS = [[1700, .72, .300, .031], [3000, .62, .180, .021], [1500, .42, .095, .011]];
+const LAST = 100;                                      // drawn after everything else that is not transparent
+const JUMP = 2.5, REPAINT = 1.2;                       // hours per second: faster than any car. And seconds that a new sky needs
 
-export function makeSky({ U, GLSL }) {
-  const random = dice(11), spots = [], numbers = [];
-  for (const [count, top, length, width] of LAYERS) for (let i = 0; i < count; i++) {
-    const height = -.02 + top * random() ** 1.15, around = (i + random()) / count * Math.PI * 14.26 % (Math.PI * 2) - Math.PI;
-    spots.push(around, height, length * (.6 + .8 * random()), width * (.7 + .5 * random()));
-    numbers.push(random(), random(), random(), random());
-  }
+/** hours: from hours.js, with the colors of every sky. */
+export function makeSky({ stage, U, GLSL }, hours) {
   const page = new T.ShaderMaterial({
-    uniforms: U, depthTest: false, depthWrite: false, fragmentShader: `${GLSL.LIT}${GLSL.PAPER}${WATER}${HEAVEN}${PAGE}`,
+    uniforms: U, depthWrite: false, fragmentShader: `${GLSL.LIT}${GLSL.PAPER}${WATER}${HEAVEN}${PAGE}`,
     vertexShader: 'varying vec3 vD; void main() { vec4 p = vec4(position.xy, 1., 1.), v = inverse(projectionMatrix) * p; vD = transpose(mat3(viewMatrix)) * v.xyz; gl_Position = p; }',
   });
-  const paint = new T.ShaderMaterial({ uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${HEAVEN}${STROKE}`, fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true, depthWrite: false });
-  const dome = new T.Mesh(new T.PlaneGeometry(2, 2), page), geometry = new T.InstancedBufferGeometry(), strokes = new T.Mesh(geometry, paint);
-  geometry.index = QUAD.index;
-  geometry.setAttribute('position', QUAD.attributes.position);
-  geometry.setAttribute('aSpot', new T.InstancedBufferAttribute(new Float32Array(spots), 4));
-  geometry.setAttribute('aDice', new T.InstancedBufferAttribute(new Float32Array(numbers), 4));
+  const paint = new T.ShaderMaterial({ uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${HEAVEN}${STROKE}`, fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true, depthFunc: T.LessDepth });
+  const dome = new T.Mesh(new T.PlaneGeometry(2, 2), page), strokes = new T.Group(), skies = [];
   dome.name = 'sky'; strokes.name = 'sky strokes';
-  dome.renderOrder = -10; strokes.renderOrder = -9;
-  dome.frustumCulled = strokes.frustumCulled = false;
-  return { dome, strokes, count: spots.length / 4, dispose() { for (const thing of [page, paint, dome.geometry, geometry]) thing.dispose(); } };
+  dome.renderOrder = LAST;
+  dome.frustumCulled = false;
+
+  /** What composeSky wants to know about an hour. */
+  const orderOf = hour => { const { colors, sun: [angle, height], moon } = hours[hour]; return [hour, colors, { az: -angle, el: moon ? height * MOON : height }]; };
+  const hang = (hour, { spots, ways, tints }) => {
+    const geometry = new T.InstancedBufferGeometry(), mesh = new T.Mesh(geometry, paint);
+    for (let i = 3; i < ways.length; i += 4) ways[i] = hour + ways[i] * .999;
+    geometry.index = QUAD.index;
+    geometry.setAttribute('position', QUAD.attributes.position);
+    geometry.setAttribute('aSpot', new T.InstancedBufferAttribute(spots, 4));
+    geometry.setAttribute('aWay', new T.InstancedBufferAttribute(ways, 4));
+    geometry.setAttribute('aTint', new T.InstancedBufferAttribute(tints, 4, true));
+    mesh.frustumCulled = false;
+    mesh.layers.mask = strokes.layers.mask;
+    strokes.add(mesh);
+    return mesh;
+  };
+  /** The sky of an hour. If it is needed before `prepare` came to it, it is composed on the spot. */
+  const skyOf = hour => skies[hour] ??= hang(hour, composeSky(...orderOf(hour)));
+
+  /** Composes the other skies one after the other, the next ones along the road first. */
+  const prepare = async first => {
+    for (let i = 1; i < hours.length; i++) {
+      const hour = (first + i) % hours.length;
+      await new Promise(done => setTimeout(done, 60));
+      if (gone) return;
+      if (skies[hour]) continue;
+      const [made] = stage.files ? await stage.files.load({ sky: orderOf(hour) }, () => 9) : [composeSky(...orderOf(hour))];
+      if (!gone) skies[hour] ??= hang(hour, made);
+    }
+  };
+
+  const now = U.uSkies = { value: new T.Vector3() };
+  let last = 0, waiting = false, begun = false, gone = false;
+
+  return {
+    dome, strokes, paint,
+    /**
+     * Call once per frame. Along the road the sky follows the light. When the light jumps over several hours, the old sky waits until
+     * it has arrived, and then the new one is painted over it. jumped: do it at once.
+     */
+    update(dt, jumped) {
+      const hour = U.uHour.value, speed = Math.abs(hour - last) / Math.max(dt, 1e-3), shown = now.value;
+      last = hour;
+      U.uShineY.value = Math.sin(Math.asin(U.uSun.value.y) * (hours[Math.round(hour)].moon ? MOON : 1));
+      if (jumped) waiting = false; else if (speed > JUMP) waiting = true;
+      if (!waiting) shown.set(Math.floor(hour + 1e-3), Math.floor(hour + 1e-3) + 1, Math.max(hour - Math.floor(hour + 1e-3), 0));
+      else if (speed < 1) {
+        if (Math.round(hour) !== shown.y) shown.set(shown.z < .5 ? shown.x : shown.y, Math.round(hour), 0);
+        shown.z = Math.min(shown.z + dt / REPAINT, 1);
+        waiting = shown.z < 1 && shown.x !== shown.y;
+      }
+      for (const mesh of strokes.children) mesh.visible = false;
+      if (shown.z < 1) Object.assign(skyOf(shown.x), { visible: true, renderOrder: LAST - 1 });
+      if (shown.z > 1e-3) Object.assign(skyOf(shown.y), { visible: true, renderOrder: LAST - 2 });
+      if (!begun) { begun = true; prepare(shown.x).catch(() => {}); }
+    },
+    dispose() { gone = true; for (const { geometry } of strokes.children) geometry.dispose(); for (const thing of [page, paint, dome.geometry]) thing.dispose(); },
+  };
 }

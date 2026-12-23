@@ -64,7 +64,7 @@ const SKIES = [
   } },
   { name: 'sunrise', idea: 'rays', view: -65, paint(sheet, p, { az, el }) {
     wash(sheet, { size: 14, wild: 5, calm: 1.9, glow: { az, el, reach: 34, much: .7, color: p[5] } });
-    rays(sheet, { az, el, light: toLab('#ffe2b4'), count: 11, reach: 46, much: .7 });
+    rays(sheet, { az, el, light: toLab('#ffe2b4'), count: 8, reach: 40, much: .46 });
     halo(sheet, { az, el, color: toLab('#fff0bc'), reach: 11, much: 1, disc: 1.4, white: toLab('#fffdf0'), count: 200 });
     banks(sheet, { lit: toLab('#fff0b8'), dark: p[6], clear: .85 }, [[-86, 2.0, 38, 1.2], [-26, 2.6, 34, 1.1], [70, 4, 80, 1.6], [160, 5, 90, 1.8]]);
   } },
@@ -72,7 +72,7 @@ const SKIES = [
 
 /**
  * Paints the sky of an hour. colors: seven hex colors. light: where the sun or the moon stands, { az, el }.
- * Returns { spots, ways, tints }: four numbers per stroke each, in the order in which they lie on each other. See aSpot, aWay and aTint in sky.js.
+ * Returns { spots, ways, tints }: four numbers per stroke each, the topmost stroke first. See aSpot, aWay and aTint in sky.js.
  */
 export function composeSky(hour, colors, light) {
   const sheet = makeSheet(colors, hour + 3);

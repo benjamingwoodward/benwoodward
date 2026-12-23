@@ -25,34 +25,36 @@ const DRESSES = {
   ],
   birch: [                                             // spring, summer, gold, last leaves
     dress({ leaves: .85 }, BIRCH, '#4c6f30 #8bb042 #c6da5c #e2e678 #68a662', '#d9d08a #b9a25a', SNOW, GROUND.spring),
-    dress({ litter: .25 }, BIRCH, '#244530 #55853a #96b64a #c0be50 #40806a', '#b9a25a #9a8248', SNOW, GROUND.summer),
+    dress({ litter: .25 }, BIRCH, '#2f5c48 #5f9440 #a2c250 #cdc858 #4f9484', '#b9a25a #9a8248', SNOW, GROUND.summer),
     dress({ litter: 1 }, BIRCH, '#8a5522 #dd9f2d #f7cf48 #f08a30 #b0a83e', '#b9a25a #9a8248', SNOW, GROUND.gold),
     dress({ leaves: .4, litter: 1 }, BIRCH, '#74431f #c98328 #eab53c #d8652a #94803a', '#b9a25a #9a8248', SNOW, GROUND.gold),
   ],
-  bare: [                                              // a birch without leaves: twigs of plum and wine, and frost
+  bare: [                                              // a birch without leaves: twigs of plum and wine, and frost. Then the first buds
     dress({ ...COLD, sway: .8, shine: 0 }, BIRCH, '#3a2a48 #5f4260 #9a7c96 #8a4a50 #6a70a8', '#c8402f #e2683a', '#f4f2f6 #e6e4f4', GROUND.summer),
+    dress({ litter: 0, sway: .8, shine: .2 }, BIRCH, '#4a2c40 #7c4a54 #a98a5e #96534c #6f74a0', '#c8402f #e2683a', '#f4f2f6 #b4bc62', GROUND.summer),
   ],
   alder: [                                             // dark bark, and red berries on the rowan
     dress({ ...COLD, flowers: 1, sway: .8, shine: 0 }, '#2c2632 #4d4450 #7a7078 #1f1a24', '#2f2840 #4c3f58 #8a7c96 #6b4a4a #666e98', '#c8372c #e0602f', '#f4f2f6 #e6e4f4', GROUND.summer),
   ],
-  thicket: [                                           // bare rods: red dogwood, golden willow
+  thicket: [                                           // bare rods: red dogwood, golden willow, and a willow with catkins
     dress({ ...COLD, shine: 0 }, '#6a2a34 #9c3a38 #c65a44 #1f1a24', '#5a3040 #8a4048 #b8707a #a84a3c #7a6a98', '#c8372c #e0602f', '#f4f2f6 #e6e4f4', GROUND.summer),
     dress({ ...COLD, shine: 0 }, '#6a4a2a #a87434 #d2a04a #1f1a24', '#5a4438 #8f6c40 #c09a62 #b8803c #7a7494', '#c8372c #e0602f', '#f4f2f6 #e6e4f4', GROUND.summer),
+    dress({ litter: 0, shine: .2 }, '#6a4a2a #a87434 #d2a04a #1f1a24', '#5f4a34 #94743c #c4a85a #b8803c #7a7494', '#c8372c #e0602f', '#f4f2f6 #f2edd2', GROUND.summer),
   ],
   oak: [                                               // spring, summer, amber, red
     dress({ leaves: .9, sway: .6 }, OAK, '#48662e #8aac42 #c2d458 #dcd870 #62985a', '#f2dce0 #e8b8c4', SNOW, GROUND.spring),
-    dress({ litter: .25, sway: .6 }, OAK, '#1f3f28 #477a34 #8aa842 #bcba4a #347058', '#b9a25a #9a8248', SNOW, GROUND.summer),
+    dress({ litter: .25, sway: .6 }, OAK, '#2a553c #4c8238 #8fae46 #c0be50 #418070', '#b9a25a #9a8248', SNOW, GROUND.summer),
     dress({ litter: 1, sway: .6 }, OAK, '#74401f #c8702a #ec9f38 #f4c650 #908c38', '#b9a25a #9a8248', SNOW, GROUND.rust),
     dress({ leaves: .9, litter: 1, sway: .6 }, '#3a2f2c #66554a #8e7b69 #75804f', '#5a2226 #b03a28 #e0662d #f4a03e #7f3c4c', '#b9a25a #9a8248', SNOW, GROUND.red),
   ],
   apple: [                                             // in blossom, in leaf, with red apples
     dress({ leaves: .75, flowers: 1, sway: .6 }, APPLE, '#5d7a44 #92b257 #c4d674 #e6dca0 #8ea88c', '#fbf0ee #f3bccb', SNOW, '#f0dfe0 #e3b7c3 #76a045'),
-    dress({ litter: .2, sway: .6 }, APPLE, '#28492c #54823c #92ae4a #bcb956 #437a5c', '#d4d08a #b0ba5a', SNOW, GROUND.summer),
+    dress({ litter: .2, sway: .6 }, APPLE, '#305a40 #568842 #96b24e #c0bd5a #4a8670', '#d4d08a #b0ba5a', SNOW, GROUND.summer),
     dress({ flowers: .22, litter: .8, sway: .6 }, APPLE, '#4a4a24 #8a8a34 #c4a840 #e2b848 #6a7c40', '#d23a28 #e8703a', SNOW, GROUND.gold),
   ],
   bush: [                                              // white blossom, green, red and orange
     dress({ flowers: 1, sway: .7 }, APPLE, '#466a34 #7da646 #b8cf62 #d8d884 #6a9c70', '#fbf8ee #e9ecd2', SNOW, GROUND.spring),
-    dress({ sway: .7 }, APPLE, '#24452c #4f8038 #8cac48 #b6b650 #3c7660', '#d4d08a #b0ba5a', SNOW, GROUND.summer),
+    dress({ sway: .7 }, APPLE, '#2c563e #52863c #90b04c #bab954 #458270', '#d4d08a #b0ba5a', SNOW, GROUND.summer),
     dress({ litter: .8, sway: .7 }, APPLE, '#5f2a26 #b4472c #e07c32 #f0b24a #8a5a50', '#d23a28 #e8703a', SNOW, GROUND.red),
   ],
   rose: [                                              // pink flowers, then red hips
@@ -89,14 +91,21 @@ const DRESSES = {
   ],
 };
 
+/* Which dress of its list a plant wears in spring, summer, autumn, late autumn (the hill, where gold would be too loud), winter, and while the
+   snow melts. A list in here: one of them, by luck. Kinds that are missing have only one dress, or one for every luck. */
+const SEASONS = ['spring', 'summer', 'autumn', 'late', 'winter', 'thaw'];
+const WHEN = {
+  spruce: [0, 0, 0, 0, 1, .3], pine: [0, 0, 0, 0, 1, .3], juniper: [0, 0, 0, 0, 1, .2], birch: [0, 1, [1.8, 2, 2, 2.3], 1.15, 3, 0], oak: [0, 1, [2, 2, 3], 3, 3, 0], apple: [0, 1, 2, 2, 2, 0],
+  bare: [1, 1, 1, 1, 0, 1], thicket: [2, 2, 2, 2, [0, 1], 2], bush: [0, 1, 2, 2, 2, 0], rose: [0, 0, 1, 1, 1, 0], meadow: [0, .25, [1, .7], .7, 2, .6], fireweed: [0, 0, [.6, 1], 1, 1, 0],
+};
+
 export const COLUMNS = 20;
 const NAMES = Object.keys(DRESSES), rows = NAMES.flatMap(name => DRESSES[name]);
 
-/** The number of the row for a plant and a season: 0 is the first dress of its list, 1 the second, 1.4 between the second and the third. */
-export function rowOf(name, season = 0) {
-  let first = 0;
-  for (const other of NAMES) { if (other === name) return first + Math.min(Math.max(season, 0), DRESSES[name].length - 1); first += DRESSES[other].length; }
-  throw new Error(`no dress for ${name}`);
+/** The number of the row for a plant. season: one of SEASONS, or a number: 0 is the first dress of the list, 1 the second, 1.4 between the second and the third. luck: 0 to 1. */
+export function rowOf(name, season, luck = 0) {
+  const list = DRESSES[name], many = list.length, choice = typeof season === 'number' ? season : WHEN[name] ? WHEN[name][SEASONS.indexOf(season)] : Array.from({ length: many }, (_, i) => i), first = NAMES.slice(0, NAMES.indexOf(name)).reduce((sum, other) => sum + DRESSES[other].length, 0);
+  return first + Math.min(Array.isArray(choice) ? choice[Math.floor(luck * 7919 % 1 * choice.length)] : choice, many - 1);
 }
 
 const share = v => Math.round(Math.min(1, v) * 255), rgb = hex => { const v = parseInt(hex.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; };
@@ -110,5 +119,5 @@ export function dressTable() {
   });
   return { data, width: COLUMNS, height: rows.length };
 }
-/** The dress that has the larger share, with colors as numbers. For the dark shapes. */
-export const dressOf = row => { const { colors, ...parts } = rows[Math.round(row)]; return { ...parts, colors: colors.map(rgb) }; };
+/** How much a plant in this dress gives way to the wind. */
+export const swayOf = row => rows[Math.round(row)].sway;

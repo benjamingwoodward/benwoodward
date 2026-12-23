@@ -1,42 +1,98 @@
-// The dark shape under the strokes of the plants, one mesh per place. It fills the gaps, throws the shadow, and is what the water mirrors.
+// The dark shape under the strokes of the plants. It fills the gaps, throws the shadow, and is what the water mirrors.
+// All plants are drawn with one call. The graphics card finds the place and the dress of each in the table of motion.js.
 import * as T from 'three';
 import { underMaterial } from '../under.js';
-import { dressOf } from './dress.js';
+import { MOTION } from './motion.js';
 import { KIND } from './plant.js';
 
-/**
- * copies: [{ plant, row, x, y, z, turn, size, lamp }]. Returns two geometries in island coordinates that share their corners:
- * what can be seen, and everything that throws a shadow.
- */
-export function undercoat(copies) {
-  let corners = 0;
-  for (const { plant: { solid } } of copies) corners += solid.position.length / 3;
-  const position = new Float32Array(corners * 3), normal = new Int8Array(corners * 4), tint = new Uint8Array(corners * 4), sky = new Uint8Array(corners * 4), lamp = new Uint8Array(corners * 4), way = new Int8Array(corners * 4), coat = new Float32Array(corners * 2), seen = [], hidden = [];
-  let first = 0;
-  for (const { plant: { solid: s }, row, x, y, z, turn, size, lamp: glow } of copies) {
-    const dress = dressOf(row), c = Math.cos(turn), d = Math.sin(turn), many = s.position.length / 3, colors = dress.colors.map(hex => { const v = parseInt(hex.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; });
-    for (let i = 0; i < many; i++) {
-      const o = first + i, [a, b, e] = s.position.slice(i * 3, i * 3 + 3), kind = s.tint[i * 3 + 2], gone = kind === KIND.snow && dress.snow < .5 || kind === KIND.leaf && dress.leaves < .3, k = gone ? 0 : size;
-      position.set([x + (a * c + e * d) * k, y + b * (gone ? 0 : size), z + (e * c - a * d) * k], o * 3);
-      const n = s.normal.slice(i * 3, i * 3 + 3), w = s.way.slice(i * 3, i * 3 + 3), color = colors[s.tint[i * 3]], light = .62 + .76 * s.tint[i * 3 + 1], v = Math.max(0, Math.min(255, s.sky[i] * 255));
-      normal.set([(n[0] * c + n[2] * d) * 127, n[1] * 127, (n[2] * c - n[0] * d) * 127, 0], o * 4);
-      way.set([(w[0] * c + w[2] * d) * 127, w[1] * 127, (w[2] * c - w[0] * d) * 127, 0], o * 4);
-      tint.set([...color.map(q => Math.min(255, q * light)), 0], o * 4);
-      sky.set([v, v, v, 0], o * 4); lamp.set([...glow, 0], o * 4);
-      coat[o * 2] = s.coat[i * 2] * size; coat[o * 2 + 1] = s.coat[i * 2 + 1] * size;
-    }
-    for (const i of s.index) seen.push(first + i);
-    for (const i of s.hidden) hidden.push(first + i);
-    first += many;
-  }
-  const g = new T.BufferGeometry(), all = new T.BufferGeometry(), set = (name, array, size, whole) => g.setAttribute(name, new T.BufferAttribute(array, size, whole));
-  set('position', position, 3); set('normal', normal, 4, true); set('tint', tint, 4, true); set('sky', sky, 4, true); set('lamp', lamp, 4, true); set('way', way, 4, true); set('coat', coat, 2);
-  g.setIndex(seen);
-  g.computeBoundingSphere();
-  all.setAttribute('position', g.attributes.position);
-  all.setIndex([...seen, ...hidden]);
-  all.boundingSphere = g.boundingSphere;
-  return { seen: g, shadow: all };
+const FAR = [18, 18, 40, 40], EDGE = 3;                // meters, by quality level. Beyond that a simpler shape will do. It changes a little later on the way back
+const MIRRORED = 80;                                   // meters: trees farther away are not in the mirrored picture
+const CORNERS = 48000, TRIANGLES = 60000;              // of all individuals together
+const MANY = 96;                                       // copies of one individual that share a list of places for their shadows
+
+const VERTEX = /* glsl */`
+attribute vec4 tint, way; attribute vec2 coat; attribute float sky; varying vec3 vWay; varying vec2 vCoat; varying float vSlim; uniform float uTime;
+#include <batching_pars_vertex>
+${MOTION}
+void main() {
+  int n = int(getIndirectIndex(gl_DrawID)), row; mat4 place = modelMatrix * getBatchingMatrix(float(n)); Plant p = plantAt(n); ivec3 code = ivec3(tint.xyz + .5); row = int(p.dress + .5);
+  vec4 parts = texelFetch(uDress, ivec2(16, row), 0); bool snow = code.z == ${KIND.snow};
+  vP = snow && parts.b < .5 || code.z == ${KIND.leaf} && parts.r < .3 ? p.foot : (place * vec4(position, 1.)).xyz;                 // what this dress does not have shrinks into the foot
+  vN = normalize(mat3(place) * normal); vWay = mat3(place) * way.xyz; vCoat = coat * length(place[0].xyz);
+  vTint = colorOf(row, code.x, tint.y / 255.); if (snow) vTint = mix(colorOf(row, 4, .4), vTint, smoothstep(.2, .7, p.snow.z));
+  vSky = vec3(sky); vLamp = p.lamp; vMat = vGloss = vGlow = vSlim = 0.;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP + bent(vP, p), 1.);
+}`;
+
+function materialOf(kit, uniforms) {
+  const material = underMaterial(kit);
+  material.vertexShader = kit.stage.VARYING + VERTEX;
+  material.uniforms = Object.assign(Object.create(kit.U), uniforms);
+  return material;
 }
 
-export const undercoatMaterial = kit => underMaterial(kit);
+/** room: how many plants there can be. uniforms: from motion.js. */
+export function makeUndercoat(kit, { uniforms }, room) {
+  const material = materialOf(kit, uniforms), nothing = new T.MeshBasicMaterial(), batch = new T.BatchedMesh(room, CORNERS, TRIANGLES * 3, material), group = new T.Group(), shapes = new Map(), casters = new Map(), standing = [], eye = new T.Vector3();
+  let limit = FAR[3], whole = true;
+  batch.name = 'trees';
+  batch.frustumCulled = false;
+  batch.userData.shadow = false;
+  batch.raycast = () => {};
+  group.add(batch);
+
+  const draw = batch.onBeforeRender;
+  batch.onBeforeRender = (renderer, scene, camera, ...more) => {
+    if (whole === !!camera.userData.rough) { whole = !whole; for (const { number, away } of standing) batch.setVisibleAt(number, whole || away < MIRRORED); }
+    draw.call(batch, renderer, scene, camera, ...more);
+  };
+
+  const geometryOf = ({ position, normal, tint, sky, way, coat }, index) => {
+    const g = new T.BufferGeometry(), set = (name, array, size, whole) => g.setAttribute(name, new T.BufferAttribute(array, size, whole));
+    set('position', position, 3); set('normal', normal, 4, true); set('tint', tint, 4); set('sky', sky, 1, true); set('way', way, 4, true); set('coat', coat, 2);
+    g.setIndex(new T.BufferAttribute(index, 1));
+    return g;
+  };
+  const learn = solid => {
+    if (!shapes.has(solid)) shapes.set(solid, { near: batch.addGeometry(geometryOf(solid, solid.index)), far: batch.addGeometry(geometryOf(solid, solid.far)), shadow: new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(solid.position, 3)).setIndex(new T.BufferAttribute(solid.shadow, 1)) });
+    return shapes.get(solid);
+  };
+  /* The light sees the full shapes. They hang in the scene without being visible, that is enough for shadow.js. */
+  const cast = (shape, matrix) => {
+    let caster = casters.get(shape);
+    if (!caster || caster.count === MANY) {
+      casters.set(shape, caster = new T.InstancedMesh(shape.shadow, nothing, MANY));
+      caster.count = 0; caster.visible = false;
+      group.add(caster);
+    }
+    caster.setMatrixAt(caster.count++, matrix);
+    caster.instanceMatrix.needsUpdate = true;
+  };
+
+  return {
+    group,
+    /** Adds a copy of a dark shape. Returns its number: the row that motion.js has to fill for it. */
+    put(solid, matrix) {
+      const shape = learn(solid), number = batch.addInstance(shape.near);
+      batch.setMatrixAt(number, matrix);
+      cast(shape, matrix);
+      standing.push({ number, shape, x: matrix.elements[12], z: matrix.elements[14], away: 0, far: false });
+      return number;
+    },
+    /** Call once per frame. */
+    update(camera) {
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      for (const tree of standing) {
+        tree.away = Math.hypot(tree.x - eye.x, tree.z - eye.z);
+        const far = tree.away > (tree.far ? limit - EDGE : limit);
+        if (far !== tree.far) batch.setGeometryIdAt(tree.number, (tree.far = far) ? tree.shape.far : tree.shape.near);
+      }
+    },
+    quality(level) { limit = FAR[level]; },
+    dispose() {
+      for (const mesh of group.children) mesh.dispose();                                      // the batch and all casters
+      for (const { shadow } of shapes.values()) shadow.dispose();
+      material.dispose(); nothing.dispose();
+    },
+  };
+}
