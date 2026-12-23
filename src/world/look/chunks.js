@@ -3,12 +3,12 @@
 import { FLOATS, lengthOf, liftByte, widthOf, WORDS } from './pack.js';
 
 /** What is known about a chunk, number by number. first, count: its strokes. x, y, z, step: the corner of its box and how finely it is divided.
-    middle, radius: a ball around it. facing, low, limit: they tell whether it is turned away, see `collect` in crowd.js. widest: its widest stroke in meters. samples: where it starts in `reach`. */
-export const CHUNK = { first: 0, count: 1, x: 2, y: 3, z: 4, step: 5, middle: 6, radius: 9, facing: 10, low: 13, limit: 14, widest: 15, samples: 16, size: 17 };
+    middle, radius: a ball around it. facing, low, limit: they tell whether it is turned away, see `collect` in crowd.js. samples: where it starts in `reach`. */
+export const CHUNK = { first: 0, count: 1, x: 2, y: 3, z: 4, step: 5, middle: 6, radius: 9, facing: 10, low: 13, limit: 14, samples: 15, size: 16 };
 /** `reach` has one byte for every so many strokes: from how far the next ones can be seen. */
 export const SAMPLE = 16;
-/** `broad` has one number for every so many strokes: how wide the widest of them is, in meters. */
-const BROAD = 64;
+/** `broad` has one number for every so many strokes: how wide the widest of them is, in meters. crowd.js draws them in blocks of the same size. */
+export const BROAD = 32;
 
 const FEW = 72;                                        // groups smaller than this are put together
 const BACK = Math.PI / 2 + .12;                        // a stroke that is turned away farther than this is not drawn
@@ -63,7 +63,7 @@ export function makeChunks({ count, floats: F, words: W }, { cell = 7 } = {}) {
     const first = from[g], end = from[g + 1];
     if (first === end) continue;
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], facing = [0, 0, 0];
-    let widest = 0, low = Infinity, spread = 1, radius = 0;
+    let low = Infinity, spread = 1, radius = 0;
     for (let k = first; k < end; k++) {
       const f = order[k] * FLOATS;
       for (let i = 0; i < 3; i++) { const v = F[f + i]; if (v < lo[i]) lo[i] = v; if (v > hi[i]) hi[i] = v; facing[i] += F[f + 3 + i]; }
@@ -74,7 +74,6 @@ export function makeChunks({ count, floats: F, words: W }, { cell = 7 } = {}) {
       low = Math.min(low, x * u + y * v + z * w);
       spread = Math.min(spread, nx * u + ny * v + nz * w);
       radius = Math.max(radius, Math.hypot(x - middle[0], y - middle[1], z - middle[2]) + lengthOf(shape) / 2);
-      widest = Math.max(widest, widthOf(shape));
       const i = Math.round((x - lo[0]) / step), j = Math.round((y - lo[1]) / step), h = Math.round((z - lo[2]) / step);
       // what rounding moves along the normal goes into the lift, so that strokes keep lying on each other in the right order
       const lift = F[f + 6] + (x - lo[0] - i * step) * nx + (y - lo[1] - j * step) * ny + (z - lo[2] - h * step) * nz;
@@ -85,7 +84,7 @@ export function makeChunks({ count, floats: F, words: W }, { cell = 7 } = {}) {
       b[k * 2] = W[q + 3];
       b[k * 2 + 1] = W[q + 4];
     }
-    rows.push(first, end - first, ...lo, step, ...middle, radius, u, v, w, low, Math.cos(Math.min(Math.PI, BACK + Math.acos(Math.max(-1, Math.min(1, spread))))), widest, reach.length);
+    rows.push(first, end - first, ...lo, step, ...middle, radius, u, v, w, low, Math.cos(Math.min(Math.PI, BACK + Math.acos(Math.max(-1, Math.min(1, spread))))), reach.length);
     for (let k = first; k < end; k += BROAD) {
       let most = 0;
       for (let i = k; i < Math.min(end, k + BROAD); i++) most = Math.max(most, W[order[i] * WORDS + 1] >>> 18 & 255);

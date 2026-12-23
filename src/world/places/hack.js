@@ -1,6 +1,6 @@
 // The hackathon on the meadow. A small robot looks after the car, a drone hovers in its cage, and when the car passes the stage, there is confetti.
 import { makeDrone } from './drone.js';
-import { awake, headingOf, isFar, makePassing, makeSpring, makeSwing, smooth, within, wrap } from './motion.js';
+import { awake, headingOf, isFar, makeJump, makePassing, makeSpring, makeSwing, smooth, within, wrap } from './motion.js';
 
 const SEES = 17;                                       // meters: from here on the robot turns to the car
 const NECK = 1.2;                                      // radians. Its head turns so far without the body
@@ -13,9 +13,11 @@ export function create({ place, part, parts, car, play, look, calm }) {
   if (!robot || !head || !cup || !pad) return {};
   const at = robot.object.position, front = headingOf(robot), body = makeSpring({ period: 1.7, calm: .7 }), neck = makeSpring({ period: .9, calm: .6 });
   const cannons = place.spots.filter(({ id }) => id === 'confetti'), passes = makePassing(car, cup.object.position, STAGE);
-  const hop = makeSpring({ period: .7, calm: .3 }), sway = makeSwing({ period: .9, calm: 1.2 });
+  const hop = makeSpring({ period: .7, calm: .3 }), sway = makeSwing({ period: .9, calm: 1.2 }), jump = makeJump();
   const drone = makeDrone({ drone: pad, rotors: parts('rotor'), points: CAGE, seconds: 9, rises: .8 });
   let time = 0, dances = Infinity, party = Infinity;   // the last two: seconds since the last dance and the last confetti
+
+  const dance = () => { dances = 0; play('chirp', { at }); play('servo', { at, pitch: 2, volume: .6 }); };
 
   /** Both cannons, one a moment after the other, and the cup jumps for joy. */
   function celebrate() {
@@ -33,8 +35,12 @@ export function create({ place, part, parts, car, play, look, calm }) {
   return {
     honk(distance) {
       if (distance > 30) return;
-      if (dances > DANCE) { dances = 0; play('chirp', { at }); play('servo', { at, pitch: 2, volume: .6 }); }
+      if (dances > DANCE) dance();
       if (Math.hypot(car.x - cup.object.position.x, car.z - cup.object.position.z) < STAGE * 1.6) celebrate();
+    },
+    touch: {
+      robot() { if (dances > DANCE) dance(); jump.go(); },
+      trophy(name, at) { celebrate(); hop.push(4); sway.push(2); play('ding', { at }); },
     },
     tick(dt, near) {
       if (isFar(near)) { if (time) drone.reset(); time = 0; return; }
@@ -47,6 +53,7 @@ export function create({ place, part, parts, car, play, look, calm }) {
 
       // The head turns to the car, the body follows, and for the horn it dances once around.
       const sees = Math.hypot(dx, dz) < SEES, goal = sees ? wrap(Math.atan2(-dx, -dz) - front) : 0, turned = body.step(dt, goal);
+      robot.move(0, jump.step(dt), 0);
       robot.turn('z', turned + 2 * Math.PI * smooth(0, DANCE, dances));
       head.turn('z', within(neck.step(dt, sees ? wrap(goal - turned) * 1.5 : lively * .5 * Math.sin(time * .7)), NECK));
       cup.move(0, Math.max(hop.step(dt, 0), 0) * .6, 0);

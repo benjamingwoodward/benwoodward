@@ -16,6 +16,7 @@ const DEAD = 9, FULL = 68, LEASH = 84;
 // Degrees away from straight up: no steering yet, full steering, it brakes from here, and gas again from here.
 const STRAIGHT = 9, SHARP = 62, BACK = 122, FORTH = 108;
 const TAP_TIME = 260, DOUBLE_TIME = 320, TOGETHER = 140;                                                  // milliseconds
+const WAIT = 220;                                      // milliseconds after a tap until it honks, because a second one may turn it into a hop
 const LOOK = .0052;                                    // radians per pixel
 const STICK_DEAD = .16;
 
@@ -73,17 +74,21 @@ function makeRing() {
  * ring: false if something else draws `stick`.
  *
  * Actions for on(): go (the visitor begins to drive), hop, horn, rescue, map, sound, enter, back, kind (kind),
- * look (yaw, up: radians to turn the camera), tap (x, y: a click or a short touch on the picture).
+ * look (yaw, up: radians to turn the camera), point (x, y: the mouse is here now; without a place it has left the picture, or it steers),
+ * tap (x, y: a click or a short touch on the picture). Whoever hears a tap may answer what it was, see touch.js. A finger on nothing in particular honks,
+ * because a phone has no key for that.
  */
 export function makeInput(element, { ring = true } = {}) {
   const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, listeners = {}, ears = new AbortController();
   const pressed = new Map(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
   let presses = 0, horn = false, hop = false, paused = false, busy = false, kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
   let stick = null, circle = null, clicked = null, lastTap = -Infinity, hasPad = false, padButtons = 0, padTime = 0;
+  let honkAt = Infinity, pulled = -Infinity;           // when a tap is going to honk, and when the last pull has ended
 
   const listen = (where, event, fn) => where.addEventListener(event, fn, { signal: ears.signal, passive: false });
   const on = (action, fn) => { (listeners[action] ??= new Set()).add(fn); return () => listeners[action].delete(fn); };
-  const tell = (action, ...facts) => listeners[action]?.forEach(fn => fn(...facts));
+  /** Returns what the listeners answer, if they do. */
+  const tell = (action, ...facts) => { let answer; listeners[action]?.forEach(fn => { answer = fn(...facts) ?? answer; }); return answer; };
   const use = next => { if (next !== kind) { kind = next; tell('kind', kind); } };
 
   function act(action) {
@@ -93,7 +98,7 @@ export function makeInput(element, { ring = true } = {}) {
 
   function releaseAll() {
     pressed.clear(); fingers.clear();
-    horn = hop = busy = false;
+    horn = hop = busy = false; honkAt = Infinity;
     dropStick();
   }
 
@@ -170,9 +175,10 @@ export function makeInput(element, { ring = true } = {}) {
   listen(element, 'pointerdown', event => {
     const { pointerId, pointerType, button, clientX: x, clientY: y, timeStamp } = event, mouse = pointerType === 'mouse';
     if (mouse && button !== 0 && button !== 2) return;
+    honkAt = Infinity;
     try { element.setPointerCapture(pointerId); } catch { /* it is already gone */ }
     if (mouse) event.preventDefault();                 // no selecting of text while pulling
-    const finger = { x, y, since: timeStamp, moved: false, looks: mouse && button === 2, drives: false, mouse };
+    const finger = { x, y, since: timeStamp, moved: false, looks: mouse && button === 2, drives: false, mouse, again: timeStamp - pulled < DOUBLE_TIME };       // again: the thumb only takes a new grip
     const other = [...fingers.values()][0];
     if (!finger.looks && !other) { finger.drives = true; stick = { x, y, dx: 0, dy: 0 }; } else finger.looks = true;
     if (other?.drives && !other.moved && timeStamp - other.since < TOGETHER) {                            // two fingers at once only want to look around
@@ -185,7 +191,8 @@ export function makeInput(element, { ring = true } = {}) {
 
   listen(element, 'pointermove', event => {
     const finger = fingers.get(event.pointerId);
-    if (!finger) return;
+    if (!finger) { if (event.pointerType === 'mouse') tell('point', event.clientX, event.clientY); return; }
+    if (finger.mouse && finger.moved) tell('point');                                                     // it pulls, so it points at nothing
     const dx = event.clientX - finger.x, dy = event.clientY - finger.y;
     finger.x = event.clientX; finger.y = event.clientY;
     if (finger.drives && stick) moveStick(finger);
@@ -197,19 +204,27 @@ export function makeInput(element, { ring = true } = {}) {
     tell('look', -dx * LOOK / together, dy * LOOK / together);
   });
 
+  function tapped({ mouse }, x, y) {
+    const free = !paused, hit = tell('tap', x, y);
+    if (hit === 'thing') lastTap = -Infinity;          // it has answered, so the next tap begins something new
+    if (free && (hit === 'car' || !hit && !mouse)) honkAt = mouse ? 0 : performance.now() + WAIT;
+  }
+
   const lift = event => {
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
     fingers.delete(event.pointerId);
     if (finger.drives) dropStick();
+    if (finger.drives && finger.moved) pulled = event.timeStamp;
     if (event.type === 'pointercancel' || finger.moved || event.timeStamp - finger.since > TAP_TIME || (finger.mouse && finger.looks)) return;
     const again = event.timeStamp - lastTap < DOUBLE_TIME;
     lastTap = again ? -Infinity : event.timeStamp;
     if (again || (finger.looks && fingers.size)) act('hop');                                              // a double tap, or a tap with the other hand while driving
-    else tell('tap', event.clientX, event.clientY);
+    else if (!finger.again) tapped(finger, event.clientX, event.clientY);
   };
   listen(element, 'pointerup', lift);
   listen(element, 'pointercancel', lift);
+  listen(element, 'pointerleave', ({ pointerType }) => { if (pointerType === 'mouse') tell('point'); });
   listen(element, 'lostpointercapture', ({ pointerId }) => {
     const finger = fingers.get(pointerId);
     fingers.delete(pointerId);
@@ -270,12 +285,24 @@ export function makeInput(element, { ring = true } = {}) {
       const ahead = between('down', 'up');
       wishes.gas = idle ? 0 : Math.max(ahead, pull.gas, pad.gas, 0);
       wishes.brake = idle ? 0 : Math.max(-ahead, pull.brake, pad.brake, 0);
-      wishes.hop = !idle && hop; wishes.horn = !idle && (horn || pad.horn);
+      const late = performance.now() >= honkAt;
+      if (late) { honkAt = Infinity; tell('horn'); }
+      wishes.hop = !idle && hop; wishes.horn = !idle && (horn || late || pad.horn);
       hop = false;
       const drives = wishes.gas > .05 || wishes.brake > .05 || Math.abs(wishes.steer) > .05;
       if (drives && !busy) tell('go');
       busy = drives;
       return wishes;
+    },
+    /** A finger that is already down somewhere else on the page drives from here on without being lifted. x, y: where it went down, on: the element there. */
+    grab({ pointerId, x, y, on }) {
+      if (paused || fingers.size) return;              // another finger drives already
+      try { element.setPointerCapture(pointerId); } catch { return; }                                     // it is already gone
+      fingers.set(pointerId, { x, y, since: 0, moved: true, looks: false, drives: true, mouse: false });
+      stick = { x, y, dx: 0, dy: 0 }; honkAt = Infinity;
+      use('touch');
+      // Touches are always reported to the element where they began, even when it has left the page. So this finger is never missed when it goes up.
+      for (const end of ['touchend', 'touchcancel']) on.addEventListener(end, ({ timeStamp }) => lift({ type: 'pointercancel', pointerId, timeStamp }), { once: true });
     },
     /** While something else needs the visitor: the car gets nothing, the arrow keys scroll. Map, sound, enter and back still work. */
     pause(yes) {

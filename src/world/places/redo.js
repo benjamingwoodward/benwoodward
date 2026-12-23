@@ -1,7 +1,7 @@
 // The last office. Parcels ride around on the belt: a stamp opens the web stores, and the ring in the wall checks whatever passes. Two small robots
 // carry things to the van, and letters leave through glass tubes and fly out over the valley.
 import * as T from 'three';
-import { awake, headingOf, isFar, makePath, makeSpring, pose, smooth, wrap } from './motion.js';
+import { awake, headingOf, isFar, makeJump, makePath, makeSpring, pose, smooth, wrap } from './motion.js';
 
 const BELT = .5;                                       // meters per second
 const STAMP = { deep: .28, down: .3, stays: .5, up: 1, ready: 1.2 };          // how far it comes down in meters, and when it is where, in seconds
@@ -37,6 +37,9 @@ function makeBelt({ parts, part, play, look }, points) {
   }
 
   return {
+    check,
+    /** Somebody squeezes a parcel. */
+    squeeze(name) { riders.find(({ rider }) => rider.object.name === name)?.size.push(-7); },
     step(dt, runs) {
       let next = belt.length;                          // meters until the next store is below the stamp
       for (const one of riders) if (one.store && one !== under) next = Math.min(next, belt.length - after(one, atPress));
@@ -71,19 +74,19 @@ function makeBot(bot, points, closed, ground) {
   const { x, y, z } = bot.object.position, front = headingOf(bot), rest = new T.Vector3(x, y, z), here = new T.Vector3(), ahead = new T.Vector3();
   let nearest = 0;
   points.forEach((point, i) => { if (point.distanceTo(rest) < points[nearest].distanceTo(rest)) nearest = i; });
-  const path = makePath(points.map((point, i) => i === nearest ? rest : point), { closed }), begin = path.find(rest), pace = makeSpring({ period: 1.6, calm: 1 });
+  const path = makePath(points.map((point, i) => i === nearest ? rest : point), { closed }), begin = path.find(rest), pace = makeSpring({ period: 1.6, calm: 1 }), jump = makeJump();
   let at = begin, side = 1, yaw = front, waits = 0;
   /** Puts it there. */
   function stand() {
     const east = -Math.sin(yaw) * WHEELBASE / 2, south = -Math.cos(yaw) * WHEELBASE / 2, high = (dx, dz) => ground.height(here.x + dx, here.z + dz);
     const nose = high(east, south), tail = high(-east, -south), left = high(south, -east), right = high(-south, east), level = (nose + tail + left + right) / 4;
     const grass = smooth(.16, .04, here.y - level);
-    pose(bot, here.x, here.y + (level - here.y) * grass, here.z, yaw, grass * Math.atan2(nose - tail, WHEELBASE), grass * Math.atan2(left - right, WHEELBASE));
+    pose(bot, here.x, here.y + (level - here.y) * grass + jump.up, here.z, yaw, grass * Math.atan2(nose - tail, WHEELBASE), grass * Math.atan2(left - right, WHEELBASE));
   }
 
   return {
-    /** It stops, and looks at whoever honks. */
-    startle() { waits = 2.2; },
+    /** It stops, and looks at whoever honks. fast: it also jumps, so many meters per second. */
+    startle(fast = 0) { waits = 2.2; jump.go(fast); },
     step(dt, goes, car) {
       waits = Math.max(waits - dt, 0);
       const left = closed ? Infinity : side > 0 ? path.length - at : at;                         // meters to the end, where it turns around
@@ -93,6 +96,7 @@ function makeBot(bot, points, closed, ground) {
       path.at(at, here);
       const sees = waits ? car : ahead, goal = at === begin && !waits ? front : Math.atan2(here.x - sees.x, here.z - sees.z);
       yaw += wrap(goal - yaw) * (1 - Math.exp(-3.5 * dt));
+      jump.step(dt);
       stand();
     },
     reset() { at = begin; side = 1; yaw = front; pace.set(0); pose(bot, x, y, z, front); },
@@ -137,6 +141,7 @@ export function create(ctx) {
   const name = part('letters_redo'), hops = makeSpring({ period: .9, calm: .3 });
   const lamps = name ? place.lamps.filter(({ p }) => p.distanceTo(name.object.position) < SHINE) : [];
   let time = 0, mail = MAIL.pause, next = 0, glow = 0;
+  const mailFrom = (name, at) => { letters[name.at(-1) - 1].send(); play('cloth', { at, pitch: 1.6 }); };
 
   return {
     honk(distance) {
@@ -147,6 +152,14 @@ export function create(ctx) {
       bots.forEach(bot => bot.startle());
       play('chirp', { at: part('bot1').object.position, pitch: 1.2 });
     },
+    touch: {
+      letters(_, at) { glow = 1; hops.push(8); play('pop', { at, pitch: .8 }); },
+      letter: mailFrom,
+      bot(name, at) { bots[name[3] - 1].startle(2); play('chirp', { at, pitch: 1.2 }); },
+      ring: belt.check,
+      'store parcel'(name, at) { belt.squeeze(name); play('parcel', { at }); },
+    },
+    things: [1, 2, 3].map(i => ({ at: line(`mail_out${i}`).at(-1), r: .6, touch: at => mailFrom(`letter${i}`, at) })),
     tick(dt, near) {
       if (isFar(near)) { if (time) for (const one of [belt, ...bots, ...letters]) one.reset(); time = 0; return; }
       const lively = awake(near), goes = !calm && lively > .3;

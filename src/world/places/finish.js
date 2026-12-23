@@ -19,6 +19,10 @@ export function create({ part, parts, spot, car, play, look, calm }) {
   };
 
   return {
+    touch: {
+      medal(name, at) { medals.find(({ medal }) => medal.object.name === name).swing.push(5); play('ding', { at, pitch: 1.3, volume: .7 }); },
+      flag(name, at) { gust = 1; play('cloth', { at }); },
+    },
     tick(dt, near) {
       const wind = calm ? 0 : awake(near);
       gust = Math.max(gust - dt * .4, 0);

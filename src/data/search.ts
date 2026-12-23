@@ -1,7 +1,7 @@
 /** What search engines and link previews get to know about the page. */
 import { currentRole, socials } from "./profile";
-import { share, town } from "./poster";
-import { name, now, photos, portraits, updated } from "./story";
+import { share, views, type View } from "./poster";
+import { name, now, photos, portraits, updated, type Photo } from "./story";
 
 export const site = "https://benwoodward.bio/";
 export const title = "Ben Woodward | Exited Founder & Operator";
@@ -27,9 +27,9 @@ const portraitImages = portraits.map(({ src, width, height, alt }, index) => ({
   copyrightNotice: `© ${name}`,
 }));
 
-const photoImages = photos.map(({ id, src, width, height, alt, caption, byBen }) => ({
+const storyImage = (id: string, { src, width, height, alt, caption }: Photo | View) => ({
   "@type": "ImageObject",
-  "@id": `${site}#photo-${id}`,
+  "@id": `${site}#${id}`,
   url: absolute(src),
   contentUrl: absolute(src),
   width,
@@ -37,23 +37,13 @@ const photoImages = photos.map(({ id, src, width, height, alt, caption, byBen })
   name: caption,
   caption: alt,
   creditText: name,
+  isPartOf: page,
+});
+const storyImages = [
   // Somebody else held the camera in the other photos, so nobody is named as their creator.
-  ...(byBen && { creator: person, copyrightNotice: `© ${name}` }),
-  isPartOf: page,
-}));
-
-const townImage = {
-  "@type": "ImageObject",
-  "@id": `${site}#town`,
-  url: absolute(town.src),
-  contentUrl: absolute(town.src),
-  width: town.width,
-  height: town.height,
-  name: town.caption,
-  caption: town.alt,
-  creditText: name,
-  isPartOf: page,
-};
+  ...photos.map(photo => ({ ...storyImage(`photo-${photo.id}`, photo), ...(photo.byBen && { creator: person, copyrightNotice: `© ${name}` }) })),
+  ...views.map(view => storyImage(`view-${view.id}`, view)),
+];
 
 export const graph = {
   "@context": "https://schema.org",
@@ -90,10 +80,9 @@ export const graph = {
         { "@type": "WebPageElement", "@id": `${site}#story`, name: "How I got here", url: `${site}#story` },
       ],
       primaryImageOfPage: { "@id": `${site}#portrait` },
-      image: [...photoImages, townImage].map(({ "@id": id }) => ({ "@id": id })),
+      image: storyImages.map(({ "@id": id }) => ({ "@id": id })),
       thumbnailUrl: absolute(share.src),
     },
-    ...photoImages,
-    townImage,
+    ...storyImages,
   ],
 };

@@ -3,6 +3,7 @@
 import Chapter from "./Chapter.astro";
 import IslandMap from "./IslandMap.astro";
 import WayBack from "./WayBack.astro";
+import { viewOf } from "../data/poster";
 import { now, portraits, story, type ChapterId } from "../data/story";
 
 const [portrait] = portraits;
@@ -23,7 +24,7 @@ const rows: Partial<Record<ChapterId, number[]>> = {
     </ol>
     <div class="map"><IslandMap /></div>
   </header>
-  {chapters.map(chapter => <Chapter chapter={chapter} rows={rows[chapter.id]} />)}
+  {chapters.map(chapter => <Chapter chapter={chapter} rows={rows[chapter.id]} view={viewOf(chapter.id)} />)}
   <WayBack />
 </article>
 <dialog id="album" aria-label="Photos">
@@ -49,10 +50,10 @@ const rows: Partial<Record<ChapterId, number[]>> = {
   h2 { grid-column: 1 / -1; grid-row: 1; position: relative; font-size: var(--title); line-height: 0.9; letter-spacing: -0.04em; margin-left: -0.05em; }
   h2::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw -0.15em; opacity: 0.2; background: linear-gradient(currentColor 0 0) 0 0.115em / 100% 1px, linear-gradient(currentColor 0 0) 0 0.3em / 100% 1px, linear-gradient(currentColor 0 0) 0 0.815em / 100% 1px, linear-gradient(currentColor 0 0) 0 1.02em / 100% 1px; background-repeat: no-repeat; }
   .portrait { grid-column: 2; grid-row: 1; justify-self: end; width: clamp(130px, 17vw, 210px); margin-bottom: calc(var(--title) * 0.085); }
-  .who { grid-column: 1; margin-top: clamp(36px, 4.4vw, 64px); max-width: 21em; font-size: clamp(21px, 2vw, 28px); line-height: 1.4; text-wrap: pretty; }
+  .who { grid-column: 1; margin-top: clamp(36px, 4.4vw, 64px); max-width: 21em; font-size: clamp(1.3125rem, 2vw, 1.75rem); line-height: 1.4; text-wrap: pretty; }
 
   /* Set like the parts list of a plan. */
-  .contents { grid-column: 1; align-self: end; margin-top: clamp(36px, 4.4vw, 64px); font-family: var(--font-display); font-size: clamp(18px, 1.6vw, 22px); line-height: 1.2; }
+  .contents { grid-column: 1; align-self: end; margin-top: clamp(36px, 4.4vw, 64px); font-family: var(--font-display); font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.2; }
   .contents li { border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
   .contents a { display: grid; grid-template-columns: 5.4em 1fr; align-items: baseline; padding-block: 0.62em 0.58em; text-decoration: none; }
   .when { color: var(--ink-soft); }
@@ -67,8 +68,8 @@ const rows: Partial<Record<ChapterId, number[]>> = {
   #album ol::before, #album ol::after { content: ""; flex: 0 0 50vw; }
   #album :global(li) { flex: none; scroll-snap-align: center; }
   #album :global(img) { width: auto; max-width: min(92vw, 1200px); height: auto; max-height: calc(100dvh - 180px); }
-  #album :global(li p) { max-width: 30em; padding-top: 12px; font-size: 17px; line-height: 1.35; }
-  #album button { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; min-width: 108px; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 18px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  #album :global(li p) { max-width: 30em; padding-top: 12px; font-size: 1.0625rem; line-height: 1.35; }
+  #album button { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; min-width: 108px; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 1.125rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
   #album button[data-turn="-1"] { transform: translateX(-100%); }
   #album button:not([data-turn]) { inset: calc(10px + env(safe-area-inset-top, 0px)) 10px auto auto; }
   #album button:hover { text-decoration-thickness: 2px; }
@@ -76,8 +77,8 @@ const rows: Partial<Record<ChapterId, number[]>> = {
   @media (max-width: 760px) {
     .intro { grid-template-columns: 38vw minmax(0, 1fr); column-gap: 20px; }
     .portrait { grid-column: 1; grid-row: 2; width: 100%; margin: 36px 0 0; }
-    .who { grid-column: 2; grid-row: 2; font-size: clamp(17px, 4.7vw, 21px); line-height: 1.38; }
-    .contents { grid-column: 1 / -1; grid-row: 4; font-size: 18px; }
+    .who { grid-column: 2; grid-row: 2; font-size: clamp(1.0625rem, 4.7vw, 1.3125rem); line-height: 1.38; }
+    .contents { grid-column: 1 / -1; grid-row: 4; font-size: 1.125rem; }
     .contents a { grid-template-columns: 4.9em 1fr; padding-block: 0.72em 0.66em; }
     .map { grid-column: 1 / -1; grid-row: 3; margin: 32px -3% 0; }
   }

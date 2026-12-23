@@ -66,6 +66,25 @@ export const awake = near => smooth(.52, .75, near);
 /** From this distance on nobody sees any difference, and everything may go back to where it rests. */
 export const isFar = near => near < .14;
 
+/** A small jump, for whoever gets a fright. */
+export function makeJump() {
+  let up = 0, speed = 0;
+  return {
+    /** How high it is, in meters. */
+    get up() { return up; },
+    /** fast: meters per second. */
+    go(fast = 2.6) { if (!up) speed = fast; },
+    /** Moves on by dt seconds and returns how high it is. */
+    step(dt) {
+      if (!speed) return 0;
+      speed -= 9.8 * dt;
+      up = Math.max(up + speed * dt, 0);
+      if (!up) speed = 0;
+      return up;
+    },
+  };
+}
+
 /** The wind: wanders between -1 and 1 and never repeats itself. time: seconds. Things in different places get a different phase. */
 export const breeze = (time, phase = 0) => .6 * Math.sin(time * .9 + phase) + .4 * Math.sin(time * 2.3 + phase * 1.7);
 

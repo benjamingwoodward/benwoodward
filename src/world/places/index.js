@@ -6,6 +6,8 @@
 //   begin()             the visitor was in the air, and now flies down to the car, which stands around here
 //   honk(distance)      the horn, heard from this many meters
 //   bump(solid, speed)  the car has hit something that belongs to the place
+//   touch               { 'arm claw': (name, at) => ... }: somebody touches a part whose name begins like one of these. name: which part, at: the point
+//   things              [{ at, r, touch(at) }]: the same for what is no part of the model. A ball around the point `at`
 //
 // Life is decoration. If something goes wrong in one place, only this place stands still, and the visit goes on.
 import * as T from 'three';
@@ -29,7 +31,7 @@ import * as valley from './valley.js';
 import * as west from './west.js';
 
 const MODULES = { animals, child, church, finish, forest, hack, isles, market, pure, redo, river, shed, shop, start, top, town, valley, west };
-const AROUND = 52, THERE = 9;                          // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js
+const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
 /** The axes of a model as in Blender (x to the right, y into the depth, z up), seen from here. */
@@ -102,5 +104,14 @@ export function makeLife(stage, world) {
     begin() { for (const one of lives) if (distanceTo(one.place) < AROUND) ask(one, 'begin'); },
     honk() { for (const one of lives) if (one.distance < AROUND) ask(one, 'honk', one.distance); },
     bump(solid, speed) { for (const one of lives) if (one.place.name === solid.place) ask(one, 'bump', solid, speed); },
+    /** What can answer a touch right now, see ../touch.js: { place, node, touch(at) } for a part of a place, { at, r, touch(at) } for a ball. From further away everything is at rest. */
+    touchable: () => lives.filter(({ place, distance }) => distance < CLOSE && (place.view?.near ?? true)).flatMap(one => {
+      const { place, life: { touch = {}, things = [] } } = one, begins = Object.entries(touch).flatMap(([names, answer]) => names.split(' ').map(name => [name, answer]));
+      const safely = answer => at => { try { answer(at); } catch (error) { one.life = {}; report(place, error); } };
+      return [...things.map(({ at, r, touch }) => ({ at, r, touch: safely(touch) })), ...Object.keys(place.nodes).flatMap(node => {
+        const answer = begins.find(([name]) => node.startsWith(name))?.[1];
+        return answer ? { place, node, touch: safely(at => answer(node, at)) } : [];
+      })];
+    }),
   };
 }

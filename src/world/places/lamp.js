@@ -24,8 +24,8 @@ export function makeLamp({ part, place, car, calm }) {
   const reading = () => { const t = time / LINE % 1; return t < .8 ? t / .4 - 1 : 1 - (t - .8) * 10; };
 
   return {
-    /** It jumps up a little, and then it nods. */
-    honk() { lift.push(-1); look.push(seen ? 1.8 : -2); },
+    /** It jumps up a little, and then it nods. much: 1 for a horn far away. */
+    honk(much = 1) { lift.push(-much); look.push((seen ? 1.8 : -2) * much); },
     tick(dt, near) {
       if (isFar(near)) time = 0;
       else if (!calm) time += dt;

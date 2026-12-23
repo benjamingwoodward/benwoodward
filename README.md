@@ -38,9 +38,11 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 ## How the first screen starts
 
-The name, one line and the links are there at once, over a line drawing of the island. When the page is done loading, the island loads behind it. It waits for a click if the visitor prefers less motion or saves data. It never loads for somebody who came for the article, or whose browser has no WebGL 2; there a picture takes its place.
+The name, one line and the links are there at once, over a line drawing of the island. When the page is done loading, the island loads behind it. It waits for a click if the visitor prefers less motion, saves data or is on a very slow connection. It never loads for somebody who came for the article, or whose browser has no WebGL 2; there a picture takes its place.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. The class `driving` on `<html>` keeps the page from scrolling while somebody drives.
+
+`vercel.json` says how long browsers may keep a file. Scripts, fonts, the ground and the places carry a version in their address and are kept for a year. The lists in `public/world/` name those versions, so every visit asks whether they are still the same.
 
 ## Photos
 
@@ -57,11 +59,11 @@ Addresses that search engines know from the time before are redirected in `verce
 When the island has changed, its pictures need a refresh:
 
 ```sh
-npm run drawing               # the line drawing on the first screen, and what stands in for the island where it cannot run
-npm run view -- town.png      # the town from the bridge: the end of the story, and the card for shared links
+npm run drawing                          # the line drawing on the first screen, and what stands in for the island where it cannot run
+npm run view -- finland screenshot.png   # a painted view in the story. The one of finland is also the card for shared links
 ```
 
-`view` starts from a large screenshot of the running island. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
+`view` starts from a large screenshot of the running island, without its buttons and cards. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
 
 ## Changing the island
 

@@ -12,7 +12,7 @@ export function create(ctx) {
   const current = spot('arc'), seam = spot('sparks');  // where the crackling and the welding is
   const planes = parts('plane').map((plane, i) => makeCircle(plane, { ...FLIGHTS[i % FLIGHTS.length], lean: .4, lift: .5 }));
   const nod = makeSpring({ period: .9, calm: .8 });
-  let time = 0, climbed = 0, excited = 0, quiet = 0, flown = 0;
+  let time = 0, climbed = 0, excited = 0, quiet = 0, flown = 0, spin = 0, turned = 0;                  // the last two: how fast the globe turns, and how far it has
 
   /** One spark after the other climbs from ring to ring and grows thin while the next one appears. From afar all of them are there. */
   function crackle(dt, lively) {
@@ -41,12 +41,18 @@ export function create(ctx) {
     look.burst?.('spark', 4, seam, { out: 1.6, up: 2 });
   }
 
+  const sparkle = () => { excited = 1; quiet = 1.5; play('crackle', { at: current }); look.burst?.('spark', 14, current, { out: 2, up: 1.5 }); };
+
   return {
+    touch: {
+      lamp_(name, at) { lamp.honk(2.4); play('servo', { at, pitch: 1.4, volume: .6 }); },
+      arc: sparkle,
+      globe(name, at) { spin = 9; play('cloth', { at, pitch: 1.3, volume: .5 }); },
+      mask() { play('crackle', { at: seam }); look.burst?.('spark', 16, seam, { out: 1.8, up: 2.4 }); },
+    },
     honk() {
       lamp?.honk();
-      excited = 1;
-      quiet = 1.5;
-      if (current) { play('crackle', { at: current }); look.burst?.('spark', 14, current, { out: 2, up: 1.5 }); }
+      if (current) sparkle();
     },
     tick(dt, near) {
       const lively = awake(near), far = isFar(near);
@@ -56,7 +62,8 @@ export function create(ctx) {
       if (arcs.length && current) crackle(dt, lively);
       if (calm) return;
       if (mask && seam) weld(dt, lively);
-      globe?.turn('z', time * 2 * Math.PI / 40);
+      spin *= Math.exp(-.8 * dt);
+      globe?.turn('z', turned += (spin + 2 * Math.PI / 40) * dt);
       if (!far) for (const plane of planes) plane.step(dt, lively > .5);
     },
   };

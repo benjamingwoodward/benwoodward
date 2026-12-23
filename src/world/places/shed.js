@@ -51,6 +51,13 @@ export function create(ctx) {
       for (const one of [arm, cart, seismometer]) one?.honk();
       if (distance < 14) for (const hen of hens) hen.flee();
     },
+    touch: {
+      'arm_ claw_ crate1': (name, at) => { arm.poke(); play('servo', { at, volume: .8 }); },
+      'ecar eye': (name, at) => { cart.startle(); play('chirp', { at, pitch: .8 }); },
+      'needle mass spring drum': (name, at) => { seismometer.honk(); play('latch', { at, pitch: .7 }); },
+      hen: name => hens[name[3] - 1].flee(),
+      cat: () => looks.push(5),
+    },
     tick(dt, near) {
       arm?.tick(dt, near);
       if (isFar(near)) {

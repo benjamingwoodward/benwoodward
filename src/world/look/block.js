@@ -1,8 +1,8 @@
-// Strokes are drawn in blocks of 64, all blocks of one kind with a single call. A block is one instance of a small mesh: 64 rectangles, each of
-// which knows its number. Which strokes those are is said by a few numbers per block.
+// Strokes are drawn in blocks of 64 or less, all blocks of one kind with a single call. A block is one instance of a small mesh: a few rectangles,
+// each of which knows its number. Which strokes those are is said by a few numbers per block.
 import * as T from 'three';
 
-/** Strokes in one block. */
+/** Strokes in one block, at most. */
 export const BLOCK = 64;
 
 const corners = [], index = [];
@@ -13,10 +13,10 @@ for (let i = 0; i < BLOCK; i++) {
 
 /**
  * A mesh that draws a list of blocks. name: the attribute with the numbers of a block. Numbers: the kind of array, size: how many per block,
- * most: how many blocks at once. Three lists take turns, so that the graphics card can still read the last one while the next is written.
+ * most: how many blocks at once. strokes: in one block. Three lists take turns, so that the graphics card can still read the last one while the next is written.
  */
-export function makeBlocks(material, name, Numbers, size, most) {
-  const position = new T.Float32BufferAttribute(corners, 3), order = new T.Uint16BufferAttribute(index, 1);
+export function makeBlocks(material, name, Numbers, size, most, strokes = BLOCK) {
+  const position = new T.Float32BufferAttribute(corners, 3), order = new T.Uint16BufferAttribute(index.slice(0, strokes * 6), 1);
   const lists = Array.from({ length: 3 }, () => {
     const geometry = new T.InstancedBufferGeometry(), blocks = new T.InstancedBufferAttribute(new Numbers(most * size), size).setUsage(T.DynamicDrawUsage);
     geometry.setAttribute('position', position);

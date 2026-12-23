@@ -58,11 +58,11 @@ export function grazer(animal, world) {
   };
 
   /** One can see it breathe in the cold. */
-  const breathe = () => {
+  const breathe = (much = 2) => {
     const angle = animal.yaw + pose.head.y, [high, ahead] = bow.nose;
     breath = between(2.4, 4.2);
     nose.x = at.x - Math.sin(angle) * ahead; nose.y = at.y + high; nose.z = at.z - Math.cos(angle) * ahead;
-    look.burst?.('breath', 2, nose, { wide: .05, out: .15, up: .15, vx: -Math.sin(angle) * .5, vz: -Math.cos(angle) * .5 });
+    look.burst?.('breath', much, nose, { wide: .05, out: .15, up: .15, vx: -Math.sin(angle) * .5, vz: -Math.cos(angle) * .5 });
   };
 
   const scare = (delay = between(.05, .3) + (young ? .3 : 0), speed = trot) => {
@@ -70,6 +70,8 @@ export function grazer(animal, world) {
   };
   return {
     scare,
+    /** A finger on it. The tame one does not run, it lifts its head and snorts. */
+    touch() { if (!tame) return scare(0); eats = false; bored = 5; breathe(9); },
     tick(dt, distance) {
       const rolls = racer && away(racer, was) > .3 * dt, other = rolls ? away(at, racer) : Infinity, who = other < distance ? racer : car, near = Math.min(other, distance);
       if (racer) { was.x = racer.x; was.z = racer.z; }

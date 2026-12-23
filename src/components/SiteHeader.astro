@@ -20,8 +20,9 @@ import SocialIcon from "./SocialIcon.astro";
   .story-bar { position: sticky; z-index: 5; top: 0; display: flex; align-items: flex-start; justify-content: space-between; height: var(--bar); margin-bottom: calc(var(--bar) * -1); padding-inline: calc(var(--gutter) - 16px); font-family: var(--font-display); pointer-events: none; }
   .to-island, nav { min-height: 52px; background: var(--paper); border-radius: 0 0 var(--corner) var(--corner); pointer-events: auto; }
   a { display: flex; align-items: center; text-decoration: none; }
-  .to-island { gap: 14px; padding-inline: 16px; }
-  .mark { width: 46px; height: 25px; background: currentColor; mask: url("/brand/bw-clean.svg") center / contain no-repeat; }
+  .to-island { gap: 14px; min-width: 0; padding-inline: 16px; }
+  .to-island span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mark { flex: none; width: 46px; height: 25px; background: currentColor; mask: url("/brand/bw-clean.svg") center / contain no-repeat; }
   .to-island:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
   nav { display: flex; padding-inline: 5px; }
   nav a { justify-content: center; width: 44px; }

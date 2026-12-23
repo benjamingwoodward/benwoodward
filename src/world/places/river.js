@@ -13,6 +13,14 @@ export function create({ part, parts, car, calm, play }) {
   let time = 0, answer = 0;
   return {
     honk() { if (big && !answer && Math.hypot(car.x - big.at.x, car.z - big.at.z) < HEARD) answer = ANSWERS; },
+    touch: {
+      boat(name, at) {
+        const { ship, roll } = boats.find(({ boat }) => boat.object.name === name);
+        roll.push(ship ? .36 : .9);
+        play(ship ? 'ship' : 'creak', { at, pitch: ship ? 1 : 1.25 });
+      },
+      hoist1(name, at) { hook.swing.push(.7); play('creak', { at }); },
+    },
     tick(dt, near) {
       const alive = calm ? 0 : awake(near), wave = Math.min(Math.abs(car.speed) / 8, 1.3);
       time += dt;

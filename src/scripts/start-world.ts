@@ -1,16 +1,32 @@
-// Starts the 3D island behind the poster, politely: after the page itself is done, and only where it can run.
+// Starts the 3D island behind the drawing, politely: after the page itself is done, and only where it can run.
 // The state of the section tells the interface and the style sheet what is going on:
 // poster (nothing yet), ask (only after a click), loading, live, off (this visitor keeps the poster).
 type World = { start(section: HTMLElement): Promise<unknown> };
+type Connection = { saveData?: boolean; effectiveType?: string };
 
 const root = document.documentElement;
 const section = document.querySelector<HTMLElement>("#world")!;
 const [load] = Object.values(import.meta.glob<World>("../world/main.js"));
 
 const prefers = (query: string) => matchMedia(query).matches;
-const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+const { saveData = false, effectiveType = "" } = (navigator as Navigator & { connection?: Connection }).connection ?? {};
 const able = Boolean(load) && "WebGL2RenderingContext" in window && "DecompressionStream" in window;
-const quiet = connection?.saveData || prefers("(prefers-reduced-data: reduce)") || prefers("(prefers-reduced-motion: reduce)");
+// The island weighs about six megabytes and it moves. Where that is not welcome, the drawing stays until somebody asks for more.
+const quiet = saveData || effectiveType.includes("2g") || prefers("(prefers-reduced-data: reduce)") || prefers("(prefers-reduced-motion: reduce)");
+
+/** Resolves after a while, or as soon as the device is online again. */
+const rest = (ms: number) => new Promise(done => navigator.onLine ? setTimeout(done, ms) : addEventListener("online", done, { once: true }));
+/** On a bad connection the scripts get a second and a third chance, like everything else that the island downloads. */
+async function fetchWorld() {
+  for (const wait of [1000, 4000]) {
+    try {
+      return await load();
+    } catch {
+      await rest(wait);
+    }
+  }
+  return load();
+}
 
 let started = false;
 async function start() {
@@ -18,7 +34,7 @@ async function start() {
   started = true;
   section.dataset.state = "loading";
   try {
-    const world = await load();
+    const world = await fetchWorld();
     await world.start(section);
     section.dataset.state = "live";
   } catch {
@@ -44,6 +60,13 @@ else {
     whenLoaded(() => seen.observe(section));
   }
 }
+
+// A photo that did not arrive is asked for again as soon as the connection is back, or the visitor.
+const askAgain = () => {
+  for (const image of document.images) if (image.complete && !image.naturalWidth) image.src = image.src;
+};
+addEventListener("online", askAgain);
+document.addEventListener("visibilitychange", askAgain);
 
 // Links glide to their chapter. An address like /#finland jumps there at once, because the island above it would start in passing.
 whenLoaded(() => setTimeout(() => root.classList.add("glides"), 300));

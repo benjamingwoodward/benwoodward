@@ -9,6 +9,7 @@
 }
 :root {
   color-scheme: light;
+  color-scheme: only light;
   --font: "TWK Lausanne", Arial, sans-serif;
   --background: #fff; --foreground: #000; --muted: #000;
   --rule: #d9ddd6; --surface: #f3f4ef; --shadow: #14221912;

@@ -41,6 +41,12 @@ export function create({ part, car, calm, play, sees, apart }) {
   const greet = () => boxes.forEach((box, i) => box.greet(.01 + i * .24));
   return {
     honk() { if (car.y > here.y - 4) greet(); },
+    touch: {
+      door_: name => boxes[doors.findIndex(({ object }) => object.name === name)].greet(.01),
+      umbrella(name, at) { cloth.push(cloth.value > .5 ? -4.5 : 3); play('cloth', { at }); },
+      'hoist rope'(name, at) { winch.push(2.4); play('creak', { at }); },
+      scope(name, at) { gaze.push(4); play('servo', { at, pitch: 1.5, volume: .6 }); },
+    },
     tick(dt, near) {
       const above = car.y > here.y - 4, arrived = above && Math.hypot(car.x - tower.x, car.z - tower.z) < ARRIVED;           // the road passes below the lighthouse once before it gets up here
       const alive = calm ? 0 : awake(near);

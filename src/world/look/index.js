@@ -100,7 +100,7 @@ export function createLook(stage) {
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
     follow: air.follow,
     burst: air.burst,
-    shake: (at, strength) => trees.shake(at, strength),
+    shake: trees.shake, shed: air.shed,
 
     render(camera, time, dt, jumped) {
       const px = 500 / Math.tan(camera.fov * Math.PI / 360), e = camera.matrixWorld.elements;

@@ -1,15 +1,21 @@
 // The cards. One is laid beside the road when the car reaches a place, and taken away when it drives on.
-// On a wide screen it lies on the right, on an upright phone at the bottom. If there is more to read than fits, the text scrolls inside.
+// On a wide screen it lies on the right, on an upright phone at the bottom. Every card arranges itself so that all of it can be seen, and only if
+// there is still more to read than fits, the text scrolls inside.
 import { fresh, paint } from './brush.js';
 import { figure } from './figures.js';
 import { colorOf, paintEdge, paintView, pigments } from './paints.js';
 
 /** Here the card and the map are sheets at the bottom: the same words as in hud.css. */
 export const UPRIGHT = '(orientation: portrait) and (max-width: 62rem)';
+const SMALL = `${UPRIGHT}, (orientation: landscape) and (max-height: 30rem)`;
+// Ways to arrange a card, from roomy to dense: see hud.css. On small screens the photos stand beside the age from the beginning.
+const SMALL_WAYS = ['beside', 'dense beside', 'dense beside densest', 'dense beside densest short'], WAYS = ['', 'dense', ...SMALL_WAYS.slice(1)];
+const LEAST = 88;                                      // pixels: below the text no photo is less high than this
 const LINGER = 4000;                                   // milliseconds: this long after the last touch somebody is still busy with a card
+const TAIL = 5;                                        // pixels: the empty edge below a text, nothing to read there
 
 export function makeCards(hud, { reduced, tell, say, moved }) {
-  const originals = hud.querySelector('template').content, copies = new Map(), upright = matchMedia(UPRIGHT);
+  const originals = hud.querySelector('template').content, copies = new Map(), upright = matchMedia(UPRIGHT), small = matchMedia(SMALL);
   const look = getComputedStyle(hud), style = name => look.getPropertyValue(name).trim(), ease = style('--ease'), pace = +style('--pace');
   const fresher = new Set();                           // reached for the first time: their age is still to be painted
   let slot = null, painting = [], touched = -Infinity;
@@ -22,7 +28,7 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     copy.style.setProperty('--wide', width);
     age.firstElementChild.setAttribute('viewBox', `0 0 ${width} 100`);
     age.firstElementChild.innerHTML = lines;
-    copy.querySelector('.body').addEventListener('scroll', () => { if (slot === copy) { touched = performance.now(); fit(); } }, { passive: true });
+    copy.querySelector('.body').addEventListener('scroll', () => { if (slot === copy) { touched = performance.now(); mark(); } }, { passive: true });
     for (const type of ['pointerdown', 'pointermove']) copy.addEventListener(type, ({ movementX, movementY }) => { if (type === 'pointerdown' || movementX || movementY) touched = performance.now(); });
     copies.set(id, copy);
     return copy;
@@ -48,15 +54,39 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
       }
     });
   }
-  /** Is there more to read than the card can show? Then its foot says so. */
-  function fit() {
-    const card = slot.firstElementChild, [body] = card.children, more = body.scrollHeight - body.clientHeight;
-    if (more > 2) card.dataset.long = more - body.scrollTop > 8 ? 'more' : 'read'; else delete card.dataset.long;
+  const heightOf = text => parseFloat(getComputedStyle(text).lineHeight);          // of one line
+  /** Finds the roomiest way in which all of the card can be seen. If there is none, the text comes first, and it scrolls. */
+  function arrange() {
+    const card = slot.firstElementChild, [body] = card.children, text = body.querySelector('.text'), prints = body.querySelector('.prints');
+    const over = () => body.scrollHeight - body.clientHeight - TAIL, end = () => text.offsetTop + text.offsetHeight;
+    const put = way => {
+      card.className = `card ${way}`;
+      prints?.style.removeProperty('--row');
+      if (way !== 'dense' || !prints || over() <= 0) return;
+      const row = prints.querySelector('.print').offsetHeight - over() - 1;          // the photos may become a little smaller
+      if (row >= LEAST) prints.style.setProperty('--row', `${row}px`);
+    };
+    delete card.dataset.long;
+    body.removeAttribute('style');
+    if (!(small.matches ? SMALL_WAYS : WAYS).some(way => { put(way); return over() <= 0; })) {
+      SMALL_WAYS.some(way => { put(way); return end() <= body.clientHeight; });
+      // The card ends below a whole line, and when all has been read, it begins with a whole line too.
+      const line = heightOf(text), lines = Math.max(Math.floor((body.clientHeight - text.offsetTop) / line), 1);
+      body.style.maxHeight = `${Math.ceil(Math.min(text.offsetTop + lines * line, end())) + 2}px`;
+      const last = body.scrollHeight - body.clientHeight, above = last - text.offsetTop;
+      if (last > body.querySelector('h2').offsetTop) body.style.paddingBottom = `calc(.3em + ${above < 0 ? -above : (line - above % line) % line}px)`;
+    }
+    mark();
   }
-  /** Reads on: the text moves up by not quite the height of the card. */
+  /** Is there more to read below? Then the foot of the card says so. */
+  function mark() {
+    const card = slot.firstElementChild, [body] = card.children, more = body.scrollHeight - body.clientHeight;
+    if (more > TAIL) card.dataset.long = more - body.scrollTop > TAIL ? 'more' : 'read'; else delete card.dataset.long;
+  }
+  /** Reads on: the last line that could be seen comes to the top. */
   function turn() {
-    const [body] = slot.firstElementChild.children;
-    body.scrollBy({ top: body.clientHeight - 40, behavior: reduced ? 'instant' : 'smooth' });
+    const [body] = slot.firstElementChild.children, text = body.querySelector('.text'), line = heightOf(text), top = body.scrollTop + body.clientHeight - line - text.offsetTop;
+    body.scrollTo({ top: text.offsetTop + Math.round(top / line) * line, behavior: reduced ? 'instant' : 'smooth' });
   }
   function dry() { painting.forEach(stop => stop()); painting = []; }
 
@@ -90,7 +120,7 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     hud.prepend(slot);                                 // first in the page, so that the first Tab leads into it
     slot.getAnimations({ subtree: true }).forEach(animation => animation.cancel());          // it may still have been on its way out
     slot.querySelector('.body').scrollTop = 0;
-    fit();
+    arrange();
     if (!reduced) measure();
     slot.animate([beside(slot, '2.5rem'), { opacity: 1, transform: 'none' }], { duration: 230 * pace, easing: ease });
     say(slot.firstElementChild.getAttribute('aria-label'));
@@ -116,10 +146,16 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
   function dismiss() { if (slot) { close(); tell('card', null); } }
 
   /** All photos of the card that this one lies on, and its number there. A photo that is on no card is alone. photo: as in data/story.ts. */
-  function printsWith({ src, srcset, alt, caption = '' }) {
-    const same = `.print img[src="${src}"]`, id = originals.querySelector(same)?.closest('.slot').dataset.id, prints = id ? [...prepare(id).querySelectorAll('.print')] : [document.createElement('div')];
-    if (!id) { prints[0].dataset.caption = caption; prints[0].append(Object.assign(new Image(), { srcset, src, alt })); }
-    return [prints, id ? prints.findIndex(print => print.querySelector(`img[src="${src}"]`)) : 0];
+  function printsWith({ src, srcset, width, height, alt, caption = '' }) {
+    const same = `img[src="${src}"]`, id = originals.querySelector(`.print ${same}`)?.closest('.slot').dataset.id;
+    if (id) {
+      const prints = [...prepare(id).querySelectorAll('.print')];
+      return [prints, prints.findIndex(print => print.querySelector(same))];
+    }
+    const alone = document.createElement('div');
+    alone.dataset.caption = caption;
+    alone.append(Object.assign(new Image(), { loading: 'lazy', width, height, alt, srcset, src }));          // lazy: only the large copy of it is loaded
+    return [[alone], 0];
   }
   /** The corner of the card, for the camera. */
   function box() {
@@ -137,7 +173,7 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     repaint() {
       if (!slot) return;
       dry();
-      fit();
+      arrange();
       paintAge(0);
       paintPrints();
     },

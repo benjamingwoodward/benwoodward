@@ -11,6 +11,7 @@ import { Vector3 } from 'three';
 import { END, SILENT, makeArrival } from './arrival.js';
 import { across, down, shotOf } from './flights.js';
 import { ageAt, chapterAt, story } from './story.js';
+import { makeTouch } from './touch.js';
 
 const SPOT = 7, PAINTED = 38, PLACE = 54;              // meters around the car that are painted: before anybody drives, on the road, and at a ring, where it is the whole place
 const TOUCH = 12;                                      // meters of new road between two sounds of the brush
@@ -38,7 +39,7 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
  * calm: the visitor prefers less motion.
  */
 export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
-  let island = null, state = 'loading', free = hud.free(), age = -1, reading = false, charted = false;
+  let island = null, touch = null, state = 'loading', free = hud.free(), age = -1, reading = false, charted = false;
   let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
   let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
   let hurried = false;                                 // somebody up there has seen enough
@@ -217,6 +218,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   hud.on('read', () => { if (!inAir()) rise('island'); });
   hud.on('sound', listen);
   hud.on('map', open => { charted = open; sound.play('map'); });
+  hud.on('grab', finger => input.grab(finger));
   hud.on('photo', open => { reading = open; shareHands(); sound.play(open ? 'open' : 'close'); });
   for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
 
@@ -239,7 +241,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   });
   input.on('hop', hurry);
   input.on('enter', () => hurry() || begin());
-  input.on('tap', () => hurry() || begin());
+  input.on('tap', (x, y) => state === 'fly' || touch?.press(x, y, input.kind === 'touch', state) || hurry() || begin());
+  input.on('point', (x, y) => touch?.point(x, y));
   input.on('sound', () => listen(!sound.playing));
   input.on('horn', () => { if (state === 'drive') sound.play('horn'); });
   input.on('rescue', () => { if (state === 'drive') island.drive.rescue(); });
@@ -262,6 +265,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     /** A new island is there: the first one, or another one after the graphics card was taken away. */
     enter(next) {
       island = next;
+      touch = makeTouch({ island, hud, canvas, play: sound.play });
       age = -1;
       finished = null;
       sound.info = island.stage.ground.info;
@@ -325,6 +329,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
         hud.spot((x + 1) / 2 * width, (1 - y) / 2 * height, overview.angle);
       }
 
+      touch.update(dt, reading ? null : state);
       sound.update(dt, car, Object.assign(where, { s: at.s, far: share((camera.position.y - car.y - LOW) / (HIGH - LOW)) }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },

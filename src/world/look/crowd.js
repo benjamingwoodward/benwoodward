@@ -3,8 +3,8 @@
 //
 // A model is a set of strokes that is stored once. A copy is one place on the island where it stands. Every chunk of a copy is judged on its own.
 import * as T from 'three';
-import { BLOCK, makeBlocks, nearestFirst, outside, sidesOf } from './block.js';
-import { CHUNK, SAMPLE } from './chunks.js';
+import { makeBlocks, nearestFirst, outside, sidesOf } from './block.js';
+import { BROAD, CHUNK, SAMPLE } from './chunks.js';
 import { BALL, makeCopies } from './copies.js';
 import { FADE, FAR, reachCode, SUBJECT } from './pack.js';
 import { fitShapes } from './shapes.js';
@@ -30,7 +30,7 @@ export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places
   U.uShapes = { value: fitShapes(renderer, U.uAtlas.value) };                      // for all that is painted with this atlas, see CORNER in shapes.js
   const material = strokeMaterial(kit, { ...store.uniforms, ...uniforms, uCopies: { value: copies.sheet }, uBroad: broad }, { free, far, ...shader });
 
-  const blocks = makeBlocks(material, 'run', Uint32Array, 2, RUNS), group = new T.Group();
+  const blocks = makeBlocks(material, 'run', Uint32Array, 2, RUNS, BROAD), group = new T.Group();
   group.name = blocks.mesh.name = `${kind} strokes`;
   blocks.mesh.layers.set(PAINT_LAYER);
   group.add(blocks.mesh);
@@ -46,7 +46,7 @@ export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places
     if (model) return model;
     const packed = strokes.finish ? strokes.finish({ cell }) : strokes, job = packed && store.put(packed);
     if (!job) return null;
-    models.set(strokes, model = { job, chunks: packed.chunks, reach: packed.reach, broad: packed.broad, copies: 0 });
+    models.set(strokes, model = { job, words: packed.a, chunks: packed.chunks, reach: packed.reach, broad: packed.broad, copies: 0 });
     return model;
   };
 
@@ -84,16 +84,19 @@ export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places
 
   /** Writes the list of blocks, the nearest first: what they cover does not have to be painted again behind them. */
   const write = px => {
-    const { place, many, far, copy, order, count } = seen, words = blocks.next();
+    const { place, many, far, copy, order, count } = seen, words = blocks.next(), lanes = px / thrift.widest.value;
     nearestFirst(far, count, order);
     let n = 0;
     for (let i = 0; i < count && n < RUNS; i++) {
-      const k = order[i], { model, first: start, salt, age, mark } = copy[k], c = (place[k] - start) * CHUNK.size, from = model.job.from + model.chunks[c + CHUNK.first], broad = model.chunks[c + CHUNK.samples] / 4;
-      const scale = copy[k].size * px / far[k] / thrift.widest.value;
-      for (let s = 0; s < many[k]; s += BLOCK) {
-        const much = model.broad[broad + s / BLOCK] * scale, parts = much <= 1 ? 1 : Math.min(PARTS, 2 ** Math.ceil(Math.log2(much)));
+      const k = order[i], { model, first: start, salt, age, mark } = copy[k], c = (place[k] - start) * CHUNK.size, from = model.chunks[c + CHUNK.first], broad = model.chunks[c + CHUNK.samples] * SAMPLE / BROAD;
+      for (let s = 0; s < many[k]; s += BROAD) {
+        const full = Math.min(many[k] - s, BROAD);
+        // most blocks are too far away for lanes, even if all their strokes stood where the chunk is nearest. The others are looked at stroke by stroke
+        let much = model.broad[broad + s / BROAD] * copy[k].size / far[k] * lanes;
+        if (much > 1) much = copies.widest(place[k], model.words, from + s, full, eye) * lanes;
+        const parts = much <= 1 ? 1 : Math.min(PARTS, 2 ** Math.ceil(Math.log2(much)));
         for (let part = 0; part < parts && n < RUNS; part++, n++) {
-          words[n * 2] = from + s | Math.min(many[k] - s, BLOCK) - 1 << 24;
+          words[n * 2] = model.job.from + from + s | full - 1 << 24;
           words[n * 2 + 1] = place[k] | mark | part << 16 | salt << 19 | age << 24;
         }
       }

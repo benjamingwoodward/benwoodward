@@ -15,11 +15,11 @@
 - `/sitemap.xml` lists every photo and the portrait in three shapes. `robots.txt` names the sitemap.
 - Old addresses, from the time when the photos lay in the main folder or in `/_astro/`, lead to the new ones for good (`vercel.json`).
 - Photos carry no camera data.
-- The painted view of the town closes the page and gets the same care: a file name and a description that say what it shows, and its place in the sitemap and the structured data. Link previews show the same view as a card of 1200 x 630 pixels.
+- The painted views in the story get the same care: a file name and a description that say what they show, and their place in the sitemap and the structured data. Their captions say that they are from the island. Link previews show the town at night as a card of 1200 x 630 pixels.
 
 ## Structured data
 
-`Person`, `WebSite` and `ProfilePage`, with an `ImageObject` for every photo, the portrait and the view of the town. It repeats what the page shows and nothing else. A maker is named only for pictures that Ben made.
+`Person`, `WebSite` and `ProfilePage`, with an `ImageObject` for every photo, every painted view and the portrait. It repeats what the page shows and nothing else. A maker is named only for pictures that Ben made.
 
 ## After publishing
 

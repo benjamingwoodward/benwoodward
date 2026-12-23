@@ -1,6 +1,6 @@
 // The small electric car in the yard of the workshop. It drives laps on its chalk line, keeps an eye on the big car, and parks where it stood.
 import * as T from 'three';
-import { headingOf, makePath, makeRound, makeSpring, pose, smooth, within, wrap } from './motion.js';
+import { headingOf, makeJump, makePath, makeRound, makeSpring, pose, smooth, within, wrap } from './motion.js';
 
 const AXLE = .85, WHEEL = .38, STEERS = .5;            // meters from its middle to each axle, the radius of a wheel, and how far the front wheels turn, in radians
 const PACE = 1.7;                                      // meters per second
@@ -26,7 +26,7 @@ export function makeCart({ part, parts, car, stage: { ground } }) {
   // Its front axle goes from where it stands to the line, around, and home. The rear axle is pulled along, as in any car.
   const front = new T.Vector3(x + east, 0, z + south), rear = new T.Vector3(x - east, 0, z - south), ahead = new T.Vector3(), parked = rear.clone();
   const path = makePath([front.clone(), ...LAP.map(onLine), rear.clone()], { closed: true }), round = makeRound(path.length / PACE);
-  const gaze = makeSpring({ period: 1.2, calm: .6, at: eyeRests }), nod = makeSpring({ period: .8, calm: .4 });
+  const gaze = makeSpring({ period: 1.2, calm: .6, at: eyeRests }), nod = makeSpring({ period: .8, calm: .4 }), jump = makeJump();
   let rolled = 0, parks = 0, yaw = home;
 
   /** Drives on: `now` is the share of the round. */
@@ -37,7 +37,7 @@ export function makeCart({ part, parts, car, stage: { ground } }) {
     rear.set(front.x + Math.sin(pulled) * 2 * AXLE, 0, front.z + Math.cos(pulled) * 2 * AXLE);
     yaw = home + wrap(pulled - home) * (1 - parks * smooth(.88, .99, now));   // it takes care to stand as before
     const sin = Math.sin(yaw), cos = Math.cos(yaw), high = ground.height(front.x, front.z), low = ground.height(front.x + sin * 2 * AXLE, front.z + cos * 2 * AXLE);
-    pose(cart, front.x + sin * AXLE, (high + low) / 2 + lifted, front.z + cos * AXLE, yaw, Math.atan2(high - low, 2 * AXLE));
+    pose(cart, front.x + sin * AXLE, (high + low) / 2 + lifted + jump.up, front.z + cos * AXLE, yaw, Math.atan2(high - low, 2 * AXLE));
     steers.setFromAxisAngle(UP, mix(0, within(wrap(way - yaw), STEERS) - wheelsRest, Math.min(round.pace * 3, 1)));
     for (const { object, turn } of wheels) {
       turn('x', rolled);
@@ -47,11 +47,14 @@ export function makeCart({ part, parts, car, stage: { ground } }) {
 
   return {
     honk() { nod.push(-2.5); },
+    /** A finger on it. */
+    startle() { nod.push(-4); jump.go(); },
     /** Moves on by dt seconds. going: whether it drives. watches: whether it looks at the big car. */
     step(dt, going, watches) {
       const dx = car.x - cart.object.position.x, dz = car.z - cart.object.position.z, slow = smooth(3.5, 6, Math.hypot(dx, dz));                  // it gives way
       const now = round.step(dt * slow, going);
-      if (round.pace > 0) {
+      const jumps = jump.up + jump.step(dt);           // before or now
+      if (round.pace > 0 || jumps) {
         parks = Math.min(Math.max(parks + (going ? -dt : dt) * 2, 0), 1);
         rolled += round.pace * PACE * dt * slow / WHEEL;
         drive(now);

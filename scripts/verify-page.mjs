@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { share, town } from "../src/data/poster.ts";
+import { share, views } from "../src/data/poster.ts";
 import { name, photos, portraits, story } from "../src/data/story.ts";
 import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
 
@@ -49,6 +49,8 @@ async function showsPoster(page) {
   await poster.evaluate(element => element.removeAttribute("style"));
   return !before.equals(after);
 }
+/** The link under the last picture, onto the road. */
+const wayBack = page => page.getByRole("link", { name: "Drive the road yourself" });
 const loadPhotos = page => within("Loading the photos", page.locator("#story img").evaluateAll(images => Promise.all(images.map(image => { image.loading = "eager"; return image.decode(); }))));
 
 /** An address on the site, its type and the size of the picture behind it. */
@@ -74,19 +76,20 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.ok(await page.locator("h1").isVisible());
   assert.ok(await showsPoster(page), "the picture of the island is shown");
   assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
-  for (const { id, title, text, numbers, photos: own, links: ways } of story.slice(1)) {
+  for (const { id, title, text, numbers, links: ways } of story.slice(1)) {
     const part = page.locator(`#story #${id}`), words = await part.innerText();
     assert.ok(words.includes(title) && words.includes(text), `${id}: title and text`);
-    if (!own.length && numbers.length > 1) for (const { value, label } of numbers) assert.ok(words.includes(value) && words.includes(label), `${id}: ${value}`);
+    if (numbers.length > 1) for (const { value, label } of numbers) assert.ok(words.includes(value) && words.includes(label), `${id}: ${value}`);
     for (const { label, href } of ways) assert.equal(await part.getByRole("link", { name: label, exact: true }).getAttribute("href"), href);
   }
+  assert.ok(!(await wayBack(page).isVisible()), "no link promises a drive");
 });
 
 await check("Every photo is a real picture with its size, a description and a visible caption", async () => {
   const { page } = still;
   assert.equal(await page.locator('#story img:not([loading="lazy"])').count(), 0, "the photos wait until somebody gets there");
   await loadPhotos(page);
-  for (const { src, alt, width, height, caption } of [...photos, town]) {
+  for (const { src, alt, width, height, caption } of [...photos, ...views]) {
     const figure = page.locator("#story figure").filter({ has: page.locator(`img[src="${src}"]`) });
     assert.equal(await figure.count(), 1, `${src} stands in the article once`);
     const image = figure.locator("img");
@@ -136,7 +139,7 @@ await check("The structured data is sound and says what the page says", async ()
   assert.equal(person.image.length, portraits.length);
 
   const described = all.filter(item => item["@type"] === "ImageObject");
-  const shown = [...photos, ...portraits, town];
+  const shown = [...photos, ...portraits, ...views];
   assert.equal(described.length, shown.length);
   for (const { contentUrl, width, height, caption } of described) {
     const file = await picture(contentUrl);
@@ -159,7 +162,7 @@ await check("Every address of a picture answers, in the size it promises and wit
 
 await check("The sitemap lists every picture, and robots.txt names the sitemap", async () => {
   const map = await (await get(`${base}/sitemap.xml`)).text(), listed = [...map.matchAll(/<image:loc>([^<]+)</g)].map(([, address]) => address);
-  for (const { src } of [...photos, ...portraits, town]) assert.ok(listed.includes(site + src), src);
+  for (const { src } of [...photos, ...portraits, ...views]) assert.ok(listed.includes(site + src), src);
   for (const address of listed) await picture(address);
   assert.equal(new Set(listed).size, listed.length);
   assert.ok(map.includes(`<loc>${site}/</loc>`));
@@ -311,13 +314,34 @@ await check("The island never gets absurdly tall, however tall the window is", a
 
 const files = requests => requests.filter(path => path.startsWith("/world/"));
 
-await check("Visitors who prefer less motion get the island only when they ask for it", async () => {
-  const { page, requests, problems, close } = await open();
-  await page.waitForTimeout(2500);
-  assert.equal(await page.locator("#world").getAttribute("data-state"), "ask");
-  assert.deepEqual(files(requests), []);
-  assert.ok(await page.getByRole("button", { name: "Drive", exact: true }).isVisible());
-  assert.deepEqual(problems, []);
+await check("Visitors who prefer less motion, or who have to save data, get the island only when they ask for it", async () => {
+  const slow = { reducedMotion: "no-preference", prepare: () => Object.defineProperty(navigator, "connection", { value: { effectiveType: "2g" } }) };
+  const saving = { reducedMotion: "no-preference", prepare: () => Object.defineProperty(navigator, "connection", { value: { effectiveType: "4g", saveData: true } }) };
+  for (const visitor of [{}, slow, saving]) {
+    const { page, requests, problems, close } = await open(visitor);
+    await page.waitForTimeout(2500);
+    assert.equal(await page.locator("#world").getAttribute("data-state"), "ask");
+    assert.deepEqual(requests.filter(path => /^\/world\/|\/main\./.test(path)), []);
+    assert.ok(await page.getByRole("button", { name: "Drive", exact: true }).isVisible());
+    assert.deepEqual(problems, []);
+    await close();
+  }
+});
+
+await check("What did not arrive is asked for again: photos when the connection is back, the island by itself", async () => {
+  const { page, close } = await open();
+  let broken = true, tries = 0;
+  await page.route("**/world/**", route => route.abort());
+  await page.route("**/photos/**", route => broken ? route.abort() : route.continue());
+  await page.route("**/_astro/main.*.js", route => ++tries === 1 ? route.abort() : route.continue());
+  await page.locator("#finland img").first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => { const { complete, naturalWidth } = document.querySelector("#finland img"); return complete && !naturalWidth; });
+  broken = false;
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.waitForFunction(() => document.querySelector("#finland img").naturalWidth);
+  await wayBack(page).click();
+  await page.waitForFunction(() => document.querySelector("#world").dataset.state === "off");
+  assert.equal(tries, 2, "the script of the island is asked for twice");
   await close();
 });
 
@@ -337,6 +361,22 @@ await check("Where the island cannot run, its picture and the way to the story r
   assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
   assert.deepEqual(files(requests), []);
   assert.deepEqual(problems, []);
+  await close();
+});
+
+await check("The link under the last picture starts the drive, and is gone when the island cannot run", async () => {
+  const { page, close } = await open();
+  await page.route("**/world/**", route => route.abort());
+  await page.evaluate(() => {
+    const world = document.querySelector("#world");
+    window.states = [];
+    new MutationObserver(() => states.push(world.dataset.state)).observe(world, { attributeFilter: ["data-state"] });
+  });
+  await wayBack(page).click();
+  await page.waitForFunction(() => states.includes("off") && scrollY < 10);
+  assert.deepEqual(await page.evaluate(() => states), ["loading", "off"]);
+  assert.equal(await page.locator("#world .hud").getAttribute("data-wish"), "drive");
+  assert.ok(!(await wayBack(page).isVisible()));
   await close();
 });
 

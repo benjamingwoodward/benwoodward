@@ -2,12 +2,14 @@
 // copy the graphics card has an entry in a table: how to get from the chunk to the island. This file keeps the table, also for things that move.
 import * as T from 'three';
 import { CHUNK } from './chunks.js';
+import { widthOf } from './pack.js';
 import { COPIES, texelsOf } from './strokes.js';
 
-/** What the processor has to know about a chunk on the island: a ball around it (4 numbers), the direction it faces (3), low, limit and the widest stroke, see chunks.js. */
-export const BALL = 10;
+/** What the processor has to know about a chunk on the island: a ball around it (4 numbers), the direction it faces (3), low and limit, see chunks.js. */
+export const BALL = 9;
 const MOVES = 1 << 15;                                 // the mark of a copy that moves. In a block it stands next to the place, see strokes.js
 const REST = 120;                                      // frames without moving, and it counts as a part of the landscape again
+const WIDE = Float64Array.from({ length: 256 }, (_, code) => widthOf(code << 18));       // meters
 
 const shown = object => { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; };
 
@@ -42,7 +44,6 @@ export function makeCopies(places, free) {
       balls[b + 3] = chunks[c + CHUNK.radius] * size;
       balls[b + 7] = chunks[c + CHUNK.low] * size + balls[b + 4] * m[12] + balls[b + 5] * m[13] + balls[b + 6] * m[14];
       balls[b + 8] = chunks[c + CHUNK.limit];
-      balls[b + 9] = chunks[c + CHUNK.widest] * size;
       table[t + 12] = lamp[0]; table[t + 13] = lamp[1]; table[t + 14] = lamp[2]; table[t + 15] = size;
       if (free) { table[t + 16] = m[12]; table[t + 17] = m[13]; table[t + 18] = m[14]; for (let k = 0; k < free * 4; k++) table[t + 20 + k] = numbers[k] ?? 0; }
       sheet.addUpdateRange(t, texels * 4);
@@ -94,6 +95,18 @@ export function makeCopies(places, free) {
       was.copy(matrix);
       stand(copy);
       return true;
+    },
+    /** How wide the widest of some strokes looks from the eye: its width through its distance. place: of their chunk. words: `a` in makeChunks, from: the first stroke. */
+    widest(place, words, from, count, eye) {
+      const t = place * texels * 4, a = table[t], b = table[t + 1], c = table[t + 2], x = table[t + 3] - eye.x, d = table[t + 4], e = table[t + 5], f = table[t + 6], y = table[t + 7] - eye.y,
+        g = table[t + 8], h = table[t + 9], i = table[t + 10], z = table[t + 11] - eye.z;
+      let most = 0;
+      for (let n = from * 4, end = n + count * 4; n < end; n += 4) {
+        const u = words[n] & 4095, v = words[n + 1] & 4095, w = words[n] >>> 12 & 4095, wide = WIDE[words[n + 2] >>> 18 & 255];
+        const p = a * u + b * v + c * w + x, q = d * u + e * v + f * w + y, r = g * u + h * v + i * w + z;
+        most = Math.max(most, wide * wide / (p * p + q * q + r * r));
+      }
+      return Math.sqrt(most) * table[t + 15];
     },
     dispose() { sheet.dispose(); },
   };

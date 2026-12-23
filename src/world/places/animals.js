@@ -4,6 +4,7 @@
 //   tick(dt, distance)  in every frame while the car is around, this many meters away
 //   scare()             the horn, or somebody comes too close
 //   rest()              the car is far away, so everything is as in the beginning
+import { Vector3 } from 'three';
 import { makeWalkable } from './feet.js';
 import { grazer } from './grazers.js';
 import { makeHerd } from './herd.js';
@@ -154,6 +155,9 @@ function seal(animal, { car, play, look }) {
   };
 }
 
+/** What a finger has to find: the radius of a ball around each kind, in meters. It lies on the ground. */
+const ROUND = { deer: .8, graze: .7, calf: .5, sheep: .5, fox: .35, curl: .3, husky: .45, cat: .25, perch: .3, bird: .2, duck: .3, drake: .3, seal: .7 };
+
 const LIVES = { deer: grazer, graze: grazer, calf: grazer, sheep: grazer, fox, curl: sleeper, husky: sitter, cat: sitter, perch: sitter, bird, drake: duck, duck, seal };
 
 export function create(world) {
@@ -186,5 +190,6 @@ export function create(world) {
       }
     },
     honk() { for (const { awake, distance, life } of list) if (awake && distance < HEARD) life.scare?.(); },
+    get things() { return list.filter(({ awake }) => awake).map(({ at: { x, y, z }, kind, life }) => ({ at: new Vector3(x, y + ROUND[kind], z), r: ROUND[kind], touch: () => (life.touch ?? life.scare)?.(0) })); },
   };
 }

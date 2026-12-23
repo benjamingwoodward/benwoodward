@@ -14,6 +14,10 @@ export function create({ part, parts, spot, car, play, look, calm }) {
   return {
     /** A ring of small waves. Every boat rocks when it gets there. */
     honk() { for (const boat of boats) boat.wait = Math.hypot(car.x - boat.object.position.x, car.z - boat.object.position.z) / WAVE; },
+    touch: {
+      'boat paperboat'(name, at) { boats.find(({ object }) => object.name === name).swing.push(2.5); play('drip', { at, pitch: .8 }); },
+      flames(name, at) { play('crackle', { at }); look.burst?.('spark', 12, fire, { out: 1, up: 3 }); },
+    },
     tick(dt, near) {
       const lively = calm ? 0 : awake(near), speed = Math.abs(car.speed);
       if (isFar(near)) time = turned = gust = 0;

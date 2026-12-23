@@ -14,6 +14,7 @@ import { wash } from './wash.js';
 const DRIVING = ['fly', 'drive'];                      // the picture fills the screen, and only the road line stays of the sheet
 const MEMORY = 'island-hints';
 const FLICK = 45;                                      // pixels that a finger goes down to put a sheet away
+const PULL = 12;                                       // pixels after which a finger on a card shows what it wants
 const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' };
 
 /**
@@ -21,7 +22,8 @@ const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: '
  * touch: the visitor drives with a finger. reduced: the visitor asked for less motion.
  *
  * Events: clear when the drawing on the sheet has given way to the island, drive, auto, skip, read, jump(id), map(open), sound(on),
- * card(null) when the visitor puts a card away, photo(open) while somebody looks at a photo, free(rect).
+ * card(null) when the visitor puts a card away, photo(open) while somebody looks at a photo, free(rect),
+ * grab({ pointerId, x, y, on }) when a finger that went down on a card (on) at x, y wants to drive.
  * Keys that drive are only watched here, never taken away.
  */
 export function makeHud(section, { story, reached = [], touch, reduced }) {
@@ -131,7 +133,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
 
   // ---------------------------------------------------------------- the wheel, sound, hints, messages
 
-  const auto = alone => wheel.setAttribute('aria-pressed', alone), sound = playing => soundButton.setAttribute('aria-pressed', playing);
+  const auto = alone => wheel.setAttribute('aria-pressed', alone);
+  const sound = playing => soundButton.setAttribute('aria-pressed', playing);
 
   const known = new Set(recall());
   let shown = null;
@@ -186,13 +189,29 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   // On an upright phone the card and the map are sheets at the bottom, and a finger that goes down puts them away.
   // Somebody has to listen here in any case: only then Safari shows what a finger is pressing (:active).
   let grip = null;                                     // where the finger took the sheet
-  hud.addEventListener('touchstart', ({ target, changedTouches: [{ clientY }] }) => {
+  hud.addEventListener('touchstart', ({ target, changedTouches }) => {
     const held = matchMedia(UPRIGHT).matches && target.closest('.card, .chart');
-    grip = held && !held.querySelector('.body')?.scrollTop ? clientY : null;          // a text that has moved goes back first
+    grip = held && !held.querySelector('.body')?.scrollTop ? changedTouches[0].clientY : null;          // a text that has moved goes back first
   }, { passive: true });
-  hud.addEventListener('touchend', ({ target, changedTouches: [{ clientY }] }) => {
-    if (grip === null || clientY - grip < FLICK) return;
+  hud.addEventListener('touchend', ({ target, changedTouches }) => {
+    if (grip === null || changedTouches[0].clientY - grip < FLICK) return;
     if (chart.holds(target)) map(false); else cards.dismiss();
+  });
+  // The card lies where a thumb wants to be. A pull up or to the side that begins on it means the road: the card goes, and the same finger drives on.
+  // A text that can scroll keeps up and down for itself.
+  let finger = null;                                   // where it went down on the card
+  hud.addEventListener('pointerdown', ({ target, pointerType, pointerId, clientX: x, clientY: y }) => {
+    finger = pointerType !== 'mouse' && target.closest('.card') && !target.closest('a, button') ? { pointerId, x, y, on: target.closest('.card'), scrolls: !!target.closest('[data-long] .body') } : null;
+  });
+  hud.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
+    if (pointerId !== finger?.pointerId) return;
+    const { x, y, on, scrolls } = finger, across = Math.abs(clientX - x), down = clientY - y;
+    if (Math.hypot(across, down) < PULL) return;
+    finger = null;
+    if (across < (scrolls ? Math.abs(down) : down)) return;
+    grip = null;
+    cards.dismiss();
+    tell('grab', { pointerId, x, y, on });
   });
   // The name of a stop stands above the finger for as long as it is on the dot.
   for (const type of ['pointerdown', 'pointerup', 'pointercancel']) track.addEventListener(type, ({ target, pointerType }) => {

@@ -1,10 +1,10 @@
 ---
-// One photo of the story. The article and the cards in the world both use it, so its address,
+// One photo of the story, or a painted view. The article and the cards in the world both use it, so its address,
 // alternative text and size are the same everywhere. The color holds its place until it has loaded.
 import type { Photo } from "../data/story";
 
 interface Props {
-  photo: Photo;
+  photo: Pick<Photo, "src" | "srcset" | "width" | "height" | "tone" | "alt">;
   /** How wide it is shown, for the browser to choose a file. */
   sizes: string;
   /** For a photo that is visible right away. */

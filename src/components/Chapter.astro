@@ -1,26 +1,34 @@
 ---
 // One chapter of the written story. Beside it stand a drawing of its place on the island, measured in years of age,
-// and a small map with the road so far. Then come the words and the photos.
+// and a small map with the road so far. Then come the words, the photos and, for some, a painted view of the place on the island.
 import IslandMap from "./IslandMap.astro";
 import Photo from "./Photo.astro";
 import { drawings } from "../world/ui/drawings.js";
-import type { Chapter } from "../data/story";
+import type { View } from "../data/poster";
+import type { Chapter, Photo as Picture } from "../data/story";
 
 interface Props {
   chapter: Chapter;
   /** How many photos stand side by side, row by row. Within a row all are equally high. */
   rows?: number[];
+  /** Comes after the photos, in a row of its own. */
+  view?: View;
 }
-const { chapter, rows = [] } = Astro.props;
+const { chapter, rows = [], view } = Astro.props;
 const { id, age, stamp, title, text, photos, numbers, links } = chapter;
 
+// Without photos the numbers stand large below the words. Beside photos there is a short list of those that the words do not tell.
+const figures = photos.length ? numbers.filter(({ value }) => !text.includes(value.split(" ")[0])) : numbers;
+
 let next = 0;
-const shelves = rows.map(count => {
-  const row = photos.slice(next, (next += count)).map(photo => ({ photo, shape: photo.width / photo.height }));
+const pictures: (Picture | View)[][] = rows.map(count => photos.slice(next, (next += count)));
+if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} photos, but its rows hold ${next}`);
+if (view) pictures.push([view]);
+const shelves = pictures.map(shelf => {
+  const row = shelf.map(photo => ({ photo, shape: photo.width / photo.height }));
   const total = row.reduce((sum, { shape }) => sum + shape, 0);
   return row.map(item => ({ ...item, share: item.shape / total }));
 });
-if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} photos, but its rows hold ${next}`);
 ---
 <section class:list={["chapter", `chapter-${id}`, { plan: id === "redo" }]} id={id} aria-labelledby={`${id}-title`}>
   <div class="beside" aria-hidden="true">
@@ -32,9 +40,9 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
     <div class="told">
       <h3 id={`${id}-title`}><span class="sr-only">{age}: </span>{title}</h3>
       <p class="words">{text}</p>
-      {numbers.length > 1 && !photos.length && (
-        <dl class="ledger">
-          {numbers.map(({ value, label }) => <div><dt>{value}</dt><dd>{label}</dd></div>)}
+      {figures.length > 1 && (
+        <dl class={photos.length ? "ledger list" : "ledger"}>
+          {figures.map(({ value, label }) => <div><dt>{value}</dt><dd>{label}</dd></div>)}
         </dl>
       )}
       {links.length > 0 && (
@@ -70,15 +78,15 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
   .column { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(32px, 3.6vw, 52px); }
 
   h3 { max-width: 14em; font-size: clamp(38px, 5.2vw, 70px); line-height: 0.98; letter-spacing: -0.03em; }
-  .words { max-width: 33em; margin-top: clamp(18px, 2vw, 28px); font-size: clamp(19px, 1.55vw, 22px); line-height: 1.58; text-wrap: pretty; }
+  .words { max-width: 33em; margin-top: clamp(18px, 2vw, 28px); font-size: clamp(1.1875rem, 1.55vw, 1.375rem); line-height: 1.58; text-wrap: pretty; }
 
   /* A measure line as on a plan, from edge to edge of the thing it belongs to. */
-  .measure { display: flex; align-items: center; gap: 9px; font: 400 15px/1 var(--font-display); white-space: nowrap; }
+  .measure { display: flex; align-items: center; gap: 9px; font: 400 0.9375rem/1 var(--font-display); white-space: nowrap; }
   .measure::before, .measure::after { content: ""; flex: 1; height: 9px; background: linear-gradient(currentColor 0 0) 0 50% / 100% 1px no-repeat; border: 0 solid currentColor; opacity: 0.55; }
   .measure::before { border-left-width: 1px; }
   .measure::after { border-right-width: 1px; }
   .measure:empty { gap: 0; }
-  .beside .measure { font-size: 17px; }
+  .beside .measure { font-size: 1.0625rem; }
 
   /* Photos side by side are equally high, because each is as wide as its shape asks for. */
   .shelf { display: flex; gap: clamp(12px, 1.7vw, 24px); }
@@ -86,12 +94,16 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
   figure a { display: block; cursor: zoom-in; }
   figure :global(img) { width: 100%; }
   figcaption { display: grid; gap: 9px; margin-top: 12px; }
-  .caption { font: 400 15px/1.4 var(--font-display); color: var(--ink-soft); text-wrap: balance; }
+  .caption { font: 400 0.9375rem/1.4 var(--font-display); color: var(--ink-soft); text-wrap: balance; }
 
   .ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 3vw, 48px); margin-top: clamp(44px, 5vw, 72px); }
   dt { font: 400 clamp(44px, 5.2vw, 72px)/1 var(--font-display); letter-spacing: -0.04em; white-space: nowrap; }
-  dd { margin-top: 14px; max-width: 15em; font-size: 17px; line-height: 1.45; }
-  .onward { display: flex; flex-wrap: wrap; gap: 6px 32px; margin-top: 32px; font: 400 clamp(19px, 1.6vw, 23px)/1.3 var(--font-display); }
+  dd { margin-top: 14px; max-width: 15em; font-size: 1.0625rem; line-height: 1.45; }
+  .list { display: block; margin-top: clamp(26px, 2.6vw, 38px); }
+  .list div { display: grid; grid-template-columns: 4.1em 1fr; align-items: baseline; max-width: 17em; padding-block: 0.24em 0.2em; border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); font-size: clamp(28px, 2.5vw, 36px); }
+  .list dt { font-size: 1em; letter-spacing: -0.03em; }
+  .list dd { margin: 0; max-width: none; }
+  .onward { display: flex; flex-wrap: wrap; gap: 6px 32px; margin-top: 32px; font: 400 clamp(1.1875rem, 1.6vw, 1.4375rem)/1.3 var(--font-display); }
   .onward a { display: inline-block; padding-block: 9px; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
   /* The first chapter stands on graph paper. */
@@ -129,9 +141,9 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
     .chapter-shed .shelf { grid-template-columns: 1fr 1fr; row-gap: 26px; }
     .photo-robot-arm { grid-row: auto; grid-column: 1 / -1; }
     .photo-electric-car :global(img), .photo-seismometer :global(img) { aspect-ratio: 1; object-fit: cover; }
-    /* The reindeer first, then two and two. */
+    /* The reindeer first, then two and two, then the painted night. */
     .chapter-finland .column { grid-template-columns: 1fr 1fr; gap: 26px 12px; }
     .chapter-finland .shelf { display: contents; }
-    .chapter-finland .told, .photo-reindeer { grid-column: 1 / -1; }
+    .chapter-finland .told, .photo-reindeer, .photo-finland { grid-column: 1 / -1; }
   }
 </style>

@@ -67,6 +67,17 @@ def lettering(k, y):
             h = key / 2; flat(k, [[(-h, -.002, -h), (h, -.002, -h), (h, -.002, h), (-h, -.002, h)]], INK, 'sign'); flat(k, [[(-.108, -.008, -.075), (.108, -.008, -.075), (0, -.008, .108)]], PAPER, 'sign')
     for i, word in enumerate(('Arrow', 'keys', 'drive.')): k.text(word, .41, .01, (.165, y, 2.134 - .32 * i), col=INK, align='LEFT')
 
+def hints(k, w=2.2, h=1.4, z=1.3):
+    """A little further on: what else the car can do. The browser writes it, because a phone has none of these keys. The horn in the gable says it without words."""
+    for s in (-1, 1): block(k, .17, .17, z + h + .5, (s * (w / 2 + .12), .07, -.35), col=WOOD); block(k, .13, .11, h + .24, (s * (w / 2 + .05), -.05, z - .12), col=SEA); block(k, w - .03, .11, .13, (0, -.05, z - .12 if s < 0 else z + h - .01), col=SEA)
+    block(k, w + .1, .06, h + .1, (0, .03, z - .05), col=SEA, m='boards')
+    flat(k, [[(x, -.03, y) for x, y in ((-w / 2, z), (w / 2, z), (w / 2, z + h), (-w / 2, z + h))]], PAPER, 'sign', glow=.15); k.panel('hints', w, h, (0, -.045, z + h / 2))
+    eaves = z + h + .16; top = small_roof(k, 3.2, .74, eaves, 24, th=.10); flat(k, [[(-1.42, -.20, eaves + .08), (1.42, -.20, eaves + .08), (0, -.20, top - .04)]], SEA, 'boards')
+    with along(k, (-.30, -.40, eaves + .24), (.42, -.44, eaves + .29)) as L: k.lathe([(.035, 0), (.035, L * .45), (.06, L * .68), (.10, L * .86), (.19, L), (.16, L - .02), (.04, L * .7)], col='#e3a93a', m='metal', n=14, gloss=.5, smooth=40)
+    k.ball(.13, (-.39, -.40, eaves + .235), k=(1.15, 1, 1), col=INK, n=2, m='plain')
+    for x in (-.16, .10): bar(k, (x, -.20, eaves + .25), (x, -.41, eaves + .25), .022, INK)
+    k.solid(0, .03, w + .45, .3, h=round(top + .1, 1))
+
 def shop_lamp(k, x, z):
     """A black arm and a shade, like above the door of a small shop."""
     k.tube([(x, -.45, z), (x, -.78, z + .15), (x, -1.06, z + .12), (x, -1.16, z - .06)], .032, col=INK, m='metal', n=6)
@@ -240,6 +251,7 @@ def build():
     k = Kit('start')
     with down(k, 9.7, -46.4, -67), k.at(k=1.25): sign(k)
     flowers(k, 8.9, -48.2, (SUN, 'white', SUN), 10, seed=2); flowers(k, 8.2, -44.2, (RED, SUN), 9, seed=4)
+    with down(k, 25.6, -44.9, -60): hints(k)
     start_line(k); gate(k)
     with down(k, 11.4, -48.1): toy_car(k)
     with down(k, 10.9, -55.65, -108): milestone(k)

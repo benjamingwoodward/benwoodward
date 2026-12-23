@@ -1,20 +1,35 @@
 ---
-// Below the story: the town as the driver sees it, as the way back to the island.
-import { town } from "../data/poster";
+// Below the story: the whole island as it looks at the end of the drive, and the way onto its road.
+import { viewOf } from "../data/poster";
+import Photo from "./Photo.astro";
+
+const morning = viewOf("morning")!;
 ---
 <figure class="way-back">
-  <img src={town.src} srcset={town.srcset} sizes="(min-width: 1180px) 1180px, 92vw" width={town.width} height={town.height} alt={town.alt} loading="lazy" decoding="async" />
+  <Photo photo={morning} sizes="(min-width: 1180px) 1180px, 92vw" />
   <figcaption>
-    <span class="caption">{town.caption}</span>
-    <a href="#world">Back to the island</a>
+    <span class="caption">{morning.caption}</span>
+    <a href="#world" hidden>Drive the road yourself</a>
   </figcaption>
 </figure>
+<script>
+  // The link presses the button of the first screen. It is only there where the island can run.
+  const world = document.querySelector<HTMLElement>("#world")!;
+  const link = document.querySelector<HTMLAnchorElement>(".way-back a")!;
+  const follow = () => { link.hidden = world.dataset.state === "off"; };
+  new MutationObserver(follow).observe(world, { attributeFilter: ["data-state"] });
+  follow();
+  link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;          // a new tab or window
+    world.querySelector<HTMLElement>('[data-tell="drive"]')!.click();
+  });
+</script>
 <style>
   .way-back { position: relative; padding-bottom: clamp(64px, 7.5vw, 108px); }
-  img { width: 100%; background: var(--blue-deep); }
+  .way-back :global(img) { width: 100%; }
   figcaption { display: grid; justify-items: start; gap: 22px; margin-top: 12px; }
-  .caption { font: 400 15px/1.4 var(--font-display); color: var(--ink-soft); }
-  a { padding-block: 9px; font: 400 clamp(19px, 1.6vw, 23px)/1.3 var(--font-display); text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .caption { font: 400 0.9375rem/1.4 var(--font-display); color: var(--ink-soft); }
+  a { padding-block: 9px; font: 400 clamp(1.1875rem, 1.6vw, 1.4375rem)/1.3 var(--font-display); text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
   /* the whole picture can be pressed */
   a::after { content: ""; position: absolute; inset: 0; }
 </style>

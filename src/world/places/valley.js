@@ -63,6 +63,7 @@ export function create({ place, car, solids, play, calm, part, parts, spot }) {
     begin,
     enter() { if (begun) go(); },
     honk(distance) { if (distance < HEARD) go(); },
+    touch: { 'racer wheels_'(name, at) { if (state === 'waits' && !calm) begin(); else { nod.push(2); play('creak', { at, pitch: 1.3 }); } } },
     tick(dt, near) {
       time += dt;
       if (state === 'waits') {

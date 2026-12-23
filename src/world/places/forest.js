@@ -1,5 +1,5 @@
 // The winter forest. The snowman looks at the car and waves, the wind turns on the roof, and two small suns go through a day in June and a day in December.
-import { awake, breeze, headingOf, makePassing, makeRound, makeSpring, smooth } from './motion.js';
+import { awake, breeze, headingOf, makeJump, makePassing, makeRound, makeSpring, smooth } from './motion.js';
 
 const LOOKS = 20, WAVES = 9.5;                         // meters: the snowman turns his head, and waves
 const STROKE = .75, TIRED = 7, HELLO = 2.2;            // seconds: his arm goes up and down once, he waves no longer than this, and so long after the horn
@@ -10,13 +10,15 @@ const NECK = 1.15;                                     // radians
 
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-export function create({ part, car, calm }) {
+export function create({ part, car, play, calm }) {
   const head = part('snowman_head'), arm = part('snowman_arm'), wind = part('wind'), vane = part('vane'), dial = part('sun_long')?.object.position;
   const suns = Object.entries(SUNS).map(([name, { at, sets }]) => ({ sun: part(name), at, sets })), day = makeRound(DAY);
-  const turn = makeSpring({ period: 1.3, calm: .75 }), front = head && headingOf(head), comes = head && makePassing(car, head.object.position, WAVES);
+  const turn = makeSpring({ period: 1.3, calm: .75 }), front = head && headingOf(head), comes = head && makePassing(car, head.object.position, WAVES), jump = makeJump();
   let time = 0, t = TIRED, hello = 0, up = 0;          // t: seconds since somebody came. hello: seconds he still waves because of the horn. up: how far his arm is up
   return {
     honk(distance) { if (distance < 12) hello = HELLO; },
+    /** A finger on the snowman: his head jumps up, and he waves. */
+    touch: { snowman(name, at) { hello = HELLO; jump.go(); play('pop', { at, pitch: .7 }); } },
     tick(dt, near) {
       const alive = calm ? 0 : awake(near);
       time += dt;
@@ -26,6 +28,7 @@ export function create({ part, car, calm }) {
         t += dt; hello -= dt;
         up += ((away < WAVES && t < TIRED || hello > 0 ? 1 : 0) - up) * Math.min(dt * 6, 1);
         head.turn('z', turn.step(dt, Math.min(Math.max(angle, -NECK), NECK) * smooth(LOOKS + 4, LOOKS, away) * smooth(3.1, 2.4, Math.abs(angle))));
+        head.move(0, jump.step(dt), 0);
         arm?.turn('y', up * (.42 * Math.sin(time / STROKE * 2 * Math.PI) - .3));
       }
       if (dial && !calm) {

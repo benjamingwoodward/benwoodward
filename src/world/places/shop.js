@@ -23,11 +23,12 @@ function makeSlide(parcels, top, bottom, land) {
     object.visible = at < path.length + .4;
   };
   return {
-    send() {
+    /** speed: meters per second. */
+    send(speed = .3) {
       const one = items[next];
       next = (next || items.length) - 1;
       if (one.at > path.length) one.at = 0;
-      one.speed = .3;
+      one.speed = speed;
     },
     step(dt) {
       for (const one of items) {
@@ -90,6 +91,12 @@ export function create({ part, parts, spot, car, play, calm }) {
   return {
     leave: comes,                                      // so that it notices when the car has left by the map
     honk: ask,
+    touch: {
+      bell() { if (order > FLY) order = 0; else { swing.push(2.4); play('ding', { at: bell.object.position }); } },
+      printer(name, at) { jolt.push(7); if (order > FLY) order = PRINT - .001; else play('print', { at }); },
+      slider: () => slide.send(1.6),
+      'drone rotor'(name, at) { if (drone.rests && !calm) { flies = true; play('drone', { at }); } },
+    },
     tick(dt, near) {
       if (isFar(near)) {
         if (time) for (const one of [slide, rollers, drone]) one.reset();

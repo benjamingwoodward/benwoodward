@@ -341,6 +341,16 @@ export function makeProps({ solids, floor, emit }) {
     if (p.still > .4) { p.asleep = true; p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0; }
   }
 
+  /** Somebody pushes a thing with a finger. x, z: which way, together one meter long. What floats in the water stays there. */
+  function push(p, x, z) {
+    if (floor.water(p.cx, p.cz, p.cy) > 0) return;
+    const hard = 9 / p.mass ** .3;                     // m/s: a cone flies, a crate only jumps
+    wake(p);
+    p.vx = x * hard; p.vz = z * hard; p.vy = hard * .8;                         // set, not added, so ten quick clicks are no rocket
+    p.wx = z * hard * .7 + (chance() - .5) * hard; p.wz = -x * hard * .7 + (chance() - .5) * hard;
+    if (p.quiet <= 0) { p.quiet = .15; emit('prop', p, hard); }
+  }
+
   function goHome(p) {
     Object.assign(p, { cx: p.home.x, cy: p.home.y + p.middle, cz: p.home.z, q: [...p.home.q], asleep: true, firm: true, away: 0 });
     p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0;
@@ -374,7 +384,7 @@ export function makeProps({ solids, floor, emit }) {
   }
 
   return {
-    list, add, step,
+    list, add, step, push,
     /** Everything back in its place, at once. */
     tidy: () => list.forEach(goHome),
     /** seen(x, y, z, radius): is this place in the picture? Then nothing goes home there. The camera has one: chase.sees. */

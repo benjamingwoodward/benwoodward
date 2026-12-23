@@ -100,6 +100,8 @@ export function makeArm({ part, car, play, calm }) {
 
   return {
     honk() { asked = 5; hand.push(holds ? .7 : .4); },
+    /** A finger on it: the hand swings, and the fingers snap as soon as they are free. */
+    poke() { asked = 5; hand.push(1.6); },
     tick(dt, near) {
       const wanted = awake(near) > .3;
       if (step < 0) { if (!wanted) return; next(); }

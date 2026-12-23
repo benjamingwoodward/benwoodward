@@ -1,6 +1,6 @@
 // What the signs of the island show: Ben's photos, words, and small screens that move. The models leave flat faces free for them (k.panel in
 // art/kit.py), and panels.js hangs them up. The words and photos come from data/story.ts.
-import { photos, portraits, story } from '../data/story.ts';
+import { links, photos, portraits, story } from '../data/story.ts';
 import { orders, tremor } from './places/motion.js';
 
 const INK = '#2c3350', PAPER = '#fbf6e9', CREAM = '#f7ecd2', BOARD = '#15161b', RED = '#c8372c', BLUE = '#1c3f8f', GREEN = '#8dffc4', AMBER = '#ffb347';
@@ -30,6 +30,9 @@ const words = (lines, { ink = INK, paper = PAPER, size = .8, font, weight } = {}
     lines.forEach((line, i) => write(pen, line, w / 2, h * (i + .5) / lines.length, h / lines.length * size, w * .9, ink, font, weight));
   },
 });
+
+/** The name on a letter box. A click opens the page behind it, see touch.js. */
+const link = (label, size) => ({ ...words([label], { size }), label, href: links.find(one => one.label === label).href });
 
 /** A signpost. The arrow belongs to the word: a line with two short strokes, as high as a small letter. */
 const way = (name, right = true) => ({
@@ -73,6 +76,26 @@ const welcome = {
     pen.fillStyle = INK; pen.textAlign = 'left'; pen.textBaseline = 'alphabetic';
     pen.font = `700 ${h * .188}px ${DISPLAY}`;
     (shown === 'keys' ? ['Arrow', 'keys', 'drive.'] : ['Drag', 'to', 'drive.']).forEach((line, i) => pen.fillText(line, left, h * (.534 + i * .188), w * .92 - left));
+  },
+};
+
+/** The small board after the gate: what else the car can do. */
+const hints = {
+  glow: .15, honks: true,
+  show: ({ touch }) => (touch ? 'finger' : 'keys'),
+  draw(pen, w, h, shown) {
+    pen.font = `700 100px ${DISPLAY}`;
+    const long = words => pen.measureText(words).width / 100, lines = shown === 'keys' ? [['H', 'honks.'], ['Space', 'hops.']] : [['', 'Tap: honk.'], ['', 'Tap tap: hop.']];
+    const keys = lines.map(([key]) => (key ? Math.max(long(key) * .84 + .4, 1.1) : 0)), starts = keys.map(key => key && key + .28);                   // all in heights of a letter
+    const wide = Math.max(...lines.map(([, words], i) => starts[i] + long(words))), size = Math.min(w * .9 / wide, h * .36), left = (w - wide * size) / 2;
+    background(pen, w, h, PAPER);
+    lines.forEach(([key, words], i) => {
+      const y = h * (.29 + i * .42);
+      pen.fillStyle = INK; pen.fillRect(left, y - size * .55, keys[i] * size, size * 1.1);
+      if (key) write(pen, key, left + keys[i] * size / 2, y, size * .84, w, PAPER);
+      pen.font = `700 ${size}px ${DISPLAY}`; pen.fillStyle = INK; pen.textAlign = 'left';
+      pen.fillText(words, left + starts[i] * size, y + size * .35);
+    });
   },
 };
 
@@ -186,9 +209,11 @@ const timeLeft = ({ time }) => { const t = 9999 - Math.floor(time) % 9999; retur
  *   show(now), draw(pen, w, h, shown)   everything else. It is drawn again whenever show returns something new.
  *           now: { time, since (seconds since the car is here), s (road meter), age, shaking (0 to 1), touch (the visitor drives with a finger) }
  *   glow    0 to 1, for screens
+ *   href, label   where a click leads, and what the mouse says to that
+ *   honks   a click on it honks
  */
 const SIGNS = {
-  start: { sign: welcome },
+  start: { sign: welcome, hints },
   way: { way1: way('Workshop', false), way2: way('Town', false), way3: way('Sauna'), way4: way('River', false), way5: way('River', false) },
   child: {
     sketch: { photo: photoOf('drawing') }, car: { photo: photoOf('wooden-car') }, weld: { photo: photoOf('welding') },
@@ -209,7 +234,7 @@ const SIGNS = {
   redo: { n1: flaps(6, () => figure('redo', 0)), n2: flaps(6, () => figure('redo', 1)), n3: flaps(6, () => figure('redo', 2)) },
   top: {
     me: { photo: portraits[0] }, next: words(['Not built yet'], { size: .62 }),
-    link1: words(['LinkedIn'], { size: .7 }), link2: words(['X'], { size: .8 }), link3: words(['GitHub'], { size: .7 }),
+    link1: link('LinkedIn', .7), link2: link('X', .8), link3: link('GitHub', .7),
   },
   defender: { plate: { show: ({ age }) => `BEN ${age}`, draw(pen, w, h, shown) { background(pen, w, h, PAPER); write(pen, shown, w / 2, h / 2, h * .95, w * .86, INK); } } },
 };

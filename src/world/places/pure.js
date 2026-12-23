@@ -23,6 +23,7 @@ export function create({ part, parts, spot, car, calm, play, look, apart }) {
   const at = (moment, was) => was < moment && t >= moment;
   return {
     honk() { if (done) for (const level of water) level.push(.35); },
+    touch: { level(name, at) { const i = name.at(-1) - 1; water[i].push(-2.6); play('fill', { at, pitch: TUNE[i] }); } },
     tick(dt, near) {
       const away = Math.hypot(car.x - dip.x, car.z - dip.z), alive = calm ? 0 : awake(near);
       time += dt;
