@@ -1,0 +1,54 @@
+// The open sea: long level strokes on rings around the island. The farther out, the flatter and the closer in value, until the sea meets the sky.
+import * as T from 'three';
+import { DAB } from './brushes.js';
+import { PAINT_LAYER } from './crowd.js';
+import { BRUSH } from './materials.js';
+import { dice } from './painter.js';
+import { PLACE, QUAD } from './strokes.js';
+import { WATER } from './water.js';
+
+const FROM = 104, TO = 2600, GROW = 1.05;              // the first and the last ring in meters, and how much larger each one is
+const LONG = .15, OVERLAP = 1.7;                       // length of a stroke in radians, and how often a ring is covered
+
+const STROKE = /* glsl */`
+attribute vec4 aSpot, aDice;
+void main() {
+  gl_Position = vec4(2., 2., 2., 1.);
+  vec3 P = vec3(aSpot.x, 0., aSpot.y), E = P - cameraPosition; float dist = length(E), len = aSpot.z; vec4 r = aDice, seen = projectionMatrix * viewMatrix * vec4(P, 1.);
+  if (seen.w < 0. || abs(seen.x) > seen.w * 1.2 + len) return;
+  float here = arrived(P, r.x); if (here <= r.y * .8) return;
+
+  /* a ring is as thick as it looks from here, but never thinner than a fine brush */
+  float thick = max(2.4, abs(cameraPosition.y) * aSpot.w * uPx / (dist * dist) * 1.7) * (.7 + .6 * r.z); if (thick > 60.) return;
+  vec3 D = normalize(vec3(-E.z, 0., E.x)); vec4 q = projectionMatrix * viewMatrix * vec4(P + D * len * position.x, 1.);
+  /* its lower half would sink into the flat water, so it sorts as if it lay a little closer */
+  float closer = min(thick * dist / max(abs(cameraPosition.y) * uPx, 1.) * .6, .5); vec4 z = projectionMatrix * viewMatrix * vec4(P - E * closer, 1.);
+  q.y += position.y * thick / 500. * q.w; q.z = (min(z.z / z.w, .9999) - .00001 * r.x) * q.w; gl_Position = q;
+
+  vec3 c = openSea(P, r); c = mix(c, shining(), .8 * glitter(P, r.z)); c = turnHue(c, (r.w - .5) * .16, 1.08); float calm = exp(-dist * .004);
+  vC = c; vC2 = turnHue(c, (r.x - .5) * .3, 1.08) * (1. + (r.y - .5) * .22 * calm); vShine = c * .1; vRelief = vec4(0., .5, 0., .3) * (.25 + .5 * calm);
+  vUv = brush(position.xy, (r.w < .6 ? ${BRUSH.soft}. : ${BRUSH.long}.) + floor(r.x * 4.), 1.); vDry = .26 + .25 * r.y;
+}`;
+
+export function makeSea({ U, GLSL }) {
+  const random = dice(23), spots = [], numbers = [];
+  for (let ring = TO; ring > FROM; ring /= GROW) {      // from far to near, as a painter would
+    const count = Math.ceil(Math.PI * 2 / LONG * OVERLAP), shift = random();
+    for (let i = 0; i < count; i++) {
+      const a = (i + shift + random() * .6) / count * Math.PI * 2, out = ring * (1 + (random() - .5) * (GROW - 1));
+      spots.push(Math.cos(a) * out, Math.sin(a) * out, ring * LONG * (.5 + random()), ring * (GROW - 1));
+      numbers.push(random(), random(), random(), random());
+    }
+  }
+  const geometry = new T.InstancedBufferGeometry(), mesh = new T.Mesh(geometry, new T.ShaderMaterial({
+    uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${WATER}${STROKE}`, fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true,
+  }));
+  geometry.index = QUAD.index;
+  geometry.setAttribute('position', QUAD.attributes.position);
+  geometry.setAttribute('aSpot', new T.InstancedBufferAttribute(new Float32Array(spots), 4));
+  geometry.setAttribute('aDice', new T.InstancedBufferAttribute(new Float32Array(numbers), 4));
+  mesh.name = 'sea strokes';
+  mesh.frustumCulled = false;
+  mesh.layers.set(PAINT_LAYER);
+  return { mesh, dispose() { geometry.dispose(); mesh.material.dispose(); } };
+}

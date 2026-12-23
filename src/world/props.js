@@ -22,7 +22,7 @@ const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
 /** solids, floor: from makeSolids and makeFloor. emit(event, ...facts) tells others when the car hits something. */
 export function makeProps({ solids, floor, emit }) {
-  const list = [];
+  const list = [], order = [];
   let seed = 7, seen = null;
   const chance = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };                // the same tumble every time, on every screen
 
@@ -36,16 +36,21 @@ export function makeProps({ solids, floor, emit }) {
         rims.push([(height * size) - middle, radius * size]);
         for (let i = 0; i < 6; i++) points.push([Math.cos(i * Math.PI / 3) * radius * size, height * size - middle, Math.sin(i * Math.PI / 3) * radius * size]);
       }
-    } else if (!shape.ball) for (const a of [-1, 1]) for (const b of [0, 1]) for (const c of [-1, 1]) points.push([a * w / 2, b * h - middle, c * d / 2]);
+    } else if (!shape.ball) {                          // the corners and the middles of the edges: two equal boxes on top of each other may only meet there
+      for (const a of [-1, 0, 1]) for (const b of [0, .5, 1]) for (const c of [-1, 0, 1]) {
+        if ((a === 0) + (b === .5) + (c === 0) < 2) points.push([a * w / 2, b * h - middle, c * d / 2]);
+      }
+    }
     const prop = {
       kind, size, x, y, z, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], asleep: true, high: h,       // what the picture needs
       mass: shape.mass * size ** 3, bounce: shape.bounce, half: [w / 2, h / 2, d / 2], middle, points, rims, ball: (shape.ball ?? 0) * size,
       reach: Math.hypot(w, h, d) / 2 + Math.abs(h / 2 - middle), inertia: (w * w + h * h + d * d) / 18,  // the same in every direction: close enough, and never unstable
-      cx: x, cy: y + middle, cz: z, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, turn: new Float64Array(9), still: 0, away: 0, quiet: 0,
+      cx: x, cy: y + middle, cz: z, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, turn: new Float64Array(9), still: 0, away: 0, quiet: 0, firm: true, leans: false,
     };
     prop.home = { x, y, z, q: [...prop.q] };
     orient(prop);
     list.push(prop);
+    order.push(prop);
     return prop;
   }
 
@@ -58,48 +63,103 @@ export function makeProps({ solids, floor, emit }) {
     p.x = p.cx - t[3] * p.middle; p.y = p.cy - t[4] * p.middle; p.z = p.cz - t[5] * p.middle;
   }
 
-  /** Pushes a thing at the point (rx, ry, rz) from its center, along the direction n. push is a change of speed. */
-  function strike(p, rx, ry, rz, nx, ny, nz, push) {
-    p.vx += nx * push; p.vy += ny * push; p.vz += nz * push;
-    p.wx += (ry * nz - rz * ny) * push / p.inertia; p.wy += (rz * nx - rx * nz) * push / p.inertia; p.wz += (rx * ny - ry * nx) * push / p.inertia;
+  /** A push at the point `at` along the direction n. */
+  function strike(p, at, n, push) {
+    const x = at.x - p.cx, y = at.y - p.cy, z = at.z - p.cz, turn = push / p.inertia;
+    p.vx += n.x * push; p.vy += n.y * push; p.vz += n.z * push;
+    p.wx += (y * n.z - z * n.y) * turn; p.wy += (z * n.x - x * n.z) * turn; p.wz += (x * n.y - y * n.x) * turn;
   }
 
-  /** How much harder it is to move a point than the center. */
-  const weightAt = (p, rx, ry, rz, nx, ny, nz) => 1 + ((ry * nz - rz * ny) ** 2 + (rz * nx - rx * nz) ** 2 + (rx * ny - ry * nx) ** 2) / p.inertia;
-
-  /** Speed of the point (rx, ry, rz) along n. */
-  const speedAt = (p, rx, ry, rz, nx, ny, nz) =>
-    (p.vx + p.wy * rz - p.wz * ry) * nx + (p.vy + p.wz * rx - p.wx * rz) * ny + (p.vz + p.wx * ry - p.wy * rx) * nz;
-
-  /** A point of the thing touches something that does not move: it bounces a little and rubs. */
-  function rub(p, rx, ry, rz, nx, ny, nz) {
-    const into = speedAt(p, rx, ry, rz, nx, ny, nz);
-    if (into >= 0) return;
-    const push = -into * (into < -1 ? 1 + p.bounce : 1) / weightAt(p, rx, ry, rz, nx, ny, nz);
-    strike(p, rx, ry, rz, nx, ny, nz, push);
-    let tx = p.vx + p.wy * rz - p.wz * ry, ty = p.vy + p.wz * rx - p.wx * rz, tz = p.vz + p.wx * ry - p.wy * rx;
-    const along = tx * nx + ty * ny + tz * nz;
-    tx -= along * nx; ty -= along * ny; tz -= along * nz;
-    const slide = Math.hypot(tx, ty, tz);
-    if (slide < 1e-5) return;
-    tx /= -slide; ty /= -slide; tz /= -slide;
-    strike(p, rx, ry, rz, tx, ty, tz, Math.min(slide / weightAt(p, rx, ry, rz, tx, ty, tz), push * FRICTION));
+  /** How much more a push at a point moves that point than a push at the center would, because the thing also turns. */
+  function weightAt(p, at, n) {
+    const x = at.x - p.cx, y = at.y - p.cy, z = at.z - p.cz;
+    return 1 + ((y * n.z - z * n.y) ** 2 + (z * n.x - x * n.z) ** 2 + (x * n.y - y * n.x) ** 2) / p.inertia;
   }
 
-  /** Calls visit(rx, ry, rz) for every point that could touch the ground, seen from the center. */
-  function eachPoint(p, visit) {
-    const t = p.turn;
-    if (p.ball) return visit(0, -p.ball, 0);
-    for (const [x, y, z] of p.points) visit(t[0] * x + t[3] * y + t[6] * z, t[1] * x + t[4] * y + t[7] * z, t[2] * x + t[5] * y + t[8] * z);
-    for (const [height, radius] of p.rims) {           // the lowest point of a tilted rim, so that barrels roll smoothly
-      const level = Math.hypot(t[3], t[5]);
-      if (level < .05) continue;
-      const k = radius * t[4] / level;
-      visit(t[3] * height + t[3] * k, t[4] * height - radius * level, t[5] * height + t[5] * k);
+  /** How fast the point moves. Fills and returns `out`. */
+  function speedAt(p, at, out) {
+    const x = at.x - p.cx, y = at.y - p.cy, z = at.z - p.cz;
+    out.x = p.vx + p.wy * z - p.wz * y; out.y = p.vy + p.wz * x - p.wx * z; out.z = p.vz + p.wx * y - p.wy * x;
+    return out;
+  }
+
+  const rock = { cx: 0, cy: 0, cz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, inertia: 1 };             // the ground and the walls: nothing moves them
+  const n = { x: 0, y: 0, z: 0 }, slide = { x: 0, y: 0, z: 0 }, one = { x: 0, y: 0, z: 0 }, two = { x: 0, y: 0, z: 0 };
+
+  /** How fast a's point moves, seen from b. */
+  function between(a, b, at) {
+    speedAt(a, at, one); speedAt(b, at, two);
+    slide.x = one.x - two.x; slide.y = one.y - two.y; slide.z = one.z - two.z;
+    return slide;
+  }
+
+  /**
+   * At the point `at` a and b touch: n leads out of b. They stop getting closer, bounce if they were fast, and rub.
+   * forA is the part of a push that a gets. load is weight that already rests on this point, it only rubs. Returns the push.
+   */
+  function press(a, b, forA, at, bounce, load, rubs) {
+    const v = between(a, b, at), into = v.x * n.x + v.y * n.y + v.z * n.z, forB = 1 - forA;
+    let push = 0;
+    if (into < 0) {
+      push = -into * (into < -1 ? 1 + bounce : 1) / (weightAt(a, at, n) * forA + weightAt(b, at, n) * forB);
+      strike(a, at, n, push * forA);
+      strike(b, at, n, -push * forB);
+    }
+    if (!rubs || push + load <= 0) return push;
+    between(a, b, at);
+    const along = slide.x * n.x + slide.y * n.y + slide.z * n.z;
+    slide.x -= along * n.x; slide.y -= along * n.y; slide.z -= along * n.z;
+    const fast = Math.hypot(slide.x, slide.y, slide.z);
+    if (fast < 1e-5) return push;
+    slide.x /= -fast; slide.y /= -fast; slide.z /= -fast;
+    const hold = Math.min(fast / (weightAt(a, at, slide) * forA + weightAt(b, at, slide) * forB), (push + load) * FRICTION);
+    strike(a, at, slide, hold * forA);
+    strike(b, at, slide, -hold * forB);
+    return push;
+  }
+
+  // The points where two things touch.
+  const touch = Array.from({ length: 28 }, () => ({ x: 0, y: 0, z: 0 })), middle = { x: 0, y: 0, z: 0 };
+  let touches = 0;
+  const note = (x, y, z) => { const at = touch[touches++]; at.x = x; at.y = y; at.z = z; };
+
+  /** Presses a and b apart at all these points. Their middle goes first: one corner after the other would turn a thing a little every time. */
+  function pressAll(a, b, forA, bounce) {
+    let load = 0;
+    if (touches > 1) {
+      middle.x = middle.y = middle.z = 0;
+      for (let i = 0; i < touches; i++) { middle.x += touch[i].x / touches; middle.y += touch[i].y / touches; middle.z += touch[i].z / touches; }
+      load = press(a, b, forA, middle, bounce, 0, false) / touches;
+    }
+    for (let i = 0; i < touches; i++) press(a, b, forA, touch[i], bounce, load, true);
+  }
+
+  /** Calls visit(x, y, z) for the points a thing can stand on, on ground that faces n. */
+  function eachFoot(p, visit) {
+    const t = p.turn, upright = t[3] * n.x + t[4] * n.y + t[5] * n.z, tilt = Math.sqrt(Math.max(1 - upright * upright, 0));
+    if (p.ball) return visit(p.cx - n.x * p.ball, p.cy - n.y * p.ball, p.cz - n.z * p.ball);
+    if (!p.rims.length || tilt < .05) return eachPoint(p, visit, true);
+    for (const [height, radius] of p.rims) {           // a tilted barrel touches with the lowest point of its rims, so it rolls smoothly
+      const out = radius / tilt, along = height + upright * out;
+      visit(p.cx + t[3] * along - n.x * out, p.cy + t[4] * along - n.y * out, p.cz + t[5] * along - n.z * out);
     }
   }
 
-  function wake(p) { p.asleep = false; p.still = 0; p.away = 0; }
+  /** The same for all its points, or only for those below its center. */
+  function eachPoint(p, visit, below) {
+    const t = p.turn;
+    for (const [x, y, z] of p.points) {
+      const up = t[1] * x + t[4] * y + t[7] * z;
+      if (!below || up < 0) visit(p.cx + t[0] * x + t[3] * y + t[6] * z, p.cy + up, p.cz + t[2] * x + t[5] * y + t[8] * z);
+    }
+  }
+
+  /** Wakes a thing, and whatever rests on it. */
+  function wake(p) {
+    p.asleep = false;
+    p.still = p.away = 0;
+    for (const o of list) if (o.asleep && o.cy > p.cy + .05 && Math.hypot(o.cx - p.cx, o.cy - p.cy, o.cz - p.cz) < o.reach + p.reach) wake(o);
+  }
 
   /** How far the thing reaches from its center in the level direction (nx, nz). */
   function reachTo(p, nx, nz) {
@@ -108,7 +168,7 @@ export function makeProps({ solids, floor, emit }) {
     return Math.abs(t[0] * nx + t[2] * nz) * w + Math.abs(t[3] * nx + t[5] * nz) * h + Math.abs(t[6] * nx + t[8] * nz) * d;
   }
 
-  const way = {};
+  const way = {}, spot = { x: 0, y: 0, z: 0 };
 
   /** The car runs into a thing. */
   function hitByCar(p, car, slowDown) {
@@ -117,58 +177,82 @@ export function makeProps({ solids, floor, emit }) {
     if (deep <= 0 || p.cy - p.half[1] > car.y + 1.7 || p.cy + p.half[1] < car.y + .1) return;
     const free = Math.min(deep, way.gap < 0 ? .03 : .12);                                                 // things on the hood slide off, they do not jump
     p.cx += nx * free; p.cz += nz * free;
-    const rx = -nx * reach, rz = -nz * reach, ry = clamp(car.y + .62 - p.cy, -p.half[1] * .8, p.half[1] * .35);
-    const ox = p.cx + rx - car.x, oz = p.cz + rz - car.z, closing = (car.vx + car.turn * oz) * nx + (car.vz - car.turn * ox) * nz - (p.vx * nx + p.vz * nz);
+    spot.x = p.cx - nx * reach; spot.z = p.cz - nz * reach; spot.y = p.cy + clamp(car.y + .62 - p.cy, -p.half[1] * .8, p.half[1] * .35);
+    const closing = (car.vx + car.turn * (spot.z - car.z)) * nx + (car.vz - car.turn * (spot.x - car.x)) * nz - (p.vx * nx + p.vz * nz);
     if (p.asleep && closing < .05) return;
     if (p.asleep) wake(p);
     if (closing <= 0) return;
-    const share = CAR_MASS / (CAR_MASS + p.mass), push = closing * share * (closing > 1 ? 1.3 : 1.02) / Math.min(weightAt(p, rx, ry, rz, nx, 0, nz), 1.6);
-    strike(p, rx, ry, rz, nx, 0, nz, push);
+    n.x = nx; n.y = 0; n.z = nz;
+    const push = closing * CAR_MASS / (CAR_MASS + p.mass) * (closing > 1 ? 1.3 : 1.02) / Math.min(weightAt(p, spot, n), 1.6);
+    strike(p, spot, n, push);
     if (closing > 1.2) {                               // a hard hit also throws it up a bit, each time a little differently
       p.vy += Math.min(closing * (.16 + .14 * chance()), 3.4);
       p.wx += (chance() - .5) * closing * .7; p.wy += (chance() - .5) * closing * .9; p.wz += (chance() - .5) * closing * .7;
     }
-    slowDown(1 - Math.min((1 - share) * 1.3, .1));
+    slowDown(1 - Math.min(2 * push * p.mass / CAR_MASS / Math.max(Math.hypot(car.vx, car.vz), 1), .1));   // twice of what is true, or nobody would feel it
     if (closing > .7 && p.quiet <= 0) { p.quiet = .15; emit('prop', p, closing); }
   }
 
-  /** Is the point inside the thing? Then `way` holds the shortest way out and how far it is. */
-  function inside(p, x, y, z) {
-    const dx = x - p.cx, dy = y - p.cy, dz = z - p.cz, t = p.turn;
-    if (p.ball) {
+  const face = { axis: 0, sign: 1 };
+
+  /**
+   * Finds the side of b that faces a: the way with the least overlap. It is the way apart for all their points, so that things can stand on each other
+   * without slipping off. Sets n and returns true, or returns false if there is a gap between the two.
+   */
+  function facing(a, b) {
+    const dx = a.cx - b.cx, dy = a.cy - b.cy, dz = a.cz - b.cz, t = b.turn, u = a.turn;
+    if (b.ball) {
       const l = Math.hypot(dx, dy, dz) || 1e-6;
-      way.deep = p.ball - l; way.nx = dx / l; way.ny = dy / l; way.nz = dz / l;
-      return way.deep > 0;
+      n.x = dx / l; n.y = dy / l; n.z = dz / l;
+      return true;
     }
-    const a = dx * t[0] + dy * t[1] + dz * t[2], b = dx * t[3] + dy * t[4] + dz * t[5] - (p.half[1] - p.middle), c = dx * t[6] + dy * t[7] + dz * t[8];
-    const u = p.half[0] - Math.abs(a), v = p.half[1] - Math.abs(b), w = p.half[2] - Math.abs(c);
-    if (u <= 0 || v <= 0 || w <= 0) return false;
-    const i = v <= u && v <= w ? 3 : u <= w ? 0 : 6, sign = Math.sign(i === 3 ? b : i === 0 ? a : c) || 1;
-    way.deep = Math.min(u, v, w); way.nx = t[i] * sign; way.ny = t[i + 1] * sign; way.nz = t[i + 2] * sign;
+    let least = -Infinity;
+    for (let i = 0; i < 9; i += 3) {
+      const x = t[i], y = t[i + 1], z = t[i + 2], along = dx * x + dy * y + dz * z;
+      const reach = a.ball || Math.abs(u[0] * x + u[1] * y + u[2] * z) * a.half[0] + Math.abs(u[3] * x + u[4] * y + u[5] * z) * a.half[1] + Math.abs(u[6] * x + u[7] * y + u[8] * z) * a.half[2];
+      const gap = Math.abs(along) - b.half[i / 3] - reach;
+      if (gap > .06) return false;                     // the center of a cone is not in its middle, hence some room
+      if (gap > least) { least = gap; face.axis = i; face.sign = along < 0 ? -1 : 1; }
+    }
+    const { axis, sign } = face;
+    n.x = t[axis] * sign; n.y = t[axis + 1] * sign; n.z = t[axis + 2] * sign;
     return true;
   }
 
-  /** Points of `a` that are inside `b` push the two apart. */
-  function between(a, b) {
-    const part = b.mass / (a.mass + b.mass);
-    let deepest = 0, mx = 0, my = 0, mz = 0;
-    const meet = (rx, ry, rz) => {
-      if (!inside(b, a.cx + rx, a.cy + ry, a.cz + rz)) return;
-      const { nx, ny, nz, deep } = way, sx = a.cx + rx - b.cx, sy = a.cy + ry - b.cy, sz = a.cz + rz - b.cz;
-      if (deep > deepest) { deepest = deep; mx = nx; my = ny; mz = nz; }
-      const into = speedAt(a, rx, ry, rz, nx, ny, nz) - speedAt(b, sx, sy, sz, nx, ny, nz);
-      if (into >= 0) return;
-      if (b.asleep && into < -.35) wake(b);
-      const other = b.asleep ? 0 : 1, push = -into * (into < -1 ? 1.15 : 1) / (weightAt(a, rx, ry, rz, nx, ny, nz) * (other ? part : 1) + weightAt(b, sx, sy, sz, nx, ny, nz) * other * (1 - part));
-      strike(a, rx, ry, rz, nx, ny, nz, push * (other ? part : 1));
-      if (other) strike(b, sx, sy, sz, nx, ny, nz, -push * (1 - part));
-    };
-    if (a.ball) { const l = Math.hypot(b.cx - a.cx, b.cy - a.cy, b.cz - a.cz) || 1; meet((b.cx - a.cx) / l * a.ball, (b.cy - a.cy) / l * a.ball, (b.cz - a.cz) / l * a.ball); } else eachPoint(a, meet);
+  /** How deep a point is inside b, measured from the side that faces the other thing. Zero or less if it is outside. */
+  function depthIn(b, x, y, z) {
+    const dx = x - b.cx, dy = y - b.cy, dz = z - b.cz, t = b.turn;
+    if (b.ball) return b.ball - Math.hypot(dx, dy, dz);
+    let deep = 0;
+    for (let i = 0; i < 9; i += 3) {
+      const half = b.half[i / 3], along = dx * t[i] + dy * t[i + 1] + dz * t[i + 2] - (i === 3 ? b.half[1] - b.middle : 0);
+      if (Math.abs(along) > half) return 0;
+      if (i === face.axis) deep = half - along * face.sign;
+    }
+    return deep;
+  }
+
+  /** Points of a that are inside b push the two apart. */
+  function meet(a, b) {
+    if (!facing(a, b)) return;
+    let deepest = 0;
+    touches = 0;
+    const look = (x, y, z) => { const deep = depthIn(b, x, y, z); if (deep > 0) { deepest = Math.max(deepest, deep); note(x, y, z); } };
+    if (a.ball) look(a.cx - n.x * a.ball, a.cy - n.y * a.ball, a.cz - n.z * a.ball);
+    else eachPoint(a, look);
     if (!deepest) return;
-    const free = Math.min(deepest * .5, .04), own = b.asleep ? 1 : part;
-    a.cx += mx * free * own; a.cy += my * free * own; a.cz += mz * free * own;
-    if (!b.asleep) { b.cx -= mx * free * (1 - own); b.cy -= my * free * (1 - own); b.cz -= mz * free * (1 - own); }
-    a.leans = true;
+
+    const hard = (a.vx - b.vx) * n.x + (a.vy - b.vy) * n.y + (a.vz - b.vz) * n.z < -.3;
+    if (hard) { if (a.asleep) wake(a); if (b.asleep) wake(b); }
+    // Who gives way? What sleeps, and what stands firmly on something, does not, unless it is hit hard. That is why stacks stand still.
+    const onB = !hard && b.firm && n.y > .7, onA = !hard && a.firm && n.y < -.7;
+    const forA = a.asleep || onA ? 0 : b.asleep || onB ? 1 : b.mass / (a.mass + b.mass), free = Math.min(Math.max(deepest - .002, 0) * .4, .04);
+    if (onB) a.firm = true;
+    if (onA) b.firm = true;
+    pressAll(a, b, forA, .15);
+    a.cx += n.x * free * forA; a.cy += n.y * free * forA; a.cz += n.z * free * forA;
+    b.cx -= n.x * free * (1 - forA); b.cy -= n.y * free * (1 - forA); b.cz -= n.z * free * (1 - forA);
+    a.leans = b.leans = true;
   }
 
   /** One moment in the life of something that moves. */
@@ -188,15 +272,18 @@ export function makeProps({ solids, floor, emit }) {
 
     // the ground
     const from = p.cy, e = .2, gx = (floor.height(p.cx + e, p.cz, from) - floor.height(p.cx - e, p.cz, from)) / (2 * e), gz = (floor.height(p.cx, p.cz + e, from) - floor.height(p.cx, p.cz - e, from)) / (2 * e);
-    const steep = clamp(1 / Math.hypot(gx, 1, gz), .4, 1), nx = -gx * steep, ny = steep, nz = -gz * steep;
+    const steep = clamp(1 / Math.hypot(gx, 1, gz), .4, 1);
+    n.x = -gx * steep; n.y = steep; n.z = -gz * steep;
     let deepest = 0;
-    eachPoint(p, (rx, ry, rz) => {
-      const deep = floor.height(p.cx + rx, p.cz + rz, from) - (p.cy + ry);
-      if (deep <= 0) return;
-      deepest = Math.max(deepest, deep);
-      rub(p, rx, ry, rz, nx, ny, nz);
-    });
-    if (deepest) { p.cy += Math.min(deepest * .7, .08); const slow = 1 - (p.ball ? .9 : 1.6) * dt; p.wx *= slow; p.wy *= slow; p.wz *= slow; }
+    touches = 0;
+    eachFoot(p, (fx, fy, fz) => { const deep = floor.height(fx, fz, from) - fy; if (deep > 0) { deepest = Math.max(deepest, deep); note(fx, fy, fz); } });
+    if (deepest) {
+      pressAll(p, rock, 1, p.bounce);
+      p.cy += Math.min(deepest * .7, .08);
+      const slow = 1 - (p.ball ? .9 : 1.5 + .6 * Math.hypot(p.wx, p.wy, p.wz) * !p.rims.length) * dt;    // boxes lose their swing sooner than round things
+      p.wx *= slow; p.wy *= slow; p.wz *= slow;
+    }
+    p.firm = deepest > 0;
 
     // walls
     for (const solid of solids.near(p.cx, p.cz)) {
@@ -204,8 +291,10 @@ export function makeProps({ solids, floor, emit }) {
       outline(solid, p.cx, p.cz, way);
       const reach = reachTo(p, way.nx, way.nz), deep = reach - way.gap;
       if (deep <= 0) continue;
-      p.cx += way.nx * Math.min(deep, .1); p.cz += way.nz * Math.min(deep, .1);
-      rub(p, -way.nx * reach, 0, -way.nz * reach, way.nx, 0, way.nz);
+      n.x = way.nx; n.y = 0; n.z = way.nz;
+      p.cx += n.x * Math.min(deep, .1); p.cz += n.z * Math.min(deep, .1);
+      spot.x = p.cx - n.x * reach; spot.y = p.cy; spot.z = p.cz - n.z * reach;
+      press(p, rock, 1, spot, p.bounce, 0, true);
     }
 
     const fastest = 16, speed = Math.hypot(p.vx, p.vy, p.vz), spin = Math.hypot(p.wx, p.wy, p.wz);
@@ -216,14 +305,8 @@ export function makeProps({ solids, floor, emit }) {
     if (p.still > .4) { p.asleep = true; p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0; }
   }
 
-  /** Something in motion wakes whatever rests on it or next to it. */
-  function shake(p) {
-    if (Math.hypot(p.vx, p.vy, p.vz) < .5) return;
-    for (const o of list) if (o.asleep && Math.abs(o.cx - p.cx) + Math.abs(o.cz - p.cz) < 2 && Math.hypot(o.cx - p.cx, o.cy - p.cy, o.cz - p.cz) < (o.reach + p.reach) * .95 && o.cy > p.cy + .1) wake(o);
-  }
-
   function goHome(p) {
-    Object.assign(p, { cx: p.home.x, cy: p.home.y + p.middle, cz: p.home.z, q: [...p.home.q], vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, asleep: true, away: 0 });
+    Object.assign(p, { cx: p.home.x, cy: p.home.y + p.middle, cz: p.home.z, q: [...p.home.q], vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, asleep: true, firm: true, away: 0 });
     orient(p);
   }
 
@@ -243,15 +326,14 @@ export function makeProps({ solids, floor, emit }) {
         continue;
       }
       tumble(p, dt);
-      shake(p);
     }
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = list[i], b = list[j];
-      if (a.asleep && b.asleep) continue;
-      const dx = a.cx - b.cx, dz = a.cz - b.cz, dy = a.cy - b.cy, reach = a.reach + b.reach;
-      if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
-      if (!a.asleep) between(a, b);
-      if (!b.asleep) between(b, a);
+    // From the lowest to the highest, so that everything in a stack knows whether it stands on something firm.
+    order.sort((a, b) => a.cy - b.cy);
+    for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) {
+      const a = order[i], b = order[j], reach = a.reach + b.reach;
+      if ((a.asleep && b.asleep) || Math.abs(a.cx - b.cx) > reach || Math.abs(a.cz - b.cz) > reach || b.cy - a.cy > reach) continue;
+      meet(a, b);
+      meet(b, a);
     }
   }
 

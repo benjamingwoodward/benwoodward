@@ -11,7 +11,7 @@ const { long, loaded, soft, dry, dab, knife, flick, drop } = BRUSH;
 /** Four mixes per material: the broad one, a cooler one, a warmer one, and a surprise. Grass takes its broad color from the season map. */
 const MIXES = {
   grass: ['#7f9a45', '#4f7f55', '#b7ad4c', '#8a6b5a'], rock: ['#7d7790', '#5c5f8c', '#a58d86', '#c2a68e'], dirt: ['#a97f60', '#8b6b72', '#c89f72', '#7f6a86'],
-  asphalt: ['#5c5870', '#4a4d70', '#77697a', '#8a7c86'], cobble: ['#8a7f90', '#6c6c92', '#a99488', '#b9a090'], snow: ['#e8edfb', '#cfd9f8', '#fbf0e8', '#ecdcf0'], sand: ['#dcc49c', '#c9ae9a', '#ecd6a4', '#cfae8e'],
+  asphalt: ['#696577', '#53577a', '#85777c', '#9a8a8c'], cobble: ['#8a7f90', '#6c6c92', '#a99488', '#b9a090'], snow: ['#e8edfb', '#cfd9f8', '#fbf0e8', '#ecdcf0'], sand: ['#dcc49c', '#c9ae9a', '#ecd6a4', '#cfae8e'],
 };
 const vec3 = hex => { const { r, g, b } = new T.Color(hex); return `vec3(${[r, g, b].map(v => v.toFixed(3)).join(', ')})`; };
 
@@ -51,9 +51,11 @@ Earth earthAt(vec2 p, vec3 N, float pick, vec4 r) {
   if (e.kind == GRASS) { float lush = smoothstep(.40, .64, noise(p * .085 + 31.)); a = mix(season, season * vec3(.42, .66, .72), lush); b = mix(a, b, .55); c = mix(a, c, .5 - .3 * lush); d = mix(a, d, .4); }
   vec3 o = m < .5 ? mix(b, a, smoothstep(.08, .46, m)) : mix(a, c, smoothstep(.52, .95, m)); if (r.y > .955) o = mix(o, d, .75);
   if (e.kind == ROCK) o *= .66 + .6 * facet.z;
-  float side = (way.z * 255. - 127.5) / 24., track = way.w > .9 ? exp(-pow((abs(side) - .78) / .22, 2.)) : 0.;       /* wheels leave two tracks */
+  if (e.kind == ASPHALT) o = mix(a, o, .5);
+  /* wheels leave two dark tracks, and the middle between them stays light */
+  float side = (way.z * 255. - 127.5) / 24., on = step(.9, way.w), track = on * exp(-pow((abs(side) - .78) / .24, 2.)), middle = on * exp(-pow(side / .34, 2.));
   if (e.kind == SNOW) e.color = o * (.95 + .08 * r.z) * mix(vec3(1.), vec3(.62, .68, .82), max(track, .35 * smoothstep(.85, 1., way.w)));
-  else e.color = o * (.86 + .28 * r.z) * (1. - .18 * track);
+  else e.color = o * (.90 + .20 * r.z) * (1. - .34 * track + .20 * middle);
   return e;
 }`;
 
@@ -79,7 +81,8 @@ void main() {
   }
   else if (kind == ROCK) { L = 1.5; W = .60; most = 40.; n = r.w < .6 ? ${knife}. : ${loaded}.; turn = .16; }
   else if (kind == COBBLE) { L = .95; W = .62; most = 24.; n = r.w < .7 ? ${dab}. : ${knife}.; }
-  float len = L * s, wid = W * s;
+  else if (kind == ASPHALT || kind == DIRT) { if (q.y > .62) return; L = 4.2; W = .56; most = 44.; turn = .05; n = r.w < .5 ? ${soft}. : r.w < .85 ? ${long}. : ${loaded}.; }      // a road is swept in long pulls
+  float len = L * s * (kind == COBBLE ? 1. : .45 + 1.15 * q.x), wid = W * s;
   if (flower) { len = wid = .11 + .07 * r.w; n = ${drop}.; }
   if (blade) { len = (1.1 + r.x) * s; wid = .24 * s; n = ${flick}.; }
   if (!flower && !blade) { float along = abs(dot(e.dir, normalize(N.xz + 1e-4))), stretch = 1. / max(N.y, .34); len *= mix(1., stretch, along); wid *= mix(stretch, 1., along); }

@@ -1,33 +1,46 @@
 // The plain look: correct light and nothing else.
 //
-// A look decides how everything is drawn. It gets the stage and returns:
-//   dress(part)             gives new meshes their materials; may take its time and return a promise
+// A look decides how everything is drawn. createLook(stage) gets the stage and returns:
+//   dress(part)             gives new meshes their materials; may take its time and return a promise. See makePart in stage.js.
+//                           mesh.userData.lines holds what drawPiece in painter.js has found
+//   paint(part)             optional: the same part a second time, now with mesh.userData.strokes, what paintPart has found
+//   material(vertex, fragment, options)   for others who bring their own shapes. The fragment shader may use everything in COMMON, and
+//                           lit(color, P, N, sky, lamp, glow)   how a surface of this color looks at P, with the haze in front of it
+//                           arrived(P, rnd)                     0 to 1: is the point finished, or still a sketch?
+//                           put(color, alpha)                   the end of every shader. All colors are linear
 //   scene                   where others may add their objects
 //   casters                 its own objects that throw shadows (trees)
+//   lights                  optional: its own list of lights, see light.js
+//   warm()                  optional: translates all shaders in the background, resolves when that is done
 //   resize(w, h, dpr)       the picture has a new size, in real pixels
 //   quality(level)          0 (weak phone) to 3 (strong computer)
-//   render(camera, time, dt)
-//   arrive(x, z, radius)    everything inside this circle is finished, the rest may still be a sketch (not used here)
+//   render(camera, time, dt, jumped)   jumped: the camera is somewhere else than a moment ago
+//   follow({ drive, road })  optional, called once: what the car does, for tracks and spray
+//   arrive(x, z, radius)    everything inside this circle shall be finished, the rest may still be a sketch. Called in every frame
+//   arrive('all')           everything shall be finished
+//   arrive('here', x, z)    everything becomes a sketch again, except around this point
+//   shake(at, strength)     optional: something has hit the tree at this point, from 0 to 1
 //   dispose()
+import * as T from 'three';
 import { heavens } from './heavens.js';
 import { makeTrees } from './trees.js';
 import { makeWeather } from './weather.js';
 
 const TONE = /* glsl */`
+float arrived(vec3 P, float rnd) { return 1.; }
+vec3 lit(vec3 color, vec3 P, vec3 N, vec3 sky, vec3 lamp, float glow) { return fogged(color * (arriving(P, N, sky, lamp) + glow * (1. + 5. * uLamp)), P); }
 void put(vec3 c, float alpha) { c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); gl_FragColor = vec4(toSRGB(clamp(c, 0., 1.)), alpha); }`;
 
 export function createLook(stage) {
-  const { T, U, renderer, COMMON, VERTEX, VARYING, world, car, windows, groundMesh } = stage, scene = new T.Scene();
+  const { U, renderer, COMMON, VERTEX, VARYING, world, car, windows, groundMesh } = stage, scene = new T.Scene();
   const material = (vertexShader, fragmentShader, options = {}) => {
     const { uniforms = {}, ...rest } = options, m = new T.ShaderMaterial({ uniforms: { ...U, ...uniforms }, vertexShader, fragmentShader: `${COMMON}\n${TONE}\n${fragmentShader}` });
     return Object.assign(m, rest);
   };
 
   const solid = material(`${VERTEX} void main() { carry(); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`, `${VARYING} void main() {
-    vec3 N = normalize(vN), V = normalize(cameraPosition - vP), a = toLinear(vTint), c = a * arriving(vP, N, vSky, vLamp) + a * vGlow * (1. + 5. * uLamp);
-    float edge = pow(1. - max(dot(N, V), 0.), 4.);
-    c = mix(c, skyColor(reflect(-V, N)) * vSky, clamp(vGloss * vGloss * .16 + edge * vGloss * .7, 0., 1.));
-    put(fogged(c, vP), 1.); }`);
+    vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float edge = pow(1. - max(dot(N, V), 0.), 4.);
+    put(mix(lit(toLinear(vTint), vP, N, vSky, vLamp, vGlow), skyColor(reflect(-V, N)) * vSky, clamp(vGloss * vGloss * .16 + edge * vGloss * .7, 0., 1.)), 1.); }`);
 
   // glass shells: next to nothing face-on, a mirror of the sky at flat angles
   const clear = material(`${VERTEX} void main() { carry(); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`, `${VARYING} void main() {
@@ -71,7 +84,7 @@ export function createLook(stage) {
 
   let mirrorShare = .5, calls = 0;
   return {
-    scene, casters: [trees.group],
+    scene, material, casters: [trees.group],
     dress(part) {
       for (const mesh of part.models) {
         mesh.material = mesh.userData.clear ? clear : solid;

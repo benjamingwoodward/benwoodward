@@ -1,11 +1,15 @@
 // The interface over the island. The world says what happens (show, card, where ...), and what the visitor wants goes back as events.
 // The markup is in components/world/Hud.astro, the words come from data/story.ts.
 import { makeEvents } from '../events.js';
+import { fresh } from './brush.js';
 import { makeCards } from './card.js';
-import { flip } from './flaps.js';
+import { makeLine } from './line.js';
+import { makeMap } from './map.js';
+import { makeOpening } from './opening.js';
+import { paintButton, paintEdge } from './paints.js';
 import { makePhotos } from './photos.js';
 
-const DRIVING = ['fly', 'drive'];                      // the paper is open and the picture fills the screen
+const DRIVING = ['fly', 'drive'];                      // the picture fills the screen, and only the road line stays of the sheet
 const MEMORY = 'island-hints';
 const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' };
 
@@ -19,13 +23,13 @@ const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: '
  */
 export function makeHud(section, { story, reached = [], touch, reduced }) {
   const hud = section.querySelector('.hud'), find = selector => hud.querySelector(selector), all = selector => [...hud.querySelectorAll(selector)];
-  const track = find('.track'), sheet = find('.sheet'), chart = find('.chart'), mapButton = find('[data-tell="map"]'), soundButton = find('[data-tell="sound"]');
-  const length = +track.dataset.length, { on, tell } = makeEvents();
+  const sheet = find('.sheet'), track = find('.track'), mapButton = find('[data-tell="map"]'), soundButton = find('[data-tell="sound"]');
+  const { on, tell } = makeEvents();
   let state = 'loading';
 
   const say = text => { find('[data-said]').textContent = text; };
-  const photos = makePhotos(hud, { reduced, tell });
-  const cards = makeCards(hud, { reduced, tell, say, moved });
+  const opening = makeOpening(section, hud, { reduced }), photos = makePhotos(hud, { reduced, tell });
+  const cards = makeCards(hud, { reduced, tell, say, moved }), line = makeLine(hud, { story, reduced }), chart = makeMap(hud, { story, reduced, driven: line.driven });
 
   // ---------------------------------------------------------------- the picture between the paper
 
@@ -34,11 +38,16 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   function free() {
     const { clientWidth: width, clientHeight: height } = hud, open = isOpen(), edge = open ? 0 : find('.margin.left').offsetWidth;
     const rect = { x: edge, y: edge, w: width - edge * 2, h: (open ? height - track.offsetHeight : sheet.offsetTop) - edge };
-    const paper = !open ? null : chart.hidden ? cards.box() : { x: chart.offsetLeft, y: chart.offsetTop };
+    const paper = open && (chart.isOpen ? chart.box() : cards.box());
     if (paper) paper.x > width * .3 ? rect.w = paper.x : rect.h = paper.y;
     return rect;
   }
-  function moved() { tell('free', free()); }
+  function moved() {
+    const rect = free();
+    hud.style.setProperty('--middle', `${rect.x + rect.w / 2}px`);
+    hud.style.setProperty('--floor', `${rect.y + rect.h}px`);
+    tell('free', rect);
+  }
 
   function show(next) {
     if (next === state) return;
@@ -47,56 +56,50 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     document.documentElement.classList.toggle('driving', isOpen());
     if (next === 'drive' && before !== 'fly') say(touch ? 'Pull with a finger to drive.' : 'The arrow keys drive. M opens the map.');
     if (!isOpen()) { cards.close(); map(false); hint(null); }
-    if (next === 'end') {
-      hud.dataset.page = 'ending';
-      all('.ending .flaps').forEach((board, i) => flip(board, board.dataset.text, { still: reduced, wait: 500 + i * 200 }));
-    }
-    const { wish } = hud.dataset;                      // somebody pressed Drive while the island was still loading
+    if (next === 'island' && before === 'loading') { opening.begin(); say('The island is ready. Press Enter to drive.'); }
+    if (next === 'end') hud.dataset.page = 'ending';
+    if (hud.dataset.page) line.repaint();              // on the ending the road line is larger
+    if (next === 'end') { line.finish(); paintButton(find('.ending .drive canvas'), reduced ? 0 : 450); }
+    const { wish } = hud.dataset;                      // somebody wanted to drive while the island was still loading
     if (next === 'island' && wish) { delete hud.dataset.wish; tell(wish); }
     moved();
   }
 
-  // ---------------------------------------------------------------- the road line
+  /** Everything on canvas is painted for the size that it has now. */
+  function repaint() {
+    all('.margin canvas, .rim').forEach((canvas, i) => paintEdge(fresh(canvas), ['top', 'left', 'right', 'bottom'][i], canvas.clientWidth, canvas.clientHeight, getComputedStyle(hud).getPropertyValue('--blue').trim(), i + 1));
+    all('[data-painted] canvas').forEach(canvas => { if (canvas.clientWidth) paintButton(canvas); });
+    line.repaint();
+    chart.repaint();
+    cards.repaint();
+  }
 
-  /** It is drawn from left to right while the island loads. */
-  const loading = share => track.style.setProperty('--drawn', share.toFixed(3));
+  // ---------------------------------------------------------------- the way
 
-  let at = -1, here = null;
+  let here = null;
   function where(s) {
-    if (Math.abs(s - at) < .15) return;
-    if (Math.abs(s - at) > .4) track.style.setProperty('--face', s < at ? -1 : 1);
-    track.style.setProperty('--at', Math.min(s / length, 1).toFixed(4));
-    at = s;
+    line.where(s);
     const now = story.findIndex(({ to }) => s < to);
     if (now === here) return;
     here = now;
-    all('[data-stop]').forEach(stop => stop.toggleAttribute('data-here', stop.dataset.stop === story[now].id));
     if (story[now + 1]) cards.prepare(story[now + 1].id);          // its photos start loading one place ahead
   }
-
-  const mark = id => all(`[data-stop="${id}"]`).forEach(stop => stop.classList.add('reached'));
-  const stamp = id => { mark(id); cards.stamp(id); };
-  for (const id of reached) mark(id);
+  const stamp = id => { line.reach(id); cards.first(id); };
 
   function age(n) {
     find('.age').hidden = false;
-    flip(find('.age .flaps'), String(n), { still: reduced });
+    find('.age b').textContent = n;
   }
 
   // ---------------------------------------------------------------- the map
 
-  let spot = null;
-  function car(x, z, yaw) {
-    spot = [x, z, yaw];
-    if (!chart.hidden) find('.marker').setAttribute('transform', `translate(${x.toFixed(2)} ${z.toFixed(2)}) rotate(${(-yaw * 180 / Math.PI).toFixed(1)})`);
-  }
   function map(open) {
-    if (open === !chart.hidden || (open && !isOpen())) return;
-    if (!open && chart.contains(document.activeElement)) mapButton.focus();
-    chart.hidden = !open;
+    if (open === chart.isOpen || (open && !isOpen())) return;
+    const inside = chart.holds(document.activeElement);
+    chart.show(open);
+    if (inside && !open) mapButton.focus();
     hud.toggleAttribute('data-map', open);
     mapButton.setAttribute('aria-expanded', open);
-    if (open && spot) car(...spot);
     tell('map', open);
     moved();
   }
@@ -128,14 +131,14 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   // ---------------------------------------------------------------- what the visitor does
 
   const wants = {
-    map: () => map(chart.hidden),
+    map: () => map(!chart.isOpen),
     sound: () => { const playing = soundButton.getAttribute('aria-pressed') !== 'true'; sound(playing); tell('sound', playing); },
   };
   hud.addEventListener('click', ({ target }) => {
     const button = target.closest('button, a');
     if (!button || button.closest('dialog')) return;
     const { tell: want, jump, photo, close } = button.dataset;
-    if (want) wants[want] ? wants[want]() : tell(want);
+    if (want && state !== 'loading') wants[want] ? wants[want]() : tell(want);
     if (jump) { map(false); tell('jump', jump); }
     if (photo) photos.open(button.closest('.card'), +photo);
     if (close === 'card') cards.dismiss();
@@ -143,26 +146,40 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   });
   // A click must not take the focus away from the road, or the space bar would press the button again.
   hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
+  // The brush goes over a button once more when somebody is about to press it.
+  hud.addEventListener('pointerover', ({ target, relatedTarget, pointerType }) => {
+    const button = target.closest('[data-painted]');
+    if (button && !button.contains(relatedTarget) && pointerType === 'mouse' && !reduced) paintButton(button.querySelector('canvas'), 280);
+  });
 
   function keydown({ code, key, ctrlKey, metaKey, altKey, repeat }) {
     press(code, true);
     if (ctrlKey || metaKey || altKey || repeat || photos.isOpen() || !isOpen()) return;
-    if (code === 'KeyM') map(chart.hidden);
+    if (code === 'KeyM') map(!chart.isOpen);
     if (key !== 'Escape') return;
-    if (state === 'fly') tell('skip'); else if (chart.hidden) cards.dismiss(); else map(false);
+    if (state === 'fly') tell('skip'); else if (chart.isOpen) map(false); else cards.dismiss();
   }
   const keyup = ({ code }) => press(code, false);
   addEventListener('keydown', keydown);
   addEventListener('keyup', keyup);
-  const watcher = new ResizeObserver(moved);
+  let resizing = 0;
+  const watcher = new ResizeObserver(() => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { repaint(); moved(); }); });
   watcher.observe(hud);
 
   hud.dataset.state = state;
   sound(false);
+  repaint();
+  for (const id of reached) line.reach(id);
   return {
-    on, show, loading, where, stamp, age, car, map, sound, hint, note, free,
+    on, show, where, stamp, age, sound, hint, note, free, loading: opening.loading, car: chart.car,
     card: id => { if (id && isOpen()) cards.open(id); else cards.close(); },
+    /** The world opens or closes the map. When it closes it, the visitor drives, so the keys belong to the car again. */
+    map(open) {
+      if (!open && hud.contains(document.activeElement)) document.activeElement.blur();
+      map(open);
+    },
     stop() {
+      opening.stop();
       watcher.disconnect();
       removeEventListener('keydown', keydown);
       removeEventListener('keyup', keyup);

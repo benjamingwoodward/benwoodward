@@ -1,5 +1,6 @@
 // The story along the road: where every chapter has its ring, and which ones the visitor has reached.
 import { makeEvents } from './events.js';
+import { makeMemory } from './memory.js';
 
 /**
  * id: as in src/data/story.ts. s: where its ring lies, in meters along the road. from, to: the stretch of road that belongs to it.
@@ -19,7 +20,7 @@ export const story = [
 ];
 
 const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it, and wants the car near the road
-const MEMORY = 'island-reached';
+const memory = makeMemory('island-reached');           // what was reached, until the tab is closed
 
 /** The chapter that the road belongs to at s. */
 export const chapterAt = s => story.find(({ to }) => s < to);
@@ -32,32 +33,31 @@ export function ageAt(s) {
   return Math.floor(a.age + (b.age - a.age) * (s - a.s) / (b.s - a.s) + 1e-6);
 }
 
-/** The browser remembers what was reached until the tab is closed. Private windows may forbid that, which is fine. */
-const recall = () => { try { return JSON.parse(sessionStorage.getItem(MEMORY)) ?? []; } catch { return []; } };
-const remember = ids => { try { sessionStorage.setItem(MEMORY, JSON.stringify([...ids])); } catch { /* then not */ } };
-
 /** Events: `enter` (id) and `leave` (id) whenever the car comes to a ring and drives on, `first` (id) only the first time. */
 export function makeStory() {
-  const reached = new Set(recall()), { on, tell } = makeEvents();
+  const reached = new Set(memory.recall()), { on, tell } = makeEvents();
   let current = null;
   const inside = ({ s, side }, chapter) => s > chapter.s - BEFORE && s < chapter.s + AFTER && Math.abs(side) < ASIDE;
+  const leave = () => { if (current) tell('leave', current.id); current = null; };
 
   return {
     on, reached,
     /** The chapter whose ring the car is at, or null. */
     get current() { return current; },
-    /** Call once per frame. car: { s, side }, its place along the road. */
+    /** The visitor is somewhere else now, for example in the air. */
+    leave,
+    /** Call once per frame while the car drives. car: { s, side }, its place along the road. */
     update(car) {
       if (current && inside(car, current)) return;
       const next = story.find(chapter => inside(car, chapter)) ?? null;
       if (next === current) return;
-      if (current) tell('leave', current.id);
+      leave();
       current = next;
       if (!next) return;
       tell('enter', next.id);
       if (reached.has(next.id)) return;
       reached.add(next.id);
-      remember(reached);
+      memory.remember([...reached]);
       tell('first', next.id);
     },
   };

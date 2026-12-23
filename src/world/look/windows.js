@@ -1,0 +1,62 @@
+// Lit windows: the brightest and thickest paint in the picture. A few dabs tell of a room: curtains, a lamp, a plant, or the candles of a Nordic winter.
+import * as T from 'three';
+import { BRUSH, GLASS } from './materials.js';
+import { dice, rgb } from './painter.js';
+
+const WARM = ['#ffd878', '#ffc04a', '#ffe496', '#ffa638', '#ffcb60'], NIGHT = ['#1f2c5c', '#27366e', '#1a2450', '#33427c'], LEAVES = ['#4c6b3a', '#6d8a3e', '#38543c'];
+const CLOTH = [['#ffe9c0', '#ffd49a'], ['#ff8f5a', '#e8663c'], ['#ffd9a0', '#f5b56a'], ['#f7e3d0', '#ffc9a0']];
+const WHITE = [255, 255, 255], NONE = [0, 0, 0], UP = Math.PI / 2;
+
+/** Paints all windows of a place. mesh: see windowsOf in ../place.js. Adds to `out`, in island coordinates. */
+export function paintWindows(mesh, out) {
+  const matrix = new T.Matrix4(), middle = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(), outward = new T.Vector3(), info = mesh.geometry.attributes.pane;
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    matrix.extractBasis(right, up, outward);
+    middle.setFromMatrixPosition(matrix);
+    const width = right.length(), height = up.length(), seed = info.getX(i), lit = info.getY(i) > .5, random = dice(Math.floor(seed * 1e9) + 1), normal = outward.normalize().toArray();
+    right.divideScalar(width); up.divideScalar(height);
+
+    /* x, y: -.5 to .5 across the pane. angle: 0 is sideways. */
+    const dab = (x, y, angle, length, wide, brush, color, glow, lift) => {
+      const place = middle.clone().addScaledVector(right, x * width).addScaledVector(up, y * height).addScaledVector(outward, .004), along = right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
+      out.add(place.toArray(), normal, along.toArray(), length, wide, brush + (random() * 4 | 0), lift, rgb(color), glow > 0 ? GLASS : 0, WHITE, 0, NONE, glow * 255, .02);
+    };
+    const pick = list => list[random() * list.length | 0], loose = () => random() - .5;
+    if (!lit) {
+      for (let k = 0; k < 5; k++) dab(-.4 + k * .2, loose() * .3, UP + loose() * .1, height * (.7 + .3 * random()), width * .26, BRUSH.long, pick(NIGHT), 0, .004);
+      dab(-.15, .1, UP - .35, height * .7, width * .10, BRUSH.dry, '#7f95d8', 0, .008);
+      continue;
+    }
+    // the room: warm paint, brightest around its lamp
+    const lamp = (seed - .5) * .4, columns = Math.max(3, Math.round(width / .17));
+    for (let k = 0; k < 2; k++) for (let c = 0; c < columns; c++) {
+      const x = -.5 + (c + .5) / columns, near = 1 - Math.min(1, Math.hypot(x - lamp, .15) * 1.7);
+      dab(x, (k - .5) * .46 + loose() * .06, UP + loose() * .14, height * .58, width / columns * 1.25, BRUSH.loaded, pick(WARM), .22 + .22 * near + .08 * random(), .003 + .002 * random());
+    }
+    const cloth = CLOTH[seed * 97 % 4 | 0];
+    if (seed * 13 % 1 > .25) for (const side of [-1, 1]) for (let k = 0; k < 3; k++) dab(side * (.47 - k * .055), .02 + loose() * .04, UP + side * k * .05, height * (.94 - k * .05), width * .085, BRUSH.long, cloth[k % 2], .16 + .05 * random(), .008 + k * .001);
+    dab(lamp, .16, 0, Math.min(.20, width * .26), Math.min(.18, width * .24), BRUSH.drop, '#fff3c4', .80, .010);
+
+    const story = seed * 57 % 1, sill = -.5;
+    if (story < .42) for (let k = -3; k <= 3; k++) dab(k * .09, sill + .30 - Math.abs(k) * .055, 0, .045, .045, BRUSH.drop, '#fff6d0', .95, .014);
+    else if (story < .75) {
+      dab(.18, sill + .08, UP, height * .14, width * .14, BRUSH.dab, '#9a4a2c', .05, .012);
+      for (let k = 0; k < 5; k++) dab(.18 + loose() * .22, sill + .22 + random() * .12, UP + loose() * 1.8, height * .20, width * .07, BRUSH.flick, pick(LEAVES), .05, .014);
+    }
+  }
+}
+
+/** What lies under those strokes, and what the water mirrors: a warm or a dark pane. */
+export const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
+  uniforms: U,
+  vertexShader: /* glsl */`
+    attribute vec4 pane; varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
+    void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(instanceMatrix) * vec3(0., 0., 1.)); vPane = pane; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: /* glsl */`${GLSL.LIT}${GLSL.PAPER}
+    varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
+    void main() {
+      float d = length(vUv - vec2(.5 + (vPane.x - .5) * .4, .62)); vec3 lit = mix(vec3(1.5, .86, .30), vec3(.95, .34, .08), smoothstep(.0, .75, d)) * (.55 + .55 * uLamp);
+      gl_FragColor = vec4(mix(mix(paper(vP, vN, 0.), vec3(.03, .045, .12), step(.5, arrived(vP, .5))), lit, vPane.y), 1.);
+    }`,
+});

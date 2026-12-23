@@ -1,0 +1,79 @@
+// The table that all lines of the drawing are kept in. It goes to the graphics card as it is (see ribbons.js).
+// No three.js in here, because the background worker fills such tables too.
+
+/**
+ * One row per straight piece of a line, 12 numbers:
+ *   the start (x, y, z) and how many meters along the line it is, the end in the same way,
+ *   the length of the whole line, its reach, how it looks, and which way the faces on both sides look (both packed into one number).
+ * A stroke of a letter keeps the point it belongs to instead (x, y, z), then where it starts and ends on the sheet: right, up, right, up, and nothing.
+ */
+export const ROW = 12;
+/** What a line is. Edges and soft edges (rocks, snow) know their two faces, so outlines can be told from the rest. An axis is dash-dotted, a note belongs to a text. */
+export const KIND = { edge: 0, soft: 1, plain: 2, axis: 3, note: 4 };
+/** A line is left out where it would be shorter than SHORT on the screen, or closer than CLOSE to a longer one beside it. In thousandths of the picture's height. */
+export const SHORT = 16, CLOSE = 10;
+
+/** A direction as a number: an octahedron folded flat, 6 bits for each of its two sides. Directions along x, y and z stay exact. */
+function fold([x, y, z]) {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+  let u = x / sum, v = z / sum;
+  if (y < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)];
+  return Math.round(u * 31 + 31) + Math.round(v * 31 + 31) * 64;
+}
+const seven = value => Math.round(Math.min(Math.max(value, 0), 1) * 127);
+const lookOf = (kind, seed, weight, begin) => kind + 8 * (seven(seed) + 128 * (seven(weight) + 128 * seven(begin)));
+
+function lengthOf(points) {
+  let sum = 0;
+  for (let i = 3; i < points.length; i += 3) sum += Math.hypot(points[i] - points[i - 3], points[i + 1] - points[i - 2], points[i + 2] - points[i - 1]);
+  return sum;
+}
+
+export class LineTable {
+  constructor(room = 1024) { this.rows = 0; this.floats = new Float32Array(room * ROW); }
+
+  makeRoom(count) {
+    if ((this.rows + count) * ROW <= this.floats.length) return;
+    const larger = new Float32Array(Math.max(this.floats.length * 2, (this.rows + count) * ROW));
+    larger.set(this.floats.subarray(0, this.rows * ROW));
+    this.floats = larger;
+  }
+
+  /**
+   * points: [x, y, z, ...]. weight: 0 to 1, how heavy the line is. begin: 0 to 1, when it is drawn while the island draws itself. seed: 0 to 1.
+   * reach: the line can be seen while reach * (size of one meter on the screen) > 1. left, right: where the faces beside an edge look.
+   */
+  add(points, { kind = KIND.plain, weight = .5, begin = .5, seed = 0, length = lengthOf(points), reach = length / SHORT, left, right } = {}) {
+    const look = lookOf(kind, seed, weight, begin), faces = left ? fold(left) + 4096 * fold(right) : 0;
+    this.makeRoom(points.length / 3);
+    for (let i = 3, way = 0; i < points.length; i += 3) {
+      const next = way + Math.hypot(points[i] - points[i - 3], points[i + 1] - points[i - 2], points[i + 2] - points[i - 1]);
+      this.floats.set([points[i - 3], points[i - 2], points[i - 1], way, points[i], points[i + 1], points[i + 2], next, length, reach, look, faces], this.rows++ * ROW);
+      way = next;
+    }
+    return this;
+  }
+
+  /** One straight stroke of a text at the point [x, y, z]. from, to: [right, up], in meters on the sheet. The text always faces the reader. */
+  stroke(point, from, to, { weight = .5, begin = .9, reach }) {
+    this.makeRoom(1);
+    this.floats.set([...point, ...from, ...to, 0, Math.hypot(to[0] - from[0], to[1] - from[1]), reach, lookOf(KIND.note, 0, weight, begin), 0], this.rows++ * ROW);
+  }
+
+  /** Adds the rows of another table. */
+  append(rows) {
+    this.makeRoom(rows.length / ROW);
+    this.floats.set(rows, this.rows * ROW);
+    this.rows += rows.length / ROW;
+    return this;
+  }
+
+  /** The finished table. What can be seen from farthest away comes first, so that distance only shortens the list. */
+  done() {
+    const { floats, rows } = this, order = new Float64Array(rows), out = new Float32Array(rows * ROW), MANY = 1 << 20;
+    for (let i = 0; i < rows; i++) order[i] = -Math.round(Math.min(floats[i * ROW + 9], 400) * 1e4) * MANY + i;      // reach and row in one number: sorting numbers is fast
+    order.sort();
+    for (let i = 0; i < rows; i++) { const from = ((order[i] % MANY + MANY) % MANY) * ROW; out.set(floats.subarray(from, from + ROW), i * ROW); }
+    return out;
+  }
+}

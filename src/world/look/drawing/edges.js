@@ -2,7 +2,8 @@
 // Plain arrays in, plain arrays out: this runs in the background worker (see lines.js).
 
 /** How far two faces must turn away from each other to make a line, in degrees. By material number (see art/kit.py): soft or rough things need more. */
-const CREASE = { 5: 52, 7: 58, 9: 70 }, NORMAL_CREASE = 34;
+const CREASE = { 5: 52, 7: 27, 9: 70 }, NORMAL_CREASE = 34;
+const LIMIT = Float32Array.from({ length: 256 }, (_, material) => Math.cos((CREASE[material] ?? NORMAL_CREASE) * Math.PI / 180));
 const STRAIGHT = .86, BEND = .60;                      // a line goes on if it turns by less than 30 degrees, or 53 where there is no other way
 
 const powerOfTwo = n => 2 ** Math.ceil(Math.log2(Math.max(n, 2)));
@@ -30,94 +31,104 @@ function facing(position, index) {
     const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
     const ux = position[b] - position[a], uy = position[b + 1] - position[a + 1], uz = position[b + 2] - position[a + 2];
     const vx = position[c] - position[a], vy = position[c + 1] - position[a + 1], vz = position[c + 2] - position[a + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, length = Math.hypot(x, y, z) || 1;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, length = Math.sqrt(x * x + y * y + z * z) || 1;
     out[i] = x / length; out[i + 1] = y / length; out[i + 2] = z / length;
   }
   return out;
 }
 
-/** The edges worth drawing: pairs of corners (a, b) and the triangles on both sides (left, right). At an open border both are the same. */
+/** The edges worth drawing: their two corners (a, b) and the triangles on both sides (left, right). At an open border both are the same. */
 function sharpEdges({ position, index, tint }, corner, normal) {
-  const mask = powerOfTwo(index.length * 1.4) - 1, table = new Int32Array(mask + 1).fill(-1);
+  const mask = powerOfTwo(index.length) - 1, table = new Int32Array(mask + 1).fill(-1);
   const a = new Int32Array(index.length), b = new Int32Array(index.length), left = new Int32Array(index.length), right = new Int32Array(index.length).fill(-1);
-  let count = 0;
+  let all = 0, count = 0;
   for (let i = 0; i < index.length; i++) {
-    const face = i - i % 3, s = corner[index[i]], t = corner[index[i % 3 === 2 ? face : i + 1]], low = Math.min(s, t), high = Math.max(s, t);
+    const face = i - i % 3, s = corner[index[i]], t = corner[index[i % 3 === 2 ? face : i + 1]], low = s < t ? s : t, high = s < t ? t : s;
     if (s === t) continue;
     let h = mixUp(low, high, 0) & mask, e;
     while ((e = table[h]) >= 0 && (a[e] !== low || b[e] !== high)) h = (h + 1) & mask;
-    if (e < 0) { table[h] = count; a[count] = low; b[count] = high; left[count++] = face; } else if (right[e] < 0) right[e] = face;
+    if (e < 0) { table[h] = all; a[all] = low; b[all] = high; left[all++] = face; } else if (right[e] < 0) right[e] = face;
   }
-  const limit = face => Math.cos((CREASE[tint?.[index[face] * 4 + 3]] ?? NORMAL_CREASE) * Math.PI / 180), keep = [];
-  for (let e = 0; e < count; e++) {
-    const l = left[e], r = right[e];
-    if (r < 0) right[e] = l;
-    else if (normal[l] * normal[r] + normal[l + 1] * normal[r + 1] + normal[l + 2] * normal[r + 2] > Math.min(limit(l), limit(r))) continue;
-    keep.push(e);
+  const long = new Float32Array(all);
+  for (let e = 0; e < all; e++) {
+    const l = left[e], r = right[e] < 0 ? l : right[e], limit = tint ? Math.min(LIMIT[tint[index[l] * 4 + 3]], LIMIT[tint[index[r] * 4 + 3]]) : LIMIT[0];
+    if (l !== r && normal[l] * normal[r] + normal[l + 1] * normal[r + 1] + normal[l + 2] * normal[r + 2] > limit) continue;
+    const p = a[e] * 3, q = b[e] * 3, x = position[p] - position[q], y = position[p + 1] - position[q + 1], z = position[p + 2] - position[q + 2];
+    a[count] = a[e]; b[count] = b[e]; left[count] = l; right[count] = r;
+    long[count++] = Math.sqrt(x * x + y * y + z * z);
   }
-  return { a, b, left, right, keep };
+  return { a, b, left, right, long, count };
+}
+
+/** For every corner the edges that meet there: corner v has edges list[start[v]] to list[start[v + 1] - 1]. */
+function meetings({ a, b, count }, corners) {
+  const start = new Int32Array(corners + 2), list = new Int32Array(count * 2);
+  for (let e = 0; e < count; e++) { start[a[e] + 2]++; start[b[e] + 2]++; }
+  for (let v = 2; v < corners + 2; v++) start[v] += start[v - 1];
+  for (let e = 0; e < count; e++) { list[start[a[e] + 1]++] = e; list[start[b[e] + 1]++] = e; }
+  return { start, list };
 }
 
 /** Leaves out points that a straight line would pass anyway, up to `slack` meters. path: corner numbers. */
 function straighten(path, position, slack) {
-  const keep = new Uint8Array(path.length), at = (i, k) => position[path[i] * 3 + k];
+  const last = path.length - 1, keep = new Uint8Array(last + 1);
   const split = (from, to) => {
-    const x = at(from, 0), y = at(from, 1), z = at(from, 2), dx = at(to, 0) - x, dy = at(to, 1) - y, dz = at(to, 2) - z, whole = dx * dx + dy * dy + dz * dz || 1e-9;
-    let far = slack, middle = -1;
+    if (to - from < 2) return;
+    const p = path[from] * 3, q = path[to] * 3, x = position[p], y = position[p + 1], z = position[p + 2], dx = position[q] - x, dy = position[q + 1] - y, dz = position[q + 2] - z, whole = dx * dx + dy * dy + dz * dz || 1e-9;
+    let far = slack * slack, middle = -1;
     for (let i = from + 1; i < to; i++) {
-      const px = at(i, 0) - x, py = at(i, 1) - y, pz = at(i, 2) - z, t = Math.min(Math.max((px * dx + py * dy + pz * dz) / whole, 0), 1);
-      const away = Math.hypot(px - dx * t, py - dy * t, pz - dz * t);
+      const o = path[i] * 3, px = position[o] - x, py = position[o + 1] - y, pz = position[o + 2] - z, t = Math.min(Math.max((px * dx + py * dy + pz * dz) / whole, 0), 1);
+      const ex = px - dx * t, ey = py - dy * t, ez = pz - dz * t, away = ex * ex + ey * ey + ez * ez;
       if (away > far) { far = away; middle = i; }
     }
     if (middle > 0) { keep[middle] = 1; split(from, middle); split(middle, to); }
   };
-  const last = path.length - 1, half = last >> 1;
   keep[0] = keep[last] = 1;
-  if (path[0] === path[last] && last > 2) { keep[half] = 1; split(0, half); split(half, last); } else split(0, last);
+  if (path[0] === path[last] && last > 2) { keep[last >> 1] = 1; split(0, last >> 1); split(last >> 1, last); } else split(0, last);
   return path.filter((_, i) => keep[i]);
 }
 
 /**
- * All lines of a model: [{ points: [x, y, z, ...], length, left: [x, y, z], right: [x, y, z], closed }], longest first.
- * left and right say where the faces on both sides look.
+ * All lines of a model that are at least `shortest` meters long: [{ points: [x, y, z, ...], length, left, right, closed, material }], longest first.
+ * left and right are the directions in which the faces on both sides look. closed: the line ends where it started. material: the number in the model.
  */
-export function edgeLines(piece, { shortest = .12, slack = .012 } = {}) {
-  const { position, index } = piece, corner = weld(position), normal = facing(position, index), { a, b, left, right, keep } = sharpEdges(piece, corner, normal);
-  const long = e => Math.hypot(position[a[e] * 3] - position[b[e] * 3], position[a[e] * 3 + 1] - position[b[e] * 3 + 1], position[a[e] * 3 + 2] - position[b[e] * 3 + 2]);
+export function edgeLines(piece, { shortest = .15, slack = .012 } = {}) {
+  const { position, index, tint } = piece, corner = weld(position), normal = facing(position, index), edges = sharpEdges(piece, corner, normal);
+  const { a, b, left, right, long, count } = edges, { start, list } = meetings(edges, position.length / 3), used = new Uint8Array(count);
 
-  // which edges meet at each corner
-  const meets = new Map(), used = new Uint8Array(a.length);
-  for (const e of keep) for (const v of [a[e], b[e]]) { const list = meets.get(v); if (list) list.push(e); else meets.set(v, [e]); }
-
-  /** Follows edges from corner v in direction d (which it turns along) and collects the corners on the way. */
-  const follow = (v, d) => {
-    const path = [];
-    for (;;) {
-      const around = meets.get(v);
-      let best = -1, score = around.length === 2 ? BEND : STRAIGHT, next = 0, nx = 0, ny = 0, nz = 0;
-      for (const e of around) {
+  /** Follows edges from corner v, in direction (dx, dy, dz) and turning with them. Adds the corners on the way to `path`. Returns how far it got. */
+  const follow = (v, dx, dy, dz, path) => {
+    for (let way = 0; ;) {
+      const from = start[v], to = start[v + 1], p = v * 3;
+      let best = -1, score = to - from === 2 ? BEND : STRAIGHT, next = 0, nx = 0, ny = 0, nz = 0;
+      for (let i = from; i < to; i++) {
+        const e = list[i];
         if (used[e]) continue;
-        const o = a[e] === v ? b[e] : a[e], x = position[o * 3] - position[v * 3], y = position[o * 3 + 1] - position[v * 3 + 1], z = position[o * 3 + 2] - position[v * 3 + 2], l = Math.hypot(x, y, z);
-        const s = (x * d[0] + y * d[1] + z * d[2]) / l;
-        if (s > score) { score = s; best = e; next = o; nx = x / l; ny = y / l; nz = z / l; }
+        const o = a[e] === v ? b[e] : a[e], l = long[e] || 1, x = (position[o * 3] - position[p]) / l, y = (position[o * 3 + 1] - position[p + 1]) / l, z = (position[o * 3 + 2] - position[p + 2]) / l, s = x * dx + y * dy + z * dz;
+        if (s > score) { score = s; best = e; next = o; nx = x; ny = y; nz = z; }
       }
-      if (best < 0) return path;
+      if (best < 0) return way;
       used[best] = 1;
+      way += long[best];
       path.push(v = next);
-      d = [nx, ny, nz];
+      dx = nx; dy = ny; dz = nz;
     }
   };
 
-  const lines = [], order = keep.map(e => [long(e), e]).sort((p, q) => q[0] - p[0]);
-  for (const [l, e] of order) {
-    if (used[e] || l < .01) continue;
+  // the longest edges start, the short ones join them. Sorting one number that holds both length and edge is much faster than sorting pairs
+  const order = new Float64Array(count), lines = [];
+  for (let e = 0; e < count; e++) order[e] = -Math.round(long[e] * 1000) * 4194304 + e;
+  order.sort();
+  for (const mixed of order) {
+    const e = ((mixed % 4194304) + 4194304) % 4194304;
+    if (used[e] || long[e] < .01) continue;
     used[e] = 1;
-    const from = a[e], to = b[e], d = [0, 1, 2].map(k => (position[to * 3 + k] - position[from * 3 + k]) / l);
-    const path = straighten([...follow(from, d.map(v => -v)).reverse(), from, to, ...follow(to, d)], position, slack), points = path.flatMap(v => [position[v * 3], position[v * 3 + 1], position[v * 3 + 2]]);
-    let length = 0;
-    for (let i = 3; i < points.length; i += 3) length += Math.hypot(points[i] - points[i - 3], points[i + 1] - points[i - 2], points[i + 2] - points[i - 1]);
+    const p = a[e] * 3, q = b[e] * 3, l = long[e], x = (position[q] - position[p]) / l, y = (position[q + 1] - position[p + 1]) / l, z = (position[q + 2] - position[p + 2]) / l, before = [], after = [];
+    const length = l + follow(a[e], -x, -y, -z, before) + follow(b[e], x, y, z, after);
     if (length < shortest) continue;
-    lines.push({ points, length, left: Array.from(normal.subarray(left[e], left[e] + 3)), right: Array.from(normal.subarray(right[e], right[e] + 3)), closed: path[0] === path.at(-1) });
+    const path = straighten([...before.reverse(), a[e], b[e], ...after], position, slack), points = new Float32Array(path.length * 3);
+    path.forEach((v, i) => { for (let k = 0; k < 3; k++) points[i * 3 + k] = position[v * 3 + k]; });
+    lines.push({ points, length, left: normal.subarray(left[e], left[e] + 3), right: normal.subarray(right[e], right[e] + 3), closed: path[0] === path.at(-1), material: tint ? tint[index[left[e]] * 4 + 3] : 0 });
   }
   return lines.sort((p, q) => q.length - p.length);
 }

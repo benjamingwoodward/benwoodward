@@ -1,12 +1,15 @@
 // How much the device can do: a first guess, and then what the clock says.
 //
-// The size of the picture goes first, because that saves the most and is noticed the least. Only then the look has to give something up.
-// Every step takes a while and a step that did not work is not tried again soon, so nothing flickers back and forth.
+// Paint costs mostly surface: every stroke lies on top of others. So the size of the picture and the number of strokes go up and down
+// together, on one ladder. Every step takes a while, and a step that did not work is not tried again soon, so nothing flickers back and forth.
 
-const STEPS = [1, .85, .7, .58];                       // how large the picture is, compared to the best the screen can show
-const SLOW = 1 / 47, SMOOTH = 1 / 56;                  // seconds per frame: above the first is too slow, below the second there may be room for more
+/** From the least to the most: the level of the look, 0 to 3, and how sharp the picture is, compared to the best the screen can show. */
+const LADDER = [[0, .58], [0, .7], [1, .7], [1, .85], [1, 1], [2, 1], [3, 1]];
+const SLOW = 1.28, SMOOTH = 1.07;                      // times the pace of the screen: above the first something has to change, below the second there may be room for more
+const FAR = 2;                                         // when it is this many times too slow, two steps at once
 const JUDGE = 1.2;                                     // seconds of slow frames before something changes
 const TRUST = 9;                                       // seconds of smooth frames before trying for more
+const TRIES = 3, SAVING = 1 / 22;                      // when this many steps did not help, the screen itself is slow to save the battery. But it is never slower than this
 
 /** The name of the graphics card, as far as the browser tells. */
 function cardOf(gl) {
@@ -17,13 +20,16 @@ function cardOf(gl) {
 /** A small screen that is used with a finger. */
 export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 
-/** 0 (weak phone) to 3 (strong computer). */
-function guess(gl, phone) {
-  const card = cardOf(gl), cores = navigator.hardwareConcurrency ?? 4, memory = navigator.deviceMemory ?? 8;
-  if (/swiftshader|llvmpipe|basic render|software/i.test(card)) return 0;
-  if (phone) return cores >= 6 && memory >= 4 ? 1 : 0;
-  if (/intel(?!.*arc)|mali|adreno/i.test(card)) return cores >= 8 ? 2 : 1;
-  return memory >= 8 ? 3 : 2;
+/**
+ * Where on the ladder to begin, and how high a device may ever climb. Rather begin too low: a picture that gets richer is not noticed,
+ * one that stutters is.
+ */
+function guess(card, phone) {
+  const cores = navigator.hardwareConcurrency ?? 4, memory = navigator.deviceMemory ?? 8;
+  if (/swiftshader|llvmpipe|basic render|software/i.test(card)) return [1, 1];
+  if (phone) return [/apple/i.test(card) || cores >= 6 && memory >= 4 ? 3 : 1, 4];       // Apple does not tell how many cores there are
+  const shares = /intel(?!.*arc)|mali|adreno|radeon(\(tm\))? (vega|graphics)|uhd|iris/i.test(card);         // a small card that shares its memory with the rest of the computer
+  return shares || memory < 8 ? [3, 5] : [5, 6];
 }
 
 /**
@@ -31,34 +37,47 @@ function guess(gl, phone) {
  * level: for the look, 0 to 3. scale: real pixels per pixel of the page.
  */
 export function makeQuality(gl, phone, apply) {
-  const sharp = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2), best = guess(gl, phone);
-  let level = best, step = level === 0 ? 2 : 0, time = 1 / 60, slow = 0, smooth = 0, wait = TRUST, rest = 0;
-  const say = () => apply({ level, scale: sharp * STEPS[step] });
+  const sharp = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2), card = cardOf(gl), [first, top] = guess(card, phone);
+  let rung = first, pace = 1 / 60, time = pace, slow = 0, smooth = 0, wait = TRUST, rest = 0, tries = 0, before = 0;
+  const setting = () => ({ level: LADDER[rung][0], scale: sharp * LADDER[rung][1] }), say = () => apply(setting());
 
-  /** One step down (-1) or up (1). Returns false if there is none. */
-  const change = way => {
-    if (way < 0) { if (step < 2) step++; else if (level > 0) level--; else if (step < STEPS.length - 1) step++; else return false; }
-    else if (step > 2) step--; else if (level < best) level++; else if (step > 0) step--; else return false;
+  const climb = steps => {
+    const next = Math.min(Math.max(rung + steps, 0), top);
+    if (next === rung) return;
+    rung = next;
     say();
     rest = .5;                                         // the change itself costs time, which says nothing about the new setting
-    return true;
+  };
+
+  /** Asks for less. If that has not helped so far, it was not the device: everything goes back, and the slow pace is accepted. */
+  const ease = () => {
+    if (tries === 0) before = time;
+    if (tries++ < TRIES || time < before * .92 || time > SAVING) return climb(time > pace * FAR ? -2 : -1);
+    pace = time;
+    climb(tries - 1);
+    tries = 0;
   };
 
   say();
   return {
+    /** Another way to apply it, because the page has a new size. It is applied at once. */
+    set apply(next) { apply = next; say(); },
     /** Call once per frame with the seconds since the last one. */
     measure(dt) {
       if (rest > 0) { rest -= dt; return; }
       if (dt > .25) return;                            // the browser was busy with something else
       time += (dt - time) * .06;
-      slow = time > SLOW ? slow + dt : Math.max(slow - dt, 0);
-      smooth = time < SMOOTH ? smooth + dt : 0;
-      if (slow > JUDGE) { change(-1); wait = Math.min(wait * 2, 120); slow = smooth = 0; time = 1 / 60; }
-      else if (smooth > wait) { change(1); smooth = 0; }
+      slow = time > pace * SLOW ? slow + dt : Math.max(slow - dt, 0);
+      smooth = time < pace * SMOOTH ? smooth + dt : 0;
+      if (slow > JUDGE) { ease(); wait = Math.min(wait * 2, 120); slow = smooth = 0; time = pace; }
+      else if (smooth > wait) { climb(1); smooth = tries = 0; }
     },
-    /** Is even the smallest setting too much for this device? */
-    get hopeless() { return level === 0 && step === STEPS.length - 1 && time > 1 / 14; },
-    get level() { return level; },
+    /** Asks for as little as possible, at once. */
+    least() { rung = 0; wait = TRUST; say(); },
+    card,
+    get level() { return setting().level; },
+    get scale() { return setting().scale; },
+    /** Seconds per frame, on average. */
     get seconds() { return time; },
   };
 }

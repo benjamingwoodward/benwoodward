@@ -8,9 +8,10 @@
 import * as T from 'three';
 import * as church from './church.js';
 import * as finish from './finish.js';
+import * as isles from './isles.js';
 import * as market from './market.js';
 
-const MODULES = { church, finish, market };
+const MODULES = { church, finish, isles, market };
 const AROUND = 70, THERE = 9;                          // meters between the car and the edge of a place
 
 /** The axes of a model as in Blender (x to the right, y into the depth, z up), seen from here. */

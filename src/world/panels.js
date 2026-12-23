@@ -1,0 +1,131 @@
+// Hangs up the signs of the island: photos, words and screens, see signs.js. Each loads when the car comes near.
+// Its middle is always sharp, because it should be read. Only the edge ends in ragged strokes, so that it belongs into any look.
+import * as T from 'three';
+import { FINE_LAYER } from './place.js';
+import { FONTS, signFor } from './signs.js';
+
+const NEAR = 50;                                       // meters between the car and a sign when it begins to load
+const LIVELY = 24, OFTEN = .08;                        // up to here signs may move, and this many seconds lie between two of their pictures
+const SHARP = 330, PLAIN = 220;                        // pixels per meter, on computers and on phones
+const FULL = 6;                                        // light that counts as full in the baked models
+
+const vertexShader = /* glsl */`
+varying vec3 vP, vN; varying vec2 vU;
+void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vU = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+
+const fragmentShader = /* glsl */`
+uniform sampler2D uPicture; uniform mat3 uCut; uniform vec2 uSize; uniform vec3 uLampHere; uniform float uGlow, uInk; varying vec3 vP, vN; varying vec2 vU;
+void main() {
+  /* strokes 4 cm wide run across the picture. Each ends a little sooner or later than its neighbor, and arrives at its own moment */
+  vec2 m = vU * uSize, rest = min(m, uSize - m); float row = floor(m.y / .04 + .35 * noise(vec2(m.x * 3., m.y * 9.))), side = step(.5, vU.x), r = hash(vec2(row, uSize.x + side));
+  if (uInk < .5 && (rest.x < .055 * r * r || rest.y < .02 * noise(vec2(m.x * 14., side)))) discard;
+  if (arrived(vP, hash(vec2(row, 7.))) < .5) discard;
+  vec3 q = uCut * vec3(vU, 1.), c = texture2D(uPicture, q.xy / q.z).rgb;
+  if (uInk > .5) { if (dot(c, vec3(.333)) > .60) discard; c = vec3(.17, .20, .31); }
+  put(lit(toLinear(c), vP, normalize(vN), vec3(.9), uLampHere, uGlow), 1.);
+}`;
+
+/** The matrix that turns places on a face (0 to 1) into places in a picture, so that its corners land on the given four: upper left, upper right, lower right, lower left. */
+function cutOut([[ax, ay], [bx, by], [cx, cy], [dx, dy]]) {
+  const ex = bx - cx, fx = dx - cx, gx = ax - bx + cx - dx, ey = by - cy, fy = dy - cy, gy = ay - by + cy - dy;
+  const det = ex * fy - fx * ey, u = (gx * fy - fx * gy) / det, v = (ex * gy - gx * ey) / det;
+  const square = new T.Matrix3().set(bx - ax + u * bx, dx - ax + v * dx, ax, by - ay + u * by, dy - ay + v * dy, ay, u, v, 1);
+  return square.multiply(new T.Matrix3().set(1, 0, 0, 0, -1, 1, 0, 0, 1));          // pictures count from the top, faces from the bottom
+}
+
+/** The largest part of a picture that has the shape of the face. Portraits lose more at the bottom than at the top. */
+function crop(picture, face) {
+  const w = Math.min(face / picture, 1), h = Math.min(picture / face, 1), x = (1 - w) / 2, y = (1 - h) * .3;
+  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+}
+
+/** Light from the lamps of a place on a point that faces n, computed and stored as in art/bake.py. */
+function lampsOn(point, n, lamps) {
+  const sum = [0, 0, 0], way = new T.Vector3();
+  for (const { p, r, c, power, down } of lamps) {
+    const far = way.copy(p).sub(point).length();
+    if (far > r) continue;
+    way.divideScalar(far);
+    const light = 2.1 * power * Math.max(way.dot(n) * .92 + .08, 0) / (far * far + .35) * (1 - (far / r) ** 4) ** 2 * (down ? Math.min(Math.max(way.y * 1.15 + .12, 0), 1) : 1);
+    c.forEach((v, k) => { sum[k] += v * light; });
+  }
+  return new T.Vector3(...sum.map(v => Math.sqrt(Math.min(v / FULL, 1))));
+}
+
+async function loadPhoto({ srcset }, pixels) {
+  const sizes = srcset.split(', ').map(one => one.split(' ')).map(([url, width]) => [url, parseInt(width)]);
+  const answer = await fetch((sizes.find(([, width]) => width >= pixels) ?? sizes.at(-1))[0]);
+  if (!answer.ok) throw new Error(`${answer.url} answered ${answer.status}`);
+  return createImageBitmap(await answer.blob());       // unpacked in the background
+}
+
+/** stage, look: see stage.js and look/plain.js. */
+export function makePanels({ stage, look, phone }) {
+  const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0 }, density = phone ? PLAIN : SHARP, point = new T.Vector3();
+  let next = 0;
+
+  const add = ({ place, panels }) => {
+    for (const panel of panels) {
+      const sign = signFor(place.name, panel.id);
+      if (sign) list.push({ sign, panel, place, moves: place.alone, asked: false, mesh: null, since: 0, shown: null });
+    }
+  };
+  stage.places.forEach(place => add({ place, panels: place.panels }));
+  stage.on('place', add);
+
+  function hang(one, picture, corners) {
+    const { sign, panel, place } = one, { w, h, node, matrix, p } = panel, texture = new T.Texture(picture), n = new T.Vector3().setFromMatrixColumn(matrix, 2).normalize();
+    texture.flipY = false; texture.colorSpace = T.NoColorSpace; texture.anisotropy = 8; texture.needsUpdate = true;
+    const mesh = one.mesh = new T.Mesh(new T.PlaneGeometry(w, h), look.material(vertexShader, fragmentShader, { uniforms: {
+      uPicture: { value: texture }, uCut: { value: cutOut(corners) }, uSize: { value: new T.Vector2(w, h) }, uLampHere: { value: lampsOn(p, n, place.lamps) }, uGlow: { value: sign.glow ?? 0 }, uInk: { value: sign.ink ? 1 : 0 },
+    } }));
+    mesh.name = `sign ${panel.id}`;
+    mesh.userData.shadow = false;
+    mesh.layers.set(FINE_LAYER);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(place.nodes[node].matrixWorld).invert().multiply(matrix);
+    place.nodes[node].add(mesh);
+    mesh.updateMatrixWorld(true);
+    if (!one.moves) stage.sight.watch(mesh, new T.Box3().setFromObject(mesh), NEAR * 1.3);
+    return texture;
+  }
+
+  async function open(one) {
+    one.asked = true;
+    const { sign, panel: { w, h } } = one, whole = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    if (sign.photo) {
+      const { photo, corners } = sign, share = corners ? corners[1][0] - corners[0][0] : 1;
+      hang(one, await loadPhoto(photo, Math.min(w / share, 3) * density), corners ?? crop(photo.width / photo.height, w / h));
+      return;
+    }
+    await Promise.all(FONTS.map(font => document.fonts.load(font)));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * density), height: Math.round(h * density) });
+    one.pen = canvas.getContext('2d');
+    redraw(one);
+    one.texture = hang(one, canvas, whole);
+  }
+
+  function redraw(one) {
+    const { sign, pen } = one, shown = sign.show(now);
+    if (shown === one.shown) return;
+    one.shown = shown;
+    sign.draw(pen, pen.canvas.width, pen.canvas.height, shown);
+    if (one.texture) one.texture.needsUpdate = true;
+  }
+
+  return {
+    /** Call once per frame. car: see drive.js. s: its road meter. */
+    update(dt, car, s, age) {
+      Object.assign(now, { s, age, time: now.time + dt, shaking: Math.min(Math.abs(car.speed) / 9, 1) });
+      if ((next -= dt) > 0) return;
+      next = OFTEN;
+      for (const one of list) {
+        const far = one.moves ? 0 : point.copy(one.panel.p).distanceTo(car);
+        if (far < NEAR && !one.asked) open(one).catch(() => {});                    // then the board stays empty
+        one.since = far < LIVELY ? one.since + OFTEN : 0;
+        now.since = one.since;
+        if (one.pen && far < LIVELY) redraw(one);
+      }
+    },
+  };
+}

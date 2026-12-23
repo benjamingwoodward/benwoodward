@@ -2,6 +2,7 @@
 import * as T from 'three';
 
 const CORNERS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];      // the same order as in drive.js
+const LAMPS = ['head', 'brake', 'reverse', 'blink_l', 'blink_r'];      // glass that lies on the body, so it throws no shadow of its own
 
 export function makeCar() {
   const group = new T.Group();
@@ -29,6 +30,7 @@ export function makeCar() {
     /** The pack has one wheel. Gives every corner its own copy, and returns all meshes that a look has to dress. */
     share(meshes) {
       return meshes.flatMap(mesh => {
+        if (LAMPS.includes(mesh.userData.node)) mesh.userData.shadow = false;
         if (mesh.userData.node !== 'wheel') return [mesh];
         mesh.removeFromParent();
         return corners.map(({ axle, left }) => {

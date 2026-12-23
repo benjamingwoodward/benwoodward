@@ -6,8 +6,8 @@
 // How to read it: `F#4:3` is a note and its length in eighths, `-:2` is a rest, `|` ends a bar of four quarters.
 
 export const TEMPO = 80;
-/** The parts in the order they are played, again and again. The clearing comes first: the tune should arrive, not be there already. */
-export const FORM = ['C', 'A', 'A', 'B', 'A'];
+/** The parts in the order they are played, again and again, and how loud. The clearing comes first: the tune should arrive, not be there already. */
+export const FORM = [['C', .85], ['A', .9], ['A', 1], ['B', 1.05], ['A', 1.1]];
 
 // ---------------------------------------------------------------- the song
 
@@ -22,10 +22,10 @@ export const CHORDS = {
   'G':     ['G2',  'F#3 A3 B3 D4',  'D E F# A B'],
   'G/B':   ['B2',  'G3 B3 D4 G4',   'D E G A B'],
   'G6':    ['G2',  'G3 B3 D4 E4',   'D E G A B'],
-  'G/D':   ['D2',  'G3 B3 D4 F#4',  'D F# A B'],
+  'G/D':   ['D2',  'G3 B3 D4 E4',   'D E A B'],
   'Gm/D':  ['D2',  'G3 Bb3 D4 E4',  'D E G Bb'],        // the one chord from outside the key, once in every round
   'Em':    ['E2',  'G3 B3 D4 E4',   'D E B'],
-  'Em9':   ['E2',  'G3 B3 D4 F#4',  'D E F# B'],
+  'Em9':   ['E2',  'E3 B3 D4 F#4',  'D E F# B'],
   'Bm':    ['B2',  'F#3 A3 D4 E4',  'D E F# A B'],
 };
 
@@ -65,8 +65,9 @@ export const SONG = {
       bells:   'B3:8 | -:8 | -:8 | -:8 | E4:8 | -:8 | -:8 | -:8',
     },
   },
-  /** The clearing. Nobody has the tune, its first three notes are passed around over a low D. */
+  /** The clearing. Nobody has the tune, its first three notes are passed around over a low D. calm: this much is left of everything that keeps time. */
   C: {
+    calm: .35,
     pickup: '',
     tune:   '-:8 | -:4 D4:1 E4:1 F#4:2 | -:8 | -:8 | -:8 | -:4 D4:1 E4:1 F#4:2 | -:8 | -:8',
     answer: '-:8 | -:8 | -:4 D4:1 E4:1 A4:2 | -:8 | -:8 | -:8 | -:4 D4:1 E4:1 B4:2 | -:8',
@@ -76,6 +77,26 @@ export const SONG = {
       strings: 'A4:8 | A4:4 F#4:4 | F#4:8 | E4:8 | D4:8 | D4:8 | B3:8 | B3:4 D4:4',
       glass:   'A5:8 | F#5:8 | B5:8 | G5:8 | A5:8 | F#5:8 | B5:8 | A5:8',
       bells:   'F#4:8 | -:8 | B3:8 | -:8 | F#4:8 | -:8 | B3:8 | -:8',
+    },
+  },
+  /** The lift: two bars that only climb. They are played when the whole island gets painted, and lead into the tune with everybody. figures: what the players do instead of their own. */
+  L: {
+    pickup: '',
+    tune:   'E4:4 G4:2 A4:2 | B4:2 C#5:2 E5:4',
+    answer: '-:8 | -:8',
+    figures: {
+      piano:   ['L...1...2...3...', 'L.1.2.3.4.5.6.7.'],
+      kantele: ['1.2.3.2.3.4.3.4.', '5.6.5.6.7.6.789a'],
+      arp:     ['2.3.2.3.4.3.4.5.', '4.5.6.5.6.7.89ab'],
+      mallet:  ['1...2...3...2...', '1..2..3..4..5.6.'],
+      drum:    ['h.......h...h...', 'h...h...h.b.b.bb'],
+    },
+    deep: {
+      chords:  'Asus | A7',
+      bass:    'A2:8 | A2:4 E2:2 A2:2',
+      strings: 'E4:8 | E4:8',
+      glass:   'A5:4 B5:4 | C#6:4 E6:4',
+      bells:   'E4:8 | -:8',
     },
   },
 };
@@ -88,39 +109,42 @@ export const SONG = {
  * loose:  seconds it may be early or late. Clockwork has none
  * lift:   octaves above the written tune
  * figure: sixteen steps for a bar, one line per bar in turn. 0123 are the notes of the piano hand, 4567 the same an octave up, and so on.
- *         L is the bass, C the whole hand, x the fixed note `on`
+ *         L is the bass, C the whole hand
  * walk:   a figure that does not care about bar lines
+ * bars:   in which of the eight bars of a part it plays its figure. Everybody has to breathe
  * top:    the digits are the notes that sound good on top of the chord
  * kit:    letters of the figure that stand for recordings instead of notes
  * line:   plays a written line of the song
  * hold:   seconds to swell and to let go, for voices that sustain
  * drives: gets quiet when the car stands still
+ * sweep:  a filter that opens and closes slowly between these two pitches, in hertz
  */
 export const VOICES = {
   piano:   { from: 'start', level: .50, pan: -.10, room: .34, loose: .012, lift: 1, range: [38, 83],
              figure: ['L.....1.2.3.....', 'L...2.....1...3.', 'L.....1.2.3...4.', 'L.......3...2...'], few: ['C...........2...', 'C.......3.......'] },
   toy:     { from: 'child', level: .32, pan: .30, room: .26, loose: .016, lift: 1, range: [74, 93] },
-  pencil:  { from: 'child', level: .16, pan: -.35, room: .10, loose: .008, drives: true, kit: { p: 'tap', l: 'line', d: 'dash' },
+  pencil:  { from: 'child', level: .16, pan: -.35, room: .10, loose: .008, drives: true, bars: 'xxxxxxx.', kit: { p: 'tap', l: 'line', d: 'dash' },
              figure: ['p...l..p..p.l...', 'p...l..pp...l.d.', 'p...l..p..p.l...', 'p...l..p.dd.l.dd'] },
-  mallet:  { from: 'shed', level: .36, pan: -.28, room: .22, loose: .007, lift: 0, range: [57, 83],
+  mallet:  { from: 'shed', level: .36, pan: -.28, room: .22, loose: .007, lift: 0, range: [57, 83], bars: 'xxxxxxx.',
              figure: ['1..3..2.1..3..2.', '1..3..2.4..3..2.'] },
-  ticks:   { from: 'shed', level: .10, pan: .42, room: .12, loose: 0, drives: true, kit: { t: 'tick', k: 'tock', r: 'ratchet' },
+  ticks:   { from: 'shed', level: .10, pan: .42, room: .12, loose: 0, drives: true, bars: 'xxx.xxxx', kit: { t: 'tick', k: 'tock', r: 'ratchet' },
              figure: ['t.k.t.k.t.k.t.k.', 't.k.t.kkt.k.t.k.', 't.k.t.k.t.k.t.k.', 't.k.t.k.t.k.r...'] },
   bass:    { from: 'shop', level: .42, pan: 0, room: .05, loose: .006, range: [38, 53], line: 'bass' },
-  pulse:   { from: 'hack', level: .24, pan: .18, room: .10, loose: .003, drives: true, range: [57, 74], on: 'A3', figure: ['x.xxx.xxx.xxx.xx', 'x.xxx.xxx.xx.xxx'] },
-  keys:    { from: 'hack', level: .16, pan: -.48, room: .10, loose: .010, drives: true, kit: { k: 'key', s: 'space' },
+  pulse:   { from: 'hack', level: .24, pan: .18, room: .10, loose: .003, drives: true, range: [57, 74], bars: 'xxx.xxxx', figure: ['1.111.111.111.11', '1.111.111.11.111'] },
+  keys:    { from: 'hack', level: .16, pan: -.48, room: .10, loose: .010, drives: true, bars: 'xx.xxxx.', kit: { k: 'key', s: 'space' },
              figure: ['k.kk..k.s...k.kk', '..kkk.k.s..k....', 'k.k.kkk.s.......', '...k.kk.s.k.kkk.'] },
-  kantele: { from: 'finland', level: .25, pan: .14, room: .40, loose: .009, lift: 1, range: [62, 90], walk: '2.4.3.5.6.' },
+  kantele: { from: 'finland', level: .25, pan: .14, room: .40, loose: .009, lift: 1, range: [62, 90], walk: '2.4.3.5.6.', bars: 'xx.xxx..' },
   bells:   { from: 'finland', level: .15, pan: -.55, room: .95, loose: .03, range: [59, 66], line: 'bells' },
   drum:    { from: 'run', level: .50, pan: 0, room: .12, loose: .003, drives: true, kit: { h: 'heart', b: 'beat' }, figure: ['h...h...h...h...'] },
   strings: { from: 'run', level: .22, pan: .22, room: .45, loose: .02, lift: 0, range: [56, 80], line: 'strings', hold: [.45, .7] },
   glass:   { from: 'pure', level: .10, pan: .52, room: .60, loose: .02, lift: 1, range: [74, 92], line: 'glass' },
-  drops:   { from: 'pure', level: .16, pan: -.30, room: .50, loose: .012, range: [86, 95], top: true, walk: '3..1....4..2.0...' },
-  arp:     { from: 'redo', level: .25, pan: -.15, room: .30, loose: .002, drives: true, range: [62, 89], figure: ['2436475857463524', '2536475968574635'] },
+  drops:   { from: 'pure', level: .16, pan: -.30, room: .50, loose: .012, range: [86, 95], top: true, walk: '3.....1..........4...0.', bars: 'x.xx.xx.' },
+  arp:     { from: 'redo', level: .25, pan: -.15, room: .30, loose: .002, drives: true, sweep: [650, 2600], range: [62, 89], bars: 'xxxxxxx.', figure: ['2436475857463524', '2536475968574635'] },
   pad:     { from: 'top', level: .13, pan: 0, room: .40, loose: 0, range: [53, 68], chord: true, hold: [1.4, 1.6] },
 };
 
-/** What a place plays the moment the car gets there: the new voice introduces itself. All notes are from D E F# A B, which fit on every chord of the song. */
+/** What a place plays the moment the car gets there: the new voice introduces itself. All notes are from D E F# A B, which fit on every chord of the song.
+ *  The summit has no phrase of its own, it brings the lift. */
 export const PHRASES = {
   child:   { toy: 'D5:.5 E5:.5 F#5:.5 A5:.5 D6:4', pencil: 'l..l..d.l...' },
   shed:    { mallet: 'A3:.5 D4:.5 E4:.5 F#4:.5 A4:.5 B4:.5 D5:4', ticks: 'r.......t.k.' },
@@ -130,12 +154,11 @@ export const PHRASES = {
   run:     { strings: 'A3:1.5 D4:1.5 F#4:1 A4:5', drum: 'h.....h...h.h...' },
   pure:    { glass: 'F#5:1 B5:1 A5:1 D6:5', drops: '0.1.2...3.....1.' },
   redo:    { arp: 'D4:.5 F#4:.5 A4:.5 B4:.5 D5:.5 E5:.5 F#5:.5 A5:.5 B5:.5 D6:2' },
-  top:     { kantele: 'D4:.2 F#4:.2 A4:.2 D5:.2 E5:.2 F#5:.2 A5:.2 D6:6', bells: 'F#4:8', strings: 'D4:2 F#4:2 A4:5', drum: 'h.....h...h.h...', toy: '-:2 A5:.5 B5:.5 D6:4' },
 };
 
 /**
  * Who plays along which stretch of the road, and how loud. The words in `chords` and `tune` belong to the five parts of FORM in turn.
- * tune: who has the tune in that part. answer: who fills its rests. If somebody is not there yet, the newest voice steps in.
+ * tune: who has the tune in that part, with a + an octave higher. answer: who fills its rests. If somebody is not there yet, the newest voice steps in.
  */
 export const SCENES = [
   { until: 25,  chords: 'deep bright deep deep bright', tune: ['piano', '', 'piano', 'piano', 'piano'], answer: '',
@@ -160,7 +183,7 @@ export const SCENES = [
     mix: { piano: .6, kantele: .5, strings: .6, glass: 1, drops: 1, bass: .5, drum: .3 } },
   { until: 435, chords: 'deep deep bright deep deep', tune: ['glass', 'mallet', 'kantele', 'strings', 'mallet'], answer: 'glass',                       // Redo at night
     mix: { piano: .35, mallet: .7, bass: .9, pulse: .6, keys: .5, ticks: .4, strings: .5, glass: .4, drops: .25, kantele: .5, drum: .5, arp: 1 } },
-  { until: 1e9, chords: 'deep deep bright deep bright', tune: ['glass', 'kantele strings', 'toy mallet', 'strings kantele', 'kantele strings toy'], answer: 'glass',      // the summit: everybody
+  { until: 1e9, chords: 'deep deep bright deep bright', tune: ['glass', 'kantele strings', 'toy mallet', 'strings kantele', 'kantele strings+ toy'], answer: 'glass',      // the summit: everybody
     mix: { piano: .6, toy: .7, pencil: .4, mallet: .6, ticks: .3, bass: 1, pulse: .5, keys: .2, kantele: 1, bells: 1, drum: .8, strings: 1, glass: .7, drops: .3, arp: .7, pad: 1 } },
 ];
 

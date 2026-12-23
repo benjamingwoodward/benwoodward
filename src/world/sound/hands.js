@@ -1,5 +1,5 @@
 // What hands make: pencil, brush, paper, buttons, a rubber stamp. The island is a drawing that gets painted, and this is how that sounds.
-import { FULL, Filter, HALF, TURN, burst, cracks, hit, mix, ring, slide, wander } from './tools.js';
+import { Filter, HALF, THIRD, TURN, burst, cracks, hit, mix, ring, slide, wander } from './tools.js';
 
 /** Something drawn over paper. from and to: hertz at the beginning and the end. grain: how rough the paper is. */
 export const paper = (out, rate, roll, { at = 0, seconds, from, to, sharp = 1.1, grain = .6, loud = 1 }) => {
@@ -11,12 +11,15 @@ export const paper = (out, rate, roll, { at = 0, seconds, from, to, sharp = 1.1,
   }
 };
 
+/** One soft note, as if touched through felt. */
+const felt = (out, rate, hz, at, loud) => ring(out, rate, [[hz, .5, .8], [hz * 2.01, .06, .35], [hz * 3.98, .03, .12]], loud, at);
+
 /** How fast a hand moves during one stroke, 0 to 1: it sets off, goes, and slows down. early: when it is fastest. */
 const gesture = (t, early = .4) => t <= 0 || t >= 1 ? 0 : t < early ? Math.sin(Math.PI / 2 * t / early) ** 2 : Math.cos(Math.PI / 2 * (t - early) / (1 - early)) ** 1.4;
 
 export const hands = {
   /** A long pencil line: it touches down, speeds up over the tooth of the paper with the table humming along, and slows down again. */
-  draw: hit(1.7, FULL, .5, (out, rate, roll) => {
+  draw: hit(1.7, HALF, .5, (out, rate, roll) => {
     const seconds = mix(.8, 1.5, roll()), n = Math.round(seconds * rate), sway = wander(roll, 9), early = mix(.45, .7, roll()), speed = t => gesture(t, early) ** .55;
     const lead = new Filter(rate, 1500, .9), table = new Filter(rate, 430, 2), box = new Filter(rate, 980, 2), tooth = new Filter(rate, 90), soft = new Filter(rate, 3800, .6), grains = new Float32Array(n);
     cracks(grains, rate, roll, [420, 1100, 3400, .003, .010, 1.1, 2.2], speed);
@@ -51,7 +54,7 @@ export const hands = {
   }, .01, 2),
 
   /** Breath on a note: it swells for exactly one beat and then takes its time to go. The brush plays these, on whatever chord the music is on. */
-  breath: hit(3.2, HALF, .4, (sides, rate, roll, note) => {
+  breath: hit(3.2, THIRD, .4, (sides, rate, roll, note) => {
     const hz = 440 * 2 ** ((note - 69) / 12);
     for (const side of sides) {
       const airs = [[1, 1], [2, .34], [3, .10]].map(([n, loud]) => [new Filter(rate, hz * n, 34), new Filter(rate, hz * n, 34), loud]), near = 1 + (roll() - .5) * .0016, from = roll() * TURN;
@@ -63,4 +66,22 @@ export const hands = {
       }
     }
   }, .01, 2),
+
+  // ---------------------------------------------------------------- the interface
+
+  /** A card slides up, with two soft notes on felt. And down again. */
+  open: hit(1.1, HALF, .5, (out, rate, roll) => { paper(out, rate, roll, { seconds: .26, from: 700, to: 1900, loud: 1.1 }); felt(out, rate, 440, .07, .55); felt(out, rate, 587.33, .17, .7); }, .004),
+  close: hit(1, HALF, .5, (out, rate, roll) => { paper(out, rate, roll, { seconds: .22, from: 1700, to: 650, loud: 1.1 }); felt(out, rate, 587.33, .03, .45); felt(out, rate, 440, .12, .5); }, .004),
+  /** A photo is turned over. */
+  turn: hit(.34, HALF, .5, (out, rate, roll) => { paper(out, rate, roll, { seconds: .15, from: 1300, to: 2300 }); ring(out, rate, [[330, .22, .05], [742, .10, .03]], 1, .13); burst(out, rate, roll, { at: .13, low: 500, high: 2400, fade: .02, loud: .22 }); }, .004),
+  button: hit(.5, HALF, .5, (out, rate, roll) => { felt(out, rate, 587.33, 0, .6); ring(out, rate, [[246, .4, .05], [520, .2, .03]]); burst(out, rate, roll, { low: 400, high: 1800, fade: .012, rise: .001, loud: .2 }); }, .001),
+  /** A big sheet unfolds, three times. */
+  map: hit(1.1, HALF, .5, (out, rate, roll) => { [[0, .2, 1], [.17, .22, .8], [.40, .34, 1]].forEach(([at, seconds, loud], i) => { paper(out, rate, roll, { at, seconds, from: 800 + 200 * i, to: 1900 - 200 * i, sharp: .8, grain: 1.1, loud }); slide(out, rate, { at: at + .03, from: 170, to: 112, fade: .12, rise: .012, loud: .3 * loud }); }); }, .004),
+  /** A rubber stamp: down on the table, and the ink lets go of the paper. */
+  stamp: hit(.6, HALF, .5, (out, rate, roll) => {
+    slide(out, rate, { from: 150, to: 73.4, glide: .02, fade: .22, rise: .002 });
+    ring(out, rate, [[236, .5, .09], [412, .28, .05], [905, .12, .025]]);
+    burst(out, rate, roll, { low: 250, high: 1900, fade: .03, rise: .001, loud: .4 });
+    paper(out, rate, roll, { at: .17, seconds: .09, from: 900, to: 1700, loud: .22 });
+  }, .0005),
 };

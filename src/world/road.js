@@ -37,6 +37,9 @@ export function makeLine(points, kinds) {
     return { x: mix(a[0], b[0], t) + right * side - ahead * over, y: mix(a[2], b[2], t), z: mix(a[1], b[1], t) - ahead * side - right * over, yaw };
   };
 
+  /** How sharply it bends at s: 1 / radius, positive to the right. */
+  const bend = s => { const [i, t] = between(s); return mix(bends[i], bends[i + 1], t); };
+
   const away = (i, x, z) => (points[i][0] - x) ** 2 + (points[i][1] - z) ** 2;
 
   /** The closest point of the whole line. */
@@ -63,16 +66,22 @@ export function makeLine(points, kinds) {
       const other = searchAll(x, z);
       if (away(other, x, z) < away(i, x, z) * .6) i = other;
     }
-    let s = i * GAP, px = points[i][0], pz = points[i][1], closest = away(i, x, z);
+    let s = i * GAP, closest = away(i, x, z);
     for (const j of [i - 1, i]) {                      // the real spot lies between this point and one of its neighbors
       if (j < 0 || j >= last) continue;
       const [ax, az] = points[j], dx = points[j + 1][0] - ax, dz = points[j + 1][1] - az;
-      const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), qx = ax + dx * t, qz = az + dz * t;
-      const d = (qx - x) ** 2 + (qz - z) ** 2;
-      if (d < closest) { closest = d; s = (j + t) * GAP; px = qx; pz = qz; }
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+      if (d < closest) { closest = d; s = (j + t) * GAP; }
     }
-    const [k, t] = between(s), yaw = mix(turn[k], turn[k + 1], t);
-    return { s, side: (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), distance: Math.sqrt(closest) };
+    // Between two points the line is straight, but the road turns evenly. Go to where (x, z) lies exactly beside it, or s would jump in curves.
+    let foot, side;
+    for (let tries = 0; tries < 4; tries++) {
+      foot = at(s);
+      const sin = Math.sin(foot.yaw), cos = Math.cos(foot.yaw), dx = x - foot.x, dz = z - foot.z, ahead = -dx * sin - dz * cos;
+      side = dx * cos - dz * sin;
+      s = clamp(s + clamp(ahead / Math.max(1 - bend(s) * side, .4), -GAP, GAP), 0, length);
+    }
+    return { s, side, distance: Math.hypot(x - foot.x, z - foot.z) };
   };
 
   return {
@@ -81,19 +90,18 @@ export function makeLine(points, kinds) {
     kind: s => { let k = kinds[0][1]; for (const [from, kind] of kinds) if (from <= s) k = kind; return k; },
     /** From edge to edge, in meters. */
     width: s => { const [i, t] = between(s); return 2 * mix(points[i][3], points[i + 1][3], t); },
-    /** How sharply it bends: 1 / radius, positive to the right. */
-    bend: s => { const [i, t] = between(s); return mix(bends[i], bends[i + 1], t); },
+    bend,
   };
 }
 
 /** The main road, with the side lanes in `lanes`. info is island.json. */
 export function makeRoad(info) {
-  const main = makeLine(info.road, info.surface), lanes = {};
+  const road = makeLine(info.road, info.surface), lanes = {};
   for (const [name, lane] of Object.entries(info.lanes)) lanes[name] = makeLine(lane.line, [[0, lane.kind]]);
 
   /** The closest of all lines: { line, name, s, side, distance }. The main road is called 'road'. */
   const closest = (x, z) => {
-    let best = { line: main, name: 'road', ...main.nearest(x, z) };
+    let best = { line: road, name: 'road', ...road.nearest(x, z) };
     for (const [name, line] of Object.entries(lanes)) {
       const spot = line.nearest(x, z);
       if (spot.distance < best.distance) best = { line, name, ...spot };
@@ -101,5 +109,5 @@ export function makeRoad(info) {
     return best;
   };
 
-  return { ...main, lanes, closest };
+  return Object.assign(road, { lanes, closest });
 }

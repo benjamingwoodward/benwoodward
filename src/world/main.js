@@ -1,0 +1,154 @@
+// Runs the island in <section id="world">: opens it, draws one picture after the other while somebody can see them, and gets over
+// what goes wrong. What the visitor experiences is in visit.js, what can be seen in island.js.
+import { makeInput } from './input.js';
+import { openIsland } from './island.js';
+import { makeMemory } from './memory.js';
+import { isPhone } from './quality.js';
+import { watchScreen } from './screen.js';
+import { makeSound } from './sound.js';
+import { makeStory, story } from './story.js';
+import { makeHud } from './ui/hud.js';
+import { makeVisit } from './visit.js';
+
+const LONGEST = .1;                                    // seconds: after a pause the island goes on where it was, instead of jumping ahead
+const TRIAL = 6, TOO_SLOW = 150;                       // pictures drawn behind the poster, and how many milliseconds each may take at most
+const RETURN = 10000;                                  // milliseconds that the browser has to give the graphics card back
+const FAILURES = 5;                                    // pictures in a row that may go wrong
+const parked = makeMemory('island-car');               // where the car stands, for whoever reloads the page or comes back to it
+
+const nextFrame = () => new Promise(done => requestAnimationFrame(done));
+
+/** Draws a few pictures that nobody sees, so that the first one that counts comes without a hitch. Tells whether they came fast enough. */
+async function rehearse(draw) {
+  let slow = 0;
+  for (let i = 0; i < TRIAL; i++) {
+    const before = await nextFrame();
+    draw();
+    if (await nextFrame() - before > TOO_SLOW) slow++;
+  }
+  return slow < TRIAL / 2;
+}
+
+/**
+ * Resolves when the first live picture is on the canvas, and rejects where this device cannot do it. The page then keeps its poster.
+ * strict: false also accepts devices without a graphics card, for tests.
+ * Returns { stop() }.
+ */
+export async function start(section, { strict = true } = {}) {
+  const canvas = section.querySelector('canvas'), wants = query => matchMedia(query).matches;
+  const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
+  const address = new URLSearchParams(location.search), plain = address.get('look') === 'plain';
+  const tale = makeStory(), sound = makeSound(), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
+  const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), ears = new AbortController();
+  let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
+
+  /** Builds the island, with the car at a spot. Rejects when the browser takes the graphics card away meanwhile. */
+  async function open(spot) {
+    const lost = new Promise((_, reject) => canvas.addEventListener('webglcontextlost', () => reject(new Error('The graphics card is gone.')), { once: true, signal: ears.signal }));
+    const next = await Promise.race([openIsland(canvas, { strict, phone, calm, spot, plain, progress: hud.loading, play: sound.play }), lost]);
+    if (stopped) return next.stop();
+    island = next;
+    island.resize(screen.width, screen.height);
+    visit.enter(island);
+  }
+
+  let draw = dt => {
+    time += dt;
+    visit.update(dt);
+    island.draw(time, dt);
+  };
+
+  // ---------------------------------------------------------------- one picture after the other
+
+  function loop(now) {
+    frame = requestAnimationFrame(loop);
+    const passed = (now - last) / 1000;
+    last = now;
+    try {
+      island.quality.measure(passed);
+      draw(Math.min(passed, LONGEST));
+      failures = 0;
+    } catch (error) {
+      if (!failures) console.error(error);
+      if (++failures === FAILURES) giveUp();
+    }
+  }
+
+  /** Draws only while there is an island and somebody who sees it. */
+  function run() {
+    const on = !!island && screen.visible && !stopped;
+    if (on === !!frame) return;
+    cancelAnimationFrame(frame);
+    frame = on ? requestAnimationFrame(loop) : 0;
+    last = performance.now();
+  }
+
+  /** The page has another size, or it was hidden or shown. */
+  function change() {
+    if (!island) return;
+    if (!screen.visible) park();
+    if (!screen.inView) visit.away();
+    island.resize(screen.width, screen.height);
+    if (frame) draw(0);                                // a new size empties the canvas, so fill it at once
+    run();
+  }
+
+  const park = () => parked.remember(island.spot);
+  addEventListener('pagehide', () => { if (island) park(); }, { signal: ears.signal });
+
+  // ---------------------------------------------------------------- when the browser takes the graphics card away
+
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();                            // otherwise it never comes back
+    if (!island) return;
+    park();
+    island.stop();
+    island = null;
+    run();
+    hud.note('lost');
+    waiting = setTimeout(giveUp, RETURN);
+  }, { signal: ears.signal });
+
+  canvas.addEventListener('webglcontextrestored', async () => {
+    if (!waiting) return;
+    clearTimeout(waiting);
+    waiting = 0;
+    try { await open(parked.recall()); hud.note('back'); run(); } catch { giveUp(); }
+  }, { signal: ears.signal });
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    run();
+    ears.abort();
+    clearTimeout(waiting);
+    for (const part of [island, visit, screen, input, hud]) part?.stop();
+    sound.dispose();
+  }
+
+  /** The island ends here. The page shows the poster again. */
+  function giveUp() {
+    stop();
+    section.dataset.state = 'off';
+    hud.show('still');
+  }
+
+  // ---------------------------------------------------------------- the beginning
+
+  try {
+    await open(parked.recall());
+    if (address.has('stats')) draw = (await import('./stats.js')).withStats(draw, section, () => island);
+    const picture = () => draw(1 / 60);
+    if (!await rehearse(picture) && strict) {
+      island.quality.least();
+      if (!await rehearse(picture)) throw new Error('This device is too slow for the island.');
+    }
+  } catch (error) {
+    stop();
+    hud.show('still');
+    throw error;
+  }
+  run();
+  visit.open();
+  return { stop };
+}

@@ -14,13 +14,15 @@ import { openStage } from './stage.js';
  * The other options go to openStage.
  */
 export async function openView(canvas, createLook, { phone = false, s = 0, ...options } = {}) {
-  const stage = await openStage(canvas, { helpers: phone ? 2 : 3, fineFrom: phone ? 24 : 36, ...options }), { U, camera, renderer, car } = stage;
+  const stage = await openStage(canvas, { phone, helpers: phone ? 2 : 4, fineFrom: phone ? 24 : 36, ...options }), { U, camera, renderer, car } = stage;
   const look = await createLook(stage), casters = [...look.casters], light = makeLight(U, look.lights), lamplight = makeLamplight(stage.maps, stage.ground.info);
   const shadow = makeShadow(stage, { size: phone ? 2048 : 4096, budget: phone ? 120000 : 350000, casters });
   const sky = new T.Vector3(), lamp = new T.Vector3();
   stage.on('place', part => { if (!part.fine) shadow.refresh(); });
+  const warm = look.warm?.();                          // shaders are translated in the background while the shapes are on their way
   await stage.load(look.dress);
-  await (look.warm?.() ?? renderer.compileAsync(look.scene, camera));      // shaders are translated in the background, not in the first picture
+  await (warm ?? renderer.compileAsync(look.scene, camera));
+  if (look.paint) stage.paint(look.paint);
   light.cut(s);
   shadow.drawAll();
 
@@ -52,7 +54,7 @@ export async function openView(canvas, createLook, { phone = false, s = 0, ...op
       light.update(dt, s, shadow.fits());
       shadow.update(dt);
       stage.sight.update(camera, jumped);
-      look.render(camera, time, dt);
+      look.render(camera, time, dt, jumped);
     },
     /** The light of another place at once, with its shadows. */
     cut(s) { light.cut(s); shadow.drawAll(); },

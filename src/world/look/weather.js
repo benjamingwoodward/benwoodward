@@ -28,7 +28,7 @@ export function makeWeather({ U }, material) {
     vec3 leaf = mix(vec3(.72, .20, .04), vec3(.85, .48, .08), vKind.w), a = vec3(.95) * vKind.x + leaf * vKind.y + vec3(.93, .60, .66) * vKind.z;
     vec3 c = a * (skylight(vec3(0., 1., 0.)) + uSunC * .35 + vec3(1., .6, .3) * uLamp * .06);
     put(fogged(c, vP), vFade * mix(1., smoothstep(1., .3, r), vKind.x) * .9); }`, { transparent: true, depthWrite: false, uniforms: { uDrift: { value: drift } } });
-  const mesh = new T.Mesh(flakes, paint), before = new T.Vector3();
+  const mesh = new T.Mesh(flakes, paint);
   mesh.frustumCulled = false;
   mesh.renderOrder = 8;
   let share = 1;
@@ -40,7 +40,6 @@ export function makeWeather({ U }, material) {
       const strength = Math.min(U.uSnow.value + U.uLeaves.value + U.uPetals.value, 1);
       flakes.instanceCount = strength > .01 ? COUNT * share | 0 : 0;
       drift.copy(camera.position);                     // the flakes stay where they are while the camera moves through them
-      before.copy(camera.position);
     },
     dispose() { flakes.dispose(); quad.dispose(); paint.dispose(); },
   };

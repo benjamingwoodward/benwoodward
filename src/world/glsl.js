@@ -79,4 +79,4 @@ void carry() {
 export const VARYING = /* glsl */`varying vec3 vP, vN, vTint, vSky, vLamp; varying float vMat, vGloss, vGlow;`;
 
 /** Material numbers, as in art/kit.py. */
-export const MAT = { plain: 0, wood: 1, boards: 2, plaster: 3, brick: 4, stone: 5, metal: 6, snow: 7, cloth: 8, leaf: 9, glass: 10, carpaint: 11, shingle: 12, cobble: 13, ice: 14, led: 15 };
+export const MAT = { plain: 0, wood: 1, boards: 2, plaster: 3, brick: 4, stone: 5, metal: 6, snow: 7, cloth: 8, leaf: 9, glass: 10, carpaint: 11, shingle: 12, cobble: 13, ice: 14, led: 15, sign: 16 };

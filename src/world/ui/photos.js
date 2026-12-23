@@ -1,7 +1,7 @@
-// Photos, large: prints side by side on a dark table. A finger, the wheel, the arrow keys or the two buttons move the strip.
+// Photos, large: prints side by side on the dark sheet. A finger, the wheel, the arrow keys or the two buttons move the strip.
 
 export function makePhotos(hud, { reduced, tell }) {
-  const table = hud.querySelector('.photos'), strip = table.querySelector('.strip'), count = table.querySelector('.count');
+  const table = hud.querySelector('.photos'), strip = table.querySelector('.strip'), count = table.querySelector('.place'), ease = getComputedStyle(hud).getPropertyValue('--ease');
   let from = null;
 
   const center = print => print.offsetLeft + print.offsetWidth / 2 - strip.clientWidth / 2;
@@ -35,7 +35,7 @@ export function makePhotos(hud, { reduced, tell }) {
     mark();
     if (!reduced) {
       const a = from.getBoundingClientRect(), b = print.getBoundingClientRect();
-      print.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      print.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: 280, easing: ease });
     }
     tell('photo', true);
   }

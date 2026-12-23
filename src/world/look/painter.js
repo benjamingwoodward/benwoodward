@@ -1,6 +1,7 @@
 // The painter looks at a model, decides for each face which way it runs, and lays strokes along it: boards in columns, stones in courses,
 // snow down the slope, thin trims in one confident pull. Only plain arrays here, no three.js, so that this can run in a background worker.
-import { BRUSH, GLASS, MATERIALS, SNOW } from './materials.js';
+import { findLines } from './drawing/lines.js';
+import { BRUSH, CAR, GLASS, MATERIALS, SNOW } from './materials.js';
 
 /** The smallest width of a stroke on the screen, in thousandths of the picture's height. Farther away there are fewer strokes, not smaller ones. */
 export const LEAST = 4.6;
@@ -85,9 +86,10 @@ const CELLS = 128, map = new Int32Array(CELLS * CELLS);
  *   piece   { position, normal (x4), tint, sky, lamp, index }, see unpack.js
  *   holes   windows as in places.json, whose glass stays free of wall paint
  *   dense   1 for the full number of strokes
+ *   table   how each material is painted, see materials.js
  * Returns { strokes, way, coat }: the last two are attributes for the underpainting, which way strokes run at a corner, and meters along and across them.
  */
-export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, index: I }, { seed = 1, dense = 1, holes = [], fine = false } = {}) {
+export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, index: I }, { seed = 1, dense = 1, holes = [], fine = false, table = MATERIALS } = {}) {
   const out = new Strokes(), random = dice(seed), corners = P.length / 3, triangles = I.length / 3;
   const way = new Int8Array(corners * 4), coat = new Float32Array(corners * 2), owner = new Float32Array(corners);
 
@@ -125,7 +127,7 @@ export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, 
       }
     }
     const l = Math.hypot(mx, my, mz); mx /= l; my /= l; mz /= l;
-    const start = I[first * 3], material = C[start * 4 + 3], how = MATERIALS[material] ?? MATERIALS[0];
+    const start = I[first * 3], material = C[start * 4 + 3], how = table[material] ?? table[0], body = how.up !== undefined;
 
     // try edges as the side of a box around the face, and keep the tightest box. Its long side is a.
     let best = 1e9, ax = 0, ay = 0, az = 0, long = 0, short = 0;
@@ -159,6 +161,7 @@ export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, 
       const m = Math.hypot(dx, dy, dz); dx /= m; dy /= m; dz /= m;
       if (how.along === 'level') [dx, dy, dz] = [my * dz - mz * dy, mz * dx - mx * dz, mx * dy - my * dx];
     }
+    if (body && Math.abs(mz) < .95) { const m = Math.sqrt(1 - mz * mz); dx = -mz * mx / m; dy = -mz * my / m; dz = m; }      // along the car
     const sx = my * dz - mz * dy, sy = mz * dx - mx * dz, sz = mx * dy - my * dx;
     let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9;
     for (let k = 0; k < size; k++) for (let c = 0; c < 3; c++) {
@@ -168,7 +171,7 @@ export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, 
       owner[v] = area; coat[v * 2] = u; coat[v * 2 + 1] = w; way.set([dx * 127, dy * 127, dz * 127, 0], v * 4);
     }
     const LU = u1 - u0, LW = w1 - w0;
-    if (material === GLASS || area < .0012 || LW < .012 || LU < .012 || fine && area < .012) continue;
+    if (body && (my < how.up || area < how.least) || material === GLASS || area < .0012 || LW < .012 || LU < .012 || fine && area < .012) continue;
 
     // a small map of the face, so that strokes know where it ends
     const cell = Math.max(Math.min(LW / 5, LU / 5, .09), LU / (CELLS - 1), LW / (CELLS - 1)), gu = Math.min(CELLS, Math.ceil(LU / cell)), gw = Math.min(CELLS, Math.ceil(LW / cell));
@@ -197,17 +200,17 @@ export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, 
     const detail = 1 - Math.min(1, Math.max(0, (Math.min(LU, LW) - .08) / .35));
     how.layers.forEach((y, q) => {
       if (q && (LW < y.width * 1.7 || area < .05)) return;
-      const w = LW < y.width * 1.5 ? LW / Math.max(1, Math.round(LW / y.width)) * 1.12 : y.width, len = Math.max(Math.min(y.length, LU * 1.02), Math.min(w * .8, LU * 1.02 + w));
-      const pitch = how.pitch && !slim && q === 0 ? how.pitch : w * .84, columns = Math.max(1, Math.round(LW / pitch)), wide = LW / columns;
-      const single = columns === 1 && q === 0, count = y.cover * dense * LU / len * (q === 0 ? 1 : .84);
+      const w = LW < y.width * 1.5 ? LW / Math.max(1, Math.round(LW / y.width)) * 1.12 : y.width, len = body ? LU * .85 : Math.max(Math.min(y.length, LU * 1.02), Math.min(w * .8, LU * 1.02 + w));
+      const pitch = how.pitch && !slim && q === 0 ? how.pitch : w * .84, columns = body ? Math.max(1, Math.min(3, LW / y.width | 0)) : Math.max(1, Math.round(LW / pitch)), wide = LW / columns;
+      const single = body || columns === 1 && q === 0, count = y.cover * dense * LU / len * (q === 0 ? 1 : .84);
       for (let j = 0; j < columns; j++) {
         const m = single ? Math.max(1, Math.round(LU / len)) : Math.floor(count + random()), phase = random();
         for (let i = 0; i < m; i++) {
           const u = u0 + (i + (single ? .5 : (phase + random() * .8) % 1)) / m * LU;
           let v = w0 + (j + .5 + (random() - .5) * (how.pitch && q === 0 ? .12 : .9)) * wide, t = hit(u, v);
           if (!t) continue;
-          let ln = len * (.62 + .7 * random()), wd = w * (.82 + .36 * random());
-          if (columns === 1) { v = w0 + LW * (.5 + (random() - .5) * .08); wd = w * (.95 + .1 * random()); if (q === 0) ln = LU / m * (1.12 + .1 * random()); }
+          let ln = len * (body ? .82 + .35 * random() : .62 + .7 * random()), wd = w * (.82 + .36 * random());
+          if (columns === 1) { v = w0 + LW * (.5 + (random() - .5) * .08); wd = w * (.95 + .1 * random()); if (q === 0 && !body) ln = LU / m * (1.12 + .1 * random()); }
 
           // shorten it where the face ends
           let a = 0, b = 0;
@@ -244,7 +247,7 @@ export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, 
 
           // the color wanders, and now and then another one is mixed in
           const patch = patches(p[0] * .9, p[1] * .9, p[2] * .9) - .5, hue = (random() + random() - 1 + patch * .9) * y.hue, value = 1 + (random() + random() - 1 + patch * .7) * y.value;
-          if (q < 2 && random() < .045) { const other = rgb(how.accents[random() * how.accents.length | 0]), k = .30 + .3 * random(); for (let c = 0; c < 3; c++) col[c] += (other[c] - col[c]) * k; }
+          if (q < 2 && how.accents.length && random() < .045) { const other = rgb(how.accents[random() * how.accents.length | 0]), k = .30 + .3 * random(); for (let c = 0; c < 3; c++) col[c] += (other[c] - col[c]) * k; }
           shift(col, hue, 1 + (random() - .4) * .22, value, tint);
           if (material === SNOW) { const k = (random() - .5 + patch) * 9; tint[0] = Math.min(255, tint[0] + k); tint[2] = Math.min(255, tint[2] - k * .8); }
 
@@ -257,4 +260,22 @@ export function paintPiece({ position: P, normal: N, tint: C, sky: S, lamp: La, 
     });
   }
   return { strokes: out, way, coat };
+}
+
+const tableOf = place => (place === 'defender' ? CAR : MATERIALS);
+
+/** What the background worker calls first, together with the shapes: how the underpainting runs. facts: see factsOf in ../place.js. */
+export function drawPiece(piece, { number, fine, windows, place }) {
+  const { way, coat } = paintPiece(piece, { seed: number + 1, dense: 0, holes: windows, fine, table: tableOf(place) });
+  return { way, coat, lines: fine ? null : findLines(piece, number + 1) };
+}
+
+/** And later: the strokes of all pieces in a file. */
+export function paintPart(pieces, facts) {
+  return pieces.map((piece, i) => {
+    const { number, fine, windows, phone, node, place } = facts[i];
+    if (node.startsWith('clear')) return null;
+    const { count, places, bytes, turns } = paintPiece(piece, { seed: number + 1, dense: phone ? .6 : 1, holes: windows, fine, table: tableOf(place) }).strokes;
+    return { count, places: places.slice(0, count * 4), bytes: bytes.slice(0, count * 16), turns: turns.slice(0, count * 8) };
+  });
 }

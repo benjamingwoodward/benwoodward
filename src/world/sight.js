@@ -6,7 +6,8 @@ const ROUND = 8;                                       // everything is looked a
 const EARLY = 1.5;                                     // meters added to the top of things, so that they are there before they can be seen
 const STEP = 2.5, STEPS = 48;                          // how finely a line of sight is checked against the ground
 
-export function makeSight(ground) {
+/** coarseFrom: from this many meters on, the coarse version of a shape is enough. */
+export function makeSight(ground, coarseFrom) {
   const list = [], eye = new T.Vector3();
   let turn = 0;
 
@@ -23,6 +24,7 @@ export function makeSight(ground) {
   const look = entry => {
     const { object, box, far } = entry, distance = box.distanceToPoint(eye);
     object.userData.distance = distance;               // for looks that draw less of what is far away
+    object.userData.afar = distance > (object.userData.afar ? coarseFrom * .9 : coarseFrom);
     object.visible = distance < (object.visible ? far * 1.12 : far) && (distance < 12 || !hidden(box));
   };
 

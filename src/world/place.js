@@ -20,8 +20,11 @@ function restOf({ at, rot }) {
 /** Once the graphics card has the numbers, the browser does not need to keep them. */
 function letGo() { this.array = null; }
 
-/** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). */
-export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index }, { lo, hi }) {
+/**
+ * Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them).
+ * whole: see coarse.js. Without it there is no coarse version.
+ */
+export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length }, { lo, hi }) {
   const g = new T.BufferGeometry(), attribute = (array, size, whole) => new T.BufferAttribute(array, size, whole).onUpload(letGo);
   g.setAttribute('position', attribute(position, 3));
   g.setAttribute('normal', attribute(normal, 4, true));
@@ -31,6 +34,8 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
   if (way) g.setAttribute('way', attribute(way, 4, true));
   if (coat) g.setAttribute('coat', attribute(coat, 2));
   g.setIndex(attribute(index, 1));
+  g.setDrawRange(0, whole);
+  g.userData = { whole, coarse: index.length - whole };
   g.boundingBox = new T.Box3(vector(lo), vector(hi));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
   return g;
@@ -86,10 +91,10 @@ export function makePlace(name, entry, ground) {
 
   const still = new T.Matrix4(), matrixOf = id => nodes[id]?.matrixWorld ?? still;
   const placed = fact => ({ ...fact, place: name, p: vector(fact.at).applyMatrix4(matrixOf(fact.node)) });
-  const spots = entry.spots.map(placed);
-  const trees = spots.filter(({ id }) => id.slice(0, 5) === 'tree_' && id.slice(5) in TREE_HEIGHT).map(({ id, p: { x, z } }) => {
+  const spots = entry.spots.map(placed), edge = ground.info.size / 2;                  // the height map ends there, and beyond are only the small islands
+  const trees = spots.filter(({ id }) => id.slice(0, 5) === 'tree_' && id.slice(5) in TREE_HEIGHT).map(({ id, p: { x, y, z }, h }) => {
     const kind = id.slice(5);
-    return { kind, x, z, y: ground.height(x, z), seed: chance(x, z), h: TREE_HEIGHT[kind] * (.78 + .5 * chance(z, x)), snow: x < -14 };
+    return { kind, x, z, y: Math.max(Math.abs(x), Math.abs(z)) < edge ? ground.height(x, z) : y, seed: chance(x, z), h: h ?? TREE_HEIGHT[kind] * (.78 + .5 * chance(z, x)), snow: x < -14 };
   });
   const box = new T.Box3();
   for (const part of [entry.big, entry.fine]) if (part) for (const [id, { big = [], fine = [] }] of Object.entries(entry.nodes)) {
@@ -97,9 +102,20 @@ export function makePlace(name, entry, ground) {
   }
   return {
     name, alone: !!entry.alone, group, nodes, matrixOf, box, models: [], windows: windowsOf(entry.windows, matrixOf),
-    lamps: entry.lamps.map(placed), spots, trees,
+    lamps: entry.lamps.map(lamp => ({ ...placed(lamp), power: lamp.p })), spots, trees,
     panels: entry.panels.map(panel => ({ ...placed(panel), matrix: new T.Matrix4().makeBasis(vector(panel.r), vector(panel.u), vector(panel.n)).setPosition(...panel.at).premultiply(matrixOf(panel.node)) })),
     solids: entry.solids, floors: entry.floors, files: { big: entry.big, fine: entry.fine }, step: entry.step, entry,
+  };
+}
+
+/**
+ * Draws only the coarse version of a shape where nobody can tell: far away, and in mirrors.
+ * A camera can also insist, with userData.coarse = true or false.
+ */
+function saveTriangles(mesh) {
+  const { geometry } = mesh, { whole, coarse } = geometry.userData;
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    if (camera.userData.coarse ?? mesh.userData.afar) geometry.setDrawRange(whole, coarse); else geometry.setDrawRange(0, whole);
   };
 }
 
@@ -111,6 +127,7 @@ export function addPieces(place, part, arrays) {
     mesh.name = id;
     mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), lines: arrays[k].lines };
     if (part === 'fine') mesh.layers.set(FINE_LAYER);
+    if (mesh.geometry.userData.coarse) saveTriangles(mesh);
     place.nodes[id].add(mesh);
     mesh.updateMatrixWorld(true);
     made.push(mesh);

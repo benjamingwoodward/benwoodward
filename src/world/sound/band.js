@@ -1,5 +1,5 @@
 // The players: how every instrument of the music is built. Each recipe gives one note or one beat.
-import { FULL, Filter, HALF, burst, edges, endless, hit, loop, mix, players, ring, slide, string } from './tools.js';
+import { FULL, Filter, HALF, THIRD, burst, edges, endless, hit, loop, mix, players, ring, slide, string } from './tools.js';
 import { paper } from './hands.js';
 
 // ---------------------------------------------------------------- instruments
@@ -81,14 +81,14 @@ export const instruments = {
   }),
 
   /** A dozen strings with mutes on, bows near the fingerboard: mostly breath and warmth. */
-  strings: loop(4.4, HALF, 2, (out, rate, roll, hz) => {
+  strings: loop(4.4, THIRD, 2, (out, rate, roll, hz) => {
     const wood = f => 1 + .8 / (1 + ((f - 290) / 70) ** 2) + .6 / (1 + ((f - 470) / 80) ** 2) + .35 / (1 + ((f - 1050) / 260) ** 2);
     players(out, rate, roll, hz, { count: 9, spread: 11, shake: 10, level: (n, f) => wood(f) / n ** 1.15 / (1 + (f / 1500) ** 2) });
     for (const side of out) { const air = new Filter(rate, 1900, .8), noise = side.map(() => roll() * 2 - 1); let i = 0; const breath = endless(new Float32Array(side.length), () => air.run(noise[i++ % noise.length]).band); for (let j = 0; j < side.length; j++) side[j] += breath[j] * .035; }
   }),
 
   /** Wide, slow and soft. */
-  pad: loop(5.2, HALF, 2, (out, rate, roll, hz) => players(out, rate, roll, hz, { count: 7, spread: 16, shake: 3, width: 1, level: (n, f) => (n % 2 ? 1 : .5) / n ** 1.5 / (1 + (f / 900) ** 2) })),
+  pad: loop(5.2, THIRD, 2, (out, rate, roll, hz) => players(out, rate, roll, hz, { count: 7, spread: 16, shake: 3, width: 1, level: (n, f) => (n % 2 ? 1 : .5) / n ** 1.5 / (1 + (f / 900) ** 2) })),
 };
 
 // ---------------------------------------------------------------- the small things that keep time

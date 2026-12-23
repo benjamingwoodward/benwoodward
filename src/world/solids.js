@@ -196,8 +196,17 @@ function toIsland(nodes, name, [x, y, z], isPoint) {
   return [x, y, z];
 }
 
+const CROWN = { spruce: .22, pine: .24, birch: .26, oak: .32, bare: .12 };                              // how far leaves and branches reach, as a share of the height
+
 /** A tree as a solid: { kind, x, y, z, h } from place.js. */
-export const trunk = ({ kind, x, y, z, h }) => ({ at: [x, y, z], w: .44, d: 0, h, crown: h * (kind === 'spruce' ? .24 : .3), m: 'tree' });
+export const trunk = ({ kind, x, y, z, h }) => ({ at: [x, y, z], w: .44, d: 0, h, crown: h * (CROWN[kind] ?? .26), cone: kind === 'spruce', m: 'tree' });
+
+/** How far the leaves of a tree reach at the height y. A spruce is a cone, the others are a ball on a stem. */
+export function crownAt({ at, h, crown, cone }, y) {
+  const up = (y - at[1]) / h;
+  if (up < .05 || up > 1) return 0;
+  return cone ? crown * Math.min(1.15 * (1 - up), 1) : crown * Math.sqrt(Math.max(1 - ((up - .64) / .38) ** 2, 0));
+}
 
 /**
  * Everything the places say about driving, in island coordinates, ready for makeDrive:

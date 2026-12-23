@@ -1,14 +1,22 @@
 // The brushes: 32 strokes drawn in code when the page loads. Each has bristle streaks, a wet start, a dry end and real thickness.
 import * as T from 'three';
-import { BRUSH } from './materials.js';
-
-const COLUMNS = 4, ROWS = 8;
+import { BRUSH, COLUMNS, ROWS } from './materials.js';
 
 /** For a vertex shader: where in the atlas stroke n is. k: the corner, -.5 to .5. flip: -1 mirrors the stroke. */
 export const ATLAS = /* glsl */`
 vec2 brush(vec2 k, float n, float flip) {
   vec2 cell = vec2(mod(n, ${COLUMNS}.), floor(n / ${COLUMNS}.));
   return (cell + vec2(k.x + .5, clamp(k.y * flip + .5, .012, .988))) / vec2(${COLUMNS}., ${ROWS}.);
+}`;
+
+/** The fragment shader of a stroke: two pigments that did not mix completely, and light on the ridges that the bristles left. */
+export const DAB = /* glsl */`
+uniform sampler2D uAtlas; varying vec2 vUv; varying vec3 vC, vC2, vShine; varying vec4 vRelief; varying float vDry;
+void main() {
+  vec4 b = texture2D(uAtlas, vUv); float a = clamp((b.a - vDry) / max(fwidth(b.a), .004) + .5, 0., 1.); if (a < .02) discard;
+  vec2 n = b.rg * 2. - 1.; float d = dot(n, vRelief.xy); vec3 c = mix(vC, vC2, b.b); c *= 1. + d * (d > 0. ? .55 : .42);
+  float h = 1. - length(n * .9 - vRelief.zw); c += vShine * pow(clamp(h, 0., 1.), 9.) * .55;
+  gl_FragColor = vec4(c, a);
 }`;
 
 /** How large one tile of the coat is, in meters. */
@@ -98,10 +106,13 @@ function bake(renderer, target, fragmentShader, uniforms = {}) {
   material.dispose();
 }
 
-/** The stroke atlas. Red, green: slope of the paint. Blue: streaks of a second color. Alpha: how much paint there is; a higher threshold means a drier brush. */
-export function makeBrushes(renderer, width = 2048) {
+/**
+ * The stroke atlas. Red, green: slope of the paint. Blue: streaks of a second color. Alpha: how much paint there is; a higher threshold means a drier brush.
+ * shape: another drawing with the same cells and channels, for leaves and needles.
+ */
+export function makeBrushes(renderer, width = 2048, shape = SHAPE) {
   const height = width / 2, raw = new T.WebGLRenderTarget(width, height, { type: T.HalfFloatType, depthBuffer: false }), atlas = new T.WebGLRenderTarget(width, height, SMOOTH);
-  bake(renderer, raw, SHAPE);
+  bake(renderer, raw, shape);
   bake(renderer, atlas, SLOPE, { uH: { value: raw.texture }, uPixel: { value: new T.Vector2(1 / width, 1 / height) } });
   raw.dispose();
   return atlas;

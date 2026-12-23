@@ -16,6 +16,9 @@ export function dice(seed) {
 /** The same, spread evenly over octaves instead of hertz. */
 const between = (roll, lo, hi) => lo * (hi / lo) ** roll();
 
+/** As much noise as there is room for. */
+export function hush({ length }, roll) { const noise = new Float32Array(length); for (let i = 0; i < length; i++) noise[i] = roll() * 2 - 1; return noise; }
+
 /** One filter that gives low, band and high at the same time and may move while it runs. */
 export class Filter {
   constructor(rate, hz, sharp = .7) { this.rate = rate; this.a = this.b = this.low = this.band = this.high = 0; this.tune(hz, sharp); }
@@ -147,16 +150,19 @@ export function level(channels, to, average = false) {
 
 // ---------------------------------------------------------------- recordings
 
-/** Samples per second. Dull sounds need only half of them. */
-export const FULL = 48000, HALF = 24000;
+/** Samples per second. Dull sounds need only half of them, or a third. */
+export const FULL = 48000, HALF = 24000, THIRD = 16000;
+const SILENT = .0007;                                  // compared to the loudest point
 /** Empty channels. Their length is a round number, so that the slow curves in a loop close. */
 export const space = (seconds, rate, channels = 1) => Array.from({ length: channels }, () => new Float32Array(Math.round(seconds * rate / 32) * 32));
 
 /** A recipe for something that sounds once. fill(out, rate, roll, value) writes into one channel, or into a list if there are several. */
 export const hit = (seconds, rate, loud, fill, rise = .0004, channels = 1) => (roll, value) => {
-  const out = space(seconds, rate, channels);
+  let out = space(seconds, rate, channels);
   fill(channels === 1 ? out[0] : out, rate, roll, value);
-  for (const channel of out) edges(channel, rate, rise, Math.min(.05, seconds / 4));
+  let most = 0; for (const channel of out) for (const v of channel) most = Math.max(most, Math.abs(v));
+  const end = Math.max(...out.map(channel => channel.findLastIndex(v => Math.abs(v) > most * SILENT))) + 1;                     // what nobody hears only takes up memory
+  out = out.map(channel => edges(channel.slice(0, end), rate, rise, Math.min(.05, end / rate / 4)));
   return { rate, loop: false, channels: level(out, loud) };
 };
 /** A recipe for something that goes on forever. fill gets a list with one array per channel. */

@@ -1,15 +1,37 @@
 // The camera behind the car. It should feel like nothing at all: always where you would have put it yourself.
 //
 // On the road it hangs over the road behind the car, not behind the car's nose. So it stays calm while the car swings left and right, and
-// between houses it looks down the lane. Beside the road it follows the nose. Where a wall or a hill is in the way it looks for a free
-// direction nearby, and if there is none it comes closer and higher.
-import { outline } from './solids.js';
+// between houses it looks down the lane. Beside the road it follows the nose.
+//
+// The places stand beside the road, though, and who only looks down the road misses them. So every stretch of road has a view of its own
+// (see postcards.js), composed like a film still: the car in the right third, the place left of it, the horizon in the upper third. The
+// camera goes there as far as driving allows: a little at speed, more when the car is slow or drives itself. It comes back behind the car
+// when the visitor steers hard, drives backward or leaves the road.
+//
+// Where something is about to come between the camera and the car, it moves aside in time. If there is no free direction, it comes closer.
+import { makeObstacles } from './obstacles.js';
+import { POSTCARDS, postcardAt } from './postcards.js';
 
-const BOOM = 8.8, HEIGHT = 3.6;                        // behind and above the car, in meters
-const SHORTEST = 3.4;
-const CHEST = 1.25;                                    // the point of the car that must stay visible, above the ground
-const LENS = 44;                                       // degrees from top to bottom, for a picture of 16 to 9
-const DIRECTIONS = [0, .14, -.14, .28, -.28, .45, -.45, .68, -.68, .95, -.95];                            // where to look for a free view, in radians from the best one
+const DEGREE = Math.PI / 180;
+
+// Where the camera hangs, in meters.
+const BOOM = 8.8, HEIGHT = 3.6;                        // behind the car, and above the road
+const SHORTEST = 3.4;                                  // never closer than this
+const CHEST = 1.25;                                    // above the road: the point of the car that must stay visible
+
+// How the picture is built. Shares are counted from the middle of the picture to its edge.
+const LENS = .404, WIDE = 1.78;                        // half the height of what it sees, one meter away, in a picture of 16 to 9: 44 degrees
+const ASIDE = .36, ASIDE_TALL = .2, EDGE = .45;        // how far right of the middle the car stands: usually, on a phone, and at most
+const HORIZON = .34, LOW = .48;                        // how far above the middle the horizon lies, and how far below it the car may be
+const OPEN = { right: .15, bottom: .25 };              // more than this is covered only when a card is open
+
+// How many degrees the view may turn toward a place.
+const FAST = 18, SLOW = 35;                            // from about 30 km/h, and below 10
+const STANDING = 60;                                   // while a card is open or the car drives itself
+
+const MOVES = ['tilt', 'back', 'up', 'lens'];          // what a postcard changes besides the turn
+const DIRECTIONS = [0, .14, -.14, .28, -.28, .45, -.45, .68, -.68, .95, -.95];       // where to look for a free view, in radians from the best one
+const SOON = [[0, .4], [.5, .35], [1, .25]];           // what hides the car now, in half a second and in a second, and how much each counts
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -40,136 +62,189 @@ function through(points, t) {
   });
 }
 
-/** camera: a three.js PerspectiveCamera. road is optional. calm: for visitors who prefer less motion. */
-export function makeChase(camera, { ground, solids, road, calm = false }) {
-  const trail = makeSoft(), height = makeSoft(), boom = makeSoft(BOOM), dodge = makeSoft(), lift = makeSoft(), ahead = makeSoft(), lens = makeSoft(LENS), onRoad = makeSoft(), coverRight = makeSoft(), coverBottom = makeSoft(), bank = makeSoft();
-  const orbit = { yaw: 0, up: 0, rest: 9 }, spot = {}, view = { at: [0, 0, 0], look: [0, 0, 1], lens: LENS, roll: 0 };
-  let cuts = -1, jump = true, free = 1, wanted = 0, time = 0, tremble = 0, flight = null, looks = 0;
+/** camera: a three.js PerspectiveCamera. calm: for visitors who prefer less motion. postcards: another list of views. */
+export function makeChase(camera, { ground, solids, road, calm = false, postcards = POSTCARDS }) {
+  const { between, foreground, hill } = makeObstacles({ ground, solids });
+
+  // Everything that moves softly.
+  const right = makeSoft(), bottom = makeSoft();       // the covered parts of the picture
+  const trail = makeSoft(), height = makeSoft();       // the direction behind the car, and its height
+  const onRoad = makeSoft(), lead = makeSoft();        // how much the camera follows the road, and how far it looks into the curve
+  const share = makeSoft(), gaze = makeSoft();         // how much the postcard counts, and how far the view turns toward the place
+  const moves = Object.fromEntries(MOVES.map(key => [key, makeSoft()]));
+  const lens = makeSoft(LENS), dodge = makeSoft(), boom = makeSoft(BOOM), lift = makeSoft(), bank = makeSoft();
+
+  const card = { turn: 0, tilt: 0, back: 0, up: 0, lens: 0 }, orbit = { yaw: 0, up: 0, rest: 9 };
+  const view = { at: [0, 0, 0], look: [0, 0, 1], lens: 44, roll: 0 }, costs = new Float32Array(DIRECTIONS.length);
+  let dt = 0, time = 0, cuts = -1, jump = true;        // jump: be there at once in this frame, instead of moving there
+  let next = 0, wanted = 0, stands = 0, tremble = 0, flight = null;
+
+  /** Moves a soft value on and returns it. */
+  const glide = (soft, target, seconds) => { if (jump) soft.set(target); return soft.follow(target, seconds, dt); };
+
+  // ---------- where the road goes ----------
+  /** Where the camera would hang behind a car at s. way: 1 if it drives toward the end of the line, -1 if back to the start. */
+  const behind = (line, s, side, way) => line.at(s - way * BOOM, side * .5);
+
+  /**
+   * The road around the car. back: the direction from the car to the road behind it. front: from the road ahead to the car.
+   * rise: how steep it is. askew: how far the car's nose is off its direction. trust: how much the car follows this road, 0 to 1.
+   */
+  function lane(car) {
+    const line = car.line ?? road;
+    if (!line) return null;
+    const off = wrap(car.yaw - line.at(car.s).yaw), way = Math.abs(off) > Math.PI / 2 ? -1 : 1;
+    const askew = Math.abs(way > 0 ? off : wrap(off + Math.PI)), half = line.width(car.s) / 2;
+    const from = behind(line, car.s, car.side, way), to = line.at(car.s + way * (5 + Math.abs(car.speed) * .7), car.side * .5);
+    return {
+      line, way, askew,
+      trust: (1 - smooth(half - .2, half + 1.6, Math.abs(car.side))) * (1 - smooth(.55, 1.15, askew)),
+      back: Math.atan2(from.x - car.x, from.z - car.z), front: Math.atan2(car.x - to.x, car.z - to.z), rise: (car.y - from.y) / BOOM,
+    };
+  }
 
   // ---------- what is in the way ----------
   /**
-   * Looks from the car toward the camera. Returns how much of the way is free of walls (0 to 1), and in `leaves` how much of it is hidden by trees.
-   * The camera itself needs more room than the line of sight, because roofs stick out over walls.
+   * What it costs to have the camera in this direction from the car, now and in the next second. A tree that passes by costs little.
+   * base: the direction to the road behind the car. yaw: the best direction, turn: how far from it. to: where the camera looks.
    */
-  const result = { free: 1, leaves: 0 };
-  function probe(x, y, z, dx, dy, dz) {
-    const steps = Math.ceil(Math.hypot(dx, dz) / .55);
-    result.free = 1; result.leaves = 0;
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps, px = x + dx * t, py = y + dy * t, pz = z + dz * t, room = .12 + .75 * t * t;
-      for (const solid of solids.near(px, pz)) {
-        if (solid.off || py < solid.bottom || py > solid.top + .4) continue;
-        if (solid.crown) {
-          const up = clamp((py - solid.at[1]) / solid.h);                                                 // trees are cones, more or less
-          if (up > .15 && Math.hypot(px - solid.x, pz - solid.z) < solid.crown * 1.25 * (1 - up) + .3 * t) result.leaves += 1 / steps;
-          continue;
-        }
-        if (Math.max(solid.half[0], solid.half[1], solid.radius) < .4) continue;                          // a lamp post hides nothing
-        if (outline(solid, px, pz, spot).gap < room) { result.free = (i - 1) / steps; return result; }
+  function costOf(car, here, { base, yaw, to, length, above, sees }, turn) {
+    let cost = 0;
+    for (const [seconds, counts] of SOON) {
+      const far = car.speed * seconds;
+      let { x, y, z } = car, turned = 0;
+      if (Math.abs(far) > .5 && here?.trust > .5) {
+        const s = car.s + here.way * Math.abs(far), from = behind(here.line, s, car.side, here.way);
+        ({ x, y, z } = here.line.at(s, car.side));
+        turned = wrap(Math.atan2(from.x - x, from.z - z) - base);
+      } else if (Math.abs(far) > .5) {
+        x -= Math.sin(car.yaw) * far;
+        z -= Math.cos(car.yaw) * far;
+        y = Math.max(ground.height(x, z), y - 1);
       }
+      y += CHEST;
+      const angle = yaw + turned + turn, dx = Math.sin(angle) * length, dz = Math.cos(angle) * length;
+      const { free, hidden } = between(x, y, z, dx, above, dz), leaves = foreground(x + dx, y + above, z + dz, to + turned, sees);
+      cost += counts * ((1 - free) * 7 + hidden * 2.4 + leaves * leaves * 2 + Math.min(hill(x, y, z, dx, above, dz), 4) * .35);
     }
-    return result;
+    return cost;
   }
 
-  /** How much higher the camera must be so that no hill is between it and the car. */
-  function overHills(x, y, z, dx, dy, dz) {
-    let more = Math.max(ground.height(x + dx, z + dz) + 1.3 - (y + dy), 0);
-    for (let t = .3; t < 1; t += .14) more = Math.max(more, (ground.height(x + dx * t, z + dz * t) + .5 - (y + dy * t)) / t);
-    return more;
-  }
-
-  /** Picks the direction with the best view, but does not change its mind for little. */
-  function choose(x, y, z, yaw, length, up) {
+  /** Picks the direction with the best view, but does not change its mind for little. Three directions are tried per frame, after a jump all of them. */
+  function choose(car, here, plan) {
+    for (let k = jump ? DIRECTIONS.length : 3; k > 0; k--) {
+      next = (next + 1) % DIRECTIONS.length;
+      costs[next] = costOf(car, here, plan, DIRECTIONS[next]);
+    }
+    if (jump) wanted = 0;
     let best = 0, least = Infinity;
-    for (const turn of DIRECTIONS) {
-      const dx = Math.sin(yaw + turn) * length, dz = Math.cos(yaw + turn) * length, { free, leaves } = probe(x, y, z, dx, up, dz);
-      const cost = (1 - free) * 7 + leaves * 5 + Math.min(overHills(x, y, z, dx, up, dz), 4) * .35 + Math.abs(turn) * 1.1 + Math.abs(turn - wanted) * .5;
+    for (const [i, turn] of DIRECTIONS.entries()) {
+      const cost = costs[i] + Math.abs(turn) * 1.1 + Math.abs(turn - wanted) * .5;
       if (cost < least) { least = cost; best = turn; }
     }
     return best;
   }
 
   // ---------- following ----------
-  /** Where the road is behind and ahead of the car, as directions: { back, front, trust }. */
-  function lane(car) {
-    const line = car.line ?? road;
-    if (!line) return null;
-    const off = wrap(car.yaw - line.at(car.s).yaw), way = Math.abs(off) > Math.PI / 2 ? -1 : 1, askew = way > 0 ? off : wrap(off + Math.PI), half = line.width(car.s) / 2;
-    const trust = (1 - smooth(half - .2, half + 1.6, Math.abs(car.side))) * (1 - smooth(.55, 1.15, Math.abs(askew)));
-    const behind = line.at(car.s - way * BOOM, car.side * .5), before = line.at(car.s + way * (5 + Math.abs(car.speed) * .7), car.side * .5);
-    return { trust, back: Math.atan2(behind.x - car.x, behind.z - car.z), front: Math.atan2(car.x - before.x, car.z - before.z), rise: (car.y - behind.y) / BOOM };
+  /** Takes the postcard of this stretch of road, or gives it up if the visitor steers hard, drives backward or leaves the road. */
+  function takePostcard(car, here) {
+    const willing = here?.line === road && car.speed > -.3 ? here.trust * (1 - smooth(.2, .5, here.askew)) : 0;
+    if (willing) postcardAt(car.s, postcards, card);
+    glide(share, willing, willing < share.value ? .9 : 2.4);
+    for (const key of MOVES) glide(moves[key], card[key] * share.value, 1.6);
+  }
+
+  /**
+   * How far the view turns toward the place, in radians. Who steers must see where the road goes.
+   * ahead: the direction of the road in the picture. half: the angle from the middle of the picture to its side.
+   */
+  function turnToPlace(car, way, wish, ahead, half) {
+    const speed = Math.abs(car.speed), auto = wish?.auto, open = wish?.right > OPEN.right || wish?.bottom > OPEN.bottom;
+    const calmly = stands > .7 ? STANDING : SLOW, most = way < 0 ? FAST : auto || open ? calmly : mix(SLOW, FAST, smooth(3, 8, speed));
+    const turn = clamp(card.turn, -most, most) * DEGREE * way, inSight = clamp(turn, ahead - half * .8, ahead + half * .8);
+    return glide(gaze, mix(turn, inSight, auto ? 0 : smooth(1.5, 5, speed)) * share.value, stands > .7 ? 3 : 1.6);
   }
 
   /** The view for driving. Fills `view`. */
-  function follow(dt, car) {
-    const fast = Math.abs(car.speed), here = lane(car), tall = camera.aspect < 1 ? 1.12 : 1;
-    if (jump) { trail.set(car.yaw); height.set(car.y); onRoad.set(here?.trust ?? 0); boom.set(BOOM * tall); }
+  function follow(car, wish) {
+    const speed = Math.abs(car.speed), here = lane(car), way = here?.way ?? 1;
+    stands = speed < .4 ? stands + dt : 0;
+    takePostcard(car, here);
 
-    // The direction from the car to the camera. In reverse gear it stays where it is.
-    if (car.speed > -.3 || car.carried) trail.follow(trail.value + wrap(car.yaw - trail.value), mix(.9, .42, smooth(.5, 5, fast)), dt);
-    const trust = onRoad.follow(here?.trust ?? 0, .7, dt);
-    let yaw = trail.value + (here ? wrap(here.back - trail.value) * trust : 0);
+    // The view is composed for the part of the picture that nothing covers. Narrow pictures see more, and so do fast drivers.
+    glide(right, wish?.right ?? 0, calm ? .05 : .6);
+    glide(bottom, wish?.bottom ?? 0, calm ? .05 : .6);
+    const shape = camera.aspect * (1 - right.value) / (1 - bottom.value), tall = smooth(1, .55, shape);
+    const opening = Math.atan(LENS * (WIDE / shape) ** .3) + (3 * smooth(4, 13, speed) + moves.lens.value / 2) * DEGREE;
+    const up = glide(lens, Math.tan(opening), .8), wide = up * shape, edge = Math.atan(wide * EDGE);
 
-    const x = car.x, y = height.follow(car.y, .32, dt) + CHEST, z = car.z;
-    const length = (BOOM + .07 * fast) * tall, up = HEIGHT * (tall > 1 ? 1.2 : 1) - CHEST - (here ? here.rise * trust * BOOM * .5 : 0) + orbit.up * 5;
-    if (jump || looks++ % 4 === 0) wanted = choose(x, y, z, yaw, length, up);
-    if (jump) { dodge.set(wanted); lift.set(0); }
-    yaw += dodge.follow(wanted, .55, dt) + orbit.yaw;
+    // The direction from the car to the camera, before anything turns it. In reverse gear it stays where it is.
+    if (jump || car.speed > -.3 || car.carried) glide(trail, trail.value + wrap(car.yaw - trail.value), mix(.9, .42, smooth(.5, 5, speed)));
+    const trust = glide(onRoad, here?.trust ?? 0, .7), base = trail.value + (here ? wrap(here.back - trail.value) * trust : 0);
 
-    // Walls shorten the boom, quickly. It grows back slowly. Closer means higher, to look over the car. Hills only lift it.
-    let dx = Math.sin(yaw) * length, dz = Math.cos(yaw) * length;
-    const open = probe(x, y, z, dx, up, dz).free, reach = Math.max(length * open, SHORTEST), hill = overHills(x, y, z, dx, up, dz);
-    if (jump) { boom.set(reach); lift.set(hill); }
-    boom.follow(reach, reach < boom.value ? .16 : 1.4, dt);
-    free = Math.min(boom.value, reach + .5) / length;
-    const higher = lift.follow(hill, hill > lift.value ? .22 : .9, dt), close = 1 - free;
-    dx *= free; dz *= free;
-    const at = [x + dx, Math.max(y + up * mix(1, free, .35) + close * 1.1 + higher, ground.height(x + dx, z + dz) + .9), z + dz];
+    // The view turns a little into the curve, and toward the place. The car stands aside for it, and the camera swings around the car
+    // as far as that is not enough.
+    const front = mix(car.turn * .35, here ? wrap(here.front - base) : 0, trust), into = glide(lead, clamp(front * .25, -.2, .2), .5);
+    const turn = into + turnToPlace(car, way, wish, front - into, Math.atan(wide));
+    const aside = clamp(into + Math.atan(wide * mix(ASIDE, ASIDE_TALL, tall)) * share.value * way, -edge, edge), swing = turn - aside;
 
-    // It looks past the car to where the road goes, and a little into the curve.
-    const front = here && trust > .01 ? mix(car.turn * .35, wrap(here.front - yaw), trust) : car.turn * .35;
-    if (jump) ahead.set(clamp(front * .55, -.45, .45));
-    const turn = yaw + ahead.follow(clamp(front * .55, -.45, .45), .5, dt), far = 4.2 * free;
-    view.look = [x - Math.sin(turn) * far, y + .1 + orbit.up * -.5 + (here ? here.rise * trust * 2 : 0), z - Math.cos(turn) * far];
-    view.at = at;
-    const shape = .404 * (1.78 / camera.aspect) ** .3;                                                    // tall pictures need a wider lens, or there is only car in them
-    view.lens = lens.follow(Math.atan(shape) * 114.6 + 6 * smooth(4, 13, fast), .8, dt);
-    if (jump) lens.set(view.lens);
-    view.roll = calm ? 0 : bank.follow(clamp(car.turn * car.speed * -.0022, -.02, .02), .5, dt);
+    // How far away it hangs, and whether another direction is better.
+    const { x, z } = car, y = glide(height, car.y, .32) + CHEST, slope = here ? here.rise * trust : 0;
+    const length = (BOOM + .07 * speed + moves.back.value) * mix(1, 1.12, tall);
+    const above = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up * 5;
+    wanted = choose(car, here, { base, yaw: base + swing, to: base + turn, length, above, sees: wide });
+    const yaw = base + swing + glide(dodge, wanted, mix(.55, .8, smooth(2, 8, speed))) + orbit.yaw;
+
+    // Walls shorten the boom, quickly. It grows back slowly. Closer means higher, to look over the car. Hills only lift the camera.
+    const dx = Math.sin(yaw) * length, dz = Math.cos(yaw) * length;
+    const reach = Math.max(length * between(x, y, z, dx, above, dz).free, SHORTEST), over = hill(x, y, z, dx, above, dz);
+    const free = Math.min(glide(boom, reach, reach < boom.value ? .16 : 1.4), reach + .5) / length, higher = glide(lift, over, over > lift.value ? .22 : .9);
+    const px = x + dx * free, pz = z + dz * free;
+    const py = Math.max(y + above * mix(1, free, .35) + (1 - free) * 1.1 + higher, ground.height(px, pz) + .9);
+
+    // It looks down so far that the horizon lies in the upper third, but never so little that the car leaves the picture below.
+    const toHorizon = Math.atan(up * HORIZON) - Math.atan(slope) * .5 - moves.tilt.value * DEGREE, toCar = Math.atan2(py - y, length * free) - Math.atan(up * LOW);
+    const down = Math.max(toHorizon, toCar), to = yaw + clamp(aside - dodge.value, -edge, edge), far = 13;
+    view.at = [px, py, pz];
+    view.look = [px - Math.sin(to) * Math.cos(down) * far, py - Math.sin(down) * far, pz - Math.cos(to) * Math.cos(down) * far];
+    view.lens = Math.atan(up / (1 - bottom.value)) * 2 / DEGREE;
+    view.roll = calm ? 0 : glide(bank, clamp(car.turn * car.speed * -.0022, -.02, .02), .5);
   }
 
-  /** The view of the driver when nobody drags: it comes back by itself, sooner when the car moves. */
-  function restOrbit(dt, car) {
+  /** When nobody drags the view, it comes back by itself. Sooner when the car moves. */
+  function restOrbit(car) {
     orbit.rest += dt;
     if (orbit.rest < (Math.abs(car.speed) > 2 ? .8 : 2.5)) return;
-    const back = Math.exp(-2.2 * dt);
-    orbit.yaw *= back; orbit.up *= back;
+    const fade = Math.exp(-2.2 * dt);
+    orbit.yaw *= fade;
+    orbit.up *= fade;
   }
 
   // ---------- putting it into the camera ----------
-  function aim({ at, look, lens, roll }, wish, dt) {
+  function aim({ at, look, lens, roll }) {
     camera.position.set(...at);
     camera.up.set(0, 1, 0);
     camera.lookAt(...look);
     if (roll) camera.rotateZ(roll);
     if (tremble > .002) {                              // short and small: a nudge, not an earthquake
-      camera.rotateX(tremble * .011 * Math.sin(time * 61)); camera.rotateY(tremble * .008 * Math.sin(time * 47 + 1));
+      camera.rotateX(tremble * .011 * Math.sin(time * 61));
+      camera.rotateY(tremble * .008 * Math.sin(time * 47 + 1));
       tremble *= Math.exp(-7 * dt);
     }
     camera.fov = lens;
-    // Something covers a part of the picture: move the picture, not the camera, so that nothing looks tilted.
-    const right = coverRight.follow(wish?.right ?? 0, calm ? .05 : .6, dt), bottom = coverBottom.follow(wish?.bottom ?? 0, calm ? .05 : .6, dt), w = camera.aspect * 1000;
-    if (jump) { coverRight.set(wish?.right ?? 0); coverBottom.set(wish?.bottom ?? 0); }
-    if (Math.abs(right) + Math.abs(bottom) > .001) camera.setViewOffset(w, 1000, right * w / 2, bottom * 620, w, 1000);
+    // The middle of the view goes to the middle of the part that nothing covers. The picture moves, not the camera, so nothing looks tilted.
+    const width = camera.aspect * 1000;
+    if (right.value + bottom.value > .001) camera.setViewOffset(width, 1000, right.value * width / 2, bottom.value * 500, width, 1000);
     else if (camera.view) camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
 
   /** The view during a flight: along the shots and into the driving view, which goes on living underneath. */
-  function flying(dt) {
+  function flying() {
     flight.t = Math.min(flight.t + dt / flight.seconds * flight.speed, 1);
-    const t = flight.t * flight.t * (3 - 2 * flight.t), shots = [...flight.shots, view], pose = { at: through(shots.map(s => s.at), t), look: through(shots.map(s => s.look), t), lens: through(shots.map(s => [s.lens ?? LENS]), t)[0], roll: view.roll * t };
+    const t = flight.t * flight.t * (3 - 2 * flight.t), shots = [...flight.shots, view], along = key => through(shots.map(shot => shot[key]), t);
+    const pose = { at: along('at'), look: along('look'), lens: through(shots.map(shot => [shot.lens ?? view.lens]), t)[0], roll: view.roll * t };
     pose.at[1] = Math.max(pose.at[1], ground.height(pose.at[0], pose.at[2]) + mix(2.5, .9, t));
     if (flight.t === 1) { const { done } = flight; flight = null; done(true); }
     return pose;
@@ -181,20 +256,25 @@ export function makeChase(camera, { ground, solids, road, calm = false }) {
     view,
     /**
      * Call it once per frame, after the car has moved.
-     * wish: how much of the picture something else covers, { right: 0..1, bottom: 0..1 }. The car then moves to the middle of what is left.
+     * wish.right, wish.bottom: how much of the picture something else covers there, 0 to 1. wish.auto: true while the car drives itself.
      */
-    update(dt, car, wish) {
+    update(seconds, car, wish) {
+      dt = seconds;
       time += dt;
       if (car.cuts !== cuts) { cuts = car.cuts; jump = true; }
-      follow(dt, car);
-      restOrbit(dt, car);
-      aim(flight ? flying(dt) : view, wish, dt);
+      follow(car, wish);
+      restOrbit(car);
+      aim(flight ? flying() : view);
       jump = false;
     },
     /** Next time, be there at once instead of moving there. */
     cut() { jump = true; },
     /** Looks around: turns the camera around the car, in radians. It returns by itself after a while. */
-    look(yaw, up = 0) { orbit.yaw = clamp(orbit.yaw + yaw, -Math.PI, Math.PI); orbit.up = clamp(orbit.up + up, -.35, .9); orbit.rest = 0; },
+    look(yaw, up = 0) {
+      orbit.yaw = clamp(orbit.yaw + yaw, -Math.PI, Math.PI);
+      orbit.up = clamp(orbit.up + up, -.35, .9);
+      orbit.rest = 0;
+    },
     /** A knock. k from 0 to 1. */
     shake(k) { if (!calm) tremble = Math.max(tremble, clamp(k)); },
     /** Flies along shots ([{ at: [x, y, z], look: [x, y, z], lens }]) and into the driving view. Resolves to false if it was cut short by the next flight. */

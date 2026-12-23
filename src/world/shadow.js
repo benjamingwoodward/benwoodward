@@ -12,7 +12,7 @@ const LIFT = .05;                                      // shadows start this man
 const DIM = .015;                                      // light weaker than this throws no visible shadow
 
 const paint = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
-const triangles = ({ geometry, count = 1 }) => (geometry.index ?? geometry.attributes.position).count / 3 * count;
+const triangles = ({ geometry: { index, attributes, userData }, count = 1 }) => (userData.whole ?? (index ?? attributes.position).count) / 3 * count;
 
 /** A shadow map: a depth picture, and the camera that takes it from where the light is. */
 function makeMap(size) {
@@ -21,7 +21,9 @@ function makeMap(size) {
   depthTexture.minFilter = depthTexture.magFilter = T.LinearFilter;
   // every picture needs a color part too, so take the smallest there is
   const target = new T.WebGLRenderTarget(size, size, { format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture });
-  return { target, camera: new T.OrthographicCamera(), matrix: new T.Matrix4(), toward: new T.Vector3(0, 1, 0), size };
+  const camera = new T.OrthographicCamera();
+  camera.userData.coarse = false;                      // coarse shapes would throw shadows on the complete ones
+  return { target, camera, matrix: new T.Matrix4(), toward: new T.Vector3(0, 1, 0), size };
 }
 
 /** Turns the camera of a map so that it looks along the light. */
@@ -50,6 +52,7 @@ function makeCopies(culled) {
       const copy = mesh.isInstancedMesh ? new T.InstancedMesh(mesh.geometry, paint, 0) : new T.Mesh(mesh.geometry, paint);
       if (mesh.isInstancedMesh) copy.instanceMatrix = mesh.instanceMatrix;
       copy.matrixWorld = mesh.matrixWorld;
+      copy.onBeforeRender = mesh.onBeforeRender;
       copy.frustumCulled = culled && !mesh.isInstancedMesh;
       copies.set(mesh, copy);
       scene.add(copy);
@@ -140,10 +143,11 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
   };
 
   const publish = () => {
+    const old = fade < 1 ? next : shown;               // the other map may be empty, or half done
     U.uShadow.value = shown.target.depthTexture;
     U.uShadowM.value.copy(shown.matrix);
-    U.uShadowOld.value = next.target.depthTexture;
-    U.uShadowOldM.value.copy(next.matrix);
+    U.uShadowOld.value = old.target.depthTexture;
+    U.uShadowOldM.value.copy(old.matrix);
     U.uShadowTexel.value = 1 / size;
     U.uShadowFade.value = fade;
   };
