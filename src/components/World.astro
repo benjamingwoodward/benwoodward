@@ -1,0 +1,26 @@
+---
+// The first screen: a picture of the island, and behind it the island itself as soon as it is there.
+import Hud from "./world/Hud.astro";
+import { poster } from "../data/poster";
+---
+<section id="world" aria-label="The island" data-state="poster">
+  <picture class="poster">
+    <source media="(orientation: portrait)" srcset={poster.tall.srcset} sizes="100vw" width={poster.tall.width} height={poster.tall.height} />
+    <img src={poster.wide.src} srcset={poster.wide.srcset} sizes="100vw" width={poster.wide.width} height={poster.wide.height} alt={poster.alt} fetchpriority="high" decoding="async" />
+  </picture>
+  <canvas aria-hidden="true"></canvas>
+  <Hud />
+</section>
+<script>
+  import "../scripts/start-world";
+</script>
+<style>
+  /* As tall as the window, but never more than its width allows: crawlers open pages in windows ten thousand pixels high. */
+  #world { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 320px; max-height: max(1000px, 140vw); overflow: hidden; background: var(--ink); }
+  .poster, .poster img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .poster img { object-fit: cover; }
+  canvas { opacity: 0; }
+  #world[data-state="live"] canvas { opacity: 1; transition: opacity 0.9s ease-out; }
+  #world[data-state="live"] .poster { visibility: hidden; transition: visibility 0s 1s; }
+  :global(html.driving) #world { height: 100dvh; touch-action: none; }
+</style>

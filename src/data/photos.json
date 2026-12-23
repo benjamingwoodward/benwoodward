@@ -1,0 +1,194 @@
+{
+  "photos": {
+    "drawing": {
+      "name": "ben-woodward-childhood-engineering-drawing",
+      "width": 1822,
+      "height": 1824,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#c8c5c0"
+    },
+    "warning": {
+      "name": "ben-woodward-childhood-drawing-warning",
+      "width": 552,
+      "height": 586,
+      "widths": [
+        400
+      ],
+      "tone": "#cdcdcc"
+    },
+    "wooden-car": {
+      "name": "ben-woodward-wooden-car",
+      "width": 1444,
+      "height": 1924,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#8d8e8c"
+    },
+    "welding": {
+      "name": "ben-woodward-welding",
+      "width": 1818,
+      "height": 1820,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#56493f"
+    },
+    "robot-arm": {
+      "name": "ben-woodward-robot-arm",
+      "width": 1428,
+      "height": 1804,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#ac9d94"
+    },
+    "seismometer": {
+      "name": "ben-woodward-homemade-seismometer",
+      "width": 1748,
+      "height": 1704,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#866e54"
+    },
+    "electric-car": {
+      "name": "ben-woodward-electric-car-prototype",
+      "width": 1742,
+      "height": 1758,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#884d2e"
+    },
+    "first-place": {
+      "name": "ben-woodward-hackathon-first-place",
+      "width": 1200,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#515358"
+    },
+    "billboard": {
+      "name": "ben-woodward-redo-hackathon-billboard",
+      "width": 1200,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#837b6c"
+    },
+    "reindeer": {
+      "name": "ben-woodward-reindeer-finland",
+      "width": 1200,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#7388a0"
+    },
+    "snow": {
+      "name": "ben-woodward-snow-finland",
+      "width": 1500,
+      "height": 2000,
+      "widths": [
+        400,
+        800,
+        1200
+      ],
+      "tone": "#7f8899"
+    },
+    "tampere": {
+      "name": "ben-woodward-tampere-finland",
+      "width": 1200,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#687887"
+    },
+    "temple": {
+      "name": "ben-woodward-helsinki-finland-temple",
+      "width": 1200,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#3c372f"
+    },
+    "rollerblades": {
+      "name": "ben-woodward-rollerblading-finland",
+      "width": 1054,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#6e7880"
+    },
+    "marathon": {
+      "name": "ben-woodward-helsinki-marathon",
+      "width": 1200,
+      "height": 1600,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#73858f"
+    },
+    "pureflow": {
+      "name": "ben-woodward-pureflow",
+      "width": 1040,
+      "height": 632,
+      "widths": [
+        400,
+        800
+      ],
+      "tone": "#d4d5d5"
+    }
+  },
+  "portraits": [
+    {
+      "name": "ben-woodward",
+      "width": 1000,
+      "height": 1000,
+      "widths": [
+        160,
+        320,
+        640
+      ]
+    },
+    {
+      "name": "ben-woodward-4x3",
+      "width": 1200,
+      "height": 900,
+      "widths": []
+    },
+    {
+      "name": "ben-woodward-16x9",
+      "width": 1200,
+      "height": 675,
+      "widths": []
+    }
+  ]
+}

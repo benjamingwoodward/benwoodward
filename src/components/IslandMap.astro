@@ -1,0 +1,90 @@
+---
+// The island as a line drawing. Large: a map with water lines, height lines, drawings and names of the places.
+// Small: the outline, the road, and how far along it a chapter is.
+import { map } from "../lib/island-map";
+import { story, type ChapterId } from "../data/story";
+import { drawings } from "../world/ui/drawings.js";
+
+interface Props {
+  /** The chapter to show on a small map. Without it the map is large. */
+  at?: ChapterId;
+}
+const { at } = Astro.props;
+const { x, y, width, height } = map.box;
+const here = at && map.stops[at];
+
+// Lines in the water, in meters from the coast, closer together near the land.
+const water = [1.8, 4, 6.8, 10.2, 14.2];
+// Where the drawing of a place stands (the middle of its foot) and where its name goes.
+const signs: Record<ChapterId, { drawing: [x: number, y: number]; name: [x: number, y: number]; side?: "start" | "end" }> = {
+  start: { drawing: [6, 45.5], name: [8, 61] },
+  child: { drawing: [30, 42], name: [41, 51], side: "start" },
+  shed: { drawing: [47, 12], name: [47, 18] },
+  shop: { drawing: [39, -20], name: [39, -14] },
+  hack: { drawing: [11, -50], name: [30, -52.5] },
+  finland: { drawing: [-31, 7], name: [-40, 31], side: "start" },
+  run: { drawing: [-31, -17], name: [-36, -29] },
+  pure: { drawing: [5, -26], name: [18, -27] },
+  redo: { drawing: [29, 20], name: [28, 26] },
+  top: { drawing: [3, 3], name: [3, 8] },
+};
+const drawingSize = 13;
+---
+{here ? (
+  <svg class="chart small" viewBox={`${x} ${y} ${width} ${height}`} aria-hidden="true">
+    <use class="chart-coast" href="#island-coast" />
+    <use class="chart-road" href="#island-road" />
+    <use class="chart-done" href="#island-road" stroke-dasharray={`${here.meters.toFixed(1)} 999`} />
+    <circle class="chart-here" cx={here.at[0]} cy={here.at[1]} r="6" />
+  </svg>
+) : (
+  <svg class="chart large" viewBox={`${x} ${y} ${width} ${height}`} role="img" aria-label="Map of the island: one road passes the places of the story, from the start on the beach to the summit">
+    <defs>
+      <path id="island-coast" d={map.coast} />
+      <path id="island-road" d={map.road} pathLength={map.length} />
+    </defs>
+    {water.toReversed().map(meters => <>
+      <use class="chart-wave" href="#island-coast" stroke-width={meters * 2 + 0.28} />
+      <use class="chart-sea" href="#island-coast" stroke-width={meters * 2 - 0.28} />
+    </>)}
+    <use class="chart-coast" href="#island-coast" />
+    <path class="chart-height" d={map.heights} />
+    <path class="chart-stream" d={map.stream} />
+    <path class="chart-lane" d={map.lanes} />
+    <use class="chart-road" href="#island-road" />
+    <use class="chart-surface" href="#island-road" />
+    {story.map(({ id, place }) => {
+      const { drawing, name, side } = signs[id];
+      const [cx, cy] = map.stops[id].at;
+      return (
+        <g class={`chart-stop chart-stop-${id}`}>
+          <circle cx={cx} cy={cy} r="2.1" />
+          <g class="chart-drawing" transform={`translate(${drawing[0] - drawingSize / 2} ${drawing[1] - drawingSize * 0.94}) scale(${drawingSize / 64})`} set:html={drawings[id]} />
+          <text x={name[0]} y={name[1]} text-anchor={side ?? "middle"}>{place}</text>
+        </g>
+      );
+    })}
+  </svg>
+)}
+<style>
+  .chart { width: 100%; height: auto; overflow: visible; }
+  .chart use, .chart > path { fill: none; stroke: var(--ink); stroke-linejoin: round; stroke-linecap: round; }
+  .chart .chart-sea { stroke: var(--ground, var(--paper)); }
+  .chart .chart-coast { fill: var(--print); stroke-width: 0.7; }
+  .chart-height { stroke-width: 0.22; opacity: 0.42; }
+  .chart-stream { stroke-width: 0.6; }
+  .chart-lane { stroke-width: 1; opacity: 0.4; }
+  .chart .chart-road { stroke-width: 3.4; }
+  .chart .chart-surface { stroke: var(--print); stroke-width: 2.4; }
+  .chart-stop circle { fill: var(--accent); stroke: var(--ink); stroke-width: 0.5; }
+  .chart-drawing { fill: var(--print); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-drawing :global(.fine) { display: none; }
+  .chart text { font: 700 4.6px var(--font-display); fill: var(--ink); paint-order: stroke; stroke: var(--print); stroke-width: 1.8; stroke-linejoin: round; }
+
+  @media (max-width: 760px) { .chart text { font-size: 5.6px; } }
+
+  .chart.small .chart-coast { fill: none; stroke-width: 1.3; }
+  .chart.small .chart-road { stroke-width: 1.2; opacity: 0.35; }
+  .chart.small .chart-done { stroke: var(--accent); stroke-width: 3.6; }
+  .chart-here { fill: var(--accent); }
+</style>

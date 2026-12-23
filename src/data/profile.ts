@@ -10,6 +10,7 @@ export const contactUrl = socials[0].href;
 export const currentRole = {
   title: "GM of Coverage",
   company: "Redo",
+  url: "https://redo.com",
   description: "I lead Coverage at Redo, a business line worth $750M.",
 } as const;
 

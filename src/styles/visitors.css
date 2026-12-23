@@ -1,0 +1,26 @@
+/* Lettering and colors of the private visitors page. */
+@font-face {
+  font-family: "TWK Lausanne"; src: url("/fonts/TWKLausanne-400.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "TWK Lausanne"; src: url("/fonts/TWKLausanne-400Italic.woff2") format("woff2");
+  font-weight: 400; font-style: italic; font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --font: "TWK Lausanne", Arial, sans-serif;
+  --background: #fff; --foreground: #000; --muted: #000;
+  --rule: #d9ddd6; --surface: #f3f4ef; --shadow: #14221912;
+  --accent: #ff4f1f; --accent-text: #000;
+}
+html { font-family: var(--font); color: var(--foreground); background: var(--background); }
+body { line-height: 1.5; }
+a { text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 5px; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--foreground); outline-offset: 4px; }
+::selection { background: var(--accent); color: #000; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

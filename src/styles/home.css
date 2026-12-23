@@ -1,0 +1,34 @@
+/* The homepage: the island first, then the story in words and photos.
+   Colors, lettering and corners come from src/world/ui/tokens.css, so both halves always match.
+   Everything else stands in the component it belongs to. */
+:root {
+  color-scheme: light;
+  --gutter: clamp(20px, 5vw, 72px);
+  --bar: 64px;                            /* the bar above the story */
+
+  /* The light along the road, as paper colors: from dawn through one day and night to the next sunrise. */
+  --light-start: #f4e4d3;
+  --light-child: #f1efdf;
+  --light-shed: #f6edcd;
+  --light-shop: #f5e6c6;
+  --light-hack: #f3dfc6;
+  --light-finland: #e9eeec;
+  --light-run: #dce5ea;
+  --light-pure: #e3ebe4;
+  --light-redo: #16231c;
+  --light-top: #f7dcc5;
+}
+html { background: var(--paper); color: var(--ink); font-family: var(--font-text); line-height: 1.5; scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent); color: var(--ink); }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 2px; }
+
+.to-story { position: fixed; z-index: 100; top: 10px; left: 10px; padding: 12px 18px; border-radius: var(--corner); background: var(--ink); color: var(--paper); font-family: var(--font-display); transform: translateY(-200%); }
+.to-story:focus { transform: none; }
+
+/* While somebody drives, no finger and no wheel moves the page. */
+html.driving { overflow: hidden; overscroll-behavior: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

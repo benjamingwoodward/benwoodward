@@ -1,13 +1,27 @@
 ---
-import { socials } from "../data/profile";
+// Stays at the top while the story is read: the way back to the island, and where else to find Ben.
+import { links } from "../data/story";
 import SocialIcon from "./SocialIcon.astro";
 ---
-<a class="skip-link" href="#main-content">Skip to content</a>
-<header class="site-header">
-  <div class="container header-inner">
-    <a class="wordmark" href="/" aria-label="Ben Woodward home"><img class="brand-mark" src="/brand/bw-clean.svg" width="52" height="28" alt="" /></a>
-    <nav class="header-socials" aria-label="Social profiles">
-      {socials.filter(social => social.label !== "Instagram").map(social => <a class="social-icon-link" href={social.href} aria-label={social.label} title={social.label} target="_blank" rel="noopener noreferrer"><SocialIcon name={social.label} /></a>)}
-    </nav>
-  </div>
+<header class="story-bar">
+  <a class="to-island" href="#world">
+    <img src="/brand/bw-clean.svg" width="46" height="25" alt="" />
+    <span>Back to the island</span>
+  </a>
+  <nav aria-label="Ben Woodward elsewhere">
+    {links.map(({ label, href }) => (
+      <a href={href} aria-label={label} title={label} target="_blank" rel="noopener noreferrer"><SocialIcon name={label} /></a>
+    ))}
+  </nav>
 </header>
+<style>
+  /* Two paper tabs that hang from the top edge, like those of the island. The story passes between them. */
+  .story-bar { position: sticky; z-index: 5; top: 0; display: flex; align-items: flex-start; justify-content: space-between; height: var(--bar); margin-bottom: calc(var(--bar) * -1); padding-inline: calc(var(--gutter) - 16px); font-family: var(--font-display); pointer-events: none; }
+  .to-island, nav { min-height: 52px; background: var(--paper); border-radius: 0 0 var(--corner) var(--corner); pointer-events: auto; }
+  a { display: flex; align-items: center; text-decoration: none; }
+  .to-island { gap: 14px; padding-inline: 16px; }
+  .to-island:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  nav { display: flex; padding-inline: 5px; }
+  nav a { justify-content: center; width: 44px; }
+  nav a:hover { color: var(--stamp); }
+</style>

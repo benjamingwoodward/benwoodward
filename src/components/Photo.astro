@@ -1,10 +1,27 @@
 ---
-import { Image } from "astro:assets";
-import type { ImageMetadata } from "astro";
-interface Props { file: string; alt: string; class?: string; sizes?: string; }
-const { file, alt, class: className, sizes = "(max-width: 700px) calc(100vw - 40px), (max-width: 1400px) 45vw, 608px" } = Astro.props;
-const images = import.meta.glob<{ default: ImageMetadata }>("../assets/story/*.{jpg,png}", { eager: true });
-const image = images[`../assets/story/${file}`]?.default;
-if (!image) throw new Error(`Missing story photo: ${file}`);
+// One photo of the story. The article and the cards in the world both use it, so its address,
+// alternative text and size are the same everywhere. The color holds its place until it has loaded.
+import type { Photo } from "../data/story";
+
+interface Props {
+  photo: Photo;
+  /** How wide it is shown, for the browser to choose a file. */
+  sizes: string;
+  /** For a photo that is visible right away. */
+  eager?: boolean;
+  class?: string;
+}
+const { photo, sizes, eager = false, class: className } = Astro.props;
 ---
-<Image src={image} alt={alt} widths={[320, 640, 1000]} sizes={sizes} format="webp" quality={82} loading="lazy" decoding="async" class={className} />
+<img
+  class={className}
+  src={photo.src}
+  srcset={photo.srcset}
+  sizes={sizes}
+  width={photo.width}
+  height={photo.height}
+  alt={photo.alt}
+  loading={eager ? "eager" : "lazy"}
+  decoding="async"
+  style={`background-color:${photo.tone}`}
+/>

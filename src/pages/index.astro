@@ -1,113 +1,33 @@
 ---
 import Analytics from "@vercel/analytics/astro";
-import SiteHeader from "../components/SiteHeader.astro";
-import Hero from "../components/Hero.astro";
-import SelectedWork from "../components/SelectedWork.astro";
-import Story from "../components/Story.astro";
+import Article from "../components/Article.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import IntroGate from "../components/IntroGate.astro";
-import IntroSplash from "../components/IntroSplash.astro";
-import "../styles/global.css";
-import { currentRole, socials } from "../data/profile";
+import SiteHeader from "../components/SiteHeader.astro";
+import World from "../components/World.astro";
+import { share } from "../data/poster";
+import { description, graph, site, title } from "../data/search";
+import "../styles/base.css";
+import "../world/ui/tokens.css";
+import "../styles/home.css";
 
-const siteUrl = Astro.site?.href ?? "https://benwoodward.bio/";
-const canonicalUrl = new URL("/", siteUrl).toString();
-const seoTitle = "Ben Woodward | Exited Founder & Operator";
-const seoDescription =
-  "Ben Woodward is an exited founder. He is now GM of Coverage at Redo, a business line worth $750M. His work spans fintech, AI outbound and automation.";
-const seoImageUrl = new URL("/og-image.png", siteUrl).toString();
-const socialProfileUrls = socials.map(social => social.href);
-const socialImageAlt = "Ben Woodward — exited founder. Now GM of Coverage at Redo, leading a business line worth $750M.";
-const knowledgeAreas = [
-  "AI infrastructure",
-  "Fintech products",
-  "Automation",
-  "Go-to-market",
-  "Product operations",
-  "Ecommerce",
-  "Fraud products",
-  "Agentic systems",
-];
-const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Person",
-      "@id": `${canonicalUrl}#person`,
-      name: "Ben Woodward",
-      givenName: "Ben",
-      familyName: "Woodward",
-      url: canonicalUrl,
-      description: seoDescription,
-      jobTitle: currentRole.title,
-      mainEntityOfPage: { "@id": `${canonicalUrl}#profile` },
-      sameAs: socialProfileUrls,
-      worksFor: {
-        "@type": "Organization",
-        name: currentRole.company,
-      },
-      knowsAbout: knowledgeAreas,
-    },
-    {
-      "@type": "WebSite",
-      "@id": `${canonicalUrl}#website`,
-      url: canonicalUrl,
-      name: "Ben Woodward",
-      description: seoDescription,
-      inLanguage: "en-US",
-      publisher: {
-        "@id": `${canonicalUrl}#person`,
-      },
-    },
-    {
-      "@type": "ProfilePage",
-      "@id": `${canonicalUrl}#profile`,
-      url: canonicalUrl,
-      name: seoTitle,
-      description: seoDescription,
-      inLanguage: "en-US",
-      isPartOf: {
-        "@id": `${canonicalUrl}#website`,
-      },
-      about: {
-        "@id": `${canonicalUrl}#person`,
-      },
-      mainEntity: { "@id": `${canonicalUrl}#person` },
-      hasPart: [
-        { "@type": "WebPageElement", "@id": `${canonicalUrl}#work`, name: "Selected work", url: `${canonicalUrl}#work` },
-        { "@type": "WebPageElement", "@id": `${canonicalUrl}#story`, name: "How I got here", url: `${canonicalUrl}#story` },
-      ],
-      primaryImageOfPage: {
-        "@type": "ImageObject",
-        url: seoImageUrl,
-        width: 1200,
-        height: 630,
-      },
-    },
-  ],
-};
-const structuredDataJson = JSON.stringify(structuredData).replace(/</g, "\\u003c");
+const shareUrl = new URL(share.src, site).href;
+// "<" would let a text end the script element early.
+const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
 ---
 
 <!doctype html>
-<html lang="en" class="personal-page">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <IntroGate />
-    <meta
-      name="description"
-      content={seoDescription}
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
     <meta name="author" content="Ben Woodward" />
-    <meta
-      name="robots"
-      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <link rel="canonical" href={site} />
     <meta name="application-name" content="Ben Woodward" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#f1efdf" />
     <meta name="color-scheme" content="light" />
-    <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -115,32 +35,24 @@ const structuredDataJson = JSON.stringify(structuredData).replace(/</g, "\\u003c
     <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="profile" />
     <meta property="og:site_name" content="Ben Woodward" />
-    <meta property="og:title" content={seoTitle} />
-    <meta property="og:description" content={seoDescription} />
-    <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:image" content={seoImageUrl} />
-    <meta property="og:image:secure_url" content={seoImageUrl} />
-    <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content={socialImageAlt}
-    />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={site} />
+    <meta property="og:image" content={shareUrl} />
+    <meta property="og:image:secure_url" content={shareUrl} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content={String(share.width)} />
+    <meta property="og:image:height" content={String(share.height)} />
+    <meta property="og:image:alt" content={share.alt} />
     <meta property="profile:first_name" content="Ben" />
     <meta property="profile:last_name" content="Woodward" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:creator" content="@benjaminbuilt" />
-    <meta name="twitter:title" content={seoTitle} />
-    <meta name="twitter:description" content={seoDescription} />
-    <meta name="twitter:image" content={seoImageUrl} />
-    <meta
-      name="twitter:image:alt"
-      content={socialImageAlt}
-    />
-    <link rel="preload" href="/fonts/TWKLausanne-400.woff2" as="font" type="font/woff2" crossorigin />
-    <title>{seoTitle}</title>
-    <script is:inline type="application/ld+json" set:html={structuredDataJson} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={shareUrl} />
+    <meta name="twitter:image:alt" content={share.alt} />
+    <script is:inline type="application/ld+json" set:html={structuredData} />
     <Analytics />
     <script is:inline>
       // Pings /api/hit so the server can log the visit; the IP comes from
@@ -200,13 +112,14 @@ const structuredDataJson = JSON.stringify(structuredData).replace(/</g, "\\u003c
       })();
     </script>
   </head>
-  <body id="top" class="personal-site">
-    <IntroSplash />
-    <SiteHeader />
-    <main id="main-content" tabindex="-1">
-      <Hero />
-      <SelectedWork />
-      <Story />
+  <body>
+    <a class="to-story" href="#story">Skip to the story</a>
+    <main>
+      <World />
+      <div class="reading">
+        <SiteHeader />
+        <Article />
+      </div>
     </main>
     <SiteFooter />
   </body>

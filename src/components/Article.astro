@@ -1,0 +1,83 @@
+---
+// The whole story in words and photos, below the island. Everything here is plain HTML and needs no script.
+import Chapter from "./Chapter.astro";
+import IslandMap from "./IslandMap.astro";
+import { now, portraits, story, type ChapterId } from "../data/story";
+
+const [portrait] = portraits;
+const chapters = story.filter(({ id }) => id !== "start");
+const rows: Partial<Record<ChapterId, number[]>> = {
+  child: [2, 2], shed: [3], hack: [2], finland: [2, 3], run: [1], pure: [1],
+};
+---
+<article id="story" tabindex="-1" aria-labelledby="story-title">
+  <header class="intro">
+    <h2 id="story-title">How I got here</h2>
+    <img class="portrait" src={portrait.src} srcset={portrait.srcset} sizes="(min-width: 1180px) 230px, (min-width: 761px) 20vw, 40vw" width={portrait.width} height={portrait.height} alt={portrait.alt} loading="lazy" decoding="async" />
+    <p class="who">{now}</p>
+    <ol class="contents">
+      {chapters.map(({ id, stamp, title }) => (
+        <li><a href={`#${id}`}><span class="when">{stamp}</span> <span class="what">{title}</span></a></li>
+      ))}
+    </ol>
+    <div class="map"><IslandMap /></div>
+  </header>
+  <svg class="defs" aria-hidden="true">
+    {/* Stamp ink that is a little thin where the rubber did not press. */}
+    <filter id="worn-lightly" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05 0.07" numOctaves="4" seed="21" />
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -8 6.1" />
+      <feComposite in="SourceGraphic" operator="in" />
+    </filter>
+  </svg>
+  {chapters.map((chapter, i) => <Chapter chapter={chapter} after={i ? chapters[i - 1].id : "child"} rows={rows[chapter.id]} />)}
+</article>
+<dialog id="album" aria-label="Photos">
+  <ol></ol>
+  <button type="button" data-turn="-1">Previous</button>
+  <button type="button" data-turn="1">Next</button>
+  <button type="button" autofocus>Close</button>
+</dialog>
+<script>
+  import "../scripts/album";
+</script>
+<style>
+  #story { --side: clamp(120px, 12.5vw, 156px); --gap: clamp(32px, 6vw, 84px); outline: 0; }
+  #story > :global(*) { padding-inline: max(var(--gutter), (100% - 1180px) / 2); }
+  .defs { position: absolute; width: 0; height: 0; padding: 0; }
+  #story :global(:is(h2, h3)) { font-family: var(--font-display); text-wrap: balance; }
+
+  /* The paper of the interface goes on under the opening, grid and all, and gives way to plain paper in the first chapter. */
+  .intro { --ground: var(--light-child); display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 72px); align-items: end; padding-block: calc(var(--bar) + clamp(40px, 6vw, 80px)) clamp(56px, 7vw, 96px); background: var(--texture) 0 100%, linear-gradient(var(--paper), var(--light-start) 30%, var(--light-child) 85%); }
+  h2 { grid-column: 1 / -1; grid-row: 1; font-size: clamp(60px, 11.6vw, 152px); line-height: 0.9; letter-spacing: -0.04em; margin-left: -0.05em; }
+  .portrait { grid-column: 2; grid-row: 1; justify-self: end; width: clamp(130px, 17vw, 210px); border-radius: var(--corner); }
+  .who { grid-column: 1; margin-top: clamp(28px, 3.4vw, 48px); max-width: 21em; font-size: clamp(21px, 2vw, 28px); line-height: 1.4; text-wrap: pretty; }
+  .contents { grid-column: 1; align-self: center; margin-top: clamp(40px, 5vw, 72px); font-family: var(--font-display); font-size: clamp(18px, 1.75vw, 24px); line-height: 1.2; }
+  .contents a { display: grid; grid-template-columns: 5.2em 1fr; align-items: baseline; padding-block: 0.44em; text-decoration: none; }
+  .when { color: var(--stamp); }
+  .what { text-wrap: balance; }
+  .contents a:hover .what { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+  .map { grid-column: 2; grid-row: 2 / span 2; align-self: end; margin-right: -4%; }
+
+  /* Photos opened large lie side by side on a dark table. */
+  #album { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--paper); font-family: var(--font-display); }
+  #album::backdrop { background: color-mix(in srgb, var(--ink) 94%, transparent); }
+  #album ol { position: absolute; inset: 0; display: flex; align-items: center; gap: 40px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pinch-zoom; }
+  #album ol::before, #album ol::after { content: ""; flex: 0 0 50vw; }
+  #album :global(li) { flex: none; scroll-snap-align: center; padding: 10px 10px 0; background: var(--print); color: var(--ink); border-radius: 2px; }
+  #album :global(img) { width: auto; max-width: min(92vw - 20px, 1200px); height: auto; max-height: calc(100dvh - 190px); }
+  #album :global(li p) { max-width: 30em; padding: 10px 4px 12px; font-size: 16px; line-height: 1.35; }
+  #album button { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; min-width: 108px; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 18px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  #album button[data-turn="-1"] { transform: translateX(-100%); }
+  #album button:not([data-turn]) { inset: calc(10px + env(safe-area-inset-top, 0px)) 10px auto auto; }
+  #album button:hover { text-decoration-thickness: 2px; }
+
+  @media (max-width: 760px) {
+    .intro { grid-template-columns: 38vw minmax(0, 1fr); column-gap: 20px; }
+    .portrait { grid-column: 1; grid-row: 2; width: 100%; margin-top: 28px; }
+    .who { grid-column: 2; grid-row: 2; font-size: clamp(17px, 4.7vw, 21px); line-height: 1.38; }
+    .contents { grid-column: 1 / -1; grid-row: 4; font-size: 18px; }
+    .contents a { grid-template-columns: 4.9em 1fr; padding-block: 0.6em; }
+    .map { grid-column: 1 / -1; grid-row: 3; margin: 28px -2% 0; }
+  }
+</style>
