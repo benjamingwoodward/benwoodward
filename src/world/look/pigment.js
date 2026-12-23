@@ -47,6 +47,10 @@ vec3 veiled(vec3 c, vec3 P) {
   return v;
 }
 #define fogged veiled
+/* The same for any color: c becomes c * a + rgb. */
+vec4 hazeAt(vec3 P) { vec3 none = veiled(vec3(0.), P), full = veiled(vec3(1.), P); return vec4(none, full.r - none.r); }
+/* A soft studio light from the upper left. It shows how thick the paint is where the sun does not. */
+vec3 studioAt(vec3 P) { return normalize(uUpward * .8 - uRight * .55 + normalize(cameraPosition - P) * .5); }
 /* Turns a color around the wheel (a, in radians) without changing how light it is. s: more or less color. */
 vec3 turnHue(vec3 c, float a, float s) {
   float y = dot(c, vec3(.299, .587, .114)), i = dot(c, vec3(.596, -.274, -.322)) * s, q = dot(c, vec3(.211, -.523, .312)) * s, k = cos(a), l = sin(a);

@@ -1,6 +1,7 @@
 // How the car sounds while it drives: the engine with its gears, four tires on whatever is under them, planks, springs and bumps.
 import { Loop } from './desk.js';
-import { clamp, mix } from './numbers.js';
+import { recorded } from './ensemble.js';
+import { clamp, hertz, mix } from './numbers.js';
 import { FIRES, PACES } from './wheels.js';
 
 const IDLE = FIRES[0];                                 // firings per second while it stands: a low D
@@ -149,8 +150,9 @@ export class Ride {
   splash(strength) { this.say('splash', .12 + .35 * strength, mix(1.1, .85, strength)); }
   /** The car was stuck and is lifted back onto the road: five strings, D F# A D F#. */
   rescue() {
-    [[62, 0], [65, 1], [68, 1], [74, 0], [77, 1]].forEach(([note, up], i) => {
-      this.desk.play(`kantele:${note}`, { when: this.desk.now + i * .11, volume: .07, pitch: 2 ** (up / 12), hall: .5, to: this.desk.car });
+    [62, 66, 69, 74, 78].forEach((note, i) => {
+      const from = recorded(note, this.desk.light);
+      this.desk.play(`kantele:${from}`, { when: this.desk.now + i * .11, volume: .07, pitch: hertz(note) / hertz(from), hall: .5, to: this.desk.car });
     });
     this.say('brush:0', .07, 1.1, .3);
   }

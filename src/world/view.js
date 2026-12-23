@@ -28,6 +28,7 @@
 import * as T from 'three';
 import { makeLamplight } from './lamplight.js';
 import { makeLight } from './light.js';
+import { restForGood } from './place.js';
 import { makeShadow } from './shadow.js';
 import { breathe, openStage } from './stage.js';
 
@@ -78,8 +79,8 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
 
   return {
     stage, look, light, shadow, lamplight, cut,
-    /** Adds an object to the picture. It may move, and it throws shadows. */
-    add(object) { look.scene.add(object); casters.push(object); shadow.refresh(); },
+    /** Adds a group to the picture. It throws shadows. It stays where it is, and so do its meshes: only their copies move, see loose.js. */
+    add(group) { look.scene.add(group); restForGood(group); casters.push(group); shadow.refresh(); },
     /** level: 0 to 3, how much the device can do, see quality.js. */
     quality(level) { for (const part of [stage, shadow, look]) part.quality(level); },
     /** w, h: size in real pixels. dpr: real pixels per pixel of the page. */

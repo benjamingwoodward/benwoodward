@@ -34,7 +34,7 @@ const smaller = [400, 800, 1200];
 const portrait = { from: "ben-woodward-tampere-finland", name: "ben-woodward" };
 const crops = [
   { suffix: "", left: 40, top: 366, width: 1000, height: 1000, smaller: [160, 320, 640] },
-  { suffix: "-4x3", left: 0, top: 440, width: 1200, height: 900 },
+  { suffix: "-4x3", left: 0, top: 440, width: 1200, height: 900, smaller: [400, 800] },
   { suffix: "-16x9", left: 0, top: 516, width: 1200, height: 675 },
 ];
 

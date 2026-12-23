@@ -44,8 +44,10 @@ export function showSectors(cake, camera, wide, high, long = 0) {
     const { corners: c } = mesh.userData;
     let out = 31;                                      // one bit for each side that all corners are beyond: behind, left, right, below and above
     for (let i = 0; i < c.length; i += 4) {
-      const [x, y, , w] = [0, 1, 2, 3].map(k => e[k] * c[i] + e[k + 4] * c[i + 1] + e[k + 8] * c[i + 2] + e[k + 12] * c[i + 3]);
-      const side = w * wide + long * Math.hypot(c[i], c[i + 2]), end = w * high;
+      // written out, because small arrays in every picture would leave garbage behind
+      const p = c[i], q = c[i + 1], r = c[i + 2], one = c[i + 3];
+      const x = e[0] * p + e[4] * q + e[8] * r + e[12] * one, y = e[1] * p + e[5] * q + e[9] * r + e[13] * one, w = e[3] * p + e[7] * q + e[11] * r + e[15] * one;
+      const side = w * wide + long * Math.sqrt(p * p + r * r), end = w * high;
       out &= (w < 0) | (x < -side) << 1 | (x > side) << 2 | (y < -end) << 3 | (y > end) << 4;
     }
     mesh.visible = !out;

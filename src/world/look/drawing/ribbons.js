@@ -42,11 +42,11 @@ export function makeRibbons(uniforms) {
         if (rows[i + 10] % 8 !== KIND.note) box.expandByPoint(point.fromArray(rows, i + 4));
         else for (const [right, up] of [[rows[i + 3], rows[i + 4]], [rows[i + 5], rows[i + 6]]]) for (const way of [-1, 1]) box.expandByPoint(point.set(rows[i] + way * right, rows[i + 1] + up, rows[i + 2] + way * right));
       }
-      const around = box.getBoundingSphere(new T.Sphere()), mesh = new T.Mesh(shapeOf(strip, index, buffer, around), material), shapes = [mesh.geometry];
-      if (filled) { const fill = new T.Mesh(shapeOf(corners, triangle, buffer, around), inside); fill.renderOrder = 2; mesh.add(fill); shapes.push(fill.geometry); }
-      Object.assign(mesh, { name: 'lines', renderOrder: 3, userData: { reach, box, seen, shapes } });
+      const around = box.getBoundingSphere(new T.Sphere()), mesh = new T.Mesh(shapeOf(strip, index, buffer, around), material), parts = [mesh];
+      if (filled) { const fill = new T.Mesh(shapeOf(corners, triangle, buffer, around), inside); fill.renderOrder = 2; mesh.add(fill); parts.push(fill); }
+      Object.assign(mesh, { name: 'lines', renderOrder: 3, userData: { box } });
       mesh.traverse(each => { each.userData.shadow = false; each.layers.set(PAINT_LAYER); standStill(each); });         // not in the mirror of the water
-      all.push(mesh);
+      all.push({ mesh, parts, reach, box, seen });
       return mesh;
     },
     /**
@@ -58,15 +58,18 @@ export function makeRibbons(uniforms) {
       const bare = BARE.find(r => arrival.finished(here.setFromCenterAndSize(eye, size.setScalar(r * 2)))) ?? 0;
       const air = uniforms.uSheet.value, never = air >= 1 ? SEEN.near : air <= 0 ? SEEN.fromAir : -1, { x: w, y: h } = uniforms.uView.value, more = SMALLER * Math.max(h / w, 1);
       let sum = 0;
-      for (const { parent, matrixWorld, userData: { reach, box, seen, shapes } } of all) {
+      for (const { mesh: { parent, matrixWorld }, parts, reach, box, seen } of all) {
         const least = Math.max(here.copy(box).applyMatrix4(matrixWorld).distanceToPoint(eye), bare, .3) / px / (dense + (more - dense) * (seen === SEEN.near ? 0 : seen === SEEN.fromAir ? 1 : air));
         let low = 0, high = seen !== never && camera.layers.test(parent.layers) && !arrival.finished(here) ? reach.length : 0;
         while (low < high) { const middle = (low + high) >> 1; if (reach[middle] > least) low = middle + 1; else high = middle; }
-        for (const shape of shapes) shape.instanceCount = low;
+        for (const { geometry, layers } of parts) {
+          geometry.instanceCount = low;
+          if (low) layers.set(PAINT_LAYER); else layers.disableAll();                                       // three.js would set up everything for an empty list as well, and most of them are empty
+        }
         sum += low;
       }
       return sum;
     },
-    dispose() { for (const one of [material, inside]) one.dispose(); for (const { userData } of all) for (const shape of userData.shapes) shape.dispose(); },
+    dispose() { for (const one of [material, inside]) one.dispose(); for (const { parts } of all) for (const { geometry } of parts) geometry.dispose(); },
   };
 }

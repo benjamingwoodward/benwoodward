@@ -4,7 +4,7 @@
 // This file puts the parts together. See ../view.js for what a look has to offer.
 import * as T from 'three';
 import { makePause } from '../breathe.js';
-import { standStill } from '../place.js';
+import { restForGood, standStill } from '../place.js';
 import { makeAir } from './air/index.js';
 import { DAB, makeBrushes, makeCoat } from './brushes.js';
 import { makeCrowd, PAINT_LAYER } from './crowd.js';
@@ -48,11 +48,17 @@ const clearMaterial = ({ stage, U, GLSL }) => new T.ShaderMaterial({
     gl_FragColor = vec4(tone(around(reflect(-V, N * sign(dot(N, V))), vP) + vLamp * vLamp * uLamp), .05 + .70 * edge); }`,
 });
 
+/**
+ * What the picture is painted on: it is the largest thing in the memory of the graphics card, and phones have little of that. Two samples make edges a little harder than four.
+ * Not yet for Apple: nobody has seen there whether strokes keep their shape in a picture without alpha.
+ */
+const canvasFor = (phone, frugal) => ({ samples: frugal ? 0 : phone && navigator.deviceMemory <= 4 ? 2 : 4, small: phone && !/apple/i.test(navigator.vendor) });
+
 /** Takes its time: between the parts the page may answer its visitor. If the graphics card is gone meanwhile, it does not go on. */
 export async function createLook(stage) {
   const pause = makePause(() => stage.renderer.getContext().isContextLost());
   await pause();
-  const { renderer, U, world, car, groundMesh, frugal } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
+  const { renderer, U, world, car, groundMesh, phone, frugal } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
   // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
   firstCornerLeads(renderer, U);
   const atlas = makeBrushes(renderer, frugal ? 1024 : 2048), coat = makeCoat(renderer, atlas, frugal ? 512 : 1024), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
@@ -77,13 +83,14 @@ export async function createLook(stage) {
   await pause();
   const water = makeWater(kit);
   await pause();
-  const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat, frugal ? 0 : 4);
+  const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat, canvasFor(phone, frugal));
   await pause();
   const trees = makeTrees(kit), dawn = makeDawn(U);
   scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, panes.mesh, water.flat, sea.strokes,
     trees.group, crowd.group, ground.field.group, water.field.group, air.group);
   water.flat.layers.set(PAINT_LAYER);                  // not in the mirror
-  for (const thing of [scene, ...scene.children]) if (thing !== car) standStill(thing);
+  for (const thing of [scene, world]) standStill(thing);
+  for (const thing of scene.children) if (thing !== world && thing !== car) restForGood(thing);
   stage.ground.survey = null;                          // all of it is in use now, or on the graphics card
   /* Strokes are drawn first, so the underpainting only has to fill the gaps between them. The sky comes last. */
   [crowd, ground.field, water.field].forEach(({ group }, i) => { group.renderOrder = i - 3; });

@@ -29,6 +29,7 @@ const LOOK = 2;                                        // more seconds of that f
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, BRAKES = { ...NOTHING, brake: 1 };                // hands off, and a foot on the brake
 const WAVE = 4;                                        // seconds between the moment when the paint sets off over the whole island and the one when the camera rises
 const FIT = .3;                                        // seconds after a change of the window in which the picture from the air is at its new place at once, like the names beside the island
+const CRAWL = .05;                                     // m/s: slower than this the car stands
 const LOW = 5, HIGH = 50;                              // meters that the camera is above the car when the island begins to sound far away, and when it does completely
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -39,7 +40,7 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
  * calm: the visitor prefers less motion.
  */
 export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
-  let island = null, touch = null, state = 'loading', free = hud.free(), age = -1, reading = false, charted = false;
+  let island = null, touch = null, state = 'loading', free = hud.free(), age = -1, reading = false, charted = false, acts = false;
   let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
   let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
   let hurried = false;                                 // somebody up there has seen enough
@@ -263,6 +264,14 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     get state() { return state; },
     /** The drive has been to its end. From then on the island lies in the light of the morning when it is seen from the air. */
     get ended() { return ended; },
+    /** An open photo lies over the island, so that hardly anything of it can be seen. */
+    get hidden() { return reading; },
+    /** Hands are on the car right now. */
+    get acts() { return acts; },
+    /** The car rolls and nothing lies over the road. */
+    get drives() { return state === 'drive' && !covered() && Math.abs(island.car.speed) > CRAWL; },
+    /** Neither the car nor the camera moves, or so slowly that nobody sees it. When the paint runs over the whole island, there is a lot to see even so. */
+    get stands() { return state === 'drive' ? Math.abs(island.car.speed) < CRAWL && wave <= 0 : inAir() && island.overview.angle !== undefined; },
 
     /** A new island is there: the first one, or another one after the graphics card was taken away. */
     enter(next) {
@@ -301,6 +310,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       const { auto, camera, car, chase, look, overview } = island, { stick } = input, { width, height } = screen;
       if (inAir() && stick && Math.abs(stick.dx) > PULL) begin();
       const hands = readHands();
+      acts = hands.gas > .1 || hands.brake > .1 || Math.abs(hands.steer) > .1;
       island.move(dt, hands, reading);
       const { at } = island, now = ageAt(at.s);
 

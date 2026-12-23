@@ -37,6 +37,20 @@ document.addEventListener("visibilitychange", () => keepWatch());
 addEventListener("pagehide", () => keepWatch(true));
 addEventListener("pageshow", () => keepWatch());
 
+// Whoever has left this page open since an older version asks for scripts that are gone. A new page knows the right ones.
+const RENEWED = "island-renewed";
+let renews = false;
+/** Loads the page again, but only once: if that does not help, it is something else. Returns false if it may not. */
+function renew() {
+  if (renews) return true;                             // all the scripts are gone at the same time
+  try {
+    if (sessionStorage.getItem(RENEWED)) return false;
+    sessionStorage.setItem(RENEWED, "yes");
+  } catch { return false; }                            // nobody would remember it, and the page could go round in circles
+  location.reload();
+  return renews = true;
+}
+
 /** Resolves after a while, or as soon as the device is online again. */
 const rest = (ms: number) => new Promise(done => navigator.onLine ? setTimeout(done, ms) : addEventListener("online", done, { once: true }));
 /**
@@ -48,9 +62,11 @@ async function fetchWorld() {
     try {
       await Promise.all(WORLD_SCRIPTS.map(async address => {
         const answer = await fetch(address);
+        if (answer.status === 404 && renew()) await new Promise(() => {});          // the new page takes over
         if (!answer.ok) throw new Error(`${address} answered ${answer.status}`);
         await answer.arrayBuffer();
       }));
+      try { sessionStorage.removeItem(RENEWED); } catch { /* then there is nothing to forget either */ }
       break;
     } catch (error) {
       if (!wait) throw error;
@@ -120,17 +136,18 @@ if (insideApp) addEventListener("click", ({ target }) => {
   if (target instanceof Element) target.closest('a[target="_blank"]')?.removeAttribute("target");
 }, true);
 
-// Links glide to their chapter. An address like /#finland jumps there at once, because the island above it would start in passing.
-whenLoaded(() => setTimeout(() => root.classList.add("glides"), 300));
-
 // While somebody drives, the page stands still with the island filling the window.
 new MutationObserver(() => {
   if (root.classList.contains("driving") && scrollY) scrollTo({ top: 0, behavior: "instant" });
 }).observe(root, { attributeFilter: ["class"] });
 
-// Every link into the article, or a jump with the back button, ends the drive.
+// Every link into the article, or a jump with the back button, ends the drive. A link glides to its chapter. The back button and an address
+// like /#finland jump there at once: a glide would rush through the whole page, ask for every photo and start the island in passing.
 addEventListener("click", event => {
   const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-  if (link && link.hash !== "#world") root.classList.remove("driving");
+  if (!link) return;
+  if (link.hash !== "#world") root.classList.remove("driving");
+  root.classList.add("glides");
+  setTimeout(() => root.classList.remove("glides"), 500);
 }, true);
 addEventListener("hashchange", () => { if (location.hash && location.hash !== "#world") root.classList.remove("driving"); });

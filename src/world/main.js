@@ -1,9 +1,10 @@
 // Runs the island in <section id="world">: opens it, draws one picture after the other while somebody can see them, and gets over
 // what goes wrong. What the visitor experiences is in visit.js, what can be seen in island.js.
+import { isPhone } from './cards.js';
 import { makeInput } from './input.js';
 import { openIsland } from './island.js';
 import { makeMemory } from './memory.js';
-import { isPhone } from './quality.js';
+import { makePace } from './pace.js';
 import { watchScreen } from './screen.js';
 import { makeSound } from './sound.js';
 import { makeStory, story } from './story.js';
@@ -13,6 +14,7 @@ import { makeVisit } from './visit.js';
 const LONGEST = .1;                                    // seconds: after a pause the island goes on where it was, instead of jumping ahead
 const TRIAL = 6, SLUGGISH = 150, TOO_SLOW = 300;       // pictures drawn behind the poster, and milliseconds that one takes: from the first number on the island asks for the least at once, from the second on it does not run here
 const RETURN = 10000;                                  // milliseconds that the browser has to give the graphics card back
+const BREAK = 5000;                                    // a phone takes the card away from every page that nobody looks at. Whoever has come back for less than so many milliseconds sees the result of that
 const FAILURES = 5;                                    // pictures in a row that may go wrong
 const HIDDEN = .25;                                    // seconds from one picture to the next as long as the drawing of the page covers them
 const parked = makeMemory('island-car');               // where the car stands, for whoever reloads the page or comes back to it
@@ -47,10 +49,13 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
   const stats = new URLSearchParams(location.search).has('stats') ? (await import('./stats.js')).makeStats(section) : null;
   const tale = makeStory(), sound = makeSound({ light: frugal ? 2 : undefined }), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
-  const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), ears = new AbortController();
+  const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), pace = makePace(), ears = new AbortController();
   let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
   let lost = null;                                     // the graphics card is gone: this is what happens if it does not come back in time
-  let losses = 0;                                      // how often that has happened
+  let since = 0;                                       // when the island began to move, or went on after a break
+  let losses = 0;                                      // how often the card has gone while somebody was looking
+  let warned = false;                                  // the visitor knows that this device is slow
+  let tick = 0, idle = false;                          // when the browser has asked for a picture last, and whether there was none to draw then
 
   /** Resolves when the browser gives the graphics card back, and rejects when that takes too long. */
   const cardReturns = () => new Promise((done, reject) => {
@@ -78,6 +83,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
       return open(spot, false);
     }
     island = next;
+    island.stage.on('stirs', pace.stir);
     island.resize(screen.width, screen.height);
     visit.enter(island);
   }
@@ -93,12 +99,17 @@ export async function start(section, { strict = true, light: frugal = false } = 
 
   function loop(now) {
     frame = requestAnimationFrame(loop);
-    const passed = (now - last) / 1000, covered = visit.state === 'loading';
-    if (covered && passed < HIDDEN) return;
+    const passed = (now - last) / 1000, { quality } = island, gap = visit.state === 'loading' ? HIDDEN : pace.gap(visit.hidden), waits = passed < Math.max(gap, quality.wait);
+    if (waits && idle) quality.rests((now - tick) / 1000);
+    tick = now;
+    idle = waits;
+    if (waits) return;
     last = now;
     try {
-      if (covered) island.quality.wake(); else island.quality.measure(passed, island.stage.files.busy);
+      if (gap) quality.wake(); else quality.measure(passed, island.stage.files.busy);           // a break says nothing about the device
+      if (quality.hopeless && !warned && visit.drives) { warned = true; hud.note('slow'); }
       draw(Math.min(passed, LONGEST));
+      pace.watch(passed, visit.stands, visit.acts);
       failures = 0;
     } catch (error) {
       if (!failures) console.error(error);
@@ -113,7 +124,8 @@ export async function start(section, { strict = true, light: frugal = false } = 
     cancelAnimationFrame(frame);
     frame = on ? requestAnimationFrame(loop) : 0;
     last = performance.now();
-    if (on) { island.quality.wake(); stats?.wake(); }
+    idle = false;
+    if (on) { since = last; island.quality.wake(); stats?.wake(); }
   }
 
   /** The page has another size, or it was hidden or shown. */
@@ -140,7 +152,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
 
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();                            // otherwise it never comes back
-    losses++;
+    if (screen.visible && (!island || last - since > BREAK)) losses++;
     if (!island) return;
     park();
     island.stop();
@@ -164,7 +176,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     run();
     ears.abort();
     clearTimeout(waiting);
-    for (const part of [island, visit, screen, input, hud]) part?.stop();
+    for (const part of [island, visit, screen, input, hud, pace]) part?.stop();
     sound.dispose();
   }
 

@@ -33,7 +33,7 @@ float closer(float up, float middle) { return up * 1.12 * sqrt(1. - uUpward.y * 
 
 export const VERTEX = /* glsl */`
 attribute vec4 from, to, line;
-uniform vec3 uLine; uniform float uPx, uDrawn, uSeen;
+uniform vec3 uLine; uniform float uPx, uDrawn, uSeen, uHalo;
 varying vec4 vInk, vRibbon, vWay; flat varying float vKind;
 ${ARRIVED}${ON_SHEET}${TREE}${RIBBON}
 vec3 unfold(float n) {
@@ -70,7 +70,7 @@ void main() {
   /* Width and strength. In the landscape there are two pens: a firm bright one for ridges, gables, corners and doors, and one for boards and
      small parts that is half as wide and a third as strong. On soft things such as rocks only the outline is firm, and on the sheet there is no other. */
   float firm = kind == 1. ? outline : smoothstep(.30, .46, weight), sharp = max(uView.y / 760., 1.), pixel = far / (uPx * uView.y * .001);
-  float halo = sharp * mix(5., 3.2, smoothstep(15., 70., far)) * mix(1., 1. / sqrt(more), air); vec2 look, page;
+  float halo = sharp * uHalo * mix(5., 3.2, smoothstep(15., 70., far)) * mix(1., 1. / sqrt(more), air); vec2 look, page;
   if (kind == 4.) { look = vec2(1.05, .35 + .6 * weight); page = vec2(1., look.y); }
   else {
     look = mix(vec2(.85, .20 + .35 * weight), vec2(1.45 + .25 * outline, .86 + .14 * outline), firm);

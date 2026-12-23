@@ -124,8 +124,15 @@ void main() {
 
 const PULL = [ALONG, 1.5];                             // the strokes of the coat on a road are this much larger than those of under.js, along and across
 
-const UNDER = /* glsl */`
-varying vec3 vP, vN; uniform sampler2D uRun;
+/* What changes slowly from place to place is worked out at the corners of the ground, not in every pixel: the haze, the studio light,
+   the shadows of the clouds (vSlow.x), and whether all paint here is dry (vSlow.y). */
+const SLOW = 'varying vec3 vP, vN, vStudio; varying vec4 vHaze; varying vec2 vSlow;';
+const CORNERS = /* glsl */`${SLOW}
+void main() {
+  vP = position; vP.y -= .03; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  vHaze = hazeAt(vP); vStudio = studioAt(vP); vSlow = vec2(pools(vP.xz), settled(vP));
+}`;
+const UNDER = /* glsl */`${SLOW} uniform sampler2D uRun;
 /* m: meters along and across the strokes. dx, dy: how that changes from pixel to pixel. */
 Coat coatAlong(vec2 m, vec2 size, vec2 dx, vec2 dy) {
   vec2 tile = TILE * size, q = m / tile; vec4 a = strokeAt(q, dx / tile, dy / tile), b = textureGrad(uCoatB, q, dx / tile, dy / tile);
@@ -134,10 +141,10 @@ Coat coatAlong(vec2 m, vec2 size, vec2 dx, vec2 dy) {
 /* Every stroke of this coat has one color, taken from its middle C. But these strokes are long, so every half meter asks for the sun on its own. Otherwise shadows would have long teeth. */
 vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
   vec2 uv = onMap(C.xz); Earth e = earthAt(C.xz); float along = (floor((4. * k.off.y * k.off.y - k.off.x) / .54) + .5) * .54;
-  float sun = sunAt(C + vec3(X.x, -dot(X.xz, N.xz) / max(N.y, .3), X.z) * along, N);
+  float sun = sunOn(C + vec3(X.x, -dot(X.xz, N.xz) / max(N.y, .3), X.z) * along, N) * vSlow.x;
   vec3 a = richer(e.color, 1.12) * (e.kind == SNOW ? .90 : .74), M = normalize(e.N + (k.id.x - .5) * .16 * X + (k.id.y - .5) * .16 * Y);
-  float h = embossed(k.slope, vP, X, Y, sun);
-  return tone(fogged(mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.), vP)) * (1. + h * (h > 0. ? .4 : .32));
+  float h = embossed(k.slope, vStudio, X, Y, sun);
+  return tone(mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.) * vHaze.a + vHaze.rgb) * (1. + h * (h > 0. ? .4 : .32));
 }
 void main() {
   vec3 N = normalize(vN), c = vec3(0.); vec2 p = vP.xz, dx = dFdx(p), dy = dFdy(p), size, d, o;
@@ -151,7 +158,7 @@ void main() {
   }
   if (!road) { size = vec2(1.5); d = vec2(.8, .6); A = mat2(d.x, -d.y, d.y, d.x); k = coatAlong(A * p, size, A * dx, A * dy); o = k.off * A; }
   vec3 X = vec3(d.x, 0., d.y), Y = vec3(-d.y, 0., d.x), C = vec3(p.x + o.x, vP.y - dot(o, N.xz) / max(N.y, .3), p.y + o.y);
-  float here = coated(vP, C, k.id.y, -k.off / (size * vec2(.4, .1)));
+  float here = coated(vSlow.y > .99, C, k.id.y, -k.off / (size * vec2(.4, .1)));
   if (here < 1.) c = paper(vP, N, 1.);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C), here);
   gl_FragColor = vec4(c, 1.);
@@ -166,7 +173,7 @@ export function makeGround(kit) {
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const under = new T.ShaderMaterial({
     uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${UNDER}`,
-    vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vP.y -= .03; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }',
+    vertexShader: GLSL.LIT + CORNERS,
   });
   const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: 17, edge: 80, land: stage.ground });
   field.group.name = 'ground strokes';

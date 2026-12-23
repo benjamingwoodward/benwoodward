@@ -182,7 +182,10 @@
       "name": "ben-woodward-4x3",
       "width": 1200,
       "height": 900,
-      "widths": []
+      "widths": [
+        400,
+        800
+      ]
     },
     {
       "name": "ben-woodward-16x9",

@@ -63,7 +63,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
 
   let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, width = 0, height = 0;
   stage.carModel.pose(car);
-  const quality = makeQuality(stage.renderer.getContext(), { phone, frugal, lower }, ({ level, scale }) => {
+  const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => {
     view.quality(level);
     loose.quality(level);
     view.resize(Math.round(width * scale), Math.round(height * scale), scale);

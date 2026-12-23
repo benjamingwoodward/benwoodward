@@ -90,13 +90,25 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
 
   // Everything for the first picture starts loading at once, the ground and the car before the rest.
   const files = makeFiles(helpers, wanted), { on, tell } = makeEvents();
+  let stopped = false;
   /** Nobody needs the island any more: the helpers go home, and the graphics card gets its memory back. */
   const stop = () => {
+    stopped = true;
     files.stop();
     renderer.dispose();
     if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   };
   signal?.addEventListener('abort', stop);
+  /** Three.js has the same. But that one goes on asking for its shaders after stop(), when nobody knows them any more. */
+  renderer.compileAsync = (...all) => new Promise(done => {
+    const materials = renderer.compile(...all), isReady = material => renderer.properties.get(material).currentProgram.isReady();
+    const ask = () => {
+      if (stopped) return;
+      for (const material of materials) if (isReady(material)) materials.delete(material);
+      if (materials.size) setTimeout(ask, 10); else done();
+    };
+    setTimeout(ask, 10);
+  });
   const [info, index] = await Promise.all([json(`${base}/island.json`), json(`${base}/places.json`)]);
   const names = Object.keys(index.places), carModel = makeCar(), [x, z] = spot ? [spot.x, spot.z] : info.road[0];
   carModel.group.position.set(x, 0, z);
@@ -125,6 +137,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const known = names.map(name => makePlace(name, index.places[name], ground));
   const world = new T.Group(), windows = new T.Group(), sight = makeSight(ground), meter = makeReflectionMeter(ground);
   world.name = 'world'; windows.name = 'windows';
+  /* More than half of all things in the picture are in the places, and three.js would ask each of them in every picture whether it has moved. stirred: see places/index.js */
+  world.updateMatrixWorld = () => { for (const place of known) if (place.stirred && !place.alone) { place.stirred = false; place.group.updateMatrixWorld(); } };
   const camera = new T.PerspectiveCamera(40, 1.6, .3, 700);
   for (const layer of [FINE_LAYER, CLOSE_LAYER]) camera.layers.enable(layer);
   /* What all places have together. Each place has its own share of it too. */
@@ -197,7 +211,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   let complete = null, near = null, mirrors = true;
   return {
     /** The address of the world's files. */
-    base, frugal,
+    base, phone, frugal,
     renderer, U: makeUniforms(maps), maps, COMMON, VERTEX, VARYING, MAT,
     ground, groundMesh: ground.mesh, world, windows, car: carModel.group, carModel, camera, sight, ...lists,
     /** For more work in the background, see files.js and worker.js. */
@@ -217,7 +231,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     /**
      * 'place' (part): something new can be seen. 'painted' (part): its strokes are there too.
      * 'missing' (name): a file did not come, the world goes on without it. 'planted': some trees stand, which come later than the shapes
-     * around them. The look has to tell that.
+     * around them. The look has to tell that. 'stirs' (seconds): something changes although nothing moves, so there should be as many pictures
+     * as the device can draw, see pace.js. Whoever lets a color fade or a line grow has to tell that.
      */
     on, tell,
     /**

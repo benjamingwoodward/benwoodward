@@ -2,6 +2,7 @@
 // Two lines while driving. A tap on them shows everything and copies it, to be sent to whoever works on the island.
 const SPAN = 10000;                                    // milliseconds that the numbers look back
 const STRETCH = 50;                                    // the list at the end has one entry for this many meters of road
+const STEPS = 16;                                      // so many of the last steps on the ladder of quality.js
 const STANDS = 1000;                                   // milliseconds without a new picture that are a standstill, not a slow picture
 const STYLE = `position: fixed; left: 8px; top: 72px; z-index: 99; margin: 0; padding: 6px 10px; border: 0; max-width: calc(100vw - 16px); box-sizing: border-box;
   font: 600 14px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; color: #fff; background: rgb(0 0 0 / .6); cursor: pointer`;
@@ -76,7 +77,8 @@ export function makeStats(section) {
       ...all ? [
         `${whole(strokesIn(look.scene))} strokes, ${width} x ${height}, scale ${quality.scale.toFixed(2)}`,
         `script ${work.toFixed(1)} ms, card ${clock.ms === null ? 'does not tell' : `${clock.ms.toFixed(1)} ms`}`,
-        quality.card,
+        `${quality.card} (${quality.kind})`,
+        `steps, as level/scale: ${quality.story.slice(-STEPS).join(', ')}`,
         `first picture after ${(first / 1000).toFixed(1)} s, until then the page froze for ${whole(freeze)} ms at most, ${loaded(stage).toFixed(1)} MB loaded`,
         stood.length ? `stood still ${stood.length} times: ${stood.map(ms => `${(ms / 1000).toFixed(1)} s`).join(', ')}` : 'never stood still',
         `road ${whole(at.s)} m. Pictures/s, slowest ms and level so far:`,

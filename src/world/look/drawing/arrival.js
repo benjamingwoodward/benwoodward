@@ -35,6 +35,8 @@ float arrived(vec3 P, float rnd) {
   vec2 here = texelFetch(uArrival, ivec2(clamp(asked(P, rnd) / ${STEP} + ${CELLS / 2}., 0., ${CELLS - 1}.)), 0).rg; here.r = beyond(P, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
   return clamp((here.r * ${LAST} - .60 - climbing(P, here.g) - rnd * rnd * .75) / .70, 0., 1.);
 }
+/* Is all paint around P dry? Then no stroke there has to look for itself. */
+bool settled(vec3 P) { return uBeyond >= 1. || max(abs(P.x), abs(P.z)) < ${HALF - 7}. && textureLod(uArrival, P.xz / ${HALF * 2}. + .5, 0.).r > .9985; }
 float skyArrived(vec3 d, float rnd) { return clamp((uHeaven * 1.7 - max(d.y, 0.) - rnd * .35) / .35, 0., 1.); }
 vec2 inkAt(vec3 P) {
   float t = beyond(P, texture2D(uArrival, clamp(P.xz / ${HALF * 2}. + .5, .004, .996)).r) * ${LAST};
@@ -44,20 +46,18 @@ vec2 inkAt(vec3 P) {
 
 /**
  * For fragment shaders, after ARRIVED: the coat of paint under the strokes. 0 is paper, 1 is paint.
- *   coated(P, C, rnd, q)   every stroke of the coat grows from its start (q.x = -1) to its end (q.x = 1), with a round tip (q.y: -1 to 1 across it).
- *                       P: this spot. C: the middle of the stroke, rnd: its number. Both have to be the same everywhere on it.
+ *   coated(dry, C, rnd, q)   every stroke of the coat grows from its start (q.x = -1) to its end (q.x = 1), with a round tip (q.y: -1 to 1 across it).
+ *                       dry: is this spot settled? C: the middle of the stroke, rnd: its number. Both have to be the same everywhere on it.
  *   flooded(P)          the same for water, which has no coat: long level strokes
  */
 export const COATED = /* glsl */`
-/* Is all paint around P dry? Then no stroke there has to look for itself. */
-bool settled(vec3 P) { return uBeyond >= 1. || max(abs(P.x), abs(P.z)) < ${HALF - 7}. && textureLod(uArrival, P.xz / ${HALF * 2}. + .5, 0.).r > .9985; }
 float grown(vec3 C, float rnd, float x, float edge) {
   vec2 here = textureLod(uArrival, clamp(asked(C, rnd) / ${HALF * 2}. + .5, .004, .996), 0.).rg; here.r = beyond(C, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
   return smoothstep(-edge, edge, (here.r * ${LAST} - .15 - climbing(C, here.g) - rnd * .60) / .45 * 2.7 - 1.2 - x);
 }
-float coated(vec3 P, vec3 C, float rnd, vec2 q) {
+float coated(bool dry, vec3 C, float rnd, vec2 q) {
   float x = q.x + .35 * q.y * q.y, edge = clamp(fwidth(x), .02, .3);
-  return settled(P) ? 1. : grown(C, rnd, x, edge);
+  return dry ? 1. : grown(C, rnd, x, edge);
 }
 float flooded(vec3 P) {
   float row = floor(P.z / .5), shift = hash4(vec3(row, 3., 7.)).x, i = floor(P.x / 3.4 + shift), small = fwidth(P.z / .5);

@@ -78,10 +78,12 @@ export function makeLife(stage, world) {
       apart: () => place.view?.near ?? true,
     };
     try { lives.push({ place, life: module.create(words), there: false, distance: Infinity }); } catch (error) { report(place, error); }
+    place.stirred = true;
   }
 
-  /** Lets one place do something, with up to two things to know. A place that fails is never asked again. */
+  /** Lets one place do something, with up to two things to know. A place that fails is never asked again. stirred: its parts may be somewhere else now, see stage.js. */
   function ask(one, what, first, second) {
+    one.place.stirred = true;
     try { one.life[what]?.(first, second); } catch (error) { one.life = {}; report(one.place, error); }
   }
 

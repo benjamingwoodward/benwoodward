@@ -7,7 +7,8 @@ const SOUND = { bells: 'bell', drops: 'drop' };        // where a voice and its 
 const BELLS = [59, 64, 66];                            // bells are too peculiar to be played faster or slower
 /** All others share one recording between three neighboring notes, or between five on a weak device. */
 const shared = light => light ? 5 : 3;
-const recorded = (note, light) => Math.round((note - 2) / shared(light)) * shared(light) + 2;
+/** The recording that a note is played from. */
+export const recorded = (note, light) => Math.round((note - 2) / shared(light)) * shared(light) + 2;
 
 /** All recordings a voice needs. */
 export function recordings(name, light) {

@@ -17,7 +17,7 @@ const FIRST = 10, SLOWER = 4;                          // how urgent it is to pa
 const TALL = 2, WIDE = .4;                             // plants above so many meters are left out while they stand behind the hill, and how wide they are at most, as a share of their height
 
 export function makeTrees(kit) {
-  const { stage, renderer, U } = kit, group = new T.Group(), atlas = makeBrushes(renderer, 2048, LEAF_SHAPE), motion = makeMotion(kit, ROOM), under = makeUndercoat(kit, motion, ROOM);
+  const { stage, renderer, U } = kit, group = new T.Group(), atlas = makeBrushes(renderer, stage.frugal ? 1024 : 2048, LEAF_SHAPE), motion = makeMotion(kit, ROOM), under = makeUndercoat(kit, motion, ROOM);
   const own = { ...kit, U: Object.assign(Object.create(U), { uAtlas: { value: atlas.texture } }) }, crowd = makeCrowd(own, { kind: 'trees', room: STROKES, places: 12000, free: 1, uniforms: motion.uniforms, bend: BEND, light: LIGHT });
   const painted = new Map(), watched = [], upright = new T.Vector3(0, 1, 0), turned = new T.Quaternion(), car = stage.car.position;
   let last = ROOM;

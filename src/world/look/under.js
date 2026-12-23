@@ -20,11 +20,8 @@ Coat coatAt(vec2 m, float size) {
   vec2 q = m / (${TILE.toFixed(1)} * size); vec4 a = strokeAt(q, dFdx(q), dFdy(q)), b = texture2D(uCoatB, q);
   return Coat((a.rg - .5) * .25 * ${TILE.toFixed(1)} * size, a.ba, b.rg * 2. - 1., b.b);
 }
-/* Light on the thickness of the paint. X and Y: which way the coat runs in space. */
-float embossed(vec2 slope, vec3 P, vec3 X, vec3 Y, float sun) {
-  vec3 V = normalize(cameraPosition - P), room = normalize(uUpward * .8 - uRight * .55 + V * .5), L = normalize(mix(room, uSun, sun * .8));
-  return dot(slope, vec2(dot(L, X), dot(L, Y)));
-}`;
+/* Light on the thickness of the paint. studio: from studioAt. X and Y: which way the coat runs in space. */
+float embossed(vec2 slope, vec3 studio, vec3 X, vec3 Y, float sun) { return dot(normalize(mix(studio, uSun, sun * .8)), X * slope.x + Y * slope.y); }`;
 
 const VERTEX = /* glsl */`
 attribute vec4 way; attribute vec2 coat; varying vec3 vWay; varying vec2 vCoat; varying float vSlim; uniform mat4 uCarM; uniform sampler2D uLand, uWay;
@@ -65,13 +62,13 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
     // by night its outline stands out against the dark road
     c += onBlack(uHorizon) * uLamp * smoothstep(.6, .3, lum(uSunC)) * .5 * pow(turned(dot(N, V)), 5.) * (.15 + .85 * max(N.y, 0.)) * smoothstep(.99, .9, N.y) * clean;
   }
-  float e = embossed(k.slope, vP, X, Y, sun) * (calm ? .4 : 1.);
+  float e = embossed(k.slope, studioAt(vP), X, Y, sun) * (calm ? .4 : 1.);
   return tone(fogged(c, vP)) * (1. + e * (e > 0. ? .5 : .4));
 }
 void main() {
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
   float broad = dot(vP.xz, vP.xz) > ${(ISLETS * ISLETS).toFixed(1)} ? 4. : 1.;                       // nobody comes near the islets, so they are painted with a broad brush
-  Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(vP, C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
+  Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(settled(vP), C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C, edge), here);
   gl_FragColor = vec4(c, 1.);

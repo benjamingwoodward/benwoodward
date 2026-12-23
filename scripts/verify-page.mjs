@@ -463,7 +463,7 @@ await check("The link under the last picture starts the drive, and is gone when 
   await close();
 });
 
-await check("While somebody drives, the page stands still, and a link into the story ends the drive", async () => {
+await check("While somebody drives, the page stands still, a link into the story ends the drive, and the back button jumps", async () => {
   const { page, close } = await open();
   await page.evaluate(() => { scrollTo(0, 300); document.documentElement.classList.add("driving"); });
   await page.waitForTimeout(100);
@@ -474,6 +474,14 @@ await check("While somebody drives, the page stands still, and a link into the s
   await page.getByRole("link", { name: "Read it instead" }).first().evaluate(link => link.click());
   await page.waitForFunction(() => scrollY > innerHeight / 2);
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains("driving")), false);
+  await page.waitForFunction(() => window.before === (window.before = scrollY), null, { polling: 300 });
+  const places = await page.evaluate(() => new Promise(done => {
+    const places = [];
+    addEventListener("scroll", () => places.push(Math.round(scrollY)));
+    history.back();
+    setTimeout(() => done(places), 800);
+  }));
+  assert.deepEqual(places, [0], "Places on the way back");
   await close();
 });
 

@@ -75,7 +75,7 @@ export function makeSheet(colors, seed) {
 }
 
 /**
- * The ground of a sky. way(az, el): which way the strokes run. wild: how much they differ, in degrees. long_: length of the largest strokes.
+ * The ground of a sky. way(az, el): which way the strokes run. wild: how much they differ, in degrees. size: length of the largest strokes, in degrees.
  * calm: more than 1 brings the colors closer together. glow: { az, el, reach, much, color } warms a part of the sky. rest: { az, el, reach }, where the eye finds nothing at all.
  */
 export function wash(sheet, { way = () => 0, wild = 5, size = 17, calm = 1.6, glow = null, rest = null, top = 40 }) {

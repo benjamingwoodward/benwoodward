@@ -29,6 +29,7 @@ const LATE = .3;                                       // seconds in which a pla
 const PAUSE = 4;                                       // milliseconds that a picture may wait for lines which nobody can see yet
 const ISLETS = 'isles';                                // the place with the islets around the island. They are not on the sheet
 const LIGHTS = 3;                                      // seconds until the drawing glows, after it has taken the place of the one on the page
+const HALO = [.4, .4, 1, 1];                           // how far the glow of a line reaches, by quality level. Most of the pixels of a line are glow
 
 /** Where `other` is, for somebody who moves with `mesh`: a matrix. */
 function seenFrom(mesh, other) {
@@ -40,7 +41,7 @@ function seenFrom(mesh, other) {
 export function makeDrawing({ stage, U }) {
   const { ground } = stage, { info } = ground, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const arrival = makeArrival(T, ground.survey.cells, info.road, calm);
-  Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 } });
+  Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 }, uHalo: { value: 1 } });
 
   const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), eye = new T.Vector3(), pens = [];
   let dense = 1, complete = false, begun = false, flat = 1;
@@ -137,7 +138,7 @@ export function makeDrawing({ stage, U }) {
       next.update(dt);
       return ribbons.update(camera, U.uPx.value, arrival, dense);
     },
-    quality(level) { dense = [.55, .75, 1, 1][level]; },
+    quality(level) { dense = [.55, .75, 1, 1][level]; U.uHalo.value = HALO[level]; },
     /** w, h: the size of the picture in real pixels. dpr: how many of them make one pixel of the page. */
     resize(w, h, dpr = 1) { U.uView.value.set(w, h); U.uDot.value = dpr; },
     dispose() { for (const thing of [arrival, ribbons, next]) thing.dispose(); },

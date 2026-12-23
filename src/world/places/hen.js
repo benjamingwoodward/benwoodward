@@ -1,5 +1,4 @@
 // A hen. It pecks, and when a car comes too close or honks, it runs a few steps out of the way and walks back when the air is clear.
-import * as T from 'three';
 import { headingOf, makeSpring, pose, wrap } from './motion.js';
 
 const SHY = 7.5, RUNS = 2.6;                           // meters: the car may come this close, and so far it runs

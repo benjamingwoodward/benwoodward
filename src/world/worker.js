@@ -30,10 +30,11 @@ const buffersOf = value => (ArrayBuffer.isView(value) ? [value.buffer] : value &
  *   { ..., facts, island, paint: true }  the brush strokes for the same shapes
  *   { sky } or { plant }                 one of the painted skies, see skies.js, or one tree or flower, see species.js
  * facts: what the painter should know about each piece, see factsOf in place.js. island: comes from the first of these jobs.
+ * `inTurn(get)` calls get(), which downloads a file, when its turn has come.
  */
-export async function work({ url, land, info, places, phone, pieces, step, facts, join, light, island, paint, ...others }) {
+export async function work({ url, land, info, places, phone, pieces, step, facts, join, light, island, paint, ...others }, inTurn = get => get()) {
   for (const name in CHORES) if (others[name]) return [CHORES[name](...others[name])];
-  const bytes = await download(url, unzip, { cache: paint ? 'force-cache' : 'default' });       // for its paint a file is needed again, and the browser still has it
+  const bytes = await inTurn(() => download(url, unzip, { cache: paint ? 'force-cache' : 'default' }));       // for its paint a file is needed again, and the browser still has it
   if (land) {
     const ground = unpackLand(bytes, land, info);
     return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground.heights) }];
@@ -45,12 +46,22 @@ export async function work({ url, land, info, places, phone, pieces, step, facts
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage = async ({ data: job }) => {
+  /* One download after the other. When a file is there, the next one leaves first, and only then this one is unpacked: so the line is busy while the processor is. */
+  let line = Promise.resolve();
+  const inTurn = async get => {
+    const bytes = line.then(get);
+    line = bytes.catch(() => {});
+    await bytes;
+    await new Promise(done => setTimeout(done));
+    return bytes;
+  };
+
+  self.onmessage = async ({ data: { number, ...job } }) => {
     try {
-      const parts = await work(job);
-      self.postMessage({ parts }, buffersOf(parts));   // handed over, not copied
+      const parts = await work(job, inTurn);
+      self.postMessage({ number, parts }, buffersOf(parts));   // handed over, not copied
     } catch (error) {
-      self.postMessage({ error: String(error?.message ?? error) });
+      self.postMessage({ number, error: String(error?.message ?? error) });
     }
   };
 }

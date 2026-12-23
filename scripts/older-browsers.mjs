@@ -3,6 +3,8 @@
 //   @container, cqw, cqh   Safari before 16, Chrome before 105, Samsung Internet before 20. They measure the window instead, because the island fills it.
 //                          A container of another size says so in --cqw and --cqh: how much one percent of it is.
 //   color-mix()            Safari before 16.2, Chrome before 111, Samsung Internet before 22, Firefox before 113. The colors are mixed here.
+// Browsers that are too old for the island still read the whole story. So that it has its margins there:
+//   padding-inline, -block Safari before 14.1, Chrome before 87. They become padding-left and so on, which is the same on an English page. So does margin.
 import { readFileSync } from "node:fs";
 
 // Safari 15.4 claims to know "container-type", but it knows neither @container nor the units. So the question is always about the unit.
@@ -31,20 +33,24 @@ function mix(_, ...both) {
 
 const mixed = value => value.replace(MIX, (all, one, two) => mix(all, one, two)), measured = value => value.replace(UNIT, "calc($1 * var(--cq$2, 1v$2))");
 /** "or" is as new in @media as @container is, so it gets a list with commas. ((a) or (b)) and (c) means: (a) and (c), or (b) and (c). */
-const list = question => question.replace(/^\((\(.*?\)) or (\(.*?\))\) and (.*)$/, "$1 and $3 or $2 and $3").replaceAll(" or ", ", ");
+const asList = question => question.replace(/^\((\(.*?\)) or (\(.*?\))\) and (.*)$/, "$1 and $3 or $2 and $3").replaceAll(" or ", ", ");
 
 /** A plugin for PostCSS. */
 export const olderBrowsers = () => ({
   postcssPlugin: "older-browsers",
-  Once(root, { AtRule }) {
+  Once(root, { AtRule, list }) {
     if (/visitors/i.test(root.source?.input.file)) return;                       // the private page has other colors
     const inside = (node, test) => { while ((node = node.parent)) if (test(node)) return true; };
     const isCopy = ({ params }) => params === NO_CONTAINERS || params === NO_MIXING, hasCopy = node => isCopy(node.next() ?? {});          // Astro shows us some styles twice
     const copy = (node, params, ...nodes) => node.after(new AtRule({ name: "supports", params, nodes }));
 
+    root.walkDecls(/^(padding|margin)-(inline|block)$/, line => {
+      const [, what, way] = line.prop.split(/^(\w+)-(\w+)$/), [first, second = first] = list.space(line.value);
+      line.replaceWith([first, second].map((value, i) => line.clone({ prop: `${what}-${{ inline: ["left", "right"], block: ["top", "bottom"] }[way][i]}`, value })));
+    });
     root.walkAtRules("container", rule => {
       if (hasCopy(rule)) return;
-      const media = new AtRule({ name: "media", params: list(rule.params), nodes: rule.clone().nodes });
+      const media = new AtRule({ name: "media", params: asList(rule.params), nodes: rule.clone().nodes });
       media.walkDecls(line => { line.value = mixed(measured(line.value)); });
       copy(rule, NO_CONTAINERS, media);
     });

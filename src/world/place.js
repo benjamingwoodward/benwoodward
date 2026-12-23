@@ -28,6 +28,13 @@ export function standStill(object) {
   object.matrixAutoUpdate = false;
 }
 
+/** The same for a group in which nothing is ever moved, whatever else comes into it: three.js would go through all of it in every picture. */
+export function restForGood(group) {
+  standStill(group);
+  group.updateMatrixWorld(true);
+  group.updateMatrixWorld = () => {};
+}
+
 /** Once the graphics card has the numbers, the page does not need to keep them. Where the browser can do that, their memory is free at once. */
 function letGo() {
   const { buffer, byteLength } = this.array;
