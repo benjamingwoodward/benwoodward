@@ -49,9 +49,9 @@ export function makeAir(kit) {
     for (const thing of things.filter(({ late }) => late)) {
       await new Promise(done => setTimeout(done, PAUSE));
       if (gone) return;
-      await renderer.compileAsync(thing.group, camera, group.parent);
+      const fine = await renderer.compileAsync(thing.group, camera, group.parent).then(() => true, () => false);
       if (gone) return end(thing.group);
-      join(thing);
+      if (fine) join(thing);                           // otherwise the island does without it
     }
   };
 

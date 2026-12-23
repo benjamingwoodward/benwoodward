@@ -57,6 +57,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
   stage.on('place', part => { if (!part.fine) shadow.refresh(); });
   stage.on('planted', shadow.refresh);
   const warm = look.warm?.();                          // shaders are translated in the background while the shapes are on their way
+  warm?.catch(() => {});                               // whoever waits for it below still hears of it
   const sent = sendMaps(stage);
   await stage.load(look.dress);
   await sent;

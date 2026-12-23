@@ -27,7 +27,8 @@ export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places
   const { renderer, U } = kit, store = makeStore(renderer, room), copies = makeCopies(places, free), { balls, whole } = copies, thrift = thriftOf(U);
   firstCornerLeads(renderer, U);
   const far = FAR[kind] ?? FAR.trees, broad = { value: 1 };
-  U.uShapes = { value: fitShapes(renderer, U.uAtlas.value) };                      // for all that is painted with this atlas, see CORNER in shapes.js
+  const { shapes, fitted } = fitShapes(renderer, U.uAtlas.value);
+  U.uShapes = { value: shapes };                       // for all that is painted with this atlas, see CORNER in shapes.js
   const material = strokeMaterial(kit, { ...store.uniforms, ...uniforms, uCopies: { value: copies.sheet }, uBroad: broad }, { free, far, ...shader });
 
   const blocks = makeBlocks(material, 'run', Uint32Array, 2, RUNS, BROAD), group = new T.Group();
@@ -120,7 +121,7 @@ export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places
   group.userData.counts = () => ({ strokes: total, blocks: drawn, chunks: seen.count, copies: copies.list.length, places: copies.used, stored: store.used });
 
   return {
-    group,
+    group, fitted,
     /**
      * Strokes of something that stands on the island. strokes: a collection from pack.js, or what paintPart in painter.js has found.
      * parent: the mesh they belong to. They move with it, and hide with it. Without one, the strokes are in island coordinates.

@@ -122,7 +122,7 @@ void main() {
 }`;
 
 /** Adds the maps of the island to the uniforms. uLand, uWay, uRun: see mapsOf in survey.js. uEarthA, uEarthB: see EARTH. */
-export function makeEarth({ stage, renderer, U, GLSL }) {
+export async function makeEarth({ stage, renderer, U, GLSL }) {
   const { info: { n }, survey: { maps } } = stage.ground, earth = new T.WebGLRenderTarget(SIDE, SIDE, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   /** The page forgets the numbers as soon as the graphics card has them. */
   const texture = (data, type, format = T.RGBAFormat) => {
@@ -133,7 +133,7 @@ export function makeEarth({ stage, renderer, U, GLSL }) {
   };
   const land = texture(maps.land, T.HalfFloatType), way = texture(maps.way, T.UnsignedByteType), run = texture(maps.run, T.HalfFloatType, T.RGFormat);
   Object.assign(U, { uLand: { value: land }, uWay: { value: way }, uRun: { value: run } });
-  bake(renderer, earth, `${GLSL.COMMON}${GLSL.MIX}${POINT}`, U, { glslVersion: T.GLSL3 });
+  await bake(renderer, earth, `${GLSL.COMMON}${GLSL.MIX}${POINT}`, U, { glslVersion: T.GLSL3 });
   for (const map of [stage.maps.mixA, stage.maps.mixB]) map.dispose();                              // they are in the earth now, and nobody looks at them again
   U.uEarthA = { value: earth.textures[0] };
   U.uEarthB = { value: earth.textures[1] };

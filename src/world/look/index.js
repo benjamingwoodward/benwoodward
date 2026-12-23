@@ -25,6 +25,7 @@ import { makeSea } from './sea.js';
 import { makeSky } from './sky.js';
 import { firstCornerLeads, PLACE, QUAD } from './strokes.js';
 import { makeTrees } from './trees/index.js';
+import { LEAF_SHAPE } from './trees/brushes.js';
 import { COAT, underMaterial } from './under.js';
 import { makeWater } from './water.js';
 import { makePanes, paintWindows } from './windows.js';
@@ -61,11 +62,14 @@ export async function createLook(stage) {
   const { renderer, U, world, car, groundMesh, phone, frugal } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
   // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
   firstCornerLeads(renderer, U);
-  const atlas = makeBrushes(renderer, frugal ? 1024 : 2048), coat = makeCoat(renderer, atlas, frugal ? 512 : 1024), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
+  // the leaves take longest to translate, so they do not wait until it is the trees' turn. If they fail, the trees hear of it
+  const width = frugal ? 1024 : 2048, leaves = makeBrushes(renderer, width, LEAF_SHAPE);
+  leaves.catch(() => {});
+  const atlas = await makeBrushes(renderer, width), coat = makeCoat(renderer, atlas, frugal ? 512 : 1024), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
   Object.assign(U, uniforms(), { uAtlas: { value: atlas.texture }, uNoise: { value: noise }, uCoatA: { value: coat.textures[0] }, uCoatB: { value: coat.textures[1] } });
 
   await pause();
-  const kit = { stage, renderer, U, GLSL: { COMMON, MIX, ARRIVED, LIT, SHADE, PAPER, PLACE, DAB, COAT, CELL }, lampsNear: makeLamps(stage.known), quality: 3 };
+  const kit = { stage, renderer, U, leaves, GLSL: { COMMON, MIX, ARRIVED, LIT, SHADE, PAPER, PLACE, DAB, COAT, CELL }, lampsNear: makeLamps(stage.known), quality: 3 };
   const drawing = kit.drawing = makeDrawing(kit), arrival = kit.arrival = drawing.arrival;
   await pause();
   const flare = makeFlare(stage.known, U), crowd = kit.crowd = makeCrowd(kit), [under, many] = [0, 1].map(() => underMaterial(kit)), clear = clearMaterial(kit), panes = makePanes(kit);
@@ -79,13 +83,13 @@ export async function createLook(stage) {
   await pause();
   const reflection = makeReflection(kit, scene), air = makeAir(kit);
   await pause();
-  const ground = makeGround(kit);
+  const ground = await makeGround(kit);
   await pause();
   const water = makeWater(kit);
   await pause();
   const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat, canvasFor(phone, frugal));
   await pause();
-  const trees = makeTrees(kit), dawn = makeDawn(U);
+  const trees = await makeTrees(kit), dawn = makeDawn(U);
   scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, panes.mesh, water.flat, sea.strokes,
     trees.group, crowd.group, ground.field.group, water.field.group, air.group);
   water.flat.layers.set(PAINT_LAYER);                  // not in the mirror
@@ -97,12 +101,11 @@ export async function createLook(stage) {
 
   /**
    * One small thing of every kind that is not in the scene yet, so that all shaders can be translated before anything has loaded.
-   * For three.js shapes without normals, things that are there many times and batches are kinds of their own.
+   * For three.js shapes without normals and things that are there many times are kinds of their own.
    */
   const samples = () => {
-    const group = new T.Group(), bare = new T.BufferGeometry().setAttribute('position', QUAD.attributes.position), plants = new T.BatchedMesh(1, 4, 6, trees.solid);
-    plants.addGeometry(QUAD);
-    group.add(...[under, clear, ...finish.materials].map(thing => new T.Mesh(QUAD, thing)), new T.InstancedMesh(QUAD, many, 1), plants);
+    const group = new T.Group(), bare = new T.BufferGeometry().setAttribute('position', QUAD.attributes.position);
+    group.add(...[under, clear, ...finish.materials].map(thing => new T.Mesh(QUAD, thing)), new T.InstancedMesh(QUAD, many, 1));
     group.add(...[sky.paint, drawing.inside].map(thing => new T.Mesh(bare, thing)));
     return group;
   };
@@ -127,7 +130,11 @@ export async function createLook(stage) {
       for (const mesh of part.models) if (mesh.userData.strokes) { crowd.add(mesh.userData.strokes, mesh); mesh.userData.strokes = null; }
       if (part.windows) { const strokes = new Strokes(1024, FAR.models); paintWindows(part.windows, strokes); crowd.add(strokes); }
     },
-    warm: () => Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(arrival.meterAt(car.position.x, car.position.z)))]),
+    async warm() {
+      // Firefox answers no question while it translates. So the brushes are looked at first, but nobody waits long for that
+      if (stage.deaf) await Promise.race([Promise.all([crowd.fitted, trees.fitted]), new Promise(next => setTimeout(next, 1000))]);
+      return Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(arrival.meterAt(car.position.x, car.position.z)))]);
+    },
 
     resize(w, h, dpr) { drawing.resize(w, h, dpr); finish.resize(w, h); air.resize(w, h); reflection.resize(w, h); },
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },

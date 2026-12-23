@@ -166,9 +166,9 @@ void main() {
 
 const SIZES = [.16, .32, .64, 1.28, 2.56];             // meters from one stroke to the next, one draw call each
 
-export function makeGround(kit) {
+export async function makeGround(kit) {
   const { stage, U, GLSL } = kit;
-  const earth = makeEarth(kit);
+  const earth = await makeEarth(kit);
   const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const under = new T.ShaderMaterial({

@@ -97,15 +97,19 @@ void main() {
 
 const SMOOTH = { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: 4, depthBuffer: false };
 
-/** Draws one full picture with a fragment shader. */
-export function bake(renderer, target, fragmentShader, uniforms = {}, options = {}) {
+/** Draws one full picture with a fragment shader. The page goes on while the graphics card translates it: on Windows that takes up to a second. */
+export async function bake(renderer, target, fragmentShader, uniforms = {}, options = {}) {
   const material = new T.ShaderMaterial({ ...options, uniforms,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader, depthTest: false, depthWrite: false });
-  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), material), scene = new T.Scene();
+  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), material), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);
   renderer.setRenderTarget(target);
-  renderer.render(scene, new T.Camera());
+  const ready = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await ready;
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
   renderer.setRenderTarget(null);
   sheet.geometry.dispose();
   material.dispose();
@@ -115,10 +119,10 @@ export function bake(renderer, target, fragmentShader, uniforms = {}, options = 
  * The stroke atlas. Red, green: slope of the paint. Blue: streaks of a second color. Alpha: how much paint there is; a higher threshold means a drier brush.
  * shape: another drawing with the same cells and channels, for leaves and needles.
  */
-export function makeBrushes(renderer, width = 2048, shape = SHAPE) {
+export async function makeBrushes(renderer, width = 2048, shape = SHAPE) {
   const height = width / 2, raw = new T.WebGLRenderTarget(width, height, { ...drawable(renderer), depthBuffer: false }), atlas = new T.WebGLRenderTarget(width, height, SMOOTH);
-  bake(renderer, raw, shape);
-  bake(renderer, atlas, SLOPE, { uH: { value: raw.texture }, uPixel: { value: new T.Vector2(1 / width, 1 / height) } });
+  await bake(renderer, raw, shape);
+  await bake(renderer, atlas, SLOPE, { uH: { value: raw.texture }, uPixel: { value: new T.Vector2(1 / width, 1 / height) } });
   raw.dispose();
   return atlas;
 }

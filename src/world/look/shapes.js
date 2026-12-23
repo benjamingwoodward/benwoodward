@@ -86,10 +86,9 @@ async function measure(renderer, atlas, shapes) {
 /**
  * Two vec4 per brush for `corner`. At first each shape is as large as its cell, and the tight ones come as soon as the graphics card has answered,
  * because the page should not stand still until then. A table would not do: the brushes are drawn on the visitor's device, and every graphics card
- * makes other random numbers.
+ * makes other random numbers. fitted: resolves when they are there.
  */
 export function fitShapes(renderer, atlas) {
   const shapes = Array.from({ length: COLUMNS * ROWS * 2 }, (_, i) => (i % 2 ? new T.Vector4(-.5, .5, -.5, .5) : new T.Vector4(-.5, .5, 0, 0)));
-  measure(renderer, atlas, shapes).catch(() => {});    // without an answer they stay large. That looks the same and only costs a little more
-  return shapes;
+  return { shapes, fitted: measure(renderer, atlas, shapes).catch(() => {}) };       // without an answer they stay large. That looks the same and only costs a little more
 }

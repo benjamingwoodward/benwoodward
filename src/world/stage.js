@@ -24,6 +24,7 @@ const SEEN = 250;                                      // a thing is drawn up to
 const AT_ONCE = 60000;                                 // new triangles per frame, so that sending them to the graphics card does not show
 const NEAR = 20;                                       // meters from the car to a place that must not be missing in the first picture
 const LATER = { big: 0, fine: 30, bigPaint: 25, finePaint: 35 };       // what loads first. A place this many meters closer to the car overtakes
+const PATIENCE = 4000, DOUBT = 100;                    // so often the graphics card is asked whether its shaders are ready, every 10 ms. An old computer may need 20 seconds for all of them. And so often after a no
 
 const json = url => download(url, answer => answer.json());
 
@@ -69,6 +70,28 @@ const isCopied = ({ alone, name }) => alone && name !== CAR;
 export const breathe = () => new Promise(done => { const late = setTimeout(done, 60); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
 
 /**
+ * Firefox cannot say whether a program is ready, and three.js would stand still at the first use of each. There, a fence behind the last program tells.
+ * What three.js wants to know about a program is fetched at once, because later every question waits for all that is being drawn.
+ * Returns whether this is such a browser: it translates one shader after the other, and answers nothing until it is through.
+ */
+const tellWhenReady = gl => {
+  const NAME = 'KHR_parallel_shader_compile', READY = 0x91B1, { getExtension, linkProgram, getProgramParameter } = gl;
+  const known = gl.getExtension(NAME);
+  let fence = null, more = false;
+  if (known) return !known.COMPLETION_STATUS_KHR;      // after a loss of the graphics card it is the same `gl` again, and it has learned this already
+  gl.getExtension = name => (name === NAME ? {} : getExtension.call(gl, name));
+  gl.linkProgram = program => { linkProgram.call(gl, program); more = true; };
+  gl.getProgramParameter = (program, what) => {
+    if (what !== READY) return getProgramParameter.call(gl, program, what);
+    if (more) { more = false; gl.deleteSync(fence); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+    if (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    getProgramParameter.call(gl, program, gl.LINK_STATUS);
+    return true;
+  };
+  return true;
+};
+
+/**
  * Opens the stage on a canvas. Resolves when the ground is here, throws if the browser cannot do WebGL 2.
  *   strict: also throw if there is no graphics card, because then every picture would take ages
  *   phone: a small device
@@ -83,6 +106,7 @@ export const breathe = () => new Promise(done => { const late = setTimeout(done,
 export async function openStage(canvas, { base = '/world', strict = true, phone = false, frugal = false, spot, helpers = 3, fineFrom = 36, progress = () => {}, wanted, signal } = {}) {
   // The look draws into pictures of its own and puts only the last one on the canvas. So the canvas needs neither smooth edges nor depth.
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: strict });
+  const deaf = tellWhenReady(renderer.getContext());
   renderer.outputColorSpace = T.LinearSRGBColorSpace;  // the looks do their own color work
   renderer.toneMapping = T.NoToneMapping;
   renderer.info.autoReset = false;                     // count a whole picture, not only its last pass. view.js starts again with each
@@ -99,13 +123,22 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   };
   signal?.addEventListener('abort', stop);
-  /** Three.js has the same. But that one goes on asking for its shaders after stop(), when nobody knows them any more. */
-  renderer.compileAsync = (...all) => new Promise(done => {
-    const materials = renderer.compile(...all), isReady = material => renderer.properties.get(material).currentProgram.isReady();
+  /**
+   * Three.js has the same. But that one goes on asking for its shaders after stop(), when nobody knows them any more, and it waits forever.
+   * This one rejects when the graphics card refuses a shader or never finishes it. The island would have holes then, so the page keeps its drawing.
+   */
+  renderer.compileAsync = (...all) => new Promise((done, fail) => {
+    const gl = renderer.getContext(), materials = renderer.compile(...all);
+    let left = PATIENCE;
     const ask = () => {
       if (stopped) return;
-      for (const material of materials) if (isReady(material)) materials.delete(material);
-      if (materials.size) setTimeout(ask, 10); else done();
+      for (const material of materials) {
+        const shader = renderer.properties.get(material).currentProgram;
+        if (!shader.isReady()) continue;
+        if (gl.getProgramParameter(shader.program, gl.LINK_STATUS) !== false) materials.delete(material);
+        else left = Math.min(left, DOUBT);             // a graphics card that goes away says no as well. The page hears of that in a moment, and tries again
+      }
+      if (!materials.size) done(); else if (left-- > 0) setTimeout(ask, 10); else fail(new Error('The graphics card refuses a shader, or never finishes it.'));
     };
     setTimeout(ask, 10);
   });
@@ -212,6 +245,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   return {
     /** The address of the world's files. */
     base, phone, frugal,
+    /** The browser answers nothing while it translates shaders. */
+    deaf,
     renderer, U: makeUniforms(maps), maps, COMMON, VERTEX, VARYING, MAT,
     ground, groundMesh: ground.mesh, world, windows, car: carModel.group, carModel, camera, sight, ...lists,
     /** For more work in the background, see files.js and worker.js. */

@@ -6,7 +6,7 @@ const mostSamples = (gl, format) => Math.max(0, ...gl.getInternalformatParameter
 /** Options for a picture that something is drawn into: half floats if the card can do that, and `samples` per pixel, or as many as it takes. */
 export function drawable(renderer, samples = 0) {
   const gl = renderer.getContext(), half = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some(name => gl.getExtension(name));
-  return { type: half ? T.HalfFloatType : T.UnsignedByteType, samples: Math.min(samples, mostSamples(gl, half ? gl.RGBA16F : gl.RGBA8)) };
+  return { type: half ? T.HalfFloatType : T.UnsignedByteType, samples: samples && Math.min(samples, mostSamples(gl, half ? gl.RGBA16F : gl.RGBA8)) };
 }
 
 /**

@@ -4,9 +4,7 @@
 //   conifers.js, birches.js, bare.js, broadleaf.js, meadow.js, garden.js   how they are painted, with plant.js and foot.js
 //   undercoat.js   the dark shape under the strokes
 import * as T from 'three';
-import { makeBrushes } from '../brushes.js';
 import { makeCrowd } from '../crowd.js';
-import { LEAF_SHAPE } from './brushes.js';
 import { BEND, LIGHT, makeMotion } from './motion.js';
 import { plantsOf, sunkIn } from './planting.js';
 import { makeUndercoat } from './undercoat.js';
@@ -16,8 +14,9 @@ const STROKES = 120000;                                // of all individuals tog
 const FIRST = 10, SLOWER = 4;                          // how urgent it is to paint a plant next to the car, and how many meters make it one step less urgent, see files.js
 const TALL = 2, WIDE = .4;                             // plants above so many meters are left out while they stand behind the hill, and how wide they are at most, as a share of their height
 
-export function makeTrees(kit) {
-  const { stage, renderer, U } = kit, group = new T.Group(), atlas = makeBrushes(renderer, stage.frugal ? 1024 : 2048, LEAF_SHAPE), motion = makeMotion(kit, ROOM), under = makeUndercoat(kit, motion, ROOM);
+/** kit.leaves resolves with the brushes for leaves and needles, see ../brushes.js. */
+export async function makeTrees(kit) {
+  const { stage, U } = kit, group = new T.Group(), atlas = await kit.leaves, motion = makeMotion(kit, ROOM), under = makeUndercoat(kit, motion, ROOM);
   const own = { ...kit, U: Object.assign(Object.create(U), { uAtlas: { value: atlas.texture } }) }, crowd = makeCrowd(own, { kind: 'trees', room: STROKES, places: 12000, free: 1, uniforms: motion.uniforms, bend: BEND, light: LIGHT });
   const painted = new Map(), watched = [], upright = new T.Vector3(0, 1, 0), turned = new T.Quaternion(), car = stage.car.position;
   let last = ROOM;
@@ -52,7 +51,7 @@ export function makeTrees(kit) {
   };
 
   return {
-    group, solid: under.material,
+    group, fitted: crowd.fitted,
     /** Plants everything that grows in a part. Nobody has to wait for it: the plants come when they are painted. */
     dress(part) { plant(plantsOf(part, stage.ground, sunkIn(stage.known))); },
     /** Call once per frame, before the picture. Returns the number of strokes. */

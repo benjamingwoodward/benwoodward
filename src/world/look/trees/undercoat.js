@@ -51,6 +51,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
   let goal = FULL[3], rough = false;
   batch.name = 'trees';
   batch.colorTexture = null;                           // see ../../ground.js
+  for (const name of ['position', 'normal']) batch.geometry.setAttribute(name, new T.Float32BufferAttribute(3, 3));     // plants have both. Three.js would translate another shader for this batch while it is empty
   batch.frustumCulled = false;
   batch.userData.shadow = false;
   batch.raycast = () => {};
@@ -87,7 +88,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
   };
 
   return {
-    group, material,
+    group,
     /** Adds a copy of a dark shape. sight: its `visible` says whether something can be seen of it. Returns its number: the row that motion.js has to fill for it. */
     put(solid, matrix, sight) {
       const shape = learn(solid), number = standing.length;

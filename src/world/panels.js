@@ -64,7 +64,7 @@ export function makePanels({ stage, look, phone, frugal }) {
   const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0, touch: matchMedia('(pointer: coarse)').matches }, density = frugal ? LEAST : phone ? PLAIN : SHARP, point = new T.Vector3();
   let next = 0;
   const paint = uniforms => look.material(vertexShader, fragmentShader, { uniforms });
-  stage.renderer.compileAsync(new T.Mesh(new T.PlaneGeometry(), paint()), stage.camera, look.scene);                       // no picture should have to wait for it later
+  stage.renderer.compileAsync(new T.Mesh(new T.PlaneGeometry(), paint()), stage.camera, look.scene).catch(() => {});       // no picture should have to wait for it later
 
   const add = ({ place, panels }) => {
     for (const panel of panels) {

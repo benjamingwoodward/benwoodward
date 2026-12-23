@@ -98,7 +98,7 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
   // all shapes share four shaders: with normals or without, and there once or many times. They should be ready before the first map is drawn
   const samples = new T.Group(), full = new T.PlaneGeometry(), bare = new T.BufferGeometry().setAttribute('position', full.attributes.position);
   for (const shape of [full, bare]) samples.add(new T.Mesh(shape, paint), new T.InstancedMesh(shape, many, 1));
-  renderer.compileAsync(samples, small.camera);
+  renderer.compileAsync(samples, small.camera).catch(() => {});                              // nobody waits for them: the island can do without shadows
 
   U.uShadow.value = U.uShadowOld.value = shown.target.depthTexture;
   U.uShadowCar.value = small.target.depthTexture;
