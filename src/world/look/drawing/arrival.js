@@ -7,6 +7,8 @@
 const CELLS = 160, STEP = 1.25, HALF = CELLS * STEP / 2;      // the map: so many cells to each side, each so many meters wide. It ends 100 meters from the middle of the island
 const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
+const WAVE = 1.05, TIDE = 2.4;                         // seconds that the wave at the end needs to the edge of the map, and from there until all of the open sea is dry. After half of those it is at the horizon
+const ROUND = 60, SQUARE = 95;                         // meters from the middle of the island: up to here the wave is a circle, and from here on it has the shape of the map
 const LAND = 0, SEA = 1, BRIDGE = 2;
 const WATER = 1.5, WADE = 60, BOARD = 16;              // a meter of water counts as so many meters of land, the way out of it as so many more, and the way onto a bridge
 const EVERYWHERE = HALF * 4, FARTHEST = 170;           // meters: further than anything on the map, and than anything on land from any other place on it
@@ -86,11 +88,8 @@ export function makeArrival(T, ground, roads, calm = false) {
   }
   for (const road of roads) for (const [x, z, , half] of road) around(x, z, half, k => { if (kind[k] === SEA) kind[k] = BRIDGE; });
 
-  /**
-   * Fills `way`: how far the paint has to run from (x, z) to each cell, up to `far` meters. The map is swept there and back until nothing gets shorter.
-   * wide: a wave over the whole island, which the river does not hold up.
-   */
-  const measure = (x, z, far, wide) => {
+  /** Fills `way`: how far the paint has to run from (x, z) to each cell, up to `far` meters. The map is swept there and back until nothing gets shorter. */
+  const measure = (x, z, far) => {
     const west = cell(x - far), east = cell(x + far), north = cell(z - far), south = cell(z + far);
     way.fill(Infinity);
     way[cellAt(x, z)] = 0;
@@ -102,7 +101,7 @@ export function makeArrival(T, ground, roads, calm = false) {
         for (let k = 0; k < 4; k++) {                  // the four neighbors that this sweep has just passed
           const p = a + (k ? k - 2 : -1) * side, q = b - (k ? side : 0), from = q * CELLS + p;
           if (p < west || p > east || q < north || q > south) continue;
-          const toll = wide || kind[from] === kind[to] || kind[to] === SEA ? 0 : kind[from] === SEA ? WADE : kind[to] === BRIDGE ? BOARD : 0;
+          const toll = kind[from] === kind[to] || kind[to] === SEA ? 0 : kind[from] === SEA ? WADE : kind[to] === BRIDGE ? BOARD : 0;
           best = Math.min(best, way[from] + (k & 1 ? 1.414 : 1) * slow + toll);
         }
         if (best < before - .01) { way[to] = best; shorter = true; }
@@ -111,7 +110,15 @@ export function makeArrival(T, ground, roads, calm = false) {
     }
   };
 
-  measure(0, 0, EVERYWHERE, true);                       // the first time is slow, and nobody should see that when the paint comes
+  /** The same for the wave, which nothing holds up. It gets to the edge of the map everywhere at the same time, because there the open sea takes over, see beyond(). */
+  const spread = (x, z) => {
+    for (let i = 0; i < count; i++) {
+      const a = xOf(i), b = zOf(i), side = Math.max(Math.abs(a), Math.abs(b));
+      way[i] = T.MathUtils.lerp(Math.hypot(a - x, b - z), side, T.MathUtils.smoothstep(side, ROUND, SQUARE));
+    }
+  };
+
+  measure(0, 0, EVERYWHERE);                             // the first time is slow, and nobody should see that when the paint comes
 
   // The front: where it started, how far it has come (edge) and how far it will go (goal). It either comes or leaves.
   let front = null, measured = null, leaving = false, busy = true, first = true;
@@ -124,12 +131,16 @@ export function makeArrival(T, ground, roads, calm = false) {
     }
   };
   const all = () => {
-    front = { x: 0, z: 0, edge: 0, ...front, goal: EVERYWHERE, wide: true };
-    leaving = false; measured = null;
+    if (front?.wide) return;
+    const { x, z, edge, goal } = front ?? { x: 0, z: 0, edge: 0, goal: 0 }, from = Math.min(Math.max(leaving ? goal : edge, BESIDE), HALF);
+    front = { x, z, from, edge: from, goal: EVERYWHERE, wide: true, time: 0 };
+    leaving = false;
+    spread(x, z);
+    measured = { ...front };
   };
   const none = () => { front = null; painted.fill(0); since.fill(0); busy = true; };
   const here = (x, z, radius = 38) => {
-    measure(x, z, EVERYWHERE, false);
+    measure(x, z, EVERYWHERE);
     front = { x, z, meter: meterAt(x, z), edge: Math.min(way.reduce((most, d) => Math.max(most, d)), FARTHEST), goal: radius, wide: false };
     leaving = first = true;
     kept.fill(0);
@@ -147,6 +158,8 @@ export function makeArrival(T, ground, roads, calm = false) {
     leaving = false;
   };
   const orders = { all, none, here };
+  /** How many meters the wave has come. For somebody who stands on the hill it moves evenly: that is slowly through the town, and then faster and faster over the water. */
+  const waveAt = ({ time, from, goal }) => (time < WAVE ? from * HALF / T.MathUtils.lerp(HALF, from, time / WAVE) : goal);
 
   return {
     uniforms,
@@ -170,22 +183,24 @@ export function makeArrival(T, ground, roads, calm = false) {
     /** Call once per frame. */
     update(dt) {
       if (calm) dt = 1e3;
-      const { uHeaven, uBeyond } = uniforms, wants = front && front.goal > PATCH, over = front?.wide && front.edge > HALF;      // the wave has run over the edge of the map
+      const { uHeaven, uBeyond } = uniforms, wants = front && front.goal > PATCH, wide = front?.wide;
       first = false;
-      uBeyond.value = Math.min(Math.max(uBeyond.value + (over ? dt / 3 : -dt), 0), 1);
+      if (wide) front.time += dt;
+      uBeyond.value = Math.max(uBeyond.value - dt, wide ? Math.min((front.time - WAVE) / TIDE, 1) : 0, 0);
       uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
       if (front) {
         const before = front.edge;
-        front.edge = leaving ? Math.max(front.edge - LEAVES * dt, front.goal) : Math.min(front.edge + COMES * dt, front.goal);
+        front.edge = wide ? waveAt(front) : leaving ? Math.max(front.edge - LEAVES * dt, front.goal) : Math.min(front.edge + COMES * dt, front.goal);
         const moved = !measured || Math.hypot(measured.x - front.x, measured.z - front.z) > 1 || measured.wide !== front.wide || measured.goal !== front.goal;
-        if (moved && !(leaving && front.edge > front.goal)) { measure(front.x, front.z, front.goal + 6, front.wide); measured = { ...front }; }
+        if (moved && !(leaving && front.edge > front.goal)) { measure(front.x, front.z, front.goal + 6); measured = { ...front }; }
         if (moved || front.edge !== before) { reach(); busy = true; }
         if (leaving && front.edge <= front.goal) leaving = false;
       }
       if (!busy) return;
       busy = false;
+      const dries = dt * (wide ? 2 * LAST / TIDE : 1);       // in the wave as fast as on the open sea, so that there is no seam between them
       for (let i = 0; i < count; i++) {
-        const t = since[i] = painted[i] ? Math.min(since[i] + dt, LAST) : Math.max(since[i] - dt * 1.6, 0);
+        const t = since[i] = painted[i] ? Math.min(since[i] + dries, LAST) : Math.max(since[i] - dt * 1.6, 0);
         if (t !== (painted[i] ? LAST : 0)) busy = true;
         data[i * 2] = t / LAST * 255;
       }

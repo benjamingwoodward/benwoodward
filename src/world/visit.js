@@ -9,7 +9,7 @@
 // The island itself is a drawing too, and looks just like the one on the sheet when it takes its place. Paint comes only where somebody drives.
 import { Vector3 } from 'three';
 import { across, down, shotOf } from './flights.js';
-import { ageAt, story } from './story.js';
+import { ageAt, chapterAt, story } from './story.js';
 
 const SPOT = 7, PAINTED = 38, PLACE = 54;              // meters around the car that are painted: before anybody drives, on the road, and at a ring, where it is the whole place
 const TOUCH = 12;                                      // meters of new road between two sounds of the brush
@@ -20,8 +20,9 @@ const SILENT = ['start', 'top'];                       // the sign at the start 
 const BEFORE = 7;                                      // meters: a jump ends this far before the ring
 const LOST = 3.5, AGAIN = 40;                          // seconds without moving until the visitor is told how to drive, and until they are told a second time
 const TOLD = { drive: 12, auto: 6 }, MOVED = 4;        // seconds that the hints stay, and meters after which the first one is understood
-const REST = 1.2;                                      // seconds that the car stands still at the summit before the ending comes
-const SUMMIT = 455, PUSH = 1.5;                        // meters along the road, and seconds behind them after which it comes anyway, because many arrive with a finger on the key
+const RING = 4, END = 455;                             // the car has arrived when it stops less than so many meters before the last ring, and at this road meter in any case, because many come with the key still down
+const REST = 1.2, LONGEST = 4;                         // seconds that the car stands still up there before the ending comes, and until it comes even if the car finds no rest
+const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, BRAKES = { ...NOTHING, brake: 1 };                // hands off, and a foot on the brake
 const WAVE = 4;                                        // seconds between the moment when the paint sets off over the whole island and the one when the camera rises
 const LOW = 5, HIGH = 50;                              // meters that the camera is above the car when the island begins to sound far away, and when it does completely
 
@@ -34,7 +35,8 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
  */
 export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let island = null, state = 'loading', free = hud.free(), age = -1, reading = false, charted = false;
-  let still = 0, driven = 0, climbs = false, above = 0, over = false;           // since the car was taken over: seconds at rest, meters by hand; it came from below; seconds at the summit; the drive is over
+  let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
+  let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
   let told = null, toldFor = 0, patience = LOST;       // the hint that shows, for how long already, and how long the car stands before the next one
   let clear = false, finished = null;                  // nothing covers the island any more; it is painted all over (null: nowhere)
   let bloom = Infinity, wave = 0;                      // seconds until all of it gets painted, and until the camera may rise after that
@@ -75,8 +77,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
 
   // ---------------------------------------------------------------- between the air and the road
 
-  /** The camera flies to the car. Then the visitor drives, or if they would rather watch, the car does it alone. */
-  function fly({ shots, seconds }, alone) {
+  /** The camera flies to the car. Then the visitor drives, or if they would rather watch, the car does it alone. asked: they have picked this place on the map. */
+  function fly({ shots, seconds }, alone, asked = false) {
     const leaves = inAir();
     tell(null);
     tale.leave();
@@ -84,8 +86,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     uncover();
     if (leaves) island.life.begin();
     if (leaves && sound.wanted !== false) listen(true);
-    still = driven = above = 0;
-    climbs = over = false;
+    still = driven = 0;
+    climbs = asked;
+    over = false;
     island.chase.fly(shots, seconds).then(arrived => {
       if (!arrived || state !== 'fly') return;         // another flight has begun, or the visitor is back in the air
       go('drive');
@@ -94,7 +97,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   }
 
   function begin(alone = false) {
-    if (state === 'island' || state === 'end') fly(down(island.overview.view, island.car), alone);
+    if (state !== 'island' && state !== 'end') return;
+    if (alone && chapterAt(island.at.s) === story.at(-1)) jump(story[0].id, true);             // the car has the whole road behind it, so it begins again
+    else fly(down(island.overview.view, island.car), alone);
   }
 
   function rise(next) {
@@ -107,12 +112,12 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   }
 
   /** From the names on the first screen, the map, the road line or the ending: to another chapter. */
-  function jump(id) {
+  function jump(id, alone = island.auto.active) {
     if (state === 'loading') return;
-    const { s } = story.find(chapter => chapter.id === id), { auto, camera, car, drive, overview } = island, alone = auto.active;
+    const { s } = story.find(chapter => chapter.id === id), { auto, camera, car, drive, overview } = island;
     auto.stop();
     drive.place(Math.max(s - BEFORE, 4), 1.1);
-    fly(inAir() ? down(overview.view, car) : across(shotOf(camera), car), alone);
+    fly(inAir() ? down(overview.view, car) : across(shotOf(camera), car), alone, true);
   }
 
   // ---------------------------------------------------------------- sound
@@ -147,12 +152,18 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
 
   // ---------------------------------------------------------------- the summit
 
-  /** Is the drive over? The car stands still up there, or it pushes against the end of the road. Who comes back from the ending has to leave the summit first. */
-  function arrived(dt) {
-    const { s } = island.at;
-    climbs ||= s < SUMMIT;
-    above = climbs && s > SUMMIT ? above + dt : 0;
-    return above > PUSH || climbs && tale.current?.id === 'top' && driven > MOVED && still > REST;
+  /** Has the car arrived at the summit? Who comes back from the ending may stay and turn round up there. It counts again after they have left. */
+  function arrived() {
+    const { s } = island.at, last = story.at(-1);
+    if (tale.current?.id !== last.id) climbs = true;
+    else return climbs && (s > END || s > last.s - RING && still > REST);
+  }
+
+  /** What the hands want. When the drive is over they do not count any more and the car stops by itself, or it would shoot over the hill. The brake is also the reverse gear, so it lets go in time. */
+  function readHands() {
+    const hands = input.read();
+    if (!over) return hands;
+    return island.car.speed > 1 ? BRAKES : NOTHING;
   }
 
   // ---------------------------------------------------------------- what others say
@@ -162,7 +173,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   hud.on('drive', () => begin());
   hud.on('auto', () => begin(true));
   hud.on('skip', () => island.chase.skip());
-  hud.on('jump', jump);
+  hud.on('jump', id => jump(id));
   hud.on('read', () => { if (!inAir()) rise('island'); });
   hud.on('sound', listen);
   hud.on('map', open => { charted = open; sound.play('map'); });
@@ -176,7 +187,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     hud.card(id);
     sound.play('open');
   });
-  tale.on('leave', () => { bloom = Infinity; over = false; hud.card(null); });
+  tale.on('leave', () => { bloom = Infinity; hud.card(null); });
   tale.on('first', id => {
     hud.stamp(id);
     sound.play('stamp');
@@ -211,7 +222,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       sound.follow(island.drive);
       sound.music.reach([...tale.reached]);
       island.auto.on('start', () => tell('auto'));
-      island.auto.on('end', () => { over = true; });
+      island.auto.on('end', () => { over = true; rest = 0; });
       if (state === 'loading') return;
       if (!inAir()) go('drive');
       if (clear) paint();
@@ -232,14 +243,15 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     update(dt) {
       const { auto, camera, car, chase, look, overview } = island, { stick } = input, { width, height } = screen;
       if (inAir() && stick && Math.abs(stick.dx) > PULL) begin();
-      island.move(dt, input.read(), reading);
+      island.move(dt, readHands(), reading);
       const { at } = island, now = ageAt(at.s);
 
       if (state === 'drive') {
         tale.update(at);
         giveHints(dt);
-        over ||= arrived(dt) && !auto.active;
-        if (over && wave <= 0) rise('end');
+        if (!over && !auto.active && arrived()) { over = true; rest = 0; }
+        rest += dt;
+        if (over && wave <= 0 && (still > REST || rest > LONGEST)) rise('end');
       }
       hud.where(at.s);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);

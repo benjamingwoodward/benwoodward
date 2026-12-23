@@ -9,8 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // ---------------------------------------------------------------- limits
 
-/** The longest wait for one thing, for one check and for everything, in seconds. */
-const WAIT = 10, CHECK = 45, ALL = 180;
+/** The longest wait for one thing, for one check and for everything, in seconds. QA_PATIENCE=5 makes them five times as long, for a busy machine. */
+const [WAIT, CHECK, ALL] = [10, 45, 180].map(limit => limit * (Number(process.env.QA_PATIENCE) || 1));
 
 /** Waits for something, but not forever: some calls to a browser never answer, and then a test has to say which one. */
 export function within(what, promise, seconds = WAIT) {

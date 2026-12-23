@@ -215,7 +215,7 @@ def tent22():
             table(4.6, 1.05, (-.55, .25, 0), h=.76); laptop(k, (-2.45, .22, .82), 10, page=7, s=1.5); laptop(k, (-1.50, .30, .82), -2, page=8, col='graph', s=1.5); monitor(k, (-.42, .52, .82), 5, 1.0, .58, 3); laptop(k, (.68, .22, .82), 6, page=10, s=1.5); laptop(k, (1.52, .30, .82), -14, page=11, col='graph', s=1.5)
             k.box(.56, .20, .03, (-.42, .06, .82), col='char', b=0); mug(k, (-1.0, .02, .82), 'orange', 2.0); mug(k, (1.10, .0, .82), 'mint', 2.0); k.spot('steam', 1.10, .0, 1.05); cans((.24, .60, .82), 3, rz=8); pizza((1.0, .62, .82), 10, 2)
             for x, y, r, c, coat in ((-2.40, -.66, 10, 'teal', None), (-1.45, -.82, -18, 'teal', 'red'), (-.42, -.64, 4, 'teal', None), (.75, -.90, 34, 'teal', None), (1.55, -.62, -8, 'teal', 'mustard')): chair((x, y, 0), r, c, coat=coat)
-        plan_wall((-1.05, d / 2 - .32, 0)); server_rack((-3.35, 1.75, 0), 24); printer3d((1.10, 2.05, 0), -6); drone_cage((3.0, .95, 0), 1.72)
+        plan_wall((-1.05, d / 2 - .32, 0)); server_rack((-3.35, 1.75, 0), 24); printer3d((1.10, 2.05, 0), -6); drone_cage((2.98, .95, 0), 1.76)
         k.box(1.5, .62, 1.0, (-3.05, -1.55, 0), (0, 0, 14), 'teal', m='boards', b=.014, seg=1); k.box(1.62, .74, .07, (-3.05, -1.55, 1.0), (0, 0, 14), TOP, m='wood', b=.012, seg=1); coffee((-3.30, -1.55, 1.07), 14); [k.cyl(.06, .15, (-2.74 + .14 * (i % 3), -1.62 + .13 * (i // 3), 1.07), col=('white', 'orange')[i % 2], n=7, b=0) for i in range(5)]
         beanbag(k, (2.35, -1.80, 0), -24, 'red', .92); beanbag(k, (1.15, -2.0, 0), 14, 'mustard', .86); laptop(k, (1.70, -2.42, 0), 30, page=9, s=1.4)
         for x in (-2.3, -.4, 1.5): pendant(x, .50, eave + 1.0, 2.10, 'orange', .29, 2.6, 7.5)
@@ -245,7 +245,7 @@ def printer3d(at, rz=0):
         k.cyl(.12, .09, (0, .02, z + .78), (0, 90, 0), 'red', n=12, b=0, mid=True)
 
 def drone_cage(at, w=1.9, d=2.5, h=2.35):
-    """Something in here wants out."""
+    """Something in here wants out. The drone stands on its pad, and in the running world it flies its rounds, so it needs the room above it."""
     with k.at(*at):
         P = [(x * w / 2, y * d / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         for x, y in P: k.tube([(x, y, 0), (x, y, h)], .040, col='orange', n=5, round=False)
@@ -254,11 +254,11 @@ def drone_cage(at, w=1.9, d=2.5, h=2.35):
             for i in range(1, 4): t = i / 4; x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t; k.tube([(x, y, 0), (x, y, h)], .015, col='cream', n=3, round=False)
             for i in range(1, 4): k.tube([(*a, h * i / 4), (*b, h * i / 4)], .015, col='cream', n=3, round=False)
         k.cyl(.42, .05, (0, 0, 0), col='char', n=14, b=0); k.cyl(.34, .02, (0, 0, .05), col='signal', n=14, b=0, m='led', glow=.5)
-        with moving(k, 'drone', 0, 0, 1.15, 32):
+        with moving(k, 'drone', 0, 0, .13, 32), k.at(k=.8):
             k.box(.30, .38, .12, col='white', b=.035, seg=1, gloss=.4, mid=True); k.box(.20, .20, .06, (0, 0, .06), col='orange', b=0); k.ball(.055, (0, -.20, -.02), col='glass', n=1, gloss=.9); marks(k, [(s * .09, .01, .05, .04, 'signal') for s in (1, -1)], -.196, 'led', 1)
             for i, (sx, sy) in enumerate(((1, -1), (-1, -1), (-1, 1), (1, 1))):
                 x, y = sx * .34, sy * .34; k.tube([(sx * .10, sy * .12, 0), (x, y, .03)], .022, col='char', n=5, round=False); k.cyl(.035, .08, (x, y, .0), col='char', n=7, b=0)
-                with k.node(f'rotor{i + 1}', (x, y, .10), (0, 0, 25 + i * 50), 'drone'): k.box(.42, .045, .012, col='graph', b=0, mid=True)
+                with k.node(f'rotor{i + 1}', (x * .8, y * .8, .08), (0, 0, 25 + i * 50), 'drone'): k.box(.34, .045, .012, col='graph', b=0, mid=True)
 
 
 # ---------- the stage ----------

@@ -27,7 +27,7 @@ def cottage(k):
             for s in (-1, 1):
                 p.beam((s * (w / 2 - .10), y, -.05), (s * (w / 2 - .10), y, h - .02), .15, .15, TRIM, caps=(0, 0))
                 p.beam((s * (w / 2 - .10), y, h - .62), (s * (w / 2 - .68), y, h - .06), .09, .09, TRIM, caps=(0, 0))
-                railing(p, [(s * (w / 2 - .06), f - .05, -.01), (s * (w / 2 - .06), y, -.01)], .80, TRIM, 3 + s)
+                railing(p, [(s * (w / 2 - .06), f - .05, -.01), (s * (w / 2 - .06), y, -.01)], .80, 3 + s)
             p.beam((-w / 2 - .02, y, h + .04), (w / 2 + .02, y, h + .04), .15, .17, TRIM)
             p.box(-1.05, -.05, f - porch - .42, f - porch, -.50, -.28, tone(STONE, .05) * 1.2, 'stone', skip='bu')
             p.drift(-.85, f - porch - .2, -.29, .32, .36, .09, n=7)
@@ -40,9 +40,9 @@ def cottage(k):
         with k.at(rz=-90), k.at(-.72, -w / 2 - .46, g(-56.7, -28.5) - base): firewood(k, 1.15, 1.40, .44, 35)
         with k.at(rz=90): pane(k, 0, .66, .74, .92, y=-w / 2)
         chimney(k, .62, .35, 3.0, 2.0, .56, seed=3)
-    with k.at(-60.7, -22.1, g(-60.7, -22.1), rz=165): letter_box(k)
-    for x, y in ((-59.7, -22.7), (-58.2, -23.1), (-59.3, -24.2)): ice_lantern(k, x, y, g(x, y) + .02, 1.05)
-    with k.at(-60.5, -26.3, g(-60.5, -26.3), rz=35): kicksled(k, RED, 'mustard')
+    with k.at(-60.7, -22.1, g(-60.7, -22.1), rz=165): letter_box(k); k.solid(0, 0, .3, h=1.2)
+    for i, (x, y) in enumerate(((-59.7, -22.7), (-58.2, -23.1), (-59.3, -24.2))): snow_lantern(k, x, y, g(x, y), i); k.solid(x, y, .8, h=.6)
+    with k.at(-60.5, -26.3, g(-60.5, -26.3), rz=35): kicksled(k, RED, 'mustard'); k.solid(-.1, 0, 1.3, .5, h=.9)
 
 def letter_box(k):
     with Shapes(k) as p:
@@ -108,9 +108,9 @@ def surveyor(k):
             p.beam((u, v, g(u, v) - .05), (x + .06 * math.cos(a), y + .06 * math.sin(a), z + h), .055, .055, col)
             p.log((u, v, g(u, v) + .02), (u, v, g(u, v) + .16), .045, 'char', m='metal', n=4)
         p.log((x, y, z + h - .03), (x, y, z + h + .04), .11, 'char', m='metal', n=7)
-    x, y = -56.5, -3.1; z = g(x, y)
+    x, y = -56.5, -3.1; z = g(x, y); u, v = -57.05, -1.45; b = g(u, v); k.solid(x, y, .8, h=1.2); k.solid(u, v, .8, h=1.0)
     with Shapes(k) as p:
-        tripod(p, x, y, z, 1.02, 80, '#e2a23c'); u, v = -57.05, -1.45; b = g(u, v); tripod(p, u, v, b, .86, 20, TIMBER, .46); p.drift(u - .75, v + .55, g(u - .7, v + .5) - .02, .5, .42, .16, n=8)
+        tripod(p, x, y, z, 1.02, 80, '#e2a23c'); tripod(p, u, v, b, .86, 20, TIMBER, .46); p.drift(u - .75, v + .55, g(u - .7, v + .5) - .02, .5, .42, .16, n=8)
         # the staff, red and white
         for i in range(6):
             p.log((-55.55, -4.35, g(-55.55, -4.35) - .1 + i * .22), (-55.53, -4.34, g(-55.55, -4.35) + .12 + i * .22), .045, (RED, TRIM)[i % 2], n=4, caps=(0, 1))
@@ -121,12 +121,13 @@ def surveyor(k):
         k.ball(.030, (.02, -.125, .07), col=GLOW, n=1, glow=1, m='led'); k.ball(.045, (.265, 0, .19), k=(.4, 1, 1), col=GLOW, n=1, glow=.8, m='led')
     with k.at(u, v, b + .92, rz=-84, rx=14), Shapes(k) as p:                                   # the sheet is a blueprint: the row of houses in a few glowing lines
         p.box(-.46, .46, -.33, .33, -.04, 0, TIMBER, skip=''); p.box(-.41, .41, -.28, .28, 0, .012, '#1d3f7a', 'cloth', skip='u')
-        H = [(-.34, -.10), (-.34, .02), (-.27, .09), (-.20, .02), (-.20, -.02), (-.11, .07), (-.02, -.02), (-.02, .06), (.06, .17), (.14, .06), (.14, .0), (.22, .08), (.30, .0), (.30, -.10)]
-        for line in (H, [(-.37, -.10), (.36, -.10)], [(-.37, -.19), (.36, -.19)], [(-.37, -.22), (-.37, -.16)], [(.36, -.22), (.36, -.16)]): p.rope([(a, c, .022) for a, c in line], .013, GLOW, 3, 'led', 0, glow=.8)
+        house = lambda a, b, h: [(a, -.10), (a, h), ((a + b) / 2, h + (b - a) * .42), (b, h), (b, -.10)]
+        for line in (house(-.33, -.09, .02), house(.01, .31, .06), [(.12, -.10), (.12, .0), (.20, .0), (.20, -.10)], [(-.38, -.10), (.38, -.10)], [(-.33, -.23), (-.33, -.17), (-.33, -.20), (.31, -.20), (.31, -.17), (.31, -.23)]):
+            p.rope([(a, c, .022) for a, c in line], .013, GLOW, 3, 'led', 0, glow=.8)
 
-def photo_board(k, id, x, y, rz, w=1.0, h=1.33, seed=0):
+def photo_board(k, id, x, y, rz, seed=0):
     """A board with a small snowy roof. The browser puts the picture `id` on it."""
-    z0 = .78; q = random.Random(seed); T = math.tan(math.radians(34))
+    w, h, z0 = 1.0, 1.33, .78; q = random.Random(seed); T = math.tan(math.radians(34))
     with k.at(x, y, g(x, y), rz=rz):
         k.panel(id, w, h, (0, -.045, z0 + h / 2)); k.solid(0, 0, w + .4, .3, h=2.4)
         with Shapes(k) as p:
@@ -142,15 +143,18 @@ def photo_board(k, id, x, y, rz, w=1.0, h=1.33, seed=0):
             n = 5; cap = ((-.38, -.03), (-.47, -.04), (-.54, .08), (-.40, .24), (0, .46), (.40, .24), (.54, .08), (.47, -.04), (.38, -.03))
             p.grid([[(-X - .04 + (2 * X + .08) * i / n, v, a + c + .015 * math.sin(i * 2 + seed)) for i in range(n + 1)] for v, c in cap], 'snow')
             [p.put([(s * (X + .04), v, a + c) for v, c in cap[1:-1]][::-s], [tuple(range(7))], 'snow', 'snow') for s in (-1, 1)]
-            p.drift(-.5, -.05, 0, .7, .5, .22, n=8, seed=seed); p.drift(.6, .1, 0, .6, .5, .17, n=8, seed=seed + 1)
+            slope = lambda u, v: (lambda w: g(w.x, w.y) - w.z)(k.stack[-1] @ Vector((u, v, 0)))
+            for u, s in ((-w / 2 - .10, .70), (w / 2 + .10, .62)): p.drift(u, 0, 0, s, .5, .30 * s, n=8, seed=seed + s, on=slope)
         barn_lamp(k, 0, -.03, z0 + h + .16, .40, .75, 3.6, 'teal')
 
-def pole_fence(k, points, h=1.12, seed=0):
+def pole_fence(k, points, seed=0):
     """The old fence of the north: pairs of stakes, and long thin poles that lean between them."""
-    q = random.Random(seed); P = [Vector((x, y, 0)) for x, y in points]
+    h = 1.12; q = random.Random(seed); P = [Vector((x, y, 0)) for x, y in points]
     with Shapes(k) as p:
         for a, b in zip(P, P[1:]):
-            L = (b - a).length; t = (b - a) / L; s = Vector((t.y, -t.x, 0)) * .075; n = max(1, round(L / 1.05)); at = lambda u, z, o=0: Vector((*(a + t * u + s * o).xy, g(*(a + t * u).xy) + z))
+            L = (b - a).length; t = (b - a) / L; s = Vector((t.y, -t.x, 0)) * .075; n = max(1, round(L / 1.05)); c = (a + b) / 2
+            with k.at(c.x, c.y, 0, rz=math.degrees(math.atan2(t.y, t.x))): k.solid(0, 0, L, .16, h=h)
+            at = lambda u, z, o=0: Vector((*(a + t * u + s * o).xy, g(*(a + t * u).xy) + z))
             for i in range(n + 1): u = L * i / n; [p.log(at(u, -.15, o), at(u + q.uniform(-.05, .05), h + q.uniform(0, .16), o), .036, tone('driftwood', .10, q), n=4, k2=.8) for o in (-1, 1)]
             u = -1.0
             while u < L - .3:
@@ -179,7 +183,7 @@ def beacon(k, x=-60.6, y=-39.6):
         with Shapes(k) as p:
             for h0, h1, c in ((0, 1.55, TRIM), (1.55, 2.60, RED), (2.60, 3.9, TRIM)): r = lambda v: 1.05 - .115 * v; p.grid([ring(r(h0), h0), ring(r(h1), h1)], c, 'boards', 20, True)
             p.put(ring(1.02, 3.9), [tuple(range(6))[::-1]], POST); p.grid([ring(1.02, 3.9), ring(1.02, 4.02)], TRIM, 'wood', 20, True)
-            p.put(ring(1.02, 4.02), [tuple(range(6))], TIMBER); railing(p, ring(.94, 4.02) + ring(.94, 4.02)[:1], .56, TRIM, 4, 2, snow=False, post=.08)
+            p.put(ring(1.02, 4.02), [tuple(range(6))], TIMBER); railing(p, ring(.94, 4.02) + ring(.94, 4.02)[:1], .56, 4, 2, snow=False, post=.08)
             p.grid([ring(.40, 4.02), ring(.40, 4.62)], '#ffd98a', 'led', 20, True, glow=1)
             [p.beam((*ring(.42, 0)[i][:2], 4.02), (*ring(.42, 0)[i][:2], 4.64), .06, .06, RED, caps=(0, 0)) for i in range(6)]
             p.grid([ring(.60, 4.60), ring(.42, 4.80), ring(.05, 5.14)], RED, 'metal', 20, True); p.drift(0, 0, 4.76, .86, .86, .36, n=9, sharp=2)
@@ -195,11 +199,11 @@ def shore_things(k):
     stones = ((-55.0, 8.9, .42), (-54.6, 9.7, .62), (-55.3, .6, .40), (-54.8, -1.0, .55), (-54.9, -5.2, .62), (-54.75, -6.1, .36), (-54.6, 11.9, .60), (-65.4, 7.6, .50), (-66.2, 6.9, .80),
               (-70.2, 2.6, .8), (-70.5, 3.8, .5), (-64.6, -28.6, .85), (-63.7, -29.4, .50), (-58.1, -33.0, .7), (-65.4, -33.8, .8), (-52.6, 17.6, .6), (-69.9, 19.0, .7))
     with Shapes(k) as p:
-        for i, (x, y, r) in enumerate(stones): boulder(p, x, y, g(x, y) + r * .10, r, i + 3)
-    with k.at(-56.25, -8.3, g(-56.25, -8.3) - .04, rz=74, rx=9): rowing_boat(k, Hull(3.5, 1.36, .52), [(0, .42, TAR), (.42, .82, 'mustard'), (.82, 1, TRIM)], seed=9)
-    pole_fence(k, ((-70.1, 7.6), (-70.2, 1.6), (-70.0, -4.6)), seed=1); pole_fence(k, ((-56.3, -11.3), (-55.3, -13.9), (-54.9, -16.6)), seed=2); pole_fence(k, ((-54.6, 15.2), (-55.2, 11.0)), seed=3)
+        for i, (x, y, r) in enumerate(stones): boulder(p, x, y, g(x, y) + r * .10, r, i + 3); k.solid(x, y, 1.7 * r, h=.75 * r)
+    with k.at(-56.25, -8.3, g(-56.25, -8.3) - .04, rz=74, rx=9): k.solid(0, 0, 3.4, 1.2, h=.6); rowing_boat(k, Hull(3.5, 1.36, .52), [(0, .42, TAR), (.42, .82, 'mustard'), (.82, 1, TRIM)], seed=9)
+    pole_fence(k, ((-70.1, 7.6), (-70.2, 1.6), (-70.0, -4.6)), seed=1); pole_fence(k, ((-56.3, -11.3), (-55.3, -13.9), (-54.65, -16.45)), seed=2); pole_fence(k, ((-54.6, 15.2), (-55.2, 11.0)), seed=3)
     photo_board(k, 'river', -64.7, -16.7, 163, seed=1); photo_board(k, 'snow', -63.9, -19.2, 150, seed=2)
-    for x, y in ((-57.9, 5.1), (-55.95, 3.75)): ice_lantern(k, x, y, g(x, y) + .02, .95, .5)
+    for i, (x, y) in enumerate(((-57.9, 5.1), (-55.95, 3.75))): snow_lantern(k, x, y, g(x, y), i + 3); k.solid(x, y, .8, h=.6)
     # somebody's stock of snowballs
     for x, y, up in ((0, 0, 0), (.60, 0, 0), (.30, .52, 0), (.30, .17, .48), (1.05, .75, 0), (1.35, -.45, 0)):
         k.spot('prop_snowball', -57.3 + x, 10.6 + y, g(-57.3 + x, 10.6 + y) + up)

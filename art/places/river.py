@@ -8,25 +8,24 @@ in the kit, and then turned so that its front gable looks west over the river. I
 from shore import *
 
 QUAY = -41.0                                                                                   # the face of the quay wall
-EMPTY = .47                                                                                    # the seed of a window without curtains or plants, so that one sees the goods
 
 @contextmanager
 def stand(k, south, north, front, back, base, skew=0., lean=(0., 0.)):
     """Stand where a house stands: its floor is z = 0. Gives its width, its depth, and where the quay wall runs under it."""
     with k.at((front + back) / 2, (south + north) / 2, base, rz=-90 + skew), k.at(rx=lean[0], ry=lean[1]): yield north - south, back - front, QUAY - (front + back) / 2
 
-def storehouse(k, w, d, h, pitch, col, base, seed, doors={}, drop=0., quay=0., stone='f', trim=TRIM, low=.2, **roofing):
+def storehouse(k, w, d, h, pitch, col, base, seed, doors={}, drop=0., quay=0., stone='f', trim=TRIM, **roofing):
     """Walls, corner boards and a snowy roof, on a stone foot or on posts where the house reaches out over the water."""
-    walls(k, w, d, h, pitch, col, doors, drop=drop, quay=quay, low=low); corner_boards(k, w, d, h, trim, -drop, -low); roof(k, w, d, h, pitch, trim=trim, seed=seed, **roofing)
+    walls(k, w, d, h, pitch, col, doors, drop=drop, quay=quay, low=.2); corner_boards(k, w, d, h, trim, -drop, -.2); roof(k, w, d, h, pitch, trim=trim, seed=seed, **roofing)
     if drop: under_floor(k, w, d, base, drop, quay, seed)
     if stone: footing(k, w, d, base, stone, seed)
     k.solid(0, 0, w + .2, d + .1, h)
 
 
 # ---------- parts of houses that only stand here ----------
-def landing(k, x0, x1, y, deep, z=-.02, rail='flr', posts=None, trim=TRIM, seed=0):
+def landing(k, x0, x1, y, deep, rail='flr', posts=None, seed=0):
     """A platform in front of a door: planks on braces, or on posts that go down to the height `posts`. rail: the sides with a railing."""
-    q = random.Random(seed); n = round((x1 - x0) / .24); e = y - deep
+    z = -.02; q = random.Random(seed); n = round((x1 - x0) / .24); e = y - deep
     with Shapes(k) as p:
         for i in range(n):
             a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
@@ -37,18 +36,18 @@ def landing(k, x0, x1, y, deep, z=-.02, rail='flr', posts=None, trim=TRIM, seed=
             else: p.log((x + q.uniform(-.05, .05), e + .12, posts), (x, e + .12, z - .08), .09, tone(POST, .08, q), n=5, caps=(0, 0))
         A, B, C, D = (x0 + .05, y - .04, z), (x0 + .05, e + .06, z), (x1 - .05, e + .06, z), (x1 - .05, y - .04, z)
         for s, line in (('l', [A, B]), ('f', [B, C]), ('r', [C, D])):
-            if s in rail: railing(p, line, .84, trim, seed + ord(s), snow=True)
+            if s in rail: railing(p, line, .84, seed + ord(s), snow=True)
         p.drift(x0 + (x1 - x0) * .24, y - deep * .60, z - .01, (x1 - x0) * .44, deep * .66, .13, seed=seed, n=10)
         p.drift(x1 - (x1 - x0) * .15, y - deep * .42, z - .01, (x1 - x0) * .26, deep * .74, .16, seed=seed + 1, n=9)
         p.icicles((x0 + .05, e + .03, z - .22), (x1 - .05, e + .03, z - .22), 3.5, .40, seed)
 
-def double_door(k, x, z, w, h, y, col, trim=TRIM, seed=0, turn=(0, 0), brace=True):
+def double_door(k, x, z, w, h, y, col, trim=TRIM, seed=0, turn=(0, 0)):
     """Two leaves in one frame."""
     with Shapes(k) as p:
         for s in (-1, 1): p.board((x + s * (w / 2 + .06), y, z), (x + s * (w / 2 + .06), y, z + h), .12, .07, (0, -1, 0), tone(trim, .03), ends=(0, 0))
         p.board((x - w / 2 - .18, y, z + h + .07), (x + w / 2 + .18, y, z + h + .07), .14, .09, (0, -1, 0), tone(trim, .03))
         p.ridge([(x + (w / 2 + .14) * u, y - .05, z + h + .135) for u in (-1, -.3, .4, 1)], .11, .08, seed)
-    for s, t in zip((-1, 1), turn): plank_door(k, x + s * w / 4, z, w / 2 - .01, h, y, col, trim, s, t, brace, posts=False, seed=seed + s)
+    for s, t in zip((-1, 1), turn): plank_door(k, x + s * w / 4, z, w / 2 - .01, h, y, col, trim, s, t, posts=False, seed=seed + s)
 
 def low_window(k, x, z, y, w=.58, h=.42, room='shed'):
     """A wide pane just above the water, which carries its light out over the river."""
@@ -79,9 +78,9 @@ def name_board(k, words, x, y, z, w, h=.44, col=TRIM, ink=DEEP, size=.33, at=0.)
     with Shapes(k) as p: p.box(x - w / 2, x + w / 2, y - .05, y, z, z + h, col, skip='bu'); p.ridge([(x + w / 2 * u, y - .05, z + h - .005) for u in (-1, -.4, .3, 1)], .12, .08, len(words))
     k.text(words, size, .02, (x + at, y - .06, z + h / 2), col=ink, m='wood', font='wide', space=1.08)
 
-def hanging_sign(k, x, y, z, kind, out=.78):
+def hanging_sign(k, x, y, z, kind):
     """An iron arm over the street with a sign everybody understands: a fish for the fishmonger, a cup of cocoa for the chocolate shop."""
-    c = y - out * .62
+    out = .78; c = y - out * .62
     with Shapes(k) as p:
         p.beam((x, y, z), (x, y - out, z), .035, .035, 'char', 'metal'); p.beam((x, y, z - .34), (x, y - out * .45, z - .02), .025, .025, 'char', 'metal', caps=(0, 0))
         p.ridge([(x, y - out * f, z + .015) for f in (.05, .35, .7, 1.)], .08, .06, 3)
@@ -119,7 +118,7 @@ def goods(k, x, z, y, things):
                 [cut(u + (i - (2 - j) / 2) * .105, half(.10, .085, (0, .03 + j * .08)), '#5b2c1c' if (i + j) % 2 else '#7d4527', .020 + .002 * j) for j in range(3) for i in range(3 - j)]
                 cut(u, [(-.17, 0), (.17, 0), (.17, .03), (-.17, .03)], 'gold')
 
-def log_walls(k, w, d, h, pitch, col=SILVER, seed=0):
+def log_walls(k, w, d, h, pitch, seed=0):
     """Squared gray logs that cross at the corners, and boards in the gables."""
     q = random.Random(seed); n = round(h / .23); r = h / n; rise = math.tan(math.radians(pitch)) * w / 2
     with Shapes(k) as p:
@@ -128,12 +127,12 @@ def log_walls(k, w, d, h, pitch, col=SILVER, seed=0):
             for i in range(n + (shift == 0)):
                 z = r * (i + shift) + (0 if shift else .04)
                 if z >= h: continue
-                e, c1 = r / 2 - (.002 if shift else .015), tone(col, .06, q); p.rail([at(-W / 2 - .17, -D / 2 + .05, z), at(W / 2 + .17, -D / 2 + .05, z)], 2 * e, .20, c1, sides='tlr', up=at(0, -1, 0))
-                if not shift: m = z + r / 2; p.put([at(s * (W / 2 + .02), -D / 2 - .01, v) for s, v in ((-1, m - .03), (1, m - .03), (1, m + .03), (-1, m + .03))], [(0, 1, 2, 3)], lin(col) * .28)    # moss
+                e, c1 = r / 2 + (.001 if shift else -.015), tone(SILVER, .06, q); p.rail([at(-W / 2 - .17, -D / 2 + .05, z), at(W / 2 + .17, -D / 2 + .05, z)], 2 * e, .20, c1, sides='tlr', up=at(0, -1, 0))
+                if not shift: m = z + r / 2; p.put([at(s * (W / 2 + .02), -D / 2 - .01, v) for s, v in ((-1, m - .03), (1, m - .03), (1, m + .03), (-1, m + .03))], [(0, 1, 2, 3)], lin(SILVER) * .28)    # moss
                 # the ends that stick out have a back
                 for a, b in ((-W / 2 - .17, -W / 2), (W / 2, W / 2 + .17)):
                     p.put([at(b, -D / 2 + .15, z - e), at(a, -D / 2 + .15, z - e), at(a, -D / 2 + .15, z + e), at(b, -D / 2 + .15, z + e)], [(0, 1, 2, 3)], c1)
-            if not shift: p.flat([(-W / 2, h - .06), (W / 2, h - .06), (W / 2, h), (0, h + rise), (-W / 2, h)], lambda u, v: at(u, -D / 2 - .03, v), tone(col, .03, q) * .85, 'boards')
+            if not shift: p.flat([(-W / 2, h - .06), (W / 2, h - .06), (W / 2, h), (0, h + rise), (-W / 2, h)], lambda u, v: at(u, -D / 2 - .03, v), tone(SILVER, .03, q) * .85, 'boards')
 
 
 # ---------- the row, from the bridge to the north ----------
@@ -149,7 +148,7 @@ def fish_shop(k):
             with Shapes(k) as p: [p.put([(.70 + u, side - .062 - .004 * (i == 0), 1.88 + v) for u, v in f], [tuple(range(len(f)))], '#2b6f7c') for i, f in enumerate(fish(.62)[:4])]
             [pane(k, x, .46, .68, .84, y=side, room='shop', cap=False) for x in (-.92, .92)]; barn_lamp(k, 0, side, 1.44, .36, .8)
         with k.at(rz=180):                                                                     # the lane side
-            house_door(k, .68, .86, 1.86, -b, room='shop', step=0, seed=2); pane(k, -.72, .62, 1.12, 1.10, 3, 2, -b, 'shop', inside=EMPTY); barn_lamp(k, 0, -b, 2.42, p=.7)
+            house_door(k, .68, .86, 1.86, -b, room='shop', step=0, seed=2); pane(k, -.72, .62, 1.12, 1.10, 3, 2, -b, 'shop'); barn_lamp(k, 0, -b, 2.42, p=.7)
             goods(k, -.72, .62, -b - .015, ((0, 'catch'), (0, 'smoked')))
             hanging_sign(k, -1.45, -b, 2.60, 'fish'); pane(k, 0, 2.90, .56, .60, y=-b, cap=False)
         chimney(k, .62, .45, 3.3, 1.95, .52, seed=1)
@@ -171,7 +170,7 @@ def great_store(k):
     base, drop = 2.5, 1.35
     with stand(k, -10.15, -5.75, -42.15, -37.6, base, .7, (-.5, .5)) as (w, d, quay):
         f = -d / 2; storehouse(k, w, d, 3.25, 40, DEEP, base, 3, dict(f=[(-.92, .92, 0, 1.95), (-.46, .46, 2.92, 3.95)], b=[(-1.32, .52, 0, 1.92)]), drop, quay, '', snow=.36, front=.56, over=.40, sag=.08)
-        double_door(k, 0, 0, 1.80, 1.92, f, RED, seed=6); k.window(0, 2.94, .90, .98, f - .004, 'shed', 1, spill=1.3)
+        double_door(k, 0, 0, 1.80, 1.92, f, RED, seed=6); glass(k, 0, 2.94, .90, .98, f - .004, 'shed', spill=1.3)
         [plank_door(k, s * .46, 2.94, .45, .98, f, RED, hinge=s, turn=112 + 10 * s, brace=False, posts=False, seed=8 + s) for s in (-1, 1)]
         with Shapes(k) as p: [p.board((-.62, f, z), (.62, f, z), .13, .07, (0, -1, 0), TRIM) for z in (2.86, 4.00)]
         for x in (-1.60, 1.60): pane(k, x, .82, .56, .74, y=f, room='shed'); low_window(k, x * .95, -.98, f)
@@ -195,7 +194,7 @@ def chocolate_shop(k):
                     tip = (x - .42 + .84 * i / 8 + q.uniform(-.05, .05), f - .18 - q.uniform(.02, .14), .62 + q.uniform(0, .10))
                     p.log((x - .34 + .68 * i / 8, f - .18, .44), tip, .05, tone('spruce', .12, q), m='leaf', n=3, k2=.2, caps=(0, 0))
         with k.at(rz=180):
-            house_door(k, -.70, .84, 1.86, f, col=DEEP, room='shop', step=0, seed=3); pane(k, .58, .56, 1.18, 1.14, 3, 2, f, 'shop', inside=EMPTY); goods(k, .58, .56, f - .015, ((-.39, 'cake'), (0, 'pralines'), (.39, 'cake')))
+            house_door(k, -.70, .84, 1.86, f, col=DEEP, room='shop', step=0, seed=3); pane(k, .58, .56, 1.18, 1.14, 3, 2, f, 'shop'); goods(k, .58, .56, f - .015, ((-.39, 'cake'), (0, 'pralines'), (.39, 'cake')))
             name_board(k, 'SUKLAA', 0, f, 2.10, 2.1, .42, DEEP, 'gold', .30); hanging_sign(k, 1.28, f, 2.50, 'cup'); pane(k, 0, 3.02, .52, .62, y=f, cap=False)
         with k.at(rz=90): bracket_lantern(k, -.5, -w / 2, 1.95, p=.7)                          # it lights the steps between the houses
         chimney(k, -.55, .35, 3.6, 2.0, .48, seed=2)
@@ -207,7 +206,7 @@ def boat_store(k):
         f = -d / 2; walls(k, w, d, 1.9, 35, FADED, dict(f=[(-1.32, .24, 0, 1.68), (-1.05, 1.05, -2.02, -.92)], b=[(-.46, .46, 0, 1.66)]), drop=drop, quay=quay, low=.2)
         corner_boards(k, w, d, 1.9, WORN, -drop, -.2); roof(k, w, d, 1.9, 35, trim=WORN, seed=5, bare=(0, .46), snow=.33, sag=.10, front=.50)
         k.solid(0, 0, w + .2, d + .1, 2)
-        k.window(0, -2.08, 2.1, 1.16, f + .02, 'shed', 1, spill=1.6); double_door(k, -.54, 0, 1.54, 1.65, f, '#8f3d2e', WORN, 12); low_window(k, 1.05, .72, f, .60, .60)
+        glass(k, 0, -2.08, 2.1, 1.16, f + .02, 'shed', spill=1.6); double_door(k, -.54, 0, 1.54, 1.65, f, '#8f3d2e', WORN, 12); low_window(k, 1.05, .72, f, .60, .60)
         pane(k, 0, 2.18, .52, .50, y=f, room='shed', trim=WORN, cap=False); bracket_lantern(k, .46, f, 1.86); landing(k, -1.5, .5, f, .62, rail='', seed=9)
         with Shapes(k) as p:                                                                   # the frame of the dock
             for s in (-1, 1): p.board((s * 1.13, f, -2.6), (s * 1.13, f, -.90), .16, .09, (0, -1, 0), WORN, ends=(0, 0))
@@ -260,7 +259,7 @@ def boathouse(k):
     base = .95
     with stand(k, 16.0, 19.1, -42.4, -39.75, base, -3.5, (.3, -.7)) as (w, d, _):
         f = -d / 2; storehouse(k, w, d, 1.95, 39, FADED, base, 9, dict(f=[(-1.05, 1.05, 0, 1.78)]), stone='frl', trim=WORN, snow=.33, front=.52, back=.12, sag=.09)
-        k.window(0, .02, 2.08, 1.74, f + .01, 'shed', 1, spill=1.5)
+        glass(k, 0, .02, 2.08, 1.74, f + .01, 'shed', spill=1.5)
         double_door(k, 0, 0, 2.08, 1.75, f, '#7d3428', WORN, 21, (64, 0)); pane(k, 0, 2.18, .48, .42, 2, 1, f, 'shed', trim=WORN, cap=False); bracket_lantern(k, 1.34, f, 1.66)
         with k.at(rz=-90):
             pane(k, .45, .72, .60, .62, y=-w / 2, room='shed', trim=WORN, cap=False)
@@ -301,9 +300,9 @@ def waterside(k):
              jetty(k, (-41.15, 3.95), (-46.6, 4.80), 1.20, .50, 4, {(0, -1), (3, 1), (2, -1)}, sag=.10),
              jetty(k, (-42.75, 7.35), (-42.45, 11.6), 1.30, .44, 6, {(2, -1)}, sag=.08))
     for at, candles in zip(decks, (((1.1, -.62), (3.3, -.60), (5.9, -.62)), ((1.15, -.48), (3.55, -.46)), ((.55, -.52), (4.45, -.50)), ((2.6, .38), (4.95, -.36)), ((.65, -.42), (3.45, -.44)))):
-        for u, v in candles: ice_lantern(k, *at(u, v), 1., 0, far=True)                        # candles in ice along the edge, their light doubled by the water
-    for x, y, p_ in ((-43.55, 17.35, 0), (-44.55, 16.35, .6), (-45.10, 15.05, 0)): ice_lantern(k, x, y, .06, 1.1, p_)
-    for y in (4.75, 7.25): ice_lantern(k, -40.62, y, 2.45, 1., 0, far=True)
+        for u, v in candles: ice_lantern(k, *at(u, v))                                         # candles in ice along the edge, their light doubled by the water
+    for x, y in ((-43.55, 17.35), (-44.55, 16.35), (-45.10, 15.05)): ice_lantern(k, x, y, .06, 1.1)
+    for y in (4.75, 7.25): ice_lantern(k, -40.62, y, 2.45)
     steps(k, (-41.45, -10.55, 2.42), (-41.45, -12.75, .56), .85, 3, 'r'); q = random.Random(41)
     with Shapes(k) as p:
         p.box(-41.95, -40.95, -10.66, -10.17, 2.32, 2.42, TIMBER, skip='u'); ladder(p, (-41.40, 3.95, .30), (-41.05, 3.95, 3.25), .42, seed=8)
@@ -396,12 +395,12 @@ def frozen_edges(k):
         for i, (x, y, w, d, n, h) in enumerate(((-53.2, 8.9, 1.7, 2.8, 16, 1.35), (-53.3, -7.4, 1.4, 2.4, 13, 1.25), (-53.0, -13.0, 1.5, 2.2, 11, 1.3), (-52.4, 14.6, 2.6, 2.6, 18, 1.5), (-47.6, 21.6, 4.2, 1.8, 20, 1.5))):
             reeds(p, x, y, w, d, n, i, h)
 
-def reeds(p, x, y, w, d, n, seed=0, tall=1.3, lean=(.16, .07)):
+def reeds(p, x, y, w, d, n, seed=0, tall=1.3):
     """Dry reeds that stand in the ice all winter: a stem, and a plume that hangs over with the wind."""
     q = random.Random(seed)
     for _ in range(n):
         a, r = q.uniform(0, 6.28), math.sqrt(q.random()); o = Vector((x + math.cos(a) * r * w / 2, y + math.sin(a) * r * d / 2, -.05))
-        h = tall * q.uniform(.6, 1.1) * (1.1 - .35 * r); t = o + Vector((lean[0] * h + q.gauss(0, .10), lean[1] * h + q.gauss(0, .10), h))
+        h = tall * q.uniform(.6, 1.1) * (1.1 - .35 * r); t = o + Vector((.16 * h + q.gauss(0, .10), .07 * h + q.gauss(0, .10), h))
         c = tone(q.choice(('hay', '#d9a758', '#b98a4e')), .10, q); p.log(o, t, .017, c, m='leaf', n=3, k2=.7, caps=(0, 0))
         p.log(t - Vector((0, 0, .04)), t + Vector((.16, .05, .20)), .042, tone('#8f6a52', .10, q), m='leaf', n=3, k2=.2, caps=(1, 0))
 
@@ -420,8 +419,8 @@ def lane(k):
         for x, y, s in ((-37.72, -5.55, 1.05), (-37.98, -5.35, .95), (-37.60, .30, 1.05)): milk_churn(p, x, y, g(x, y) - .02, s)
     with k.at(-37.70, -16.45, g(-37.70, -16.45), rz=90): bench(k, 1.05); k.solid(0, .05, 1.05, .5, h=.9)
     with k.at(-37.32, 8.20, g(-37.32, 8.20), rz=90): bench(k, 1.1, 'duck'); k.solid(0, .05, 1.1, .5, h=.9)
-    ice_lantern(k, -37.60, -17.35, g(-37.60, -17.35)); cat(k, -37.62, -15.52, g(-37.62, -15.52) - .01, 10)
-    with k.at(-37.62, -3.98, g(-37.62, -3.98), rz=96): kicksled(k, RED, 'mustard'); k.solid(-.1, 0, 1.3, .5, h=.9)
+    snow_lantern(k, -37.55, -17.40, g(-37.55, -17.40)); cat(k, -37.62, -15.52, g(-37.62, -15.52) - .01, 10)
+    with k.at(-37.66, -4.36, g(-37.66, -4.36), rz=96): kicksled(k, RED, 'mustard'); k.solid(-.1, 0, 1.3, .5, h=.9)
     with k.at(-37.10, 10.75, g(-37.10, 10.75), rz=64): kicksled(k, 'teal'); k.solid(-.1, 0, 1.3, .5, h=.9)
     oat_sheaf(k, -38.05, -.95, g(-38.05, -.95), 2.3)
     # lights from gable to gable, 4.6 m above the street, because the camera that follows a car has to pass under them

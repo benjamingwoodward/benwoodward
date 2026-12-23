@@ -32,7 +32,7 @@ def seismometer(k):
     with k.at(0, .20): wall(k, -WIDE / 2, WIDE / 2, lambda x: HIGH, z0=LOW, col=NAVY, deep=0, step=2.3, m='plaster')
     with k.at(0, .26, rz=180): wall(k, -WIDE / 2, WIDE / 2, lambda x: HIGH, z0=LOW, col=BEAM, deep=0, step=2.3)
     for s in (1, -1): block(k, .22, .30, HIGH - LOW, (s * WIDE / 2, .18, LOW), skip='bt', sub=1.4, **wood); rod(k, (s * 1.45, .30, HIGH - .5), (s * 1.45, 1.45, -.1), .055, BEAM, 4, 'wood')
-    block(k, WIDE + .44, .36, .18, (0, .18, HIGH), skip='', sub=1.5, **wood); letters(k, 'SEISMOMETER', .335, (-.63, .20, 2.83), '#fff3d6', 1.5, 6, .04)
+    block(k, WIDE + .44, .36, .18, (0, .18, HIGH), skip='', sub=1.5, **wood); letters(k, 'SEISMOMETER', .335, (TRACE['x'], .20, 2.83), '#fff3d6', 1.5, 6, .04)
     # the paper and the two drums that pull it
     (x0, x1), y, lo, tall = DRUMS, PAPER['y'], PAPER['z'], PAPER['h']; sheet = dict(m='sign', keep=True, smooth=0)
     k.mesh([(x0, y, lo), (x1, y, lo), (x1, y, lo + tall), (x0, y, lo + tall)], [(0, 1, 2, 3)], col='#fdf5e0', **sheet); k.panel('trace', TRACE['w'], TRACE['h'], (TRACE['x'], y - .01, lo + tall / 2))

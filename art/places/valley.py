@@ -12,7 +12,7 @@ import island
 from island import ground
 
 WOOD, PALE, HAY, RED, SUN, SEA, INK = '#b98552', '#e3bd86', '#e6b84f', '#cf4431', '#f0b545', '#2f9a93', '#2a2830'
-SAND, WHITE = ('#f4d08c', '#f0c87e', '#f7d99c'), '#fbf4e4'
+SAND, WHITE = ('#fbe4b4', '#f8dba2', '#fdedc8'), '#fbf4e4'
 BOARDS, DECK, PAINTS = (WOOD, PALE, '#c99660', '#a06c43'), (PALE, '#efcf9c', '#dcb079', '#f4dab0'), (RED, SEA, SUN, WHITE)         # new and old wood, new wood only, and what was painted before
 
 # ---------- the track ----------
@@ -44,9 +44,11 @@ def brook():
     L, _ = island.spline(BROOK, .5); lie = np.interp(L[:, 1], [-37.6, -35.6, -34, -32, -30, -27.8], [POND + .02, POND + .12, 2.72, 3.12, 3.55, 4.1]); return np.c_[L, np.minimum.accumulate(lie)]
 
 def bed():
-    """Pads and surfaces for the ground: the track is level from side to side and lies a hand above it, and water lies lower than its banks."""
+    """Pads and surfaces for the ground: the track is level from side to side and lies a hand above it, without grass below it, and water lies lower than its banks."""
     pads, r = [], lambda *v: [round(float(q), 2) for q in v]; ways = [dict(kind='snow', at=[x, y], r=round(w * 1.15, 2), soft=.35) for x, y, w, *_ in SNOW]
-    for s in np.arange(DOWN - 1.2, LONG + .1, 1.0): x, y, z, a = way(s); pads.append(dict(at=r(x, y), rz=round(a, 1), w=2 * HALF + .9, d=1.3, h=round(z - .20, 2), soft=1.8))
+    for s in np.arange(DOWN - 1.2, LONG + .1, 1.0):
+        x, y, z, a = way(s); pads.append(dict(at=r(x, y), rz=round(a, 1), w=2 * HALF + .9, d=1.3, h=round(z - .20, 2), soft=1.8))
+        if s > FOOT + 1: ways.append(dict(kind='sand', at=r(x, y), r=HALF + .1, soft=.3))
     for x, y, w, d, rz in ((-6.3, -38.0, 2.6, 2.6, 0), (-4.3, -38.3, 2.6, 3.8, 0), (-1.9, -38.3, 2.8, 2.6, 0)): pads.append(dict(at=[x, y], rz=rz, w=w, d=d, h=round(POND - .65, 2), soft=1.0))
     for x, y, z in brook()[1:-3:2]: pads.append(dict(at=r(x, y), w=.5, d=.5, h=round(z - .3, 2), soft=.9)); ways.append(dict(kind='rock', at=r(x, y), r=.6, soft=.4))
     return dict(pads=pads, surfaces=ways)
@@ -145,21 +147,21 @@ def curbs():
     for side in (1, -1):
         s, i = DOWN - .4, 0
         while s < LONG - .2:
-            inside = BEND[int(s / STEP)] * side > .12; e = min(s + (1.05 if inside else q.uniform(2.4, 3.6)), LONG + .05); i += 1
-            strip([on(t, side * (HALF + .16), -.06 + (0 if inside else q.uniform(-.02, .04))) for t in np.linspace(s, e - .03, 2 if inside else 4)], .34, .40, (RED, WHITE)[i % 2] if inside else WHITE)
+            inside = BEND[int(s / STEP)] * side > .12; e = min(s + (1.05 if inside else q.uniform(1.7, 2.9)), LONG + .05); i += 1
+            strip([on(t, side * (HALF + .16), -.06 + (0 if inside else q.uniform(-.02, .04))) for t in np.linspace(s, e - .03, 2 if inside else 3)], .34, .40, (RED, WHITE)[i % 2] if inside else (WHITE, '#f1e4ca', '#fffaf0')[i % 3])
             a, b = (on(t, side * (HALF + .30), -.18) for t in (s, e)); c, d = (Vector((p.x, p.y, low(p.x, p.y) - .1)) for p in (a, b))
             if side > 0 and max(a.z - c.z, b.z - d.z) > .25 and abs((s + e) / 2 - OVER) > 1: flat([[a, b, d, c]], '#a06c43')      # above the pond the ground falls away, and boards hold it
             s = e
 
 def bank(s0, s1, side, high=1.0, seed=1):
     """The outside of a curve: old boards side by side, leaning outward. Some still wear the paint of what they were before. They stand on the ground, only the brook has to get through."""
-    q = random.Random(seed); n = round((s1 - s0) / .46); lean = lambda t, h: on(t, side * (HALF + .36 + .42 * h), h)
+    q = random.Random(seed); n = round((s1 - s0) / .46); lean = lambda t, h: on(t, side * (HALF + .47 + .42 * h), h)
     def foot(t): p = lean(t, 0); return lean(t, -.05 if abs(t - OVER) < .8 else min(low(p.x, p.y) - .1 - p.z, -.05))
     for i in range(n):
         s, e = s0 + (s1 - s0) * (i + .04) / n, s0 + (s1 - s0) * (i + .96) / n; h = (high + q.uniform(-.07, .10)) * min(1, (i + 1) / 5, (n - i) / 5) ** .5; out = (on(s, 3 * side) - on(s, 0)).normalized() * .07
         f = [foot(s), foot(e), lean(e, h), lean(s, h)]; b = [p + out for p in f]; faces = [f, b[::-1], [f[3], f[2], b[2], b[3]]]
         flat([g[::side] for g in faces], q.choice(BOARDS) if q.random() < .8 else q.choice(PAINTS))
-    for i in range(3, n - 2, 5): s = s0 + (s1 - s0) * i / n; p = on(s, side * (HALF + 1.3)); beam((p.x, p.y, low(p.x, p.y) - .1), on(s, side * (HALF + .68), high * .72), .11)      # what holds them up
+    for i in range(3, n - 2, 5): s = s0 + (s1 - s0) * i / n; p = on(s, side * (HALF + 1.06)); beam((p.x, p.y, low(p.x, p.y) - .1), on(s, side * (HALF + .84), high * .72), .11)      # what holds them up
 
 def bale(x, y, z, a):
     """Pressed hay with two red strings."""
@@ -256,7 +258,6 @@ def herd():
     x, y, z, a = way(53); stand('sheep1', x, y, a + 180 + 12, z)
     for i, (x, y, a) in enumerate(((4.6, -36.6, 70), (6.3, -35.6, 215), (11.8, -37.6, 130), (19.4, -41.9, 250)), 2): stand(f'sheep{i}', x, y, a)
     stand('drake1', -3.3, -38.4, 60, POND); stand('duck1', -4.7, -37.6, 100, POND); stand('duck2', -5.4, -39.0, 200, POND)
-    for x, y, h in ((-8.1, -37.9, 1.5), (-7.4, -39.4, 1.7), (-6.0, -40.5, 1.4), (-5.4, -35.9, 1.6), (-3.9, -35.7, 1.3)): k.spot('bush_reeds', x, y, min(low(x, y), POND), x * 50 % 360); k.meta['spots'][-1].update(h=h)
 
 
 def build():

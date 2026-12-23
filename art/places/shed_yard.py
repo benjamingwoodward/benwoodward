@@ -77,22 +77,17 @@ def easel(k, id, w, h, col, low=.52, tilt=15):
 
 
 # ---------- the test track ----------
-def track(k, a=3.05, b=1.95, lane=.88):
-    """Drawn with chalk: a lane between two ovals with a start line and an arrow, and room in the middle for the electric car."""
-    oval = lambda p, q, n=22: [((abs(math.cos(t)) ** .72) * math.copysign(p, math.cos(t)), (abs(math.sin(t)) ** .72) * math.copysign(q, math.sin(t))) for t in (i * math.tau / n for i in range(n))]
-    chalk(k, oval(a, b), .13, closed=True, fine=1); chalk(k, oval(a - lane, b - lane * .85), .11, closed=True, seed=5, fine=1)
+def track(k, a=2.7, b=1.4):
+    """One white line on the ground, and a start line with checks. The electric car follows it: src/world/places/cart.js knows the same oval."""
+    chalk(k, [(a * math.cos(t), b * math.sin(t)) for t in (i * math.tau / 24 for i in range(24))], .22, closed=True, wobble=.015, fine=2)
     for i in range(4):
-        for j in range(2): patch(k, [(-.10, -.10), (.10, -.10), (.10, .10), (-.10, .10)], (a - .74 + i * .20, -.10 + j * .20, .05), col=(WHITE, BLACK)[(i + j) % 2], m='sign')
-    x = -a + lane / 2
-    for P in ([(x, .70), (x, -.55)], [(x - .24, -.22), (x, -.58), (x + .24, -.22)]): chalk(k, P, .12, fine=1, seed=7)
-    tire(k, (1.35, -b - .34, 0), CREAM); k.solid(1.35, -b - .34, .8, 0, .25)
+        for j in range(2): patch(k, [(-.13, -.13), (.13, -.13), (.13, .13), (-.13, .13)], (a - .39 + i * .26, -.13 + j * .26, .11), col=(WHITE, BLACK)[(i + j) % 2], m='sign')
 
-def tire(k, at, col, r=.40, w=.22): k.lathe([(r * .56, .02), (r * .86, 0), (r, w * .28), (r, w * .72), (r * .86, w), (r * .56, w - .02), (r * .56, .02)], at, col=col, n=14, smooth=50)
-
-def charger(k, to):
+def charger(k):
     """A post with a cable for the electric car, and a little sun on top that feeds it."""
     block(k, .30, .22, 1.35, col='#f3eee3', skip='b', gloss=.3); block(k, .34, .26, .10, (0, 0, 1.35), col=TEAL, skip='b'); block(k, .18, .02, .16, (0, -.11, 1.02), col='#8dffa6', skip='kb', glow=.9, m='led'); k.slab([(-.02, .19), (.07, .03), (.0, .03), (.03, -.17), (-.07, .01), (.0, .01)], .02, (0, -.12, .68), col='orange', b=0)
-    k.tube([(.15, 0, .80), (.42, -.06, .62), (.46, -.20, .10), *to], .034, col='orange', n=4); k.lamp(0, -.30, 1.1, 1.6, '#9dffb4', .20, .06, 0); rod(k, (0, 0, 1.4), (0, 0, 1.95), .03, **STEEL); block(k, .80, .56, .05, (0, .02, 1.95), (34, 0, 0), '#17397d', '', m='metal', gloss=.9); k.solid(0, 0, .4, .3, 1.5)
+    for i, r in enumerate((.23, .18)): k.tube([(-.20 - i * .05, r * math.sin(t), .80 + r * math.cos(t)) for t in (q * math.tau / 10 for q in range(11))], .034, col='orange', n=4)      # the cable, coiled up on its hook
+    block(k, .07, .09, .20, (-.22, -.20, .42), col=BLACK, skip='t'); k.lamp(0, -.30, 1.1, 1.6, '#9dffb4', .20, .06, 0); rod(k, (0, 0, 1.4), (0, 0, 1.95), .03, **STEEL); block(k, .80, .56, .05, (0, .02, 1.95), (34, 0, 0), '#17397d', '', m='metal', gloss=.9); k.solid(0, 0, .4, .3, 1.5)
 
 def bench(k, w=2.9, d=1.05, h=.84):
     """The test bench, out here because the wind tunnel is too loud for the hall."""

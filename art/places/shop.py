@@ -321,7 +321,7 @@ def post_box(x, y, rz):
         k.box(.012, .012, .20, (.285, .05, .78), col='orange', b=0); k.box(.012, .13, .08, (.285, 0, .96), col='orange', b=0); k.solid(0, 0, .6, h=1.3)
 
 def trailer(x, y, rz=0):
-    """Hitched to the bicycle and already full."""
+    """Hitched to the bicycle and already full. It stands close to the rollers, so that whatever falls off them falls into it."""
     q = random.Random(31)
     with k.at(x, y, lie(x, y) + .02, rz=rz):
         for s in (1, -1):
@@ -349,7 +349,7 @@ def drone_tower(x, y):
         ring = [(.80 * math.cos(i * math.tau / 28), .80 * math.sin(i * math.tau / 28), z + .055) for i in range(28)]; k.tube(ring, .017, col='signal', n=4, round=False, closed=True, glow=1, m='led')
         with k.at(0, 0, z + .052, rx=-90): marks(k, [(s * .38, 0, .075, .62, 'cream') for s in (1, -1)] + [(0, s * .28, .70, .075, 'cream') for s in (1, -1)])
         for a in (.4, 3.54): k.lamp(.8 * math.cos(a), .8 * math.sin(a), z + .12, 3.0, 'signal', .5, .05, .4)
-        with k.at(-.86, .30, z): k.tube([(0, 0, -.3), (0, 0, 1.15)], .020, col='cream', n=6, round=False, m='metal'); wind_sock()
+        with k.at(-.38, .86, z, rz=155): k.tube([(0, 0, -.3), (0, 0, 1.15)], .020, col='cream', n=6, round=False, m='metal'); wind_sock()      # behind the pad, and it blows away from it: the drone needs the sky above
         with k.at(-.16, -.02, g):                                                         # a ladder
             for s in (1, -1): k.tube([(s * .19, -.55, 0), (s * .19, -.98, z + .35 - g)], .022, col='pine', n=5, round=False, m='wood')
             for i in range(8): t = (i + .8) / 9; k.tube([(-.19, -.55 - .43 * t, (z + .35 - g) * t), (.19, -.55 - .43 * t, (z + .35 - g) * t)], .015, col='pine', n=5, round=False, m='wood')
@@ -406,7 +406,7 @@ def cat(x, y, z, rz):
 def yard():
     mountain(6.05, -2.25); packing_table(1.75, -2.75, -10); ribbon(RIBBON); hand_truck(4.35, -.95, 24)
     conveyor(6.82, -.35, 5.35); order_gate(6.82, .50); shelves(HOUSE[0] + W / 2 + .02, 2.55, 5.45)
-    trailer(6.54, 6.45, 3); bicycle(k, (6.36, 8.40, lie(6.36, 8.40)), 6, load=True); drone_tower(5.2, 11.0); post_box(6.95, -7.35, 16)
+    trailer(6.60, 6.02, 3); bicycle(k, (6.42, 7.97, lie(6.42, 7.97)), 6, load=True); drone_tower(5.2, 11.0); post_box(6.95, -7.35, 16)
     # the stool somebody just got up from, with a hoodie on it
     with k.at(1.6, -3.75, 0, rz=30): k.cyl(.19, .05, (0, 0, .52), col='oak', n=16, b=.012, seg=1, m='wood'); [k.tube([(.10 * math.cos(a), .10 * math.sin(a), .52), (.20 * math.cos(a), .20 * math.sin(a), 0)], .016, col='oak', n=5, round=False, m='wood') for a in (0, 1.57, 3.14, 4.71)]; soft(k, .42, .34, .13, (.02, .02, .55), (4, 6, 20), 'navy', n=2)
     open_carton(k, .52, .44, .34, (.15, -3.55, 0), 24, flaps=(30, 48, 12, 66), fill=None); cat(.15, -3.55, .02, 50)
@@ -438,7 +438,7 @@ def by_the_sea(s=110.5):
 
 def facts():
     """What the car bumps into, where trees stand, and where loose parcels lie."""
-    k.solid(*HOUSE, W + .2, D + .2, 7); k.solid(6.05, -2.3, 3.1, h=2); k.solid(1.75, -2.75, 2.3, 1.0, 1); k.solid(6.82, 2.6, .8, 5.4, 1); k.solid(6.54, 6.45, 1.1, 1.3, 1.3); k.solid(6.36, 8.4, .6, 1.9, 1.1)
+    k.solid(*HOUSE, W + .2, D + .2, 7); k.solid(6.05, -2.3, 3.1, h=2); k.solid(1.75, -2.75, 2.3, 1.0, 1); k.solid(6.82, 2.6, .8, 5.4, 1); k.solid(6.60, 6.02, 1.1, 1.3, 1.3); k.solid(6.42, 7.97, .6, 1.9, 1.1)
     for x, y, t in ((8.05, -3.1, 20), (8.35, -1.9, -35), (7.95, -4.2, 70), (8.75, -2.9, 10), (8.15, -.7, 50), (8.6, .9, -12), (9.3, -1.3, 34), (7.7, -6.0, 5), (8.35, -5.4, -50), (8.3, 4.6, 24), (7.9, 7.3, -28), (9.9, 2.6, 64), (10.6, -4.0, 15)): k.spot('prop_parcel', x, y, lie(x, y), t)
     for kind, x, y in (('oak', -3.4, 4.6), ('birch', -5.6, .6), ('birch', 1.6, 9.4), ('oak', -1.6, 9.2), ('birch', 16.6, 4.2), ('oak', 15.8, -9.6)): k.spot('tree_' + kind, x, y, lie(x, y))
 

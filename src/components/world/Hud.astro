@@ -244,7 +244,7 @@ const summit = story[story.length - 1];
         <div class="slot" data-id={chapter.id}>
           <article class="card" aria-label={`${chapter.age}. ${chapter.title}`}>
             <div class="body">
-              <div class="years">
+              <div class="years" data-photos={chapter.photos.length || undefined}>
                 <div class="figure" data-text={chapter.stamp.replaceAll(",", "")} aria-hidden="true"><svg></svg><canvas></canvas></div>
                 <div class="view" aria-hidden="true"><canvas></canvas><svg><use href={`#view-${chapter.id}`} /></svg></div>
                 <p class="sr-only">{chapter.age}</p>
@@ -267,7 +267,7 @@ const summit = story[story.length - 1];
               )}
             </div>
             <div class="foot">
-              {chapter.photos.length > shown && <button type="button" class="plain" data-photo="0">{chapter.photos.length} photos</button>}
+              {chapter.photos.length > 1 && <button type="button" class="plain" data-photo="0" data-seen={chapter.photos.length > shown ? undefined : ""}>{chapter.photos.length} photos</button>}
               {chapter.links.map(({ label, href }) => <a class="plain" href={href} target="_blank" rel="noopener" set:text={label} />)}
               <button type="button" class="plain more" data-more>More</button>
               <button type="button" class="plain close" data-close="card">Close</button>

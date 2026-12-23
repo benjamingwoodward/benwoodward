@@ -218,6 +218,11 @@ export function makeInput(element, { ring = true } = {}) {
   listen(element, 'contextmenu', event => event.preventDefault());                                        // the right button looks around
   listen(window, 'pointerdown', event => { clicked = event.target; });
 
+  // An iPhone shows its magnifying glass when a finger comes down twice, unless the page takes the touch for itself. That is only done
+  // while somebody drives: at other times a swipe scrolls the page, and it should not have to wait for this.
+  const takeTouch = event => event.preventDefault();
+  listen(element, 'touchstart', takeTouch);
+
   listen(window, 'blur', releaseAll);
   listen(window, 'pagehide', releaseAll);
   listen(document, 'visibilitychange', () => { if (document.hidden) releaseAll(); });
@@ -273,7 +278,12 @@ export function makeInput(element, { ring = true } = {}) {
       return wishes;
     },
     /** While something else needs the visitor: the car gets nothing, the arrow keys scroll. Map, sound, enter and back still work. */
-    pause(yes) { if (yes === paused) return; paused = yes; releaseAll(); },
+    pause(yes) {
+      if (yes === paused) return;
+      paused = yes;
+      releaseAll();
+      if (yes) element.removeEventListener('touchstart', takeTouch); else listen(element, 'touchstart', takeTouch);
+    },
     /** What was used last: 'keys', 'mouse', 'touch' or 'pad'. */
     get kind() { return kind; },
     /** The pull that is going on, for drawing it: { x, y (where it began), dx, dy }, in pixels of the window. Or null. */

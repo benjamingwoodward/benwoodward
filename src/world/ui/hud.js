@@ -20,7 +20,7 @@ const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: '
  * touch: the visitor drives with a finger. reduced: the visitor asked for less motion.
  *
  * Events: clear when the drawing on the sheet has given way to the island, drive, auto, skip, read, jump(id), map(open), sound(on),
- * card(null) when the visitor puts a card away, photo(open) while somebody looks at a photo or reads a sheet that is pulled up, free(rect).
+ * card(null) when the visitor puts a card away, photo(open) while somebody looks at a photo, free(rect).
  * Keys that drive are only watched here, never taken away.
  */
 export function makeHud(section, { story, reached = [], touch, reduced }) {
@@ -125,8 +125,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (open === chart.isOpen || (open && !isOpen())) return;
     const inside = chart.holds(document.activeElement);
     chart.show(open);
-    if (inside && !open) mapButton.focus();
     hud.toggleAttribute('data-map', open);
+    if (inside && !open) mapButton.focus();
     mapButton.setAttribute('aria-expanded', open);
     tell('map', open);
     moved();
@@ -175,6 +175,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   });
   // A click must not take the focus away from the road, or the space bar would press the button again.
   hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
+  hud.addEventListener('touchstart', () => {}, { passive: true });          // Safari only shows what a finger is pressing (:active) where somebody listens
   // The brush goes over a button once more when somebody is about to press it.
   hud.addEventListener('pointerover', ({ target, relatedTarget, pointerType }) => {
     const button = target.closest('[data-painted]');

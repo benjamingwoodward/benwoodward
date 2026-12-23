@@ -14,7 +14,7 @@ def deck_at(s, side=0., up=0.):
     """A point on the bridge, s road meters along and `side` to the driver's right. The deck has a slightly fuller hump than the road line."""
     x, y, z, _ = road_at(s, side); t = min(max((s - START) / (END - START), 0), 1); return Vector((x, y, z + .03 + .20 * math.sin(math.pi * t) ** 1.5 + up))
 
-def along(side, up, n=12, s0=START, s1=END): return [deck_at(s0 + (s1 - s0) * i / n, side, up) for i in range(n + 1)]
+def along(side, up, n=12): return [deck_at(START + (END - START) * i / n, side, up) for i in range(n + 1)]
 
 def deck(k):
     """Planks across, and snow swept to both sides."""
@@ -26,17 +26,15 @@ def deck(k):
             c = tone(TIMBER, .10, q); p.grid([[deck_at(s, v, .007 * (-1) ** i) for v in X] for s in (s0, s1)], c, 'wood')
             if i in (0, n - 1): e = s1 if i else s0; p.put([deck_at(e, v, h) for h in (-.14, .007 * (-1) ** i) for v in X[::-1 if i else 1]], [(0, 1, 4, 3), (1, 2, 5, 4)], c)     # the edge a wheel meets
             for v, o in ((X[0], 1), (X[2], -1)): p.put([deck_at(s0, v, -.08), deck_at(s0, v), deck_at(s1, v), deck_at(s1, v, -.08)][::o], [(0, 1, 2, 3)], c)
-        for e in (-1, 1): p.bank(along(e * 2.16, -.01, 16), .74, .27, 5 + e, step=.55)
-        # what the wind left lies in the seams between the planks: a fringe of thin tongues along the swept snow, and a few lines in the middle
-        for i in range(2, n - 1):
-            s = START + (END - START) * i / n
-            for e in (-1, 1):
-                long = .62 + .34 * math.sin(s * 1.9 + e) + .30 * math.sin(s * .8 + 2 * e) + q.uniform(-.25, .20); w = q.uniform(.10, .19)
-                long = min(long, .95)
-                if long > .15: p.put([deck_at(s + a * w, e * (1.86 - b * long), .020) for a, b in ((-.5, 0), (.5, 0), (.30, .5), (.09, 1), (-.07, 1), (-.24, .45))], [tuple(range(6))[::e]], 'snow', 'snow')
-            if i % 5 == 1:
-                a, long, w = q.uniform(-.55, .15), q.uniform(.45, .95), q.uniform(.035, .05)
-                p.put([deck_at(s + u * w, a + v * long, .019) for u, v in ((0, 1), (1, .55), (0, 0), (-1, .45))], [(0, 1, 2, 3)], 'snow', 'snow')
+        for e in (-1, 1): p.bank(along(e * 2.16, -.01, 16), .74, .27, 5 + e)
+        # what the wind left: a thin wavy hem along the swept snow, and here and there a line of it in a seam between two planks
+        for e in (-1, 1):
+            hem = lambda s: 1.66 + .17 * math.sin(s * 1.3 + e) + .13 * math.sin(s * 2.7 + 2 * e) + .04 * math.sin(s * 6.1 + e)      # how far from the middle it begins
+            p.grid([[deck_at(s, e * v, up) for v, up in ((2.12, .03), (hem(s) + .14, .026), (hem(s), .010))][::-e] for s in np.linspace(START, END, 72)], 'snow', 'snow')
+        for i in range(3, n - 2):
+            if q.random() < .30:
+                s, side, long, w = START + (END - START) * i / n, q.choice((-1, 1)), q.uniform(.35, .95), q.uniform(.030, .045); a = side * q.choice((q.uniform(0, .5), 1.62))
+                p.put([deck_at(s + u * w, a - side * v * long, .019) for u, v in ((0, 0), (1, .45), (0, 1), (-1, .55))][::side], [(0, 1, 2, 3)], 'snow', 'snow')
         # its underside, and the dark between the planks
         p.grid([along(v, -.09, 8) for v in (WIDE, 0, -WIDE)][::-1], RAFTER, 'boards'); p.grid([along(v, -.03, 8) for v in (WIDE, 0, -WIDE)], RAFTER, 'boards')
 
@@ -82,7 +80,7 @@ def railings(k):
     n = 12; S = [START + .28 + (END - START - .56) * i / n for i in range(n + 1)]; tall = (0, 4, 8, 12)
     for e in (-1, 1):
         with Shapes(k) as p:
-            railing(p, [deck_at(s, e * RAIL) for s in S], .96, TRIM, 7 + e, gap=1.4, cross=True, post=.13); p.rail([deck_at(s, e * RAIL, .14) for s in S], .06, .09, TRIM, sides='tlr')
+            railing(p, [deck_at(s, e * RAIL) for s in S], .96, 7 + e, gap=1.4, cross=True, post=.13); p.rail([deck_at(s, e * RAIL, .14) for s in S], .06, .09, TRIM, sides='tlr')
             for i in tall: v = deck_at(S[i], e * RAIL); p.beam(v - UP * .30, v + UP * 1.70, .17, .17, TRIM); p.beam(v + UP * 1.66, v + UP * 1.73, .26, .26, TRIM)
             for s0, s1 in zip(S, S[1:]): p.icicles(deck_at(s0, e * (WIDE + .03), -.42), deck_at(s1, e * (WIDE + .03), -.42), 3.2, .62, int(s0 * 7) + e)
         for i in tall: small_lantern(k, deck_at(S[i], e * RAIL, 1.73), 1.1, .85)

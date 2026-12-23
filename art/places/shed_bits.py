@@ -119,8 +119,8 @@ def part(k, name, x=0, y=0, z=0, rot=(0, 0, 0), parent=None):
 
 
 # ---------- drawn and grown things ----------
-def chalk(k, points, w=.08, z=.05, col='white', closed=False, seed=1, wobble=.03, fine=4):
-    """A line drawn on the ground with chalk: a flat strip that wobbles and gets thicker and thinner. It lies as high as the strokes of the ground."""
+def chalk(k, points, w=.08, z=.10, col='white', closed=False, seed=1, wobble=.03, fine=4):
+    """A line drawn on the ground with chalk: a flat strip that wobbles and gets thicker and thinner. It lies just above the strokes of the ground, which would tear it into dashes."""
     q = random.Random(seed); P = ease([Vector((*p, 0)) for p in points], closed, fine) if len(points) > 2 else [Vector((*p, 0)) for p in points]; n = len(P); V = []
     for i, p in enumerate(P):
         t = (P[(i + 1) % n] - P[i - 1]) if closed else (P[min(i + 1, n - 1)] - P[max(i - 1, 0)]); t.normalize(); s = Vector((-t.y, t.x, 0)); c = p + s * q.uniform(-wobble, wobble); u = w * q.uniform(.75, 1.2) / 2; a, b = c + s * u, c - s * u; V += [(a.x, a.y, z), (b.x, b.y, z)]

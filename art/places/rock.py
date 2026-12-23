@@ -9,11 +9,17 @@ from island import ground, road_at
 
 ONLY = [a for a in sys.argv[1:] if not a.startswith('--')]
 k = Kit('rock'); along = lambda a, b: island.road[int(a * 2):int(b * 2)]
-WALLS = [along(385, 418), along(424, 438)]             # here a dry stone wall belongs to the road, the rock stands behind it
-LINES = [(island.road, .7), *((line, .5) for line, _ in island.lanes.values()), *((w, 3.4) for w in WALLS)]
-ROADS = corridor(island.road, .62) + [b for line, _ in island.lanes.values() for b in corridor(line, .45)] + [b for w in WALLS for b in corridor(w, 3.3)]
-ROOMS = [place_room(n) for n in PLACES if n not in ('top', 'church', 'redo')] + [room(-6.2, 6.2, -5.7, 5.7, 16.22, 40, 0, PLACES['top']['at']), room(-10.25, 10.25, -4.6, 4.6, 12.65, 43, 38, (20.6, -16.9)), room(-2.7, 2.7, -2.7, 2.7, 16.58, 40, 20, (10.5, 7.5))]                         # the parcel hall, and the foot of the lighthouse
+def right_of(a, b, out):
+    """The strip from the middle of the road to `out` meters right of it. An upright phone looks over it at the car."""
+    line = along(a, b).copy(); way = np.gradient(line[:, :2], axis=0); way /= np.linalg.norm(way, axis=1)[:, None]; line[:, :2] += np.c_[way[:, 1], -way[:, 0]] * out / 2; line[:, 3] = out / 2; return line
+
+WALL, LAST = along(385, 438), right_of(437, 449, 5.4)  # a dry stone wall belongs to the road here, the rock stands behind it. And the last bend stays open
+RUN = np.array([(*p['at'], p['h'], p['w'] / 2) for p in json.load(open(os.path.join(os.path.dirname(BUILD), 'plots', 'valley.json')))['pads'] if p['d'] == 1.3])      # the bed of the soapbox track in the valley
+LINES = [(island.road, .7), *((line, .5) for line, _ in island.lanes.values()), (WALL, 3.4), (LAST, .1), (RUN, .95)]
+ROADS = corridor(island.road, .62) + [b for line, _ in island.lanes.values() for b in corridor(line, .45)] + corridor(WALL, 3.3) + corridor(LAST, 0) + corridor(RUN, .9, 2)
+ROOMS = [place_room(n) for n in PLACES if n not in ('top', 'church', 'redo')] + [room(-6.2, 6.2, -5.7, 5.7, 16.22, 40, 0, PLACES['top']['at']), room(-10.25, 10.25, -4.6, 4.6, 12.65, 43, 38, (20.6, -16.9)), room(-2.7, .3, -2.7, 2.7, 16.58, 40, 20, (10.5, 7.5))]                         # the parcel hall, and the doorstep of the lighthouse
 ROOMS += [room(-36.15, -20.5, 13.2, 25.3, 7.9, 30), room(-38.0, -30, 12.3, 18.8, 0, 4.9), room(-36.95, -30, 12.3, 18.8, 4.8, 20)]                                                                                             # the churchyard and its stairs
+RAMP = room(2.6, 15.2, -36.0, -29.4, 4.7, 20)           # below the start of the soapbox run the ground stays open
 OTHERS = Neighbors(skip=('rock', 'way', 'top', 'isles', 'test', 'animals', 'props', 'defender', 'ground-mesh', 'island', 'grove'))
 TIMBER = '#8a6b52'
 DONE = []                                              # corners and triangles of every part, to stand things on
@@ -35,7 +41,7 @@ def turf(x, y): s = [float(sample(g, x, y)) for g in (SPRING, SUMMER, AUTUMN)]; 
 
 def carve(name, blocks, cuts=(), snow=.22, green=.8, seed=1, fine=1.1):
     """Joins the blocks of one part, cuts the road and the places out of it, and covers its ledges with snow or turf. green: share of the ledges that carry turf."""
-    q = np.random.default_rng(seed); blocks = OTHERS.make_room(blocks); cuts = ROADS + ROOMS + list(cuts)
+    q = np.random.default_rng(seed); blocks = OTHERS.make_room([b for b in blocks if not (2.6 < b.middle[0] < 15.2 and -36 < b.middle[1] < -29.4)]); cuts = ROADS + ROOMS + [RAMP] + list(cuts)
     for line, margin in LINES: blocks = stand_back(blocks, line, q, margin)
     blocks = blunt(follow(blocks, q), q)
     V, F = join(blocks, cuts); V, T, of = triangulate(V, F, fine, in_sight); C = np.zeros((len(T), 3))
@@ -58,12 +64,6 @@ def carve(name, blocks, cuts=(), snow=.22, green=.8, seed=1, fine=1.1):
 def part(f):
     """Runs one part of the rock, unless only others were asked for."""
     if not ONLY or f.__name__ in ONLY: f(np.random.default_rng(sum(map(ord, f.__name__))))
-
-def hump(x, y, *humps, rim=.1):
-    """Rocks that stand higher than the rim. humps: x, y, radius, height. The ice came from the north-west: there they rise slowly, and they break off on the other side."""
-    out = rim
-    for a, b, r, h in humps: d = np.array([x - a, y - b]); u, v = d @ heading(-38)[:2], d @ heading(52)[:2]; out = max(out, h * (1 - ((u * (1.5 if u > 0 else .72)) ** 2 + v ** 2) / r ** 2))
-    return out
 
 
 # ---------- the hill ----------
@@ -101,11 +101,12 @@ def hill(rng):
 
 @part
 def summit(rng):
-    """Everything inside the last turn of the road. In the north-east the rock stands out like a bastion and carries the lighthouse."""
-    path = [(-1, -10.4), (5.5, -10.8), (12.2, -8.4), (16.0, -3), (16.6, 3), (15.3, 9), (11.4, 14.2), (5.5, 16.8), (-1.5, 17.2), (-8.2, 15.4)]; c = Cliff(path, rng, ((4.5, 8.5), (4, 7.5)), reach=7)
-    north = backs(edge(*path[6:], (-10.6, 13.4)), rng, (6, 9), (3.4, 4.8), (-.35, .1), (.9, 1.7), 3, turn=(4, 16))       # where the road ends the rim is low and round: behind it the sun comes up
-    x, y, z, t = road_at(357.5, 3.3); o, turn = np.array([x, y, z - .06]), t + 180 - 32                              # a small cave beside the road, it looks at whoever comes up
-    carve('summit', c.blocks(rng, lambda x, y: -.9 if x < 8 and y > 0 else hump(x, y, (12.6, 8.6, 6.0, .42), (13.6, -5.6, 4.0, 1.0))) + north, [cave(o, turn, 1.7, 1.75, 1.9)]); gnome(o, turn, 1.9)
+    """Everything inside the last turn of the road. The lighthouse grows out of its highest rock."""
+    path = [(-1, -10.4), (5.5, -10.8), (12.2, -8.4), (16.0, -3), (16.6, 3), (15.3, 9), (11.4, 14.2), (5.5, 16.8), (-1.5, 17.2), (-8.2, 15.4)]; c = Cliff(path[:7], rng, ((6, 11), (5, 9)), reach=7)
+    knoll = whaleback(11.6, 10.4, 8, 4.8, 3.6, rng, -46, 14.2, .8, 6, (.42, .95, 2.1)); rim = backs(edge(*path[:6]), rng, (6, 9), (3.4, 4.6), (-.1, .5), (.6, 1.5), 2.6, step=.74, turn=(4, 16))
+    north = backs(edge(*path[6:], (-10.6, 13.4)), rng, (8, 12), (5.2, 6.6), (-.35, .1), (1.4, 2.4), 6.6, turn=(4, 16))       # one smooth face from the road up to the rim. The rim is low there: behind it the sun comes up
+    x, y, z, t = road_at(357.5, 3.3); o, turn = np.array([x, y, z - .06]), t + 180 + 52; north.append(whaleback(*(o - heading(turn) * 2.6)[:2], 6, 4.6, 3.3, rng, t + 90, z - .4, .8, 6))       # a small cave in a bay beside the road, it looks at whoever comes up
+    carve('summit', c.blocks(rng, lambda x, y: -.9, tall=.12, shift=.6) + rim + north + [knoll], [cave(o, turn, 1.6, 1.65, 1.1), cave(o, turn, 3.6, 2.7, .02)]); gnome(o, turn, 1.1)
 
 @part
 def church(rng):

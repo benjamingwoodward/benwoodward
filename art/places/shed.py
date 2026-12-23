@@ -12,7 +12,7 @@ import shed_arm as arm, shed_bits as bits, shed_house as house, shed_inside as i
 
 k = Kit('shed')
 HOME = (44.0, 2.5, 2.4); TURN = 28                                          # the middle of the workshop, and how far its front is turned toward the road
-PAD, LIFT = (53.2, 3.6, 16), .30                                            # what the big arm stands on: middle, which way it faces, height
+PAD, LIFT = (52.7, 3.45, 16), .30                                           # what the big arm stands on: middle, which way it faces, height
 SIZE = 1.40; DRUM = .62; ARM = (*PAD[:2], ground(*PAD[:2]) + LIFT + DRUM)    # how much taller than the drawing the arm is, its cable drum, and where it stands
 CRATE = arm.CRATE * SIZE; PALLET = .15; PILES = dict(pile_a=(-1.95, -2.75), pile_b=(1.15, -3.0))     # seen from the arm
 
@@ -39,7 +39,7 @@ for name, (u, v) in PILES.items():
 for i, (at, rz, paint) in enumerate(((arm.reach(ARM, SIZE, *rest), rest[0], '#ef5a24'), ((ax, ay, az), 20, '#1f7a78'), ((bx, by, bz), 6, '#edbd35'), ((bx + .03, by, bz + CRATE), 19, '#2f78c4'))):
     with k.node(f'crate{i + 1}', at, (0, 0, rz)): yard.crate(k, CRATE, i + 1, paint)
 with on(*PAD):
-    with k.at(-3.4, -1.5, rz=-31): yard.controls(k)
+    with k.at(-2.88, -1.49, rz=-31): yard.controls(k)
     with k.at(-1.05, -2.05, .03, rz=70): inside.lost_spanner(k)
     for x, y, aim in ((2.25, -.7, -60), (-1.9, 1.5, 130)): yard.floodlight(k, (x, y, 0), aim); k.lamp(x * .8, y * .8 - .4, 1.4, 7, 'lamp', .8, .1, .4)
 with k.at(64.6, -11.0, ground(64.6, -11.0) + 1.45, rz=14): yard.warning(k)                        # a little toward the sea, or the morning sun would only touch its back
@@ -49,12 +49,12 @@ with on(53.4, 7.9, 26): machines.seismometer(k)
 for x, y, *way in ((56.5, 2.2, (56.2, 3.6), (55.8, 6.0)), (56.4, 5.2, (56.1, 6.0), (55.9, 7.0)), (55.4, 10.6, (55.2, 10.0), (55.4, 9.2))): machines.feeler(k, x, y, ground(x, y), [(u, v, ground(u, v) + .02) for u, v in way] + [(55.0, 7.9, ground(55.0, 7.9) + .10)])
 with on(51.5, -10.6, -20): yard.track(k)
 with on(51.4, -10.7, 70): machines.ecar(k, 1.35, -14, -48)
-with on(47.6, -9.3, 60): yard.charger(k, [(-.02, -.95, .04), (-.16, -1.75, .04), (.14, -2.38, .12), (.46, -2.76, .42)])
+with on(47.6, -9.3, 60): yard.charger(k)
 with on(66.6, -4.2, 82): machines.ramp(k)
 with on(42.9, -5.6, 30): yard.bench(k)
 with k.at(42.9, -5.6, ground(42.9, -5.6) + .84, rz=30): machines.tunnel(k)
 with on(66.8, 3.2, -30): machines.mast(k)
-machines.plane(k, (50.5, 1.0, 11.4), (4, -16, 20))
+machines.plane(k, (58.0, .4, 11.3), (4, -16, 20))      # from here its circle stays over the yard. Further west there are trees in the way
 
 # a photo of the real thing next to each of them. The one of the arm hangs on the right door
 for id, x, y, rz, w, h, col in (('seis', 54.3, 11.3, 34, 1.1, 1.07, '#24467a'), ('ecar', 48.4, -12.7, 16, 1.1, 1.1, '#1f7a78')):

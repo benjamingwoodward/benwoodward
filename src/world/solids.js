@@ -143,6 +143,7 @@ function corners({ x, z, ux, uz, half: [a, b] }, visit) {
  * If so, fills `out` with the direction that frees the box (nx, nz), how deep they overlap (depth) and where (x, z), and returns true.
  */
 export function touching(box, solid, out) {
+  if (solid.m === 'cloth') return false;               // it gives way
   if (solid.radius) {
     outline(box, solid.x, solid.z, spot);
     out.depth = box.round + solid.radius - spot.gap; out.nx = -spot.nx; out.nz = -spot.nz;
@@ -199,6 +200,14 @@ function toIsland(nodes, name, [x, y, z], isPoint) {
   return [x, y, z];
 }
 
+const CLOTH = /^(flag|sock|pennant)/;                  // these wave high above the road. They do not stop a car, but the camera goes around them
+
+/** The box around a cloth as a solid. */
+function clothOf(name, nodes, { pieces }) {
+  const { lo, hi } = pieces[nodes[name].big[0]], [w, h, d] = hi.map((v, axis) => v - lo[axis]);
+  return { m: 'cloth', at: toIsland(nodes, name, [lo[0] + w / 2, lo[1], lo[2] + d / 2], true), ax: toIsland(nodes, name, [1, 0, 0], false), w, d, h };
+}
+
 /** How tall a tree is if its place does not say, and how far its leaves reach, as a share of that. A bare one is mostly air. See art/places/grove.py. */
 const TREES = { spruce: [7.6, .15], pine: [8, .26], birch: [6.8, .25], oak: [5.8, .42], bare: [6.4, .12] };
 
@@ -215,13 +224,13 @@ export function crownAt({ top, h, crown, cone }, y) {
 /**
  * Everything the places say about driving, in island coordinates, ready for makeDrive:
  *   solids  what the car bumps into, trees too      floors  decks to drive on      loose  things to knock over: { kind, x, y, z, yaw }
- * places: a list of { name, nodes, solids, floors, spots } as they come from the files, so nodes hold { at, rot, parent }.
+ * places: a list of { name, nodes, solids, floors, spots, big } as they come from the files, so nodes hold { at, rot, parent, big }.
  */
 export function collect(places) {
   const solids = [], floors = [], loose = [];
   const sunk = places.flatMap(({ spots = [] }) => spots.filter(({ id }) => id === 'sunk'));               // there a rock has swallowed a tree
   const isSunk = (x, z) => sunk.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < .01);
-  for (const { name, nodes, solids: walls = [], floors: decks = [], spots = [], panels = [] } of places) {
+  for (const { name, nodes, big, solids: walls = [], floors: decks = [], spots = [], panels = [] } of places) {
     for (const solid of walls) {
       const at = toIsland(nodes, solid.node, solid.at, true), ax = toIsland(nodes, solid.node, solid.ax, false);
       solids.push({ ...solid, place: name, at, ax });
@@ -231,6 +240,7 @@ export function collect(places) {
       const [x, y, z] = toIsland(nodes, node, at, true);
       solids.push({ m: 'board', place: name, at: [x, y - h / 2, z], ax: toIsland(nodes, node, r, false), w, d: .3, h });
     }
+    for (const id of Object.keys(nodes)) if (CLOTH.test(id) && nodes[id].big) solids.push({ ...clothOf(id, nodes, big), place: name });
     const kind = name === 'forest' ? 'ice' : 'wood';                                                      // the floor in the forest is a frozen pond
     for (const deck of decks) floors.push({ kind, ...deck, place: name });
     for (const { id, node, at, f = [0, 0, -1], h } of spots) {

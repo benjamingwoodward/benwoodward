@@ -15,7 +15,7 @@ npm run test:page       # checks the finished homepage
 npm run test:visitors   # checks the private visitors page, with made-up visits
 ```
 
-The tests look at the last build, so build first. They open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots.
+The tests look at the last build, so build first. They open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots. On a busy machine, `QA_PATIENCE=5` makes their time limits five times as long.
 
 ## Where things are
 
