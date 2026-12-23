@@ -8,7 +8,7 @@ the jetty a red boat house in front of the rising sun.
 import sys; sys.path.insert(0, __file__.rsplit('/places', 1)[0])
 from parts import *
 from island import ground, road_at
-from child import INK, PAPER, along, bar, block, dart, down, loose, paper_boat, pencil
+from child import INK, PAPER, along, bar, block, dart, down, loose, paper_boat
 from shore import Hull, rowing_boat
 
 RED, SEA, SUN, WOOD = '#c4432f', '#2c7a80', '#f0b545', '#c08a55'
@@ -37,32 +37,47 @@ def hung_lantern(k, x, y, top, s=1.5, r=6, p=.7):
 
 # ---------- where the road begins ----------
 def sign(k):
-    """How to drive. The panel is 2.6 x 1.7 m, and the lanterns light it before the sun does."""
+    """Who lives here and how to drive. Lamps light it, because the sun is still behind it."""
     for s in (-1, 1):
-        block(k, .27, .27, 4.05, (s * 1.66, .08, -.5), col=WOOD)
+        block(k, .27, .27, 3.95, (s * 1.66, .08, -.4), col=WOOD)
         for i, (x, y, r) in enumerate(((-.27, -.16, .30), (.22, -.22, .26), (.24, .20, .28), (-.20, .27, .24))): k.rock(r, (s * 1.66 + x, .08 + y, .06), (1.15, 1, .85), ('stone', 'granite')[i % 2], n=9, b=0, seed=i + 5 * s + 9)
         with along(k, (s * 1.66, .08, 2.62), (s * 2.12, .08, 3.16)) as L: block(k, .13, .13, L, col=WOOD, leave=('top', 'bottom'))
-        hung_lantern(k, s * 1.99, -.46, 3.02)
-    block(k, 3.05, .10, 2.10, (0, .02, 1.03), col='#8a5a3c', m='boards')
-    for s in (-1, 1): block(k, .18, .13, 2.10, (s * 1.40, -.06, 1.03), col=SEA); block(k, 2.62, .13, .19, (0, -.06, 1.03 if s < 0 else 2.94), col=SEA)
-    k.panel('sign', 2.6, 1.7, (0, -.048, 2.08))
+        hung_lantern(k, s * 1.99, -.46, 3.02, r=7, p=.9)
+    block(k, 2.90, .08, 2.0, (0, .02, 1.08), col=SEA, m='boards')
+    for s in (-1, 1): block(k, .20, .13, 2.10, (s * 1.425, -.06, 1.03), col=SEA); block(k, 2.65, .13, .19, (0, -.06, 1.03 if s < 0 else 2.94), col=SEA)
+    X, Z = ([a + (b - a) * i / n for i in range(n + 1)] for a, b, n in ((-1.32, 1.32, 6), (1.21, 2.95, 4)))     # cut into fields, so that the light of the lamps can fade across it
+    flat(k, [[(x, -.035, z) for x, z in ((X[i], Z[j]), (X[i + 1], Z[j]), (X[i + 1], Z[j + 1]), (X[i], Z[j + 1]))] for i in range(6) for j in range(4)], PAPER, 'sign', glow=.15); lettering(k, -.044); k.panel('sign', 2.6, 1.7, (0, -.052, 2.08))
     top = small_roof(k, 4.5, 1.25, 3.02, 31)                # high enough that the wheel in the gable has room
     flat(k, [[(-1.95, -.34, 3.16), (1.95, -.34, 3.16), (0, -.34, top - .04)]], 'cream', 'boards'); block(k, 4.1, .10, .17, (0, -.40, 3.06), col='white')
-    wheel = [(.33 * math.cos(a), -.42, 3.68 + .33 * math.sin(a)) for a in (i * math.tau / 14 for i in range(14))]; k.tube(wheel, .045, col=INK, m='sign', n=5, round=False, closed=True); k.cyl(.10, .06, (0, -.39, 3.68), (90, 0, 0), INK, b=0, n=10, m='sign')
-    for a in (90, 210, 330): bar(k, (0, -.42, 3.68), (.32 * math.cos(math.radians(a)), -.42, 3.68 + .32 * math.sin(math.radians(a))), .038, INK, 'sign', 5)
-    block(k, 3.0, .38, .07, (0, -.27, .93), col=WOOD)       # a shelf for what one needs on a journey: a paper boat, a pencil, a rolled up plan
-    for s in (-1, 1): bar(k, (s * 1.1, -.05, .62), (s * 1.1, -.40, .92), .035, WOOD, 'wood', 4)
-    with k.at(-.85, -.28, 1.0, rz=8): paper_boat(k, .48)
-    k.cyl(.065, .72, (.45, -.24, 1.065), (0, 90, 6), PAPER, b=0, n=9, m='sign')
-    with k.at(.42, -.38, 1.05, rz=4, ry=90): pencil(k, .74, .05, 'red')
+    wheel = [(.34 * math.cos(a), -.42, 3.68 + .34 * math.sin(a)) for a in (i * math.tau / 16 for i in range(16))]; k.tube(wheel, .06, col=INK, m='sign', n=6, round=False, closed=True)
+    k.slab([(-.13, -.15), (.13, -.15), (.19, .03), (.14, .12), (-.14, .12), (-.19, .03)], .09, (0, -.41, 3.68), col=INK, m='sign', b=0)                  # the wide middle with the horn
+    for x, z in ((-.33, 0), (.33, 0), (0, -.33)): bar(k, (0, -.42, 3.68), (x, -.42, 3.68 + z), .05, INK, 'sign', 5)
+    for x in (-.74, .74): shop_lamp(k, x, 3.20)
+    k.lamp(0, -1.25, 2.78, 8, 'lamp', 2.0, .30, 0)          # one light for both of them
+    with k.at(.30, -.14, .66, ry=2):                        # like on a box of toys, and it points down the road
+        k.slab([(-1.72, -.21), (1.55, -.21), (1.95, 0), (1.55, .21), (-1.72, .21)], .11, col=SUN, b=0); k.text('Ages 0 and up', .33, .02, (-.08, -.062, .0), col=INK, font='bold')
     k.solid(0, .05, 3.7, .5, h=3)
+
+def lettering(k, y):
+    """The same words as geometry. Where the browser fills the panel, it covers them."""
+    k.text('Ben Woodward', .389, .01, (0, y, 2.64), col=INK, font='bold'); flat(k, [[(x, y - .004, z) for x, z in ((-1.09, 2.396), (1.09, 2.396), (1.09, 2.437), (-1.09, 2.437))]], RED, 'sign')
+    key, step = .345, .39
+    for i, j, turn in ((0, 1, 0), (-1, 0, 90), (0, 0, 180), (1, 0, 270)):
+        with k.at(-.5295 + i * step, y, 1.618 + j * step, ry=-turn):
+            h = key / 2; flat(k, [[(-h, -.002, -h), (h, -.002, -h), (h, -.002, h), (-h, -.002, h)]], INK, 'sign'); flat(k, [[(-.108, -.008, -.075), (.108, -.008, -.075), (0, -.008, .108)]], PAPER, 'sign')
+    for i, word in enumerate(('Arrow', 'keys', 'drive.')): k.text(word, .41, .01, (.165, y, 2.134 - .32 * i), col=INK, align='LEFT')
+
+def shop_lamp(k, x, z):
+    """A black arm and a shade, like above the door of a small shop."""
+    k.tube([(x, -.45, z), (x, -.78, z + .15), (x, -1.06, z + .12), (x, -1.16, z - .06)], .032, col=INK, m='metal', n=6)
+    with k.at(x, -1.16, z - .36): k.lathe([(.29, 0), (.21, .13), (.08, .22), (.05, .32), (0, .32)], col=SEA, m='metal', n=14, gloss=.4, smooth=40); k.ball(.10, (0, 0, .03), col='#ffe2a8', n=1, m='led', glow=1)
 
 def start_line(k, s=8.1, n=12, size=.43):
     """Two rows of squares across the road."""
     x, y, z, t = road_at(s)
-    with k.at(x, y, z + .025, rz=t):
+    with k.at(x, y, z + .06, rz=t):                         # above the brush strokes of the road
         square = lambda i, j: [((i + a - n / 2) * size, (j + b) * size, 0) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        for tone, col in ((0, 'white'), (1, 'char')): flat(k, [square(i, j) for i in range(n) for j in range(2) if (i + j) % 2 == tone], col, 'plaster')
+        for tone, col in ((0, 'white'), (1, 'char')): flat(k, [square(i, j) for i in range(n) for j in range(2) if (i + j) % 2 == tone], col, 'sign')
 
 def toy_car(k):
     """A small wooden one waits at a small start line of its own."""
@@ -77,15 +92,15 @@ def milestone(k):
     k.slab([(-.33, -.3), (.33, -.3), (.33, .70), (-.33, .70)], .34, col='white', m='stone', b=0); k.slab(arc, .36, col=RED, m='stone', b=0)
     k.text('0', .56, .03, (0, -.185, .17), col=INK); k.solid(0, 0, .7, .4, h=1.1)
 
-def gate(k, s=14.4):
-    """A low gate. Its wings stand open, as they always do."""
+def gate(k, s=19.5):
+    """A low gate. Its wings stand open, as they always do. There is no fence on the left: that is where the soapbox run ends."""
     x, y, z, t = road_at(s)
     with k.at(x, y, z, rz=t):
         for side in (-1, 1):
             with k.at(side * 3.55, 0, 0):
                 block(k, .30, .30, 1.85, (0, 0, -.35), col='white'); block(k, .40, .40, .08, (0, 0, 1.50), col='white'); lantern(k, (0, 0, 1.58), 1.5, r=6, p=.6); k.solid(0, 0, .4, h=1.6)
                 with k.at(0, .10, 0, rz=90 - side * 48): wing(k, 2.5)
-        for a, b in ((-3.55, -5.6), (-5.6, -7.6), (3.55, 5.5)):
+        for a, b in ((3.55, 5.5),):
             low = [0 if abs(q) < 4 else float(ground(*k.point(q, 0)[:2])) - z for q in (a, b)]
             block(k, .20, .20, 1.35, (b, 0, low[1] - .25), col='white'); k.solid(b, 0, .3, h=1.2); k.solid((a + b) / 2, 0, abs(b - a), .15, h=1)
             for h in (.34, .78): bar(k, (a, 0, low[0] + h), (b, 0, low[1] + h), .055, 'white', 'wood', 4)
@@ -198,8 +213,8 @@ def reeds(k, x, y, n=16, r=.8, seed=1):
 def driftwood(k, x, y, rz, L=2.8, r=.15):
     """A trunk the sea has polished, with one branch left."""
     c, s = math.cos(math.radians(rz)), math.sin(math.radians(rz)); at = lambda u, v, h: (x + c * u - s * v, y + s * u + c * v, float(ground(x + c * u - s * v, y + s * u + c * v)) + h)
-    k.tube([at(-L / 2, 0, .10), at(-L * .2, .12, .13), at(L * .12, .02, .20), at(L * .36, -.16, .42), at(L / 2, -.10, .78)], [r, r * 1.1, r * .9, r * .6, r * .25], col='#cfc4b4', m='wood', n=6)
-    k.tube([at(-L * .12, .08, .20), at(-L * .16, .30, .46), at(-L * .26, .42, .70)], [r * .6, r * .45, r * .2], col='#cfc4b4', m='wood', n=5)
+    k.tube([at(-L / 2, 0, .10), at(-L * .2, .12, .13), at(L * .12, .02, .20), at(L * .36, -.16, .42), at(L / 2, -.10, .78)], [r, r * 1.1, r * .9, r * .6, r * .25], col='#cfc4b4', m='wood', n=6, round=False)
+    k.tube([at(-L * .12, .08, .20), at(-L * .16, .30, .46), at(-L * .26, .42, .70)], [r * .6, r * .45, r * .2], col='#cfc4b4', m='wood', n=5, round=False)
     with down(k, x, y): k.solid(0, 0, .5, h=.6)
 
 def flowers(k, x, y, cols, n=11, r=.55, seed=1):
@@ -214,10 +229,10 @@ def flowers(k, x, y, cols, n=11, r=.55, seed=1):
 
 def build():
     k = Kit('start')
-    with down(k, 8.8, -46.7, -68): sign(k)
-    flowers(k, 7.75, -47.65, (SUN, 'white', SUN), 10, seed=2); flowers(k, 8.1, -44.6, (RED, SUN), 9, seed=4)
+    with down(k, 9.7, -46.4, -67), k.at(k=1.25): sign(k)
+    flowers(k, 8.9, -48.2, (SUN, 'white', SUN), 10, seed=2); flowers(k, 8.2, -44.2, (RED, SUN), 9, seed=4)
     start_line(k); gate(k)
-    with down(k, 10.0, -48.6): toy_car(k)
+    with down(k, 11.4, -48.1): toy_car(k)
     with down(k, 10.9, -55.65, -108): milestone(k)
     with down(k, 15.9, -55.9, 176): mailbox(k)
     with k.at(*ROOT, 0, rz=WAY - 90): jetty(k)
@@ -226,13 +241,11 @@ def build():
     with down(k, 14.3, -58.9, 30): beach_fire(k)
     for x, y, n, s in ((3.2, -62.5, 18, 1), (5.4, -62.9, 14, 2), (23.0, -65.4, 14, 3), (-1.5, -62.4, 16, 4), (30.8, -66.4, 16, 5)): reeds(k, x, y, n, seed=s)
     driftwood(k, 9.6, -61.4, 14, 3.0); driftwood(k, 17.6, -61.2, -38, 2.3, .12)
-    for i, (x, y, rz, s) in enumerate(((36.0, -70.2, -28, 2.1), (22.6, -68.8, 24, 1.05), (17.4, -65.0, -12, .9)), 1):
-        with k.node(f'paperboat{i}', (x, y, -.05 * s), (0, 0, rz)):
-            paper_boat(k, s)
-            if i == 3: k.lamp(0, 0, .5, 4, 'candle', .6, .08, .9); k.cyl(.07, .13, (.12, .10, .12), col='candle', m='led', glow=.95, n=6, b=0)
+    for i, (x, y, rz, s) in enumerate(((60.0, -45.5, -62, 3.6), (67.0, -40.5, -48, 3.0), (56.5, -52.5, -78, 2.5)), 1):       # where the first look down the road ends
+        with k.node(f'paperboat{i}', (x, y, -.05 * s), (0, 0, rz)): paper_boat(k, s)
     for x, y, rz, s in ((13.0, -62.25, 40, .8), (15.6, -61.9, -20, .65), (11.6, -61.9, 100, .55)):                      # these three are still waiting for their turn
         with down(k, x, y, rz, .02), k.at(rx=9): paper_boat(k, s)
-    for name, x, y in (('tree_birch', 12.6, -42.6), ('tree_birch', 6.4, -42.4), ('tree_birch', 19.6, -44.6), ('tree_pine', 30.6, -60.6), ('flowers', 5.2, -46.0), ('flowers', 16.0, -46.4), ('flowers', 24.4, -46.6)): k.spot(name, x, y, float(ground(x, y)))
+    for name, x, y in (('tree_pine', 30.6, -60.6), ('flowers', 5.2, -46.0), ('flowers', 25.4, -46.0)): k.spot(name, x, y, float(ground(x, y)))
     peel(k, lambda x, y: np.maximum(ground(x, y), 0)); k.save()      # what lies under water does not need paint either
 
 

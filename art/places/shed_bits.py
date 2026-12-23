@@ -44,7 +44,7 @@ def wall(k, x0, x1, top, holes=(), cuts=(), z0=0, deep=.16, step=1.3, col='cream
     F = [f for f in F if len(f) > 2]; V = [(x, 0, z) for x, z in seen]; k.mesh(V, F, col=col, m=m, smooth=0, keep=True, **kw)
     for a, b, lo, hi in holes:
         P = [(a, lo), (b, lo), (b, hi(b - e)), (a, hi(a + e))]
-        if deep: k.mesh([(x, y, z) for x, z in P for y in (0, deep)], [(2 * i, 2 * i + 1, 2 * ((i + 1) % 4) + 1, 2 * ((i + 1) % 4)) for i in range(4) if i or lo > z0 + .02], col=reveal or col, m='wood', smooth=0, keep=True)
+        if deep: k.mesh([(x, y, z) for x, z in P for y in (0, deep)], [(2 * i, 2 * ((i + 1) % 4), 2 * ((i + 1) % 4) + 1, 2 * i + 1) for i in range(4) if i or lo > z0 + .02], col=reveal or col, m='wood', smooth=0, keep=True)
 
 def lath(k, a, b, w=.10, d=.05, y=0, col='cream', over=0, m='wood', **kw):
     """A strip on a wall that faces -y, from (x, z) to (x, z)."""
@@ -78,10 +78,10 @@ def loft(k, rings, caps=True, **kw):
 def pipe(k, r, h, at=(0, 0, 0), rot=(0, 0, 0), col='blue', wall=.03, low=(0, 0), high=(0, 0), n=12, m='plain', gloss=.42, step=1.0):
     """A piece of drain pipe, open at both ends. low and high: how slanted each end is sawn, and in which direction (degrees)."""
     rows = max(1, round(h / step)); V, F = [], []; end = lambda a, z, cut: z + cut[0] * math.cos(a - math.radians(cut[1]))
-    def ring(q, z, cut=None, t=None):
+    def ring(q, z):
         for i in range(n): a = i * math.tau / n; V.append((q * math.cos(a), q * math.sin(a), z(a)))
     ring(r - wall, lambda a: end(a, .22, low)); ring(r - wall, lambda a: end(a, 0, low))
-    for i in range(rows + 1): ring(r, lambda a, t=i / rows: end(a, 0, low) * (1 - t) + end(a, h, high) * t)
+    for i in range(rows + 1): t = i / rows; ring(r, lambda a: end(a, 0, low) * (1 - t) + end(a, h, high) * t)
     ring(r - wall, lambda a: end(a, h, high)); ring(r - wall, lambda a: end(a, h - .22, high))
     for j in range(rows + 4):
         for i in range(n): F.append((j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))
@@ -119,15 +119,34 @@ def part(k, name, x=0, y=0, z=0, rot=(0, 0, 0), parent=None):
 
 
 # ---------- drawn and grown things ----------
-def chalk(k, points, w=.08, z=.012, col='white', closed=False, seed=1, wobble=.03, fine=4):
-    """A line drawn on the ground with chalk: a flat strip that wobbles and gets thicker and thinner."""
+def chalk(k, points, w=.08, z=.05, col='white', closed=False, seed=1, wobble=.03, fine=4):
+    """A line drawn on the ground with chalk: a flat strip that wobbles and gets thicker and thinner. It lies as high as the strokes of the ground."""
     q = random.Random(seed); P = ease([Vector((*p, 0)) for p in points], closed, fine) if len(points) > 2 else [Vector((*p, 0)) for p in points]; n = len(P); V = []
     for i, p in enumerate(P):
         t = (P[(i + 1) % n] - P[i - 1]) if closed else (P[min(i + 1, n - 1)] - P[max(i - 1, 0)]); t.normalize(); s = Vector((-t.y, t.x, 0)); c = p + s * q.uniform(-wobble, wobble); u = w * q.uniform(.75, 1.2) / 2; a, b = c + s * u, c - s * u; V += [(a.x, a.y, z), (b.x, b.y, z)]
-    F = [(2 * i, 2 * i + 1, 2 * ((i + 1) % n) + 1, 2 * ((i + 1) % n)) for i in range(n if closed else n - 1)]; k.mesh(V, F, col=col, m='plain', keep=True, smooth=0)
+    F = [(2 * i, 2 * i + 1, 2 * ((i + 1) % n) + 1, 2 * ((i + 1) % n)) for i in range(n if closed else n - 1)]; k.mesh(V, F, col=col, m='sign', keep=True, smooth=0)
 
 def leaves(k, at, size, n=9, r=.10, cols=('#4f8a35', '#3f7430', '#6fa03f'), seed=1, flat_=.7):
     """A small plant: soft lumps that overlap. size: how far it reaches in x, y, z."""
     q = random.Random(seed)
     for i in range(n):
         a, d = i * 2.4, ((i + .5) / n) ** .5; k.ball(r * q.uniform(.75, 1.25), (at[0] + size[0] * d * math.cos(a), at[1] + size[1] * d * math.sin(a), at[2] + size[2] * (1 - d * .7) * q.uniform(.7, 1.1)), (q.uniform(0, 90), 0, q.uniform(0, 90)), (1, 1, flat_), cols[i % len(cols)], n=1, m='leaf')
+
+
+# ---------- at the very end ----------
+def peel_seen(k, ground, eyes):
+    """kit.peel() looks out along 72 lines. That is too few for things deep in a room that one sees through an open door, or behind other things.
+    So whatever it takes away comes back if any part of it is visible from one of `eyes`."""
+    from mathutils.bvhtree import BVHTree
+    u = k.nodes['static']; keys = ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'); whole = {key: np.concatenate(getattr(u, key)) for key in keys}; T = whole['P'].reshape(-1, 3, 3)
+    peel(k, ground); left = {t.tobytes() for t in u.P[0].reshape(-1, 3, 3)}; tree = BVHTree.FromPolygons([tuple(p) for p in whole['P']], [(i, i + 1, i + 2) for i in range(0, len(T) * 3, 3)]); back = np.zeros(len(T), bool); eyes = [Vector(e) for e in eyes]
+    for t, corners in enumerate(T):
+        if corners.tobytes() in left: continue
+        a, b, c = (Vector(v) for v in corners); u_, v_ = b - a, c - a; out = u_.cross(v_); facing = [e for e in eyes if out.dot(e - a) > 0]
+        if not facing: continue
+        n = min(max(2, math.ceil(max(u_.length, v_.length, (c - b).length) / .22)), 9)                     # large faces are looked at in more places
+        for p in (a + u_ * ((i + 1 / 3) / n) + v_ * ((j + 1 / 3) / n) for i in range(n) for j in range(n - i)):
+            if any(tree.ray_cast(e, (p - e).normalized(), (p - e).length - .01)[0] is None for e in facing): back[t] = True; break
+    each = np.repeat(back, 3)
+    for key in keys: setattr(u, key, [np.concatenate([getattr(u, key)[0], whole[key][each]])])
+    print(f'{k.name}: {back.sum()} triangles can be seen after all')

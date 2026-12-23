@@ -320,42 +320,12 @@ def post_box(x, y, rz):
         marks(k, [(0, .56, .24, .155, 'cream')], -.254); [k.box(.146, .003, .014, (s * .058, -.2555, .593), (0, s * 31, 0), 'navy', b=0, mid=True) for s in (1, -1)]
         k.box(.012, .012, .20, (.285, .05, .78), col='orange', b=0); k.box(.012, .13, .08, (.285, 0, .96), col='orange', b=0); k.solid(0, 0, .6, h=1.3)
 
-def wheel(r, y=0, spokes=8, tire=.021, at=(0, 0, 0)):
-    ring = lambda R, n: [(R * math.cos(i * math.tau / n), 0, R * math.sin(i * math.tau / n)) for i in range(n)]
-    with k.at(*at):
-        k.tube(ring(r - tire, 26), tire, col='rubber', n=6, round=False, closed=True); k.tube(ring(r - tire * 2.3, 26), tire * .5, col='silver', n=4, round=False, closed=True, m='metal', gloss=.6); k.cyl(.022, .09, rot=(90, 0, 0), col='silver', n=8, b=0, mid=True, m='metal')
-        for i in range(spokes): a = i * math.tau / spokes; k.tube([(.02 * math.cos(a), .014 * (-1) ** i, .02 * math.sin(a)), ((r - .05) * math.cos(a), 0, (r - .05) * math.sin(a))], .0075, col='silver', n=3, round=False, m='metal')
-
-def bicycle(x, y, rz, col='duck'):
-    """An old town bike. It looks along +y; its own side view is drawn with x forward and z up."""
-    with k.at(x, y, lie(x, y), rz=rz), k.at(rz=90, rx=4):
-        rear, front, bb, seat, head, neck = (-.50, 0, .33), (.56, 0, .33), (-.05, 0, .29), (-.21, 0, .80), (.34, 0, .88), (.385, 0, .72)
-        t = lambda P, r=.016, c=col, n=6, **q: k.tube(P, r, col=c, n=n, m='metal', gloss=.5, **q)
-        wheel(.33, at=rear); wheel(.33, at=front)
-        t([bb, seat], .017); t([bb, (.12, 0, .40), neck], .019); t([(-.13, 0, .55), (.08, 0, .58), head], .014); t([head, neck], .021, round=False); t([neck, (.45, 0, .55), front], .015)
-        for s in (1, -1): t([(bb[0], s * .02, bb[2]), (-.3, s * .05, .31), (rear[0], s * .055, rear[2])], .010, n=5); t([(seat[0] + .02, s * .015, .72), (rear[0], s * .055, rear[2])], .009, n=4, round=False)
-        t([seat, (-.235, 0, .90)], .012, 'silver', round=False); soft(k, .27, .19, .075, (-.25, 0, .895), col='walnut', n=2, m='cloth')
-        t([head, (.32, 0, 1.0)], .012, 'silver', round=False); t([(.10, .30, 1.02), (.22, .27, 1.05), (.33, .12, 1.03), (.33, 0, 1.01), (.33, -.12, 1.03), (.22, -.27, 1.05), (.10, -.30, 1.02)], .012, 'silver')
-        for s in (1, -1): k.tube([(.08, s * .305, 1.015), (.19, s * .28, 1.045)], .019, col='walnut', n=6, round=False)
-        for c, a0, a1 in ((rear, 20, 200), (front, 10, 165)):                              # mudguards
-            sweep(k, [(c[0] + .372 * math.cos(a), 0, c[2] + .372 * math.sin(a)) for a in (math.radians(a0 + (a1 - a0) * i / 10) for i in range(11))], [(-.032, -.004), (-.018, .006), (.018, .006), (.032, -.004), (.018, .001), (-.018, .001)], col=col, m='metal', gloss=.5)
-        k.cyl(.085, .012, (bb[0], -.045, bb[2]), (90, 0, 0), 'silver', n=14, b=0, mid=True, m='metal'); t([(bb[0], -.05, bb[2]), (.04, -.07, .15)], .010, 'silver', round=False); k.box(.09, .07, .02, (.05, -.11, .13), col='char', b=0); t([(bb[0], .05, bb[2]), (-.14, .07, .43)], .010, 'silver', round=False); k.box(.09, .07, .02, (-.15, .11, .42), col='char', b=0)
-        t([(-.20, 0, .20), (-.24, .10, .02)], .010, 'silver', round=False)
-        # rack behind, basket in front
-        for s in (1, -1): t([(-.30, s * .06, .74), (-.72, s * .06, .74), (rear[0], s * .06, rear[2])], .007, 'char', 4, round=False)
-        carton(k, .34, .30, .20, (-.55, 0, .75), 90)
-        with k.at(.52, 0, .80):
-            for z, a in ((0, .15), (.11, .17), (.22, .19)): k.tube([(a, -a, z), (a, a, z), (-a * .7, a, z), (-a * .7, -a, z)], .008, col='#b98a55', n=4, round=False, closed=True, m='wood')
-            for i in range(14): u = i * math.tau / 14; c, s = math.cos(u), math.sin(u); m_ = 1 / max(abs(c), abs(s)); px, py = c * m_, s * m_; px = px * (1 if px > 0 else .7); k.tube([(px * .15, py * .15, 0), (px * .19, py * .19, .22)], .006, col='#b98a55', n=3, round=False, m='wood')
-            carton(k, .22, .22, .20, (.02, 0, .02), 12); k.box(.24, .26, .01, (.02, 0, 0), col='#a5794a', b=0)
-        k.ball(.045, (.44, 0, .92), k=(1.2, 1, 1), col='silver', n=1, m='metal'); k.ball(.03, (.478, 0, .92), col='lamp', n=1, glow=1, m='led')
-
 def trailer(x, y, rz=0):
     """Hitched to the bicycle and already full."""
     q = random.Random(31)
     with k.at(x, y, lie(x, y) + .02, rz=rz):
         for s in (1, -1):
-            with k.at(s * .50, 0, .26, rz=90): wheel(.26, spokes=6)
+            with k.at(s * .50, 0, .26, rz=90): wheel(k, .26, spokes=6)
             k.box(.03, 1.16, .13, (s * .41, 0, .52), col='oak', m='wood', b=.006, seg=1); k.box(.03, 1.16, .13, (s * .41, 0, .67), col='oak', m='wood', b=.006, seg=1, j=.05)
             for yy in (-.52, 0, .52): k.box(.03, .05, .38, (s * .435, yy, .42), col='walnut', m='wood', b=0)
         for yy in (-.58, .58): k.box(.82, .03, .13, (0, yy, .52), col='oak', m='wood', b=.006, seg=1); k.box(.82, .03, .13, (0, yy, .67), col='oak', m='wood', b=.006, seg=1, j=.05)
@@ -435,8 +405,8 @@ def cat(x, y, z, rz):
 
 def yard():
     mountain(6.05, -2.25); packing_table(1.75, -2.75, -10); ribbon(RIBBON); hand_truck(4.35, -.95, 24)
-    conveyor(6.92, -.35, 5.35); order_gate(6.92, .50); shelves(HOUSE[0] + W / 2 + .02, 2.55, 5.45)
-    trailer(6.72, 6.45, 3); bicycle(6.55, 8.40, 6); drone_tower(5.2, 11.0); post_box(7.40, -7.35, 16)
+    conveyor(6.82, -.35, 5.35); order_gate(6.82, .50); shelves(HOUSE[0] + W / 2 + .02, 2.55, 5.45)
+    trailer(6.54, 6.45, 3); bicycle(k, (6.36, 8.40, lie(6.36, 8.40)), 6, load=True); drone_tower(5.2, 11.0); post_box(6.95, -7.35, 16)
     # the stool somebody just got up from, with a hoodie on it
     with k.at(1.6, -3.75, 0, rz=30): k.cyl(.19, .05, (0, 0, .52), col='oak', n=16, b=.012, seg=1, m='wood'); [k.tube([(.10 * math.cos(a), .10 * math.sin(a), .52), (.20 * math.cos(a), .20 * math.sin(a), 0)], .016, col='oak', n=5, round=False, m='wood') for a in (0, 1.57, 3.14, 4.71)]; soft(k, .42, .34, .13, (.02, .02, .55), (4, 6, 20), 'navy', n=2)
     open_carton(k, .52, .44, .34, (.15, -3.55, 0), 24, flaps=(30, 48, 12, 66), fill=None); cat(.15, -3.55, .02, 50)
@@ -446,7 +416,7 @@ def yard():
     for x, y, h in ((-.75, .02, 1.95), (-1.20, -.10, 2.25), (-1.62, .04, 1.80), (-2.10, -.12, 2.1), (-.98, -.42, 1.55), (-1.85, -.50, 1.65), (-2.6, -.02, 1.9)): sunflower(x, y, h, q.uniform(-20, 35), q)
     foliage(k, [((-1.6 + i * .42, -.62 + .1 * (i % 2), .16), (.30, .24, .22)) for i in range(-3, 4)], 46, .11, ('leaf', 'sage', 'moss'), 12, .75)
     picket_fence([(-4.6, -5.4), (-2.3, -5.7), (-.1, -5.9)]); picket_fence([(-4.6, -5.4), (-4.9, -2.6), (-4.7, .2)])
-    left, pole, gate = (HOUSE[0] - W / 2 - .30, .12, 3.18), (-.75, -5.45), (6.03, .50, 3.02)
+    left, pole, gate = (HOUSE[0] - W / 2 - .30, .12, 3.18), (-.75, -5.45), (5.93, .50, 3.02)
     k.box(.11, .11, 3.7, (*pole, lie(*pole) - .4), (0, 0, 12), 'walnut', m='wood', b=.012, seg=1); k.ball(.08, (*pole, lie(*pole) + 3.33), col='walnut', n=1, m='wood'); k.solid(*pole, .2, h=3); top = (*pole, lie(*pole) + 3.18)
     festoon(k, top, gate, .50, every=6, p=.42); festoon(k, top, left, .40, every=7, p=.42); edging([(-1.05, -.9), (-1.15, -3.0), (-.75, -4.7), (.3, -5.75), (2.2, -6.45), (4.6, -6.75), (6.3, -7.0)])
 
@@ -468,7 +438,7 @@ def by_the_sea(s=110.5):
 
 def facts():
     """What the car bumps into, where trees stand, and where loose parcels lie."""
-    k.solid(*HOUSE, W + .2, D + .2, 7); k.solid(6.05, -2.3, 3.1, h=2); k.solid(1.75, -2.75, 2.3, 1.0, 1); k.solid(6.92, 2.6, .8, 5.4, 1); k.solid(6.72, 6.45, 1.1, 1.3, 1.3); k.solid(6.55, 8.4, .6, 1.9, 1.1)
+    k.solid(*HOUSE, W + .2, D + .2, 7); k.solid(6.05, -2.3, 3.1, h=2); k.solid(1.75, -2.75, 2.3, 1.0, 1); k.solid(6.82, 2.6, .8, 5.4, 1); k.solid(6.54, 6.45, 1.1, 1.3, 1.3); k.solid(6.36, 8.4, .6, 1.9, 1.1)
     for x, y, t in ((8.05, -3.1, 20), (8.35, -1.9, -35), (7.95, -4.2, 70), (8.75, -2.9, 10), (8.15, -.7, 50), (8.6, .9, -12), (9.3, -1.3, 34), (7.7, -6.0, 5), (8.35, -5.4, -50), (8.3, 4.6, 24), (7.9, 7.3, -28), (9.9, 2.6, 64), (10.6, -4.0, 15)): k.spot('prop_parcel', x, y, lie(x, y), t)
     for kind, x, y in (('oak', -3.4, 4.6), ('birch', -5.6, .6), ('birch', 1.6, 9.4), ('oak', -1.6, 9.2), ('birch', 16.6, 4.2), ('oak', 15.8, -9.6)): k.spot('tree_' + kind, x, y, lie(x, y))
 

@@ -31,6 +31,13 @@ class Body:
 
     def cut(self, n, p): self.planes.append((unit(n), np.asarray(p, float))); return self
 
+    def trim(self, n, p, soft=.3):
+        """Gives a block a new flat side, or a new flat top, with a worn edge. What lies on it ends there too."""
+        n, p = unit(n), np.asarray(p, float); self.cut(n, p)
+        if n[2] > .9: self.top = (n, p); return self
+        if n[2] < -.9 or not hasattr(self, 'top'): return self
+        up, m = (np.asarray(v, float) for v in self.top); q = np.r_[p[:2], m[2] - (p - m)[:2] @ up[:2] / up[2]]; w = unit(n * .6 + up); self.cut(w, q - n * soft); self.trims = getattr(self, 'trims', []) + [(n, p, w, q - n * soft)]; return self
+
     def mesh(self):
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2 * getattr(self, 'reach', 14)); bmesh.ops.translate(bm, verts=bm.verts, vec=self.middle)
         for n, p in self.planes:
@@ -55,7 +62,9 @@ def join(bodies, cuts=()):
             me = b.mesh() if isinstance(b, Body) else b
             if me: c.objects.link(bpy.data.objects.new('b', me))
         return c
-    A, B = crowd(bodies), crowd(cuts); first = A.objects[0]; A.objects.unlink(first); SCENE.collection.objects.link(first)
+    A, B = crowd(bodies), crowd(cuts)
+    if not len(A.objects): return np.zeros((0, 3)), []
+    first = A.objects[0]; A.objects.unlink(first); SCENE.collection.objects.link(first)
     for operation, c in (('UNION', A), ('DIFFERENCE', B)):
         if len(c.objects): m = first.modifiers.new('j', 'BOOLEAN'); m.operation, m.operand_type, m.collection, m.solver = operation, 'COLLECTION', c, 'MANIFOLD'
     me = first.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); V = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', V); F = [list(p.vertices) for p in me.polygons]
@@ -93,7 +102,7 @@ def triangulate(V, F, fine=1.0, keep=None):
             t = [number[source[i][0]] for i in t]; a, b, c = (np.array(V[i]) for i in t); q = np.cross(b - a, c - a)
             if np.linalg.norm(q) < 1e-6: continue
             T.append(t if q @ n > 0 else t[::-1]); of.append(f)
-    V, T, of = np.array(V), np.array(T, int).reshape(-1, 3), np.array(of, int)
+    V, T, of = np.array(V, float).reshape(-1, 3), np.array(T, int).reshape(-1, 3), np.array(of, int)
     if keep is not None and len(T): c = V[T]; ok = keep(c.reshape(-1, 3)).reshape(-1, 3).any(1) | keep(c.mean(1)); T, of = T[ok], of[ok]
     return V, T, of
 
@@ -124,9 +133,11 @@ def strike(bodies, o, d):
     return min(found, default=None)
 
 class Heights:
-    """How high the finished rock is at a plan point. None where there is none."""
-    def __init__(self, V, T):
-        import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector; self.mesh = trimesh.Trimesh(V, T, process=False); self.ray = RayMeshIntersector(self.mesh)
+    """How high the finished rock is at a plan point. None where there is none. Without corners and triangles: the rock that rock.py built last."""
+    def __init__(self, V=None, T=None):
+        import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
+        if V is None: V = np.load(os.path.join(BUILD, 'rock.npz'))['static/P'].astype(float); T = np.arange(len(V)).reshape(-1, 3)
+        self.mesh = trimesh.Trimesh(V, T, process=False); self.ray = RayMeshIntersector(self.mesh)
     def __call__(self, x, y): p, _, _ = self.ray.intersects_location([[x, y, 60.]], [[0, 0, -1.]], multiple_hits=False); return float(p[0, 2]) if len(p) else None
 
 def in_sight(P): return P[:, 2] > np.maximum(land(P[:, 0], P[:, 1]) - .12, -.9)       # not under the ground, not deep under water
@@ -158,7 +169,7 @@ def cave(o, turn, wide, high, deep):
 
 # ---------- beds, cracks and blocks ----------
 SHEETS = (3.3, 1.3, 2.5, 1.0, 3.7, 1.7)                # thick and thin sheets of rock in turn
-RISE = (.045, -.060)                                   # they climb toward the south-east, up to the summit, and break off there
+RISE = (.050, -.095)                                   # they climb toward the south-east, up to the summit, and break off there
 UP, _beds = unit((-RISE[0], -RISE[1], 1)), np.cumsum([-16.] + [SHEETS[i % len(SHEETS)] for i in range(24)])
 def bed(i, x, y): return _beds[i] + RISE[0] * x + RISE[1] * y
 
@@ -170,9 +181,9 @@ class Cliff:
     """A stretch of steep ground, turned into rock. The beds run through all of it, and two sets of upright cracks cut them into blocks. One set looks to the left
     of the way down and one to the right. So a cliff is a row of corners, each with one side in the light and one in the shade, and a crack goes through many beds.
     path: plan points along the middle of the slope, with the way down on the right hand side. gaps: shortest and longest distance between two cracks of each set.
-    turn: how far each set looks away from the way down, in degrees. lean: how far all faces lean back."""
-    def __init__(self, path, rng, gaps=((5, 10), (4, 9)), turn=(38, -52), wobble=5, lean=5, reach=8):
-        p, _ = island.spline(np.array(path, float), .25); t = np.stack([ndimage.gaussian_filter1d(np.gradient(p[:, i]), 5, mode='nearest') for i in (0, 1)], 1); t /= np.linalg.norm(t, axis=1)[:, None]; self.p, self.t, self.n, self.length, self.reach = p, t, np.stack([t[:, 1], -t[:, 0]], 1), (len(p) - 1) * .25, reach
+    turn: how far each set looks away from the way down, in degrees. lean: how far faces lean back. ends: how far the rock goes on where the path stops."""
+    def __init__(self, path, rng, gaps=((5, 10), (4, 9)), turn=(38, -52), wobble=8, lean=(1, 11), reach=8, ends=1.5):
+        p, _ = island.spline(np.array(path, float), .25); t = np.stack([ndimage.gaussian_filter1d(np.gradient(p[:, i]), 5, mode='nearest') for i in (0, 1)], 1); t /= np.linalg.norm(t, axis=1)[:, None]; self.p, self.t, self.n, self.length, self.reach, self.ends = p, t, np.stack([t[:, 1], -t[:, 0]], 1), (len(p) - 1) * .25, reach, ends
         o = np.arange(-reach, reach + .05, .1); mid = len(o) // 2; H = land(p[:, :1] + self.n[:, :1] * o, p[:, 1:] + self.n[:, 1:] * o); self.rim, self.foot = np.zeros(len(p)), np.zeros(len(p))
         for i, h in enumerate(H):                      # walk from the middle of the slope up to where it gets flat, and down
             def walk(step):
@@ -184,51 +195,63 @@ class Cliff:
         for (lo, hi), a in zip(gaps, turn):
             s, C = -rng.uniform(7, 10), []
             while s < self.length + 10:
-                i = self.at(s); w = math.degrees(math.atan2(self.n[i, 1], self.n[i, 0])); C.append((heading(w + a + float(np.clip(rng.normal(), -2, 2)) * wobble, lean), np.r_[self.p[i] + self.t[i] * (s - np.clip(s, 0, self.length)), (self.rim[i] + self.foot[i]) / 2])); s += rng.uniform(lo, hi)
+                i = self.at(s); over = s - np.clip(s, 0, self.length); w = math.degrees(math.atan2(self.n[i, 1], self.n[i, 0])) + a + float(np.clip(rng.normal(), -2, 2)) * wobble; at = np.r_[self.p[i] + self.t[i] * over, (self.rim[i] + self.foot[i]) / 2]
+                for k in range(9):                     # where the hill bends, a crack turns until it stays clear of the one before
+                    n = heading(w)
+                    if not C: break
+                    m, q = C[-1]; m = unit(m * (1, 1, 0)); side = 1 if m[:2] @ self.t[i] > 0 else -1; d = np.array([-n[1], n[0], 0]) * (reach + 1)
+                    if min((at + d - q) @ m, (at - d - q) @ m, key=lambda v: v * side) * side > 1.5: break
+                    before = math.degrees(math.atan2(m[1], m[0])); w = before + ((w - before + 180) % 360 - 180) * .7
+                C.append((heading(w, rng.uniform(*lean)), at)); s += rng.uniform(lo, hi)
             self.cracks.append(C)
 
     def at(self, s): return min(max(int(round(s * 4)), 0), len(self.p) - 1)
 
-    def blocks(self, rng, crest=lambda x, y: 0., fill=.35, gone=.10, over=.12, worn=.7, shift=.26, open_=.55, broken=.35):
-        """Fills the slope. crest(x, y): how high rock stands above the rim there. fill: how much of a bed the ground must reach before there is rock. gone: share of corners that fell off. over: share that sticks out.
-        worn: how far the ice rounded the top. shift: how far one bed stands out over the next. open_: share of cracks that gape. broken: share of corners with a big break."""
+    def blocks(self, rng, crest=lambda x, y: 0., fill=.16, gone=.10, over=.06, worn=.8, shift=.36, open_=.5, broken=.3, tall=.35):
+        """Fills the slope. crest(x, y): how high rock stands above the rim there, or how far below it if it is negative. fill: how much of a bed the ground must reach before there is rock. gone: share of corners that fell off. over: share that sticks out.
+        worn: how far the ice rounded the top. shift: how far one bed stands out over the next. open_: share of cracks that gape. broken: share of corners with a big break. tall: share of blocks that go through two beds."""
         A, B = self.cracks; have, low = {}, {}
         for i in range(len(A) - 1):
             for k in range(len(B) - 1):
                 C = np.array([meet(A[a], B[b], A[a][1][2]) for a, b in ((i + 1, k), (i, k), (i, k + 1), (i + 1, k + 1))])[:, :2]; c = C.mean(0); e = np.roll(C, -1, 0) - C; turn = e[:, 0] * np.roll(e, -1, 0)[:, 1] - e[:, 1] * np.roll(e, -1, 0)[:, 0]
                 if not ((turn > .5).all() or (turn < -.5).all()): continue
                 q = int(np.argmin(np.hypot(*(self.p - c).T))); out, along = (c - self.p[q]) @ self.n[q], (c - self.p[q]) @ self.t[q]
-                if abs(out) > self.reach or abs(along) > 1.5: continue
+                if abs(out) > self.reach or abs(along) > self.ends: continue
                 u, v = (m.ravel()[:, None] for m in np.meshgrid(np.linspace(0, 1, 7), np.linspace(0, 1, 7))); g = land(*((C[0] * (1 - u) + C[1] * u) * (1 - v) + (C[3] * (1 - u) + C[2] * u) * v).T); high, more = np.quantile(g, .92), crest(*c)
                 if high - g.min() < 1 and more < .4: continue
                 for j in range(1, len(_beds) - 1):
                     z0, z1 = bed(j - 1, *c), bed(j, *c)
                     if z1 < g.min() + .2: continue
-                    goal = max(high, self.rim[q] + more) if more > .12 else high; top = min(z1, self.rim[q] + max(more, .12))
+                    goal = max(high, self.rim[q] + more) if more > .12 else min(high, self.rim[q] + more) if more < 0 else high; top = min(z1, self.rim[q] + (more if more < 0 else max(more, .12)))
                     if z0 + (.2 if more > .12 else fill) * (z1 - z0) > goal or top - z0 < .5: break
+                    if have.get((i, k, j - 1)) and rng.random() < tall: z0 = have.pop((i, k, j - 1))[0]
                     have[i, k, j] = (z0, top, top < z1 - .01)
                 low[i, k] = g.min() - .6
         for (i, k, j) in list(have):                   # some corners are missing
             if (i, k, j + 1) not in have and (i, k, j - 1) in have and (i + 1, k, j) not in have and (i, k - 1, j) not in have and rng.random() < gone: del have[i, k, j]
-        slip, gape, part, out = {}, {}, {}, []; pick = lambda d, key, v: d.setdefault(key, v)
+        slip, gape, out = {}, {}, []; pick = lambda d, key, v: d.setdefault(key, v)
+        def back(x, y, e=.4):
+            """Which way the smooth back of the rock points here. Several blocks share it, so the cracks run through one long curve."""
+            g = np.array([crest(x + e, y) - crest(x - e, y), crest(x, y + e) - crest(x, y - e)]) / (2 * e); w = np.hypot(*g); return unit(np.r_[-g * min(1, .42 / (w + 1e-9)), 1])
         for (i, k, j), (z0, z1, cut) in sorted(have.items()):
-            m = np.mean([meet(A[a], B[b], z1) for a, b in ((i, k), (i + 1, k), (i, k + 1), (i + 1, k + 1))], 0); up = np.array([0, 0, 1.]) if cut else UP; crag = (i, k, j + 1) not in have; hang = rng.uniform(.3, .75) if (i, k, j - 1) in have and rng.random() < over else 0; S = []
+            m = np.mean([meet(A[a], B[b], z1) for a, b in ((i, k), (i + 1, k), (i, k + 1), (i + 1, k + 1))], 0); crag = (i, k, j + 1) not in have and (i, k, j + 2) not in have; up = unit((back(*m[:2]) if cut else UP) + (rng.normal(0, .035, 3) * (1, 1, 0) if crag else 0)); below = any((i, k, j - n) in have for n in (1, 2)); hang = rng.uniform(.3, .75) if below and rng.random() < over else 0; S = []
             for own, which, sign, cell in ((A, i + 1, 1, (i + 1, k)), (B, k, 1, (i, k - 1)), (A, i, -1, (i - 1, k)), (B, k + 1, -1, (i, k + 1))):
-                name = (own is A, which); n, at = own[which]; at = at + n * pick(slip, (name, j), rng.uniform(-shift, shift)); other = have.get((*cell, j)); free = other is None or other[1] < z1 - .5
+                name = (own is A, which); n, at = own[which]; at = at + n * pick(slip, (name, j), rng.uniform(-shift, shift)); other = have.get((*cell, j)) or have.get((*cell, j + 1)); free = other is None or other[1] < z1 - .5
                 S.append(((n * sign, at + n * sign * (hang if free else .02)), free, name))
-            P = [s[0] for s in S] + [(up, m), ((0, 0, -1), (*m[:2], z0 - .03 if (i, k, j - 1) in have else min(low[i, k], z0 - .1)))]; corner = [meet(S[a][0], S[b][0], z1) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]; rims = [(corner[3] + corner[0]) / 2, (corner[0] + corner[1]) / 2, (corner[1] + corner[2]) / 2, (corner[2] + corner[3]) / 2]
+            P = [s[0] for s in S] + [(up, m), ((0, 0, -1), (*m[:2], z0 - .03 if below else min(low[i, k], z0 - .1)))]; corner = [meet(S[a][0], S[b][0], z1) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]; edge = [(corner[q - 1] + corner[q]) / 2 for q in range(4)]; soft = [[] for _ in S]
             for q, ((n, _), free, name) in enumerate(S):
                 if not free: continue
                 flat = unit(n * (1, 1, 0))
-                if crag or pick(part, j, rng.random() < .7): P.append((flat + up * rng.uniform(.7, 1.3), rims[q] - flat * rng.uniform(.10, .26)))
-                if crag and worn: P += [(flat * .34 + up, rims[q] - flat * worn * rng.uniform(.8, 1.4)), (flat * .85 + up, rims[q] - flat * worn * rng.uniform(.3, .5))]
-                for r, c in (((q + 1) % 4, corner[(q, (q + 1) % 4) in ((0, 1),) and 0 or (1 if q == 1 else 2 if q == 2 else 3)]), ((q - 1) % 4, corner[{0: 3, 1: 0, 2: 1, 3: 2}[q]])):
-                    if not S[r][1] and pick(gape, S[r][2], rng.random() < open_): P.append((flat + unit(S[r][0][0] * (1, 1, 0)), c - flat * .16))
-            for a, b, c in ((0, 1, 0), (1, 2, 1), (3, 0, 3)):
+                if crag and worn: soft[q] = [(unit(flat * .30 + up), edge[q] - flat * worn * rng.uniform(.9, 1.5)), (unit(flat * .85 + up), edge[q] - flat * worn * rng.uniform(.30, .5))]
+                else: soft[q] = [(unit(flat + up * rng.uniform(.7, 1.3)), edge[q] - flat * rng.uniform(.10, .26))]
+                P += soft[q]
+                for r, c in (((q + 1) % 4, corner[q]), ((q - 1) % 4, corner[q - 1])):
+                    if not S[r][1] and pick(gape, S[r][2], rng.random() < open_): P.append((flat + unit(S[r][0][0] * (1, 1, 0)), c - flat * .18))
+            for a, b in ((0, 1), (1, 2), (3, 0)):
                 if S[a][1] and S[b][1]:
-                    d = unit(unit(S[a][0][0] * (1, 1, 0)) + unit(S[b][0][0] * (1, 1, 0))); P.append((d + (0, 0, .08), corner[c] - d * rng.uniform(.06, .22)))
-                    if rng.random() < broken: P.append((d + S[a][0][0] * rng.uniform(-.5, .5) + (0, 0, rng.uniform(.25, 1.1)), corner[c] - d * rng.uniform(.5, 1.3) - (0, 0, (z1 - z0) * rng.uniform(0, .4))))
-            out.append(Body(m - (0, 0, (z1 - z0) / 2), P, n=unit(self.n[int(np.argmin(np.hypot(*(self.p - m[:2]).T)))].tolist() + [0]), top=(up, m), sides=[(unit(s[0][0] * (1, 1, 0)), r, s[1]) for s, r in zip(S, rims)], bed=j, crag=crag))
+                    c, d = corner[a], unit(unit(S[a][0][0] * (1, 1, 0)) + unit(S[b][0][0] * (1, 1, 0))); P.append((d + (0, 0, .08), c - d * rng.uniform(.08, .3)))
+                    if rng.random() < broken: P.append((d + S[a][0][0] * rng.uniform(-.5, .5) + (0, 0, rng.uniform(.25, 1.1)), c - d * rng.uniform(.6, 1.6) - (0, 0, (z1 - z0) * rng.uniform(0, .4))))
+            out.append(Body(m - (0, 0, (z1 - z0) / 2), P, n=unit(self.n[int(np.argmin(np.hypot(*(self.p - m[:2]).T)))].tolist() + [0]), top=(up, m), sides=[(unit(s[0][0] * (1, 1, 0)), e, s[1]) for s, e in zip(S, edge)], soft=soft, bed=j, crag=crag, cell=(i, k)))
         return out
 
 
@@ -239,14 +262,49 @@ def boulder(x, y, r, rng, flat=.75, sink=.25, sides=11, z=None):
         h = 1 - 2 * (i + .5) / (sides + 3); a = i * 2.39996 + rng.uniform(-.45, .45); w = math.sqrt(1 - h * h); u = np.array([w * math.cos(a), w * math.sin(a), h]); P.append((spin(u / k), m + spin(u * k) * rng.uniform(.82, 1.)))
     return Body(m, P, r=r, at=m, n=np.array([c, s, 0]), top=((0, 0, 1), m + (0, 0, k[2] * .95)), loose=True)
 
-def whaleback(x, y, long, wide, high, rng, turn=-38., z=None, lee=.55, sides=5):
-    """Rock that the ice slid over: a long smooth back. It came from the north-west, so the south-east end broke off steeply. turn: compass angle of the way the ice went."""
-    z = float(land(x, y)) if z is None else z; o = np.array([x, y, z]); d, s, up = heading(turn), heading(turn + 90), np.array([0, 0, 1.]); P = [(-up, o - up * 1.2)]; r = np.array([long / 1.5, wide / 2, high])
-    for lift in (.28, .75, 1.5):                       # flat faces around half an egg: gentle toward the ice, steep behind
-        m = sides if lift > .3 else sides + 3
+def whaleback(x, y, long, wide, high, rng, turn=-38., z=None, lee=.55, sides=5, lifts=(.28, .75, 1.5)):
+    """Rock that the ice slid over: a long smooth back. It came from the north-west, so the south-east end broke off steeply. turn: compass angle of the way the ice went.
+    lifts: how far its rings of faces look up, from the lowest ring to the highest. No corner of its outline is sharp."""
+    z = float(land(x, y)) if z is None else z; egg = dict(x=x, y=y, long=long, wide=wide, high=high, turn=turn, z=z, lee=lee); o = np.array([x, y, z]); d, s, up = heading(turn), heading(turn + 90), np.array([0, 0, 1.]); P = [(-up, o - up * 1.2)]; r = np.array([long / 1.5, wide / 2, high])
+    for ring, lift in enumerate(lifts):                # flat faces around half an egg: gentle toward the ice, steep behind
+        m = sides if ring else sides + 3
         for i in range(m):
             a = (i + rng.uniform(-.3, .3) + lift) / m * 6.283; c = math.cos(a); g = unit(d * c * (1 if c > 0 else .55) + s * math.sin(a) * .95 + up * lift * rng.uniform(.85, 1.15)); w = np.array([g @ d, g @ s, g @ up]); q = r * (lee if c > 0 else 1, 1, 1); p = q * q * w / math.sqrt((q * q * w * w).sum()); P.append((g, o + d * p[0] + s * p[1] + up * p[2]))
-    P.append((up + d * rng.uniform(-.08, .02) + s * rng.uniform(-.08, .08), o + up * high * .97)); return Body(o + up * high * .3, P, top=((0, 0, 1), o + up * high * .95), n=d, reach=max(14, long))
+    P.append((up + d * rng.uniform(-.08, .02) + s * rng.uniform(-.08, .08), o + up * high * .97)); return Body(o + up * high * .3, P, top=((0, 0, 1), o + up * high * .95), n=d, reach=max(14, long), egg=egg)
+
+
+def backs(line, rng, long=(9, 15), wide=(6, 8.5), rise=(.2, 1.1), out=(.7, 2.), deep=None, step=.60, turn=(2, 14), lee=.75, gap=.9):
+    """Smooth backs of rock along an edge, each one leaning on the next, so that the outline follows the edge and has no sharp corner.
+    line: plan points half a meter apart, with the way down on the right hand side. long, wide: their size. rise: how high they stand above the land behind them. out: how far they reach over the edge.
+    deep: how far down they go from there, or None for down into the water. step: distance between two of them, as a share of their length. turn: how far each one turns away from the edge,
+    toward the way the ice went, in degrees. gap: how far they stay away from the road."""
+    s, bodies, ice, last = 0., [], heading(-38)[:2], len(line) - 1
+    while s <= last / 2:
+        L, W = rng.uniform(*long), rng.uniform(*wide); at = lambda u: line[min(max(int(round((s + u) * 2)), 0), last)]; d = unit(at(L * .4) - at(-L * .4)); p = (at(-L * .25) + at(0) + at(L * .25)) / 3; down = np.array([d[1], -d[0]])
+        rim = max(float(land(*(p - down * u))) for u in (1.5, 3, 4.5)); c = p + down * (rng.uniform(*out) - W / 2)
+        for _ in range(12):                            # room for the road
+            if island.from_road(*(c - down * W * .47)) > gap: break
+            c = c + down * .3; W -= .12
+        d = d if d @ ice > 0 else -d; side = 1 if d[0] * ice[1] - d[1] * ice[0] > 0 else -1; base = -.5 if deep is None else rim - deep
+        b = whaleback(*c, L, W, rim - base + rng.uniform(*rise), rng, math.degrees(math.atan2(d[1], d[0])) + side * rng.uniform(*turn), base, lee, 6, (.5, 1.05, 2.3)); b.down = down; bodies.append(b); s += L * step * rng.uniform(.85, 1.2)
+    return bodies
+
+_shore = island.spline(island.COAST, .5, True)[0]
+def shoreline(*towns):
+    """The shore between plan points, the short way around, half a meter from point to point and with the water on the right hand side."""
+    n = len(_shore); i, j = (int(np.argmin(np.hypot(*(_shore - p).T))) for p in towns); go = 1 if (j - i) % n < n / 2 else -1; P = _shore[(i + go * np.arange((go * (j - i)) % n + 1)) % n]
+    m = len(P) // 2; d = P[min(m + 2, len(P) - 1)] - P[max(m - 2, 0)]; right = P[m] + unit([d[1], -d[0]]) * 3; return P if island.from_shore(*right) < 0 else P[::-1]
+
+def in_front(bodies, rng, chance=.75):
+    """What broke off the backs along the shore and lies in the water before them: a low ledge, and a few stones that the waves made round."""
+    out = []
+    for b in bodies:
+        if rng.random() > chance: continue
+        e, d = b.egg, heading(b.egg['turn'])[:2]; c = np.array([e['x'], e['y']]) + b.down * e['wide'] * .5 + d * e['long'] * rng.choice((-.42, .42)) * rng.uniform(.6, 1.1); r = rng.uniform(.9, 1.7)
+        if island.from_shore(*(c + b.down * .5)) > .5: continue
+        out.append(whaleback(*c, r * rng.uniform(2.6, 3.6), r * 2, r * .8, rng, e['turn'] + rng.normal() * 9, -.25))
+        for _ in range(int(rng.integers(1, 4))): q = c + b.down * rng.uniform(.2, 2.2) + d * rng.normal() * 2.6; out.append(boulder(*q, r * rng.uniform(.24, .5), rng, .8, .2, 8, -.12))
+    return out
 
 
 # ---------- room for what others built ----------
@@ -281,24 +339,93 @@ class Neighbors:
             if len(Q):
                 side = np.cross(b.n, (0, 0, 1)); best = max(((n, (Q @ n).min() - gap - (C @ n).min(), np.ptp(C @ n), (Q @ n).min() - gap) for n in map(unit, (b.n, -b.n, side, -side, (0, 0, 1.), (0, 0, -1.)))), key=lambda v: v[1] / v[2] * (.8 if v[0][2] > .5 else 1))
                 if best[1] < .6: continue
-                b.cut(best[0], best[0] * best[3])
+                b.trim(best[0], np.r_[m[:2], 0] + best[0] * (best[3] - best[0] @ np.r_[m[:2], 0]))
             out.append(b)
         return out
+
+
+def stand_back(bodies, line, rng, margin=.7, loose=.7, tall=5):
+    """Blocks that reach into a road get a flat side of their own there. So beside the road stand the sides of blocks, and not one long smooth cut."""
+    out, tree = [], cKDTree(line[:, :2]); way = np.gradient(line[:, :2], axis=0); way /= np.linalg.norm(way, axis=1)[:, None]
+    for b in bodies:
+        C = b.corners()
+        if not len(C): continue
+        m = C.mean(0); t = np.linspace(0, 1, 6)[:, None, None]; Q = (C[None, :, :2] * (1 - t) + m[:2] * t).reshape(-1, 2); d, i = tree.query(Q); j = int(np.argmin(d - line[i, 3])); r = line[i[j]]; back = margin + rng.uniform(0, loose)
+        if (d - line[i, 3]).min() < back and C[:, 2].max() > r[2] - .2 and C[:, 2].min() < r[2] + tall:
+            right = np.array([way[i[j], 1], -way[i[j], 0]]); side = 1 if (m[:2] - r[:2]) @ right > 0 else -1; n = np.r_[-right * side, 0]; p = np.r_[r[:2] + right * side * (r[3] + back), m[2]]
+            if ((C - p) @ n).min() > -1.4: continue         # hardly anything would be left
+            b.trim(n, p)
+        out.append(b)
+    return out
+
+
+def follow(bodies, rng):
+    """Where a block had to give way to a house or a road, the ones above it step back too. Nothing hangs in the air like a balcony."""
+    low = {}
+    for b in sorted((b for b in bodies if hasattr(b, 'cell')), key=lambda b: b.bed):
+        own = [(n, p) for n, p, _, _ in getattr(b, 'trims', [])]
+        for n, p in low.get(b.cell, []):
+            p = p - n * rng.uniform(-.25, .6); C = b.corners()
+            if len(C) and ((C - p) @ n).max() > .05 and ((C - p) @ n).min() < -1: b.trim(n, p); own.append((n, p))
+        low[b.cell] = own
+    return bodies
+
+
+def blunt(bodies, rng, least=104, wide=(1.0, 2.3)):
+    """The ice left no sharp corners. Every corner of a block that stands free and is sharper than `least` degrees gets a side of its own. wide: how wide that side is."""
+    from scipy.spatial import ConvexHull; near = cKDTree(np.array([b.middle[:2] for b in bodies]).reshape(-1, 2)) if bodies else None
+    for b in bodies:
+        if not hasattr(b, 'cell') and not getattr(b, 'trims', None): continue
+        for _ in range(5):
+            C = b.corners()
+            if len(C) < 4: break
+            H = C[ConvexHull(C[:, :2]).vertices][:, :2]; H = H[np.hypot(*(H - np.roll(H, 1, 0)).T) > .22]; worst = None
+            if len(H) < 3: break
+            for i in range(len(H)):
+                p, a, c = H[i], H[i - 1] - H[i], H[(i + 1) % len(H)] - H[i]; la, lc = np.linalg.norm(a), np.linalg.norm(c); angle = math.degrees(math.acos(np.clip(a @ c / la / lc, -1, 1)))
+                if angle > least or worst and worst[0] < angle: continue
+                d = -unit(a / la + c / lc); q = np.r_[p + d * .2, C[:, 2].max() - .4]; hidden = any(o is not b and all((q - t) @ n < 0 for n, t in o.planes) for o in (bodies[j] for j in near.query_ball_point(p, 14)))
+                if not hidden: worst = (angle, p, d, min(rng.uniform(*wide), .45 * min(la, lc)))
+            if worst is None: break
+            angle, p, d, L = worst; b.trim(np.r_[d, .05], np.r_[p - d * L / 2 / math.tan(math.radians(angle / 2)), C[:, 2].mean()])
+    return bodies
 
 
 # ---------- what lies on it ----------
 def rims(b):
     """The edges around the top of a loose body, like the `sides` of a block."""
     from scipy.spatial import ConvexHull; C = b.corners(); up, crown = (np.asarray(v, float) for v in b.top)
-    if not len(C): return []
+    if not len(C) or getattr(b, 'r', 9) < .5: return []
     on = C[(C - crown) @ up > -.5]
     if len(on) < 3 or np.ptp(on[:, 0]) + np.ptp(on[:, 1]) < .8: return []
     H = on[ConvexHull(on[:, :2] + np.random.default_rng(1).normal(size=(len(on), 2)) * 1e-4).vertices]; return [(np.array([d[1], -d[0], 0]) / np.hypot(d[0], d[1]), (p + q) / 2, True) for p, q in zip(H, np.roll(H, -1, 0)) for d in [q - p] if np.hypot(d[0], d[1]) > .05]
 
-def blanket(b, thick=.22, lip=.08):
-    """Snow or turf on top of one block. Where the rock goes on it goes on too, and at an edge it is round and hangs over a little."""
+def blanket(b, thick=.22, lip=.03):
+    """Snow on top of one block. Where the rock goes on it goes on too. Toward a free edge it gets thinner and thinner, so that it never lies there like a lid."""
+    up, crown = (np.asarray(v, float) for v in b.top); sides, soft = getattr(b, 'sides', None) or rims(b), getattr(b, 'soft', None)
+    if len(sides) < 3: return None
+    P = [(-up, crown - up * (.62 if soft else .4)), (up, crown + up * thick)]
+    for i, (n, q, free) in enumerate(sides):
+        e = q + n * lip
+        if not free: P.append((n, q + n * .3))
+        else:
+            a = q - n * .06; a = a + (0, 0, min([0.] + [p[2] - a[2] - (a - p)[:2] @ w[:2] / w[2] for w, p in (soft[i] if soft else ())])); P += [(n + (0, 0, .15), e), (n * .52 + (0, 0, 1), a + (0, 0, .035))]
+    for n, p, w, q in getattr(b, 'trims', []): P += [(n, p + n * lip), (w, q + w * thick * .2)]
+    return Body(crown, P, n=b.n)
+
+def cap(b, rng, share, thick=.10, toward=(0, 0)):
+    """Snow or moss on a smooth back: a second, flatter back that comes out of the first one near its top. So it ends in a thin edge where the rock gets steep.
+    share: how much of the rock it covers. toward: how far it lies off the middle, in meters."""
+    e = b.egg; d = heading(e['turn'])[:2]; f = rng.uniform(.95, 1.05); x, y = np.array([e['x'], e['y']]) - d * e['long'] * .03 + toward
+    return whaleback(x, y, e['long'] * share * f, e['wide'] * share / f, e['high'] + thick, rng, e['turn'] + rng.normal() * 4, e['z'], e['lee'] ** .7, 6, (.5, 1.1, 2.4))
+
+def meadow(b, rng, thick=.15):
+    """Grass and moss on a ledge. It starts at the next step of the rock, and it ends well before the edge, which stays bare."""
     up, crown = (np.asarray(v, float) for v in b.top); sides = getattr(b, 'sides', None) or rims(b)
     if len(sides) < 3: return None
-    P = [(-up, crown - up * .5), (up, crown + up * thick)]
-    for n, q, free in sides: e = q + n * lip; P += [(n + (0, 0, .2), e), (n + (0, 0, 1.), e + (0, 0, thick * .45)), (n * .36 + (0, 0, 1), e - n * .26 + (0, 0, thick * .92))] if free else [(n, q + n * .3)]
-    return Body(crown, P, n=b.n)
+    P = [(-up, crown - up * .4), (up, crown + up * thick)]; a = rng.uniform(0, 6.28)
+    for n, q, free in sides:
+        if free: e = q - n * rng.uniform(.25, .85); P += [(n + up * .5, e), (n * .28 + up, e + up * thick * .45)]
+        else: P.append((n, q + n * .3))
+    for n, p, _, _ in getattr(b, 'trims', []): P += [(n + up * .5, p - n * rng.uniform(.3, .8))]
+    w = np.array([math.cos(a), math.sin(a), 0]); P.append((w + up * .4, crown + w * rng.uniform(.5, 2.2))); return Body(crown, P, n=b.n)

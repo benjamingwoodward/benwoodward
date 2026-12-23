@@ -1,5 +1,5 @@
 """What belongs to the road itself, all 459 meters of it: guard stones with a timber rail where the ground falls away, dry stone walls where the hill
-was cut, reflector posts, snow stakes, milestones, signposts, bird houses, old lamps in the west and a string of lights up the last bend.
+was cut, reflector posts, snow stakes, milestones, signposts, bird houses, lanterns in the snow and a string of lights up the last bend.
 
     python places/way.py          writes build/way.npz
 
@@ -17,9 +17,14 @@ SNOW = lambda x, y: max(float(sample(WINTER, x, y)), float(smooth(15.2, 15.8, gr
 GRANITE, TIMBER = '#a7a0a6', '#a98f74'
 
 
+ROCK = Heights()
+def level(x, y):
+    """The ground, or a flat rock that lies on it. Cliffs do not count."""
+    g, h = float(ground(x, y)), ROCK(x, y); return h if h is not None and g < h < g + .8 else g
+
 def edge(s, side, out=.75):
     """A point beside the road: `out` meters from its edge, side = -1 left or 1 right for the driver. Also the direction of the road there, in degrees."""
-    x, y, z, t = road_at(s, side * (HALF(s) + out)); return x, y, float(ground(x, y)), t + 90
+    x, y, z, t = road_at(s, side * (HALF(s) + out)); return x, y, level(x, y), t + 90
 
 def free(x, y, r=.45): return not len(OTHERS.near(x, y, r))
 
@@ -39,6 +44,10 @@ def sweep(line, profile, side, col, m, smooth=30, ends=True, **kw):
 
 
 # ---------- where the ground falls away ----------
+def light(up, r=7.5, p=.75):
+    """A lantern on top of a stone. up: how high the stone is."""
+    k.box(.25, .25, .26, (0, 0, up), col='lamp', m='led', b=.02, seg=1, glow=.9); k.box(.40, .40, .09, (0, 0, up + .26), col='char', m='metal', b=.02, seg=1, top=(.6, .6)); k.lamp(0, 0, up + .15, r, p=p, size=.10, halo=.8)
+
 def guard(s0, s1, side, lamp=None, gap=3.7):
     """Hewn stones with a timber rail on them. lamp: every how many stones one carries a light."""
     n = max(2, round((s1 - s0) / gap)); P = []
@@ -48,7 +57,7 @@ def guard(s0, s1, side, lamp=None, gap=3.7):
         high = max(z, road - .25) + .78; lit = lamp and i % lamp == lamp // 2; tall = high + (.34 if lit else .08 + q.uniform(-.03, .05)); P.append((x, y, high - .16))
         with k.at(x, y, z - .5, rz=t + q.uniform(-4, 4)):
             k.box(.36, .32, tall - z + .5, col=GRANITE, m='stone', b=.035, seg=1, top=(.80, .78), j=.06); up = tall - z + .5
-            if lit: k.box(.25, .25, .26, (0, 0, up), col='lamp', m='led', b=.02, seg=1, glow=.9); k.box(.40, .40, .09, (0, 0, up + .26), col='char', m='metal', b=.02, seg=1, top=(.6, .6)); k.lamp(0, 0, up + .15, 7.5, p=.75, size=.10, halo=.8); up += .33
+            if lit: light(up); up += .33
             if SNOW(x, y): k.box(.36, .34, .15, (0, 0, up - .02), col='snow', m='snow', b=.06, seg=2)
     for a, b in zip(P, P[1:]):
         if not a or not b: continue
@@ -70,11 +79,13 @@ def wall(s0, s1, side, high=.70, drain=None):
     """A dry stone wall with broad cap stones, and what it holds back. drain: where melt water comes through it."""
     S = np.linspace(s0, s1, max(3, round((s1 - s0) / 1.5))); x, y = edge((s0 + s1) / 2, side, 1.4)[:2]; snow = SNOW(x, y); base = lambda s: road_at(s)[2]; fall = lambda s: min(1, (s - s0) / 1.6 + .35, (s1 - s) / 1.6 + .35)      # it starts and ends low
     line = [(s, base(s) + high * (fall(s) - 1)) for s in S]; sweep(line, [(.80, -.9), (.92, high)], side, GRANITE, 'stone', ends=False)
-    back = [(1.24, high - .04), (2.3, high + .10), (3.6, high + .22)]; sweep(line, back, side, 'snow' if snow else '#9a7a3c', 'snow' if snow else 'leaf', smooth=60, ends=False)
+    rows = []                                          # the earth behind it, down into the slope
+    for m, z in line: P = [road_at(m, side * (HALF(m) + o))[:2] for o in (1.24, 2.2, 3.2)]; g = [level(*p) for p in P]; rows.append([(*P[0], z + high - .04), (*P[1], max(z + high + .02, g[1] + .08)), (*P[2], g[2] - .15)])
+    F = [(i * 3 + j, (i + 1) * 3 + j, (i + 1) * 3 + j + 1, i * 3 + j + 1) for i in range(len(rows) - 1) for j in range(2)]; k.mesh([v for r in rows for v in r], [f if side < 0 else f[::-1] for f in F], col='snow' if snow else '#9a7a3c', m='snow' if snow else 'leaf', keep=True, smooth=60)
     s = s0
     while s < s1 - .4:
         L = min(q.uniform(.85, 1.7), s1 - s); m = s + L / 2; X, Y, _, t = edge(m, side, 1.02); z = base(m) + high * fall(m)
-        with k.at(X, Y, z - .02, rz=t + q.uniform(-2, 2)): k.box(L - .06, .52 + q.uniform(0, .08), .20 + q.uniform(-.03, .04), rot=(0, q.uniform(-1.5, 1.5) - math.degrees(math.atan2(base(s + L) - base(s), L)), 0), col=GRANITE, m='stone', b=.04, seg=1, j=.09); k.solid(0, 0, L, .5, h=1)
+        with k.at(X, Y, z - .03, rz=t + q.uniform(-4, 4)): k.box(L - .09, .54 + q.uniform(0, .14), .22 + q.uniform(-.05, .09), rot=(q.uniform(-3, 3), q.uniform(-2.5, 2.5) - math.degrees(math.atan2(base(s + L) - base(s), L)), 0), col=GRANITE, m='stone', b=.06, seg=1, j=.12); k.solid(0, 0, L, .5, h=1)
         if snow: k.tube([(*edge(s + .08, side, 1.04)[:2], z + .20), (X, Y, z + .24), (*edge(s + L - .08, side, 1.04)[:2], z + .20)], .15, col='snow', m='snow', n=6, round=False)
         s += L
     if drain:                                          # a dark arch, and an iron grate in the road in front of it
@@ -124,14 +135,12 @@ def bird_house(s, side, col, roof='char', turn=30, out=1.5):
             for r in (-1, 1): k.box(.34, .52, .12, (r * .16, 0, 2.78), (0, r * 51, 0), 'snow', m='snow', b=.05, seg=1, mid=True)
         k.solid(0, 0, .3, h=2.6)
 
-def old_lamp(s, side, out=1.15):
-    """A leaning wooden pole with an iron arm and an enamel shade."""
+def low_lantern(s, side, out=1.0):
+    """A stone as high as a knee with a lantern on it. In the west the camera looks over it at the town, so nothing here is higher than 1.2 meters."""
     x, y, z, t = edge(s, side, out)
     if not free(x, y): return
-    with k.at(x, y, z, rz=t + (90 if side > 0 else -90)), k.at(rx=q.uniform(-2, 2), ry=q.uniform(-2, 3)):
-        k.cyl(.115, 4.5, (0, 0, -.4), col='#5b463b', m='wood', n=7, b=0, r2=.085); k.tube([(0, 0, 3.72), (.42, 0, 4.12), (1.0, 0, 4.10), (1.12, 0, 3.86)], .035, col='char', m='metal', n=5); k.tube([(0, 0, 3.25), (.55, 0, 4.06)], .025, col='char', m='metal', n=4, round=False)
-        k.lathe([(.40, 3.52), (.36, 3.58), (.14, 3.74), (.10, 3.88), (0, 3.90)], (1.12, 0, 0), col='#2f5a55', m='metal', n=10); k.ball(.13, (1.12, 0, 3.54), col='lamp', n=1, m='led', glow=1); k.lamp(1.12, 0, 3.40, 10, p=1.3, size=.13, halo=1); k.solid(0, 0, .35, h=4)
-        k.lathe([(.38, 3.61), (.30, 3.74), (.10, 3.93), (0, 3.96)], (1.12, 0, .02), col='snow', m='snow', n=10); k.lathe([(.13, 4.08), (.10, 4.22), (0, 4.28)], col='snow', m='snow', n=7)
+    with k.at(x, y, z - .3, rz=t + q.uniform(-8, 8)):
+        k.box(.34, .32, .88, col=GRANITE, m='stone', b=.035, seg=1, top=(.82, .8), j=.06); light(.88, 9, 1.1); k.box(.36, .36, .13, (0, 0, 1.21), col='snow', m='snow', b=.055, seg=2); k.solid(0, 0, .45, h=1.2)
 
 FLAGS = ('#3f78a8', '#f4efe6', '#c8372c', '#6f9a5c', '#d9a441')
 def bunting(P):
@@ -148,18 +157,18 @@ def bunting(P):
 
 # ---------- from the first meter to the last ----------
 guard_stones(46, 60, 1); guard_stones(84, 101, 1); guard_stones(112, 138, 1, 5.2)
-guard(149.5, 163.5, 1); guard(223, 246, -1); guard(267, 280.6, -1)                                        # the bay behind the hackathons, and the river bank up to the bridge
+guard(149.5, 163.5, 1); guard(223, 246, -1, lamp=5); guard(267, 280.6, -1, lamp=5)                                        # the bay behind the hackathons, and the river bank up to the bridge
 guard(352.5, 357, -1); guard(383.5, 405, -1, lamp=4); guard(423.5, 456.5, -1, lamp=4)
 wall(386.5, 402, 1, drain=394); wall(405, 416.5, 1, .62); wall(425.5, 437, 1, .66, drain=431)
 for i, s in enumerate(range(10, 194, 16)): reflector(s, 1 if i % 2 else -1); reflector(s + 5, -1 if i % 2 else 1)
 for i, s in enumerate(np.arange(193, 283, 9.)): stake(s, 1); stake(s + 4.5, -1)
 for s in range(50, 459, 50): milestone(s)
-for s in (197, 211, 225, 241, 266, 279): old_lamp(s, 1)
+for s in (197, 211, 225, 241, 253, 266, 279): low_lantern(s, 1)
 for s, side, col in ((21, 1, 'butter'), (65, -1, 'falu'), (133, 1, 'sky'), (187, -1, 'rose'), (396, 1, 'mint')): bird_house(s, side, col)
-signs(10.6, -47.7, 200, [('way1', 1, 2.12, -12), ('way2', -1, 1.66, 10)])                                 # at the start: along the road, or down the lane by the frozen shore
+signs(.2, -55.2, 100, [('way1', -1, 2.12, 25), ('way2', 1, 1.66, -25)])                                  # where the lane by the frozen shore reaches the start: along the road, or back to the town
 signs(-36.4, -25.5, 165, [('way3', 1, 2.12, 8), ('way4', -1, 1.66, -10)], snow=True)                    # behind the bridge: the lane to the sauna, the lane by the river
-signs(-25.0, 6.9, -78, [('way5', -1, 2.1, 0)], snow=True)                                               # where the lane by the river comes up again
-bunting([(*edge(s, 1, o)[:2], ground(*edge(s, 1, o)[:2]) + h) for s, o, h in ((433, 3.0, 2.6), (440, 2.4, 3.0), (446.5, 2.3, 3.0), (452.5, 2.2, 2.9))])
+signs(-25.0, 8.3, -98, [('way5', -1, 2.1, 0)], snow=True)                                               # where the lane by the river comes up again
+bunting([(*edge(s, 1, o)[:2], ground(*edge(s, 1, o)[:2]) + h) for s, o, h in ((419.5, 2.2, 2.8), (426.5, 3.0, 2.8), (433.5, 3.0, 2.7), (440, 2.4, 2.9))])
 
 
 # ---------- lights in the edge of the road ----------

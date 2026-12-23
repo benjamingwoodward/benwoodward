@@ -9,8 +9,10 @@ from island import ground, road_at
 
 ONLY = [a for a in sys.argv[1:] if not a.startswith('--')]
 k = Kit('rock'); along = lambda a, b: island.road[int(a * 2):int(b * 2)]
-ROADS = corridor(island.road, .62) + [b for line, _ in island.lanes.values() for b in corridor(line, .45)] + [b for a, c in ((385, 418), (424, 438)) for b in corridor(along(a, c), 3.4)]      # the last ones: behind the dry stone walls of the road
-ROOMS = [place_room(n) for n in PLACES if n not in ('top', 'church', 'redo')] + [room(-10.25, 10.25, -4.6, 4.6, 12.65, 43, 38, (20.6, -16.9)), room(-2.7, 2.7, -2.7, 2.7, 16.58, 40, 20, (10.5, 7.5))]                         # the parcel hall, and the foot of the lighthouse
+WALLS = [along(385, 418), along(424, 438)]             # here a dry stone wall belongs to the road, the rock stands behind it
+LINES = [(island.road, .7), *((line, .5) for line, _ in island.lanes.values()), *((w, 3.4) for w in WALLS)]
+ROADS = corridor(island.road, .62) + [b for line, _ in island.lanes.values() for b in corridor(line, .45)] + [b for w in WALLS for b in corridor(w, 3.3)]
+ROOMS = [place_room(n) for n in PLACES if n not in ('top', 'church', 'redo')] + [room(-6.2, 6.2, -5.7, 5.7, 16.22, 40, 0, PLACES['top']['at']), room(-10.25, 10.25, -4.6, 4.6, 12.65, 43, 38, (20.6, -16.9)), room(-2.7, 2.7, -2.7, 2.7, 16.58, 40, 20, (10.5, 7.5))]                         # the parcel hall, and the foot of the lighthouse
 ROOMS += [room(-36.15, -20.5, 13.2, 25.3, 7.9, 30), room(-38.0, -30, 12.3, 18.8, 0, 4.9), room(-36.95, -30, 12.3, 18.8, 4.8, 20)]                                                                                             # the churchyard and its stairs
 OTHERS = Neighbors(skip=('rock', 'way', 'top', 'isles', 'test', 'animals', 'props', 'defender', 'ground-mesh', 'island', 'grove'))
 TIMBER = '#8a6b52'
@@ -27,16 +29,25 @@ def snowy(x, y):
 
 def granite(P, n, q):
     """The color of one face: every bed of rock has its own, cool in the snow and warm in the sun."""
-    m = P.mean(0); i = sum(bed(j, m[0], m[1]) < m[2] for j in range(24)); w = snowy(*m[:2]); f = lambda H: H[i % 5] * .75 + H[int(q.integers(5))] * .25; return (f(COLD) * w + f(WARM) * (1 - w)) * q.uniform(.86, 1.12) * (1.08 if n[2] > .7 else 1)
+    m = P.mean(0); i = sum(bed(j, m[0], m[1]) < m[2] for j in range(24)); w = float(smooth(.3, .7, snowy(*m[:2]))); f = lambda H: H[i % 5] * .75 + H[int(q.integers(5))] * .25; return (f(COLD) * w + f(WARM) * (1 - w)) * q.uniform(.86, 1.12) * (1.08 if n[2] > .7 else 1)
 
 def turf(x, y): s = [float(sample(g, x, y)) for g in (SPRING, SUMMER, AUTUMN)]; return sum(TURF[n] * v for n, v in zip(TURF, s)) / (sum(s) + 1e-9)
 
 def carve(name, blocks, cuts=(), snow=.22, green=.8, seed=1, fine=1.1):
     """Joins the blocks of one part, cuts the road and the places out of it, and covers its ledges with snow or turf. green: share of the ledges that carry turf."""
-    q = np.random.default_rng(seed); blocks = OTHERS.make_room(blocks); cuts = ROADS + ROOMS + list(cuts); V, F = join(blocks, cuts); V, T, of = triangulate(V, F, fine, in_sight); C = np.zeros((len(T), 3))
+    q = np.random.default_rng(seed); blocks = OTHERS.make_room(blocks); cuts = ROADS + ROOMS + list(cuts)
+    for line, margin in LINES: blocks = stand_back(blocks, line, q, margin)
+    blocks = blunt(follow(blocks, q), q)
+    V, F = join(blocks, cuts); V, T, of = triangulate(V, F, fine, in_sight); C = np.zeros((len(T), 3))
     for f in np.unique(of): P = V[F[f]]; C[of == f] = granite(P, unit(newell(P)), q)
     N = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12; lay(k, V[T].reshape(-1, 3), np.repeat(N, 3, 0), np.repeat(C, 3, 0)); DONE.append((V, T)); print(f'{name}: {len(blocks)} blocks, {len(T)} triangles', end='')
-    cold = [snowy(*b.middle[:2]) > .45 for b in blocks]; W = [w for b, c in zip(blocks, cold) if c and snow for w in [blanket(b, snow * q.uniform(.85, 1.3))] if w]; M = [w for b, c in zip(blocks, cold) if not c and getattr(b, 'crag', q.random() < .3) and q.random() < green for w in [blanket(b, .16, .03)] if w]
+    W, M = [], []
+    for b in blocks:                                   # smooth backs carry a cap, blocks carry a layer that ends at their edges
+        cold, land_side = snowy(*b.middle[:2]) > .45, -getattr(b, 'down', np.zeros(2)) * b.egg['wide'] * .08 if hasattr(b, 'egg') else 0
+        if cold and snow: W.append(cap(b, q, .88, .13, land_side * .5) if hasattr(b, 'egg') else blanket(b, snow * q.uniform(.85, 1.3)))
+        elif hasattr(b, 'egg'): M += [cap(b, q, q.uniform(.56, .74), .07, land_side)] if q.random() < green and b.egg['long'] > 5 and b.egg['z'] + b.egg['high'] > land(b.egg['x'], b.egg['y']) + .55 else []      # a back that hardly shows needs no grass of its own
+        elif getattr(b, 'crag', q.random() < .55) and q.random() < green: M.append(meadow(b, q))
+    W, M = [b for b in W if b], [b for b in M if b]
     for what, bodies, m in (('snow', W, 'snow'), ('turf', M, 'leaf')):
         if not bodies: continue
         V, F = join(bodies, list(blocks) + cuts); V, T, _ = triangulate(V, F, fine, in_sight)
@@ -48,9 +59,11 @@ def part(f):
     """Runs one part of the rock, unless only others were asked for."""
     if not ONLY or f.__name__ in ONLY: f(np.random.default_rng(sum(map(ord, f.__name__))))
 
-def hump(x, y, *humps):
-    """Rocks that stand higher than the rim. humps: x, y, radius, height."""
-    return max([h * max(0, 1 - ((x - a) ** 2 + (y - b) ** 2) / r ** 2) for a, b, r, h in humps] + [.1])
+def hump(x, y, *humps, rim=.1):
+    """Rocks that stand higher than the rim. humps: x, y, radius, height. The ice came from the north-west: there they rise slowly, and they break off on the other side."""
+    out = rim
+    for a, b, r, h in humps: d = np.array([x - a, y - b]); u, v = d @ heading(-38)[:2], d @ heading(52)[:2]; out = max(out, h * (1 - ((u * (1.5 if u > 0 else .72)) ** 2 + v ** 2) / r ** 2))
+    return out
 
 
 # ---------- the hill ----------
@@ -63,32 +76,48 @@ def gnome(o, turn, deep):
         k.box(.16, .16, .22, (-.56, -.22, .55), col='lamp', m='led', b=.02, seg=1, glow=.9); k.box(.22, .22, .05, (-.56, -.22, .77), col='char', m='metal', b=0); k.box(.05, .20, .05, (-.56, -.10, .84), col='char', m='metal', b=0); k.lamp(-.45, -.40, .75, 5, p=.9, size=.10, halo=.7)
         k.box(.05, .05, .75, (.55, -.12, 0), (0, 9, 0), TIMBER, m='wood', b=0); k.box(.24, .08, .20, (.50, -.14, .02), (0, 9, 0), '#c9a25a', m='cloth', b=0)
 
+def edge(*path): return island.spline(np.array(path, float), .5)[0]
+def level(z, a, b, wander=1.2):
+    """The line at which the hill falls below a height, between two compass angles seen from its middle. It wanders up and down a little."""
+    A = np.arange(a, b, 2.); R = np.arange(6, 46, .2); P = [[2 + r * math.cos(t), r * math.sin(t)] for t in np.radians(A) for r in [R[np.flatnonzero(land(2 + R * math.cos(t), R * math.sin(t)) >= z + wander * math.sin(t * 7 + z))[-1]]]]
+    return edge(*ndimage.gaussian_filter1d(np.array(P), 1.5, axis=0, mode='nearest'))
+
 @part
 def west(rng):
-    """The west face, the backdrop of the picture across the river: broad ledges, and two crags on the rim with a gap between them."""
-    c = Cliff([(-7.4, 16.2), (-11.2, 13.0), (-13.7, 7), (-14.5, 1), (-14.7, -5), (-14.2, -11), (-12.0, -16.8), (-7.0, -20.2)], rng, ((6, 11), (5, 10)))
-    carve('west', c.blocks(rng, lambda x, y: hump(x, y, (-13.0, 8.5, 5.5, 3.0), (-14, -12, 4.5, 1.9)), gone=.06))
+    """The west face, the backdrop of the picture across the river: broad broken ledges, and on the rim low smooth backs under snow. Who drives up behind them looks over them, down to the town."""
+    path = [(-7.4, 16.2), (-11.2, 13.0), (-13.7, 7), (-14.5, 1), (-14.7, -5), (-14.2, -11), (-12.0, -16.8), (-7.0, -20.2)]; c = Cliff(path, rng, ((6, 11), (5, 10)))
+    carve('west', c.blocks(rng, lambda x, y: -.9, gone=.06) + backs(edge(*path[1:7])[::-1], rng, (6, 10), (3.2, 4.6), (-.15, .4), (.9, 1.7), 3, turn=(4, 16), gap=.75))
 
 @part
 def hill(rng):
-    """The south side, the terrace of the parcel hall like the bow of a ship, the east and the north-east."""
-    south = Cliff([(-8, -20.0), (-3, -20.6), (3, -20.9), (10, -21.6)], rng); carve('south', south.blocks(rng))
-    bow = Cliff([(8.0, -20.8), (11.8, -24.4), (15.0, -27.0), (17.6, -26.2), (21.8, -23.2), (27.0, -19.2), (31.4, -15.8), (32.2, -13.4), (30.6, -9.6), (27.8, -5.6)], rng, ((6, 10), (5, 9)), wobble=3); carve('bow', bow.blocks(rng, over=.2))
-    east = Cliff([(27.6, -5.0), (28.0, 0), (27.8, 5), (26.7, 10), (24, 15), (20.2, 19.8), (16.8, 23.8), (16.4, 28.5)], rng); carve('east', east.blocks(rng, lambda x, y: hump(x, y, (25.2, 12.5, 4, 1.3))))
+    """The south wall above the meadow and the east side: broken ledges with grass, round on top. The terrace of the parcel hall stands on a cliff like the bow of a ship."""
+    low = lambda x, y: -.8
+    carve('corner', [b for z, long, wide in ((11.8, (7, 11), (4.5, 6)), (8.4, (6, 10), (4, 5.5)), (5.4, (4, 8), (3, 4.5))) for b in backs(level(z, 220, 243), rng, long, wide, (-.3, .5), (1.2, 2.2), 2.6, step=.72, turn=(3, 18))], green=.6)
+    path = [(-8, -20.0), (-3, -20.6), (3, -20.9), (10, -21.6)]; carve('south', Cliff(path, rng, ((6, 11), (4.5, 8))).blocks(rng, low, tall=.12, shift=.75) + backs(edge(*path), rng, (6, 9), (3.4, 4.6), (-.1, .6), (.6, 1.5), 2.4, step=.8))
+    for name, path in (('bow, west', [(7.0, -20.0), (11.0, -23.6), (15.2, -27.8)]), ('bow, front', [(13.6, -28.2), (17.6, -26.2), (21.8, -23.0), (27.2, -18.8), (33.6, -13.6)]), ('bow, north', [(33.2, -15.4), (31.6, -11.6), (27.6, -5.4)])):
+        bow = Cliff(path, rng, ((5, 9), (4, 8)), wobble=5, reach=5.5, ends=2.5); carve(name, bow.blocks(rng, over=.1))
+    path = [(27.6, -5.0), (28.0, 0), (27.8, 5), (26.7, 10), (24, 15), (20.2, 19.8), (16.8, 23.8), (16.4, 28.5)]; carve('east', Cliff(path, rng, ((6, 11), (4.5, 8))).blocks(rng, low, tall=.12, shift=.75) + backs(edge(*path), rng, (6, 10), (3.6, 5), (-.1, .8), (.6, 1.6), 2.4, step=.8))
     front = Cliff([(17.5, 29.6), (15.5, 32.4), (10, 33.0), (4, 32.6), (-2, 32.0), (-7, 31.0)], rng, ((3.5, 6), (3, 6)), reach=5); carve('spring', front.blocks(rng), [room(-3.1, -1.2, 28, 34, 3, 12)])
 
 @part
 def summit(rng):
     """Everything inside the last turn of the road. In the north-east the rock stands out like a bastion and carries the lighthouse."""
-    c = Cliff([(-1, -10.4), (5.5, -10.8), (12.2, -8.4), (16.0, -3), (16.6, 3), (15.3, 9), (11.4, 14.2), (5.5, 16.8), (-1.5, 17.2), (-8.2, 15.4)], rng, ((4.5, 8.5), (4, 7.5)), reach=7)
+    path = [(-1, -10.4), (5.5, -10.8), (12.2, -8.4), (16.0, -3), (16.6, 3), (15.3, 9), (11.4, 14.2), (5.5, 16.8), (-1.5, 17.2), (-8.2, 15.4)]; c = Cliff(path, rng, ((4.5, 8.5), (4, 7.5)), reach=7)
+    north = backs(edge(*path[6:], (-10.6, 13.4)), rng, (6, 9), (3.4, 4.8), (-.35, .1), (.9, 1.7), 3, turn=(4, 16))       # where the road ends the rim is low and round: behind it the sun comes up
     x, y, z, t = road_at(357.5, 3.3); o, turn = np.array([x, y, z - .06]), t + 180 - 32                              # a small cave beside the road, it looks at whoever comes up
-    carve('summit', c.blocks(rng, lambda x, y: hump(x, y, (12.6, 8.6, 6.0, .42), (13.6, -5.6, 4.0, 1.3), (-5.5, 13.4, 4.2, 1.4))), [cave(o, turn, 1.7, 1.75, 1.9)]); gnome(o, turn, 1.9)
+    carve('summit', c.blocks(rng, lambda x, y: -.9 if x < 8 and y > 0 else hump(x, y, (12.6, 8.6, 6.0, .42), (13.6, -5.6, 4.0, 1.0))) + north, [cave(o, turn, 1.7, 1.75, 1.9)]); gnome(o, turn, 1.9)
 
 @part
 def church(rng):
     """The churchyard's hill above the frozen stream."""
-    n = Cliff([(-7.5, 29.2), (-12, 28.4), (-18, 27.4), (-25, 26.2), (-31, 25.4), (-36, 24.2)], rng, ((5, 9), (4, 8))); carve('stream side', n.blocks(rng, lambda x, y: hump(x, y, (-13, 27, 4, 1.2))))
+    path = [(-7.5, 29.2), (-12, 28.4), (-18, 27.4), (-25, 26.2), (-31, 25.4), (-36, 24.2)]; n = Cliff(path, rng, ((6, 9), (9, 15)), (22, -70), 5); carve('stream side', n.blocks(rng, lambda x, y: -.7, tall=.1, shift=.5) + backs(edge(*path), rng, (6, 10), (3.4, 4.8), (-.2, .4), (.8, 1.7), 2.6, step=.72))
     w = Cliff([(-37.2, 24.0), (-37.9, 21), (-37.9, 17), (-37.5, 13.6)], rng, ((4, 7), (3.5, 6)), reach=6); carve('river side', w.blocks(rng))
+
+
+@part
+def bank(rng):
+    """The far side of the river: low rocks under the snow, no higher than the road above them."""
+    carve('west bank', backs(edge((-54.9, -17.5), (-55.1, -8), (-55.1, 3), (-54.4, 11), (-52.6, 17.8), (-49.8, 22.4), (-45.6, 24.9)), rng, (5, 9), (2.6, 3.6), (-.2, .35), (.9, 1.7), step=.75))
 
 
 # ---------- the shore, the fields and the stream ----------
@@ -118,15 +147,26 @@ def shore(rng):
     carve('shore', [b for x, y, r, n in south + east + cold for b in family(x, y, r, rng, n)], fine=1.3, green=.5)
     sea = [(-22, -58.5, 1.6), (-3.5, -69.5, 1.5), (24.5, -70.5, 1.7), (42, -70, 2.2), (47, -66.5, 1.2), (61, -46, 1.9), (64.5, -41, 1.1), (76.5, -23, 1.8), (77, -2, 1.3), (76, 14, 1.7), (73.5, 33, 1.5), (76.5, 45, 2.0), (-77, 2, 1.8), (-74.5, 22, 1.4), (-72, -28, 1.7), (-68, -45, 1.5)]
     carve('skerries', [b for x, y, r in sea for b in [whaleback(x, y, r * 3.1, r * 1.9, r * .66, rng, -38 + rng.normal() * 9, z=-.12)] + [boulder(x + r * rng.uniform(1.2, 1.9), y - r * rng.uniform(.6, 1.5), r * .36, rng, z=.02, sides=8)]], fine=1.5, green=.0)
-    north = Cliff([(66.5, 52.4), (62, 51.8), (58.6, 50), (52, 46.8), (45.4, 48.6), (38, 54.6), (30, 57.4), (22.6, 56), (17.4, 52.6), (14.6, 55.8), (11.4, 61.6), (4.4, 65), (-3.6, 62.6), (-10, 58.2), (-19, 56.8), (-28, 55.4), (-36, 51.8), (-44, 50.8), (-50, 47.5), (-57, 41.5)], rng, ((6, 12), (5, 11)), reach=4)
-    carve('north', north.blocks(rng, lambda x, y: hump(x, y, (4, 61.5, 6, 1.5), (30, 54.5, 5, 1.1), (-28, 53.5, 5, .9), (63, 50, 4, .9)), over=.25), fine=1.4)
+    for name, a, b, how in (('north, east', (70.4, 45), (46, 48.4), dict(long=(8, 13), wide=(5, 7), rise=(.2, 1.3), out=(1.2, 2.4))), ('north', (45, 49), (22, 56.4), dict(long=(10, 15))), ('bay', (21, 54.6), (14.6, 55.4), dict(long=(5.5, 7.5), wide=(4, 5), rise=(-.1, .4), out=(1.2, 2))),
+                            ('north, west', (13.4, 58), (-30, 54.4), dict(long=(10, 16))), ('cold corner', (-31, 54), (-62, 34.4), dict(long=(8, 14), wide=(5, 7.5), rise=(.1, 1.0)))):
+        B = backs(shoreline(a, b), rng, **how); carve(name, B + in_front(B, rng), fine=1.4, green=.75)
 
 @part
 def fields(rng):
     """Rocks the ice left behind in the meadows. They give the eye steps on the way from the road to the hill."""
-    F = [(-9.5, -32.5, 2.3, 4), (9.5, -36.5, 2.7, 5), (19.5, -33.5, 1.6, 3), (25, -41.6, 1.4, 3), (-3.5, -41.6, 1.4, 2), (35.6, 8.6, 2.4, 4), (35.5, -17.6, 1.9, 4), (31.4, 25, 2.0, 4), (28.4, 50.6, 2.3, 4), (41, 45.8, 1.9, 3), (57.6, 44.4, 2.4, 4), (-14, 53.0, 2.1, 4), (-15.6, -24.6, 2.0, 4), (-27, 47.6, 1.6, 3), (5, 56.6, 2.6, 4)]
+    F = [(-10.4, -29.8, 1.7, 3), (8.4, -36.2, .9, 0), (19.5, -33.5, 1.6, 3), (25, -41.6, 1.4, 3), (35.6, 8.6, 2.4, 4), (35.5, -17.6, 1.9, 4), (31.4, 25, 2.0, 4), (28.4, 50.6, 2.3, 4), (41, 45.8, 1.9, 3), (57.6, 44.4, 2.4, 4), (-14, 53.0, 2.1, 4), (-15.6, -24.6, 2.0, 4), (-27, 47.6, 1.6, 3), (5, 56.6, 2.6, 4)]
     carve('fields', [b for x, y, r, n in F for b in family(x, y, r, rng, n)], fine=1.3, green=.6)
     feet = [(-4, -25.6, 1.3), (3.6, -26.6, 1.6), (24, -28.4, 1.5), (34.6, -9.4, 1.3), (32.8, 2.4, 1.6), (30.4, 15.4, 1.4), (22.4, 26.4, 1.2)]; carve('fallen', [b for x, y, r in feet for b in family(x, y, r, rng, 4, back=False, small=.3)], green=0)
+
+def footbridge(x):
+    """Two round logs with planks across the stream."""
+    i = int(np.argmin(np.abs(island.stream[:, 0] - x))); _, y, z, w = island.stream[i]; a, b = y - w - .9, y + w + .9; z = max(ground(x, a), ground(x, b), z + .35) + .10; n = 9
+    for u in (-.45, .45): k.tube([(x + u, a - .3, z - .08), (x + u, y, z + .12), (x + u, b + .3, z - .08)], .10, col=TIMBER, m='wood', n=6)
+    for j in range(n): t = (j + .5) / n; k.box(1.25, (b - a) / n - .05, .07, (x, a + (b - a) * t, z + .02 + .20 * 4 * t * (1 - t) * .9), (9 * (1 - 2 * t), 0, 0), col=TIMBER, m='wood', b=0, j=.12)
+    for u in (-.58, .58):
+        for v in (a, b): k.box(.09, .09, 1.15, (x + u, v, z - .3), col=TIMBER, m='wood', b=0)
+        k.tube([(x + u, a, z + .80), (x + u, y, z + .98), (x + u, b, z + .80)], .045, col=TIMBER, m='wood', n=5)
+    k.tube([(x, a + .1, z + .13), (x, y, z + .32), (x, b - .1, z + .13)], .30, col='snow', m='snow', n=6)
 
 @part
 def brook(rng):
@@ -140,31 +180,23 @@ def brook(rng):
     for s in (5.5, 9, 15.5, 19, 24.5): i = int(np.searchsorted(S, s)); out.append(boulder(L[i, 0], L[i, 1] + rng.uniform(-.4, .4), rng.uniform(.32, .5), rng, .8, .2, 8, z=L[i, 2] - .22))
     carve('brook', out, fine=1.0, green=0); footbridge(-11.5)
 
-def footbridge(x):
-    """Two round logs with planks across the stream."""
-    i = int(np.argmin(np.abs(island.stream[:, 0] - x))); _, y, z, w = island.stream[i]; a, b = y - w - .9, y + w + .9; z = max(ground(x, a), ground(x, b), z + .35) + .10; n = 9
-    for u in (-.45, .45): k.tube([(x + u, a - .3, z - .08), (x + u, y, z + .12), (x + u, b + .3, z - .08)], .10, col=TIMBER, m='wood', n=6)
-    for j in range(n): t = (j + .5) / n; k.box(1.25, (b - a) / n - .05, .07, (x, a + (b - a) * t, z + .02 + .20 * 4 * t * (1 - t) * .9), (9 * (1 - 2 * t), 0, 0), col=TIMBER, m='wood', b=0, j=.12)
-    for u in (-.58, .58):
-        for v in (a, b): k.box(.09, .09, 1.15, (x + u, v, z - .3), col=TIMBER, m='wood', b=0)
-        k.tube([(x + u, a, z + .80), (x + u, y, z + .98), (x + u, b, z + .80)], .045, col=TIMBER, m='wood', n=5)
-    k.tube([(x, a + .1, z + .13), (x, y, z + .32), (x, b - .1, z + .13)], .30, col='snow', m='snow', n=6)
-
 
 # ---------- what stands on the rock ----------
 if DONE:
     n = np.cumsum([0] + [len(V) for V, _ in DONE]); top = Heights(np.concatenate([V for V, _ in DONE]), np.concatenate([T + i for i, (_, T) in zip(n, DONE)]))
     def on(x, y): h = top(x, y); return max(float(land(x, y)), h if h is not None else -9)
-    def tree(kind, x, y, look=1.6):
-        """A tree on the flattest spot nearby."""
+    def tree(kind, x, y, look=1.6, h=None):
+        """A tree on the flattest spot nearby. h: its height, where it must not grow into a view."""
         at = min(((np.ptp([on(x + u + a * .4, y + v + b * .4) for a in (-1, 0, 1) for b in (-1, 0, 1)]) + .10 * math.hypot(u, v), x + u, y + v) for u in np.arange(-look, look + .1, .4) for v in np.arange(-look, look + .1, .4)))
-        if at[0] < .7: k.spot('tree_' + kind, at[1], at[2], on(at[1], at[2]) - .08, (x * 37) % 360)
+        if at[0] > .7: print(f'no level ground for the {kind} at {x}, {y}'); return
+        k.spot('tree_' + kind, at[1], at[2], on(at[1], at[2]) - .08, (x * 37) % 360)
+        if h: k.meta['spots'][-1]['h'] = h
     if not ONLY or 'west' in ONLY:
-        for kind, x, y in (('pine', -12.8, 9.6), ('spruce', -13.6, -12.2), ('spruce', -15.0, -9.6), ('spruce', -14.6, 3.6), ('birch', -13.4, 12.2)): tree(kind, x, y)
+        for kind, x, y, h in (('spruce', -16.6, 8.2, 4.6), ('spruce', -17.0, 6.4, 3.2), ('spruce', -17.2, -6.8, 5.0), ('spruce', -16.6, -12.6, 3.6)): tree(kind, x, y, 1.2, h)      # low ones at the foot of the wall: the view from the rim stays free
         for x, y in ((-14.6, 6.4), (-14.8, -5.6)):     # two lanterns that somebody lights every evening
             z = on(x, y); k.box(.26, .26, .34, (x, y, z), col='lamp', m='led', b=.03, seg=1, glow=.9); k.box(.36, .36, .10, (x, y, z + .34), col='char', m='metal', b=.02, seg=1, top=(.5, .5)); k.lamp(x - .5, y, z + .7, 8, p=1.4, size=.12, halo=1.2)
     if not ONLY or 'summit' in ONLY:
-        for kind, x, y in (('pine', -5.6, 13.6), ('pine', 13.8, -5.2), ('spruce', 9.0, -9.2)): tree(kind, x, y)
+        for kind, x, y, h in (('pine', 9.8, -4.4, None), ('pine', 2.2, -8.6, 3), ('spruce', 13.8, 2.8, None)): tree(kind, x, y, h=h)
     if not ONLY or 'shore' in ONLY:
         for kind, x, y in (('pine', 3.6, 61.4), ('pine', 6.8, 59.8), ('pine', 29.6, 54.2), ('pine', 62.4, 49.6)): tree(kind, x, y)
     wall = []                                          # where rock stands beside the road, the car should not drive into it

@@ -132,8 +132,8 @@ def weather_station(k):
 def snowman(k):
     """He is dressed for his work: a white collar, a dark tie, a black name tag. The tag is empty, so he could be anybody."""
     c = Clay(floor=-.15).egg((0, 0, .38), (.54, .52, .47)).egg((0, 0, 1.00), (.385, .37, .36), melt=.09); flesh(k, c, *c.mesh(420, .035), 'snow', m='snow', gloss=0)
-    k.lathe([(.225, 1.235), (.245, 1.27), (.225, 1.31)], col='navy', m='cloth', n=14, smooth=60)                                                     # the tie runs under the collar
-    for s in (1, -1): k.mesh([(s * .02, -.255, 1.31), (s * .20, -.20, 1.36), (s * .255, -.02, 1.36), (s * .27, -.06, 1.22), (s * .19, -.33, 1.13), (s * .03, -.29, 1.22)], [(0, 1, 2, 3, 4, 5)], col='paper', m='cloth', mods=[thicken(.045)], b=.012, seg=1)
+    k.lathe([(.30, 1.165), (.34, 1.20), (.325, 1.25), (.24, 1.27)], col='navy', m='cloth', n=16, smooth=60); k.lathe([(.265, 1.25), (.285, 1.30), (.245, 1.375), (.21, 1.375)], col='#ffffff', m='cloth', n=16, smooth=40)      # the tie runs around under the collar
+    for s in (1, -1): k.mesh([(s * .015, -.30, 1.345), (s * .17, -.27, 1.37), (s * .285, -.21, 1.27), (s * .215, -.40, 1.09), (s * .035, -.345, 1.25)], [(0, 1, 2, 3, 4)], col='#ffffff', m='cloth', mods=[thicken(.05)], b=.012, seg=1)
     k.mesh([(-.055, -.30, 1.245), (.055, -.30, 1.245), (.042, -.345, 1.15), (-.042, -.345, 1.15)], [(0, 1, 2, 3)], col='navy', m='cloth', mods=[thicken(.06)], b=.01, seg=1)                      # knot
     k.mesh([(-.045, -.352, 1.15), (.045, -.352, 1.15), (.085, -.405, .80), (0, -.40, .69), (-.085, -.405, .80)], [(0, 1, 2, 3, 4)], col='navy', m='cloth', mods=[thicken(.035)], b=.008, seg=1)
     k.mesh([(-.066, -.424, .93), (.066, -.424, .93), (.076, -.428, .87), (-.076, -.428, .87)], [(0, 1, 2, 3)], col='#c94b3a', m='cloth', mods=[thicken(.02)])                                   # one bright stripe
@@ -157,6 +157,22 @@ def board(k, id, w=1.0, h=1.33):
         pillow(k, w + .74, .98, .27, (0, 0, .10), seed=4, nx=8, ny=5)
     k.tube([(-w / 2 + .04, -.20, z + h + .05), (w / 2 - .04, -.20, z + h + .05)], .028, col='lamp', m='led', n=5, round=False, glow=1); k.lamp(0, -.62, z + h - .02, 3.6, 'lamp', 1.0, .08, .4, 1); k.solid(0, 0, w + .5, .3, h=2)
 
+def hay(k, w, seed=3):
+    """The hay in the crib: a soft mound that swells over both rails, with loose wisps."""
+    q = random.Random(seed); c = Clay().limb([(-w * .43, 0, .52, .13), (w * .43, 0, .52, .13)]).limb([(-w * .40, 0, .84, .25), (w * .40, 0, .84, .25)], melt=.12)
+    for i in range(6): c.egg(((i - 2.5) * w * .165, q.uniform(-.06, .06), 1.10 + q.uniform(-.04, .06)), (.30, .54 + q.uniform(-.05, .05), .22 + q.uniform(-.03, .04)), (0, 0, q.uniform(-25, 25)), melt=.07)
+    flesh(k, c, *c.mesh(620, .045), '#d9a441', [('#f0cd7c', lambda P: 1.20 - P[:, 2], .22), ('#b27a34', lambda P: P[:, 2] - .74, .20)], m='cloth', gloss=0)
+    for i in range(26):
+        s, x = 1 if i % 2 else -1, (i + .5 - 13) * w * .037; a = q.uniform(-.14, .14); drop = q.uniform(.10, .34)
+        branch(k, [(x, s * .42, 1.12), (x + a * .5, s * .56, 1.14), (x + a, s * .62, 1.10 - drop)], [.034, .028, .008], 2, col=q.choice(('#f0cd7c', '#d9a441', '#c48d38')), m='cloth', n=3)
+
+def hay_heap(k, at):
+    """Some hay that fell down, which is why it tastes better."""
+    c = Clay(floor=-.05).egg((0, 0, .05), (.62, .36, .20), (0, 0, 8)).egg((-.42, .08, .03), (.34, .26, .13), melt=.06).egg((.40, -.10, .04), (.36, .24, .15), melt=.06); q = random.Random(5)
+    with k.at(*at):
+        flesh(k, c, *c.mesh(260, .04), '#d9a441', [('#f0cd7c', lambda P: .17 - P[:, 2], .10)], m='cloth', gloss=0)
+        for i in range(9): a = i * 40 + q.uniform(-12, 12); branch(k, [turn(a, .30, .14), turn(a + 8, .62, .10), turn(a + 14, .86, .03)], [.034, .028, .008], 2, col=q.choice(('#f0cd7c', '#d9a441', '#c48d38')), m='cloth', n=3)
+
 def rack(k, w=2.3):
     """A crib full of hay for the reindeer, under a roof with a lot of snow."""
     for x in (-w / 2, w / 2):
@@ -166,7 +182,7 @@ def rack(k, w=2.3):
         k.tube([(-w / 2, s * .44, 1.04), (w / 2, s * .44, 1.04)], .045, col=WOOD, m='wood', n=6, round=False)
         for i in range(7): x = -w / 2 + w * (i + .5) / 7; k.tube([(x, s * .08, .40), (x, s * .43, 1.02)], .028, col=WOOD, m='wood', n=5, round=False)
     k.box(w, .16, .08, (0, 0, .33), col=WOOD, m='wood', b=0)
-    q = random.Random(3); rows = [[(x, y * (1 + .10 * q.uniform(-1, 1)), z + q.uniform(-.05, .07)) for x in (-w * .49, -w * .3, -w * .1, w * .1, w * .3, w * .49)] for y, z in ((-.10, .42), (-.30, .74), (-.47, 1.06), (-.26, 1.24), (0, 1.32), (.26, 1.24), (.47, 1.06), (.30, .74), (.10, .42))]; sheet(k, rows, (0, 0, 9), col='#e3b65a', m='cloth', smooth=60)
+    hay(k, w)
     with k.at(rz=90): roof(k, 1.10, w, 1.68, pitch=30, over=(.32, .30), col=TAR, m='boards', snow=.26, th=.06)
     k.solid(0, 0, w + .1, 1.1, h=2)
 

@@ -21,16 +21,27 @@ def deck(k):
     q = random.Random(21); n = round((END - START) / .30)
     with Shapes(k) as p:
         for i in range(n):
-            s0, s1 = START + (END - START) * i / n - .012, START + (END - START) * (i + 1) / n + .012; j = q.uniform(-.05, .05); X = [-WIDE + j, 0, WIDE + j]; c = tone(TIMBER, .10, q); p.grid([[deck_at(s, v, .007 * (-1) ** i) for v in X] for s in (s0, s1)], c, 'wood')         # they overlap a little, so nothing shines through
-            if i in (0, n - 1): e = s1 if i else s0; p.put([deck_at(e, v, h) for h in (-.14, .007 * (-1) ** i) for v in X[::1 if i else -1]], [(0, 1, 4, 3), (1, 2, 5, 4)], c)                                    # the edge a wheel meets
+            # they overlap a little, so nothing shines through
+            s0, s1 = START + (END - START) * i / n - .012, START + (END - START) * (i + 1) / n + .012; j = q.uniform(-.05, .05); X = [-WIDE + j, 0, WIDE + j]
+            c = tone(TIMBER, .10, q); p.grid([[deck_at(s, v, .007 * (-1) ** i) for v in X] for s in (s0, s1)], c, 'wood')
+            if i in (0, n - 1): e = s1 if i else s0; p.put([deck_at(e, v, h) for h in (-.14, .007 * (-1) ** i) for v in X[::-1 if i else 1]], [(0, 1, 4, 3), (1, 2, 5, 4)], c)     # the edge a wheel meets
             for v, o in ((X[0], 1), (X[2], -1)): p.put([deck_at(s0, v, -.08), deck_at(s0, v), deck_at(s1, v), deck_at(s1, v, -.08)][::o], [(0, 1, 2, 3)], c)
         for e in (-1, 1): p.bank(along(e * 2.16, -.01, 16), .74, .27, 5 + e, step=.55)
-        for s, v, w, l in ((284.2, .15, .55, 1.5), (287.0, -.10, .45, 1.9), (290.6, .12, .60, 1.3), (293.4, -.05, .42, 2.1), (296.6, .10, .55, 1.2)): c = deck_at(s, v); p.drift(c.x, c.y, c.z - .012, w, l, .05, road_at(s)[3], int(s), 9, 2.2, thin=True)                                 # what the broom left between the wheels
-        p.grid([along(v, -.09, 8) for v in (WIDE, 0, -WIDE)][::-1], RAFTER, 'boards'); p.grid([along(v, -.03, 8) for v in (WIDE, 0, -WIDE)], RAFTER, 'boards')       # its underside, and the dark between the planks
+        # what the wind left lies in the seams between the planks: a fringe of thin tongues along the swept snow, and a few lines in the middle
+        for i in range(2, n - 1):
+            s = START + (END - START) * i / n
+            for e in (-1, 1):
+                long = .62 + .34 * math.sin(s * 1.9 + e) + .30 * math.sin(s * .8 + 2 * e) + q.uniform(-.25, .20); w = q.uniform(.10, .19)
+                long = min(long, .95)
+                if long > .15: p.put([deck_at(s + a * w, e * (1.86 - b * long), .020) for a, b in ((-.5, 0), (.5, 0), (.30, .5), (.09, 1), (-.07, 1), (-.24, .45))], [tuple(range(6))[::e]], 'snow', 'snow')
+            if i % 5 == 1:
+                a, long, w = q.uniform(-.55, .15), q.uniform(.45, .95), q.uniform(.035, .05)
+                p.put([deck_at(s + u * w, a + v * long, .019) for u, v in ((0, 1), (1, .55), (0, 0), (-1, .45))], [(0, 1, 2, 3)], 'snow', 'snow')
+        # its underside, and the dark between the planks
+        p.grid([along(v, -.09, 8) for v in (WIDE, 0, -WIDE)][::-1], RAFTER, 'boards'); p.grid([along(v, -.03, 8) for v in (WIDE, 0, -WIDE)], RAFTER, 'boards')
 
 def ironwork(k):
     """Timber beams under the deck, and below them iron arches with posts and braces."""
-    q = random.Random(3)
     with Shapes(k) as p:
         for e in (-1, 1): p.rail(along(e * (WIDE - .06), -.26), .16, .32, POST); p.rail(along(e * (WIDE + .03), -.13), .07, .14, TRIM, sides='tlru')
         for s0, s1 in zip(BANKS[:1] + PIERS, PIERS + BANKS[1:]):
@@ -45,16 +56,26 @@ def stones(k):
     """Two piers with pointed noses against the ice, and the walls where the deck meets the land."""
     with Shapes(k) as p:
         for i, s in enumerate(PIERS):
-            x, y, _, turn = road_at(s); t = math.radians(turn); at = lambda u, v, z=0.: Vector((x + u * math.cos(t) - v * math.sin(t), y + u * math.sin(t) + v * math.cos(t), z)); O = ((-3.75, 0), (-2.90, -.56), (2.90, -.56), (3.75, 0), (2.90, .56), (-2.90, .56))
+            x, y, _, turn = road_at(s); t = math.radians(turn)
+            at = lambda u, v, z=0.: Vector((x + u * math.cos(t) - v * math.sin(t), y + u * math.sin(t) + v * math.cos(t), z))
+            O = ((-3.75, 0), (-2.90, -.56), (2.90, -.56), (3.75, 0), (2.90, .56), (-2.90, .56))
             for j, (a, b) in enumerate(zip(O, O[1:] + O[:1])): stonework(p, at(*a), at(*b), -.8, FOOT - .16, 30 + 6 * i + j, rocks=.7)
-            n = len(O); p.put([at(u * 1.05, v * 1.18, z) for z in (FOOT - .18, FOOT) for u, v in O], [(j, (j + 1) % n, (j + 1) % n + n, j + n) for j in range(n)] + [tuple(range(n, 2 * n))], tone(STONE, .03) * 1.25, 'stone')
+            n = len(O)
+            p.put([at(u * 1.05, v * 1.18, z) for z in (FOOT - .18, FOOT) for u, v in O], [(j, (j + 1) % n, (j + 1) % n + n, j + n) for j in range(n)] + [tuple(range(n, 2 * n))], tone(STONE, .03) * 1.25, 'stone')
             for u in (-3.05, 3.05): v = at(u, 0); p.drift(v.x, v.y, FOOT - .02, 1.05, .98, .32, turn, i, 10, 2.3)
             v = at(0, 0); p.drift(v.x, v.y, -.01, 8.4, 2.0, .06, turn, i + 4, 16, 2.6, col='ice', m='ice', thin=True)
             for e in (-1, 1): p.beam(at(e * (WIDE - .1), 0, FOOT), deck_at(s, e * (WIDE - .1), -.40), .18, .18, IRON, 'metal', caps=(0, 0))
         for s, first in ((BANKS[0], True), (BANKS[1], False)):                                 # the land walls and their wings
             L, R = deck_at(s, -3.05), deck_at(s, 3.05); lines = ((R, L), (L, (-54.7, L.y + 1.95))) if first else ((L, R), ((-41.0, -18.95), L), (R, (-40.35, R.y - 1.9)))
-            for i, (a, b) in enumerate(lines): stonework(p, a, b, -.8, 2.34 - .03 * i, 60 + 10 * first + i); a, b = Vector((*a[:2], 2.30)), Vector((*b[:2], 2.30)); i and p.ridge([a.lerp(b, f) for f in (0, .3, .65, 1)], .55, .24, i)
-        n = 4; edge = [Vector((*Vector((-54.9, -16.5)).lerp(deck_at(BANKS[0], -3.0).to_2d(), i / n), 2.38)) for i in range(n + 1)]; p.grid([[deck_at(START + (BANKS[0] - START) * i / n, -2.3, -.10) for i in range(n + 1)], edge], 'snow')         # snow between the deck and the wing on the west bank
+            for i, (a, b) in enumerate(lines):
+                stonework(p, a, b, -.8, 2.34 - .03 * i, 60 + 10 * first + i); a, b = Vector((*a[:2], 2.30)), Vector((*b[:2], 2.30))
+                i and p.ridge([a.lerp(b, f) for f in (0, .3, .65, 1)], .55, .24, i)
+        # the back of the wing that one sees from the west bank
+        a, b = deck_at(BANKS[0], -3.05).to_2d(), Vector((-54.7, deck_at(BANKS[0], -3.05).y + 1.95)); d = (b - a).normalized(); o = Vector((-d.y, d.x)) * .3
+        V = [a + o, b + o, b]; p.put([(*v, z) for z in (.9, 2.3) for v in V], [(1, 0, 3, 4), (2, 1, 4, 5)], STONE, 'stone')
+        # snow between the deck and the wing on the west bank
+        n = 4; edge = [Vector((*Vector((-54.9, -16.5)).lerp(deck_at(BANKS[0], -3.0).to_2d(), i / n), 2.38)) for i in range(n + 1)]
+        p.grid([[deck_at(START + (BANKS[0] - START) * i / n, -2.3, -.10) for i in range(n + 1)], edge], 'snow')
 
 def railings(k):
     """Posts, a rail to lean on, crosses between, and lanterns on the tallest posts with small lights strung from one to the next."""
@@ -71,7 +92,8 @@ def drivable(k):
     """What the car stands on, and what stops it at the sides."""
     m = 9
     for i in range(m):
-        s0, s1 = (START - .3 + (END - START + .6) * j / m for j in (i, i + 1)); u, v = deck_at(s0), deck_at(s1); c, d = (u + v) / 2, v - u; L = d.to_2d().length; k.floor(c.x, c.y, c.z, 5.0, round(L + .12, 3), math.degrees(math.atan2(d.y, d.x)) - 90, round(d.z / L, 4))
+        s0, s1 = (START - .3 + (END - START + .6) * j / m for j in (i, i + 1)); u, v = deck_at(s0), deck_at(s1); c, d = (u + v) / 2, v - u; L = d.to_2d().length
+        k.floor(c.x, c.y, c.z, 5.0, round(L + .12, 3), math.degrees(math.atan2(d.y, d.x)) - 90, round(d.z / L, 4))
         for e in (-1, 1):
             u, v = deck_at(s0, e * RAIL), deck_at(s1, e * RAIL); c, d = (u + v) / 2, v - u
             with k.at(c.x, c.y, c.z, rz=math.degrees(math.atan2(d.y, d.x)) - 90): k.solid(0, 0, .16, d.to_2d().length + .05, 1.0)

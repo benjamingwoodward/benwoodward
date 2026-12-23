@@ -141,7 +141,7 @@ def town_hall(k):
             with k.at(s * 2.24, -d / 2 - .26, eaves_ + .02):
                 o = arch(.52, .84, 0, .18, 8); wall(k, [(-.48, 0), (.48, 0), (.48, .72)] + arch(.96, 1.20, 0, 0, 8)[3:-1] + [(-.48, .72)], [(o, .12, None)], .6, 'white', 'wood'); k.window(0, .18, .52, .84, .11, 'home', 1, .4 + .1 * s, .8); block(k, .055, .04, .82, (0, .08, .18), col='white', m='wood', hide='tub'); block(k, .52, .04, .05, (0, .085, .62), col='white', m='wood', hide='lrub')
                 for q in (1, -1): faces(k, [[(q * .48, 0, 0), (q * .48, 1.1, 0), (q * .48, 1.1, .74), (q * .48, 0, .74)][::q]], SLATE, 'boards')
-                V = [((.52 + g_) * math.cos(a) * 1.0, y, .72 + (.46 + g_) * math.sin(a)) for y, g_ in ((-.10, .02), (-.12, .14), (0, .22), (.5, .22), (1.15, .2)) for a in (math.pi * i / 8 for i in range(9))]; k.mesh(V, [(j * 9 + i, (j + 1) * 9 + i, (j + 1) * 9 + i + 1, j * 9 + i + 1)[::-1] for j in range(4) for i in range(8)], col='snow', m='snow', keep=True, smooth=80)
+                V = [((.52 + g_) * math.cos(a) * 1.0, y, .72 + (.46 + g_) * math.sin(a)) for y, g_ in ((-.10, .02), (-.12, .14), (0, .22), (.5, .22), (1.15, .2)) for a in (math.pi * i / 8 for i in range(9))]; k.mesh(V, [(j * 9 + i, (j + 1) * 9 + i, (j + 1) * 9 + i + 1, j * 9 + i + 1) for j in range(4) for i in range(8)], col='snow', m='snow', keep=True, smooth=80)
             stack_(k, s * 1.9, .75, brk + .3, 1.25); k.tube([(s * (w / 2 + .14), -d / 2 - .20, H + .1), (s * (w / 2 - .02), -d / 2 - .22, H - .35), (s * (w / 2 - .02), -d / 2 - .22, .30), (s * (w / 2 - .02), -d / 2 - .50, .10)], .05, col='#8f4438', m='metal', n=5, round=False); k.lamp(s * 2.3, -d / 2 - 1.3, .5, 8, 'lamp', 1.0, .05, 0)
         clock_turret(k, -1.10, 7.86); k.solid(0, 0, w + .1, d + .1)
 
@@ -159,7 +159,7 @@ def snowy_roof(k, w, y0, y1, h, rise, t=.22, trim=CREAM):
     """A small gabled roof that is all snow, with bold boards under its front edge. Its ridge runs along y."""
     a = w / 2; s = rise / a; z = lambda x: h + rise - s * abs(x); half = [(a + .02, -.03, 0), (a + .08, .45, 0), (a - .02, 1.0, 0), (a * .55, 1.12, 0), (.14, 1.12, 0)]; prof = [(x, f) for x, f, _ in half] + [(0, 1.05)] + [(-x, f) for x, f, _ in half[::-1]]; n = len(prof); V = []
     for y, g in ((y0, .55), (y0 + .05, 1), ((y0 + y1) / 2, 1.08), (y1 - .05, 1), (y1, .55)): V += [(x, y, z(x) + t * f * g / math.cos(math.atan(s)) * .85) for x, f in prof]
-    F = [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(4) for i in range(n - 1)]; o = len(V); V += [(0, y0, z(0) - .03), (0, y1, z(0) - .03)]; k.mesh(V, F + [tuple(range(n))[::-1] + (o,), tuple(range(4 * n, 5 * n)) + (o + 1,)], col='snow', m='snow', keep=True, smooth=70)
+    F = [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(4) for i in range(n - 1)]; o = len(V); V += [(0, y0, z(0) - .03), (0, y1, z(0) - .03)]; k.mesh(V, F + [tuple(range(n)) + (o,), tuple(range(4 * n, 5 * n))[::-1] + (o + 1,)], col='snow', m='snow', keep=True, smooth=70)
     for q in (1, -1): p0, p1 = (q * (a + .03), z(a + .03)), (0, z(0)); faces(k, [[(p0[0], y0 + .02, p0[1] - .16), (p1[0], y0 + .02, p1[1] - .17), (p1[0], y0 + .02, p1[1]), (p0[0], y0 + .02, p0[1])][::-q]], trim, 'wood')
 
 def stall(k, x, y, rz, paint, name, goods, a=RED, b=CREAM, tent=False, mast=0, inside=WARM):
@@ -259,7 +259,7 @@ def gingerbread(k, w, d):
 def bough(k, seed, snowy=True):
     """One branch of a spruce, one meter long along +x: two slopes like a little roof, ragged at the edge, with snow along its back."""
     q = random.Random(seed); X, Z, B = (0, .36, .72, 1.04), (.05, .08, -.01, -.20), (.15, .30, .25, 0); E = {s: [(x - .04 + q.uniform(-.05, .05), s * b * q.uniform(.85, 1.15), z - .06 - .42 * b) for x, z, b in zip(X, Z, B)] for s in (1, -1)}; R = [(x, 0, z) for x, z in zip(X, Z)]; tip = R[3]
-    faces(k, [f for s in (1, -1) for f in ([R[0], E[s][0], E[s][1], R[1]][::s], [R[1], E[s][1], E[s][2], R[2]][::s], [R[2], E[s][2], tip][::s])], '#2f6343', 'leaf')
+    faces(k, [g for s in (1, -1) for f in ([R[0], E[s][0], E[s][1], R[1]], [R[1], E[s][1], E[s][2], R[2]], [R[2], E[s][2], tip]) for g in both(f)], '#2f6343', 'leaf')
     if not snowy: return
     m = 4; V = [(x, s * b * f, z - .42 * b * abs(s) * f + h) for x, z, b, g in ((.26, .078, .20, .5), (.44, .075, .30, 1), (.72, 0, .25, .9), (.96, -.14, .08, .35)) for s, f, h in ((-1, .74, .0), (-1, .52, .075 * g), (0, 0, .11 * g), (1, .52, .075 * g), (1, .74, .0))]
     k.mesh(V, [(i * 5 + j, (i + 1) * 5 + j, (i + 1) * 5 + j + 1, i * 5 + j + 1) for i in range(m - 1) for j in range(4)], col='snow', m='snow', keep=True, smooth=80)
@@ -368,11 +368,11 @@ def hand_cart(k, x, y, rz):
 def square(k):
     """Everything on the market square except the town hall itself."""
     gl = stall(k, -38.45, -25.35, 214, 'falu', 'GLÖGI', glogi, mast=1); stall(k, -36.25, -24.90, 216, '#24484a', 'LYHDYT', lights, '#1f6a64', tent=True); wo = stall(k, -34.12, -24.18, 220, '#3f7fa6', 'VILLA', wool, '#27457a', mast=-1); stall(k, -33.75, -26.55, 118, '#8a4a24', 'PIPARIT', gingerbread, '#d9912c', tent=True)
-    spruce(k, -26.20, -23.50); reindeer_corner(k); toy_sleigh(k); salmon_fire(k, -33.10, -14.85); barrel_table(k, -37.42, -24.28, 1); barrel_table(k, -31.95, -14.72, 2); lamp = lamp_mast(k, -33.55, -15.92); hand_cart(k, -31.55, -25.05, 150)
+    spruce(k, -26.20, -23.50); reindeer_corner(k); toy_sleigh(k); salmon_fire(k, -33.13, -14.80); barrel_table(k, -37.43, -24.30, 1); barrel_table(k, -32.04, -14.57, 2); lamp = lamp_mast(k, -33.62, -15.79); hand_cart(k, -31.55, -25.05, 150)
     with k.at(*HALL): hall = k.point(-2.75, -2.95, 5.30)
     for a, b, sag in ((gl, lamp, .6), (lamp, hall, .6), (wo, lamp, .45), (wo, hall, .6), (gl, wo, .4)): light_string(k, a, b, sag)
     for x, y, r, h, s in ((-40.0, -24.35, .55, .45, 1), (-35.3, -26.7, .8, .6, 2), (-24.6, -24.7, .85, .65, 4), (-25.0, -16.75, .6, .45, 5)): heap(k, x, y, r, h, s)
-    for x, y in ((-30.35, -21.62), (-25.55, -17.25), (-24.95, -16.25)): z = ground(x, y); k.lathe([(.18, -.1), (.17, .46), (.10, .56), (0, .58)], (x, y, z), col='#b5a498', m='stone', n=8); cap(k, .34, .34, .12, (x, y, z + .52), round=True); k.solid(x, y, .34, h=.6)
+    for x, y in ((-30.35, -21.62), (-25.50, -17.30), (-24.76, -16.42)): z = ground(x, y); k.lathe([(.18, -.1), (.17, .46), (.10, .56), (0, .58)], (x, y, z), col='#b5a498', m='stone', n=8); cap(k, .34, .34, .12, (x, y, z + .52), round=True); k.solid(x, y, .34, h=.6)
     kick_sled(k, (-24.72, -19.05, ground(-24.72, -19.05) + .02), 96); shovel(k, (-24.42, -22.35, ground(-24.42, -22.35) + .15), -84)
 
 

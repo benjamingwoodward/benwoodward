@@ -39,8 +39,8 @@ def mast(k, small):
     pipe(k, .245, 1.16, (0, 0, -.20), col=PIPE, low=(.05, 200), high=(.10, 160), n=n); pipe(k, .192, 1.62, (0, 0, .30), col=PIPE, high=(.02, 0), n=n); pipe(k, .165, .86, (-.10, 0, SHOULDER[2]), (0, 90, 0), PIPE, high=(.012, 40), n=n)
     block(k, .28, .40, .80, (-.235, 0, SHOULDER[2] - .45), col=TAPE, skip='', gloss=.5); k.cyl(.18, .10, (-.35, 0, SHOULDER[2]), (0, -90, 0), BLACK, n=12, b=0, gloss=.5)          # the shoulder servo, wrapped in tape
     if small: wires(k, [(-.25, -.18, 1.60), (-.10, -.38, 1.30), (.02, -.27, .90), (.05, -.29, .45), (.16, -.34, .02)], POWER, .030, fine=2); return
-    wires(k, [(-.20, -.20, 1.58), (-.14, -.50, 1.46), (.05, -.50, 1.20), (.05, -.28, .98), (.04, -.28, .60), (.08, -.28, .25), (.12, -.32, -.02)], POWER, .021)
-    wires(k, [(-.38, -.04, 1.93), (-.42, -.30, 1.80), (-.30, -.52, 1.58), (-.10, -.42, 1.32), (-.09, -.24, 1.08), (-.08, -.29, .70), (-.05, -.30, .30), (.0, -.34, .0)], SERVO, .021)
+    wires(k, [(-.20, -.20, 1.58), (-.14, -.50, 1.46), (.05, -.50, 1.20), (.05, -.28, .98), (.04, -.28, .60), (.07, -.27, .22), (.07, -.14, .02), (.05, .02, -.08)], POWER, .021)                  # both end inside, near the joint, so that nothing hangs loose when the mast leans
+    wires(k, [(-.38, -.04, 1.93), (-.42, -.30, 1.80), (-.30, -.52, 1.58), (-.10, -.42, 1.32), (-.09, -.24, 1.08), (-.08, -.29, .70), (-.06, -.28, .25), (-.05, -.14, .02), (-.04, .02, -.08)], SERVO, .021)
     for r, z in ((.255, .66), (.255, .24), (.205, 1.20)): k.cyl(r + .012, .06, (0, 0, z), col=BLACK, n=12, b=0, mid=True, gloss=.4)
 
 def boom(k, small):
@@ -71,7 +71,7 @@ def stud(k, at, r=.062):
     """The head of a big silver screw."""
     k.cyl(r, .05, at, (90, 0, 0), '#d5dde4', n=8, b=0, m='metal', gloss=.7)
 
-def finger(k, side, small):
+def finger(k, side):
     """One half of the claw, drawn around its gear: gear, two parallel bars, and a finger with ribs inside a rim."""
     w = dict(col=PRINT, gloss=.22); a = math.radians(HOLD); ex, ez = side * BAR * math.sin(a), -BAR * math.cos(a)
     gear(k, GEAR[0], .08, 12, (0, .02, 0), col=PRINT, phase=.25 if side > 0 else .75); stud(k, (0, -.04, 0))
@@ -93,7 +93,7 @@ def big(k, at, size, yaw, lean, swing, tilt=None, a=0):
     with k.node('arm_upper', S(SHOULDER), (swing, 0, 0), 'arm_lower'), k.at(k=size): boom(k, False)
     with k.node('arm_wrist', S(WRIST), (tilt, 0, 0), 'arm_upper'), k.at(k=size): hand(k, False)
     for name, s in (('claw_l', -1), ('claw_r', 1)):
-        with k.node(name, S((HAND + s * GEAR[0], GEAR[1], GEAR[2])), (0, -s * a, 0), 'arm_wrist'), k.at(k=size): finger(k, s, False)
+        with k.node(name, S((HAND + s * GEAR[0], GEAR[1], GEAR[2])), (0, -s * a, 0), 'arm_wrist'), k.at(k=size): finger(k, s)
 
 def small(k, at, scale, yaw=0, lean=0, swing=30, a=0):
     """The real one, on the bench. It does not move."""
@@ -106,7 +106,7 @@ def small(k, at, scale, yaw=0, lean=0, swing=30, a=0):
                 with k.at(*WRIST, rx=-(lean + swing)):
                     hand(k, True)
                     for s in (-1, 1):
-                        with k.at(HAND + s * GEAR[0], GEAR[1], GEAR[2], ry=-s * a): finger(k, s, True)
+                        with k.at(HAND + s * GEAR[0], GEAR[1], GEAR[2], ry=-s * a): finger(k, s)
 
 
 # ---------- where the hand ends up ----------
@@ -114,14 +114,3 @@ def reach(at, size, yaw, lean, swing):
     """The point that the claw holds, in plan coordinates, when the hand hangs straight down."""
     l, s = math.radians(lean), math.radians(lean + swing); y = -SHOULDER[2] * math.sin(l) + WRIST[1] * math.cos(s) - WRIST[2] * math.sin(s) + GRIP[1]; z = LEAN[2] + SHOULDER[2] * math.cos(l) + WRIST[1] * math.sin(s) + WRIST[2] * math.cos(s) + GRIP[2]
     x = SHOULDER[0] + WRIST[0] + GRIP[0]; w = math.radians(yaw); return at[0] + size * (x * math.cos(w) - y * math.sin(w)), at[1] + size * (x * math.sin(w) + y * math.cos(w)), at[2] + size * z
-
-def solve(at, size, target):
-    """Angles (miss, yaw, lean, swing) that bring the claw to a point. It leans the mast only as far as it has to."""
-    dx, dy, dz = ((t - a) / size for t, a in zip(target, at)); side = -(SHOULDER[0] + WRIST[0] + GRIP[0]); far = math.sqrt(max(dx * dx + dy * dy - side * side, 0)); yaw = math.degrees(math.atan2(dy, dx)) + 90 + math.degrees(math.atan2(side, far)); best = None
-    R, off = math.hypot(WRIST[1], WRIST[2]), math.atan2(WRIST[1], WRIST[2])
-    for lean in (v * .5 for v in range(-60, 61)):
-        a = math.radians(lean); up = (dz - LEAN[2] - SHOULDER[2] * math.cos(a) - GRIP[2]) / R
-        if abs(up) > 1: continue
-        s = math.acos(up) + off; y = -SHOULDER[2] * math.sin(a) + WRIST[1] * math.cos(s) - WRIST[2] * math.sin(s) + GRIP[1]; miss = abs(y + far) * size + abs(lean) * .0004
-        if best is None or miss < best[0]: best = (miss, yaw, lean, math.degrees(s) - lean)
-    return best

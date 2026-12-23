@@ -4,12 +4,13 @@ Same space as shed_house.py. The road looks in from the front and a little from 
 below 2.9 m. Things are drawn larger and simpler than in life, so that they can be told apart from a passing car.
 """
 from shed_bits import *
-from shed_house import BEAM, CREAM, D, EAVE, FLOOR, TEAL, THICK, W, roofline
+from shed_house import CREAM, D, EAVE, FLOOR, TEAL, THICK, W, roofline
 import shed_arm
 
 WALL, BENCH, TOP = D / 2 - THICK, (-2.70, 3.15), FLOOR + .94                # face of the inner wall, ends of the bench, its height
 STEEL, IRON = dict(col='#c3ced8', m='metal', gloss=.55), dict(col='#33343c', m='metal', gloss=.35)
-MINT, SHADOW, OAK, PINE = '#a4d3bd', '#4f927f', '#a5652f', '#dca863'
+MINT, SHADOW, OAK, PINE = '#a4d3bd', '#3c8a76', '#a5652f', '#dca863'
+GOLDEN = '#ffd596'                                                          # the lamps in here are paler than those outside, or everything would turn orange
 
 
 # ---------- the tool wall ----------
@@ -23,7 +24,8 @@ def hang(k, x, z, *parts, tilt=0, tool=True):
     """A flat tool on its hook. parts: (outline, thickness, color, material). Its place on the board is painted, so that everybody sees what is missing."""
     with k.at(x, 0, z, ry=tilt):
         for P, d, c, m in parts:
-            S = grown(P); k.mesh([(u, -.004, v) for u, v in S], [tuple(range(len(S)))], col=SHADOW, smooth=0)
+            S = grown(P); left = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(S, S[1:] + S[:1])) > 0       # does the outline run to the left?
+            k.mesh([(u, -.004, v) for u, v in S], [tuple(range(len(S)))[::1 if left else -1]], col=SHADOW, smooth=0, keep=True)
             if tool: k.slab(P, d, (0, -.03 - d / 2, 0), col=c, b=0, m=m, gloss=.5 if m == 'metal' else .3)
 
 def spanner(L, w=1.):
@@ -34,7 +36,7 @@ def tool_wall(k, x=.95, z0=1.52, w=4.5, h=1.16):
     with k.at(x, WALL - .05, z0 + h / 2):
         block(k, w, .05, h, (0, .025, 0), col=MINT, skip='kb', mid=True, sub=1.2)
         for a, b in (((-w / 2, -h / 2), (w / 2, -h / 2)), ((-w / 2, h / 2), (w / 2, h / 2)), ((-w / 2, -h / 2), (-w / 2, h / 2)), ((w / 2, -h / 2), (w / 2, h / 2))): lath(k, a, b, .09, .06, 0, OAK, over=.09)
-        steel, wood = '#c3ced8', '#d08a45'; t = h / 2 - .14
+        steel, wood = '#56657a', '#c0763a'; t = h / 2 - .14                    # dark, because the board behind them is bright
         for i in range(4): hang(k, -2.03 + i * .165, t, (spanner(.34 + .08 * i, .80 + .12 * i), .03, steel, 'metal'))
         hang(k, -1.28, t, (spanner(.84, 1.7), .04, steel, 'metal'), tool=False)
         hang(k, -.88, t - .02, ([(-.028, .02), (.028, .02), (.036, -.52), (-.036, -.52)], .05, wood, 'wood'), ([(-.20, -.02), (-.19, .08), (.05, .08), (.16, .05), (.16, -.02)], .08, '#4a5361', 'metal'))
@@ -99,8 +101,8 @@ def paper(k, w=.44, h=.32):
 
 def oscilloscope(k):
     """Old and heavy. The browser draws the green line on its screen (panel `scope`)."""
-    block(k, 1.06, .46, .60, (0, .02, .05), col='#e2d3ae', gloss=.25, m='metal'); block(k, 1.0, .02, .54, (0, -.215, .08), col='#2b4b50', skip='kb', gloss=.25); block(k, .60, .05, .48, (-.18, -.225, .11), col=BLACK, skip='kb', gloss=.5)
-    k.mesh([(-.43, -.252, .16), (.07, -.252, .16), (.07, -.252, .54), (-.43, -.252, .54)], [(0, 1, 2, 3)], col='#1d5a4c', glow=.25, keep=True, smooth=0); k.panel('scope', .5, .38, (-.18, -.256, .35))
+    block(k, 1.06, .46, .60, (0, .02, .05), col='#e2d3ae', skip='f', gloss=.25, m='metal'); block(k, 1.06, .02, .60, (0, -.215, .05), col='#2b4b50', skip='kb', gloss=.25, m='sign'); block(k, .60, .05, .48, (-.18, -.225, .11), col=BLACK, skip='kb', gloss=.5, m='sign')
+    k.mesh([(-.43, -.256, .16), (.07, -.256, .16), (.07, -.256, .54), (-.43, -.256, .54)], [(0, 1, 2, 3)], col='#1d5a4c', glow=.25, m='sign', keep=True, smooth=0); k.panel('scope', .5, .38, (-.18, -.262, .35))
     for i in range(2):
         for j in range(3): k.cyl(.05, .05, (.24 + i * .16, -.225, .54 - j * .15), (90, 0, 0), (CREAM, CREAM, 'orange')[j], n=8, b=0)
     k.tube([(-.36, .04, .65), (-.36, .04, .74), (.36, .04, .74), (.36, .04, .65)], .024, col=BLACK, n=4, round=False); k.lamp(-.18, -.42, .34, 1.7, '#7fe8c4', .22, .06, 0)
@@ -110,7 +112,7 @@ def soldering(k):
     """The station, the iron in its spring with a tiny red tip, and a circuit board that waits for it."""
     block(k, .32, .26, .24, (-.16, .10, 0), col='#2f5f9e', gloss=.35); block(k, .20, .02, .09, (-.16, -.035, .11), col='#ff9a3c', skip='kb', glow=.9, m='led'); k.cyl(.035, .04, (-.10, -.03, .055), (90, 0, 0), WHITE, n=8, b=0)
     block(k, .20, .20, .03, (.14, .10, 0), **IRON); spring(k, .050, .20, 4, .011, (.14, .10, .06), (-40, 0, 0)); rod(k, (.14, .16, .14), (.14, .30, .32), .026, '#edbd35', 6, 'plain'); k.tube([(.14, .30, .32), (.12, .36, .24), (.02, .28, .04), (-.06, .20, .05)], .014, col=BLACK, n=4)
-    k.ball(.030, (.14, .05, .05), col='#ff3b1c', n=1, glow=1, m='led'); k.lamp(.14, -.04, .12, 1.0, '#ff6a3c', .10, .02, 0)
+    k.ball(.030, (.14, .05, .05), col='#ff3b1c', n=1, glow=1, m='led')
     with k.at(.44, .02, .06, rx=22): block(k, .30, .22, .025, col='#3f9a5c', gloss=.3); [block(k, a, b, .03, (x, y, .025), col=c) for x, y, a, b, c in ((-.07, .03, .10, .08, BLACK), (.08, .05, .06, .06, '#c3ced8'), (.06, -.06, .10, .04, '#edbd35'), (-.09, -.07, .05, .04, 'red'))]
     rod(k, (.44, .10, 0), (.44, .10, .12), .02, STEEL['col'])
 
@@ -119,12 +121,12 @@ def arm_lamp(k):
     c = '#edbd35'; block(k, .11, .12, .10, col=BLACK, skip='b'); a, b, d = (0, 0, .10), (-.16, -.04, .66), (.30, -.30, 1.00)
     for s in (.030, -.030): rod(k, (a[0], a[1] + s, a[2]), (b[0], b[1] + s, b[2]), .016, c, 4); rod(k, (b[0], b[1] + s, b[2]), (d[0], d[1] + s, d[2]), .016, c, 4)
     for p in (b, d): k.ball(.045, p, col=BLACK, n=1)
-    with k.at(d[0] + .06, d[1] - .02, d[2] - .02, ry=-16): k.lathe([(.04, .06), (.17, -.14), (.155, -.14), (.03, .03)], col=c, m='metal', n=10, gloss=.45); k.ball(.055, (0, 0, -.09), col='lamp', n=1, glow=1, m='led'); k.lamp(0, 0, -.17, 2.6, 'lamp', .6, .05, .5, 1)
+    with k.at(d[0] + .06, d[1] - .02, d[2] - .02, ry=-16): k.lathe([(.04, .06), (.17, -.14), (.155, -.14), (.03, .03)], col=c, m='metal', n=10, gloss=.45); k.ball(.055, (0, 0, -.09), col='lamp', n=1, glow=1, m='led'); k.lamp(0, 0, -.17, 2.6, GOLDEN, 1.2, .05, .5, 1)
 
 def radio(k):
     block(k, .58, .24, .36, col='#8a4b26', gloss=.35, m='wood'); block(k, .30, .02, .25, (-.11, -.125, .055), col='#f0d9a4', skip='kb', m='cloth'); block(k, .16, .02, .10, (.17, -.125, .20), col='#ffcf87', skip='kb', glow=.8, m='led')
     for x in (.12, .22): k.cyl(.035, .04, (x, -.12, .10), (90, 0, 0), 'gold', n=8, b=0, m='metal', gloss=.6)
-    rod(k, (.24, .06, .34), (.46, .06, .86), .012, STEEL['col'], 4); k.lamp(.17, -.24, .24, 1.0, 'candle', .10, .03, 0)
+    rod(k, (.24, .06, .34), (.46, .06, .86), .012, STEEL['col'], 4)
 
 def vise(k):
     """Cast iron, screwed to the front edge."""
@@ -139,6 +141,12 @@ def shelf_above(k):
     block(k, 4.9, .36, .07, (.95, WALL - .18, 3.02), col='#b67f49', m='wood', skip='k', sub=1.4)
     for x in (-1.40, .95, 3.30): k.slab([(0, 0), (0, -.30), (.06, -.30), (.32, -.05), (.32, 0)], .07, (x, WALL, 3.02), (0, 0, -90), OAK, 0, m='wood')
     for x, w, h, c in ((-1.05, .62, .30, '#dca863'), (-.35, .50, .20, '#d8492f'), (.42, .60, .36, '#e6cfa0'), (1.85, .66, .26, '#2f5f9e'), (2.70, .60, .34, '#dca863')): block(k, w, .32, h, (x, WALL - .19, 3.09), (0, 0, x * 3), c)
+
+def tube_lamp(k, x=.95, w=3.9):
+    """A long lamp in front of the shelf. It makes the tool wall the brightest thing in the yard, so that one looks inside from the road."""
+    with k.at(x, WALL - .47, 2.96):
+        block(k, w + .12, .13, .06, (0, 0, .05), col=TEAL, m='metal', skip=''); block(k, w, .07, .05, col='#fff0cc', glow=1, m='led', skip='t'); [block(k, .06, .12, .04, (s * w * .42, .12, .07), col=BLACK, m='metal', skip='fk') for s in (1, -1)]
+        for i in (-1, 0, 1): k.lamp(i * w * .33, -.03, -.08, 4.4, GOLDEN, 2.8, .10, 0)
 
 def rack(k, x=-3.68, w=1.62):
     """Shelves in the back corner: bins, a globe, books, and the first prize."""
@@ -163,7 +171,7 @@ def stove(k, x=-3.66, y=1.40):
         block(k, .66, .60, .66, (0, 0, .16), skip='', **IRON); block(k, .76, .70, .06, (0, 0, .82), skip='b', **IRON)
         block(k, .48, .05, .40, (0, -.32, .30), col='#1e1f24', skip='k', m='metal'); block(k, .34, .02, .25, (0, -.348, .38), col='#ff8a33', skip='kb', glow=.95, m='led'); [block(k, .025, .02, .25, (u, -.362, .38), skip='kb', **IRON) for u in (-.08, .08)]; k.ball(.035, (.28, -.35, .50), n=1, **STEEL)
         with k.at(.14, .02, .88): k.lathe([(.12, 0), (.15, .07), (.12, .17), (.05, .21), (0, .24)], col='#2f78c4', n=10, gloss=.6); k.tube([(.12, 0, .07), (.21, 0, .15), (.25, 0, .20)], .025, col='#2f78c4', n=5); k.tube([(-.11, 0, .17), (-.07, 0, .32), (.07, 0, .32), (.11, 0, .17)], .016, col=BLACK, n=4)
-        k.lamp(0, -.50, .52, 3.0, '#ff9a4a', .65, .08, 0)
+        k.lamp(0, -.50, .52, 3.4, '#ff9a4a', 1.8, .08, 0)
     p = [(x, y, FLOOR + .92), (x, y, 2.20), (x + .16, y + .02, 2.42), (-2.10, 1.54, 3.46), (-1.98, 1.55, 3.64), (-1.98, 1.55, roofline(-1.98) + .1)]; k.tube(p, .105, col='#4a4d57', n=8, round=False, m='metal', gloss=.35); k.solid(x, y, .8, .8, 1.2)
 
 def armchair(k, x=-3.45, y=-.75, rz=58):
@@ -188,18 +196,18 @@ def printer(k, x=3.72, y=1.50, rz=-42):
             block(k, .50, .46, .03, (0, 0, .12), col='#edbd35', skip='b', gloss=.5); rod(k, (-.34, 0, .52), (.34, 0, .52), .018, STEEL['col'], 4); block(k, .13, .13, .14, (.05, 0, .45), col='orange', skip='')
             with k.at(-.02, 0, .425, k=.19): k.slab([(-.07, 0), (.055, 0), (.085, -.34), (.315, -.50), (.255, -.70), (.315, -.80), (.315, -1.14), (.24, -1.45), (-.02, -1.45)], .30, col=WHITE, b=0)
             block(k, .56, .03, .03, (0, -.24, .650), col='#dff2ff', skip='', glow=1, m='led'); k.lathe([(.04, 0), (.17, 0), (.17, .10), (.04, .10)], (-.10, .10, .92), (90, 0, 0), 'orange', n=12, smooth=30); block(k, .05, .06, .20, (-.10, .05, .74), **bar); k.tube([(.05, .04, 1.0), (.16, .02, .98), (.12, 0, .74), (.05, 0, .58)], .013, col=WHITE, n=4)
-            k.lamp(0, -.12, .60, 2.0, '#dff2ff', .36, .06, .2)
+            k.lamp(0, -.12, .60, 2.0, '#dff2ff', .7, .06, .2)
         k.solid(0, 0, 1, .75, 1.6)
 
 def pendant(k, x, y, z, col, r=.27):
     """An enamel lamp on a cord from the beam."""
     rod(k, (x, y, EAVE - .02), (x, y, z + .16), .012, BLACK, 4, 'plain'); k.lathe([(.05, .20), (.06, .10), (r * .62, .05), (r, -.09), (r * .94, -.09), (r * .55, .02), (0, .05)], (x, y, z), col=col, m='metal', n=14, gloss=.5)
-    k.ball(.075, (x, y, z - .035), col='lamp', n=1, glow=1, m='led'); k.lamp(x, y, z - .15, 5.0, 'lamp', 1.0, .07, .7, 1)
+    k.ball(.075, (x, y, z - .035), col='lamp', n=1, glow=1, m='led'); k.lamp(x, y, z - .15, 7.0, GOLDEN, 4.0, .07, .7, 1)
 
 def loose(k):
     """On the floor and on the walls: signs that somebody was here five minutes ago."""
     cols = ('#c1502f', CREAM, TEAL, CREAM, '#e0962f')
-    for i in range(9): patch(k, [(-.16, -.85), (.16, -.85), (.16, .85), (-.16, .85)], (-1.75 + i * .32, .50, FLOOR + .012), col=cols[i % 5], m='cloth')
+    for i in range(9): block(k, .32, 1.70, .05, (-1.75 + i * .32, .50, FLOOR), col=cols[i % 5], m='cloth', skip='bk' + 'l' * (i > 0) + 'r' * (i < 8))          # a striped rug
     with k.at(1.0, WALL - 1.30, FLOOR): k.cyl(.23, .08, (0, 0, .60), col='#d08a45', n=12, b=0, m='wood'); [rod(k, (.12 * math.cos(a), .12 * math.sin(a), .60), (.25 * math.cos(a), .25 * math.sin(a), 0), .027, OAK, 4, 'wood') for a in (.6, 2.7, 4.8)]        # the stool
     q = random.Random(9); patch(k, [(math.cos(a) * r, math.sin(a) * r * .7) for i in range(16) for a, r in [(i * math.tau / 16, .52 * q.uniform(.75, 1.15))]], (2.62, WALL - 1.12, FLOOR + .010), col='#f0c98a', m='wood'); k.cyl(.26, .10, (2.70, WALL - 1.02, FLOOR), col='#f0c98a', n=9, r2=.02, b=0, m='wood')       # sawdust below the vise
     with k.at(2.0, WALL - 1.12, FLOOR, rz=14): block(k, .50, .38, .30, col='#c98d4e', m='wood', skip='bt'); [rod(k, (u, v, .1), (u + a, v + b, h), .032, c, 4, 'wood') for u, v, a, b, h, c in ((-.12, 0, -.14, .05, .80, '#f0c98a'), (.02, .06, .04, .06, .95, '#c07f43'), (.12, -.04, .16, -.04, .70, '#dca863'), (.0, -.08, -.02, -.12, .60, '#f0c98a'))]
@@ -211,24 +219,28 @@ def loose(k):
     for x, z, w, h, a in ((-2.35, 1.86, .52, .38, -2), (-1.72, 1.94, .38, .50, 3)):
         with k.at(x, WALL - .015, z, ry=a), k.at(rx=90): paper(k, w, h)
 
-def glider(k, at, rz=0, span=2.7):
-    """The next plane, still bones: balsa ribs and spars, and the first third covered with tissue. It hangs from the beam on two threads."""
-    wood = '#f0c98a'; n = 11; chord = lambda u: .42 * (1 - .32 * (abs(u) / (span / 2)) ** 3); rise = lambda u: .12 + .12 * abs(u) / (span / 2)
-    with k.at(*at, rz=rz, rx=-6, ry=7):
-        U = [-span / 2 + span * i / (n - 1) for i in range(n)]
-        for u in U[4:]: c = chord(u); k.slab([(0, 0), (c * .12, .045), (c * .45, .05), (c, .01), (c * .5, -.01)], .022, (u, -.14, rise(u)), (0, 0, 90), wood, 0, m='wood')
-        for t, h, r in ((0, 0, .018), (.35, .045, .014), (1, .01, .015)): k.tube([(u, -.14 + chord(u) * t, rise(u) + h) for u in (U[0], 0, U[-1])], r, col=wood, n=4, round=False, m='wood')
-        V = [(u, -.14 + chord(u) * t, rise(u) + h + .012) for u in U[:5] for t, h in ((0, 0), (.15, .05), (.5, .05), (1, .01))]; k.mesh(V, [(i * 4 + j, i * 4 + j + 1, i * 4 + j + 5, i * 4 + j + 4) for i in range(4) for j in range(3)], col='#fbeccb', m='cloth', smooth=60, mods=[thicken(.012)])
-        S = [(-.52, .07, .08), (-.20, .085, .105), (.15, .075, .09), (.60, .05, .06), (1.10, .02, .03)]
-        for sx in (1, -1): [k.tube([(sx * w, y, .02 + sz * h) for y, w, h in S], .013, col=wood, n=4, round=False, m='wood') for sz in (1, -1)]
-        for y, w, h in S[:4]: [rod(k, (-w, y, .02 + s * h), (w, y, .02 + s * h), .012, wood, 4, 'wood') for s in (1, -1)]; [rod(k, (s * w, y, .02 - h), (s * w, y, .02 + h), .012, wood, 4, 'wood') for s in (1, -1)]
-        for a, b in zip(S, S[1:]): [rod(k, (s * a[1], a[0], .02 - a[2]), (s * b[1], b[0], .02 + b[2]), .010, wood, 3, 'wood') for s in (1, -1)]
-        block(k, .90, .20, .025, (0, 1.02, .06), col='#fbeccb', m='cloth', skip=''); k.slab([(.90, .05), (1.14, .05), (1.16, .36), (1.02, .38)], .025, rot=(0, 0, 90), col='#fbeccb', m='cloth', b=0); block(k, .15, .10, .17, (0, -.57, .02), col='#d08a45', m='wood', skip='', mid=True)
-        for y in (0, .55): rod(k, (0, y, .16), (0, y - .02, EAVE - .26 - at[2]), .008, WHITE, 3, 'plain')
+def next_plane(k, y=.15, z=2.02, w=2.02, h=1.42):
+    """On the left wall: the blueprint of the next plane, and in front of it the plane itself, as far as it is."""
+    with k.at(-W / 2 + THICK, y, z, rz=90):
+        block(k, w, .02, h, (0, -.01, 0), col='#24508f', skip='k', mid=True, m='sign')
+        for u, v in ((0, h / 2 - .05), (0, .05 - h / 2)): block(k, w - .06, .012, .022, (u, -.024, v), col='#cfe4f5', skip='k', m='sign')
+        with k.at(0, -.13, -.06, rx=90, ry=172, k=.70): bones(k)
+
+def bones(k, span=2.7):
+    """Balsa ribs and spars, and the first third covered with tissue. Its nose points to -y."""
+    wood = '#ffdf9f'; n = 10; chord = lambda u: .42 * (1 - .32 * (abs(u) / (span / 2)) ** 3); rise = lambda u: .12 + .12 * abs(u) / (span / 2)
+    U = [-span / 2 + span * i / (n - 1) for i in range(n)]
+    for u in U[4:]: c = chord(u); k.slab([(0, 0), (c * .12, .045), (c * .45, .05), (c, .01), (c * .5, -.01)], .034, (u, -.14, rise(u)), (0, 0, 90), wood, 0, m='wood')
+    for t, h, r in ((0, 0, .026), (.35, .045, .018), (1, .01, .022)): k.tube([(u, -.14 + chord(u) * t, rise(u) + h) for u in (U[0], 0, U[-1])], r, col=wood, n=4, round=False, m='wood')
+    V = [(u, -.14 + chord(u) * t, rise(u) + h + .012) for u in U[:5] for t, h in ((0, 0), (.15, .05), (.5, .05), (1, .01))]; k.mesh(V, [(i * 4 + j, i * 4 + j + 1, i * 4 + j + 5, i * 4 + j + 4) for i in range(4) for j in range(3)], col='#fbeccb', m='cloth', smooth=60, mods=[thicken(.012)])
+    S = [(-.52, .07, .08), (-.20, .085, .105), (.15, .075, .09), (.60, .05, .06), (1.10, .02, .03)]
+    for sx in (1, -1): [k.tube([(sx * w, y, .02 + sz * h) for y, w, h in S], .018, col=wood, n=4, round=False, m='wood') for sz in (1, -1)]
+    for y, w, h in S[:4]: [rod(k, (-w, y, .02 + s * h), (w, y, .02 + s * h), .012, wood, 4, 'wood') for s in (1, -1)]; [rod(k, (s * w, y, .02 - h), (s * w, y, .02 + h), .012, wood, 4, 'wood') for s in (1, -1)]
+    for a, b in zip(S, S[1:]): [rod(k, (s * a[1], a[0], .02 - a[2]), (s * b[1], b[0], .02 + b[2]), .010, wood, 3, 'wood') for s in (1, -1)]
+    block(k, .90, .20, .025, (0, 1.02, .06), col='#fbeccb', m='cloth', skip=''); k.slab([(.90, .05), (1.14, .05), (1.16, .36), (1.02, .38)], .025, rot=(0, 0, 90), col='#fbeccb', m='cloth', b=0); block(k, .15, .10, .17, (0, -.57, .02), col='#d08a45', m='wood', skip='', mid=True)
 
 def furnish(k):
-    tool_wall(k); shelf_above(k); spools(k); bench(k); on_the_bench(k); rack(k); stove(k); armchair(k); printer(k); loose(k)
+    tool_wall(k); shelf_above(k); tube_lamp(k); spools(k); bench(k); on_the_bench(k); rack(k); stove(k); armchair(k); printer(k); next_plane(k); loose(k)
     for x, c in ((-1.20, TEAL), (.75, '#d8492f'), (2.70, TEAL)): pendant(k, x, 1.02, 2.58, c)
-    glider(k, (.10, -1.10, 2.72), -24)
-    for x in (-2.55, .60, 3.75): rod(k, (x, -.55, 4.75), (x, -.55, 4.15), .012, BLACK, 4, 'plain'); k.ball(.085, (x, -.55, 4.08), k=(1, 1, 1.25), col='lamp', n=1, glow=1, m='led'); k.lamp(x, -.55, 4.08, 4.0, 'lamp', .9, .06, .8)       # bulbs under the roof make its windows glow
+    for x in (-2.55, .60, 3.75): rod(k, (x, -.55, 4.75), (x, -.55, 4.15), .012, BLACK, 4, 'plain'); k.ball(.085, (x, -.55, 4.08), k=(1, 1, 1.25), col='lamp', n=1, glow=1, m='led'); k.lamp(x, -.55, 4.08, 5.2, GOLDEN, 3.4, .06, .8)       # bulbs under the roof make its windows glow
     k.solid((BENCH[0] + BENCH[1]) / 2, WALL - .44, BENCH[1] - BENCH[0], .9, 1.1)

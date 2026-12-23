@@ -3,8 +3,8 @@
 Its porch looks north-west, toward the bridge and toward everyone who comes down the lane from the town.
 """
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
-import island
 from camp import *
+import island
 
 LOG, LOG2, DECK, CEDAR = '#4b352c', '#5d4234', '#a9794f', '#b5723f'
 k = Kit('sauna'); q = random.Random(12); ORIGIN, TURN, YARD, SEA, PIER = (-23, -45), -35, 1.62, .05, .80      # heights: the deck, the ice, the jetty
@@ -15,7 +15,7 @@ def yard(x, y): return C * (x - ORIGIN[0]) + S * (y - ORIGIN[1]), C * (y - ORIGI
 
 # ---------- the snow. The yard is planned with x along the shore and y away from the sea ----------
 land = area([world(*p) for p in ((-9.2, 1.5), (-8.6, 4.4), (-4, 5.4), (2, 5.3), (7.2, 5.4), (8.8, 2), (8.6, -3), (7.4, -6), (2, -6.4), (-4, -6.4), (-8.4, -6.2), (-9.4, -3))])
-snow = Blanket(island.ground, land, lambda x, y, size, seed: island.noise(x, y, size, seed + 20, 2), deep=.26, least=.10)
+snow = Blanket(island.ground, land, lambda x, y, size, seed: island.noise(x, y, size, seed + 20, 2), deep=.32, least=.18)
 for x, y, r, high, long, rz in ((6.6, 3.4, 1.8, .55, 1.3, 20), (6.4, -2.2, 1.7, .5, 1.3, -70), (-5.4, -3.3, 1.2, .40, 1.4, -10), (1.6, -4.4, 1.4, .35, 1.7, 0)): snow.heap(*world(x, y), r, high, long, rz + TURN)
 for x, y, r in ((-1.8, -.4, 1.9), (-1.8, 1.2, 1.7), (2.4, .4, 2.4), (-2.8, -3.6, 1.0), (-3.4, 3.0, .9), (.6, 3.6, 1.0)): snow.level(*world(x, y), r, 1.50, .6)
 snow.press([world(.3, 6.0), world(.5, 4.6), world(.4, 3.4)], .42, .16)
@@ -32,9 +32,10 @@ def log_wall(a, b, z, rows, r=.135, over=.24, every=.235, half=False, col=None):
     a, b = Vector((*a, 0)), Vector((*b, 0)); d = (b - a).normalized() * over
     for i in range(rows): h = Vector((0, 0, z + r + i * every + (every / 2 if half else 0))); log(k, a - d + h, b + d + h, r, col or (LOG if i % 2 else LOG2), '#c0925f', 8, 1)
 
-def whisk(k):
-    """Birch twigs tied together, to beat the heat into the skin."""
-    k.cyl(.034, .22, (0, 0, -.22), col='#d8bb8c', n=6, b=0, m='wood'); k.lathe([(.035, -.18), (.085, -.34), (.15, -.56), (.17, -.70), (.10, -.79), (0, -.74)], col='#64803a', m='leaf', n=7, smooth=20)
+def whisk(k, seed=1):
+    """Leafy birch twigs tied together, to beat the heat into the skin."""
+    k.cyl(.034, .24, (0, 0, -.24), col='#d8bb8c', n=6, b=0, m='wood'); r = random.Random(seed)
+    for i in range(9): a, f, l = i * 2.4, (.35 + .65 * (i % 3) / 2) * .17, r.uniform(.64, .80) - .06 * (i % 3); x, y = math.cos(a) * f, math.sin(a) * f; branch(k, [(x * .15, y * .15, -.20), (x * .75, y * .75, -.44), (x * 1.15, y * 1.15, -l)], [.030, .068, .010], 2, col=r.choice(('#6f8f3e', '#587a35', '#86a24a')), m='leaf', n=4)
 
 def towel(k, w, a, b, col, stripe, R=.10):
     """A towel over a rail of radius R: it hangs down by a in front and by b behind."""
@@ -52,7 +53,7 @@ def house():
         log(k, (s * W, front - .42, eaves + .10), (s * W, back + .42, eaves + .10), .14, LOG2, '#c0925f', 9, 1)                                  # the beams that carry the roof
     log(k, (-W - .22, front + .10, eaves + .02), (W + .22, front + .10, eaves + .02), .13, LOG2, '#c0925f', 9, 1); rise = W * math.tan(math.radians(pitch))
     for y in (front + .16, back - .02): k.slab([(-W, eaves + .10), (W, eaves + .10), (0, eaves + rise + .08)], .06, (0, y, 0), col='#6e4a36', m='boards', b=0)
-    k.box(1.56, .07, .42, (0, front - .06, eaves + .22), col='#7f2f22', m='wood', b=.015, seg=1); k.text('SAUNA', .30, .05, (0, front - .11, eaves + .43), col='cream', space=1.12, m='wood')
+    k.box(1.56, .07, .42, (0, front - .06, eaves + .22), col='#7f2f22', m='wood', b=.015, seg=1); k.text('SAUNA', .32, .05, (0, front - .11, eaves + .43), col='cream', space=1.12, m='sign')
     with k.at(0, (front + back) / 2, 0): roof(k, 2 * W, back - front, eaves + .10, pitch=pitch, over=(.62, .46), col='#33292a', m='boards', snow=.27, th=.09, trim='#7c4f30', seed=3)
     # the door, the one amber window
     y = room - .15; k.box(.80, .08, 1.72, (-.62, y, z), col='#a8402c', m='boards', b=.01, seg=1); k.box(1.02, .12, .11, (-.62, y - .01, z + 1.72), col='cream', m='wood', b=.01, seg=1); [k.box(.11, .12, 1.72, (-.62 + s * .455, y - .01, z), col='cream', m='wood', b=.01, seg=1) for s in (1, -1)]
@@ -61,7 +62,7 @@ def house():
     log(k, (.10, room - .52, z + .38), (1.42, room - .52, z + .38), .13, '#8a5f43', CUT, 8, 1); [k.cyl(.10, .30, (x, room - .52, z), col=LOG2, n=7, b=0, m='wood') for x in (.35, 1.2)]
     k.lathe([(.12, .50), (.155, .78), (.135, .78), (.11, .56), (0, .56)], (.42, room - .52, z), col='#c98a4c', m='wood', n=11, smooth=40); k.tube([(.28, room - .52, z + .76), (.30, room - .52, z + .95), (.42, room - .52, z + 1.0), (.54, room - .52, z + .95), (.56, room - .52, z + .76)], .016, col='char', n=4); k.tube([(.44, room - .54, z + .64), (.60, room - .60, z + 1.02)], .020, col='#e3c08a', m='wood', n=5, round=False)
     for x in (-1.46, -1.16, 1.46):
-        with k.at(x, front + .10, eaves - .06, rz=x * 200): whisk(k)
+        with k.at(x, front + .10, eaves - .06, rz=x * 200): whisk(k, round(x * 9))
     k.tube([(.04, front + .10, eaves - .08), (.04, front + .10, 1.80)], .014, col='char', n=4, round=False); lantern(k, (.04, front + .10, 1.44), 1.35, r=5.5, p=1.15)
     with k.at(W, -1.55, .66, rz=90): towel(k, .52, .42, .3, 'cream', '#c8372c', .16)
     with k.at(-W - .42, .72, .02, rz=-90): wood_stack(k, 2.5, 1.25, .46, 5); pillow(k, 2.5, .34, .10, (0, -.06, 1.20), seed=8, nx=8, ny=3)
@@ -78,8 +79,8 @@ def tub(k, R=.95, h=.84):
     """A wooden hot tub with its own stove. The water glows from below."""
     k.lathe([(R * .96, 0), (R, h - .06)], col=CEDAR, m='boards', n=18, smooth=30); [k.lathe([(R * f + .008, z), (R * f + .03, z + .035), (R * f + .008, z + .07)], col='char', m='metal', n=18, smooth=60) for z, f in ((.14, .97), (.54, .99))]
     k.lathe([(R + .05, h - .07), (R + .06, h), (R - .13, h), (R - .13, h - .30)], col='#e0b27a', m='wood', n=18, smooth=30)
-    k.lathe([(R - .13, h - .17), (R * .4, h - .17), (0, h - .17)], col='#3f9aa6', m='glass', n=18, gloss=.95, smooth=180); shine(k, lambda P: .30 - .16 * np.hypot(P[:, 0], P[:, 1])); k.lamp(0, 0, h + .02, 3.6, '#ffc27a', .75, .3, .9); k.spot('steam', 0, 0, h - .1)
-    k.tube([turn(a, R + .035, .72) for a in range(0, 360, 20)], .018, col='lamp', m='led', n=4, round=False, closed=True, glow=1)
+    k.lathe([(R - .13, h - .17), (R * .4, h - .17), (0, h - .17)], col='#3f9aa6', m='glass', n=18, gloss=.95, smooth=180); shine(k, lambda P: .55 - .28 * np.hypot(P[:, 0], P[:, 1])); k.lamp(0, 0, h + .35, 6.5, '#ffb866', 1.7, .3, 1.1); k.spot('steam', 0, 0, h - .1)
+    k.tube([turn(a, R + .045, .71) for a in range(0, 360, 20)], .034, col='lamp', m='led', n=5, round=False, closed=True, glow=1)
     k.box(.70, .30, .40, (0, -R - .20, 0), col='#c08a58', m='wood', b=.015, seg=1); k.box(.70, .30, .20, (0, -R - .48, 0), col='#c08a58', m='wood', b=.015, seg=1)
     k.tube([(R * .62, R * .62, h - .1), (R * .72, R * .72, 1.05), (R * .72, R * .72, 2.0)], .075, col='#2c2a30', m='metal', n=8, round=False); k.lathe([(.15, 2.0), (.16, 2.04), (.02, 2.16), (0, 2.16)], (R * .72, R * .72, 0), col='#2c2a30', m='metal', n=8); k.lathe([(.15, 2.05), (.08, 2.17), (0, 2.2)], (R * .72, R * .72, 0), col='snow', m='snow', n=8); k.solid(0, 0, 2 * R + .1, h=1.2)
 turn = lambda a, r=1, z=0: (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), z)
@@ -133,9 +134,9 @@ for x, y in ((-3.55, -6.1), (-3.55, -9.7)): wx, wy = world(x, y); lantern(k, (wx
 with at(-3.3, -2.35, z=YARD): ice_lantern(k, s=1.05, p=.7, r=4)
 with at(-6.9, -1.3, -62, .10):
     L, W_ = 1.75, .66; ring = lambda t, up_: [(W_ * max(0, 1 - abs(t) ** 2.6) ** .62 * math.cos(a) * (1 + up_ * .6), t * L * (1 + up_ * .3), .10 + .12 * t * t + (.50 + .10 * t * t) * max(0, math.sin(a)) ** .72 + up_ * (max(0, math.sin(a)) > .3)) for a in np.linspace(0, math.pi, 9)]     # a rowing boat sleeps upside down until spring
-    T_ = np.linspace(-1, 1, 11); loft(k, [ring(t, 0) for t in T_], cap=False, col='#2c7a86', m='boards', smooth=40); k.tube([(0, t * L, .64 + .24 * t * t) for t in T_], .03, col='cream', m='wood', n=5, round=False)
+    T_ = np.linspace(-1, 1, 11); sheet(k, [ring(t, 0) for t in T_], (0, 0, 9), col='#2c7a86', m='boards', smooth=40)
     for s in (1, -1): k.tube([(s * (W_ * max(0, 1 - abs(t) ** 2.6) ** .62 + .01), t * L, .10 + .12 * t * t) for t in T_], .035, col='cream', m='wood', n=5, round=False)
-    loft(k, [[p for p in ring(t * .97, .13)[2:7]] for t in T_], cap=False, col='snow', m='snow', smooth=80); [log(k, (-.75, y, -.02), (.75, y, -.02), .09, n=7) for y in (-.95, .95)]; k.solid(0, 0, 1.3, 3.4, h=.7)
+    sheet(k, [ring(t * .97, .13)[2:7] for t in T_], (0, 0, 9), col='snow', m='snow', smooth=80); [log(k, (-.75, y, -.02), (.75, y, -.02), .09, n=7) for y in (-.95, .95)]; k.solid(0, 0, 1.3, 3.4, h=.7)
 with at(1.9, 3.75, 30, -.02):
     stump(k, .30, .44, snow=0, seed=6); k.tube([(.05, 0, .50), (-.10, .02, .95), (-.16, .02, 1.18)], .026, col='#d9a866', m='wood', n=6, round=False); k.mesh([(-.02, -.03, .44), (.26, -.012, .42), (.28, -.012, .60), (-.02, -.03, .56), (-.02, .03, .44), (.26, .012, .42), (.28, .012, .60), (-.02, .03, .56)], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], col='#c8372c', m='metal'); k.solid(0, 0, .6, h=.6)
     for x, y, rz in ((.62, -.25, 20), (.50, .34, 75), (-.52, -.42, -30)): log(k, *[tuple(Vector((x, y, .06)) + Vector((math.cos(math.radians(rz)), math.sin(math.radians(rz)), 0)) * s * .20) for s in (1, -1)], .075, BIRCH, CUT, 6)
@@ -152,7 +153,7 @@ for i in range(2):
     for j in range(2): u, v = np.meshgrid(-9.6 + (i * 72 + np.arange(73)) * step, -6.6 + (j * 47 + np.arange(48)) * step, indexing='ij'); x, y = world(u, v); snow.mesh(k, x, y, int(16 * (land(x.ravel(), y.ravel()) > 0).sum() * step * step / 2.2) + 4, fine)
 
 for name, x, y, z, look in (('husky1', -.55, 1.85, YARD, 60), ('perch1', -1.95, -9.7, PIER + .78, 200), ('seal1', -10.8, -17.2, 0, 150)): wx, wy = world(x, y); k.spot(name, wx, wy, z, TURN + look)
-for kind, spots in (('birch', ((6.8, 4.6), (-7.4, 5.2), (8.0, -1.0))), ('spruce', ((8.6, 3.0), (7.6, -2.8), (10.2, 1.2), (9.6, 5.4)))):
-    for x, y in spots: wx, wy = world(x, y); k.spot('tree_' + kind, wx, wy, island.ground(wx, wy))
+for kind, x, y, h in (('birch', 8.0, -1.0, 6.4), ('spruce', 7.6, -2.8, 8), ('spruce', 8.8, 2.7, 3.8), ('spruce', 10.2, 1.0, 4.4)):                  # the low ones: from the air one sees the soapbox track behind them
+    wx, wy = world(x, y); k.spot('tree_' + kind, wx, wy, island.ground(wx, wy)); k.meta['spots'][-1]['h'] = h
 
 peel(k, island.ground); k.save()

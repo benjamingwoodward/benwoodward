@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(HERE, 'b
 STEP, CLOSE_STEP = .002, .0005                          # positions are multiples of this, in meters. The second is for the car, which is seen from very close
 LIGHT = 63                                              # steps of baked light
 REACH, FULL = 14., 30000                                # a piece is not larger than this many meters or triangles
-WIDE, FEW = 130., 1500                                  # unless it has only a few triangles, like the small islands around the big one
+WIDE, FEW = 130., 6000                                  # unless it has only a few triangles, like the rocks along the road: every piece costs a call to the graphics card
 EXAMPLE = 'test'                                        # places/test.py only shows how a place is built, it is not part of the island
 
 

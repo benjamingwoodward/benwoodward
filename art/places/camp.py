@@ -121,9 +121,10 @@ def heap(k, r, at, kk=(1, 1, .5), rz=0, seed=1): boulder(k, r, at, kk, 'snow', s
 
 # ---------- light ----------
 def ice_lantern(k, at=(0, 0, 0), s=1., p=.55, r=4.):
-    """A candle in a bucket of ice, as people put them out in winter."""
+    """A candle in a bucket of ice, as people put them out in winter: warm around the flame, pale blue at the rim."""
     with k.at(*at, k=s):
-        k.lathe([(.15, 0), (.17, .30), (.12, .32), (.10, .12)], col='#ffd9a3', m='ice', n=9, glow=.30, smooth=50); k.lathe([(0, .02), (.09, .06), (.05, .20), (0, .30)], col='candle', m='led', n=6, glow=1); k.lamp(0, 0, .40, r, 'candle', p, .08, .7)
+        k.lathe([(.17, -.04), (.19, .06), (.195, .20)], col='#ffb765', m='ice', n=10, glow=.34, smooth=50); k.lathe([(.195, .20), (.20, .33), (.185, .37), (.13, .37), (.12, .26)], col='#c6e6f4', m='ice', n=10, glow=.07, smooth=40)
+        k.lathe([(.12, .26), (.10, .10), (0, .10)], col='#ff9d45', m='ice', n=10, glow=.45); k.lathe([(0, .11), (.045, .18), (.034, .27), (0, .40)], col='#fff0c0', m='led', n=6, glow=1); k.lamp(0, 0, .46, r, 'candle', p, .08, .7)
 
 def hung_lantern(k, h=1.7, at=(0, 0, 0), rz=0, p=.6, r=5, arm=.42):
     """A lantern that hangs from a bent stick."""

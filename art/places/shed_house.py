@@ -31,9 +31,9 @@ def hall(k):
     with k.at(W / 2, 0, 0, rz=90): wall(k, -D / 2, D / 2, lambda x: EAVE, [(CAT[0] - CAT[2] / 2, CAT[0] + CAT[2] / 2, CAT[1], lambda x: CAT[1] + CAT[3])], reveal=CREAM, deep=THICK, **outer)
     with k.at(0, D / 2, 0, rz=180): wall(k, -W / 2, W / 2, lambda x: roofline(-x), cuts=VALLEYS, step=1.7, **outer)
     for sx in (1, -1):                                                      # corner boards
-        for sy in (1, -1): block(k, .20, .20, EAVE - .05, (sx * (W / 2 - .06), sy * (D / 2 - .06), 0), col=CREAM, m='wood', skip='bt' + 'lr'[sx < 0] + 'kf'[sy > 0], sub=1.8)
+        for sy in (1, -1): block(k, .20, .20, EAVE - .05, (sx * (W / 2 - .06), sy * (D / 2 - .06), 0), col=CREAM, m='wood', skip='bt' + 'lr'[sx < 0] + 'k', sub=1.8)
     inner = dict(col='#dcb988', step=1.5)                                   # the same walls from inside
-    with k.at(0, D / 2 - THICK): wall(k, -W / 2 + THICK, W / 2 - THICK, lambda x: roofline(x) if x > -W / 2 + .2 else EAVE, cuts=VALLEYS[1:3], col='#efe0be', step=1.5, z0=FLOOR)
+    with k.at(0, D / 2 - THICK): wall(k, -W / 2 + THICK, W / 2 - .01, lambda x: roofline(x) if x > -W / 2 + .2 else EAVE, cuts=VALLEYS[1:3], col='#efe0be', step=1.5, z0=FLOOR)
     with k.at(-W / 2 + THICK, 0, 0, rz=90): wall(k, -D / 2 + .1, D / 2 - THICK, lambda x: EAVE, z0=FLOOR, **inner)
     with k.at(W / 2 - THICK, 0, 0, rz=-90): wall(k, -D / 2 + THICK, D / 2 - .1, lambda x: EAVE, [(-CAT[0] - CAT[2] / 2, -CAT[0] + CAT[2] / 2, CAT[1], lambda x: CAT[1] + CAT[3])], z0=FLOOR, deep=0, **inner)
     with k.at(0, -D / 2 + THICK, 0, rz=180): wall(k, -W / 2 + .1, W / 2 - .1, lambda x: EAVE, [(-DOOR[1], -DOOR[0], 0, lambda x: DOOR[2])], z0=FLOOR, deep=0, **inner)
@@ -54,8 +54,8 @@ def front(k):
         a, b, lo, hi = pane(i); P = [(a, lo), (b, lo), (b, hi(b)), (a, hi(a))]
         for p, q in zip(P, P[1:] + P[:1]): lath(k, p, q, .12, .07, 0, CREAM, over=.10)
         x = (a + b) / 2 + .18; block(k, .07, .07, hi(x) - lo, (x, .06, lo), col=CREAM, m='wood', skip='btk')
-    for x in (DOOR[0] - .11, DOOR[1] + .11): block(k, .24, .24, DOOR[2], (x, -.02, 0), col=BEAM, m='wood', skip='bt', sub=1.5)
-    block(k, DOOR[1] - DOOR[0] + .95, .28, .22, ((DOOR[0] + DOOR[1]) / 2, -.02, DOOR[2]), col=BEAM, m='wood', skip='k', sub=1.6)
+    for x in (DOOR[0] - .11, DOOR[1] + .11): block(k, .24, .36, DOOR[2], (x, .04, 0), col=BEAM, m='wood', skip='bt', sub=1.5)
+    block(k, DOOR[1] - DOOR[0] + .95, .38, .22, ((DOOR[0] + DOOR[1]) / 2, .03, DOOR[2] - .01), col=BEAM, m='wood', skip='k', sub=1.6)
     for x, s in ((DOOR[0], 1), (DOOR[1], -1)): k.slab([(0, 0), (0, -.80), (s * .15, -.74), (s * .74, -.15), (s * .80, 0)], .14, (x, .02, DOOR[2]), col=BEAM, b=0, m='wood')
 
 def frame(k):
@@ -72,7 +72,7 @@ def tooth(k, i):
     with k.at(VALLEYS[i], 0, EAVE, ry=-SLOPE):
         block(k, long, deep, .07, (x, y, 0), col=ROOF, m='metal', gloss=.35, skip='bfk' + ('l' if i else ''), sub=1.2); k.mesh([(a, front_, 0), (b, front_, 0), (b, back, 0), (a, back, 0)], [(3, 2, 1, 0)], col='#c08d55', m='boards', keep=True, smooth=0)
         for q in range(8): block(k, long, .055, .06, (x, front_ + .10 + q * (deep - .20) / 7, .07), col='#55647f', m='metal', gloss=.35, skip='bfk' + ('l' if i else ''))
-        for yy, s in ((front_, 'k'), (back, 'f')): block(k, long + .08, .09, .26, (x, yy, -.14), col=CREAM, m='wood', skip='l' if i else '', sub=1.8)
+        for yy in (front_, back): block(k, long + .08, .09, .26, (x, yy, -.14), col=CREAM, m='wood', skip='l' if i else '', sub=1.8)
         block(k, .08, deep + .1, .20, (b + .02, y, -.10), col=CREAM, m='wood', skip='', sub=1.8)
         if i < 2: solar(k, L * .50 + (.08 if i else -.05), (-.15 if i else .55), .15, 3 if i else 4)
     with k.at(VALLEYS[i + 1], 0, 0, rz=90): glazing(k, i)
@@ -118,35 +118,35 @@ def leaf(k, side, angle):
 def plan_board(k, s, w, h):
     """A blackboard with the plan of the arm hangs on the left door."""
     x, z = s * w * .52, h * .56
-    block(k, 1.72, .05, 1.26, (x, 0, z), col='#21403c', skip='k', mid=True)
+    block(k, 1.72, .05, 1.26, (x, -.03, z), col='#21403c', skip='k', mid=True, m='sign')
     for a, b in (((-.90, -.66), (.90, -.66)), ((-.90, .66), (.90, .66)), ((-.87, -.66), (-.87, .66)), ((.87, -.66), (.87, .66))): lath(k, (x + a[0], z + a[1]), (x + b[0], z + b[1]), .09, .08, .01, '#c99a5e')
-    def line(P, w=.040, col='#f2eee2'): [lath(k, (x + a[0], z + a[1]), (x + b[0], z + b[1]), w, .008, -.026, col, over=w * .6, m='plain') for a, b in zip(P, P[1:])]
+    def line(P, w=.050, col='#f2eee2'): [lath(k, (x + a[0], z + a[1]), (x + b[0], z + b[1]), w, .010, -.056, col, over=w * .6, m='sign') for a, b in zip(P, P[1:])]
     line([(-.46, -.40), (-.10, -.40)]); line([(-.36, -.38), (-.38, .06)]); line([(-.22, -.38), (-.20, .06)]); line([(-.38, .06), (-.20, .06), (-.20, .20), (-.38, .20), (-.38, .06)]); line([(-.30, .20), (.02, .48)]); line([(-.18, .14), (.12, .40)]); line([(.0, .50), (.14, .38)])
     line([(.08, .42), (.08, .24)]); line([(.08, .24), (-.04, .04), (.02, -.16)]); line([(.08, .24), (.22, .04), (.16, -.16)]); line([(.0, -.18), (.18, -.18), (.18, -.36), (.0, -.36), (.0, -.18)], col='#ffb45c')
     line([(-.70, -.40), (-.70, .48)], .030, '#8fc4de'); [line([(-.76, v), (-.64, v)], .030, '#8fc4de') for v in (-.40, .48)]; [line([(.40, .42 - i * .15), (.40 + u, .42 - i * .15)], .040, c) for i, (u, c) in enumerate(((.34, '#ffb45c'), (.26, '#f2eee2'), (.36, '#f2eee2'), (.20, '#f2eee2')))]; line([(.44, -.30), (.52, -.40), (.70, -.16)], .05, '#ffb45c')
 
 def photo_and_cable(k, s, w, h, r=.24):
     """The right door shows a photo of the first arm (panel `arm`), right next to the big one, and a coil of cable. Below them is room for a bicycle."""
-    with k.at(s * w * .40, .05, 1.97): framed(k, 'arm', 1.0, 1.26, '#ef5a24')
-    x, z = s * w * .86, h * .74; block(k, .07, .16, .06, (x, -.05, z), col='iron'); k.tube([(x + r * math.sin(t), -.07, z - r * .80 + r * math.cos(t)) for t in (a * math.tau / 14 for a in range(14))], .06, col='orange', n=5, closed=True, round=False)
+    with k.at(s * w * .40, .0, 1.97): framed(k, 'arm', 1.0, 1.26, '#ef5a24')
+    x, z = s * w * .86, h * .74; block(k, .07, .16, .06, (x, -.05, z), col='iron'); k.lathe([(r + .06 * math.cos(a), .06 * math.sin(a)) for a in (i * math.tau / 5 - .6 for i in range(6))], (x, -.07, z - r * .80), (90, 0, 0), 'orange', n=14)
 
 
 # ---------- on the front ----------
-def letters(k, words, size, at, col, d=.03, crooked=2, seed=3, gap=.02, **kw):
-    """A line of separate letters, each a little crooked, centered on `at`."""
+def letters(k, words, size, at, col, crooked=2, seed=3, gap=.02, d=.022):
+    """A line of separate letters, each a little crooked. They lie flat on a board: `at` is the middle of the line on its face."""
     from PIL import ImageFont
     font = ImageFont.truetype(os.path.join(HERE, 'font', 'archivo-bold.ttf'), 200); step = [font.getlength(c) / 200 * size + gap for c in words]; q = random.Random(seed); x = at[0] - sum(step) / 2
     for c, w in zip(words, step):
-        if c != ' ': k.text(c, size, d, (x + w / 2, at[1], at[2] + q.uniform(-.012, .012)), (90, q.uniform(-crooked, crooked), 0), col, **kw)
+        if c != ' ': k.text(c, size, d, (x + w / 2, at[1] - d / 2, at[2] + q.uniform(-.012, .012)), (90, q.uniform(-crooked, crooked), 0), col)
         x += w
 
 def sign(k):
-    """The name over the door, lit by three gooseneck lamps."""
+    """The name over the door, lit by three gooseneck lamps. They stand high and close to it, so that their morning shadows miss the letters."""
     with k.at((DOOR[0] + DOOR[1]) / 2, -D / 2 - .66, DOOR[2] + .14):                 # in front of the roof's edge, so that nothing cuts the letters
         block(k, 5.6, .08, .70, (0, 0, 0), col=CREAM, m='wood', skip='k', sub=1.5)
         for a, b in (((-2.86, 0), (2.86, 0)), ((-2.86, .70), (2.86, .70)), ((-2.82, 0), (-2.82, .70)), ((2.82, 0), (2.82, .70))): lath(k, a, b, .10, .06, -.02, TEAL)
-        letters(k, "BEN'S WORKSHOP", .52, (0, -.055, .35), '#1c2f4a', m='wood')
-        for x in (-1.9, 0, 1.9): gooseneck(k, x, .03, .76); block(k, .10, .62, .10, (x, .34, .30), col='#26252b', m='metal', skip='fk')
+        letters(k, "BEN'S WORKSHOP", .54, (0, -.04, .35), '#1c2f4a')
+        for x in (-1.9, 0, 1.9): gooseneck(k, x, .03, .98, .40); rod(k, (x, .03, .70), (x, .03, .99), .028, BLACK, 4, 'metal'); block(k, .10, .62, .10, (x, .34, .30), col='#26252b', m='metal', skip='fk')
 
 def gooseneck(k, x, y, z, reach=.72, r=.20, p=.6):
     """A lamp on a bent arm that shines back at what is below it."""
@@ -155,11 +155,13 @@ def gooseneck(k, x, y, z, reach=.72, r=.20, p=.6):
     k.lamp(x, y - reach + .06, z - .16, 3.4, 'lamp', p, .06, .5)
 
 
-def framed(k, id, w, h, col, lamp=True):
-    """A photo in a deep frame, lit from above. Its middle is where we are, its back at y = 0. The picture is drawn by the browser."""
-    block(k, w + .22, .07, h + .22, (0, -.035, 0), col='#f6ead0', m='wood', skip='k', mid=True); k.panel(id, w, h, (0, -.078, 0)); u, v = w / 2 + .055, h / 2 + .06
-    for p, q in (((-u - .055, -v), (u + .055, -v)), ((-u - .055, v), (u + .055, v)), ((-u, -v + .06), (-u, v - .06)), ((u, -v + .06), (u, v - .06))): lath(k, p, q, .12, .06, -.07, col)
-    if lamp: gooseneck(k, 0, 0, v + .20, .60, .17, .75)
+def framed(k, id, w, h, col, back=False):
+    """A photo in a deep frame, lit from above. Its middle is where we are, its back at y = 0. The browser hangs the picture in front of a sheet of paper, so that the frame is never empty while it loads."""
+    k.panel(id, w, h, (0, -.12, 0)); u, v = w / 2 + .06, h / 2 + .06
+    for p, q in (((-u - .07, -v), (u + .07, -v)), ((-u - .07, v), (u + .07, v)), ((-u, -v + .07), (-u, v - .07)), ((u, -v + .07), (u, v - .07))): lath(k, p, q, .14, .14, 0, col)
+    sheet = lambda y: [(-u, y, -v), (u, y, -v), (u, y, v), (-u, y, v)]; k.mesh(sheet(-.09), [(0, 1, 2, 3)], col='#f3e6c8', m='sign', keep=True, smooth=0)
+    if back: k.mesh(sheet(-.02), [(3, 2, 1, 0)], col='#d9a55c', m='boards', keep=True, smooth=0)
+    gooseneck(k, 0, -.02, v + .20, .62, .17, .75)
 
 
 # ---------- on the side toward the road ----------
@@ -261,7 +263,7 @@ def stovepipe(k, x=-1.98, y=1.55):
     z = roofline(x); g = dict(col='#33343c', m='metal', gloss=.35); top = RIDGE + .75
     k.lathe([(.30, -.12), (.17, .12), (.15, .34)], (x, y, z), col='#55647f', m='metal', n=10, gloss=.35); k.cyl(.125, top - z + .3, (x, y, z - .3), n=10, b=0, **g); k.cyl(.15, .09, (x, y, top - .16), n=10, b=0, **g)
     for a in (30, 150, 270): rod(k, (x + .11 * math.cos(math.radians(a)), y + .11 * math.sin(math.radians(a)), top - .05), (x + .13 * math.cos(math.radians(a)), y + .13 * math.sin(math.radians(a)), top + .18), .02, '#33343c', 4)
-    k.lathe([(.26, 0), (.24, .04), (.05, .20), (0, .21)], (x, y, top + .16), n=10, **g); k.spot('smoke', x, y, top + .42)
+    k.lathe([(0, .02), (.26, 0), (.24, .04), (.05, .20), (0, .21)], (x, y, top + .16), n=10, **g); k.spot('smoke', x, y, top + .42)
 
 def antenna(k, x=2.30, y=2.2):
     """A mast with a homemade directional antenna."""

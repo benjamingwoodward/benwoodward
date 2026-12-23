@@ -1,7 +1,7 @@
 """The yard around the workshop: where the big robot arm stands, the test track, photo boards, a garden with hens, and all that stands about."""
 from shed_bits import *
 from shed_house import BEAM, CREAM, TEAL, framed, letters
-from shed_machines import BRASS, FLAME, INK, IRON, RUBBER, STEEL
+from shed_machines import FLAME, INK, IRON, RUBBER, STEEL
 from island import ground
 
 YELLOW = '#f3bb2e'
@@ -10,12 +10,14 @@ YELLOW = '#f3bb2e'
 # ---------- where the big arm works ----------
 def pad(k, w, h):
     """A block of concrete with striped edges, for the big arm. Drawn around its middle, standing on the ground."""
-    block(k, w, w, .5, (0, 0, h - .5), col='#d9cfba', m='plaster', skip='bk', sub=1.7); n = round(w / .60)
-    for side in range(3):                                                   # front, right, left
-        with k.at(rz=(0, 90, -90)[side]), k.at(0, -w / 2 - .012):
-            block(k, w + .02, .02, .26, (0, .01, h - .27), col=YELLOW, skip='bkt')
-            k.mesh([(-w / 2 + (i + u) * w / n, -.004, h - .27 + v) for i in range(n) for u, v in ((.05, 0), (.50, 0), (.85, .26), (.40, .26))], [tuple(4 * i + j for j in range(4)) for i in range(n)], col=BLACK, smooth=0, keep=True)
-    k.floor(0, 0, h, w, w)
+    block(k, w, w, .5, (0, 0, h - .5), col='#d9cfba', m='plaster', skip='bk', sub=1.7); k.floor(0, 0, h, w, w)
+    for side in (0, 90, -90):                                               # front, right, left
+        with k.at(rz=side), k.at(0, -w / 2 - .02, h - .29): stripes(k, w, .28)
+
+def stripes(k, w, h, step=.32):
+    """Yellow and black, side by side along an edge that faces -y."""
+    n = round(w / step); x = lambda i: min(max(i, 0), n) * w / n - w / 2
+    for i in range(-1, n): P = list(dict.fromkeys([(x(i), 0, 0), (x(i + 1), 0, 0), (x(i + 2), 0, h), (x(i + 1), 0, h)])); k.mesh(P, [tuple(range(len(P)))], col=(YELLOW, BLACK)[i % 2], m='sign', smooth=0, keep=True)
 
 def pallet(k, s=1.16, h=.15):
     """Crates stand on it."""
@@ -39,7 +41,7 @@ def crate(k, s, number, paint):
             for z in (-h + b / 2, h - b / 2): lath(k, (-h, z), (h, z), b, t, 0, paint)
             for x in (-h + b / 2, h - b / 2): lath(k, (x, -h + b), (x, h - b), b, t, 0, paint)
             if i % 2: lath(k, (-h + b, -h + b), (h - b, h - b), b * .9, t * .8, 0, paint)
-            else: k.text(str(number), s * .56, .02, (0, -.012, 0), col=INK, m='wood')
+            else: block(k, s * .54, .05, s * .54, (0, -.025, 0), col='#fbeccb', skip='k', mid=True, m='sign'); k.text(str(number), s * .54, .02, (0, -.06, 0), col=INK)
     for y in (-h + b / 2, h - b / 2): block(k, s - .01, b, t, (0, y, h - t), col=paint, m='wood', skip='b'); block(k, s - .01, b, t, (0, y, -h), col=paint, m='wood', skip='t')
     for x in (-h + b / 2, h - b / 2): block(k, b, s - 2 * b, t, (x, 0, h - t), col=paint, m='wood', skip='b')
 
@@ -56,7 +58,7 @@ def warning(k, w=2.3, h=.96):
     """A sign beside the road, painted by hand."""
     for s in (1, -1): block(k, .13, .12, 2.02, (s * .82, .10, -1.40), col=CREAM, m='wood', skip='b', sub=1.2); k.solid(s * .82, .1, .2, .2, 2, -1.4)
     block(k, w, .07, h, col=YELLOW, m='wood', skip='', mid=True); [lath(k, a, b, .09, .03, -.055, BLACK) for a, b in (((-w / 2, h / 2 - .045), (w / 2, h / 2 - .045)), ((-w / 2, -h / 2 + .045), (w / 2, -h / 2 + .045)), ((-w / 2 + .045, -h / 2 + .09), (-w / 2 + .045, h / 2 - .09)), ((w / 2 - .045, -h / 2 + .09), (w / 2 - .045, h / 2 - .09)))]
-    letters(k, 'ROBOT', .36, (0, -.047, .17), BLACK, .02, 3, 4, .04, m='wood'); letters(k, 'AT WORK', .30, (0, -.047, -.20), BLACK, .02, 3, 8, .03, m='wood')
+    letters(k, 'ROBOT', .37, (0, -.035, .19), BLACK, 3, 4, .04); letters(k, 'AT WORK', .31, (0, -.035, -.20), BLACK, 3, 8, .03)
 
 def floodlight(k, at, aim, tilt=38):
     """A work light that shines up at the arm. aim: the direction it faces, in degrees."""
@@ -69,22 +71,21 @@ def easel(k, id, w, h, col, low=.52, tilt=15):
     wood = dict(m='wood', n=5); top = low + h; pine, peak = '#e0aa62', top + .42
     with k.at(rx=-tilt):
         for s in (1, -1): rod(k, (s * (w / 2 - .02), .08, -.06), (s * .10, .08, peak), .046, pine, **wood)
-        with k.at(0, .035, low + h / 2): framed(k, id, w, h, col)
+        with k.at(0, .035, low + h / 2): framed(k, id, w, h, col, back=True)
         block(k, w + .46, .20, .08, (0, -.04, low - .20), col=pine, m='wood', skip=''); block(k, .22, .14, .20, (0, .0, top + .10), col=pine, m='wood', skip='')
     lean = math.radians(tilt); rod(k, (0, .08 + (peak - .1) * math.sin(lean), (peak - .1) * math.cos(lean)), (0, 1.25, -.06), .046, pine, **wood); k.solid(0, .3, w + .2, .8, 1.6)
 
 
 # ---------- the test track ----------
-def track(k, a=3.05, b=1.95):
-    """Drawn with chalk around the electric car: two ovals, an arrow, a start line, and tires in the corners."""
+def track(k, a=3.05, b=1.95, lane=.88):
+    """Drawn with chalk: a lane between two ovals with a start line and an arrow, and room in the middle for the electric car."""
     oval = lambda p, q, n=22: [((abs(math.cos(t)) ** .72) * math.copysign(p, math.cos(t)), (abs(math.sin(t)) ** .72) * math.copysign(q, math.sin(t))) for t in (i * math.tau / n for i in range(n))]
-    chalk(k, oval(a, b), .13, closed=True, fine=1); chalk(k, oval(a - 1.25, b - 1.12), .11, closed=True, seed=5, fine=1)
-    for i in range(6):
-        for j in range(2): patch(k, [(-.10, -.10), (.10, -.10), (.10, .10), (-.10, .10)], (a - 1.14 + i * .20, -.10 + j * .20, .014), col=(WHITE, BLACK)[(i + j) % 2])
-    for P in ([(-a + .62, .75), (-a + .62, -.55)], [(-a + .36, -.22), (-a + .62, -.58), (-a + .88, -.22)]): chalk(k, P, .12, fine=1, seed=7)
-    for x, y, c in ((1.35, -b - .32, '#e0301e'), (-a - .30, b - .2, CREAM), (-a + .2, -b - .1, '#e0301e')):
-        for i in range(2): tire(k, (x, y, i * .22), (c, CREAM if c != CREAM else '#e0301e')[i])
-        k.solid(x, y, .8, 0, .5)
+    chalk(k, oval(a, b), .13, closed=True, fine=1); chalk(k, oval(a - lane, b - lane * .85), .11, closed=True, seed=5, fine=1)
+    for i in range(4):
+        for j in range(2): patch(k, [(-.10, -.10), (.10, -.10), (.10, .10), (-.10, .10)], (a - .74 + i * .20, -.10 + j * .20, .05), col=(WHITE, BLACK)[(i + j) % 2], m='sign')
+    x = -a + lane / 2
+    for P in ([(x, .70), (x, -.55)], [(x - .24, -.22), (x, -.58), (x + .24, -.22)]): chalk(k, P, .12, fine=1, seed=7)
+    tire(k, (1.35, -b - .34, 0), CREAM); k.solid(1.35, -b - .34, .8, 0, .25)
 
 def tire(k, at, col, r=.40, w=.22): k.lathe([(r * .56, .02), (r * .86, 0), (r, w * .28), (r, w * .72), (r * .86, w), (r * .56, w - .02), (r * .56, .02)], at, col=col, n=14, smooth=50)
 
@@ -103,7 +104,7 @@ def bench(k, w=2.9, d=1.05, h=.84):
 
 def oil_drum(k, at, col, stripe, rz=0, lying=False):
     r, h = .31, .90
-    with k.at(*at, rz=rz, rx=90 if lying else 0): k.lathe([(0, .02), (r, 0), (r, h * .32), (r + .02, h * .345), (r, h * .37), (r, h * .64), (r + .02, h * .665), (r, h * .69), (r, h), (r * .92, h), (r * .92, h - .03), (0, h - .03)], col=col, m='metal', n=14, gloss=.4, smooth=30); k.cyl(r + .012, h * .20, (0, 0, h * .405), col=stripe, n=14, b=0, m='metal', gloss=.4); k.cyl(.055, .03, (.14, .08, h - .03), n=6, b=0, **STEEL)
+    with k.at(*at, rz=rz, rx=90 if lying else 0): k.lathe([(0, .02), (r, 0), (r, h * .32), (r + .02, h * .345), (r, h * .37), (r, h * .64), (r + .02, h * .665), (r, h * .69), (r, h), (r * .92, h), (r * .92, h - .03), (0, h - .03)], col=col, m='metal', n=14, gloss=.4, smooth=30); k.cyl(r + .012, h * .27, (0, 0, h * .37), col=stripe, n=14, b=0, m='metal', gloss=.4); k.cyl(.055, .03, (.14, .08, h - .03), n=6, b=0, **STEEL)
     k.solid(at[0], at[1], .7, 0, .9)
 
 def bicycle(k):

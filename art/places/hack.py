@@ -10,32 +10,25 @@ from north import *
 from island import ground
 
 k, LEVEL = Kit('hack'), 4.6
-POST, TOP, BODY, CLOTH = 'oak', 'pine', 'navy', '#dfb67c'  # timber, table tops, the dark sides of the big numbers, canvas with the evening behind it
+POST, TOP, BODY, CLOTH = 'oak', 'pine', 'navy', '#ffbe62'  # timber, table tops, the dark sides of the big numbers, canvas with a lamp behind it
 
 
 # ---------- numbers ----------
-DIGITS = {'1': [[(-.17, .78), (.05, .99), (.05, 0)]],
-          '2': [[(-.27, .70), (-.22, .87), (-.06, .97), (.12, .96), (.25, .84), (.26, .67), (.17, .50), (-.27, .05), (.31, .05)]],
-          '5': [[(.27, .95), (-.19, .95), (-.23, .54), (-.06, .62), (.12, .59), (.25, .46), (.28, .30), (.21, .13), (.06, .04), (-.10, .04), (-.26, .13)]],
-          '9': [[(-.18, .04), (.02, .06), (.18, .22), (.27, .46), (.28, .72)] + arc(.02, .70, .26, 5, 335, 11, .27)]}
-def along(points, gap):
-    """Points at even steps on a line through (x, z) points."""
-    out, left = [], 0
-    for a, b in zip(points, points[1:]):
-        a, b = Vector(a), Vector(b); L = (b - a).length
-        while left <= L: out.append(a.lerp(b, left / L)); left += gap
-        left -= L
-    return out
+DIGITS = {'1': [(-.17, .78), (.05, .99), (.05, -.085)],
+          '2': [(-.27, .70), (-.22, .87), (-.06, .97), (.12, .96), (.25, .84), (.26, .67), (.17, .50), (-.27, .04), (.31, .04)],
+          '5': [(.27, .95), (-.19, .95), (-.23, .54), (-.06, .62), (.12, .59), (.25, .46), (.28, .30), (.21, .13), (.06, .04), (-.10, .04), (-.26, .13)],
+          '9': [(-.18, .04), (.02, .06), (.18, .22), (.27, .46), (.28, .72)] + arc(.02, .70, .26, 5, 335, 11, .27)}
+def shorter(line, by):
+    """The same line, but both ends stop a little earlier."""
+    a, b, c, d = (Vector(line[i]) for i in (0, 1, -2, -1)); return [tuple(a + (b - a).normalized() * by), *line[1:-1], tuple(d + (c - d).normalized() * by)]
 
-def number(text, h, at, rz=0, body=BODY, face=None, gap=.19, bulb=.05, deep=.22):
-    """An age, h meters tall, standing on `at`: a deep dark letter with light on its face. face: a glowing stripe (color), otherwise only bulbs."""
+def number(text, h, at, rz=0, body=BODY, face='#ffe3b0', glow=.7, deep=.24, tilt=(0, 0)):
+    """An age, h meters tall, standing on `at`: deep dark letters with a lit face. tilt: how crooked each digit hangs, in degrees."""
     with k.at(*at, rz=rz):
         for i, c in enumerate(text):
-            for line in DIGITS[c]:
-                P = [((i - (len(text) - 1) / 2) * h * .70 + x * h, z * h + h * .10) for x, z in line]; band(k, P, h * .235, deep, col=body, m='sign', smooth=50)
-                if face: band(k, P, h * .125, .03, at=(0, -deep / 2 - .01, 0), col=face, m='sign', glow=.75, smooth=50)
-                else: bulbs(k, [(p.x, -deep / 2 - .045, p.y) for p in along(P, gap)], bulb)
-        k.lamp(0, -deep / 2 - .45, h * .55, 3.5 + h * 1.6, 'lamp', .55 + h * .35, .08, .35)
+            with k.at((i - (len(text) - 1) / 2) * h * .74, 0, h * .085, ry=tilt[i]):
+                for line, w, d, y, col, lit in ((DIGITS[c], .25, deep, 0, body, 0), (shorter(DIGITS[c], .055), .135, .03, -deep / 2 - .01, face, glow)): band(k, [(x * h, z * h) for x, z in line], h * w, d, at=(0, y, 0), col=col, m='sign', glow=lit, smooth=50)
+        k.lamp(0, -deep / 2 - .55, h * .25, 3.5 + h * 1.8, 'lamp', .8 + h * .5, .08, 0)
 
 
 # ---------- small things that people leave behind ----------
@@ -54,9 +47,6 @@ def chair(at, rz=0, col='orange', fallen=False, coat=None):
         for s in (1, -1): k.tube([(s * .21, -.26, .92), (s * .21, .20, 0)], .020, col='char', n=4, round=False, m='metal'); k.tube([(s * .21, .20, .44), (s * .21, -.22, 0)], .020, col='char', n=4, round=False, m='metal')
         if coat: soft(k, .56, .20, .52, (0, -.27, .44), (8, 0, 0), coat, n=2, edge=.5); [k.tube([(s * .24, -.27, .86), (s * .33, -.22, .60), (s * .30, -.16, .34)], .055, col=coat, n=5, m='cloth') for s in (1, -1)]
 
-def stool(at, col='orange', h=.48):
-    with k.at(*at): k.cyl(.19, .06, (0, 0, h - .06), col=col, n=12, b=.012, seg=1, m='wood'); [k.tube([(.11 * math.cos(a), .11 * math.sin(a), h - .05), (.20 * math.cos(a), .20 * math.sin(a), 0)], .019, col='char', n=4, round=False, m='metal') for a in (.5, 2.07, 3.64, 5.21)]
-
 def pizza(at, rz=0, left=5):
     """left: how many of the eight slices nobody has taken yet."""
     with k.at(*at, rz=rz):
@@ -73,15 +63,11 @@ def cans(at, rows=3, cols=('orange', 'signal', 'mint'), rz=0):
         for r in range(rows):
             for i in range(rows - r): c = q.choice(cols); x = (i - (rows - r - 1) / 2) * .105; k.cyl(.048, .145, (x, 0, r * .147), col=c, n=7, b=0, gloss=.6, m='metal')
 
-def can(at, col='orange', lying=0):
-    with k.at(*at, rz=lying, rx=90 if lying else 0): k.cyl(.048, .145, (0, .048 if lying else 0, 0), col=col, n=7, b=0, gloss=.6, m='metal')
-
 def backpack(at, rz=0, col='red'):
     with k.at(*at, rz=rz): soft(k, .38, .26, .50, col=col, n=2, edge=.36); soft(k, .30, .14, .24, (0, -.14, .04), col=col, n=2, edge=.36); k.tube([(-.05, 0, .49), (0, 0, .56), (.05, 0, .49)], .014, col='char', n=4)
 
-def sleeping_bag(at, rz=0, col='red', lining='mustard', roll=False):
+def sleeping_bag(at, rz=0, col='red', lining='mustard'):
     with k.at(*at, rz=rz):
-        if roll: return k.cyl(.17, .62, (0, 0, .17), (0, 90, 0), col, n=12, b=.05, seg=1, mid=True, m='cloth')
         k.box(.78, 1.95, .06, col='sage', b=.02, seg=1, m='cloth'); soft(k, .74, 1.75, .26, (0, -.06, .05), col=col, n=3, edge=.36); soft(k, .50, .30, .18, (.02, .74, .10), (0, 0, 8), 'white', n=2, edge=.38)
         with k.at(-.16, .44, .27, rz=24, ry=-8): k.box(.46, .40, .05, (0, 0, -.04), col=lining, b=.02, seg=1, m='cloth')
 
@@ -93,30 +79,29 @@ def cable(points, col='orange', r=.028):
     """Power, on the shortest way that looked good at two in the morning."""
     k.tube([(x, y, r * .7) for x, y in points], r, col=col, n=5)
 
-def rug(w, d, at, rz=0, cols=('#a5332a', 'cream', '#a5332a', 'mustard', 'navy')):
+def rug(w, d, at, rz=0, cols=('#a5332a', 'cream', '#b8402f')):
     with k.at(*at, rz=rz):
-        for i, c in enumerate(cols): s = i * .115; k.box(w - 2 * s, d - 2 * s, .012, (0, 0, i * .004), col=c, m='cloth', b=0)
+        for i, c in enumerate(cols): s = i * .13; k.box(w - 2 * s, d - 2 * s, .012, (0, 0, i * .004), col=c, m='cloth', b=0)
 
-def whiteboard(at, rz, w=1.9, h=1.2, page=0):
+def wall(a, b, h, inside, n, glow, belly=.06):
+    """A cloth wall between two points on the floor. inside: the direction it is seen from. The lamps make it glow like a lantern."""
+    a, b, face = Vector((*a, 0)), Vector((*b, 0)), Vector((*inside, 0)); sheet(k, lambda u, v: tuple(a.lerp(b, u) - face * belly * math.sin(u * n * 2.6) + Vector((0, 0, h - (h - .03) * v))), [CLOTH] * n, 2, 3, .02, tuple(face), glow=glow)
+
+def whiteboard(at, rz, w=1.9, h=1.2):
     """What they were going to build, before the pizza came."""
     with k.at(*at, rz=rz):
         for s in (1, -1): k.tube([(s * (w / 2 - .1), .03, .82), (s * (w / 2 - .1), .03, .14)], .028, col='steel', n=5, round=False, m='metal'); k.tube([(s * (w / 2 - .1), -.30, .06), (s * (w / 2 - .1), .03, .16), (s * (w / 2 - .1), .36, .06)], .028, col='steel', n=5, round=False, m='metal')
         k.box(w + .10, .05, h + .10, (0, .03, .78), col='steel', m='metal', b=.010, seg=1); k.box(w, .01, h, (0, -.002, .83), col='white', b=0); k.box(w * .5, .10, .03, (0, -.05, .76), col='steel', b=0)
-        with k.at(0, 0, .83): (sketch_app, sketch_rocket)[page % 2]()
+        with k.at(0, 0, .83): sketch()
 
-INK = dict(d=.006, at=(0, -.010, 0))
-def sketch_app():
-    line = lambda P, col='#24407a', w=.036, **q: band(k, P, w, col=col, **{**INK, **q})
+def sketch():
+    """A phone, an arrow, a round thing, and a lot of sticky notes: it will change the world."""
+    line = lambda P, col='#24407a', w=.05, **q: band(k, P, w, .006, col=col, at=(0, -.010, 0), **q)
     line([(-.80, .28), (-.80, .98), (-.42, .98), (-.42, .28)], closed=True); line([(-.72, .82), (-.50, .82)], 'orange', .05); line([(-.72, .68), (-.54, .68)]); line([(-.72, .56), (-.50, .56)])
     line([(-.32, .62), (-.02, .62)], 'red'); line([(-.12, .70), (-.02, .62), (-.12, .54)], 'red'); line(arc(.24, .62, .17, 0, 330, 9), 'teal', closed=True); line([(.16, .54), (.24, .70), (.32, .54)], 'teal')
     notes((.62, .66), 3, 3)
 
-def sketch_rocket():
-    line = lambda P, col='#24407a', w=.036, **q: band(k, P, w, col=col, **{**INK, **q})
-    line([(-.62, .30), (-.62, .62), (-.52, .88), (-.42, 1.02), (-.32, .88), (-.22, .62), (-.22, .30)], closed=True); line(arc(-.42, .66, .075, 0, 330, 7), 'orange', closed=True); line([(-.62, .46), (-.78, .24), (-.62, .28)], 'red'); line([(-.22, .46), (-.06, .24), (-.22, .28)], 'red'); line([(-.50, .24), (-.42, .08), (-.34, .24)], 'mustard', .05)
-    line([(.12, .22), (.12, .98)]); line([(.12, .22), (.86, .22)]); line([(.16, .30), (.34, .36), (.50, .52), (.64, .74), (.76, 1.0)], 'orange', .05); notes((.40, .90), 2, 1)
-
-def notes(at, nx, nz, size=.155, gap=.185, seed=3):
+def notes(at, nx, nz, size=.17, gap=.195, seed=3):
     """Sticky notes, never quite straight."""
     q = random.Random(seed)
     for i in range(nx * nz):
@@ -128,9 +113,6 @@ def coffee(at, rz=0):
     with k.at(*at, rz=rz):
         k.box(.46, .42, .56, col='red', m='metal', b=.03, seg=1, gloss=.6); k.box(.34, .03, .22, (0, -.205, .20), col='black', b=0); k.box(.40, .34, .05, (0, -.05, .56), col='silver', m='metal', b=0); k.lathe([(0, 0), (.075, 0), (.085, .09), (.055, .15), (0, .15)], (0, -.27, .06), col='#4a2a1a', n=9, gloss=.8); k.box(.30, .22, .05, (0, -.28, .0), col='silver', m='metal', b=0)
         marks(k, [(-.12, .47, .05, .05, 'orange'), (0, .47, .05, .05, 'lamp'), (.12, .47, .05, .05, '#8fe0a0')], -.213, 'led', .9); k.spot('steam', 0, -.27, .28)
-
-def headphones(at, rz=0, col='orange'):
-    with k.at(*at, rz=rz): k.tube([(-.10, 0, .05), (-.10, .04, .12), (0, .07, .19), (.10, .04, .12), (.10, 0, .05)], .018, col='char', n=5); [k.ball(.055, (s * .10, 0, .05), k=(.6, 1, 1), col=col, n=1) for s in (1, -1)]
 
 
 # ---------- 15: a borrowed tarp ----------
@@ -146,20 +128,20 @@ def tent15():
         for u in (0, .5, 1): p = Vector(f(u, .995)); k.tube([tuple(p), (s * (w + .55), p.y * 1.12, .03)], .015, col='cream', n=3, round=False); k.tube([(s * (w + .52), p.y * 1.12, .16), (s * (w + .60), p.y * 1.12, -.1)], .026, col=POST, n=5, round=False, m='wood')
         for u0, v0, du, dv, col in (((.14, .30, .20, .26, 'mustard'), (.62, .56, .16, .20, 'red')) if s < 0 else ((.40, .22, .20, .22, 'red'), (.70, .62, .18, .20, 'cream'))):
             sheet(k, lambda u, v: tuple(Vector(f(u0 + du * u, v0 + dv * v)) + Vector((s * .018, 0, .018))), [col], 1, 1, .016, (s, 0, 1), glow=.03)
-    sheet(k, lambda u, v: ((u - .5) * 2 * (w * .80) * max(v, .03), d / 2 - .25 + .05 * math.sin(u * 9) * v, ridge - .06 - (ridge - .06) * v), [CLOTH] * 3, 2, 4, .02, (0, -1, 0), glow=.05)
+    sheet(k, lambda u, v: ((u - .5) * 2 * (w * .80) * max(v, .03), d / 2 - .25 + .05 * math.sin(u * 9) * v, ridge - .06 - (ridge - .06) * v), [CLOTH] * 3, 2, 4, .02, (0, -1, 0), glow=.075)
     # inside
-    rug(2.6, 2.3, (0, -.10, .01)); k.solid(0, 0, 3.4, 3.2, 3)
+    rug(2.7, 2.4, (0, -.15, .01)); k.solid(0, 0, 3.4, 3.2, 3)
     with k.at(0, .10, 0, rz=3):                                                             # an old door on two trestles
         for x in (-.72, .72):
-            for t in (1, -1): k.tube([(x, t * .05, .74), (x + .06, t * .36, 0)], .030, col='pine', n=5, round=False, m='wood')
+            for t in (1, -1): k.tube([(x, t * .05, .74), (x + .06, t * .36, 0)], .032, col='pine', n=5, round=False, m='wood')
             k.box(.10, .66, .06, (x, 0, .70), col='pine', m='wood', b=0)
-        k.box(2.05, .84, .055, (0, 0, .76), col='mint', m='boards', b=.008, seg=1); [k.box(.72, .27, .012, (x, y, .814), col='#8fb5a3', b=0) for x in (-.45, .45) for y in (-.18, .18)]; k.ball(.045, (.94, -.02, .84), col='gold', n=1, m='metal')
-        laptop(k, (-.46, .06, .82), 10, 'screen1', col='graph', s=1.3); laptop(k, (.36, .10, .82), -14, page=2, col='graph', s=1.2); cans((.90, .22, .82), 3, rz=-20); pizza((.02, -.24, .82), 16, 3); mug(k, (-.80, -.22, .82), 'red', 1.7); k.spot('steam', -.80, -.22, 1.0)
-        with k.at(-.86, .26, .815): k.tube([(0, 0, 0), (-.02, .04, .42), (.18, -.04, .62)], .016, col='char', n=4, round=False, m='metal'); k.lathe([(.03, .14), (.06, .13), (.135, 0), (.12, 0), (.04, .11), (0, .11)], (.22, -.06, .50), (0, 20, 0), 'orange', 10, m='metal'); k.ball(.05, (.23, -.07, .52), col='lamp', n=1, glow=1, m='led'); k.lamp(.26, -.12, .42, 5.5, p=1.1, size=.07, halo=.8)
-    chair((-.52, -.72, 0), -14, 'orange', coat='navy'); chair((.95, -1.25, .02), 64, 'red', fallen=True); backpack((-1.25, -.55, 0), 40, 'mustard'); sleeping_bag((1.35, .75, .02), 4, 'red')
-    pendant(0, -.9, ridge - .05, 2.05, 'orange', .17, 1.0, 5.5); can((.42, -1.45, .03), 'signal', 70); can((-.2, -1.7, 0), 'orange')
+        k.box(2.05, .84, .06, (0, 0, .76), col='mint', m='wood', b=.008, seg=1); k.ball(.05, (.94, -.02, .85), col='gold', n=1, m='metal')
+        laptop(k, (-.42, .06, .82), 10, page=1, col='graph', s=1.45); laptop(k, (.36, .10, .82), -14, page=2, col='graph', s=1.35); cans((.88, .22, .82), 3, rz=-20); pizza((.0, -.24, .82), 16, 3); mug(k, (-.82, -.22, .82), 'red', 1.9); k.spot('steam', -.82, -.22, 1.02)
+        with k.at(-.88, .26, .82): k.tube([(0, 0, 0), (-.02, .04, .42), (.18, -.04, .62)], .020, col='char', n=4, round=False, m='metal'); k.lathe([(.03, .15), (.07, .14), (.155, 0), (.14, 0), (.05, .12), (0, .12)], (.22, -.06, .50), (0, 20, 0), 'orange', 10, m='metal'); k.ball(.06, (.23, -.07, .53), col='lamp', n=1, glow=1, m='led'); k.lamp(.28, -.16, .42, 5.5, p=1.6, size=.08, halo=.8)
+    chair((-.45, -.74, 0), -14, 'orange', coat='mustard'); chair((.98, -1.20, .02), 64, 'teal', fallen=True); backpack((-1.25, -.50, 0), 40, 'teal'); sleeping_bag((1.35, .75, .02), 4, 'red')
+    pendant(0, -.75, ridge - .05, 2.05, 'orange', .20, 2.0, 6.5)
     # the number sits where the poles cross
-    k.box(1.55, .14, .07, (0, -d / 2 - .02, ridge + .34), (0, 2.5, 0), 'pine', m='wood', b=.008, seg=1); number('15', .95, (0, -d / 2 - .04, ridge + .36), body='orange', gap=.17, bulb=.052, deep=.13)
+    k.box(1.55, .16, .08, (0, -d / 2 - .02, ridge + .28), (0, 2.5, 0), 'pine', m='wood', b=.008, seg=1); number('15', 1.0, (0, -d / 2 - .04, ridge + .36), body='#cf4a1c', face='cream', glow=.32, deep=.15, tilt=(-5, 6))
 
 
 # ---------- 19: a real pavilion ----------
@@ -180,32 +162,27 @@ def frame(w, d, h, xs, col=POST, t=.16):
         for x in (xs[0], xs[-1]): s = 1 if x < 0 else -1; k.tube([(x + s * .03, y, h - .72), (x + s * .70, y, h - .03)], .050, col=col, n=4, round=False, m='wood')
     for x in (xs[0], xs[-1]): k.box(t, d, t, (x, 0, h - .05), col=col, m='wood', b=.014, seg=1); [k.tube([(x, s * (d / 2 - .03), h - .72), (x, s * (d / 2 - .70), h - .03)], .050, col=col, n=4, round=False, m='wood') for s in (1, -1)]
 
-def pallet(at, rz=0):
-    with k.at(*at, rz=rz):
-        for y in (-.42, 0, .42): k.box(1.2, .10, .09, (0, y, 0), col='oak', m='wood', b=0)
-        for i in range(6): k.box(.17, .96, .03, (-.51 + i * .204, 0, .09), (0, 0, 0), 'pine', m='wood', b=0, j=.06)
-
 def tent19():
     """Timber frame, striped cloth, a coffee machine and a robot that almost works."""
     w, d, eave, peak = 5.4, 4.2, 2.5, 4.75; W, D = w + .75, d + .75; k.solid(0, .4, 4.4, 2.6, 2)
-    frame(w, d, eave, (-w / 2, w / 2)); k.tube([(0, 0, 0), (0, 0, peak + .75)], .075, col=POST, n=7, round=False, m='wood'); k.ball(.10, (0, 0, peak + .78), col='gold', n=1, m='metal'); pennant(k, (0, 0, peak + .52), .95, .46, 20, 'orange')
-    for turn, a, b, n in ((0, W, D, 9), (90, D, W, 7), (180, W, D, 9), (270, D, W, 7)):
-        f = roof_point(a, b, eave + .10, peak)
-        with k.at(rz=turn): cols = striped(n, 'cream', 'teal'); sheet(k, f, cols, 1, 6, .035, (0, -.6, 1), glow=.035); valance(k, lambda u: f(u, 1), cols, .36, glow=.03)
-    # cloth walls at the back and on one side
-    sheet(k, lambda u, v: ((u - .5) * (w - .1), d / 2 - .10 + .06 * math.sin(u * 13), eave - .05 - (eave - .08) * v), [CLOTH] * 5, 2, 3, .02, (0, -1, 0), glow=.05); sheet(k, lambda u, v: (w / 2 - .10 + .05 * math.sin(u * 11), d / 2 - (d * .55) * u, eave - .05 - (eave - .08) * v), [CLOTH] * 2, 2, 3, .02, (-1, 0, 0), glow=.04)
-    for x, y, r in ((-1.75, .75, 0), (-.50, .78, 1), (.75, .74, -1), (-1.72, -.30, 0), (-.48, -.28, -1), (.78, -.30, 1)): pallet((x, y, 0), r)
-    with k.at(0, 0, .12):
-        table(3.5, .95, (-.72, .42, 0)); laptop(k, (-1.95, .44, .80), 12, 'screen2', col='silver'); laptop(k, (-.85, .50, .80), -4, page=5, col='graph'); laptop(k, (.30, .46, .80), -10, 'screen3', col='silver')
-        mug(k, (-1.45, .22, .80), 'orange', 1.7); mug(k, (-.26, .20, .80), 'teal', 1.7); cans((-2.25, .70, .80), 2); pizza((.72, .30, .80), -20, 5); headphones((-.30, .66, .80), 30); can((-1.22, .72, .80), 'mint')
-        chair((-1.95, -.38, 0), 8, 'teal', coat='red'); chair((-.72, -.52, 0), -24, 'teal'); chair((.45, -.36, 0), 14, 'teal')
-        whiteboard((1.85, 1.15, 0), -26, page=0)
-    with k.at(-2.10, 1.45, 0): k.box(.95, .50, .86, col='walnut', m='wood', b=.012, seg=1); k.box(1.02, .56, .05, (0, 0, .86), col=TOP, m='wood', b=.010, seg=1); coffee((-.14, .02, .91)); [k.cyl(.05, .13, (.26 + .10 * (i % 2), -.10 + .11 * (i // 2), .91), col='white', n=7, b=0) for i in range(4)]
-    beanbag(k, (1.75, -.75, 0), -20, 'orange'); sleeping_bag((2.15, -.05, .0), 90, 'mustard', roll=True); sleeping_bag((2.15, .32, .0), 88, 'red', roll=True)
-    pendant(-1.6, .2, eave + .7, 1.95, 'orange', .21, 1.25); pendant(.6, .2, eave + .7, 1.95, 'orange', .21, 1.25); robot((-.35, -1.85, 0), 16)
+    frame(w, d, eave, (-w / 2, w / 2)); k.tube([(0, 0, 0), (0, 0, peak + .75)], .075, col=POST, n=7, round=False, m='wood'); k.ball(.11, (0, 0, peak + .78), col='gold', n=1, m='metal'); pennant(k, (0, 0, peak + .48), 1.05, .52, 20, 'orange')
+    for turn, a, b in ((0, W, D), (90, D, W), (180, W, D), (270, D, W)):
+        f = roof_point(a, b, eave + .10, peak); cols = striped(5, 'cream', 'teal')
+        with k.at(rz=turn): sheet(k, f, cols, 1, 6, .035, (0, -.6, 1), glow=.04); valance(k, lambda u: f(u, 1), [c for c in cols for _ in (0, 1)], .34, glow=.04)
+    wall((-w / 2 + .05, d / 2 - .10), (w / 2 - .05, d / 2 - .10), eave - .05, (0, -1), 5, .10); wall((w / 2 - .10, d / 2 - .05), (w / 2 - .10, -.20), eave - .05, (-1, 0), 2, .08)
+    k.box(4.7, 2.7, .12, (-.30, .45, 0), col='pine', m='wood', b=.015, seg=1, sub=1.2)
+    with k.at(0, .30, .12):                                                                 # behind the mast
+        table(3.5, .95, (-.72, .42, 0)); laptop(k, (-1.95, .44, .80), 12, page=4, col='silver', s=1.45); laptop(k, (-.80, .50, .80), -4, page=5, col='graph', s=1.45); laptop(k, (.36, .46, .80), -10, page=6, col='silver', s=1.45)
+        mug(k, (-1.40, .20, .80), 'orange', 1.9); mug(k, (-.22, .18, .80), 'teal', 1.9); cans((-2.25, .72, .80), 3); pizza((.78, .22, .80), -20, 5); k.spot('steam', -1.40, .20, 1.0)
+        chair((-1.95, -.42, 0), 8, 'orange', coat='red'); chair((-.72, -.56, 0), -24, 'orange'); chair((.45, -.40, 0), 14, 'orange')
+        whiteboard((1.72, .95, 0), -24)
+    with k.at(-2.10, 1.58, 0): k.box(.95, .50, .86, col='walnut', m='wood', b=.012, seg=1); k.box(1.02, .56, .05, (0, 0, .86), col=TOP, m='wood', b=.010, seg=1); coffee((-.14, .02, .91)); [k.cyl(.055, .14, (.26 + .12 * (i % 2), -.10 + .12 * (i // 2), .91), col='white', n=7, b=0) for i in range(4)]
+    beanbag(k, (1.75, -1.10, 0), -20, 'teal', .88)
+    pendant(-1.6, .4, eave + .7, 1.98, 'orange', .24, 2.3, 7); pendant(.6, .4, eave + .7, 1.98, 'orange', .24, 2.3, 7); k.lamp(0, -d / 2 - .8, 2.2, 7.5, 'lamp', 1.5, .1, 0); robot((-.55, -1.75, 0), 16)
+    with k.at(w / 2 - .12, -d / 2 - .42, .02, rz=-8, rx=-13, k=1.15): guitar()                   # leans on the corner post
     # the number stands on the front beam
-    for s in (1, -1): k.tube([(s * .85, -d / 2 - .20, eave + .10), (s * .85, -d / 2 + .55, eave + .75)], .035, col='char', n=4, round=False, m='metal'); k.box(.08, .08, 1.15, (s * .52, -d / 2 - .26, eave + .10), col='char', m='metal', b=0)
-    k.box(2.5, .34, .09, (0, -d / 2 - .30, eave + .10), col=POST, m='wood', b=.012, seg=1); number('19', 1.32, (0, -d / 2 - .40, eave + .12), gap=.165, bulb=.055)
+    for s in (1, -1): k.tube([(s * .85, -d / 2 - .20, eave + .10), (s * .85, -d / 2 + .55, eave + .75)], .035, col='char', n=4, round=False, m='metal')
+    k.box(2.7, .34, .10, (0, -d / 2 - .30, eave + .08), col=POST, m='wood', b=.012, seg=1); number('19', 1.45, (0, -d / 2 - .36, eave + .18))
 
 def robot(at, rz=0):
     """Knee-high, two eyes, and very proud of its wheels."""
@@ -219,44 +196,43 @@ def robot(at, rz=0):
 
 # ---------- 22: the big tent ----------
 def tent22():
-    """Two masts, a timber floor, and everything one could wish for at four in the morning."""
-    w, d, eave, peak, a = 8.0, 5.4, 3.0, 5.9, 1.95; W, D = w + .8, d + .8; k.solid(0, .5, 7.2, 3.6, 3)
-    k.box(w + .5, d + .5, .5, (0, 0, -.34), col='plank', m='wood', b=.02, seg=1, sub=.9); k.box(2.2, .42, .5, (0, -d / 2 - .42, -.42), col='plank', m='wood', b=.02, seg=1)
+    """Two masts, a timber floor, and everything one could wish for at four in the morning. Its number hangs in the sky."""
+    w, d, eave, peak, a = 8.0, 5.4, 3.0, 5.7, 1.95; W, D, beam = w + .8, d + .8, peak + .12; top = beam + 2.75; k.solid(0, .5, 7.2, 3.6, 3)
+    k.box(w + .5, d + .5, .5, (0, 0, -.34), col='plank', m='wood', b=.02, seg=1, sub=1.2); k.box(2.2, .42, .5, (0, -d / 2 - .42, -.42), col='plank', m='wood', b=.02, seg=1)
     with k.at(0, 0, .16):
         frame(w, d, eave, (-w / 2, -w / 6, w / 6, w / 2), t=.18)
-        for s in (1, -1): k.tube([(s * a, 0, 0), (s * a, 0, peak + 1.0)], .085, col=POST, n=7, round=False, m='wood'); k.ball(.12, (s * a, 0, peak + 1.03), col='gold', n=1, m='metal'); pennant(k, (s * a, 0, peak + .74), 1.15, .52, 14 + 8 * s, 'orange', .11)
+        for s in (1, -1): k.tube([(s * a, 0, 0), (s * a, 0, top)], .095, col=POST, n=7, round=False, m='wood'); k.ball(.14, (s * a, 0, top + .04), col='gold', n=1, m='metal'); pennant(k, (s * a, 0, top - .30), 1.25, .58, 14 + 8 * s, 'orange', .11); festoon(k, (s * a, -.05, top - .55), (s * (W / 2 - .2), -D / 2 + .1, eave + .22), .55, gap=.62, r=.06)
+        k.box(2 * a + .5, .18, .18, (0, 0, beam), col=POST, m='wood', b=.014, seg=1); number('22', 1.85, (0, 0, beam + .18), deep=.30, glow=.85)
         cloth = lambda n, m: ['orange' if (i + m) % 4 == 0 else 'cream' for i in range(n)]
         for turn in (0, 180):
-            f = roof_point(W, D, eave + .12, peak, a, .55); cols = cloth(13, 2)
-            with k.at(rz=turn): sheet(k, f, cols, 1, 7, .04, (0, -.6, 1), glow=.05); valance(k, lambda u: f(u, 1), cols, .42, glow=.05)
+            f = roof_point(W, D, eave + .12, peak, a, .50); cols = cloth(9, 0)
+            with k.at(rz=turn): sheet(k, f, cols, 2, 7, .04, (0, -.6, 1), glow=.07); valance(k, lambda u: f(u, 1), [c for c in cols for _ in (0, 1)], .40, glow=.07)
         for turn in (90, 270):
-            f = roof_point(D, W - 2 * a, eave + .12, peak); cols = cloth(9, 0)
-            with k.at(rz=turn), k.at(0, -a, 0): sheet(k, f, cols, 1, 7, .04, (0, -.6, 1), glow=.05); valance(k, lambda u: f(u, 1), cols, .42, glow=.05)
-        sheet(k, lambda u, v: ((u - .5) * (w - .1), d / 2 - .12 + .07 * math.sin(u * 17), eave - .05 - (eave - .08) * v), [CLOTH] * 8, 2, 3, .02, (0, -1, 0), glow=.055); sheet(k, lambda u, v: (w / 2 - .12 + .06 * math.sin(u * 14), d / 2 - d * .62 * u, eave - .05 - (eave - .08) * v), [CLOTH] * 3, 2, 3, .02, (-1, 0, 0), glow=.045)
-        # the long table
-        table(4.6, 1.05, (-.55, .25, 0), h=.76); laptop(k, (-2.45, .22, .82), 10, 'screen4', s=1.3); laptop(k, (-1.55, .30, .82), -2, 'screen5', col='graph', s=1.3); monitor(k, (-.45, .52, .82), 5, .86, .50, 3, screen='screen6'); laptop(k, (.62, .22, .82), 6, 'screen7', s=1.3); laptop(k, (1.42, .30, .82), -14, 'screen8', col='graph', s=1.3)
-        k.box(.50, .17, .03, (-.45, .10, .82), col='char', b=0); mug(k, (-1.02, .10, .82), 'orange', 1.8); mug(k, (1.02, .05, .82), 'mint', 1.8); k.spot('steam', 1.02, .05, 1.02); can((-2.0, .58, .82), 'signal'); can((.10, .10, .82), 'orange'); cans((.26, .60, .82), 3, rz=8); headphones((-1.98, .02, .82), -20, 'teal'); pizza((1.0, .58, .82), 10, 2)
-        for x, y, r, c, coat in ((-2.40, -.62, 10, 'orange', None), (-1.45, -.78, -18, 'orange', 'teal'), (-.45, -.60, 4, 'orange', None), (.75, -.86, 34, 'orange', None), (1.50, -.58, -8, 'orange', 'navy')): chair((x, y, 0), r, c, coat=coat)
-        plan_wall((-1.15, d / 2 - .32, 0)); server_rack((-3.35, 1.75, 0), 24); printer3d((1.10, 2.05, 0), -6); drone_cage((2.95, .95, 0))
-        k.box(1.5, .62, 1.0, (-3.05, -1.55, 0), (0, 0, 14), 'teal', m='boards', b=.014, seg=1); k.box(1.62, .74, .06, (-3.05, -1.55, 1.0), (0, 0, 14), TOP, m='wood', b=.012, seg=1); coffee((-3.30, -1.55, 1.06), 14); [k.cyl(.055, .13, (-2.72 + .13 * (i % 3), -1.62 + .12 * (i // 3), 1.06), col=('white', 'orange')[i % 2], n=7, b=0) for i in range(5)]
-        beanbag(k, (2.35, -1.85, 0), -24, 'red', 1.1); beanbag(k, (1.15, -2.0, 0), 14, 'mustard'); laptop(k, (1.75, -2.35, 0), 30, page=9)
-        for x in (-2.3, -.4, 1.5): pendant(x, .1, eave + 1.0, 2.05, 'orange', .25, 1.35, 6.5)
-        k.box(3.4, .40, .10, (0, -d / 2 - .30, eave + .12), col=POST, m='wood', b=.014, seg=1); [k.box(.09, .09, 1.6, (s * .72, -d / 2 - .22, eave + .12), col='char', m='metal', b=0) for s in (1, -1)]; [k.tube([(s * 1.2, -d / 2 - .2, eave + .15), (s * 1.2, -d / 2 + .9, eave + 1.0)], .040, col='char', n=4, round=False, m='metal') for s in (1, -1)]
-        number('22', 1.75, (0, -d / 2 - .42, eave + .16), face='#ffd08a', deep=.28)
+            f = roof_point(D, W - 2 * a, eave + .12, peak); cols = cloth(5, 2)
+            with k.at(rz=turn), k.at(0, -a, 0): sheet(k, f, cols, 1, 7, .04, (0, -.6, 1), glow=.07); valance(k, lambda u: f(u, 1), [c for c in cols for _ in (0, 1)], .40, glow=.07)
+        wall((-w / 2 + .05, d / 2 - .12), (w / 2 - .05, d / 2 - .12), eave - .05, (0, -1), 7, .13); wall((w / 2 - .12, d / 2 - .05), (w / 2 - .12, -.65), eave - .05, (-1, 0), 3, .11)
+        with k.at(0, .50, 0):                                                              # the long table, behind the masts
+            table(4.6, 1.05, (-.55, .25, 0), h=.76); laptop(k, (-2.45, .22, .82), 10, page=7, s=1.5); laptop(k, (-1.50, .30, .82), -2, page=8, col='graph', s=1.5); monitor(k, (-.42, .52, .82), 5, 1.0, .58, 3); laptop(k, (.68, .22, .82), 6, page=10, s=1.5); laptop(k, (1.52, .30, .82), -14, page=11, col='graph', s=1.5)
+            k.box(.56, .20, .03, (-.42, .06, .82), col='char', b=0); mug(k, (-1.0, .02, .82), 'orange', 2.0); mug(k, (1.10, .0, .82), 'mint', 2.0); k.spot('steam', 1.10, .0, 1.05); cans((.24, .60, .82), 3, rz=8); pizza((1.0, .62, .82), 10, 2)
+            for x, y, r, c, coat in ((-2.40, -.66, 10, 'teal', None), (-1.45, -.82, -18, 'teal', 'red'), (-.42, -.64, 4, 'teal', None), (.75, -.90, 34, 'teal', None), (1.55, -.62, -8, 'teal', 'mustard')): chair((x, y, 0), r, c, coat=coat)
+        plan_wall((-1.05, d / 2 - .32, 0)); server_rack((-3.35, 1.75, 0), 24); printer3d((1.10, 2.05, 0), -6); drone_cage((3.0, .95, 0), 1.72)
+        k.box(1.5, .62, 1.0, (-3.05, -1.55, 0), (0, 0, 14), 'teal', m='boards', b=.014, seg=1); k.box(1.62, .74, .07, (-3.05, -1.55, 1.0), (0, 0, 14), TOP, m='wood', b=.012, seg=1); coffee((-3.30, -1.55, 1.07), 14); [k.cyl(.06, .15, (-2.74 + .14 * (i % 3), -1.62 + .13 * (i // 3), 1.07), col=('white', 'orange')[i % 2], n=7, b=0) for i in range(5)]
+        beanbag(k, (2.35, -1.80, 0), -24, 'red', .92); beanbag(k, (1.15, -2.0, 0), 14, 'mustard', .86); laptop(k, (1.70, -2.42, 0), 30, page=9, s=1.4)
+        for x in (-2.3, -.4, 1.5): pendant(x, .50, eave + 1.0, 2.10, 'orange', .29, 2.6, 7.5)
+        for x in (-2.2, 2.2): k.lamp(x, -d / 2 - .9, 2.4, 8.5, 'lamp', 1.7, .1, 0)
 
 def plan_wall(at):
     """Two hundred ideas, sorted."""
     with k.at(*at):
-        k.box(2.5, .06, 1.45, (0, .04, 1.05), col='walnut', m='wood', b=.012, seg=1); k.box(2.36, .02, 1.31, (0, .0, 1.12), col='#e9dcc3', b=0)
-        with k.at(0, -.012, 1.12): [notes((-.86 + i * .575, .60), 3, 5, .15, .172, 11 + i) for i in range(4)]; [marks(k, [(-.86 + i * .575, 1.20, .42, .06, c)]) for i, c in enumerate(('orange', 'navy', 'teal', 'red'))]
+        k.box(2.6, .06, 1.5, (0, .04, 1.05), col='walnut', m='wood', b=.012, seg=1); k.box(2.44, .02, 1.34, (0, .0, 1.13), col='#e9dcc3', b=0)
+        with k.at(0, -.012, 1.12): [notes((-.80 + i * .80, .56), 3, 4, .20, .225, 11 + i) for i in range(3)]; [marks(k, [(-.80 + i * .80, 1.17, .60, .09, c)]) for i, c in enumerate(('orange', 'navy', 'teal'))]
 
 def server_rack(at, rz=0):
     q = random.Random(5)
     with k.at(*at, rz=rz):
-        k.box(.70, .72, 2.05, col='black', b=.02, seg=1, m='metal', gloss=.4); k.box(.58, .02, 1.85, (0, -.362, .10), col='graph', b=0)
-        for i in range(9):
-            z = .20 + i * .20; k.box(.54, .03, .155, (0, -.375, z), col='char', b=0); marks(k, [(-.20 + j * .085, z + .078, .058, .058, q.choice(('#8fe0a0', '#8fe0a0', 'signal', 'orange', 'signal'))) for j in range(5) if q.random() < .8], -.394, 'led', 1)
-        k.lamp(0, -.75, 1.1, 2.8, 'signal', .55, .06, .3)
+        k.box(.74, .72, 2.1, col='black', b=.02, seg=1, m='metal', gloss=.4)
+        for i in range(6): marks(k, [(-.23 + j * .115, .36 + i * .29, .08, .08, q.choice(('#8fe0a0', '#8fe0a0', 'signal', 'orange', 'signal'))) for j in range(5) if q.random() < .85], -.364, 'led', 1)
+        k.lamp(0, -.75, 1.1, 2.8, 'signal', .6, .06, .3)
 
 def printer3d(at, rz=0):
     """Printing the part that broke an hour ago."""
@@ -272,11 +248,11 @@ def drone_cage(at, w=1.9, d=2.5, h=2.35):
     """Something in here wants out."""
     with k.at(*at):
         P = [(x * w / 2, y * d / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        for x, y in P: k.tube([(x, y, 0), (x, y, h)], .035, col='orange', n=5, round=False)
+        for x, y in P: k.tube([(x, y, 0), (x, y, h)], .040, col='orange', n=5, round=False)
         for z in (.05, h): k.tube([(x, y, z) for x, y in P], .035, col='orange', n=5, round=False, closed=True)
         for a, b in zip(P, P[1:] + P[:1]):
-            for i in range(1, 5): t = i / 5; x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t; k.tube([(x, y, 0), (x, y, h)], .011, col='cream', n=3, round=False)
-            for i in range(1, 5): k.tube([(*a, h * i / 5), (*b, h * i / 5)], .011, col='cream', n=3, round=False)
+            for i in range(1, 4): t = i / 4; x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t; k.tube([(x, y, 0), (x, y, h)], .015, col='cream', n=3, round=False)
+            for i in range(1, 4): k.tube([(*a, h * i / 4), (*b, h * i / 4)], .015, col='cream', n=3, round=False)
         k.cyl(.42, .05, (0, 0, 0), col='char', n=14, b=0); k.cyl(.34, .02, (0, 0, .05), col='signal', n=14, b=0, m='led', glow=.5)
         with moving(k, 'drone', 0, 0, 1.15, 32):
             k.box(.30, .38, .12, col='white', b=.035, seg=1, gloss=.4, mid=True); k.box(.20, .20, .06, (0, 0, .06), col='orange', b=0); k.ball(.055, (0, -.20, -.02), col='glass', n=1, gloss=.9); marks(k, [(s * .09, .01, .05, .04, 'signal') for s in (1, -1)], -.196, 'led', 1)
@@ -300,82 +276,49 @@ def cup(h, col='gold', base='walnut'):
     for s in (1, -1): k.tube([(s * r * .92, 0, h * .90), (s * r * 1.50, 0, h * .88), (s * r * 1.45, 0, h * .66), (s * r * .74, 0, h * .56)], h * .034, col=col, n=6, m='metal', gloss=.9)
 
 def stage():
-    """Three wins, three cups, one picture."""
-    w, d, h = 5.0, 3.1, .50; q = random.Random(9); k.solid(0, 0, w, d, 1.2)
-    k.box(w, d, .09, (0, 0, h - .09), col='pine', m='wood', b=.012, seg=1, sub=1.0); k.box(w - .10, d - .10, h + .3, (0, 0, -.39), col=BODY, m='boards', b=0); k.box(1.3, .36, .25, (-1.35, -d / 2 - .17, 0), col='pine', m='wood', b=.012, seg=1)
-    for s in (1, -1): truss((s * 2.12, 1.05, h), (s * 2.12, 1.05, 5.55)); k.box(.62, .62, .06, (s * 2.12, 1.05, h), col='char', b=0, m='metal')
-    truss((-2.55, 1.05, 5.40), (2.55, 1.05, 5.40))
+    """Three wins, three cups, one picture. Without its spotlights it would be a dark hole between two lit tents."""
+    w, d, h, beam = 5.0, 3.1, .50, 5.80; q = random.Random(9); k.solid(0, 0, w, d, 1.2)
+    k.box(w, d, .09, (0, 0, h - .09), col='pine', m='wood', b=.012, seg=1, sub=1.0); k.box(w - .10, d - .10, h + .3, (0, 0, -.39), col=POST, m='boards', b=0); k.box(1.3, .36, .25, (-1.35, -d / 2 - .17, 0), col='pine', m='wood', b=.012, seg=1)
+    for s in (1, -1): truss((s * 2.12, 1.05, h), (s * 2.12, 1.05, beam + .15)); k.box(.62, .62, .06, (s * 2.12, 1.05, h), col='char', b=0, m='metal')
+    truss((-2.55, 1.05, beam), (2.55, 1.05, beam))
     k.box(1.74, .16, 2.24, (0, .92, 2.10), col='char', b=.02, seg=1); k.panel('win', 1.5, 2.0, (0, .832, 3.22)); k.box(2.10, .18, .76, (0, .92, 4.42), col='char', b=.02, seg=1); k.panel('count', 1.8, .5, (0, .822, 4.80))
-    for x in (-.55, .55): k.tube([(x, 1.0, 4.3), (x, 1.05, 5.3)], .030, col='char', n=4, round=False, m='metal')
-    # three steps, three sizes
-    for x, z, s, node in ((-1.42, .24, .44, None), (0, .42, .74, None), (1.45, .60, 1.18, 'trophy')):
+    for x in (-.55, .55): k.tube([(x, 1.0, 4.3), (x, 1.05, beam - .1)], .030, col='char', n=4, round=False, m='metal')
+    # three steps, three sizes, and a spotlight for each. They hang high enough to leave the clock free
+    for x, z, s, node, p in ((-1.42, .24, .44, None, 3.2), (0, .42, .74, None, 4.2), (1.45, .60, 1.18, 'trophy', 7.5)):
         k.box(1.05, .86, z, (x, -.05, h), col='white', m='plaster', b=.016, seg=1); k.box(1.05, .012, .09, (x, -.482, h + z - .11), col='orange', b=0)
-        if node:
-            with moving(k, node, x, -.05, h + z): cup(s)
-        else:
-            with k.at(x, -.05, h + z): cup(s)
+        with moving(k, node, x, -.05, h + z) if node else k.at(x, -.05, h + z): cup(s)
+        with k.at(x, .80, beam - .18, rx=-32): k.cyl(.15, .36, (0, 0, -.36), col='char', n=10, b=0, m='metal'); k.cyl(.13, .012, (0, 0, -.372), col='lamp', n=10, b=0, m='led', glow=1); k.lamp(0, 0, -.45, 1.6, p=.25, size=.13, halo=.9)
+        k.lamp(x, -1.15, h + z + s + 1.35, 7, p=p, size=.14, halo=0)                         # what it does to the side that the road sees
     k.spot('trophy_glow', 1.45, -.05, h + 1.4)
-    for i, x in enumerate((-1.75, -.62, .62, 1.75)):                                        # four spotlights under the beam
-        with k.at(x, .86, 5.14, rx=-38): k.cyl(.12, .30, (0, 0, -.32), col='char', n=9, b=0, m='metal'); k.cyl(.105, .012, (0, 0, -.332), col='lamp', n=9, b=0, m='led', glow=1)
-    k.lamp(-1.2, .1, 3.2, 6, p=1.1, size=.12, halo=.5); k.lamp(1.4, -.5, 3.0, 6, p=1.4, size=.12, halo=.5); k.lamp(0, .2, 3.2, 4.5, 'signal', .7, .1, .3)
-    for s in (1, -1):                                                                     # loudspeakers
-        with k.at(s * 2.14, -.35, h, rz=-s * 14): [(k.box(.64, .56, .74, (0, 0, i * .75), col='black', b=.02, seg=1), k.cyl(.23, .02, (0, -.29, i * .75 + .32), (90, 0, 0), 'graph', n=12, b=0), k.cyl(.09, .03, (0, -.295, i * .75 + .32), (90, 0, 0), 'steel', n=8, b=0)) for i in range(2)]
+    for s in (1, -1):                                                                     # loudspeakers, beside the towers so that they hide nothing
+        with k.at(s * 2.92, .72, 0, rz=-s * 12): k.solid(0, 0, .7, .6, 1.5); [(k.box(.64, .56, .74, (0, 0, i * .75), col='graph', b=.02, seg=1), k.cyl(.23, .02, (0, -.29, i * .75 + .32), (90, 0, 0), 'steel', n=12, b=0), k.cyl(.09, .03, (0, -.295, i * .75 + .32), (90, 0, 0), 'char', n=8, b=0)) for i in range(2)]
     for s in (1, -1):                                                                     # confetti cannons
         with k.at(s * 2.30, -d / 2 - .55, 0, rz=s * 16):
             for t in (1, -1): k.cyl(.19, .06, (t * .20, 0, .19), (0, 90, 0), 'orange', n=10, b=0, mid=True)
             with k.at(0, 0, .24, rx=36): k.cyl(.125, .85, (0, 0, -.20), col='red', n=10, b=0, m='metal', gloss=.5); k.cyl(.145, .08, (0, 0, .58), col='gold', n=10, b=0, m='metal')
             with k.at(0, -.52, .86, rx=54): k.spot('confetti', 0, 0, 0)
-    P = [(q.gauss(0, 1.5), q.gauss(-.9, .75)) for _ in range(120)]; COLS = ('orange', 'signal', '#ffd84d', 'mint', 'rose', 'white')
+    P = [(q.gauss(0, 1.4), q.gauss(-1.0, .55)) for _ in range(70)]; COLS = ('orange', 'signal', '#ffd84d', 'mint', 'rose', 'white')
     for i, (x, y) in enumerate(P):                                                         # what came down
         on = abs(x) < w / 2 - .05 and abs(y) < d / 2 - .05
         if on and y > -.6 and abs(abs(x) - .72) > .2: continue
-        with k.at(x, y, h + .006 if on else .02, rz=q.uniform(0, 180), rx=-90 + q.uniform(-9, 9)): marks(k, [(0, 0, .10, .065, COLS[i % 6])])
+        with k.at(x, y, h + .006 if on else .02, rz=q.uniform(0, 180), rx=-90 + q.uniform(-9, 9)): marks(k, [(0, 0, .13, .08, COLS[i % 6])])
 
 
 # ---------- between the tents ----------
 def fire(x, y):
     """Somebody has just put another log on."""
-    q = random.Random(2)
     with k.at(x, y, float(ground(x, y)) - LEVEL):
         for i in range(10): a = i * math.tau / 10; k.rock(.17, (.60 * math.cos(a), .60 * math.sin(a), .05), (1.1, .9, .8), ('stone', 'stone2')[i % 2], 9, 0, i)
         k.cyl(.52, .05, col='char', n=12, b=0)
         for i in range(4): a = i * math.tau / 4 + .4; k.tube([(.44 * math.cos(a), .44 * math.sin(a), .06), (.03 * math.cos(a), .03 * math.sin(a), .52)], .062, col='bark', n=6, round=False, m='wood')
         for x, y, r, h, lean, c, g in ((-.10, .04, .19, .66, 9, 'orange', .45), (.13, -.02, .16, .54, -12, 'orange', .45), (.02, -.10, .15, .86, 3, '#ff9a2e', .55), (.0, -.14, .09, .50, -4, '#ffd36b', .75)): k.lathe([(0, .06), (r * .8, .12), (r, h * .30), (r * .62, h * .60), (r * .20, h * .84), (0, h)], (x, y, 0), (0, lean, 0), c, 7, m='led', glow=g, smooth=60)
         k.lamp(0, 0, .75, 7, 'candle', 1.9, .16, 1); k.spot('fire', 0, 0, .1); k.solid(0, 0, 1.4, h=.5)
-        for a, l, c in ((35, 1.3, 'bark'), (150, 1.25, 'bark'), (262, 1.45, 'bark')):
-            with k.at(rz=a), k.at(0, 1.45, .21): k.cyl(.21, l, rot=(0, 90, 0), col=c, n=10, b=.02, seg=1, mid=True, m='wood'); [k.cyl(.17, .01, (s * l / 2, 0, 0), (0, 90, 0), 'pine', n=10, b=0, mid=True, m='wood') for s in (1, -1)]
-        with k.at(-1.1, 1.05, .40, rz=40, rx=-20): guitar()
-        for a in (.2, 1.0): k.tube([(1.35 * math.cos(a), 1.35 * math.sin(a), .40), (.55 * math.cos(a), .55 * math.sin(a), .56)], .014, col='pine', n=4, round=False, m='wood'); k.ball(.055, (.55 * math.cos(a), .55 * math.sin(a), .57), col='white', n=1)
-        soft(k, 1.1, .42, .10, (.95, 1.02, .38), (0, 0, -36), 'red', n=2, edge=.4)                          # a blanket
+        for a, l in ((35, 1.3), (150, 1.25), (262, 1.45)):
+            with k.at(rz=a), k.at(0, 1.45, .21): k.cyl(.21, l, rot=(0, 90, 0), col='#ab8c6e', n=10, b=.02, seg=1, mid=True, m='wood'); [k.cyl(.17, .01, (s * l / 2, 0, 0), (0, 90, 0), 'pine', n=10, b=0, mid=True, m='wood') for s in (1, -1)]
 
 def guitar():
-    body = [(.0, .0)]; out = [(.17 * math.cos(a) * (1 - .18 * math.cos(2 * a + 1.2)), .22 + .23 * math.sin(a)) for a in (i * math.tau / 16 for i in range(16))]
+    out = [(.17 * math.cos(a) * (1 - .18 * math.cos(2 * a + 1.2)), .22 + .23 * math.sin(a)) for a in (i * math.tau / 16 for i in range(16))]
     k.slab(out, .10, col='#c9772f', b=.012, seg=1, m='wood', gloss=.5); k.cyl(.052, .006, (0, -.053, .28), (90, 0, 0), 'black', n=10, b=0); k.box(.055, .035, .62, (0, -.045, .36), col='walnut', b=0, m='wood'); k.box(.085, .03, .16, (0, -.04, .98), col='walnut', b=0, m='wood'); k.box(.12, .02, .03, (0, -.055, .12), col='walnut', b=0)
-
-def generator(x, y, rz):
-    """Where all the cables meet."""
-    with k.at(x, y, 0, rz=rz):
-        k.box(1.05, .62, .62, (0, 0, .16), col='mustard', m='metal', b=.04, seg=1, gloss=.3); k.box(.40, .02, .34, (-.22, -.315, .28), col='char', b=0); [k.box(.07, .03, .07, (.12 + .13 * (i % 3), -.318, .36 + .15 * (i // 3)), col=c, b=0) for i, c in enumerate(('red', 'navy', 'navy', 'orange', 'navy', 'red'))]
-        k.tube([(-.5, 0, .80), (-.5, 0, .96), (.5, 0, .96), (.5, 0, .80)], .026, col='char', n=5, m='metal'); [k.cyl(.15, .08, (sx * .36, sy * .33, .15), (90, 0, 0), 'rubber', n=10, b=0, mid=True) for sx in (1, -1) for sy in (1, -1)]; k.solid(0, 0, 1.1, .7, 1)
-    with k.at(x - .1, y - 1.25, 0, rz=rz + 60): k.cyl(.36, .05, (0, -.17, .37), (90, 0, 0), 'pine', n=14, b=0, mid=True, m='wood'); k.cyl(.36, .05, (0, .17, .37), (90, 0, 0), 'pine', n=14, b=0, mid=True, m='wood'); k.cyl(.27, .30, (0, 0, .37), (90, 0, 0), 'orange', n=14, b=0, mid=True)     # a cable drum
-
-def bicycle_down(x, y, rz):
-    """The way to the first one was short. He dropped it on the grass."""
-    ring = lambda c, r, n=14: [(c + r * math.cos(i * math.tau / n), 0, .34 + r * math.sin(i * math.tau / n)) for i in range(n)]
-    with k.at(x, y, float(ground(x, y)) - LEVEL + .10, rz=rz, rx=84):
-        t = lambda P, r=.024, c='red', **q: k.tube(P, r, col=c, n=5, round=False, m='metal', gloss=.4, **q)
-        for c in (-.52, .52): t(ring(c, .32), .026, 'rubber', closed=True); t(ring(c, .285), .010, 'silver', closed=True); [t([(c - .28 * math.cos(a), 0, .34 - .28 * math.sin(a)), (c + .28 * math.cos(a), 0, .34 + .28 * math.sin(a))], .007, 'silver') for a in (.3, 1.35, 2.4)]
-        t([(-.52, 0, .34), (-.06, 0, .30), (.36, 0, .74), (-.20, 0, .76), (-.06, 0, .30)]); t([(-.52, 0, .34), (-.20, 0, .76), (-.24, 0, .92)]); t([(.52, 0, .34), (.33, 0, .98)]); t([(.30, .30, 1.0), (.36, .22, 1.04), (.33, 0, .99), (.36, -.22, 1.04), (.30, -.30, 1.0)], .018, 'char'); k.box(.26, .13, .06, (-.25, 0, .92), col='char', b=.02, seg=1); t([(-.06, -.12, .20), (-.06, 0, .30), (-.06, .12, .40)], .018, 'char')
-
-def pumpkins(x, y, seed, n=3):
-    q = random.Random(seed)
-    for i in range(n):
-        r = q.uniform(.17, .28); a, b = x + q.uniform(-.4, .4) * i, y + q.uniform(-.35, .35) * i
-        with k.at(a, b, float(ground(a, b)) - LEVEL, rz=q.uniform(0, 360)):
-            V, F, u, v = [], [], 16, 6
-            for j in range(v + 1):
-                f = math.pi * j / v; [V.append((r * math.sin(f) * (1 + .10 * abs(math.cos(4 * c))) * math.cos(c), r * math.sin(f) * (1 + .10 * abs(math.cos(4 * c))) * math.sin(c), r * .72 * (1 - math.cos(f)) - r * .16 * math.exp(-((math.pi - f) / .5) ** 2))) for c in (m * math.tau / u for m in range(u))]
-            F = [(j * u + m, j * u + (m + 1) % u, (j + 1) * u + (m + 1) % u, (j + 1) * u + m) for j in range(v) for m in range(u)]; k.mesh(V, F, col=q.choice(('orange', '#e2761b', '#d9731f')), m='leaf', smooth=60); k.tube([(0, 0, r * 1.2), (.03, 0, r * 1.55), (.08, .02, r * 1.75)], .030, col='moss', n=5, m='wood')
 
 
 # ---------- the billboard ----------
@@ -419,14 +362,16 @@ def island_point(frame, x, y, z):
 
 place(*T15, tent15); place(*T19, tent19); place(*STAGE, stage); place(*T22, tent22); place(*BOARD, billboard, 4.52)
 with k.at(0, 0, LEVEL):
-    fire(18.9, 39.0); generator(10.9, 38.6, 20); bicycle_down(26.0, 37.6, 70); pumpkins(20.3, 37.0, 4); pumpkins(4.6, 41.6, 9, 4); pumpkins(27.4, 35.4, 2, 2)
-    cable([(11.3, 38.9), (13.0, 40.0), (15.6, 40.6), (17.2, 39.9), (18.0, 37.2), (20.4, 38.0), (22.4, 38.2), (23.2, 36.6)]); cable([(10.6, 38.9), (9.6, 40.2), (8.0, 40.0), (7.3, 38.9)], 'char'); cable([(10.9, 39.0), (9.9, 41.4), (6.0, 41.9), (3.4, 40.6), (1.8, 38.6)])
+    fire(18.9, 39.0); bicycle(k, (22.5, 38.7, float(ground(22.5, 38.7)) - LEVEL), 14)
+    k.box(.62, .42, .66, (10.9, 38.5, 0), (0, 0, 28), 'mustard', m='metal', b=.03, seg=1); k.solid(10.9, 38.5, .7, h=.7)                 # power for everybody
+    cable([(11.1, 38.8), (13.0, 40.0), (15.6, 40.6), (17.2, 39.9), (18.0, 37.2), (20.4, 38.0), (22.0, 37.4), (23.2, 36.4)], r=.036); cable([(10.8, 38.8), (9.9, 41.2), (6.0, 41.8), (3.4, 40.6), (2.2, 38.9)], r=.036)
 FLAGS = ('orange', 'teal', '#ffd84d', 'cream', 'red')
-peak15, peak19, peak22, peak22b = island_point(T15, 0, -1.8, LEVEL + 3.95), island_point(T19, 0, 0, LEVEL + 5.45), island_point(T22, -1.95, 0, LEVEL + 7.0), island_point(T22, 1.95, 0, LEVEL + 7.0); left, right = island_point(STAGE, -2.12, 1.05, LEVEL + 5.6), island_point(STAGE, 2.12, 1.05, LEVEL + 5.6)
+peak15, peak19, peak22, peak22b = island_point(T15, 0, -1.8, LEVEL + 3.95), island_point(T19, 0, 0, LEVEL + 5.45), island_point(T22, -1.95, 0, LEVEL + 8.35), island_point(T22, 1.95, 0, LEVEL + 8.35); left, right = island_point(STAGE, -2.12, 1.05, LEVEL + 6.0), island_point(STAGE, 2.12, 1.05, LEVEL + 6.0)
 festoon(k, peak15, peak19, .85, every=9, p=.8, flags=FLAGS); festoon(k, peak19, left, .65, every=9, p=.8, flags=FLAGS); festoon(k, right, peak22, .6, every=8, p=.8, flags=FLAGS); festoon(k, peak22b, island_point(BOARD, -1.95, .42, 4.52 + 6.6), .55, gap=.5)
 place(*BOARD, lambda: k.tube([(-1.95, .42, 5.0), (-1.95, .42, 6.65)], .045, col='iron', n=5, round=False, m='metal'), 4.52)
 
-for kind, x, y in (('oak', 28.6, 30.4), ('birch', 25.6, 30.2), ('birch', 19.6, 31.6), ('oak', 26.5, 51.5), ('birch', 21.5, 52.6), ('birch', 13.4, 54.4), ('oak', 9.8, 55.4), ('birch', -10.6, 53.4), ('oak', -10.2, 37.2), ('birch', -7.4, 33.2), ('birch', 33.8, 47.8), ('oak', 32.4, 31.6), ('birch', 3.2, 31.8), ('birch', 22.4, 29.4)): k.spot('tree_' + kind, x, y, float(ground(x, y)))
+# Autumn stands around the camp, but no tree in front of the first look at the numbers from the curve, and none behind the billboard: it needs an empty sky.
+for kind, x, y in (('birch', 25.6, 30.2), ('birch', 22.4, 29.4), ('birch', 19.6, 31.6), ('birch', 3.2, 31.8), ('birch', -7.4, 33.2), ('oak', -10.2, 37.2), ('oak', 9.8, 55.4), ('birch', 13.4, 54.4), ('birch', 21.5, 52.6), ('oak', 26.5, 51.5), ('birch', 33.8, 47.8)): k.spot('tree_' + kind, x, y, float(ground(x, y)))
 for x, y in ((29.2, 43.0), (21.4, 42.6), (14.8, 46.6), (7.4, 44.4), (.8, 47.4)): k.spot('leaves', x, y, float(ground(x, y)))
 peel(k, ground)
 k.save()

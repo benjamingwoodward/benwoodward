@@ -115,8 +115,8 @@ def valance(k, at, strips, drop=.34, m='cloth', **kw):
             P = [p + face * lift for p in rim]; T = [(P[0], P[q + 1], P[q]) for q in range(1, len(P) - 1)]; T = [t if sign < 0 else t[::-1] for t in T]
             T = [t if (t[1] - t[0]).cross(t[2] - t[0]).dot(face * sign) > 0 else t[::-1] for t in T]; corners(k, [tuple(p) for t in T for p in t], [tuple(face * sign)] * (len(T) * 3), c, m, **kw)
 
-def pennant(k, at, l=.8, h=.42, rz=0, col='orange', wave=.09, tail=.0):
-    """A three-cornered flag that leaves its pole at `at` toward +x. tail: how wide its end still is."""
+def pennant(k, at, l=.8, h=.42, rz=0, col='orange', wave=.09, tail=.05):
+    """A long flag that leaves its pole at `at` toward +x. tail: how wide its end still is. Never 0: a point faces nowhere, so it would turn black."""
     with k.at(*at, rz=rz): sheet(k, lambda u, v: (l * u, wave * math.sin(u * 5.2) * u, -h / 2 - (h * (1 - u) + tail * u) * (v - .5) - .05 * u), [col] * 3, 2, 1, .02, (0, -1, 0))
 
 
@@ -215,3 +215,34 @@ def beanbag(k, at, rz=0, col='orange', s=1.0):
     for v in bm.verts:
         x, y, z = v.co; up = max(z, 0); v.co = (x * (.56 - .20 * up * max(y, 0) ** .5), y * .56 + .16 * up, (z * .36 + .36) * (1 + .75 * up * max(0, y + .25)) - .20 * math.exp(-((x / .42) ** 2 + ((y + .18) / .40) ** 2)) * up)
     o = k.object(bm, 0, smooth=180); put(o, at, (0, 0, rz)); o.scale = [s] * 3; return k.add(o, col, m='cloth')
+
+def wheel(k, r, spokes=8, tire=.026, at=(0, 0, 0)):
+    ring = lambda R, n: [(R * math.cos(i * math.tau / n), 0, R * math.sin(i * math.tau / n)) for i in range(n)]
+    with k.at(*at):
+        k.tube(ring(r - tire, 22), tire, col='rubber', n=6, round=False, closed=True); k.tube(ring(r - tire * 2.2, 22), tire * .5, col='silver', n=4, round=False, closed=True, m='metal', gloss=.6); k.cyl(.022, .09, rot=(90, 0, 0), col='silver', n=8, b=0, mid=True, m='metal')
+        for i in range(spokes): a = i * math.tau / spokes; k.tube([(.02 * math.cos(a), .014 * (-1) ** i, .02 * math.sin(a)), ((r - .05) * math.cos(a), 0, (r - .05) * math.sin(a))], .0075, col='silver', n=3, round=False, m='metal')
+
+def bicycle(k, at, rz=0, col='red', load=False):
+    """An old town bike, the same one in both places. It looks along +y; its own side view is drawn with x forward and z up. load: it carries parcels."""
+    with k.at(*at, rz=rz), k.at(rz=90, rx=4):
+        rear, front, bb, seat, head, neck = (-.50, 0, .33), (.56, 0, .33), (-.05, 0, .29), (-.21, 0, .80), (.34, 0, .88), (.385, 0, .72)
+        t = lambda P, r=.016, c=col, n=6, **q: k.tube(P, r * 1.4, col=c, n=n, m='metal', gloss=.5, **q)     # thicker than a real one, so that it can be painted
+        wheel(k, .33, at=rear); wheel(k, .33, at=front)
+        t([bb, seat], .017); t([bb, (.12, 0, .40), neck], .019); t([(-.13, 0, .55), (.08, 0, .58), head], .014); t([head, neck], .021, round=False); t([neck, (.45, 0, .55), front], .015)
+        for s in (1, -1): t([(bb[0], s * .02, bb[2]), (-.3, s * .05, .31), (rear[0], s * .055, rear[2])], .010, n=5); t([(seat[0] + .02, s * .015, .72), (rear[0], s * .055, rear[2])], .009, n=4, round=False)
+        t([seat, (-.235, 0, .90)], .012, 'silver', round=False); soft(k, .27, .19, .075, (-.25, 0, .895), col='walnut', n=2, m='cloth')
+        t([head, (.32, 0, 1.0)], .012, 'silver', round=False); t([(.10, .30, 1.02), (.22, .27, 1.05), (.33, .12, 1.03), (.33, 0, 1.01), (.33, -.12, 1.03), (.22, -.27, 1.05), (.10, -.30, 1.02)], .012, 'silver')
+        for s in (1, -1): k.tube([(.08, s * .305, 1.015), (.19, s * .28, 1.045)], .019, col='walnut', n=6, round=False)
+        for c, a0, a1 in ((rear, 20, 200), (front, 10, 165)):                              # mudguards
+            sweep(k, [(c[0] + .372 * math.cos(a), 0, c[2] + .372 * math.sin(a)) for a in (math.radians(a0 + (a1 - a0) * i / 10) for i in range(11))], [(-.032, -.004), (-.018, .006), (.018, .006), (.032, -.004), (.018, .001), (-.018, .001)], col=col, m='metal', gloss=.5)
+        k.cyl(.085, .012, (bb[0], -.045, bb[2]), (90, 0, 0), 'silver', n=14, b=0, mid=True, m='metal'); t([(bb[0], -.05, bb[2]), (.04, -.07, .15)], .010, 'silver', round=False); k.box(.09, .07, .02, (.05, -.11, .13), col='char', b=0); t([(bb[0], .05, bb[2]), (-.14, .07, .43)], .010, 'silver', round=False); k.box(.09, .07, .02, (-.15, .11, .42), col='char', b=0)
+        t([(-.20, 0, .20), (-.24, .10, .02)], .010, 'silver', round=False)
+        # rack behind, basket in front
+        for s in (1, -1): t([(-.30, s * .06, .74), (-.72, s * .06, .74), (rear[0], s * .06, rear[2])], .007, 'char', 4, round=False)
+        if load: carton(k, .34, .30, .20, (-.55, 0, .75), 90)
+        with k.at(.52, 0, .80):
+            for z, a in ((0, .15), (.11, .17), (.22, .19)): k.tube([(a, -a, z), (a, a, z), (-a * .7, a, z), (-a * .7, -a, z)], .012, col='#b98a55', n=4, round=False, closed=True, m='wood')
+            for i in range(10): u = i * math.tau / 10; c, s = math.cos(u), math.sin(u); m_ = 1 / max(abs(c), abs(s)); px, py = c * m_, s * m_; px = px * (1 if px > 0 else .7); k.tube([(px * .15, py * .15, 0), (px * .19, py * .19, .22)], .010, col='#b98a55', n=3, round=False, m='wood')
+            if load: carton(k, .22, .22, .20, (.02, 0, .02), 12)
+            k.box(.24, .26, .01, (.02, 0, 0), col='#a5794a', b=0)
+        k.ball(.045, (.44, 0, .92), k=(1.2, 1, 1), col='silver', n=1, m='metal'); k.ball(.03, (.478, 0, .92), col='lamp', n=1, glow=1, m='led')

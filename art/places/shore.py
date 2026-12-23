@@ -40,7 +40,8 @@ class Shapes:
 
     def grid(self, rows, col, m='snow', smooth=180, wrap=False, **kw):
         """A sheet through rows of points: points run to the right, rows run up."""
-        n = len(rows[0]); J = range(n if wrap else n - 1); self.put([p for r in rows for p in r], [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(rows) - 1) for j in J], col, m, smooth, **kw)
+        n = len(rows[0]); J = range(n if wrap else n - 1)
+        self.put([p for r in rows for p in r], [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(rows) - 1) for j in J], col, m, smooth, **kw)
 
     def flat(self, outline, at, col, m='boards', holes=(), step=.85, **kw):
         """One flat face. outline: a convex shape of (u, v) points, counterclockwise. at(u, v) puts a point in space. holes: (u0, u1, v0, v1).
@@ -68,20 +69,26 @@ class Shapes:
 
     def board(self, a, b, w, t, out, col, m='wood', ends=(1, 1), edges='lr', step=1.5, **kw):
         """A board from a to b, w wide and t thick, whose face looks along `out`. edges: l and r for its left and right side, seen with b on top, b for its back."""
-        a, b, n = Vector(a), Vector(b), Vector(out); d = (b - a).normalized(); n = (n - d * n.dot(d)).normalized(); s = d.cross(n) * w / 2; k = max(1, round((b - a).length / step)); P = [a.lerp(b, i / k) for i in range(k + 1)]; f = n * t
+        a, b, n = Vector(a), Vector(b), Vector(out); d = (b - a).normalized(); n = (n - d * n.dot(d)).normalized(); s = d.cross(n) * w / 2
+        k = max(1, round((b - a).length / step)); P = [a.lerp(b, i / k) for i in range(k + 1)]; f = n * t
         V = [v for p in P for v in (p - s, p - s + f, p + s + f, p + s)]; F = []
-        for i in range(k): j = 4 * i; F += [(j + 1, j + 2, j + 6, j + 5)] + ([(j, j + 1, j + 5, j + 4)] if 'l' in edges else []) + ([(j + 2, j + 3, j + 7, j + 6)] if 'r' in edges else []) + ([(j + 3, j, j + 4, j + 7)] if 'b' in edges else [])
+        for i in range(k):
+            j = 4 * i
+            F += [(j + 1, j + 2, j + 6, j + 5)] + ([(j, j + 1, j + 5, j + 4)] if 'l' in edges else []) + ([(j + 2, j + 3, j + 7, j + 6)] if 'r' in edges else []) + ([(j + 3, j, j + 4, j + 7)] if 'b' in edges else [])
         if ends[0]: F.append((0, 3, 2, 1))
         if ends[1]: j = 4 * k; F.append((j + 3, j, j + 1, j + 2))
         self.put(V, F, col, m, **kw)
 
     def box(self, x0, x1, y0, y1, z0, z1, col, m='wood', skip='u', **kw):
         """skip: sides nobody can see (f front, b back, l left, r right, t top, u underside)."""
-        V = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]; F = dict(f=(0, 1, 5, 4), r=(1, 2, 6, 5), b=(2, 3, 7, 6), l=(3, 0, 4, 7), t=(4, 5, 6, 7), u=(3, 2, 1, 0)); self.put(V, [f for s, f in F.items() if s not in skip], col, m, **kw)
+        V = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        F = dict(f=(0, 1, 5, 4), r=(1, 2, 6, 5), b=(2, 3, 7, 6), l=(3, 0, 4, 7), t=(4, 5, 6, 7), u=(3, 2, 1, 0))
+        self.put(V, [f for s, f in F.items() if s not in skip], col, m, **kw)
 
     def log(self, a, b, r, col, end=None, m='wood', n=6, segs=1, k2=1., caps=(0, 1), smooth=35, **kw):
         """A post, pole or roller. k2 makes the far end thinner. end: the color of the cut wood."""
-        a, b = Vector(a), Vector(b); _, s, u = frame(a, b); V = [a.lerp(b, i / segs) + (s * math.cos(q) + u * math.sin(q)) * r * (1 + (k2 - 1) * i / segs) for i in range(segs + 1) for q in ((j + .5) * math.tau / n for j in range(n))]
+        a, b = Vector(a), Vector(b); _, s, u = frame(a, b)
+        V = [a.lerp(b, i / segs) + (s * math.cos(q) + u * math.sin(q)) * r * (1 + (k2 - 1) * i / segs) for i in range(segs + 1) for q in ((j + .5) * math.tau / n for j in range(n))]
         F = [(i * n + (j + 1) % n, i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n) for i in range(segs) for j in range(n)]; C = [col] * len(F)
         for e, f in ((0, tuple(range(n))), (1, tuple(range(segs * n, segs * n + n))[::-1])):
             if caps[e]: F.append(f); C.append(col if end is None else end)
@@ -89,17 +96,21 @@ class Shapes:
 
     def beam(self, a, b, w, h, col, m='wood', caps=(1, 1), **kw):
         """A squared timber that can lie at any angle."""
-        a, b = Vector(a), Vector(b); _, s, u = frame(a, b); V = [p + s * x * w / 2 + u * y * h / 2 for p in (a, b) for x, y in ((1, -1), (1, 1), (-1, 1), (-1, -1))]; self.put(V, [(j, j + 4, (j + 1) % 4 + 4, (j + 1) % 4) for j in range(4)] + ([(0, 1, 2, 3)] if caps[0] else []) + ([(7, 6, 5, 4)] if caps[1] else []), col, m, **kw)
+        a, b = Vector(a), Vector(b); _, s, u = frame(a, b); V = [p + s * x * w / 2 + u * y * h / 2 for p in (a, b) for x, y in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+        self.put(V, [(j, j + 4, (j + 1) % 4 + 4, (j + 1) % 4) for j in range(4)] + ([(0, 1, 2, 3)] if caps[0] else []) + ([(7, 6, 5, 4)] if caps[1] else []), col, m, **kw)
 
     def rope(self, points, r, col='hay', n=3, m='cloth', curve=2, closed=False, up=(0, 0, 1), **kw):
         """A thin line through points. r may be a list. curve: how finely it is rounded (0 not at all). up: across the plane of a ring that stands upright."""
         P = [Vector(p) for p in points]; P = ease(P, closed, curve) if curve and len(P) > 2 else P; e = len(P); rows = []
-        for i, p in enumerate(P): a, b = (P[i - 1], P[(i + 1) % e]) if closed else (P[max(i - 1, 0)], P[min(i + 1, e - 1)]); _, s, u = frame(a, b, up); rows.append([p + (s * math.cos(q) - u * math.sin(q)) * (r[i] if isinstance(r, (list, tuple)) else r) for q in (j * math.tau / n for j in range(n))])
+        for i, p in enumerate(P):
+            a, b = (P[i - 1], P[(i + 1) % e]) if closed else (P[max(i - 1, 0)], P[min(i + 1, e - 1)]); _, s, u = frame(a, b, up)
+            rows.append([p + (s * math.cos(q) - u * math.sin(q)) * (r[i] if isinstance(r, (list, tuple)) else r) for q in (j * math.tau / n for j in range(n))])
         self.grid(rows + rows[:1] if closed else rows, col, m, 50, True, **kw)
 
     def rail(self, points, w, h, col, m='wood', sides='tlru', caps=(1, 1), up=(0, 0, 1), **kw):
         """A squared strip that follows points: handrails, gunwales, runners, arches."""
-        P = [Vector(p) for p in points]; R = {'t': ((-1, 1), (1, 1)), 'l': ((-1, -1), (-1, 1)), 'u': ((1, -1), (-1, -1)), 'r': ((1, 1), (1, -1))}; F = [frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)], up) for i in range(len(P))]; at = lambda i, c: P[i] + F[i][1] * c[0] * w / 2 + F[i][2] * c[1] * h / 2
+        P = [Vector(p) for p in points]; R = {'t': ((-1, 1), (1, 1)), 'l': ((-1, -1), (-1, 1)), 'u': ((1, -1), (-1, -1)), 'r': ((1, 1), (1, -1))}
+        F = [frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)], up) for i in range(len(P))]; at = lambda i, c: P[i] + F[i][1] * c[0] * w / 2 + F[i][2] * c[1] * h / 2
         for s in sides: self.grid([[at(i, c) for c in R[s]] for i in range(len(P))], col, m, 35, **kw)
         for i, on, order in ((0, caps[0], 1), (-1, caps[1], -1)):
             if on: self.put([at(i % len(P), c) for c in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)[::order]], col, m, **kw)
@@ -111,33 +122,44 @@ class Shapes:
         def at(px, py, h): X, Y = x + px * cr - py * sr, y + px * sr + py * cr; return (X, Y, (on(X, Y) if on else 0) + z + h)
         for f, h in ((1., -.05 if on else 0.), (.72, .9)) if thin else ((1., -.06 if on else 0.), (.93, .55), (.62, .93)):
             row = []
-            for i in range(n): a = i * math.tau / n; c, s = math.cos(a), math.sin(a); r = f * (abs(c) ** sharp + abs(s) ** sharp) ** (-1 / sharp) * (1 + lump * (.5 * math.sin(2 * a + p1) + .5 * math.sin(3 * a + p2)) * (1 if sharp < 3.5 else .35)); row.append(at(c * r * w / 2, s * r * d / 2, t * h * (1 + lump * math.sin(a + p3) if h > 0 else 1)))
+            for i in range(n):
+                a = i * math.tau / n; c, s = math.cos(a), math.sin(a)
+                r = f * (abs(c) ** sharp + abs(s) ** sharp) ** (-1 / sharp) * (1 + lump * (.5 * math.sin(2 * a + p1) + .5 * math.sin(3 * a + p2)) * (1 if sharp < 3.5 else .35))
+                row.append(at(c * r * w / 2, s * r * d / 2, t * h * (1 + lump * math.sin(a + p3) if h > 0 else 1)))
             rows.append(row)
         self.grid(rows, col, m, wrap=True); self.put(rows[-1] + [at(0, 0, t)], [(i, (i + 1) % n, n) for i in range(n)], col, m, 180)
 
     def ridge(self, points, w, h, seed=0, col='snow'):
         """Snow that lies along a rail, a branch or a gutter."""
         q = random.Random(seed); P = [Vector(v) for v in points]; rows = []
-        for i, c in enumerate(P): _, s, _ = frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]); e = .45 if i in (0, len(P) - 1) else q.uniform(.8, 1.2); rows.append([c + s * x * w * (.75 + .25 * min(e, 1)) + Vector((0, 0, z * h * e)) for x, z in ((-.5, 0), (-.36, .85), (.36, .85), (.5, 0))])
+        for i, c in enumerate(P):
+            _, s, _ = frame(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]); e = .45 if i in (0, len(P) - 1) else q.uniform(.8, 1.2)
+            rows.append([c + s * x * w * (.75 + .25 * min(e, 1)) + Vector((0, 0, z * h * e)) for x, z in ((-.5, 0), (-.36, .85), (.36, .85), (.5, 0))])
         self.grid(rows, col); self.put(rows[0], [(3, 2, 1, 0)], col, 'snow', 180); self.put(rows[-1], [(0, 1, 2, 3)], col, 'snow', 180)
 
-    def bank(self, path, w, h, seed=0, on=None, step=.55):
-        """A shovelled ridge of snow along a path of (x, y) or (x, y, z)."""
+    def bank(self, path, w, h, seed=0, on=None, step=.55, wall=False, col='snow', glow=0):
+        """A shovelled ridge of snow along a path of (x, y) or (x, y, z). on(x, y): height of the ground. wall: the path is the foot of a wall on its left, and the snow only lies on the right."""
         q = random.Random(seed); P = [Vector((*p, 0)) if len(p) == 2 else Vector(p) for p in path]; P = ease(P, k=5) if len(P) > 2 else P; S = [0.]; a1, a2 = q.uniform(0, 6), q.uniform(0, 6)
         for a, b in zip(P, P[1:]): S.append(S[-1] + (b - a).length)
-        n = max(3, round(S[-1] / step)); rows = []
-        for i in range(n + 1):
-            s = S[-1] * i / n; j = max(min(sum(v <= s for v in S) - 1, len(P) - 2), 0); c = P[j].lerp(P[j + 1], (s - S[j]) / (S[j + 1] - S[j] + 1e-9)); d = (P[j + 1] - P[j]).normalized(); side = Vector((d.y, -d.x, 0)); e = 0 if i in (0, n) else min(1, i / 2, (n - i) / 2) ** .6; hh, ww = h * e * (1 + .28 * math.sin(s * 2.4 + a1) + .12 * math.sin(s * 5.7 + a2)), w * (.4 + .6 * e) * (1 + .16 * math.sin(s * 1.7 + a2)); row = []
-            for u, v in ((-.5, -.10), (-.34, .62), (0, 1.), (.34, .62), (.5, -.10)): p = c + side * u * ww; row.append((p.x, p.y, (on(p.x, p.y) if on else c.z) + max(hh * v, -.06)))
+        n = max(3, round(S[-1] / step)); rows = []; blunt = min(.12, S[-1] / 8)                    # the ends are steep, so that only they stand in the dark ground
+        across = ((0, -.10), (0, 1.), (.20, .92), (.48, .50), (.72, -.10)) if wall else ((-.5, -.10), (-.34, .62), (0, 1.), (.34, .62), (.5, -.10))
+        for s in [0, blunt] + [S[-1] * i / n for i in range(1, n)] + [S[-1] - blunt, S[-1]]:
+            j = max(min(sum(v <= s for v in S) - 1, len(P) - 2), 0); c = P[j].lerp(P[j + 1], (s - S[j]) / (S[j + 1] - S[j] + 1e-9))
+            d = (P[j + 1] - P[j]).normalized(); side = Vector((d.y, -d.x, 0)); e = min(1, max(0, min(s, S[-1] - s)) / (2 * S[-1] / n)) ** .45
+            hh, ww = h * e * (1 + .28 * math.sin(s * 2.4 + a1) + .12 * math.sin(s * 5.7 + a2)), w * (.4 + .6 * e) * (1 + .16 * math.sin(s * 1.7 + a2)); row = []
+            for u, v in across: p = c + side * u * ww; row.append((p.x, p.y, (on(p.x, p.y) if on else c.z) + max(hh * v, -.06)))
             rows.append(row)
-        self.grid(rows, 'snow')
+        self.grid(rows, col, 'snow', glow=glow)
 
     def icicles(self, a, b, per=4., long=.45, seed=0):
         """A fringe of ice between two points, in clusters of long and short."""
         q = random.Random(seed); a, b = Vector(a), Vector(b); L = (b - a).length; n = int(L * per); p1, p2 = q.uniform(0, 6), q.uniform(0, 6)
         for i in range(n):
-            s = (i + q.uniform(.15, .85)) / n; c = .5 + .5 * math.sin(s * L * 2.1 + p1) * math.sin(s * L * .8 + p2); l = long * (.25 + .75 * c * q.uniform(.4, 1)); o = a.lerp(b, s); r = .016 + .022 * l / .45; w = q.uniform(0, 2)
-            if q.random() < .30 + .70 * c: self.put([o + Vector((r * math.cos(w + j * 2.0944), r * math.sin(w + j * 2.0944), 0)) for j in range(3)] + [o + Vector((q.uniform(-.02, .02), q.uniform(-.02, .02), -l))], [(1, 0, 3), (2, 1, 3), (0, 2, 3)], 'ice', 'ice', 180, gloss=.6)
+            s = (i + q.uniform(.15, .85)) / n; c = .5 + .5 * math.sin(s * L * 2.1 + p1) * math.sin(s * L * .8 + p2); l = long * (.25 + .75 * c * q.uniform(.4, 1))
+            o = a.lerp(b, s); r = .016 + .022 * l / .45; w = q.uniform(0, 2)
+            if q.random() < .30 + .70 * c:
+                top = [o + Vector((r * math.cos(w + j * 2.0944), r * math.sin(w + j * 2.0944), 0)) for j in range(3)]; tip = o + Vector((q.uniform(-.02, .02), q.uniform(-.02, .02), -l))
+                self.put(top + [tip], [(1, 0, 3), (2, 1, 3), (0, 2, 3)], 'ice', 'ice', 180, gloss=.6)
 
 def frame(a, b, up=(0, 0, 1)):
     """Three directions for a long piece from a to b: along it, to its right, upward."""
@@ -146,14 +168,18 @@ def frame(a, b, up=(0, 0, 1)):
 
 # ---------- houses ----------
 def walls(k, w, d, h, pitch, col, doors={}, m='boards', drop=0., quay=0., low=0., sides='fbrl'):
-    """Four plain walls under a gable roof, the front gable facing -y and the floor at z = 0. doors: openings per side, as (x0, x1, z0, z1).
+    """Four plain walls under a gable roof, the front gable facing -y and the floor at z = 0. doors: openings per side, as (x0, x1, z0, z1), measured as one stands in front of that side.
     drop: how far the front goes on below the floor, out over the water, back to the quay wall at y = quay. low: how far the other walls go below the floor."""
-    rise = math.tan(math.radians(pitch)) * w / 2; gable_ = lambda z: [(-w / 2, z), (w / 2, z), (w / 2, h), (0, h + rise), (-w / 2, h)]; side = lambda z: [(-d / 2, z), (d / 2, z), (d / 2, h), (-d / 2, h)]
+    rise = math.tan(math.radians(pitch)) * w / 2; foot = 0 if drop else -low
+    gable_ = lambda z: [(-w / 2, z), (w / 2, z), (w / 2, h), (0, h + rise), (-w / 2, h)]; side = [(-d / 2, foot), (d / 2, foot), (d / 2, h), (-d / 2, h)]
     with Shapes(k) as p:
-        for s, shape, at in (('f', gable_(-drop), lambda u, v: (u, -d / 2, v)), ('b', gable_(-low), lambda u, v: (-u, d / 2, v)), ('r', side(-low if not drop else 0), lambda u, v: (w / 2, u, v)), ('l', side(-low if not drop else 0), lambda u, v: (-w / 2, -u, v))):
+        for s, shape, at in (('f', gable_(-drop), lambda u, v: (u, -d / 2, v)), ('b', gable_(-low), lambda u, v: (-u, d / 2, v)),
+                             ('r', side, lambda u, v: (w / 2, u, v)), ('l', side, lambda u, v: (-w / 2, -u, v))):
             if s in sides: p.flat(shape, at, tone(col, .03), m, doors.get(s, ()))
         if drop:                                                                               # the short side walls that hang over the water
-            e = quay + d / 2; p.flat([(0, -drop), (e, -drop), (e, 0), (0, 0)], lambda u, v: (w / 2, -d / 2 + u, v), tone(col, .03), m); p.flat([(-e, -drop), (0, -drop), (0, 0), (-e, 0)], lambda u, v: (-w / 2, -d / 2 - u, v), tone(col, .03), m); p.box(-w / 2, w / 2, -d / 2, quay, -drop - .02, -drop, RAFTER, skip='fblrt')
+            e = quay + d / 2; p.flat([(0, -drop), (e, -drop), (e, 0), (0, 0)], lambda u, v: (w / 2, -d / 2 + u, v), tone(col, .03), m)
+            p.flat([(-e, -drop), (0, -drop), (0, 0), (-e, 0)], lambda u, v: (-w / 2, -d / 2 - u, v), tone(col, .03), m)
+            p.box(-w / 2, w / 2, -d / 2, quay, -drop, -drop + .02, RAFTER, skip='fblrt')
 
 def corner_boards(k, w, d, h, col=TRIM, front=0., back=0., wide=.15, skip=''):
     """Boards on the corners of the walls. front, back: height of their lower ends. skip: corners nobody sees (fl, fr, bl, br)."""
@@ -161,46 +187,60 @@ def corner_boards(k, w, d, h, col=TRIM, front=0., back=0., wide=.15, skip=''):
         for sx, a in ((-1, 'l'), (1, 'r')):
             for sy, b, z in ((-1, 'f', front), (1, 'b', back)):
                 if b + a in skip.split(): continue
-                X, Y = sx * w / 2, sy * d / 2; p.board((X - sx * (wide / 2 - .045), Y, z), (X - sx * (wide / 2 - .045), Y, h), wide, .045, (0, sy, 0), tone(col, .03), ends=(0, 0)); p.board((X, Y - sy * wide / 2, z), (X, Y - sy * wide / 2, h), wide, .045, (sx, 0, 0), tone(col, .03), ends=(0, 0))
+                X, Y = sx * w / 2, sy * d / 2
+                p.board((X - sx * (wide / 2 - .045), Y, z), (X - sx * (wide / 2 - .045), Y, h), wide, .045, (0, sy, 0), tone(col, .03), ends=(0, 0))
+                p.board((X, Y - sy * wide / 2, z), (X, Y - sy * wide / 2, h), wide, .045, (sx, 0, 0), tone(col, .03), ends=(0, 0))
 
 def roof(k, w, d, h, pitch, over=.34, front=.46, back=.32, snow=.28, sag=.06, trim=TRIM, seed=0, bare=(0., 0.), ice=1., tails=True, metal='#7a4a3e'):
     """A gable roof (ridge along y) under a thick blanket of snow that bulges over the edges. bare: how much of the left and right slope is free of snow again. Returns the height of its underside at (x, y)."""
-    q = random.Random(seed); T, X, y0, y1, th = math.tan(math.radians(pitch)), w / 2 + over, -d / 2 - front, d / 2 + back, .08; c = math.cos(math.radians(pitch)); n = max(2, round((y1 - y0) / 1.1)); Y = [y0 + (y1 - y0) * i / n for i in range(n + 1)]
+    q = random.Random(seed); T, X, y0, y1, th = math.tan(math.radians(pitch)), w / 2 + over, -d / 2 - front, d / 2 + back, .08; c = math.cos(math.radians(pitch))
+    n = max(2, round((y1 - y0) / 1.1)); Y = [y0 + (y1 - y0) * i / n for i in range(n + 1)]
     dip = lambda y: sag * math.sin(math.pi * min(max((y - y0) / (y1 - y0), 0), 1)); under = lambda x, y: h + (w / 2 - abs(x)) * T - dip(y) * (1 - .5 * abs(x) / X); top = lambda x, y: under(x, y) + th / c
     with Shapes(k) as p:
         for s in (-1, 1):
-            order = (lambda r: r) if s > 0 else (lambda r: r[::-1]); eave = [(x, y) for y in Y for x in order([s * (w / 2 - .05), s * X])]
+            order = (lambda r: r) if s > 0 else (lambda r: r[::-1])
             p.grid([[(x, y, under(x, y)) for x in order([s * (w / 2 - .05), s * X])] for y in Y[::-1]], RAFTER, 'boards', 35)                       # boarding seen from below, at the eaves and at both gables
             for a, b in ((y0, -d / 2 + .05), (d / 2 - .05, y1)): p.grid([[(x, y, under(x, y)) for x in order([0, s * w / 4, s * (w / 2 - .05)])] for y in (b, a)], RAFTER, 'boards', 35)
             p.board((s * X, y0, under(X, y0) + .02), (s * X, y1, under(X, y1) + .02), .14, .03, (s, 0, 0), tone(trim, .04, q), edges='lrb')                      # along the eaves
-            for y, f in ((y0, -1), (y1, 1)): p.board((-s * .02, y, under(0, y) - .02), (s * (X + .05), y, under(X, y) - .02 - .05 * T), .21, .05, (0, f, 0), tone(trim, .04, q))
+            for y, f in ((y0, -1), (y1, 1)): p.board((-s * .02, y, under(0, y) - .02), (s * (X + .05), y, under(X, y) - .02 - .05 * T), .21, .05, (0, f, 0), tone(trim, .04, q), edges='lrb')
             if tails:
-                for i in range(m := max(2, round(d / .8))): y = -d / 2 + d * (i + .5) / m; p.board((s * (w / 2), y, under(w / 2, y) - .07), (s * (X - .02), y, under(X - .02, y) - .07), .08, .10, (0, 0, -1), tone(RAFTER, .06, q) * 1.5, ends=(0, 1))
+                for i in range(m := max(2, round(d / .8))):
+                    y = -d / 2 + d * (i + .5) / m
+                    p.board((s * (w / 2), y, under(w / 2, y) - .07), (s * (X - .02), y, under(X - .02, y) - .07), .08, .10, (0, 0, -1), tone(RAFTER, .06, q) * 1.5, ends=(0, 1), edges='lrb')
             b = bare[s > 0]
-            if b: p.grid([[(s * X * u, y, top(X * u, y)) for u in order([1 - b - .15, 1 - b / 2, 1])] for y in Y], metal, 'metal', 35); [p.board((s * X * (1 - b - .12), y, top(X * (1 - b - .12), y)), (s * X, y, top(X, y)), .035, .04, (s * T, 0, 1), tone(metal, .05, q) * .8) for y in np.linspace(y0 + .1, y1 - .1, max(3, round((y1 - y0) / .55)))]
+            if b:
+                p.grid([[(s * X * u, y, top(X * u, y)) for u in order([1 - b - .15, 1 - b / 2, 1])] for y in Y], metal, 'metal', 35)
+                [p.board((s * X * (1 - b - .12), y, top(X * (1 - b - .12), y)), (s * X, y, top(X, y)), .035, .04, (s * T, 0, 1), tone(metal, .05, q) * .8) for y in np.linspace(y0 + .1, y1 - .1, max(3, round((y1 - y0) / .55)))]
         snow_blanket(p, X, y0, y1, top, snow, c, seed, [1 - v for v in bare])
     with Shapes(k) as p:
-        for i, s in enumerate((-1, 1)): e = X + (.10 if not bare[i] else .0); p.icicles((s * e, y0 + .1, under(X, y0) - .02), (s * e, y1 - .1, under(X, y1) - .02), 4 * ice, .55 if not bare[i] else .30, seed + s)
+        for i, s in enumerate((-1, 1)):
+            e = X + (.10 if not bare[i] else .0)
+            p.icicles((s * e, y0 + .1, under(X, y0) - .02), (s * e, y1 - .1, under(X, y1) - .02), 4 * ice, .55 if not bare[i] else .30, seed + s)
     return under
 
 def snow_blanket(p, X, y0, y1, top, t, c, seed=0, reach=(1., 1.)):
     """Snow over two slopes. top(x, y) is the roof under it, X half its width, c the cosine of its pitch."""
-    q = random.Random(seed + 77); ph = [q.uniform(0, 6.3) for _ in range(6)]; t *= 1.3; n = max(2, round((y1 - y0 - .5) / .7)); wave = lambda y, i: .5 + .5 * math.sin(2.3 * y + ph[i]) * math.cos(.9 * y + ph[i + 1])
-    ends = [(-.02, 0.), (-.13, .30), (-.15, .66), (.0, .95)]; Y = [(y0 + a, e) for a, e in ends] + [(y0 + .25 + (y1 - y0 - .5) * i / n, 1.) for i in range(n + 1)] + [(y1 - a, e) for a, e in ends[::-1]]; rows = []
+    q = random.Random(seed + 77); ph = [q.uniform(0, 6.3) for _ in range(6)]; t *= 1.3; n = max(2, round((y1 - y0 - .5) / .7))
+    wave = lambda y, i: .5 + .5 * math.sin(2.3 * y + ph[i]) * math.cos(.9 * y + ph[i + 1])
+    ends = [(-.02, 0.), (-.13, .30), (-.15, .66), (.0, .95)]
+    Y = [(y0 + a, e) for a, e in ends] + [(y0 + .25 + (y1 - y0 - .5) * i / n, 1.) for i in range(n + 1)] + [(y1 - a, e) for a, e in ends[::-1]]; rows = []
     for y, e in Y:
         v = min(max(y, y0), y1); depth = t * (1 + .16 * math.sin(1.7 * v + ph[4])); row = []
         for s, R in ((-1, reach[0]), (1, reach[1])):
             E = X * R; f = min(1, e * 2.5) * (R > .99); o = .02 + (.08 + .15 * wave(v, 0 if s < 0 else 2)) * f; z = top(E, v); h = depth / c * e
-            half = [(0, y, top(0, v) + h * .80), (s * .17, y, top(.17, v) + h * .90)] + [(s * E * u, y, top(E * u, v) + h * (.96 + .10 * u)) for u in (.45, .75)] + [(s * (E + .02), y, z + h * .92), (s * (E + o), y, z + h * .50 - .03 * f), (s * (E + o - .01), y, z + h * .04 - .08 * f), (s * (E - .03), y, z - .05 * f)]; row += half[::-1] if s < 0 else half[1:]
+            half = [(0, y, top(0, v) + h * .80), (s * .17, y, top(.17, v) + h * .90)] + [(s * E * u, y, top(E * u, v) + h * (.96 + .10 * u)) for u in (.45, .75)]
+            half += [(s * (E + .02), y, z + h * .92), (s * (E + o), y, z + h * .50 - .03 * f), (s * (E + o - .01), y, z + h * .04 - .08 * f), (s * (E - .03), y, z - .05 * f)]
+            row += half[::-1] if s < 0 else half[1:]
         rows.append(row)
     p.grid(rows, 'snow')
 
-def pane(k, x, z, w=.6, h=.9, nx=2, nz=2, y=0., room='home', lit=1, trim=TRIM, cap=True, snow=True, sill=True, fw=.10, spill=1, seed=0):
-    """A window in a wall that faces -y: the glass, a bold frame, bars, and snow on its ledges. The bottom of the glass is at z."""
-    k.window(x, z, w, h, y - .015, room, lit, spill=spill); q = random.Random(int(x * 90) + int(z * 70) + seed); e = w / 2 + fw
+def pane(k, x, z, w=.6, h=.9, nx=2, nz=2, y=0., room='home', lit=1, trim=TRIM, cap=True, snow=True, sill=True, fw=.10, spill=1, seed=0, inside=None):
+    """A window in a wall that faces -y: the glass, a bold frame, bars, and snow on its ledges. The bottom of the glass is at z. inside: a number that decides what stands in the room."""
+    k.window(x, z, w, h, y - .015, room, lit, inside, spill); q = random.Random(int(x * 90) + int(z * 70) + seed); e = w / 2 + fw
     with Shapes(k) as p:
         for s in (-1, 1): p.board((x + s * (w + fw) / 2, y, z - .01), (x + s * (w + fw) / 2, y, z + h + .01), fw, .05, (0, -1, 0), tone(trim, .03, q), ends=(0, 0))
-        p.board((x - e, y, z - fw / 2), (x + e, y, z - fw / 2), fw, .055, (0, -1, 0), tone(trim, .03, q)); p.board((x - e - .03, y, z + h + fw / 2), (x + e + .03, y, z + h + fw / 2), fw, .06, (0, -1, 0), tone(trim, .03, q))
+        p.board((x - e, y, z - fw / 2), (x + e, y, z - fw / 2), fw, .055, (0, -1, 0), tone(trim, .03, q))
+        p.board((x - e - .03, y, z + h + fw / 2), (x + e + .03, y, z + h + fw / 2), fw, .06, (0, -1, 0), tone(trim, .03, q))
         for i in range(1, nx): u = x - w / 2 + w * i / nx; p.board((u, y - .02, z), (u, y - .02, z + h), .042, .02, (0, -1, 0), tone(trim, .02, q), ends=(0, 0), edges='')
         for i in range(1, nz): v = z + h * i / nz; p.board((x - w / 2, y - .018, v), (x + w / 2, y - .018, v), .042, .02, (0, -1, 0), tone(trim, .02, q), ends=(0, 0), edges='')
         if sill: p.box(x - e - .05, x + e + .05, y - .15, y, z - fw - .05, z - fw, tone(trim, .03, q), skip='b')
@@ -217,11 +257,14 @@ def plank_door(k, x, z, w, h, y, col=DEEP, trim=TRIM, hinge=-1, turn=0, brace=Tr
             p.board((x - w / 2 - .15, y, z + h + .06), (x + w / 2 + .15, y, z + h + .06), .12, .085, (0, -1, 0), tone(trim, .03, q))
     if inside: k.window(x, z + .02, w, h, y - .004, inside, 1, spill=1.3)
     elif not turn:
-        with Shapes(k) as p: p.put([(x - w / 2 - .02, y + .02, z), (x + w / 2 + .02, y + .02, z), (x + w / 2 + .02, y + .02, z + h + .02), (x - w / 2 - .02, y + .02, z + h + .02)], [(0, 1, 2, 3)], tone(col, .02, q) * .25)
+        with Shapes(k) as p:
+            p.put([(x - w / 2 - .02, y + .02, z), (x + w / 2 + .02, y + .02, z), (x + w / 2 + .02, y + .02, z + h + .02), (x - w / 2 - .02, y + .02, z + h + .02)], [(0, 1, 2, 3)], tone(col, .02, q) * .25)
     with k.at(x + hinge * w / 2, y - .02, z, rz=hinge * turn), Shapes(k) as p:
-        a, b = sorted((0, -hinge * w)); p.flat([(a + .01, .02), (b - .01, .02), (b - .01, h), (a + .01, h)], lambda u, v: (u, -.03, v), tone(col, .04, q)); f = (0, -1, 0)
-        if turn: p.flat([(a + .01, .02), (b - .01, .02), (b - .01, h), (a + .01, h)], lambda u, v: (a + b - u, 0, v), tone(col, .04, q))
-        if brace: lo, hi = h * .13, h * .86; [p.board((a + .04, -.03, v), (b - .04, -.03, v), .11, .035, f, tone(trim, .04, q)) for v in (lo, hi)]; u0, u1 = (a + .12, b - .12) if hinge < 0 else (b - .12, a + .12); p.board((u0, -.03, lo + .06), (u1, -.03, hi - .06), .10, .03, f, tone(trim, .04, q), ends=(0, 0))
+        a, b = sorted((0, -hinge * w)); p.box(a + .01, b - .01, -.03, .01, .02, h, tone(col, .04, q), 'boards', skip='' if turn else 'blrtu'); f = (0, -1, 0)
+        if brace:
+            lo, hi = h * .13, h * .86; [p.board((a + .04, -.03, v), (b - .04, -.03, v), .11, .035, f, tone(trim, .04, q)) for v in (lo, hi)]
+            u0, u1 = (a + .12, b - .12) if hinge < 0 else (b - .12, a + .12)
+            p.board((u0, -.03, lo + .06), (u1, -.03, hi - .06), .10, .03, f, tone(trim, .04, q), ends=(0, 0))
         else: [p.board((a + .02, -.03, h * v), (b - .02, -.03, h * v), .06, .02, f, 'char', 'metal') for v in (.15, .84)]
         u = -hinge * (w - .10); p.board((u, -.03, h * .43), (u, -.03, h * .55), .05, .04, f, 'char', 'metal')
 
@@ -231,13 +274,21 @@ def house_door(k, x, w, h, y, z=0., col='teal', trim=TRIM, glass=True, room='hom
     with Shapes(k) as p:
         p.box(x - w / 2, x + w / 2, y - .03, y, z, z + h, tone(col, .03, q), 'boards', skip='blrtu')
         for s in (-1, 1): p.board((x + s * (w / 2 + .055), y, z), (x + s * (w / 2 + .055), y, z + h), .11, .08, (0, -1, 0), tone(trim, .03, q), ends=(0, 0))
-        p.board((x - w / 2 - .15, y, z + h + .06), (x + w / 2 + .15, y, z + h + .06), .13, .10, (0, -1, 0), tone(trim, .03, q)); p.ridge([(x + (w / 2 + .13) * u, y - .05, z + h + .12) for u in (-1, -.3, .4, 1)], .11, .07, seed); p.board((x - w * .30, y - .03, z + h * .25), (x + w * .30, y - .03, z + h * .25), h * .26, .02, (0, -1, 0), tone(col, .03, q) * 1.35, 'boards')
+        p.board((x - w / 2 - .15, y, z + h + .06), (x + w / 2 + .15, y, z + h + .06), .13, .10, (0, -1, 0), tone(trim, .03, q))
+        p.ridge([(x + (w / 2 + .13) * u, y - .05, z + h + .12) for u in (-1, -.3, .4, 1)], .11, .07, seed)
+        p.board((x - w * .30, y - .03, z + h * .25), (x + w * .30, y - .03, z + h * .25), h * .26, .02, (0, -1, 0), tone(col, .03, q) * 1.35, 'boards')
         p.board((x + w * .39, y - .03, z + h * .44), (x + w * .39, y - .03, z + h * .54), .05, .05, (0, -1, 0), 'gold', 'metal')
-        if step: p.box(x - w / 2 - .25, x + w / 2 + .25, y - .55, y, z - step - .5, z - .01, tone(STONE, .05, q) * 1.2, 'stone', skip='bu'); p.drift(x - w / 2 - .02, y - .3, z - .01, .34, .42, .10, seed=seed, n=8)
+        if step:
+            # pale granite. It keeps clear of the wall, because corners inside a wall get no light
+            p.box(x - w / 2 - .25, x + w / 2 + .25, y - .55, y - .02, z - step - .5, z - .01, tone('#b4b6c8', .05, q), 'stone', skip='bu')
+            p.drift(x - w / 2 - .02, y - .3, z - .01, .34, .42, .10, seed=seed, n=8)
     if glass: k.window(x, z + h * .50, w * .62, h * .38, y - .035, room, 1, spill=.6)
 
 def chimney(k, x, y, z, h=1.2, w=.5, smoke=True, seed=0):
-    with Shapes(k) as p: e = w / 2; p.box(x - e, x + e, y - e, y + e, z, z + h, '#a5533c', 'brick', skip='tu'); p.box(x - e - .07, x + e + .07, y - e - .07, y + e + .07, z + h, z + h + .12, '#5d5668', 'stone', skip=''); p.drift(x, y, z + h + .12, w + .12, w + .12, .16, n=9, sharp=4, seed=seed)
+    with Shapes(k) as p:
+        e = w / 2; p.box(x - e, x + e, y - e, y + e, z, z + h, '#a5533c', 'brick', skip='tu')
+        p.box(x - e - .07, x + e + .07, y - e - .07, y + e + .07, z + h, z + h + .12, '#5d5668', 'stone', skip='')
+        p.drift(x, y, z + h + .12, w + .12, w + .12, .16, n=9, sharp=4, seed=seed)
     if smoke: k.spot('smoke', x, y, z + h + .4)
 
 def footing(k, w, d, base, sides='f', seed=0, bottom=-.7, out=.07):
@@ -250,24 +301,33 @@ def under_floor(k, w, d, base, drop, quay, seed=0, n=4):
     q = random.Random(seed); y, z0, z1 = -d / 2 + .12, .14 - base, -drop; X = [-w / 2 + .14 + (w - .28) * i / (n - 1) for i in range(n)]
     with Shapes(k) as p:
         for x in X: p.log((x + q.uniform(-.06, .06), y, z0 - .5), (x, y, z1), .105, tone(POST, .08, q), caps=(0, 0)); p.log((x, y + .8, z0 - .5), (x, y + .8, z1), .10, tone(POST, .08, q) * .7, caps=(0, 0), n=5)
-        for a, b in zip(X[::2], X[1::2]): p.board((a, y - .10, z0 + .15), (b, y - .10, z1 - .10), .12, .05, (0, -1, 0), tone(TIMBER, .06, q)); p.board((b, y - .15, z0 + .15), (a, y - .15, z1 - .10), .12, .05, (0, -1, 0), tone(TIMBER, .06, q))
-        p.box(-w / 2 - .12, w / 2 + .12, y - .26, quay, -.7 - base, z0, tone(WET, .05, q), 'stone', skip='bu'); p.drift(-w * .22, y - .10, z0, w * .5, .34, .13, seed=seed, n=9, sharp=3.5); p.drift(w * .30, y - .10, z0, w * .34, .30, .10, seed=seed + 1, n=9, sharp=3.5); p.board((-w / 2, y - .10, z1 + .02), (w / 2, y - .10, z1 + .02), .17, .05, (0, -1, 0), tone(TIMBER, .04, q) * .8)
+        for a, b in zip(X[::2], X[1::2]):
+            p.board((a, y - .10, z0 + .15), (b, y - .10, z1 - .10), .12, .05, (0, -1, 0), tone(TIMBER, .06, q))
+            p.board((b, y - .15, z0 + .15), (a, y - .15, z1 - .10), .12, .05, (0, -1, 0), tone(TIMBER, .06, q))
+        p.box(-w / 2 - .12, w / 2 + .12, y - .26, quay, -.7 - base, z0, tone(WET, .05, q), 'stone', skip='bu')
+        p.drift(-w * .22, y - .10, z0, w * .5, .34, .13, seed=seed, n=9, sharp=3.5); p.drift(w * .30, y - .10, z0, w * .34, .30, .10, seed=seed + 1, n=9, sharp=3.5)
+        p.board((-w / 2, y - .10, z1 + .02), (w / 2, y - .10, z1 + .02), .17, .05, (0, -1, 0), tone(TIMBER, .04, q) * .8)
 
 
 # ---------- stone ----------
 def stonework(p, a, b, z0, z1, seed=0, wet=.30, rocks=.55, out=.08):
     """A rough wall from a to b (left to right seen from outside): one face, a dark wet foot, and single blocks that stand out. rocks: how many per square meter."""
-    q = random.Random(seed); a, b = Vector((*a[:2], 0)), Vector((*b[:2], 0)); L = (b - a).length; t = (b - a) / L; n = Vector((t.y, -t.x, 0)); at = lambda u, v, o=0.: a + t * u + n * o + Vector((0, 0, v)); bump = lambda u, v: .022 * math.sin(u * 2.1 + v * 1.3 + seed) + .016 * math.sin(u * 4.3 - v * 2.7 + seed * 2)
+    q = random.Random(seed); a, b = Vector((*a[:2], 0)), Vector((*b[:2], 0)); L = (b - a).length; t = (b - a) / L; n = Vector((t.y, -t.x, 0))
+    at = lambda u, v, o=0.: a + t * u + n * o + Vector((0, 0, v))
+    bump = lambda u, v: .022 * math.sin(u * 2.1 + v * 1.3 + seed) + .016 * math.sin(u * 4.3 - v * 2.7 + seed * 2)
     foot = min(max(wet, z0), z1)
     if foot < z1 - .05: p.flat([(0, foot - .04), (L, foot - .04), (L, z1), (0, z1)], lambda u, v: at(u, v, bump(u, v)), tone(STONE, .04, q), 'stone', step=1.0)
-    if foot > z0 + .05: p.flat([(-.05, z0), (L + .05, z0), (L + .05, foot), (-.05, foot)], lambda u, v: at(u, v, .06 + bump(u, v)), WET, 'stone', step=1.3); p.board(at(0, foot, .035), at(L, foot, .035), .07, .004, (0, 0, 1), tone('ice', .04, q), 'ice', ends=(0, 0), edges='')
+    if foot > z0 + .05:
+        p.flat([(-.05, z0), (L + .05, z0), (L + .05, foot), (-.05, foot)], lambda u, v: at(u, v, .06 + bump(u, v)), WET, 'stone', step=1.3)
+        p.board(at(0, foot, .035), at(L, foot, .035), .07, .004, (0, 0, 1), tone('ice', .04, q), 'ice', ends=(0, 0), edges='')
     for _ in range(round(L * max(z1 - foot, 0) * rocks)):
         w, h = q.uniform(.42, .85), q.uniform(.26, .44); u, v = q.uniform(w / 2, max(L - w / 2, w / 2)), q.uniform(foot + h / 2, max(z1 - h / 2, foot + h / 2))
         if L > w: p.board(at(u, v - h / 2, -.03), at(u + q.uniform(-.03, .03), v + h / 2, -.03), w, out * q.uniform(.7, 1.3) + .03, n, tone(q.choice(ROCKS), .05, q), 'stone')
 
 def boulder(p, x, y, z, r, seed=0, col=None, snow=True, flat=.62):
     """A rounded rock with a few clear planes and a cap of snow."""
-    q = random.Random(seed); n = 7; c = tone(col or q.choice(ROCKS), .06, q); w = q.uniform(0, 6); R = [(1 + .16 * q.uniform(-1, 1)) for _ in range(n)]; ring = lambda f, h, o=0.: [(x + r * f * R[j] * math.cos(w + (j + o) * math.tau / n), y + r * f * R[j] * .86 * math.sin(w + (j + o) * math.tau / n), z + r * flat * h * (1 + .10 * math.sin(j * 2.4 + w))) for j in range(n)]
+    q = random.Random(seed); n = 7; c = tone(col or q.choice(ROCKS), .06, q); w = q.uniform(0, 6); R = [(1 + .16 * q.uniform(-1, 1)) for _ in range(n)]
+    ring = lambda f, h, o=0.: [(x + r * f * R[j] * math.cos(w + (j + o) * math.tau / n), y + r * f * R[j] * .86 * math.sin(w + (j + o) * math.tau / n), z + r * flat * h * (1 + .10 * math.sin(j * 2.4 + w))) for j in range(n)]
     A = ring(1.0, -.25), ring(1.04, .32), ring(.70, .86); p.grid(A, c, 'stone', 30, True); p.put([*A[2], (x, y, z + r * flat * .98)], [(j, (j + 1) % n, n) for j in range(n)], c, 'stone', 30)
     if snow: p.drift(x, y, z + r * flat * .80, r * 1.5, r * 1.3, r * .34, math.degrees(w), seed, 9)
 
@@ -277,23 +337,34 @@ def small_lantern(k, v, s=1., p=.8, r=7., color='lamp', down=1):
     """A glazed six-sided iron lantern with a cap of snow, its foot at v."""
     ring = lambda q, z: [(q * math.cos(a), q * math.sin(a), z) for a in (i * math.tau / 6 + .26 for i in range(6))]
     with k.at(*v, k=s):
-        with Shapes(k) as p_: p_.put(ring(.09, .0), [tuple(range(6))[::-1]], 'char', 'metal'); p_.grid([ring(.09, 0), ring(.09, .06)], 'char', 'metal', 30, True); p_.grid([ring(.075, .05), ring(.115, .30)], color, 'led', 20, True, glow=1); p_.grid([ring(.15, .29), ring(.12, .36), ring(.03, .48)], 'char', 'metal', 30, True); p_.put(ring(.15, .29), [tuple(range(6))[::-1]], 'char', 'metal'); p_.drift(0, 0, .35, .27, .27, .17, n=7, sharp=2)
+        with Shapes(k) as p_:
+            p_.put(ring(.09, .0), [tuple(range(6))[::-1]], 'char', 'metal'); p_.grid([ring(.09, 0), ring(.09, .06)], 'char', 'metal', 30, True)
+            p_.grid([ring(.075, .05), ring(.115, .30)], color, 'led', 20, True, glow=1)
+            p_.grid([ring(.15, .29), ring(.12, .36), ring(.03, .48)], 'char', 'metal', 30, True); p_.put(ring(.15, .29), [tuple(range(6))[::-1]], 'char', 'metal')
+            p_.drift(0, 0, .35, .27, .27, .17, n=7, sharp=2)
         k.lamp(0, 0, .18, r, color, p, .11, 1, down)
 
 def bracket_lantern(k, x, y, z, s=.9, p=.55, r=4.5, out=.34):
     """A lantern on an iron bracket, on a wall that faces -y."""
-    with Shapes(k) as w: w.board((x, y, z - .22), (x, y, z + .08), .06, .02, (0, -1, 0), 'char', 'metal'); w.rope([(x, y, z), (x, y - out * .6, z + .05), (x, y - out, z), (x, y - out, z - .06)], .018, 'char', 3, 'metal'); w.rope([(x, y, z - .18), (x, y - out * .55, z + .03)], .014, 'char', 3, 'metal', 0)
+    with Shapes(k) as w:
+        w.board((x, y, z - .22), (x, y, z + .08), .06, .02, (0, -1, 0), 'char', 'metal')
+        w.rope([(x, y, z), (x, y - out * .6, z + .05), (x, y - out, z), (x, y - out, z - .06)], .018, 'char', 3, 'metal')
+        w.rope([(x, y, z - .18), (x, y - out * .55, z + .03)], .014, 'char', 3, 'metal', 0)
     small_lantern(k, (x, y - out, z - .05 - .50 * s), s, p, r)
 
 def barn_lamp(k, x, y, z, out=.42, p=.75, r=5.5, shade='teal'):
     """An enamel lamp on a bent pipe, on a wall that faces -y."""
     o = Vector((x, y - out, z - .02)); ring = lambda q, h: [o + Vector((q * math.cos(i * math.tau / 8), q * math.sin(i * math.tau / 8), h)) for i in range(8)]
-    with Shapes(k) as s: s.rope([(x, y, z), (x, y - out * .45, z + .15), (x, y - out * .95, z + .12), o], .018, 'char', 3, 'metal'); s.grid([ring(.17, -.12), ring(.13, -.04), ring(.04, .03)], shade, 'metal', 50, True); s.put(ring(.15, -.10), [tuple(range(8))[::-1]], '#ffd58c', 'led', glow=1)
+    with Shapes(k) as s:
+        s.rope([(x, y, z), (x, y - out * .45, z + .15), (x, y - out * .95, z + .12), o], .018, 'char', 3, 'metal')
+        s.grid([ring(.17, -.12), ring(.13, -.04), ring(.04, .03)], shade, 'metal', 50, True); s.put(ring(.168, -.118), [tuple(range(8))[::-1]], '#ffd58c', 'led', glow=1)
     k.ball(.075, (o.x, o.y, o.z - .12), col='lamp', n=1, glow=1, m='led'); k.lamp(o.x, o.y, o.z - .16, r, 'lamp', p, .08, .8, down=1)
 
 def lamp_post(k, x, y, z, h=3.1, p=.95, r=8.):
     """A cast iron street lamp."""
-    with Shapes(k) as s: s.log((x, y, z - .2), (x, y, z + .55), .11, 'char', m='metal', n=6, k2=.75); s.log((x, y, z + .55), (x, y, z + h), .055, 'char', m='metal', n=6, segs=2); s.beam((x - .24, y, z + h - .32), (x + .24, y, z + h - .32), .04, .05, 'char', 'metal'); s.drift(x, y, z, .7, .6, .16, seed=int(y * 9), n=9)
+    with Shapes(k) as s:
+        s.log((x, y, z - .2), (x, y, z + .55), .11, 'char', m='metal', n=6, k2=.75); s.log((x, y, z + .55), (x, y, z + h), .055, 'char', m='metal', n=6, segs=2)
+        s.beam((x - .24, y, z + h - .32), (x + .24, y, z + h - .32), .04, .05, 'char', 'metal'); s.drift(x, y, z, .7, .6, .16, seed=int(y * 9), n=9)
     small_lantern(k, (x, y, z + h), 1.35, p, r, down=0); k.solid(x, y, .22, h=3)
 
 def lights_on_a_line(k, a, b, sag=.45, n=None, p=.30, every=4, size=.055):
@@ -304,33 +375,48 @@ def lights_on_a_line(k, a, b, sag=.45, n=None, p=.30, every=4, size=.055):
         k.ball(size, (v.x, v.y, v.z - size), k=(1, 1, 1.2), col='lamp', n=1, glow=1, m='led')
         if i % every == every // 2: k.lamp(v.x, v.y, v.z - size, 3.6, 'lamp', p, size, .5)
 
-def ice_lantern(k, x, y, z, s=1., p=.55):
-    """A bucket of water left out overnight and turned over, with a candle in it. p=0: it glows, but does not light its surroundings."""
+def ice_lantern(k, x, y, z, s=1., p=.55, far=False):
+    """A bucket of water left out overnight and turned over, with a candle in it. p=0: it glows, but does not light its surroundings. far: a plain bright one that is only seen across the water."""
     ring = lambda q, h: [(q * math.cos(i * math.tau / 8), q * math.sin(i * math.tau / 8), h) for i in range(8)]
     with k.at(x, y, z, k=s):
-        with Shapes(k) as r: r.grid([ring(.20, -.03), ring(.19, .16), ring(.16, .33)], mix(lin('ice'), lin('candle'), .5), 'ice', 60, True, glow=.40); r.put(ring(.16, .33), [tuple(range(8))], 'candle', 'led', glow=.9)
+        with Shapes(k) as r:
+            if far: r.grid([ring(.20, -.03), ring(.19, .16), ring(.16, .33)], mix(lin('ice'), lin('candle'), .5), 'ice', 60, True, glow=.40); r.put(ring(.16, .33), [tuple(range(8))], 'candle', 'led', glow=.9)
+            else:                                                                              # cool ice at the foot, amber around the flame, a pale rim, and light in the hollow
+                amber = lin('#f0702e'); ice = lin('ice')
+                r.grid([ring(.20, -.03), ring(.205, .09)], mix(ice, amber, .45), 'ice', 60, True, glow=.04); r.grid([ring(.205, .09), ring(.20, .25)], amber, 'ice', 60, True, glow=.10)
+                r.grid([ring(.20, .25), ring(.175, .35)], mix(ice, amber, .30), 'ice', 60, True, glow=.10); r.grid([ring(.175, .35), ring(.115, .35)], ice, 'ice', 30, True, glow=.06)
+                r.put(ring(.115, .35) + [(0, 0, .24)], [(i, (i + 1) % 8, 8) for i in range(8)], '#ffdca8', 'led', 60, glow=.45)
         if p: k.lamp(0, 0, .42, 3.4, 'candle', p, .10, .8)
 
 
 # ---------- jetties, steps, railings ----------
-def jetty(k, a, b, w, z, seed=0, tall=(), gap=2.0, sag=.05, snow=.7, foot=None, col=TIMBER, sides='lr'):
+def jetty(k, a, b, w, z, seed=0, tall=(), gap=2.0, sag=.05, snow=.7, foot=None, col=TIMBER):
     """Planks across two beams on posts, from a to b (points on the plan), a little crooked. tall: posts (index, side -1 or 1) that stand high enough to moor a boat.
     Returns at(u, v, h): a point u meters along, v to the right and h above the deck."""
-    q = random.Random(seed); a, b = Vector((*a, 0)), Vector((*b, 0)); L = (b - a).length; t = (b - a) / L; s = Vector((t.y, -t.x, 0)); at = lambda u, v, h=0.: a + t * u + s * v + Vector((0, 0, z + h - sag * math.sin(math.pi * min(max(u / L, 0), 1)))); n = max(1, round(L / gap)); m = round(L / .235)
+    q = random.Random(seed); a, b = Vector((*a, 0)), Vector((*b, 0)); L = (b - a).length; t = (b - a) / L; s = Vector((t.y, -t.x, 0))
+    at = lambda u, v, h=0.: a + t * u + s * v + Vector((0, 0, z + h - sag * math.sin(math.pi * min(max(u / L, 0), 1)))); n = max(1, round(L / gap)); m = round(L / .235)
     with Shapes(k) as p:
         for i in range(m):
-            u0, u1 = L * i / m - .012, L * (i + 1) / m + .012; h, l, r = .008 * (-1) ** i + q.uniform(-.004, .004), w / 2 + q.uniform(-.05, .06), w / 2 + q.uniform(-.05, .06); c = tone(col, .09, q); V = [at(u0, -l, h), at(u0, r, h), at(u1, r, h), at(u1, -l, h)]; D = Vector((0, 0, .06)); V += [v - D for v in V]        # the planks overlap a little, so nothing shines through
+            # the planks overlap a little, so nothing shines through
+            u0, u1 = L * i / m - .012, L * (i + 1) / m + .012
+            h, l, r = .008 * (-1) ** i + q.uniform(-.004, .004), w / 2 + q.uniform(-.05, .06), w / 2 + q.uniform(-.05, .06); c = tone(col, .09, q)
+            V = [at(u0, -l, h), at(u0, r, h), at(u1, r, h), at(u1, -l, h)]; D = Vector((0, 0, .06)); V += [v - D for v in V]
             p.put(V, [(0, 1, 2, 3), (1, 5, 6, 2), (3, 7, 4, 0)] + ([(0, 4, 5, 1)] if i == 0 else []) + ([(2, 6, 7, 3)] if i == m - 1 else []), c)
         for e in (-1, 1): c = [at(L * i / n, e * (w / 2 - .10), -.15) for i in range(n + 1)]; [p.board(c0, c1, .17, .04, s * e, tone(POST, .06, q), ends=(0, 0)) for c0, c1 in zip(c, c[1:])]
+        for u, o in ((.05, -t), (L - .05, t)): p.board(at(u, -w / 2 + .06, -.15), at(u, w / 2 - .06, -.15), .17, .04, o, tone(POST, .06, q))
         for e in (-1, 1):
             for i in range(n + 1):
-                u = .12 + (L - .24) * i / n; h = .72 + q.uniform(-.08, .12) if (i, e) in tall else q.uniform(.10, .30); v = e * (w / 2 + .07); x, y = at(u, v).xy; low = foot if foot is not None else max(min(g(x, y), -.3) - .3, -1.4)
-                p.log(at(u + q.uniform(-.07, .07), v + q.uniform(-.06, .06), low - z), at(u, v, h), .10 + q.uniform(-.012, .015), tone(POST, .10, q), tone(TIMBER, .1, q), segs=2); c = at(u, v, h); p.drift(c.x, c.y, c.z - .01, .27, .27, .13, n=7, sharp=2, seed=i)
+                u = .12 + (L - .24) * i / n; h = .72 + q.uniform(-.08, .12) if (i, e) in tall else q.uniform(.10, .30); v = e * (w / 2 + .07); x, y = at(u, v).xy
+                low = foot if foot is not None else max(min(g(x, y), -.3) - .3, -1.4)
+                p.log(at(u + q.uniform(-.07, .07), v + q.uniform(-.06, .06), low - z), at(u, v, h), .10 + q.uniform(-.012, .015), tone(POST, .10, q), tone(TIMBER, .1, q), segs=2)
+                c = at(u, v, h); p.drift(c.x, c.y, c.z - .01, .27, .27, .13, n=7, sharp=2, seed=i)
                 if z < 1.2 and low < 0: p.drift(x, y, .0, .52 + q.uniform(-.1, .1), .48, .055, n=7, sharp=2, seed=i + 9, col='ice', m='ice', thin=True)
         u = q.uniform(.1, .5)
         while u < L - .5:                                                                       # snow that nobody has swept, along one side or the other
             l = q.uniform(.8, 1.9); e = q.choice((-1, 1)); f = w * q.uniform(.34, .55)
-            if q.random() < snow: c = at(min(u + l / 2, L - l / 2 + .1), e * (w / 2 - f * .42)); p.drift(c.x, c.y, c.z - .01, f, l * 1.1, q.uniform(.09, .16), math.degrees(math.atan2(t.y, t.x)) - 90, q.randrange(999), 9, 2.5)
+            if q.random() < snow:
+                c = at(min(u + l / 2, L - l / 2 + .1), e * (w / 2 - f * .42))
+                p.drift(c.x, c.y, c.z - .01, f, l * 1.1, q.uniform(.09, .16), math.degrees(math.atan2(t.y, t.x)) - 90, q.randrange(999), 9, 2.5)
             u += l * q.uniform(.8, 1.2)
     return at
 
@@ -340,7 +426,9 @@ def steps(k, a, b, w, seed=0, rail='', col=TIMBER, snow=True):
     with Shapes(k) as p:
         for e in (-1, 1): p.beam(a + s * e * w / 2 + Vector((0, 0, -.12)), b + s * e * w / 2 + Vector((0, 0, .02)), .05, .22, tone(POST, .06, q))
         for i in range(1, n):
-            c = a.lerp(b, i / n) + t * run * .5; V = [c - s * w / 2 - t * run * .5, c - s * w / 2 + t * run * .5, c + s * w / 2 + t * run * .5, c + s * w / 2 - t * run * .5]; p.put([v + Vector((0, 0, h)) for h in (0, -.06) for v in V], [(3, 2, 1, 0), (1, 2, 6, 5)], tone(col, .08, q))
+            c = a.lerp(b, i / n) + t * run * .5
+            V = [c - s * w / 2 - t * run * .5, c - s * w / 2 + t * run * .5, c + s * w / 2 + t * run * .5, c + s * w / 2 - t * run * .5]
+            p.put([v + Vector((0, 0, h)) for h in (0, -.06) for v in V], [(3, 2, 1, 0), (1, 2, 6, 5)], tone(col, .08, q))
             if snow: e = q.choice((-1, 1)); d = c + s * e * w * .20; p.drift(d.x, d.y, d.z - .005, w * q.uniform(.5, .7), run * .95, .07, math.degrees(math.atan2(s.y, s.x)), seed + i, 8, 4)
         for e in [dict(l=-1, r=1)[c] for c in rail]:
             o = s * e * (w / 2 + .02)
@@ -353,7 +441,7 @@ def railing(p, points, h=.90, col=TRIM, seed=0, gap=1.2, cross=False, snow=True,
     for a, b in zip(P, P[1:]):
         n = max(1, round((b - a).length / gap)); Q = [a.lerp(b, i / n) for i in range(n + 1)]
         for v in Q[(0 if a is P[0] else 1):]: p.log(v - up * .06, v + up * (h + .05), post * .62, tone(col, .03, q), n=4)
-        p.beam(a + up * h, b + up * h, .10, .075, tone(col, .03, q)); s = (b - a).cross(up).normalized()
+        p.beam(a + up * h, b + up * h, .10, .075, tone(col, .03, q))
         for v, w in zip(Q, Q[1:]):
             if cross: p.beam(v + up * .14, w + up * (h - .10), .035, .07, tone(col, .03, q), caps=(0, 0)); p.beam(v + up * (h - .10), w + up * .14, .035, .07, tone(col, .03, q), caps=(0, 0))
         if not cross: p.beam(a + up * h * .5, b + up * h * .5, .04, .08, tone(col, .03, q), caps=(0, 0))
@@ -373,16 +461,24 @@ def firewood(k, w, h, deep=.42, seed=0, r=.075):
         p.box(-w / 2, w / 2, .05, deep, 0, h - .06, '#3a2c2e', skip='bu'); z, row = r, 0
         while z < h - r * .3:
             x = -w / 2 + r + (r if row % 2 else 0)
-            while x < w / 2 - r * .4: e = r * q.uniform(.86, 1.08); a = q.uniform(0, 1); y = -q.uniform(0, .07); V = [(x + e * math.cos(a + j * math.tau / 6), y, z + e * math.sin(a + j * math.tau / 6)) for j in range(6)]; p.put(V + [(u, .06, v) for u, _, v in V], [tuple(range(6))] + [(j, j + 6, (j + 1) % 6 + 6, (j + 1) % 6) for j in (0, 1, 2) if row > h / r / 1.75 - 1.6], [tone(q.choice(('pine', 'oak', 'hay', '#d08a52')), .08, q)] + ['bark'] * (3 if row > h / r / 1.75 - 1.6 else 0)); x += r * 2.02
+            while x < w / 2 - r * .4:
+                e = r * q.uniform(.86, 1.08); a = q.uniform(0, 1); y = -q.uniform(0, .07)
+                V = [(x + e * math.cos(a + j * math.tau / 6), y, z + e * math.sin(a + j * math.tau / 6)) for j in range(6)]
+                bark = [(j, j + 6, (j + 1) % 6 + 6, (j + 1) % 6) for j in (0, 1, 2) if row > h / r / 1.75 - 1.6]     # only the top row shows it
+                p.put(V + [(u, .06, v) for u, _, v in V], [tuple(range(6))] + bark, [tone(q.choice(('pine', 'oak', 'hay', '#d08a52')), .08, q)] + ['bark'] * len(bark))
+                x += r * 2.02
             z += r * 1.75; row += 1
         p.drift(0, deep * .42, h - .07, w * 1.06, deep * 1.55, .24, seed=seed, n=12, sharp=4.5)
 
 def crate(p, x, y, z, w=.55, d=.42, h=.34, rz=0, col=TIMBER, seed=0, snow=.10, full=None):
     """A slatted box, perhaps with something in it."""
-    q = random.Random(seed); c, s = math.cos(math.radians(rz)), math.sin(math.radians(rz)); T = lambda u, v, t: Vector((x + u * c - v * s, y + u * s + v * c, z + t)); V = [T(sx * (w / 2 - .02), sy * (d / 2 - .02), t) for t in (0, h - .03) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    q = random.Random(seed); c, s = math.cos(math.radians(rz)), math.sin(math.radians(rz)); T = lambda u, v, t: Vector((x + u * c - v * s, y + u * s + v * c, z + t))
+    V = [T(sx * (w / 2 - .02), sy * (d / 2 - .02), t) for t in (0, h - .03) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     p.put(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], lin(col) * .32)
     for v in (.17, .50, .83) if h > .3 else (.25, .75):
-        for sx, sy, l in ((0, -1, w), (0, 1, w), (1, 0, d), (-1, 0, d)): o = T(sx * w / 2, sy * d / 2, h * v) - T(0, 0, h * v); m = T(sx * (w / 2 - .02), sy * (d / 2 - .02), h * v); e = Vector((-o.y, o.x, 0)).normalized() * l / 2; p.board(m - e, m + e, h / (3.6 if h > .3 else 2.5), .02, o, tone(col, .08, q), edges='', ends=(0, 0))
+        for sx, sy, l in ((0, -1, w), (0, 1, w), (1, 0, d), (-1, 0, d)):
+            o = T(sx * w / 2, sy * d / 2, h * v) - T(0, 0, h * v); m = T(sx * (w / 2 - .02), sy * (d / 2 - .02), h * v); e = Vector((-o.y, o.x, 0)).normalized() * l / 2
+            p.board(m - e, m + e, h / (3.6 if h > .3 else 2.5), .02, o, tone(col, .08, q), edges='', ends=(0, 0))
     v = T(0, 0, h - .05)
     if full: p.drift(v.x, v.y, v.z, w * .92, d * .92, .13, rz, seed, 9, 4, col=full, m='cloth')
     if snow: v = T(0, 0, h - .04 + (.09 if full else 0)); p.drift(v.x, v.y, v.z, w * (1.04 if not full else .7), d * (1.04 if not full else .7), snow, rz, seed + 1, 9, 4)
@@ -394,32 +490,52 @@ def barrel(p, x, y, z, r=.25, h=.68, col='#9a6236', seed=0, snow=True):
     if snow: p.drift(x, y, z + h - .01, r * 1.75, r * 1.75, .15, seed=seed, n=9)
 
 def net(p, a, b, drop=.8, seed=0, col='#3f6f6a', floats='orange'):
-    """A fishing net hung up to dry between a and b, with floats along its upper edge."""
-    q = random.Random(seed); a, b = Vector(a), Vector(b); L = (b - a).length; n = max(5, round(L / .22)); t = (b - a) / L; s = Vector((t.y, -t.x, 0)); sag = lambda f: -.16 * L * 4 * f * (1 - f) * .5; p1 = q.uniform(0, 6)
-    p.grid([[a.lerp(b, i / n) + Vector((0, 0, sag(i / n) - drop * v * (.80 + .20 * math.sin(i * 1.3 + p1)))) + s * (.05 + .05 * v * math.sin(i * 2.2 + p1)) for i in range(n + 1)] for v in (1, .5, 0)], tone(col, .05, q), 'cloth', 60)
-    for i in range(n + 1): c = a.lerp(b, i / n) + Vector((0, 0, sag(i / n))) + s * .08; p.log(c - t * .05, c + t * .05, .042, tone(floats, .06, q), n=5, caps=(1, 1))
+    """A fishing net hung up to dry between a and b: it falls in folds, long and short, and has floats along its upper edge."""
+    q = random.Random(seed); a, b = Vector(a), Vector(b); L = (b - a).length; n = max(6, round(L / .15)); t = (b - a) / L; s = Vector((t.y, -t.x, 0))
+    P = [a.lerp(b, i / n) + s * (.05 + .10 * (i % 2)) - Vector((0, 0, .32 * L * i / n * (1 - i / n))) for i in range(n + 1)]
+    for i in range(n):                                                                         # one face per fold, so each becomes one long pull
+        l, r = (drop * (.62 + .38 * abs(math.sin(j * .8 + seed))) for j in (i, i + 1))
+        p.put([P[i], P[i] - Vector((0, 0, l)), P[i + 1] - Vector((0, 0, r)), P[i + 1]], [(0, 1, 2, 3)], tone(col, .10, q) * (1.25 if i % 2 else .8), 'cloth')
+    for i in range(0, n + 1, 2): c = P[i] + s * .06; p.log(c - t * .06, c + t * .06, .05, tone(floats if i % 4 else TRIM, .05, q), n=5, caps=(1, 1))
+
+def lifebuoy(p, x, y, z, r=.30):
+    """A white ring with four red bands, on a wall or a post that faces -y."""
+    for i in range(8):
+        red = i % 2; turn = [math.tau / 24 * (i // 2 * 6 + 1 + j) for j in ((3.86, 5, 6.14) if red else (0, 2, 4))]
+        p.rope([(x + r * math.cos(a), y - .07, z + r * math.sin(a)) for a in turn], r * (.27 if red else .24), '#d8432b' if red else TRIM, 5, 'plain', 0, up=(0, 1, 0))
 
 def oars(p, x, y, z, n=2, seed=0, col='pine'):
     """Oars that lean on a wall that faces -y."""
     q = random.Random(seed)
-    for i in range(n): a = Vector((x + i * .20, y - .34, z)); b = Vector((x + i * .15 + q.uniform(-.10, .06), y - .06, z + 2.0)); d = (b - a).normalized(); p.log(a, b, .026, tone(col, .08, q), n=4); p.board(b - d * .50, b + d * .06, .15, .03, (0, -1, .1), tone(col, .08, q))
+    for i in range(n):
+        a = Vector((x + i * .20, y - .34, z)); b = Vector((x + i * .15 + q.uniform(-.10, .06), y - .06, z + 2.0)); d = (b - a).normalized()
+        p.log(a, b, .026, tone(col, .08, q), n=4); p.board(b - d * .50, b + d * .06, .15, .03, (0, -1, .1), tone(col, .08, q))
 
-def rope_coil(p, x, y, z, r=.21, seed=0):
-    for i in range(3): e = r * (1 - .12 * i); p.rope([(x + e * math.cos(a), y + e * math.sin(a), z + .03 + i * .05) for a in (j * math.tau / 8 for j in range(8))], .034, tone('hay', .05) * .9, 4, 'cloth', 0, True)
+def rope_coil(p, x, y, z, r=.21):
+    for i in range(3):
+        e = r * (1 - .12 * i)
+        p.rope([(x + e * math.cos(a), y + e * math.sin(a), z + .03 + i * .05) for a in (j * math.tau / 8 for j in range(8))], .034, tone('hay', .05) * .9, 4, 'cloth', 0, True)
 
-def bollard(p, x, y, z, seed=0): p.log((x, y, z - .05), (x, y, z + .34), .10, 'char', m='metal', n=6, k2=.8); p.log((x, y, z + .32), (x, y, z + .44), .15, 'char', m='metal', n=7, caps=(1, 1)); p.drift(x, y, z + .43, .30, .30, .13, seed=seed, n=7, sharp=2)
+def bollard(p, x, y, z, seed=0):
+    p.log((x, y, z - .05), (x, y, z + .34), .10, 'char', m='metal', n=6, k2=.8); p.log((x, y, z + .32), (x, y, z + .44), .15, 'char', m='metal', n=7, caps=(1, 1))
+    p.drift(x, y, z + .43, .30, .30, .13, seed=seed, n=7, sharp=2)
 
 def milk_churn(p, x, y, z, s=1., col='#aeb9cc'):
     n = 8; ring = lambda r, h: [(x + s * r * math.cos(i * math.tau / n), y + s * r * math.sin(i * math.tau / n), z + s * h) for i in range(n)]
-    p.grid([ring(.15, 0), ring(.155, .38), ring(.085, .50), ring(.085, .56)], col, 'metal', 40, True, gloss=.5); p.grid([ring(.12, .56), ring(.12, .62)], col, 'metal', 40, True, gloss=.5); p.drift(x, y, z + s * .61, s * .25, s * .25, .10, n=7, sharp=2)
+    p.grid([ring(.15, 0), ring(.155, .38), ring(.085, .50), ring(.085, .56)], col, 'metal', 40, True, gloss=.5)
+    p.grid([ring(.12, .56), ring(.12, .62)], col, 'metal', 40, True, gloss=.5); p.drift(x, y, z + s * .61, s * .25, s * .25, .10, n=7, sharp=2)
 
 def kicksled(k, col=RED, blanket=None):
     """A potkukelkka: a chair on long steel runners. You stand on them and kick. It points to +x."""
     with Shapes(k) as p:
         for s in (-.18, .18):
-            p.rail([(-.95, s, .02), (.42, s, .02), (.60, s, .09), (.63, s, .20), (.52, s, .26)], .03, .035, 'char', 'metal'); p.beam((.02, s, .03), (-.07, s, .84), .045, .045, col); p.beam((.41, s, .03), (.43, s, .36), .04, .04, col); p.beam((0, s, .35), (.50, s, .35), .035, .05, col)
+            p.rail([(-.95, s, .02), (.42, s, .02), (.60, s, .09), (.63, s, .20), (.52, s, .26)], .03, .035, 'char', 'metal')
+            p.beam((.02, s, .03), (-.07, s, .84), .045, .045, col); p.beam((.41, s, .03), (.43, s, .36), .04, .04, col)
+            p.beam((0, s, .35), (.50, s, .35), .035, .05, col)
         for i in range(3): p.board((.08 + i * .16, -.22, .375), (.08 + i * .16, .22, .375), .135, .025, (0, 0, 1), tone(col, .05))
-        for z, x in ((.55, -.025), (.72, -.045)): p.board((x + .02, -.18, z), (x + .02, .18, z), .10, .02, (1, 0, 0), tone(col, .05)); p.board((x - .02, .18, z), (x - .02, -.18, z), .10, .02, (-1, 0, 0), tone(col, .05))
+        for z, x in ((.55, -.025), (.72, -.045)):
+            p.board((x + .02, -.18, z), (x + .02, .18, z), .10, .02, (1, 0, 0), tone(col, .05))
+            p.board((x - .02, .18, z), (x - .02, -.18, z), .10, .02, (-1, 0, 0), tone(col, .05))
         p.log((-.07, -.29, .84), (-.07, .29, .84), .030, 'char', n=5, caps=(1, 1))
         if blanket: p.drift(.26, 0, .39, .48, .44, .12, sharp=4, col=blanket, m='cloth', n=9)
 
@@ -428,13 +544,17 @@ def bench(k, w=1.4, col=RED, snow=True):
     with Shapes(k) as p:
         for x in (-w / 2 + .14, w / 2 - .14): p.box(x - .035, x + .035, -.20, .20, 0, .40, 'char', 'metal'); p.beam((x, .20, .36), (x, .33, .90), .06, .05, 'char', 'metal')
         for y in (-.14, .06): p.box(-w / 2, w / 2, y - .085, y + .085, .40, .44, tone(col, .05))
-        for z, y in ((.62, .235), (.81, .285)): p.board((-w / 2, y, z), (w / 2, y, z), .13, .03, (0, -1, .25), tone(col, .05)); p.board((w / 2, y + .02, z), (-w / 2, y + .02, z), .13, .02, (0, 1, -.25), tone(col, .05), ends=(0, 0))
+        for z, y in ((.62, .235), (.81, .285)):
+            p.board((-w / 2, y, z), (w / 2, y, z), .13, .03, (0, -1, .25), tone(col, .05))
+            p.board((w / 2, y + .02, z), (-w / 2, y + .02, z), .13, .02, (0, 1, -.25), tone(col, .05), ends=(0, 0))
         if snow: p.drift(-w * .16, -.03, .43, w * .62, .36, .13, seed=3, n=10, sharp=3.6); p.ridge([(-w / 2 + w * i / 3, .31, .875) for i in range(4)], .10, .07, 4)
 
 def skis(p, x, y, z, seed=0, col='pine', h=1.75):
     """A pair of wooden skis and their poles, leaning on a wall that faces -y."""
     q = random.Random(seed)
-    for i in range(2): a = Vector((x + i * .14, y - .30, z)); b = Vector((x + i * .11 + q.uniform(-.04, .04), y - .07, z + h)); d = (b - a).normalized(); p.board(a, b, .09, .02, (0, -1, .1), tone(col, .06, q)); p.board(b, b + d * .20 + Vector((0, -.12, 0)), .09, .02, (0, -1, .5), tone(col, .06, q))
+    for i in range(2):
+        a = Vector((x + i * .14, y - .30, z)); b = Vector((x + i * .11 + q.uniform(-.04, .04), y - .07, z + h)); d = (b - a).normalized()
+        p.board(a, b, .09, .02, (0, -1, .1), tone(col, .06, q)); p.board(b, b + d * .20 + Vector((0, -.12, 0)), .09, .02, (0, -1, .5), tone(col, .06, q))
     for i in range(2): p.log((x + .36 + i * .13, y - .28, z), (x + .30 + i * .16, y - .05, z + 1.3), .016, tone('hay', .06, q), n=3)
 
 def oat_sheaf(k, x, y, z, h=2.2):
@@ -442,21 +562,31 @@ def oat_sheaf(k, x, y, z, h=2.2):
     q = random.Random(12); c = Vector((x, y, z + h))
     with Shapes(k) as p:
         p.log((x, y, z - .2), c, .045, TIMBER, n=5)
-        for i in range(15): a = i * 2.4; o = Vector((math.cos(a), math.sin(a), 0)); e = .16 + .16 * (i % 3) / 2; p.log(c + o * .10 + Vector((0, 0, -.42)), c + o * .045 + Vector((0, 0, -.10)), .024, tone('hay', .10, q), n=3); p.log(c + o * .045 + Vector((0, 0, -.10)), c + o * e + Vector((0, 0, .36 - e * .4)), .024, tone('hay', .10, q), n=3, k2=2.0)
-        p.grid([[c + Vector((r * math.cos(j * math.tau / 7), r * math.sin(j * math.tau / 7), v)) for j in range(7)] for r, v in ((.09, -.14), (.09, -.06))], RED, 'cloth', 50, True); p.drift(x, y, z + h + .20, .34, .34, .12, n=7, sharp=2)
+        for i in range(15):
+            a = i * 2.4; o = Vector((math.cos(a), math.sin(a), 0)); e = .16 + .16 * (i % 3) / 2
+            p.log(c + o * .10 + Vector((0, 0, -.42)), c + o * .045 + Vector((0, 0, -.10)), .024, tone('hay', .10, q), n=3)
+            p.log(c + o * .045 + Vector((0, 0, -.10)), c + o * e + Vector((0, 0, .36 - e * .4)), .024, tone('hay', .10, q), n=3, k2=2.0)
+        p.grid([[c + Vector((r * math.cos(j * math.tau / 7), r * math.sin(j * math.tau / 7), v)) for j in range(7)] for r, v in ((.09, -.14), (.09, -.06))], RED, 'cloth', 50, True)
+        p.drift(x, y, z + h + .20, .34, .34, .12, n=7, sharp=2)
     for dx, v, s in ((.24, .10, 1), (-.27, .16, -1)): bullfinch(k, x + dx, y - .05, z + h + v, s)
 
 def bullfinch(k, x, y, z, way=1):
     """A round red breast, a black cap, a gray back. It looks toward +x (way=1) or -x."""
-    with k.at(x, y, z, k=1.5): k.ball(.052, (0, 0, .05), (0, -way * 35, 0), (1.18, .95, 1), '#d8452e', n=1); k.ball(.046, (-way * .022, 0, .068), (0, -way * 35, 0), (1.2, .92, .9), '#7f8bab', n=1); k.ball(.034, (way * .038, 0, .102), col='black', n=1); k.box(.09, .035, .014, (-way * .085, 0, .02), (0, way * 22, 0), 'black', b=0)
+    with k.at(x, y, z, k=1.5):
+        k.ball(.052, (0, 0, .05), (0, -way * 35, 0), (1.18, .95, 1), '#d8452e', n=1)
+        k.ball(.046, (-way * .022, 0, .068), (0, -way * 35, 0), (1.2, .92, .9), '#7f8bab', n=1); k.ball(.034, (way * .038, 0, .102), col='black', n=1)
+        k.box(.09, .035, .014, (-way * .085, 0, .02), (0, way * 22, 0), 'black', b=0)
 
 def cat(k, x, y, z, rz=0, col='#d98a3f'):
     """A cat that sits and looks along +x, its tail around its feet."""
     with k.at(x, y, z, rz=rz):
         with Shapes(k) as p:
             ring = lambda c, r, h, e=1.: [(c + r * math.cos(i * math.tau / 7), r * e * math.sin(i * math.tau / 7), h) for i in range(7)]
-            p.grid([ring(-.03, .125, 0), ring(-.03, .130, .09), ring(.005, .095, .20), ring(.035, .060, .28)], col, 'cloth', 60, True); p.grid([ring(.05, .045, .27), ring(.06, .080, .32), ring(.06, .078, .37), ring(.05, .035, .42)], col, 'cloth', 60, True); p.put(ring(.05, .035, .42), [tuple(range(7))], col, 'cloth')
-            for s in (-1, 1): p.put([(.03, s * .075, .385), (.08, s * .070, .385), (.055, s * .025, .405), (.05, s * .070, .465)], [(0, 1, 3), (1, 2, 3), (2, 0, 3)][::1] if s < 0 else [(1, 0, 3), (2, 1, 3), (0, 2, 3)], col, 'cloth')
+            p.grid([ring(-.03, .125, 0), ring(-.03, .130, .09), ring(.005, .095, .20), ring(.035, .060, .28)], col, 'cloth', 60, True)
+            p.grid([ring(.05, .045, .27), ring(.06, .080, .32), ring(.06, .078, .37), ring(.05, .035, .42)], col, 'cloth', 60, True)
+            p.put(ring(.05, .035, .42), [tuple(range(7))], col, 'cloth')
+            for s in (-1, 1):
+                p.put([(.03, s * .075, .385), (.08, s * .070, .385), (.055, s * .025, .405), (.05, s * .070, .465)], [(0, 1, 3), (1, 2, 3), (2, 0, 3)] if s < 0 else [(1, 0, 3), (2, 1, 3), (0, 2, 3)], col, 'cloth')
             p.drift(.085, 0, .02, .05, .11, .19, n=7, col=TRIM, m='cloth'); p.rope([(-.13, .05, .035), (-.10, -.13, .03), (.04, -.15, .03), (.13, -.08, .03)], .030, col, 4, 'cloth', 2)
 
 
@@ -466,16 +596,25 @@ class Hull:
     def __init__(self, L, B, H, stern=.5, sheer=.20, rake=.30, full=.8): self.L, self.B, self.H, self.stern, self.sheer, self.rake, self.full = L, B, H, stern, sheer, rake, full
     def rail_z(self, t): return self.H + self.sheer * (2 * t - 1) ** 2 * (1.25 if t > .5 else .75)
     def at(self, t, u, inward=0.):
-        wide = self.stern + (1 - self.stern) * math.sin(math.pi / 2 * min(t / .46, 1)) if t < .46 else max(math.cos(math.pi / 2 * ((t - .46) / .54) ** 1.8), 0); sharp = max(0, (t - .55) / .45); keel = self.H * (.30 * max(0, (t - .74) / .26) ** 2 + .16 * max(0, (.18 - t) / .18) ** 2)
-        y = self.B / 2 * wide * math.sin(math.pi / 2 * u) ** (self.full + sharp * .7) + .012; z = keel + (self.rail_z(t) - keel) * (1 - math.cos(math.pi / 2 * u)) ** (1.05 - .35 * sharp); x = self.L * (t - .5) + self.rake * (u ** 1.1 * max(0, (t - .70) / .30) ** 1.6 - .5 * u * max(0, (.15 - t) / .15)); return Vector((x - inward * .6 * (t > .9), -max(y - inward, .004), z + inward * .5 * (u < .5)))
+        wide = self.stern + (1 - self.stern) * math.sin(math.pi / 2 * min(t / .46, 1)) if t < .46 else max(math.cos(math.pi / 2 * ((t - .46) / .54) ** 1.8), 0)
+        sharp = max(0, (t - .55) / .45); keel = self.H * (.30 * max(0, (t - .74) / .26) ** 2 + .16 * max(0, (.18 - t) / .18) ** 2)
+        y = self.B / 2 * wide * math.sin(math.pi / 2 * u) ** (self.full + sharp * .7) + .012
+        z = keel + (self.rail_z(t) - keel) * (1 - math.cos(math.pi / 2 * u)) ** (1.05 - .35 * sharp)
+        x = self.L * (t - .5) + self.rake * (u ** 1.1 * max(0, (t - .70) / .30) ** 1.6 - .5 * u * max(0, (.15 - t) / .15))
+        return Vector((x - inward * .6 * (t > .9), -max(y - inward, .004), z + inward * .5 * (u < .5)))
 
 def shell(p, hull, bands, inside='oak', rail='walnut', n=9, floor=.3):
     """A hull in bands of color. bands: (u0, u1, color) from the keel to the rail; the last one is the top plank. floor: where the bottom boards lie, 0 at the keel, 1 at the rail."""
     T = [i / (n - 1) for i in range(n)]; flip = lambda P: [Vector((v.x, -v.y, v.z)) for v in P[::-1]]
     for u0, u1, c in bands: R = [[hull.at(t, u) for t in T] for u in ((u0, (u0 + u1) / 2, u1) if u1 - u0 > .3 else (u0, u1))]; p.grid(R, c, 'wood', 50); p.grid([flip(r) for r in R], c, 'wood', 50)
-    R = [[hull.at(t, u, .035 + .05 * max(0, (t - .7) / .3)) for t in T] for u in (1, (1 + floor) / 2, floor)]; p.grid(R, inside, 'wood', 50); p.grid([flip(r) for r in R], inside, 'wood', 50); p.grid([[Vector((v.x, -v.y, v.z)) for v in R[2]], R[2]][::-1], lin(inside) * .8 if isinstance(inside, str) else inside * .8, 'wood', 50)
+    R = [[hull.at(t, u, .035 + .05 * max(0, (t - .7) / .3)) for t in T] for u in (1, (1 + floor) / 2, floor)]; p.grid(R, inside, 'wood', 50)
+    p.grid([flip(r) for r in R], inside, 'wood', 50)
+    p.grid([[Vector((v.x, -v.y, v.z)) for v in R[2]], R[2]][::-1], lin(inside) * .8 if isinstance(inside, str) else inside * .8, 'wood', 50)
     for f in (lambda P: P, lambda P: [Vector((v.x, -v.y, v.z)) for v in P]): p.rail(f([hull.at(t, 1) + Vector((0, 0, .012)) for t in T]), .075, .055, rail, sides='tlr')
-    p.rail([Vector((v.x + .015, 0, v.z)) for v in (hull.at(1, u) for u in (0, .5, 1.))] + [Vector((hull.at(1, 1).x + .05, 0, hull.rail_z(1) + .09))], .06, .06, rail, up=(1, 0, 0), sides='tlr'); E = [hull.at(0, u) for u in (0, .35, .7, 1)]; p.put(E + flip(E), [tuple(range(8))], bands[-1][2]); E = [v + Vector((.05, 0, 0)) for v in E]; p.put(E + flip(E), [tuple(range(8))[::-1]], inside)
+    p.rail([Vector((v.x + .015, 0, v.z)) for v in (hull.at(1, u) for u in (0, .5, 1.))] + [Vector((hull.at(1, 1).x + .05, 0, hull.rail_z(1) + .09))], .06, .06, rail, up=(1, 0, 0), sides='tlr')
+    E = [hull.at(0, u) for u in (0, .35, .7, 1)]; p.put(E + flip(E), [tuple(range(8))], bands[-1][2]); E = [v + Vector((.05, 0, 0)) for v in E]
+    p.put(E + flip(E), [tuple(range(8))[::-1]], inside)
+    v = hull.at(0, 1) + Vector((.025, 0, .012)); p.rail([v, (v.x, -v.y, v.z)], .11, .055, rail)      # the board across the stern
 
 def rowing_boat(k, hull, bands, inside='pine', rail='walnut', seed=0, snow=True, floor=.66):
     """A Finnish rowing boat with three thwarts and its oars shipped."""
@@ -483,7 +622,9 @@ def rowing_boat(k, hull, bands, inside='pine', rail='walnut', seed=0, snow=True,
     with Shapes(k) as p:
         shell(p, hull, bands, inside, rail, floor=floor)
         for t in (.22, .47, .72): v = hull.at(t, .84); p.box(v.x - .12, v.x + .12, v.y + .03, -v.y - .03, v.z, v.z + .05, tone(inside, .06, q))
-        for s in (-1, 1): a, b = Vector((hull.L * .32, s * hull.B * .10, hull.H * 1.0)), Vector((-hull.L * .42, s * hull.B * .25, hull.H * 1.08)); d = (b - a).normalized(); p.log(a, b, .028, tone('pine', .05, q), n=4); p.board(b - d * .05, b + d * .46, .15, .03, (0, 0, 1), tone('pine', .05, q))
+        for s in (-1, 1):
+            a, b = Vector((hull.L * .32, s * hull.B * .10, hull.H * 1.0)), Vector((-hull.L * .42, s * hull.B * .25, hull.H * 1.08)); d = (b - a).normalized()
+            p.log(a, b, .028, tone('pine', .05, q), n=4); p.board(b - d * .05, b + d * .46, .15, .03, (0, 0, 1), tone('pine', .05, q))
         if snow: v = hull.at(.82, .8); p.drift(v.x - .05, 0, hull.H * .74, .62, hull.B * .42, .20, seed=seed, n=9); p.drift(-hull.L * .37, 0, hull.H * .62, .46, hull.B * .45, .17, seed=seed + 1, n=9)
 
 def boat_on_trestles(k, hull, bands, rail='walnut', seed=0, high=.42, snow=.17):
@@ -493,10 +634,14 @@ def boat_on_trestles(k, hull, bands, rail='walnut', seed=0, high=.42, snow=.17):
     with Shapes(k) as p:
         for x in (-hull.L * .24, hull.L * .22):
             p.beam((x, -hull.B * .58, high), (x, hull.B * .58, high), .11, .10, tone(TIMBER, .06, q))
-            for s in (-1, 1): p.beam((x - .10, s * hull.B * .46, high), (x - .16, s * hull.B * .52, -.05), .07, .07, tone(TIMBER, .08, q), caps=(0, 0)); p.beam((x + .10, s * hull.B * .46, high), (x + .16, s * hull.B * .52, -.05), .07, .07, tone(TIMBER, .08, q), caps=(0, 0))
+            for s in (-1, 1):
+                p.beam((x - .10, s * hull.B * .46, high), (x - .16, s * hull.B * .52, -.05), .07, .07, tone(TIMBER, .08, q), caps=(0, 0))
+                p.beam((x + .10, s * hull.B * .46, high), (x + .16, s * hull.B * .52, -.05), .07, .07, tone(TIMBER, .08, q), caps=(0, 0))
         T, rows = [.02, .06, .20, .45, .70, .90, .98], []
         for i, t in enumerate(T):
-            e = (0, .7, 1, 1, 1, .7, 0)[i]; row = [(v.x, v.y - snow * e * o, z - v.z + snow * e * h) for u, o, h in ((.70, 0, 0), (.62, .30, .35), (.40, .18, .85), (0, 0, 1)) for v in (hull.at(t, u),)]; rows.append(row + [(a, -b, c) for a, b, c in row[-2::-1]])
+            e = (0, .7, 1, 1, 1, .7, 0)[i]
+            row = [(v.x, v.y - snow * e * o, z - v.z + snow * e * h) for u, o, h in ((.70, 0, 0), (.62, .30, .35), (.40, .18, .85), (0, 0, 1)) for v in (hull.at(t, u),)]
+            rows.append(row + [(a, -b, c) for a, b, c in row[-2::-1]])
         p.grid([r[::-1] for r in rows], 'snow')
 
 
@@ -510,8 +655,12 @@ def broken_ice(p, seeds, cover, snowy=.45, seed=0, z=.03):
         if -1 in r or len(r) < 3 or c <= 0 or q.random() > c * 1.5: continue
         P = net_.vertices[r]; m = P.mean(0); P = P[np.argsort(np.arctan2(P[:, 1] - m[1], P[:, 0] - m[0]))]
         if np.abs(P - m).max() > 2.6: continue
-        loose = min(max(1.1 - c, 0), 1); a = q.uniform(-.5, .5) * loose; D = (P - m) @ np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]]) * (.965 - .24 * loose * q.uniform(.3, 1)); m = m + np.array([q.uniform(-.16, .16), q.uniform(-.16, .16)]) * loose; n = len(D); white = q.random() < snowy * c
-        V = [(m[0] + u, m[1] + v, z + o) for o in (-.05, (.07 if white else .0)) for u, v in D]; p.put(V, [tuple(range(n, 2 * n))] + [(j, (j + 1) % n, (j + 1) % n + n, j + n) for j in range(n)], [tone('snow' if white else q.choice(('#7fa6c4', '#93b7d0', '#6d93b6', '#a9cade')), .04, q)] + ['ice'] * n, 'snow' if white else 'ice', 30, gloss=0 if white else .5)
+        loose = min(max(1.1 - c, 0), 1); a = q.uniform(-.5, .5) * loose
+        D = (P - m) @ np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]]) * (.965 - .24 * loose * q.uniform(.3, 1))
+        m = m + np.array([q.uniform(-.16, .16), q.uniform(-.16, .16)]) * loose; n = len(D); white = q.random() < snowy * c
+        V = [(m[0] + u, m[1] + v, z + o) for o in (-.05, (.07 if white else .0)) for u, v in D]
+        faces = [tuple(range(n, 2 * n))] + [(j, (j + 1) % n, (j + 1) % n + n, j + n) for j in range(n)]; top = tone('snow' if white else q.choice(('#7fa6c4', '#93b7d0', '#6d93b6', '#a9cade')), .04, q)
+        p.put(V, faces, [top] + ['ice'] * n, 'snow' if white else 'ice', 30, gloss=0 if white else .5)
 
 def scatter(x0, x1, y0, y1, area, seed=0):
     """Scattered points, some close together and some far apart, about one per `area`."""

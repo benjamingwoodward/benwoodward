@@ -16,7 +16,7 @@ turned = lambda rot, v: np.array(Euler([math.radians(a) for a in rot]).to_matrix
 # ---------- reindeer ----------
 def reindeer(name, at, skull, turn, nape, throat, step, antlers=1., size=1., long=1., big=1., faces=3300, fur=None):
     """skull, turn: where the head sits and how it is turned. nape: the direction in which the neck runs into it. throat: the long hair below the neck.
-    step: how far each foot (fl, fr, bl, br) is ahead of its joint. size, long, big: all of it, the length of the trunk, the head."""
+    step: how far each foot (fl, fr, bl, br) is ahead of its joint. size, long, big: all of it, the length of the trunk, the head. The neck is a piece of its own: turned down with it, the head reaches the grass."""
     F = dict(coat='#7d6d5e', back='#524336', stripe='#46372d', pale='#c6b7a2', white='#ece4d6', leg='#4d3d32', hoof='#26211f', face='#5f4b3d', nose='#2f2623', horn='#866a4c', tip='#d9c7a5') | (fur or {})
     c, P0, nape = Clay(floor=0), np.array(skull), np.array(nape) / np.linalg.norm(nape); hx, hy, hz = skull; see = lambda P, f=seen_from(skull, turn): f(P) / big; neck = P0 - nape * .045 * big - np.array([0, 0, .025 if nape[1] > .8 else 0])
     y = lambda v: v * long
@@ -43,6 +43,7 @@ def reindeer(name, at, skull, turn, nape, throat, step, antlers=1., size=1., lon
     # cut the figure into the pieces that move
     for n, j in joint.items(): V, pieces[n], T = take(V, T, lambda P, j=j: np.maximum(P[:, 2] - j[2], np.hypot(P[:, 0] - j[0], P[:, 1] - j[1]) - .19), c)
     V, head, T = take(V, T, lambda P: np.maximum((neck - P) @ nape, np.linalg.norm(P - P0, axis=1) - .42 * big), c)
+    withers = np.array((0, y(.42), .92)); V, bow, T = take(V, T, lambda P: (withers - P) @ ((neck - withers) / np.linalg.norm(neck - withers)), c)
     trunk = [(F['back'], lambda P: .945 - P[:, 2] + .75 * np.abs(P[:, 0]) + np.maximum(P[:, 1] - y(.20), 0) * 1.3, .22), (F['pale'], near(P0 * .75 + np.array([0, y0, .90]) * .25, (.30, .32, .32)), .16), (F['white'], lambda P, g=Clay().limb([(*p[:3], p[3] * .9) for p in throat], 0): g(P) - .03, .05),
              (F['stripe'], lambda P: np.abs(P[:, 2] - .695 - .10 * P[:, 1] ** 2) - .045 * (1 - ((P[:, 1] + .02) / y(.26)) ** 2), .02), (F['white'], lambda P: np.maximum(P[:, 2] - .648 - .3 * (P[:, 1] + .03) ** 2, np.abs(P[:, 1] - y(.015)) - y(.205) - .9 * np.maximum(.10 - np.abs(P[:, 0]), 0)), 0), (F['white'], near((0, y(-.60), .855), (.110, .125, .16)), 0)]
     leg = [(F['leg'], lambda P: P[:, 2] - .47, .26), (F['pale'], lambda P: P[:, 2] - .112, 0), (F['hoof'], lambda P: P[:, 2] - .050, 0)]
@@ -50,10 +51,11 @@ def reindeer(name, at, skull, turn, nape, throat, step, antlers=1., size=1., lon
     S = lambda v: tuple(np.array(v) * size)
     with k.node(name + '_body', at), k.at(k=size):
         flesh(k, c, V, T, F['coat'], trunk); tail = Clay().limb([(0, y(-.40) - .135, .945, .030), (0, y(-.40) - .180, .885, .036, .030), (0, y(-.40) - .190, .815, .016)], .02); flesh(k, tail, *tail.mesh(150, .008), F['white'])
-        k.ball(1, neck, k=(.074, .080, .080), col=F['pale'], n=2)                       # stays behind the cut when the head turns
+    with k.node(name + '_neck', S(withers), parent=name + '_body'), k.at(k=size):       # the round pieces stay behind the cuts when neck and head turn
+        flesh(k, c, V, bow, F['coat'], trunk, at=withers); k.ball(1, neck - withers, k=(.074, .080, .080), col=F['pale'], n=2); k.ball(1, (0, -.015, .01), k=(.108, .168, .168), col=F['coat'], n=2)
     for n, j in joint.items():
         with k.node(f'{name}_leg_{n}', S(j), parent=name + '_body'), k.at(k=size): flesh(k, c, V, pieces[n], F['coat'], leg, at=j); k.ball(1, (0, 0, 0), k=(.045, .055, .075), col=F['coat'], n=2)
-    with k.node(name + '_head', S(neck), parent=name + '_body'), k.at(k=size):
+    with k.node(name + '_head', S(neck - withers), parent=name + '_neck'), k.at(k=size):
         flesh(k, c, V, head, F['pale'], face, at=neck)
         with k.at(*(P0 - neck), rx=turn[0], ry=turn[1], rz=turn[2], k=big):
             for s in (1, -1): k.ball(.0165, (s * .0535, .118, .008), k=(.75, 1.1, 1), col=EYE, n=2, gloss=.95)
@@ -284,6 +286,35 @@ def bird(name, at):
         with k.node(f'{name}_wing_{n}', tuple(root), parent=name + '_body'): flesh(k, w, *w.mesh(150, .004), black, [(white, band(lambda P: P[:, 1] + .002 + .5 * (P[:, 2] - .06), .0042), 0)], at=root)
 
 
+# ---------- the valley in spring ----------
+def sheep(name, at):
+    """A thick fleece on thin dark legs. The neck belongs to the head: turned down by 72 degrees, it grazes. It has no joints in its legs, because it hops."""
+    wool, face, inner = '#efe5d2', '#3b322e', '#7d6357'; P0, turn = np.array((0, .600, .790)), (-10, 0, 12); neck = np.array((0, .300, .560)); c = Clay().limb([(0, -.340, .575, .185, .175), (0, -.030, .580, .215, .205), (0, .260, .590, .180, .165)], 0, bend=2)
+    for i in range(40):                                                             # curls, evenly spread over the back and the flanks
+        y, a = -.50 + .94 * (i + .5) / 40, i * 2.39996; r = .205 * math.sqrt(max(1 - ((y + .03) / .60) ** 2, .1)); c.egg((r * .95 * math.cos(a), y, .582 + r * math.sin(a)), .088 + .016 * math.sin(i * 1.7), melt=.022)
+    with k.node(name + '_body', at):
+        flesh(k, c, *c.mesh(1000, .016), wool, gloss=0)
+        for x, y in ((-.105, .235), (.105, .235), (-.110, -.300), (.110, -.300)): k.cyl(.034, .42, (x, y, 0), col=face, r2=.046, n=7, b=0); k.cyl(.043, .06, (x, y + .012, 0), col='#1f1a19', n=7, b=0)
+    n = Clay().limb([(*neck, .150, .135), (0, .430, .670, .125, .110), (0, .530, .755, .100, .092)], 0, bend=2)
+    for i in range(12): t, a = (i + .5) / 12, i * 2.39996; r = .125 - .040 * t; n.egg(neck + (P0 - neck) * (.10 + .74 * t) + np.array((math.cos(a), -math.sin(a) * .6, math.sin(a) * .8)) * r * .8, .058 - .010 * t, melt=.02)
+    h = Clay()
+    with n.turn(P0, turn): n.egg((0, -.010, .062), (.068, .062, .046), melt=.02)
+    with h.turn(P0, turn): h.egg((0, .010, .004), (.066, .090, .068)).limb([(0, .050, -.012, .056, .050), (0, .130, -.034, .046, .038), (0, .178, -.044, .038, .036)], .02).limb([(.050, -.010, .028, .024, .012), (.125, -.030, .016, .034, .011), (.188, -.040, -.022, .014, .006)], .012, side=(0, .3, 1), both=True)
+    with k.node(name + '_head', tuple(neck), parent=name + '_body'):
+        flesh(k, n, *n.mesh(420, .014), wool, at=neck, gloss=0); flesh(k, h, *h.mesh(420, .010), face, [(inner, near((0, .196, -.046), (.026, .022, .020), seen_from(P0, turn)), .015)], at=neck)
+        with k.at(*(P0 - neck), rx=turn[0], rz=turn[2]): beads((.0580, .046, .018), .0110)
+
+def duck(name, at, drake=False):
+    """Swimming, z = 0 is the water. All in one piece: to eat it tips over as a whole, head down and tail up. A little larger than life, because it is always far away."""
+    body, breast, head, bill = ('#c3bcae', '#6d3b27', '#1f5e46', '#dcae3c') if drake else ('#8d6844', '#a88257', '#7d5a3a', '#c98338')
+    c = Clay().limb([(0, -.200, .066, .050, .062), (0, -.050, .052, .096, .112), (0, .115, .060, .092, .096)], 0, bend=2).limb([(0, -.190, .080, .038, .056), (0, -.300, .138, .012, .026)], .04).egg((.070, -.070, .100), (.052, .150, .052), (8, 0, 6), .015, both=True)
+    n = Clay().limb([(0, .150, .110, .066, .060), (0, .172, .185, .044, .042), (0, .184, .245, .042, .040)], 0, bend=2).egg((0, .206, .272), (.049, .062, .050), melt=.02); b = Clay().limb([(0, .250, .266, .019, .028), (0, .325, .252, .009, .032)], 0)
+    with k.node(name + '_body', at), k.at(k=1.25):
+        flesh(k, c, *c.mesh(400, .014), body, [(breast, lambda P: .085 - P[:, 1], 0), ('#26242a' if drake else body, lambda P: P[:, 1] + .185, 0), ('white', lambda P: P[:, 1] + .245, 0)])
+        flesh(k, n, *n.mesh(300, .010), head, [('white', lambda P: P[:, 2] - .176, 0), (breast, lambda P: P[:, 2] - .158, 0)] if drake else []); flesh(k, b, *b.mesh(60, .006), bill)
+        for s in (1, -1): k.ball(.0090, (s * .0455, .222, .286), col=EYE, n=1, gloss=.95)
+
+
 # ---------- seal ----------
 def seal(name, at):
     """A ringed seal, as in Lake Saimaa, resting on a skerry. z = 0 is the water."""
@@ -307,11 +338,11 @@ def seal(name, at):
 
 
 STAND = dict(skull=(0, .70, 1.19), turn=(-36, 0, 12), nape=(0, 1, 0), throat=[(0, .62, 1.05, .078, .060), (0, .53, .915, .104, .064), (0, .470, .755, .036, .028), (0, .455, .690, .008, .008)], step=(.05, -.05, -.06, .06))
-GRAZE = dict(skull=(.03, .77, .485), turn=(-74, 0, 8), nape=(0, .62, -.78), throat=[(.01, .62, .56, .085, .060), (0, .52, .52, .090, .060), (0, .46, .42, .036, .028), (0, .45, .36, .008, .008)], step=(.17, -.12, -.02, .13))
 CALF = dict(skull=(0, .60, 1.17), turn=(-26, 0, -16), nape=(0, .9, .43), throat=[(0, .52, 1.02, .070, .055), (0, .44, .90, .080, .058)], step=(.03, -.04, -.03, .05), antlers=0, size=.60, long=.80, big=1.22, faces=2100, fur=dict(coat='#8a6f56', back='#6b5340'))
-ALL = dict(deer=lambda at: reindeer('deer', at, **STAND), graze=lambda at: reindeer('graze', at, **GRAZE), calf=lambda at: reindeer('calf', at, **CALF),
+ALL = dict(deer=lambda at: reindeer('deer', at, **STAND), calf=lambda at: reindeer('calf', at, **CALF),
            fox=lambda at: fox('fox', at), curl=lambda at: curl('curl', at), husky=lambda at: husky('husky', at), cat=lambda at: cat('cat', at), walk=lambda at: walk('walk', at),
-           hen=lambda at: hen('hen', at), gull=lambda at: gull('gull', at), perch=lambda at: perch('perch', at), bird=lambda at: bird('bird', at), seal=lambda at: seal('seal', at))
+           hen=lambda at: hen('hen', at), gull=lambda at: gull('gull', at), perch=lambda at: perch('perch', at), bird=lambda at: bird('bird', at), seal=lambda at: seal('seal', at),
+           sheep=lambda at: sheep('sheep', at), duck=lambda at: duck('duck', at), drake=lambda at: duck('drake', at, True))
 if __name__ == '__main__':
     for i, n in enumerate(sys.argv[1:] or ALL): ALL[n]((i * 3, 0, 0))
     k.save()

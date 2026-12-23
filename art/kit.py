@@ -196,7 +196,10 @@ class Kit:
             for i in range(n):
                 quad = list(dict.fromkeys([A[i % len(A)], A[(i + 1) % len(A)], B[(i + 1) % len(B)], B[i % len(B)]]))
                 if len(quad) > 2: bm.faces.new(quad)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = self.object(bm, b, smooth=smooth); put(o, at, rot); return self.add(o, col, **kw)
+        outward = lambda: sum(f.calc_area() * f.normal.xy.dot(f.calc_center_median().xy.normalized()) for f in bm.faces)
+        bm.normal_update(); made = outward(); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if made > 0 > outward(): bmesh.ops.reverse_faces(bm, faces=bm.faces)                 # Blender can take the inside of an open tube for its outside
+        o = self.object(bm, b, smooth=smooth); put(o, at, rot); return self.add(o, col, **kw)
 
     def slab(self, outline, d, at=(0, 0, 0), rot=(0, 0, 0), col='cream', b=.03, seg=2, sub=0, cut=None, mid=True, smooth=35, taper=None, **kw):
         """An (x, z) outline pushed d deep along y: gables, car sides, brackets. cut: cutter() shapes to subtract."""

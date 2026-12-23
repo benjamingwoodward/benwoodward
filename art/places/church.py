@@ -85,6 +85,8 @@ def faces(k, Q, col, m='plain', sub=0, **kw):
             for v in range(nv): p = [at((u + x) / nu, (v + y) / nv) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]; T = [p[0], p[1], p[2]] + ([p[0], p[2], p[3]] if long(p[2], p[3]) > 1e-6 else []); P += T; N += [n] * len(T); C += [tone] * len(T)
     if P: triangles(k, np.array(P), np.array(N), np.array(C), m, **kw)
 
+def both(q): return [q, q[::-1]]                       # something thin that is seen from both sides
+
 SIDES = dict(f=(0, 1, 5, 4), r=(1, 2, 6, 5), b=(2, 3, 7, 6), l=(3, 0, 4, 7), t=(4, 5, 6, 7), u=(3, 2, 1, 0))
 
 def block(k, w, d, h, at=(0, 0, 0), rot=(0, 0, 0), col='white', m='plain', hide='u', top=(1, 1), sub=0, mid=False, **kw):
@@ -156,10 +158,11 @@ def weld(o): o.modifiers.new('w', 'WELD').merge_threshold = 1e-4
 
 def blanket(k, surf, outline, t=.22, gaps=(), cell=.95, seed=0):
     """One thick blanket of snow on a slope. surf(a, b): the point of the roof this far across and down (meters), and its normal.
-    outline, gaps: closed lines in the same measure, counterclockwise with b downward to the left. In the gaps the snow has slid off."""
+    outline, gaps: closed lines in the same measure. In the gaps the snow has slid off."""
     V, F = [], []; rings = []
     def add(a, b, h): p, n = surf(a, b); V.append(tuple(np.array(p) + np.array(n) * h * t * (1 + (.16 * perlin.noise(Vector((a * .7, b * .7, seed))) if h > .3 else 0))))
-    for sign, loop in [(-1, outline), *((1, g) for g in gaps)]:
+    left = lambda P: P if sum(a * d - c * b for (a, b), (c, d) in zip(P, P[1:] + P[:1])) > 0 else P[::-1]              # every line runs counterclockwise
+    for sign, loop in [(-1, left(outline)), *((1, left(g)) for g in gaps)]:
         for j, (e, h) in enumerate(EDGE):
             R = grow(loop, sign * e); n = len(R); i0 = len(V); [add(a, b, h) for a, b in R]
             if j: F += [(i0 - n + i, i0 - n + (i + 1) % n, i0 + (i + 1) % n, i0 + i) if sign < 0 else (i0 - n + i, i0 + i, i0 + (i + 1) % n, i0 - n + (i + 1) % n) for i in range(n)]
@@ -295,7 +298,7 @@ def lit(k, w, h, x=0, z=0, y=.34, bars=(1, 3), seed=None, spill=1.):
 HILL = 8.1                                             # height of the churchyard
 AT, TURN = (-29.8, 19.6), -10                          # the nave: its great gable looks down the lane and across the river
 W, D, H, RISE = 6.2, 9.0, 3.1, 5.59                    # width, length, height of the walls, height of the gable
-TOWER = (-24.2, 14.3)
+TOWER = (-24.42, 14.32)
 
 def plinth(k, L, h=.42, below=.9, out=.09, door=0):
     """The foot of a wall: rough granite that keeps the white wall apart from the white ground. door: width that stays free in the middle."""
@@ -323,27 +326,29 @@ def great_gable(k, front=True):
         a = arch(1.34, 2.14, 0, 0, 10); holes.append((a, .50, None)); red += follow(crown(a)[1:], .02, .30, .115, .025, radial=True)
         for s in (1, -1): a = arch(.62, 1.44, s * 1.90, .92, 8); holes.append((a, .36, None)); lit(k, .62, 1.44, s * 1.90, .92, .35, seed=.3 + .1 * s, spill=1.2); red += follow(crown(a)[1:], .02, .27, .10, .025, radial=True); cap(k, .60, .34, .10, (s * 1.90, .17, .91))
     else: a = arch(.92, 2.1, 0, .72, 8); holes.append((a, .40, None)); lit(k, .92, 2.1, 0, .72, .39, (2, 5), .3); red += follow(crown(a)[1:], .02, .28, .11, .025, radial=True)
-    foot = -.9 if front else -3.9; wall(k, [(-W / 2, foot), (W / 2, foot), (W / 2, H), (0, H + RISE), (-W / 2, H)], holes); bricks(k, red, 5); plinth(k, W, door=1.5 if front else 0, below=.9 if front else 3.0, h=.42 if front else -1.6)
+    foot = [(-W / 2, -.9), (W / 2, -.9)] if front else [(-W / 2, -.6), (0, -1.3), (W / 4, -3.0), (W / 2, -5.6)]         # in the north the hill falls away under the gable, there the white wall goes down into the snow
+    wall(k, [*foot, (W / 2, H), (0, H + RISE), (-W / 2, H)], holes); bricks(k, red, 5)
+    if front: plinth(k, W, door=1.5)
 
 def portal(k):
     """The doors under the great gable: straight leaves, a beam, and a half round window with spokes."""
     oak_door(k, 1.34, 1.46, .44, round=False); block(k, 1.34, .14, .13, (0, .42, 1.42), col=TAR, m='wood', hide='lru'); k.window(0, 1.54, 1.34, .62, .48, 'church', .97, .3, 1.4)
     for a in (45, 90, 135): c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); pole(k, [(.08 * c, .45, 1.55 + .08 * s), (.64 * c, .45, 1.55 + .58 * s)], .022, TAR, 'wood')
 
-def long_wall(k, windows, supports, foot):
-    """One long side of the nave. windows, supports: where they stand along it."""
+def long_wall(k, windows, supports, deep=.9):
+    """One long side of the nave. windows, supports: where they stand along it. deep: how far its left end goes down, where the hill falls away."""
     holes, red = [], []
     for i, x in enumerate(windows): a = arch(.70, 1.58, x, .86, 8); holes.append((a, .40, None)); lit(k, .70, 1.58, x, .86, .39, (1, 3), .2 + .2 * i, 1.2); red += follow(crown(a)[1:], .02, .28, .105, .025, radial=True); cap(k, .68, .36, .10, (x, .18, .85))
-    wall(k, [(-D / 2, -.9), (D / 2, -.9), (D / 2, H + .15), (-D / 2, H + .15)], holes); bricks(k, red, 7); plinth(k, D)
+    wall(k, [(-D / 2, -deep), (-D / 2 + .8, -deep), (-D / 2 + .8, -.9), (D / 2, -.9), (D / 2, H + .15), (-D / 2, H + .15)] if deep > .9 else rect(D, H + 1.05, 0, -.9), holes); bricks(k, red, 7); plinth(k, D)
     for x in supports:
-        with k.at(x): buttress(k, foot=foot)
+        with k.at(x): buttress(k, foot=deep if x == supports[0] else .9)
 
 def nave(k):
     with k.at(*AT, HILL, TURN):
         with k.at(0, -D / 2): great_gable(k); portal(k)
         with k.at(0, D / 2, rz=180): great_gable(k, False)
-        with k.at(W / 2, 0, rz=90): long_wall(k, (-3.05, -.85, 3.35), (-4.12, -1.95, 4.12), .9)
-        with k.at(-W / 2, 0, rz=-90): long_wall(k, (3.05, .55), (-4.12, 1.80, 4.12), 2.2)
+        with k.at(W / 2, 0, rz=90): long_wall(k, (-3.05, -.85, 3.35), (-4.12, -1.95, 4.12))
+        with k.at(-W / 2, 0, rz=-90): long_wall(k, (3.05, .55), (-4.12, 1.80, 4.12), 5.6)
         for s in (1, -1):
             with k.at(s * (W / 2 - .36), -D / 2): buttress(k, .62, 2.5, .64)
         top = H + RISE + .17; crack = soft([(-3.3, 1.95), (-1.2, 2.5), (1.0, 2.35), (2.9, 1.75), (3.5, 1.35), (1.4, 1.95), (-.9, 2.1), (-2.6, 1.7)], 3); other = soft([(-3.4, 2.9), (-1.7, 3.3), (.2, 3.0), (1.3, 2.5), (-.1, 2.62), (-1.8, 2.85)], 3)
@@ -372,12 +377,12 @@ def porch(k):
         candle_lamp(k, (0, -d + .16, 1.10), .95, 5.5, 1.2, 'lamp', snow=False)
 
 def sacristy(k):
-    """The low lean-to on the west side, with a warm window, a red door and a smoking chimney."""
+    """The low lean-to on the west side, with a warm window, a red door and a smoking chimney. Its north corner stands on the slope, so its walls go down deeper there."""
     w, d = 2.7, 1.7; rise, run = 1.0, 2.06
     with k.at(-W / 2, 2.55, 0, -90):
-        with k.at(0, -d): a = arch(.56, .92, -.35, .52, 6); wall(k, rect(w, 4.0, 0, -2.4), [(a, .30, None)], .7); lit(k, .56, .92, -.35, .52, .29, (1, 1), .4); plinth(k, w, .34, 2.2); cap(k, .54, .28, .09, (-.35, .14, .51))
+        with k.at(0, -d): a = arch(.56, .92, -.35, .52, 6); wall(k, [(-w / 2, -5.6), (-.65, -3.2), (.1, -1.2), (w / 2, -.9), (w / 2, 1.6), (-w / 2, 1.6)], [(a, .30, None)], .7); lit(k, .56, .92, -.35, .52, .29, (1, 1), .4); cap(k, .54, .28, .09, (-.35, .14, .51))
         for s in (1, -1):
-            with k.at(s * w / 2, -d / 2, rz=90 * s): wall(k, [(-d / 2, -2.4), (d / 2, -2.4), (d / 2, 2.62), (-d / 2, 1.62)] if s > 0 else [(-d / 2, -2.4), (d / 2, -2.4), (d / 2, 1.62), (-d / 2, 2.62)], [(arch(.70, 1.45, 0, 0, 8), .20, None)] if s > 0 else [], .8)
+            with k.at(s * w / 2, -d / 2, rz=90 * s): wall(k, [(-d / 2, -.9), (d / 2, -.9), (d / 2, 2.62), (-d / 2, 1.62)] if s > 0 else [(-d / 2, -3.2), (d / 2, -5.8), (d / 2, 1.62), (-d / 2, 2.62)], [(arch(.70, 1.45, 0, 0, 8), .20, None)] if s > 0 else [], .8)
         with k.at(w / 2, -d / 2, rz=90): oak_door(k, .70, 1.45, .19, '#8b2f22'); block(k, .9, .5, .15, (0, -.24, -.13), col=ROCK, m='stone')
         n = np.array((-rise, d)) / math.hypot(rise, d); surf = lambda a, b: ((a, -b * d / math.hypot(rise, d), 2.72 - b * rise / math.hypot(rise, d) - (1.6 * (b - run) ** 2 if b > run else 0)), (0, n[0], n[1])); x = w / 2 + .2
         faces(k, [[surf(-x, run)[0], surf(x, run)[0], tuple(np.array(surf(x, run)[0]) + (0, .02, -.14)), tuple(np.array(surf(-x, run)[0]) + (0, .02, -.14))][::-1]], TAR, 'wood', 1.2)

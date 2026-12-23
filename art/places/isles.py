@@ -92,14 +92,6 @@ def lighthouse(x, y, z, tall=13):
         for i in range(8): a = i * .785; k.cyl(.05, .9, (1.7 * math.cos(a), 1.7 * math.sin(a), tall * .87), col='char', m='metal', n=4, b=0)
     with k.node('beacon', (x, y, z + tall * .93)): k.box(1.5, .34, .8, (0, 0, 0), col='#fff1cf', m='led', b=0, mid=True, glow=1.)
 
-def drawn(x, y, long, wide, high, seed, turn=-38.):
-    """The next island. It is not built yet, so it is only height lines, a survey pole and the outline of a house."""
-    q = np.random.default_rng(seed); d, s = heading(turn), heading(turn + 90); o = np.array([x, y, 0.]); wob = [(q.integers(2, 5), q.uniform(0, 6.28), q.uniform(.04, .09)) for _ in range(3)]
-    for i, f in enumerate((1, .84, .67, .49, .30)):    # five height lines, smaller and higher
-        P = [o + (d * math.cos(a) * long / 2 * (.8 if math.cos(a) > 0 else 1) + s * math.sin(a) * wide / 2) * f * (1 + sum(k_ * math.sin(n * a + p) for n, p, k_ in wob)) - d * long * .06 * i + (0, 0, .35 + high * i / 4.4) for a in np.linspace(0, 6.283, 22, endpoint=False)]; k.tube([tuple(p) for p in P], .13, closed=True, round=False, n=3, col='signal', m='led', glow=.8)
-    t = o - d * long * .24 + (0, 0, .35 + high * 4 / 4.4)
-    with k.at(*t, rz=turn + 90): W, D, H, R = 2.4, 1.9, 3.0, 5.0; line = lambda *P: k.tube(P, .10, round=False, n=3, col='signal', m='led', glow=.8); [line((-W, v, 0), (-W, v, H), (-W, 0, R), (W, 0, R), (W, v, H), (W, v, 0), (-W, v, 0)) for v in (-D, D)]; [line((u, -D, H), (u, D, H)) for u in (-W, W)]
-
 
 # ---------- where they lie ----------
 # South-east and east: spring. Low rose backs with fresh green, and far out the lighthouse one sees from the start.
@@ -110,9 +102,9 @@ h = isle(214, -22, 96, 30, 8.5, 'spring', 11, 5); forest(h, 206, -16, 46, 30, 8,
 # East and north-east: summer
 h = isle(120, 26, 32, 14, 4.4, 'summer', 21, 4, stones=2); grove(h, 117, 28, 4, 5, 2, ('birch', 'pine'), 4)
 h = isle(150, 78, 50, 20, 6.4, 'summer', 23, 5, stones=2); grove(h, 146, 81, 6, 8, 3, ('pine',), 5)
-isle(92, 58, 10, 5, 1.5, 'summer', 25, 2, cap=0, stones=2); drawn(104, 112, 46, 24, 7.5, 6)
-# North: autumn, then the first snow. The white mark stands where the road bends to the west.
-h = isle(26, 122, 44, 18, 5.6, 'autumn', 31, 5, stones=2); grove(h, 22, 125, 6, 7, 3, ('birch', 'pine', 'birch'), 7)
+isle(92, 58, 10, 5, 1.5, 'summer', 25, 2, cap=0, stones=2); isle(96, 98, 20, 9, 2.6, 'summer', 27, 3, stones=2)
+# North: autumn, then the first snow. The white mark stands where the road bends to the west. Between the two isles before it the water stays empty: there the next island is drawn, see next.py.
+h = isle(-6, 126, 42, 18, 5.6, 'autumn', 31, 5, stones=2); grove(h, -10, 129, 6, 7, 3, ('birch', 'pine', 'birch'), 7)
 h = isle(-46, 106, 24, 11, 3.6, 'winter', 33, 4, stones=1); sea_mark(-48, 107.5, h(-48, 107.5))
 h = isle(-34, 212, 104, 32, 9., 'winter', 35, 5); forest(h, -42, 218, 48, 33, 9, 10, 8, True)
 # West: snow, low sun behind dark trees

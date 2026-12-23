@@ -6,8 +6,8 @@ because every piece becomes a stroke of its own and the strokes then follow the 
 from parts import *
 from island import ground, road_at
 
-COPPER, CEDAR, CEDAR_DARK, BASALT, WET = '#dd9258', '#b97a4a', '#7d4b30', '#4a4c55', '#383b45'
-WARM, CYAN = '#ffbd6b', '#3fc4ee'                        # the two colors of light lines. Their glow stays low (.2 to .3): more of it only makes them white
+COPPER, CEDAR, CEDAR_DARK, BASALT, WET = '#cf6f3c', '#b97a4a', '#7d4b30', '#4a4c55', '#383b45'
+WARM, CYAN = '#ff9444', '#3fc4ee'                        # the two colors of light lines. Their glow stays low (.2 to .3): more of it only makes them white
 
 
 # ---------- drawing helpers ----------
@@ -162,15 +162,11 @@ def ribbon(points, w):
 
 def check_mark(s=1, w=.24): return ribbon([(-.46 * s, .02 * s), (-.12 * s, -.32 * s), (.48 * s, .36 * s)], w)
 
-def arrow(s=1, w=.26):
-    """An arrow that points up, s tall, standing on z = 0."""
-    h = .46 * s; return [(-w / 2, 0), (w / 2, 0), (w / 2, s - h), (h * .86, s - h), (0, s), (-h * .86, s - h), (-w / 2, s - h)]
-
-def round_arrow(r=1, w=.24, a0=38, turn=262, n=16):
+def round_arrow(r=1, w=.24, a0=38, turn=262, n=30):
     """An arrow that comes back to where it began: the sign for a return, and for doing something again."""
     arc = lambda q, a, b: [(q * math.cos(t), q * math.sin(t)) for t in (math.radians(a + (b - a) * i / n) for i in range(n + 1))]
-    t = math.radians(a0); out, along = Vector((math.cos(t), math.sin(t))), Vector((math.sin(t), -math.cos(t))); wing = lambda e: tuple(out * (r + e * w * 1.05))
-    return arc(r + w / 2, a0, a0 + turn) + arc(r - w / 2, a0 + turn, a0) + [wing(-1), tuple(out * (r - w * .25) + along * w * 1.75), wing(1)]
+    t = math.radians(a0); out, along = Vector((math.cos(t), math.sin(t))), Vector((math.sin(t), -math.cos(t))); wing = lambda e: tuple(out * (r + e * w * 1.30))
+    return arc(r + w / 2, a0, a0 + turn) + arc(r - w / 2, a0 + turn, a0) + [wing(-1), tuple(out * (r - w * .25) + along * w * 2.0), wing(1)]
 
 def board(k, id, w, h, at, rz=0, col='#262a38', rim=.11, deep=.30, light=0):
     """A light box for numbers. The browser fills panel `id`. The back lies well behind the panel, so that no brush stroke reaches over it."""
@@ -243,11 +239,6 @@ def pendant(k, at, drop=.5, r=.24, col='char', p=.5, reach=5, color='lamp'):
 def mug(k, at=(0, 0, 0), col='cream', rz=0):
     k.cyl(.055, .13, at, col=col, m='plaster', n=8, b=0)
 
-def books(k, n=5, at=(0, 0, 0), rz=0, h=.26, seed=0):
-    q = random.Random(seed); x = 0
-    with k.at(*at, rz=rz):
-        for i in range(n): t = q.uniform(.05, .08); block(k, t, h * .7, h * q.uniform(.75, 1.05), (x + t / 2, 0, 0), (0, q.uniform(-1, 1), 0), q.choice(['duck', 'cream', 'mustard', 'falu', 'navy', 'sage', 'white', 'orange']), m='cloth'); x += t
-
 
 # ---------- glass tubes ----------
 def carried(path):
@@ -258,12 +249,12 @@ def carried(path):
         s = (t.cross(Vector((0, 0, 1))) if abs(t.z) < .9 else Vector((1, 0, 0))) if s is None else s; s = (s - t * s.dot(t)).normalized(); out.append((p, t, s, s.cross(t)))
     return out
 
-def band(k, p, t, r, w=.10, th=.03, n=10, **kw):
+def band(k, p, t, r, w=.10, th=.03, n=18, **kw):
     """A thin hoop around a pipe that runs in direction t through p."""
     s = t.cross(Vector((0, 0, 1))) if abs(t.z) < .9 else Vector((1, 0, 0)); s.normalize(); u = s.cross(t); V, F = [], []
     for z, q in ((-w / 2, r), (-w / 2, r + th), (w / 2, r + th), (w / 2, r)): V += [p + t * z + (s * math.cos(a) + u * math.sin(a)) * q for a in (math.tau * i / n for i in range(n))]
     for j in range(3): F += [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for i in range(n)]
-    k.mesh(V, F, smooth=0, **kw)
+    k.mesh(V, F, smooth=40, **kw)
 
 def glass_tube(k, path, r=.22, every=1.3, col=COPPER, light=CYAN):
     """A see-through pipe held by hoops, with a line of light along its floor. Without the glass it still reads as a tube."""
@@ -271,5 +262,5 @@ def glass_tube(k, path, r=.22, every=1.3, col=COPPER, light=CYAN):
     for p, t, s, u in C[n // 2::n]: band(k, p, t, r, col=col, m='metal', gloss=.6)
     low = [p + (Vector((0, 0, -1)) - t * -t.z).normalized() * r * .86 if abs(t.z) < .97 else p + u * r * .86 for p, t, s, u in C[::3]]
     if light: line(k, low, light, r=.024, glow=.20)
-    with glass(k): k.tube([tuple(p) for p in P[::3]], r, col='#dff2f6', m='glass', n=12, round=False, gloss=1)
+    with glass(k): k.tube([tuple(p) for p in P[::3]], r, col='#dff2f6', m='glass', n=16, round=False, gloss=1)
     return C

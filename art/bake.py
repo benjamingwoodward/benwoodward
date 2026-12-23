@@ -18,7 +18,7 @@ LAMP_MAX = 6.                                          # the brightest lamp ligh
 _g = {}
 
 
-def packs(): return sorted(f[:-4] for f in os.listdir(BUILD) if f.endswith('.npz') and f not in ('island.npz', 'ground-mesh.npz') and os.path.exists(os.path.join(BUILD, f[:-4] + '.json')))
+def packs(): return sorted(f[:-4] for f in os.listdir(BUILD) if f.endswith('.npz') and f not in ('island.npz', 'ground-mesh.npz', 'test.npz') and os.path.exists(os.path.join(BUILD, f[:-4] + '.json')))
 def load(name): return dict(np.load(os.path.join(BUILD, name + '.npz'))), json.load(open(os.path.join(BUILD, name + '.json')))
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
 def lin(a): a = np.asarray(a, float); return np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)

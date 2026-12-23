@@ -19,6 +19,7 @@ def land(x, y): return ground(*world(x, y)) - FLOOR
 # ---------- the loop ----------
 MID, BEND, WEST, EAST = .85, 2.4, -5.4, 1.7             # two straight runs and two half circles: the middle line, the radius, the centers
 WALL = -1.5                                             # the concrete wall that the loop passes twice
+HOLE, WIDE = 1.08, .95                                  # middle height and radius of the round door in it
 SIDE, ARC = EAST - WEST, math.pi * BEND; ROUND = 2 * (SIDE + ARC); STEP = ROUND / (2 * round(ROUND / .30))
 AT_RING, AT_GATE = WALL - WEST, 2 * SIDE + 1.5 * ARC    # meters along the loop
 
@@ -36,7 +37,7 @@ def loop_path():
     return [Vector((x, y, float(h))) for (x, y), h in zip(out, z)]
 
 LOOP = loop_path(); FRAME = frames(LOOP, True)
-CUTS = [round(s / STEP) for a, b, n in ((0, SIDE, 5), (SIDE, SIDE + ARC, 12), (SIDE + ARC, 2 * SIDE + ARC, 6), (2 * SIDE + ARC, ROUND, 12)) for s in np.linspace(a, b, n, endpoint=False)]      # short pieces in the bends
+CUTS = [round(s / STEP) for a, b, n in ((0, SIDE, 5), (SIDE, SIDE + ARC, 22), (SIDE + ARC, 2 * SIDE + ARC, 8), (2 * SIDE + ARC, ROUND, 22)) for s in np.linspace(a, b, n, endpoint=False)]      # short pieces in the bends
 def along(s): return FRAME[round(s / STEP) % len(LOOP)]
 
 @contextmanager
@@ -66,12 +67,14 @@ def package(w, d, h, col=CARTON, tape='orange', at=(0, 0, 0), rz=0, label=True):
         block(k, w, d, h, col=col, m='plain', j=.05); block(k, .13, d + .07, .035, (0, 0, h), col=tape); [block(k, .13, .035, h * .55, (0, s * (d / 2 + .017), h * .45), col=tape) for s in (1, -1)]
         if label: block(k, w * .30, .035, h * .40, (w * .29, -d / 2 - .017, h * .28), col='white')
 
-def storefront(wall, stripe, roof, w=.82, d=.60, h=.46):
-    """A web store as a small model: awning, lit window, door. It rides the conveyor to be opened."""
-    with k.at(rz=90):                                   # its front looks to the right of the way it travels, where the road is
-        block(k, w, d, h, col=wall, m='plaster'); block(k, w * .46, .05, h * .46, (-w * .19, -d / 2 - .01, h * .13), col='#ffc35e', m='led', glow=.35); block(k, w * .24, .05, h * .62, (w * .29, -d / 2 - .01, 0), col=roof, m='wood')
-        for i in range(4): x = w * 1.06 * (i / 4 - .5); prism(k, [(-d / 2, h * .82), (-d / 2, h * 1.02), (-d / 2 - .28, h * .76), (-d / 2 - .28, h * .58)], x, x + w * 1.06 / 4, col='white' if i % 2 else stripe, m='cloth')
-        k.slab([(-w * .57, h), (w * .57, h), (0, h + .27)], d * 1.1, col=roof, m='shingle', b=0)
+def storefront(wall, stripe, roof, w=.80, d=.72, h=.46):
+    """A web store as a small corner shop: a striped awning and a lit window on the two sides that the road sees. It rides the conveyor to be opened."""
+    block(k, w, d, h, col=wall, m='plaster'); top = [(w * .56, d * .56), (-w * .56, d * .56), (-w * .56, -d * .56), (w * .56, -d * .56)]
+    k.mesh([(x, y, h) for x, y in top] + [(0, d * .12, h + .27), (0, -d * .12, h + .27)], [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5), (3, 0, 4, 5)], keep=True, smooth=0, col=roof, m='shingle')
+    for turn, wide, deep in ((180, w, d), (90, d, w)):   # +y is the way it travels, +x is to the right of it
+        with k.at(rz=turn):
+            block(k, wide * .52, .05, h * .48, (-wide * .17, -deep / 2 - .01, h * .10), col='#ffc35e', m='led', glow=.26); block(k, wide * .22, .05, h * .62, (wide * .30, -deep / 2 - .01, 0), col=roof, m='wood')
+            for i in range(4): x = wide * (i / 4 - .5); prism(k, [(-deep / 2, h * .84), (-deep / 2, h * 1.02), (-deep / 2 - .13, h * .80), (-deep / 2 - .13, h * .62)], x, x + wide / 4, col='white' if i % 2 else stripe, m='cloth')
 
 def freight():
     """What rides on the loop: parcels from the building, stores on their way to the gate."""
@@ -83,7 +86,7 @@ def freight():
 
 
 # ---------- the terrace ----------
-def bow(y0, x0, x1, y1=5.3, n=12):
+def bow(y0, x0, x1, y1=5.3, n=26):
     """The plan of the terrace, counterclockwise: straight in front, and the whole left end round, like the loop on top of it."""
     r, cy = (y1 - y0) / 2, (y1 + y0) / 2; return [(x1, y0), (x1, y1)] + [(x0 + r * math.cos(t), cy + r * math.sin(t)) for t in (math.radians(90 + 180 * i / n) for i in range(n + 1))]
 
@@ -94,10 +97,14 @@ def terrace():
     skirt(k, base, [-6.6, -5, -3.6, -2.4, -1.4, -.7, -.24], col=CONCRETE, m='stone'); line(k, [(x * 1.004, y + (.035 if y > MID else -.035), -.20) for x, y in top[1:] + top[:1]], WARM)
     pavement(k, [(5.25, -3.05), (10.9, -3.05), (10.9, 5.1), (5.25, 5.1)], -.09, 1.1, col='#6f6c7c', m='cobble'); skirt(k, [(5.2, -3.05), (10.9, -3.05), (10.9, 5.1), (5.2, 5.1)], [-6.4, -4.6, -3, -1.6, -.6, -.09], col=CONCRETE, m='stone')
     # a bench of cedar follows the round end, and a railing the valley side
-    P = [(x + WEST, y + MID, 0) for x, y, _ in circle(4.12, 9, a0=122, a1=243)]; sweep(k, P, bar(-.20, .20, 0, .36), col=CONCRETE, m='stone'); sweep(k, P, bar(-.29, .29, .36, .46), col=CEDAR, m='wood'); line(k, [(WEST + (x - WEST) * 1.06, MID + (y - MID) * 1.06, .30) for x, y, _ in P], WARM)
+    P = [(x + WEST, y + MID, 0) for x, y, _ in circle(4.12, 20, a0=122, a1=243)]; sweep(k, P, bar(-.20, .20, 0, .36), col=CONCRETE, m='stone'); sweep(k, P, bar(-.29, .29, .36, .46), col=CEDAR, m='wood'); line(k, [(WEST + (x - WEST) * 1.06, MID + (y - MID) * 1.06, .30) for x, y, _ in P], WARM)
     rail(k, [(10.75, 4.95, -.09), (5.3, 4.95, -.09)], post=DARK, m='metal'); rail(k, [(5.2, 5.1, 0), (WEST, 5.1, 0)] + [(x + WEST, y + MID, 0) for x, y, _ in circle(4.25, 3, a0=101, a1=122)], post=DARK, m='metal')
-    # the sign of the house, large on the wall over the valley
-    sign(k, round_arrow(1.30, .50), .10, (.4, 5.05, -2.75), (0, 0, 180), '#ffe2b0', glow=.16)
+    # the wall over the valley: pilasters, two long lit windows, red vines, and between them the sign of the house
+    for x in (-4.9, -1.75, 2.55, 5.0, 10.7): block(k, .36, .24, 6.3, (x, 5.02 if x < 5.1 else 5.16, -6.56), col='#d8ccba', m='stone')
+    for x, y in ((-3.35, 4.94), (7.9, 5.12)):
+        with k.at(x, y, 0, rz=180): pane(0, -2.35, 2.2, 1.15, nx=3, seed=.3 + x * .05)
+    for i, x in enumerate((-4.6, -3.9, 3.3, 4.0, 9.6, 10.3)): crown(k, .42, (x, 5.12 if x < 5 else 5.2, -.45 - .3 * (i % 2)), [AUTUMN[2], AUTUMN[0]], n=16, kk=(1.2, .45, 1.2), size=.18, seed=60 + i)
+    sign(k, round_arrow(1.12, .44), .10, (.4, 5.05, -1.85), (0, 0, 180), '#ffd592', glow=.20)
 
 
 # ---------- the building ----------
@@ -113,7 +120,7 @@ def pane(x, z, w, h, y=0, nx=2, frame=DARK, room='office', seed=None):
 def hall():
     pavement(k, [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)], .06, 1.1, col='#c2ab92', m='stone', gloss=.35); block(k, X1 - X0, .10, .06, ((X0 + X1) / 2, Y0 + .02, 0), col='#d8ccba', m='stone')
     # the concrete wall to the left: a round hole for the loop to go in, a slot for it to come out
-    with k.at(WALL, MID, 0, rz=-90): k.slab([(MID - Y1, 0), (MID - Y0, 0), (MID - Y0, HALL), (MID - Y1, HALL)], .24, col=CONCRETE, m='stone', b=0, sub=1.2, cut=[cutter('cyl', 1.06, 1, (BEND, 0, 1.18), (90, 0, 0), n=20), cutter('box', size=(1.40, 1, 1.12), at=(-BEND, 0, 2.36))])
+    with k.at(WALL, MID, 0, rz=-90): k.slab([(MID - Y1, 0), (MID - Y0, 0), (MID - Y0, HALL), (MID - Y1, HALL)], .24, col=CONCRETE, m='stone', b=0, sub=1.2, cut=[cutter('cyl', WIDE + .06, 1, (BEND, 0, HOLE), (90, 0, 0), n=20), cutter('box', size=(1.40, 1, 1.12), at=(-BEND, 0, 2.36))])
     with k.at(WALL, MID + BEND, 0, rz=-90): [block(k, *s, col=DARK, m='metal') for s in ((.14, .40, 1.40, (.77, 0, 1.68)), (.14, .40, 1.40, (-.77, 0, 1.68)), (1.68, .40, .14, (0, 0, 1.66)))]
     # posts and one beam towards the road, glass towards the valley
     for x in (WALL + .02, 1.8, X1 - .08): block(k, .26, .22, HALL, (x, Y0 + .02, 0), col=DARK, m='metal')
@@ -121,7 +128,7 @@ def hall():
     for x in (X0 + .06, .15, 1.8, 3.45, X1 - .06): block(k, .13, .14, HALL, (x, Y1, 0), col=DARK, m='metal')
     for z in (0, 1.0, HALL - .16): block(k, X1 - X0, .12, .12, ((X0 + X1) / 2, Y1, z), col=DARK, m='metal')
     with glass(k): sheet(k, [(X0, Y1, .1), (X1, Y1, .1), (X1, Y1, HALL - .1), (X0, Y1, HALL - .1)], [(0, 1, 2, 3)], both=True, col='#dff2f6', m='glass', gloss=1)
-    for x in (.1, 1.8, 3.5): block(k, .16, Y1 - Y0 - .2, .24, (x, (Y0 + Y1) / 2, HALL - .27), col=CEDAR_DARK, m='wood')
+    for x in (.1, 1.8, 3.5): block(k, .16, 5.3, .24, (x, -.15, HALL - .27), col=CEDAR_DARK, m='wood'); block(k, .16, 1.8, .10, (x, 3.4, HALL - .12), col=CEDAR_DARK, m='wood')       # thinner over the loop, so that the stores fit under them
     # the right wall with two loading docks under one long roof
     plane(k, (X1 + .02, Y0, -.1), (0, Y1 - Y0, 0), (0, 0, HALL + .1), 1.2, col=CEDAR, m='boards'); plane(k, (X1 - .05, Y0, 0), (0, 0, HALL), (0, Y1 - Y0, 0), 1.2, col='#b98350', m='boards')
     for y in (-1.45, 2.2):
@@ -138,8 +145,8 @@ def hall_inside():
     for x in (-1.1, .8, 2.7, 4.5): block(k, .09, .74, 1.65, (x, 3.62, 0), col=DARK, m='metal')
     for x, z, w, h, c, t in ((-.55, .19, .80, .52, CARTON, 'orange'), (.35, .19, .60, .40, 'white', 'teal'), (1.35, .19, .74, .58, '#dfb072', 'orange'), (2.2, .19, .62, .36, CARTON, 'white'), (3.25, .19, .80, .50, '#2f8f86', 'white'), (4.05, .19, .56, .42, CARTON, 'orange'),
                              (-.70, .99, .56, .40, 'orange', 'white'), (.20, .99, .78, .52, CARTON, 'teal'), (1.25, .99, .60, .34, '#dfb072', 'orange'), (2.1, .99, .72, .50, 'white', 'orange'), (3.2, .99, .60, .44, CARTON, 'orange'), (4.0, .99, .62, .54, '#dfb072', 'teal')): package(w, .56, h, c, t, (x, 3.60, z), 0, label=False)
-    for x, y in ((-.55, 1.0), (1.2, .6), (3.0, 1.1)): pendant(k, (x, y, HALL - .05), .45, .30, GREEN, .80, 5.5)
-    k.lamp(.4, MID - BEND, HALL - .45, 4.2, p=.42, size=.05, halo=.2); k.lamp(3.2, MID - BEND - .2, HALL - .45, 4.2, p=.42, size=.05, halo=.2)
+    for x, y in ((-.55, 1.0), (1.2, .6), (3.0, 1.1)): pendant(k, (x, y, HALL - .05), .45, .30, GREEN, 1.0, 5.5)
+    k.lamp(.4, MID - BEND, HALL - .45, 4.4, p=.58, size=.05, halo=.2); k.lamp(3.2, MID - BEND - .2, HALL - .45, 4.4, p=.58, size=.05, halo=.2)
     # three cables run from the servers along the ceiling to the table
     for i, c in enumerate(('orange', 'signal', 'white')): y = -2.52 + i * .12; k.tube([(4.05, y + .1, 2.3), (4.0, y, 2.62), (3.7, y, 2.68), (.8, y, 2.68), (.62, y + .3, 2.66), (.6, 2.4, 2.66)], .036, col=c, m='plain', n=5)
     servers()
@@ -204,8 +211,8 @@ def office_inside():
 
 
 # ---------- the roof ----------
-def wordmark(h, d, **kw):
-    """The four letters of the Redo logo as solid shapes, read from the drawing the site already uses. Stands on z = 0, centered, facing -y. Returns its width."""
+def wordmark(h, d, col, shift=0, **kw):
+    """The four letters of the Redo logo as solid shapes, read from the drawing the site already uses. Stands on z = 0, centered, facing -y, moved by `shift` along y. Returns its width."""
     path = max(re.findall(r'd="([^"]+)"', open(HERE + '/../public/redo-logo-knockout.svg').read()), key=len); word = re.findall(r'[A-Za-z]|-?\d*\.?\d+', path); loops, i, cmd, x, y = [], 0, '', 0., 0.
     take = lambda n: [float(v) for v in word[i:i + n]]
     while i < len(word):
@@ -222,29 +229,30 @@ def wordmark(h, d, **kw):
     for q in loops:
         q = [p for j, p in enumerate(q) if math.dist(p, q[j - 1]) > .05]; sp = cu.splines.new('POLY'); sp.points.add(len(q) - 1); sp.use_cyclic_u = True
         for pt, (px, py) in zip(sp.points, q): pt.co = ((px - (left + right) / 2) * s, (low - py) * s, 0, 1)
-    o = bpy.data.objects.new('word', cu); SCENE.collection.objects.link(o); put(o, (0, 0, 0), (90, 0, 0)); k.add(o, '#ffecca', m='sign', **kw); return (right - left) * s
+    o = bpy.data.objects.new('word', cu); SCENE.collection.objects.link(o); put(o, (0, shift, 0), (90, 0, 0)); k.add(o, col, m='sign', **kw); return (right - left) * s
 
 def roof_garden():
     z = ROOF; q = random.Random(3)
     # the word stands on the corner, turned to the road, like the signs on the roofs of old factories
-    with moving(k, 'letters_redo', -1.25, -1.2, z + .38, rz=-42): W = wordmark(1.32, .24, glow=.32)
+    with moving(k, 'letters_redo', -1.25, -1.2, z + .38, rz=-42): wordmark(1.32, .26, '#ff8b3d', .05, glow=.14); W = wordmark(1.32, .06, '#fff0d8', -.12, glow=.32)       # a pale face, an amber body
     with k.at(-1.25, -1.2, z, rz=-42):
-        for h in (.30, .98): block(k, W + .1, .10, .10, (0, .28, h), col=DARK, m='metal')
-        for i in range(4): x = (i / 3 - .5) * (W - .6); block(k, .12, .12, 1.45, (x, .36, 0), col=DARK, m='metal'); k.tube([(x, .40, 1.30), (x, 1.25, 0)], .05, col=DARK, m='metal', n=4, round=False)
+        block(k, W + .3, .34, .12, (0, 0, .26), col=DARK, m='metal'); [block(k, .16, .16, .28, ((i / 3 - .5) * (W - .6), 0, 0), col=DARK, m='metal') for i in range(4)]
         for x in (-1.3, 1.3): k.lamp(x, -.85, .55, 4.6, '#fff0d8', .42, .05, 0)
-    for x, y, w, d, seed in ((-3.05, 2.2, .60, 3.6, 1), (2.9, -3.25, 3.6, .60, 2), (5.35, .9, .60, 6.4, 4)):          # planters along the edges
+    for x, y, w, d, seed in ((-3.05, 2.2, .60, 3.6, 1), (2.95, -3.28, 3.5, .60, 2), (5.35, .3, .60, 7.6, 4)):          # planters along the edges
         block(k, w, d, .44, (x, y, z), col='#54586e', m='metal'); n = round(max(w, d) / .55)
         for i in range(n):
             t = (i + .5) / n - .5; px, py = (x, y + t * d) if d > w else (x + t * w, y)
             if q.random() < .6: tuft(k, (px, py, z + .42), .34, q.uniform(.6, .9), 8, .075, q.choice(['hay', '#d9b04f', '#a9a24a']), seed=seed * 20 + i, droop=.55)
             else: crown(k, q.uniform(.26, .34), (px, py, z + .60), [q.choice(AUTUMN), q.choice(AUTUMN)], n=16, size=.15, seed=seed * 30 + i)
-    maple(-2.6, 3.7, z + .42, 2.0, 5); maple(4.7, -2.6, z + .42, 1.75, 8)
-    # a pergola with bulbs over a long table
-    for x, y in ((1.0, 1.0), (4.3, 1.0), (1.0, 4.1), (4.3, 4.1)): block(k, .15, .15, 2.15, (x, y, z), col=CEDAR, m='wood')
-    for y in (1.0, 4.1): block(k, 3.9, .12, .20, (2.65, y, z + 2.12), col=CEDAR, m='wood')
-    for i in range(6): block(k, .11, 3.7, .14, (1.15 + i * .6, 2.55, z + 2.32), col='#c98748', m='wood')
-    string_lights(k, (1.0, 1.0, z + 2.1), (4.3, 4.1, z + 2.1), .30, 8, size=.075, p=.16); string_lights(k, (4.3, 1.0, z + 2.1), (1.0, 4.1, z + 2.1), .30, 8, size=.075, p=.16, every=5)
-    block(k, 2.0, .85, .08, (2.65, 2.55, z + .72), col='#d9a566', m='wood'); [block(k, .10, .7, .72, (2.65 + s * .75, 2.55, z), col=CEDAR_DARK, m='wood') for s in (1, -1)]; [block(k, 1.9, .34, .08, (2.65, 2.55 + s * .80, z + .44), col='#d9a566', m='wood') for s in (1, -1)]
+    maple(-2.6, 3.7, z + .42, 2.0, 5); maple(5.35, -3.05, z + .42, 1.6, 8)
+    # to the right of the word a pergola with bulbs over a long table. Behind the letters there is only sky
+    x0, x1, y0, y1 = 2.85, 4.85, -2.72, -1.05; mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    for x in (x0, x1):
+        for y in (y0, y1): block(k, .15, .15, 1.95, (x, y, z), col=CEDAR, m='wood')
+    for y in (y0, y1): block(k, x1 - x0 + .4, .12, .20, (mx, y, z + 1.93), col=CEDAR, m='wood')
+    for i in range(5): block(k, .11, y1 - y0 + .6, .13, (x0 + (x1 - x0) * i / 4, my, z + 2.13), col='#c98748', m='wood')
+    string_lights(k, (x0, y0, z + 1.95), (x1, y1, z + 1.95), .26, 7, size=.075, p=.18, every=4); string_lights(k, (x1, y0, z + 1.95), (x0, y1, z + 1.95), .26, 7, size=.075, p=.05, every=9)
+    block(k, 1.5, .62, .08, (mx, my, z + .72), col='#d9a566', m='wood'); [block(k, .10, .5, .72, (mx + s * .55, my, z), col=CEDAR_DARK, m='wood') for s in (1, -1)]; [block(k, 1.4, .28, .08, (mx, my + s * .60, z + .44), col='#d9a566', m='wood') for s in (1, -1)]
 
 def maple(x, y, z, h, seed):
     """A small tree in a planter, in its autumn colors."""
@@ -261,89 +269,90 @@ def gate():
         for s in (1, -1): block(k, .46, .90, 2.62, (s * .90, 0, 0), col='orange', m='metal'); block(k, .60, 1.04, .16, (s * .90, 0, 0), col=DARK, m='metal'); line(k, [(s * .74, -.51, .22), (s * .74, -.51, 2.58)], WARM)
         block(k, 2.26, .90, .46, (0, 0, 2.62), col='orange', m='metal'); block(k, 1.5, .08, .10, (0, -.50, 2.72), col='white', m='metal'); line(k, [(-.74, -.51, 2.60), (.74, -.51, 2.60)], WARM)
         with moving(k, 'press', 0, 0, belt + 1.02):
-            k.cyl(.40, .13, col='#23263a', m='metal', n=14, b=0); k.cyl(.34, .12, (0, 0, .13), col=CREAM, m='metal', n=14, b=0); block(k, .20, .20, .75, (0, 0, .25), col='#8f9bb0', m='metal')
+            k.cyl(.40, .13, col='#23263a', m='metal', n=24, b=.02, seg=1); k.cyl(.34, .12, (0, 0, .13), col=CREAM, m='metal', n=24, b=.02, seg=1); block(k, .20, .20, .75, (0, 0, .25), col='#8f9bb0', m='metal')
         board(k, 'n1', 2.30, .79, (-.05, -.16, 3.64), -28, light=.25); block(k, .9, .30, .16, (0, .06, 3.06), col=DARK, m='metal')
         k.lamp(0, -.62, 2.35, 3.6, p=.60, size=.05, halo=.15); k.lamp(-1.0, -1.4, 2.2, 3.8, p=.36, size=.04, halo=0)
 
 def vault():
     """Number two: a round vault door in the wall. Every parcel passes through a turning ring of light, node ring."""
     steel = ('#5d6a8c', '#6b799d')
-    with k.at(WALL - .12, MID - BEND, 1.18, rz=-90):
-        wedges(k, 1.04, 1.36, .30, 12, (0, -.15, 0), cols=steel, m='metal', gloss=.5); wedges(k, 1.00, 1.05, .40, 10, (0, -.04, 0), cols=(COPPER,), m='metal', gloss=.6)
-        with moving(k, 'ring', 0, -.40, 0): wedges(k, 1.10, 1.24, .08, 12, gap=9, cols=(CYAN,), m='led', glow=.24)
-        k.lamp(0, -.75, .55, 3.8, 'signal', .55, .06, .3)
-    with k.at(-3.02, -.22, 1.18):                       # the door stands open, its face to the road
-        k.cyl(1.13, .22, (0, .22, 0), (90, 0, 0), '#465072', m='metal', n=20, b=0, gloss=.45); wedges(k, .90, 1.12, .10, 10, (0, -.05, 0), cols=steel, gap=2, m='metal', gloss=.5); sign(k, check_mark(1.15, .27), .10, (0, -.13, 0), col='#6fe8a6', glow=.20)
-        block(k, .62, .26, .30, (1.18, .10, .40), col='#465072', m='metal'); block(k, .62, .26, .30, (1.18, .10, -.70), col='#465072', m='metal'); k.lamp(-.2, -1.0, 1.15, 3.2, p=.36, size=.04, halo=0)
-    board(k, 'n2', 1.80, .62, (-2.55, -2.12, 2.62), -42, rim=.09, light=.24)
+    with k.at(WALL - .12, MID - BEND, HOLE, rz=-90):
+        wedges(k, WIDE + .04, WIDE + .31, .30, 12, (0, -.15, 0), cols=steel, steps=4, m='metal', gloss=.5); wedges(k, WIDE, WIDE + .05, .40, 10, (0, -.04, 0), cols=(COPPER,), steps=5, m='metal', gloss=.6)
+        with moving(k, 'ring', 0, -.40, 0): wedges(k, WIDE + .08, WIDE + .22, .08, 12, gap=9, cols=(CYAN,), steps=4, m='led', glow=.24)
+        k.lamp(0, -.75, .50, 3.8, 'signal', .60, .06, .3)
+    with k.at(-3.02, -.22, HOLE):                       # the door stands open, its face to the road
+        k.cyl(1.07, .22, (0, .22, 0), (90, 0, 0), '#465072', m='metal', n=40, b=0, gloss=.45); wedges(k, .85, 1.06, .10, 10, (0, -.05, 0), cols=steel, gap=2, steps=4, m='metal', gloss=.5); sign(k, check_mark(1.12, .27), .10, (0, -.13, 0), col='#6fe8a6', glow=.20)
+        block(k, .62, .26, .30, (1.12, .10, .36), col='#465072', m='metal'); block(k, .62, .26, .30, (1.12, .10, -.66), col='#465072', m='metal'); k.lamp(-.2, -1.0, 1.10, 3.2, p=.40, size=.04, halo=0)
+    board(k, 'n2', 1.70, .54, (-2.45, -2.35, 2.67), -42, rim=.07, light=.24)
 
 def outbound():
     """Number three: letters leave through glass tubes that rise over the gate and end in trumpets, out over the valley."""
     cx, cy, turn = -5.0, .95, -25; ahead = Vector((-math.cos(math.radians(turn)), -math.sin(math.radians(turn)), 0)); start = Vector((cx + .09, cy + .18, 0))
     with k.at(cx, cy, 0, rz=turn):
         block(k, 2.36, .90, 2.10, (0, .15, 0), col=CREAM, m='metal'); block(k, 2.50, 1.04, .14, (0, .15, 2.10), col=COPPER, m='metal', gloss=.5); block(k, 2.50, 1.04, .20, (0, .15, 0), col=DARK, m='metal'); board(k, 'n3', 1.90, .655, (0, -.44, 1.66), 0, light=.25)
-        for i in range(3): k.cyl(.33, .16, ((i - 1) * .74, .20, 2.24), col=COPPER, m='metal', n=12, b=0, r2=.27, gloss=.5)
+        for i in range(3): k.cyl(.33, .16, ((i - 1) * .74, .20, 2.24), col=COPPER, m='metal', n=20, b=0, r2=.27, gloss=.5)
         block(k, .18, .18, 7.0, (-1.5, .85, 0), col=DARK, m='metal')         # a mast with three arms carries the tubes
         for z in (3.86, 4.98, 6.53): block(k, .11, .80, .11, (-1.5, .45, z), col=DARK, m='metal')
         k.tube([(-1.5, .82, 6.95), (-3.9, .25, 5.12)], .025, col=DARK, m='metal', n=4, round=False)
     ways = ([(.74, 2.36), (.74, 2.9), (.92, 3.55), (1.45, 4.12), (2.3, 4.5), (3.4, 4.75), (4.5, 5.05)], [(0, 2.36), (0, 3.2), (.16, 4.0), (.65, 4.75), (1.5, 5.28), (2.5, 5.7), (3.5, 6.15)], [(-.74, 2.36), (-.74, 3.5), (-.6, 4.5), (-.15, 5.45), (.6, 6.2), (1.5, 6.85), (2.4, 7.45)])
     for i, way in enumerate(ways):
-        C = glass_tube(k, [start + ahead * u + Vector((0, 0, z)) for u, z in way], .23, 1.35, light=WARM); p, t, s, u = C[-1]; bell = Matrix((s, u, t)).transposed().to_euler()
-        k.lathe([(.25, -.10), (.28, .25), (.35, .50), (.46, .70), (.60, .82), (.565, .86), (.42, .73), (.31, .50), (.235, .22)], tuple(p), tuple(math.degrees(v) for v in bell), '#f0b066', m='metal', n=12, smooth=0, gloss=.6); q = p + t * .9; k.lamp(*q, 2.6, p=.34, size=.05, halo=.35)
+        C = glass_tube(k, [start + ahead * u + Vector((0, 0, z)) for u, z in way], .23, 1.35, light=WARM); p, t, s, u = C[-1]; bell = Matrix((s, -u, t)).transposed().to_euler()
+        k.lathe([(.25, -.10), (.28, .25), (.35, .50), (.46, .70), (.60, .82), (.565, .86), (.42, .73), (.31, .50), (.235, .22)], tuple(p), tuple(math.degrees(v) for v in bell), '#f0b066', m='metal', n=20, smooth=50, gloss=.6); line(k, [p + t * .86 + (s * math.cos(a) + u * math.sin(a)) * .59 for a in (math.tau * j / 20 for j in range(20))], WARM, .028, closed=True); q = p + t * .9; k.lamp(*q, 3.0, p=.42, size=.05, halo=.35)
         for j, c in enumerate(C[::6]): k.spot(f'mail{i + 1}_{j + 1:02d}', *c[0], rz=math.degrees(math.atan2(-c[1].x, c[1].y)))
         k.spot(f'mail_out{i + 1}', *(p + t * 1.0), rz=math.degrees(math.atan2(-t.x, t.y)))
         p, t, s, u = C[round(len(C) * (.45 + .20 * i))]; m = k.stack[-1] @ (Matrix.Translation(p) @ Matrix((s, t, u)).transposed().to_4x4())
-        with k.node(f'letter{i + 1}', tuple(m.translation), tuple(math.degrees(v) for v in m.to_euler())): block(k, .27, .38, .05, (0, 0, -.06), col='white'); block(k, .10, .10, .03, (0, 0, -.01), (0, 0, 45), 'orange')
+        with k.node(f'letter{i + 1}', tuple(m.translation), tuple(math.degrees(v) for v in m.to_euler())): block(k, .27, .38, .05, (0, 0, -.06), col='white', glow=.12); block(k, .10, .10, .03, (0, 0, -.01), (0, 0, 45), 'orange')
 
 
 # ---------- what drives, waits and grows ----------
 def wheel(x, y, r=.38, w=.26):
-    s = 1 if y > 0 else -1; k.cyl(r, w, (x, y, r), (90, 0, 0), '#20222e', m='plain', mid=True, n=12, b=0); k.cyl(r * .52, .04, (x, y + s * w / 2, r), (-90 * s, 0, 0), CREAM, m='metal', n=8, b=0)
+    s = 1 if y > 0 else -1; k.cyl(r, w, (x, y, r), (90, 0, 0), '#20222e', m='plain', mid=True, n=20, b=.03, seg=1); k.cyl(r * .52, .04, (x, y + s * w / 2, r), (-90 * s, 0, 0), CREAM, m='metal', n=14, b=0)
 
 def cab(x, front, rise, w, col, glass_z):
     """The driver's end of a truck or van: x is where the box begins, front where the bumper is."""
-    k.slab([(x, .42), (front - .08, .42), (front, .66), (front - .04, glass_z), (front - .50, rise), (x, rise + .03)], w, col=col, m='carpaint', b=.05, seg=1)
+    k.slab([(x, .42), (front - .08, .42), (front, .66), (front - .04, glass_z), (front - .50, rise), (x, rise + .03)], w, col=col, m='metal', b=.05, seg=1)
     n = Vector((rise - glass_z, .46)).normalized() * .035; q = [(front - .04 - .03, glass_z + .07), (front - .50 + .05, rise - .09)]; sheet(k, [(q[0][0] + n.x, -w / 2 + .12, q[0][1] + n.y), (q[0][0] + n.x, w / 2 - .12, q[0][1] + n.y), (q[1][0] + n.x, w / 2 - .12, q[1][1] + n.y), (q[1][0] + n.x, -w / 2 + .12, q[1][1] + n.y)], [(0, 1, 2, 3)], col='#1a2436', m='glass', gloss=1)
     for s in (1, -1): V = [(x + .14, s * (w / 2 + .012), glass_z + .02), (front - .22, s * (w / 2 + .012), glass_z + .02), (front - .60, s * (w / 2 + .012), rise - .12), (x + .14, s * (w / 2 + .012), rise - .10)]; sheet(k, V, [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], col='#1a2436', m='glass', gloss=1); block(k, .08, .34, .18, (front + .0, s * (w / 2 - .30), .74), col='#fff0c8', m='led', glow=.55)
     block(k, .18, w + .06, .26, (front - .02, 0, .34), col=DARK, m='metal')
 
 def truck():
-    """The truck at the front dock: a white box with the sign of the house on it."""
-    with moving(k, 'truck', 7.95, -1.45, -.09):
-        block(k, 3.45, 1.86, 2.06, (-.76, 0, .60), col='#fbf4e6', m='carpaint'); block(k, 3.49, 1.92, .18, (-.76, 0, .56), col=GREEN, m='metal'); cab(1.02, 2.38, 2.16, 1.74, GREEN, 1.26)
-        sign(k, round_arrow(.58, .25), .06, (-.76, -1.02, 1.70), col=GREEN, glow=.03)
+    """The truck at the rear dock: a tall white box with the sign of the house high on its side, so that it shows over the van."""
+    with moving(k, 'truck', 7.95, 2.2, -.09):
+        block(k, 3.45, 1.86, 2.06, (-.76, 0, .60), col='#fbf4e6', m='metal'); block(k, 3.49, 1.92, .18, (-.76, 0, .56), col=GREEN, m='metal'); cab(1.02, 2.38, 2.16, 1.74, GREEN, 1.26)
+        sign(k, round_arrow(.36, .16), .06, (-.76, -1.02, 2.12), col=GREEN, glow=.03)
         for x in (-2.2, -.76, .7): block(k, .16, .06, .08, (x, -.95, 2.56), col='orange', m='led', glow=.5)
         for x in (-1.55, 1.62): [wheel(x, s * .80, .40) for s in (1, -1)]
         k.solid(0, 0, 4.9, 1.95, h=2.7)
-    k.lamp(10.75, -1.45, .7, 4.2, '#fff0d8', .45, .05, .5)
+    k.lamp(10.75, .4, .8, 4.6, '#fff0d8', .55, .05, .4); k.lamp(7.6, .35, 2.45, 3.6, '#fff0d8', .55, .05, 0)
 
 def van():
-    """A small round delivery van at the other dock."""
-    with moving(k, 'van', 7.45, 2.2, -.09):
-        k.box(2.55, 1.62, 1.32, (-.78, 0, .46), col='#f1b23e', m='carpaint', b=.10, seg=1); cab(.42, 1.86, 1.74, 1.58, '#f1b23e', 1.10); block(k, 3.5, 1.64, .16, (-.35, 0, .42), col=DARK, m='metal')
+    """A small round delivery van at the front dock."""
+    with moving(k, 'van', 7.45, -1.45, -.09):
+        k.box(2.55, 1.62, 1.32, (-.78, 0, .46), col='#f1b23e', m='metal', b=.10, seg=1); cab(.42, 1.86, 1.74, 1.58, '#f1b23e', 1.10); block(k, 3.5, 1.64, .16, (-.35, 0, .42), col=DARK, m='metal')
         sign(k, round_arrow(.38, .17), .05, (-.80, .90, 1.16), (0, 0, 180), 'white', glow=.05); sign(k, round_arrow(.38, .17), .05, (-.80, -.90, 1.16), col='white', glow=.05)
         for x in (-1.3, 1.2): [wheel(x, s * .70, .34, .22) for s in (1, -1)]
         k.solid(-.1, 0, 4.0, 1.7, h=1.9)
+    pendant(k, (6.75, -2.86, HALL - .04), .22, .27, 'red', p=.85, reach=5.2)          # the lamp of the loading door shows its color
 
 def bot(name, x, y, rz, tint, load):
     """A small robot with two round eyes. It carries one box."""
     with moving(k, name, x, y, 0, rz):
-        k.box(.62, .84, .30, (0, 0, .14), col=tint, m='carpaint', b=.08, seg=1); block(k, .66, .88, .08, (0, 0, .16), col=DARK); k.box(.56, .30, .38, (0, -.24, .44), col=tint, m='carpaint', b=.07, seg=1); k.plate(.46, .25, .04, .09, (0, -.41, .635), col='#171c2c', m='metal', b=0, n=2)
+        k.box(.62, .84, .30, (0, 0, .14), col=tint, m='metal', b=.08, seg=1); block(k, .66, .88, .08, (0, 0, .16), col=DARK); k.box(.56, .30, .38, (0, -.24, .44), col=tint, m='metal', b=.07, seg=1); k.plate(.46, .25, .04, .09, (0, -.41, .635), col='#171c2c', m='metal', b=0, n=2)
         for s in (1, -1): k.cyl(.062, .03, (s * .115, -.505, .635), (90, 0, 0), 'signal', m='led', n=8, b=0, glow=.6); [k.cyl(.13, .09, (s * .30, e * .26, .13), (0, 90, 0), '#20222e', mid=True, n=8, b=0) for e in (1, -1)]
         k.tube([(.20, -.24, .8), (.20, -.22, 1.04)], .018, col=DARK, n=4, round=False); k.ball(.05, (.20, -.22, 1.08), col='orange', m='led', glow=.6, n=1); package(*load, at=(0, .16, .44), rz=4)
 
 def robots():
-    bot('bot1', -3.4, -2.86, 78, 'white', (.52, .44, .36, CARTON, 'orange')); bot('bot2', 9.4, .9, -40, 'orange', (.48, .44, .30, 'white', 'teal'))
+    bot('bot1', -3.4, -2.86, 78, 'white', (.52, .44, .36, CARTON, 'orange')); bot('bot2', 9.95, -2.70, 76, 'orange', (.48, .44, .30, 'white', 'teal'))
     for i, (x, y) in enumerate(((-7.0, -2.75), (-5.2, -2.9), (-3.4, -2.86), (-1.6, -3.1), (.4, -3.15), (2.4, -3.1), (4.2, -3.1))): k.spot(f'bot1_{i + 1:02d}', x, y, 0)
-    for i, (x, y) in enumerate(((5.9, .4), (7.4, .4), (9.0, .4), (10.2, .9), (10.2, 2.6), (9.6, 4.1), (7.6, 4.2), (5.9, 4.1))): k.spot(f'bot2_{i + 1:02d}', x, y, -.09)
+    for i, (x, y) in enumerate(((6.5, -2.70), (7.7, -2.70), (8.9, -2.70), (10.1, -2.60), (10.45, -1.5), (10.2, -.1), (9.0, .32), (7.7, .32), (6.5, .32))): k.spot(f'bot2_{i + 1:02d}', x, y, -.09)
 
-def hoop_of(r, x, z, t=.032, n=14, col='#20222e'): k.tube([(x + r * math.cos(a), 0, z + r * math.sin(a)) for a in (math.tau * i / n for i in range(n))], t, col=col, n=4, round=False, closed=True)
+def hoop_of(r, x, z, t=.030, n=22, col='#20222e'): k.tube([(x + r * math.cos(a), 0, z + r * math.sin(a)) for a in (math.tau * i / n for i in range(n))], t, col=col, n=4, round=False, closed=True)
 
 def corner():
     """Somebody works outside tonight: a coffee, a laptop and a blanket on the round bench. A lantern, a bicycle."""
     for a, what in ((214, 'cup'), (223, 'laptop'), (236, 'blanket')):
         with k.at(WEST + 4.12 * math.cos(math.radians(a)), MID + 4.12 * math.sin(math.radians(a)), .46, rz=a + 90):
-            if what == 'cup': k.cyl(.085, .19, col='white', m='plaster', n=8, r2=.10, b=0); k.cyl(.105, .05, (0, 0, .19), col=GREEN, m='plaster', n=8, b=0)
+            if what == 'cup': k.cyl(.085, .19, col='white', m='plaster', n=14, r2=.10, b=0); k.cyl(.105, .05, (0, 0, .19), col=GREEN, m='plaster', n=14, b=0)
             if what == 'laptop': block(k, .42, .28, .03, col='silver', m='metal'); block(k, .42, .03, .28, (0, -.14, .03), (12, 0, 0), 'silver', m='metal'); block(k, .36, .02, .22, (0, -.115, .06), (12, 0, 0), CYAN, m='led', glow=.14)
             if what == 'blanket': block(k, .56, .50, .11, col='mustard', m='cloth'); block(k, .56, .16, .02, (0, 0, .11), col=CREAM, m='cloth'); block(k, .50, .03, .30, (0, .28, -.22), col='mustard', m='cloth')
     lantern(k, (-6.6, -2.95, 0), 1.7, p=.45, r=4.2)
@@ -352,7 +361,10 @@ def corner():
         for a, b in (((-.50, .35), (-.10, .32)), ((-.50, .35), (-.18, .72)), ((-.10, .32), (-.22, .84)), ((-.10, .32), (.36, .72)), ((-.18, .72), (.34, .78)), ((.50, .35), (.32, .92))): k.tube([(a[0], 0, a[1]), (b[0], 0, b[1])], .03, col='red', m='metal', n=4, round=False)
         block(k, .28, .13, .06, (-.23, 0, .84), col='#6b3a2a', m='cloth'); block(k, .06, .52, .05, (.32, 0, .92), col=DARK, m='metal'); block(k, .30, .30, .22, (.58, 0, .72), col=CEDAR, m='wood')
     for x, y, r, tall, c, s in ((-2.05, -3.22, .27, 1.0, '#54586e', 3), (2.35, -3.24, .24, .8, 'terracotta', 6)): pot(k, (x, y, 0), r, r * 1.4, c, 'hay' if s == 3 else AUTUMN[1], tall, 12, .07, seed=s, droop=.6)
-    for i, (x, y, r) in enumerate(((5.75, -2.75, 20), (6.0, 3.9, -12), (-8.7, -.9, 35), (9.9, -2.6, 50))): k.spot('prop_parcel', x, y, 0 if x < 5 else -.09, r)
+    for i, (x, y, r) in enumerate(((5.62, -2.72, 20), (5.62, .92, -12), (-8.7, -.9, 35))): k.spot('prop_parcel', x, y, 0 if x < 5 else -.09, r)
+    q = random.Random(17)
+    for x, y, r in ((-9.75, -2.35, .46), (-9.25, -3.05, .36), (-10.1, -1.55, .38), (-3.75, -4.05, .40), (-3.10, -4.10, .32), (5.0, -4.05, .30)):      # low bushes where the terrace meets the grass
+        z = land(x, y); crown(k, r, (x, y, z + r * .55), [q.choice(AUTUMN), q.choice(AUTUMN[:3])], n=26, kk=(1.15, 1, .85), size=.17, seed=int(-x * 10))
     leaves()
 
 def leaves():
@@ -385,11 +397,11 @@ def lockers():
 LOCKER_S, LOCKER_SIDE, LOCKER_TURN = 421.5, 4.75, -52
 
 def around():
-    for kind, x, y in (('tree_birch', -10.9, -2.4), ('tree_birch', 11.9, 3.4), ('tree_birch', 12.6, -.4), ('tree_spruce', -11.6, 3.5), ('flowers', -8.6, -4.6), ('flowers', -6.2, -4.75), ('flowers', 11.6, -2.2), ('flowers', -10.2, -3.6)): k.spot(kind, x, y, land(x, y))
+    for kind, x, y in (('tree_birch', 11.9, 3.4), ('tree_birch', 11.4, -.5), ('flowers', -8.6, -4.6), ('flowers', -6.2, -4.75), ('flowers', 11.6, -2.2), ('flowers', 11.9, -3.4), ('flowers', 11.3, -4.5)): k.spot(kind, x, y, land(x, y))
     k.solid(-5.4, .85, 8.9); k.solid(0, .85, 10.4, 8.9)
     # lamps where the lines of light are, so that they really light the floor, the wall and the wood next to them
     for x, y, z in ((-4.2, -3.0, .55), (.6, -3.3, .5)): k.lamp(x, y, z, 3.6, p=.28, size=.03, halo=.1)
-    for x, y, z in ((-10.0, -1.6, -.9), (-5.4, 6.1, -1.0), (.4, 6.2, -1.6), (5.6, 6.1, -1.0)): k.lamp(x, y, z, 5.5, p=.48, size=.04, halo=0)
+    for x, y, z in ((-10.0, -1.6, -.9), (-5.4, 6.1, -1.0), (.4, 6.3, -1.2), (5.6, 6.1, -1.0)): k.lamp(x, y, z, 5.5, p=.48, size=.04, halo=0)
     for s in (19.6, 22.8, 28.4): p, right, up = along(s); a = p + right * .8; k.lamp(a.x, a.y, a.z + .5, 3.2, p=.28, size=.03, halo=.1)
 
 
