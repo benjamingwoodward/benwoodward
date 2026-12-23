@@ -1,24 +1,22 @@
-/* The homepage: the island first, then the story in words and photos on a sheet of drawing paper.
-   Colors and lettering are in base.css. Everything else stands in the component it belongs to. */
-:root { color-scheme: light; color-scheme: only light; --bar: 64px; }
-html { background: var(--paper); color: var(--ink); font-family: var(--font-text); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+/* The homepage: the island first, then the story in words and photos.
+   Colors and letters are in base.css. Everything else stands in the component it belongs to. */
+:root { color-scheme: light; color-scheme: only light; --bar: 4.25rem; --above: calc(var(--bar) + 1.25rem); }
+@media (max-width: 47.5rem) { :root { --bar: 3.5rem; --above: calc(var(--bar) + 1rem); } }
+@media (max-height: 29.9rem) { :root { --above: 1rem; } }   /* there the bar does not stay */
+
+/* What a link leads to, or the keyboard, stops below the bar. The story itself begins with the bar. */
+html { background: var(--paper); scroll-padding-top: var(--above); }
+#story { scroll-margin-top: calc(var(--bar) - var(--above)); }
 html.glides { scroll-behavior: smooth; }
-::selection { background: var(--accent); color: var(--ink); }
-:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+::selection { background: var(--ink); color: var(--paper); }
 
-.to-story { position: fixed; z-index: 100; top: 10px; left: 10px; padding: 12px 18px; background: var(--ink); color: var(--paper); font-family: var(--font-display); transform: translateY(-200%); }
-.to-story:focus { transform: none; }
-
-/* The same sheet turned to the plan: light lines on ink blue paper. A printer keeps to white paper. */
-@media screen { .plan { --paper: var(--blue); --print: var(--blue); --ink: var(--chalk); --ink-soft: var(--chalk-soft); background: var(--paper); color: var(--ink); } }
+.to-story { position: fixed; z-index: 100; top: 0; left: 0; padding: .875rem 1.375rem; background: var(--paper); color: var(--ink); font: var(--control); transform: translateY(-100%); }
+.to-story:focus { transform: none; outline-offset: -.375rem; }
 
 /* While somebody drives, no finger and no wheel moves the page. */
 html.driving { overflow: hidden; overscroll-behavior: none; }
 
-@media (prefers-reduced-motion: reduce) {
-  html.glides { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
+@media (prefers-reduced-motion: reduce) { html.glides { scroll-behavior: auto; } }
 
 /* Printed, or saved as a PDF: the name and the story, on white paper. */
 @media print {

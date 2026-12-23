@@ -1,0 +1,40 @@
+---
+// The map: the drawing of the first screen once more, with the road that was driven and a point at every place. Below it the story as one sentence. Every part of it leads to its place, and so does every point.
+// Style: ui/map.css, motion: ui/map.js.
+import Dial from "./Dial.astro";
+import Ticks from "./Ticks.astro";
+import island from "../../data/island-lines.json";
+import { story } from "../../data/story";
+import { keep } from "../../lib/keep";
+import { story as road } from "../../world/story.js";
+
+const STEP = 3; // meters of road between two points of its middle line, as in scripts/draw-island.mjs
+/** The part of the drawing that is shown: left, top, width and height in decimeters, as in scripts/drawing/poster.mjs. */
+const CUTS = { wide: [-920, -509.45, 1840, 1150], tall: [-850, -1224, 1700, 3400] };
+const places = Object.fromEntries(story.map(({ id, place }) => [id, place]));
+
+const views = (["wide", "tall"] as const).map(view => {
+  const [left, top, wide, high] = CUTS[view], { way } = island[view].map, spots = way.split(" ").map(Number);
+  /** Where the road is, s meters from the start, as a share of the drawing. */
+  const at = (s: number) => {
+    const i = Math.min(s / STEP, spots.length / 2 - 1.001), k = Math.floor(i), [x, y] = [0, 1].map(axis => spots[k * 2 + axis] + (spots[k * 2 + 2 + axis] - spots[k * 2 + axis]) * (i - k));
+    return `left:${(((x - left) / wide) * 100).toFixed(2)}%;top:${(((y - top) / high) * 100).toFixed(2)}%`;
+  };
+  return { view, way, box: CUTS[view].join(" "), points: road.map(({ id, s }) => ({ id, at: at(s) })) };
+});
+---
+<section class="chart" id="chart" aria-label="Map of the island" tabindex="-1" hidden>
+  {/* for the eye and the hand only: the sentence below offers the same places to everybody */}
+  <div class="island" aria-hidden="true">
+    {views.map(({ view, box, way, points }) => (
+      <div class={`view ${view}`} data-way={way}>
+        <svg viewBox={box}><use href={`#land-${view}`} /><use href={`#lines-${view}`} /><use href={`#notes-${view}`} /><path class="driven" pathLength="1" /></svg>
+        {points.map(({ id, at }) => <button type="button" class="point" tabindex="-1" data-jump={id} data-stop={id} data-place={places[id]} style={at}></button>)}
+        <i class="here"><Ticks /></i>
+      </div>
+    ))}
+  </div>
+  <p class="tale">{story.slice(1).map(({ id, title, stamp, age }) => <Fragment><a href={`#${id}`} data-jump={id}>{keep(title)}.<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
+  <p class="name"></p>
+  <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the map" />
+</section>

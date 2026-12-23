@@ -22,31 +22,31 @@ export type View = Omit<Photo, "id" | "byBen"> & { id: ChapterId | "morning"; sm
 export const views: View[] = [
   {
     id: "shop",
-    ...picture("-first-shop", 2000, 1050, [800, 1200, 1600]),
-    tone: "#919588",
+    ...picture("-first-shop", 3200, 1680, [800, 1200, 1600, 2000]),
+    tone: "#8f9388",
     caption: "The first shop, as it stands on the island.",
     alt: "Painted view of the first shop on Ben Woodward’s island: a small green house with a striped awning, a pile of parcels under a red slide, a long receipt in the yard and a black car on the road",
   },
   {
     id: "finland",
-    ...picture("-town-at-night", 2000, 1050, [800, 1200, 1600]),
-    tone: "#6d5d82",
+    ...picture("-town-at-night", 3200, 1680, [800, 1200, 1600, 2000]),
+    tone: "#6d6188",
     caption: "The island’s own Finland: the bridge into town on a winter night.",
     alt: "Painted winter night on Ben Woodward’s island: a black car drives over a wooden bridge into a small town with red houses, lit windows and snow on the roofs",
   },
   {
     id: "redo",
-    ...picture("-redo-at-night", 2000, 1050, [800, 1200, 1600]),
-    tone: "#494869",
+    ...picture("-redo-at-night", 3200, 1680, [800, 1200, 1600, 2000]),
+    tone: "#494868",
     caption: "Redo on the island, at night.",
     alt: "Painted night on Ben Woodward’s island: the lit Redo building above the sea with parcels on conveyor belts, boards that read 20 min, $1.04M and $500M+, and a black car on the road",
   },
   {
     id: "morning",
     ...picture("-in-the-morning", 2400, 1500, [800, 1200, 1800]),
-    tone: "#908ba4",
+    tone: "#938ca3",
     caption: "The whole island, early in the morning.",
-    alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: a snowy town with lit windows on one side, green hills on the other, and one road from the beach up to the summit",
+    alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: a snowy town, green hills, one road up to the summit, and its next stretch over the sea, drawn in thin lines of light",
   },
 ];
 export const viewOf = (id: View["id"]) => views.find(view => view.id === id);

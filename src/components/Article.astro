@@ -1,91 +1,145 @@
 ---
-// The whole story in words and photos, below the island. Everything here is plain HTML and needs no script.
+// The written story below the island: who Ben is, all of it in one paragraph, then chapter by chapter, and the way back onto the road.
+// Everything here is plain HTML and needs no script.
 import Chapter from "./Chapter.astro";
-import IslandMap from "./IslandMap.astro";
 import WayBack from "./WayBack.astro";
 import { viewOf } from "../data/poster";
-import { name, now, portraits, story, type ChapterId } from "../data/story";
+import { name, now, portraits, story } from "../data/story";
 
-const [portrait] = portraits;
-const chapters = story.filter(({ id }) => id !== "start");
-const rows: Partial<Record<ChapterId, number[]>> = {
-  child: [2, 2], shed: [3], hack: [2], finland: [2, 3], run: [1], pure: [1],
-};
+const [, portrait] = portraits;                                            // the wide one
+const chapters = story.slice(1), last = chapters[chapters.length - 1];
+
+/** Words that belong together stay on one line. */
+const tie = (text: string) => ["Then I", "sold it", "at Redo"].reduce((all, words) => all.replace(words, words.replace(" ", "\u00a0")), text).replace(/\bI (?=\S)/g, "I\u00a0");
+// The contents: the title of every chapter is one sentence of the paragraph and leads there. Only the last title is no sentence, it is a job.
+// There the last sentence of the chapter goes on instead, and the mark stands where the road ends for now.
+const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
 ---
 <article id="story" tabindex="-1" aria-labelledby="story-title">
   <header class="intro" data-name={name}>
-    <h2 id="story-title">How I got here</h2>
-    <img class="portrait" src={portrait.src} srcset={portrait.srcset} sizes="(min-width: 1180px) 210px, (min-width: 761px) 17vw, 38vw" width={portrait.width} height={portrait.height} alt={portrait.alt} loading="lazy" decoding="async" />
-    <p class="who">{now}</p>
-    <ol class="contents">
-      {chapters.map(({ id, age, stamp, title }) => (
-        <li><a href={`#${id}`}><span class="when"><span class="sr-only">{age}: </span><span aria-hidden="true">{stamp}</span></span><span class="what">{title}</span></a></li>
+    <figure>
+      <a href={portrait.src} data-photo><img src={portrait.src} srcset={portrait.srcset} sizes="(min-width: 90rem) 636px, (min-width: 57.25rem) calc(45vw - 12px), (min-width: 47.5625rem) 400px, (min-width: 35rem) calc(50vw - 36px), max(100vw, min(453px, 56vh))" width={portrait.width} height={portrait.height} alt={portrait.alt} loading="lazy" decoding="async" /></a>
+      <figcaption class="caption">{portrait.caption}</figcaption>
+    </figure>
+    <div class="who">
+      <h2 id="story-title">How I got here</h2>
+      <p>{tie(now)}</p>
+    </div>
+  </header>
+  <nav class="contents" aria-label="Chapters">
+    <ol class="tale" role="list">
+      {chapters.map(chapter => (
+        <><li><a href={`#${chapter.id}`}>{chapter === last ? `${onward} ` : tie(`${chapter.title}.`)}<span class="end">{chapter === last && end}<sup aria-hidden="true">{chapter.stamp}</sup>{chapter === last && <i class="mark"></i>}</span><span class="sr-only"> {chapter.age}.</span></a></li>{" "}</>
       ))}
     </ol>
-    <div class="map"><IslandMap /></div>
-  </header>
-  {chapters.map(chapter => <Chapter chapter={chapter} rows={rows[chapter.id]} view={viewOf(chapter.id)} />)}
+  </nav>
+  {chapters.map(chapter => <Chapter chapter={chapter} view={viewOf(chapter.id)} />)}
   <WayBack />
 </article>
 <dialog id="album" aria-label="Photos">
-  <ol></ol>
-  <button type="button" data-turn="-1">Previous</button>
-  <button type="button" data-turn="1">Next</button>
-  <button type="button" autofocus>Close</button>
+  <ol role="list" tabindex="-1"></ol>{/* browsers would make it a stop of the Tab key, only because it scrolls */}
+  <p class="sr-only" role="status"></p>
+  <div class="turns">
+    <div class="words">
+      <button class="word" type="button" data-turn="-1"><span>Previous</span></button>
+      <button class="word" type="button" data-turn="1"><span>Next</span></button>
+      <button class="word" type="button" autofocus><span>Close</span></button>
+    </div>
+  </div>
 </dialog>
 <script>
   import "../scripts/album";
-  import "../scripts/paint-story";
 </script>
 <style>
-  #story { --side: max(7.4rem, clamp(120px, 11.5vw, 148px)); --gap: clamp(32px, 6.4vw, 92px); outline: 0; overflow-x: hidden; overflow-x: clip; }  /* Safari 15 does not know clip */
-  #story > :global(*) { padding-inline: max(var(--gutter), (100% - 1180px) / 2); }
-  #story :global(:is(h2, h3)) { font-family: var(--font-display); text-wrap: balance; }
+  #story { outline: 0; }
 
-  /* On a narrow phone the title is as large as one line allows. It is 5.9 times as wide as its font size. */
-  .intro { --title: min(max(60px, 11.6vw), (100vw - 2 * var(--gutter)) / 5.9, 152px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(32px, 6vw, 92px); align-items: end; padding-block: calc(var(--bar) + clamp(40px, 6vw, 80px)) clamp(40px, 5vw, 72px); }
+  /* The photo is as high as it can be while the whole paragraph below it still fits into the window. */
+  .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; align-items: end; padding: .5rem var(--margin) 0; }
+  .intro a { display: block; cursor: zoom-in; }
+  .intro img { width: 100%; min-height: 300px; max-height: max(300px, 100vh - 25.875rem); max-height: max(300px, 100svh - 25.875rem); object-fit: cover; object-position: 50% 12%; }
+  figcaption { margin-top: .625rem; font: var(--caption); color: var(--ink-dim); }
+  /* The words end where the photo ends, above its caption. */
+  .who { margin-bottom: 2rem; }
+  h2 { margin-left: -.04em; font: var(--headline); font-size: min(7.2vw, 6.5rem, (50vw - var(--margin) - .75rem) * .166); letter-spacing: -.03em; white-space: nowrap; }  /* the third: as wide as its column */
+  .who p { margin: 1.25rem 0 -.4375rem; font-size: 1.375rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
 
-  /* The title is lettered between the four guide lines of a technical drawing, across the whole sheet. Heights are those of the font.
-     The portrait stands on the same line as the letters. */
-  h2 { grid-column: 1 / -1; grid-row: 1; position: relative; font-size: var(--title); line-height: 0.9; letter-spacing: -0.04em; margin-left: -0.05em; }
-  h2::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw -0.15em; opacity: 0.2; background: linear-gradient(currentColor 0 0) 0 0.115em / 100% 1px, linear-gradient(currentColor 0 0) 0 0.3em / 100% 1px, linear-gradient(currentColor 0 0) 0 0.815em / 100% 1px, linear-gradient(currentColor 0 0) 0 1.02em / 100% 1px; background-repeat: no-repeat; }
-  .portrait { grid-column: 2; grid-row: 1; justify-self: end; width: clamp(130px, 17vw, 210px); margin-bottom: calc(var(--title) * 0.085); }
-  .who { grid-column: 1; margin-top: clamp(36px, 4.4vw, 64px); max-width: 21em; font-size: clamp(1.3125rem, 2vw, 1.75rem); line-height: 1.4; text-wrap: pretty; }
+  .contents { padding: 1.875rem var(--margin) 0; }
+  .contents li { display: inline; }
+  .contents a { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
+  .contents a:focus-visible, .contents a:active { text-decoration-color: var(--hairline); }
+  @media (hover: hover) { .contents a:hover { text-decoration-color: var(--hairline); } }
+  .end { white-space: nowrap; }
 
-  /* Set like the parts list of a plan. */
-  .contents { grid-column: 1; align-self: end; margin-top: clamp(36px, 4.4vw, 64px); font-family: var(--font-display); font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.2; }
-  .contents li { border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
-  .contents a { display: grid; grid-template-columns: 5.4em 1fr; align-items: baseline; padding-block: 0.62em 0.58em; text-decoration: none; }
-  .when { color: var(--ink-soft); }
-  .what { text-wrap: balance; }
-  .contents a:hover .what { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
-  .map { grid-column: 2; grid-row: 2 / span 2; align-self: end; margin-right: -5%; }
+  @media (max-width: 47.5rem) {
+    .intro img { min-height: 0; }
+    figcaption { margin-top: .5rem; }
+    .who { margin-bottom: 1.75rem; }
+    .who p { margin: .625rem 0 -.3125rem; font-size: 1.125rem; }
+    /* Every sentence stands by itself and is high enough for a finger. Where one needs two lines, they stay close together. */
+    .contents { padding-top: 1.4375rem; }
+    .contents li, .contents a { display: block; }
+    .contents a { padding: .5625rem 0; }
+  }
+  /* A phone held upright: one column, the photo from edge to edge */
+  @media (max-width: 34.99rem) {
+    .intro { display: block; padding: 0; }
+    .intro img { height: min(340px, 42vh); height: min(340px, 42svh); max-height: none; object-position: 50% 20%; }
+    .intro a:focus-visible { outline-color: var(--white); outline-offset: -.625rem; }
+    figcaption { padding: 0 var(--margin); }
+    .who { margin: 0; padding: 1.125rem var(--margin) 0; }
+    h2 { margin-left: 0; font: var(--headline); }
+    .who p { margin-bottom: 0; }
+  }
 
-  /* Photos opened large lie side by side on the dark plan. */
-  #album { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--chalk); font-family: var(--font-display); }
-  #album::backdrop { background: color-mix(in srgb, var(--blue-deep) 95%, transparent); }
-  #album ol { position: absolute; inset: 0; display: flex; align-items: center; gap: 40px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pinch-zoom; }
-  #album ol::before, #album ol::after { content: ""; flex: 0 0 50vw; }
-  #album :global(li) { flex: none; scroll-snap-align: center; }
-  #album :global(img) { width: auto; max-width: min(92vw, 1200px); height: auto; max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }
-  #album :global(li p) { max-width: 30em; padding-top: 12px; font-size: 1.0625rem; line-height: 1.35; }
-  #album button { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; min-width: 108px; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 1.125rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
-  #album button[data-turn="-1"] { transform: translateX(-100%); }
-  #album button:not([data-turn]) { inset: calc(10px + env(safe-area-inset-top, 0px)) 10px auto auto; }
-  #album button:hover { text-decoration-thickness: 2px; }
+  /* ---------- A photo in full size. Its words stand beside it, in an upright window below it. ---------- */
+  #album { --side: max(4.5rem, 50vw - 48rem); --column: min(26.75rem, 36vw); --window: 100vh; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--ink); color: var(--white); --hairline: color-mix(in srgb, var(--white) 50%, transparent); animation: appear .25s; }
+  @supports (height: 100dvh) { #album { --window: 100dvh; } }
+  /* Every photo has the whole window to itself, side by side in one long row. */
+  #album ol { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x pinch-zoom; }
+  #album ol::-webkit-scrollbar { display: none; }
+  #album :global(li) { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; padding: 2.5rem calc(var(--side) + var(--column) + 1.5rem) 2.5rem 0; scroll-snap-align: center; }
+  /* As high or as wide as there is room, but never larger than the file. The script knows both: --file, and in --shape width : height. */
+  #album :global(img) { flex: none; width: min(var(--file), 100vw - 6rem - var(--side) - var(--column), (var(--window) - 5rem) * var(--shape)); max-width: none; background-size: 100% 100%; }
+  #album :global(.told) { position: absolute; right: var(--side); bottom: 5.875rem; width: var(--column); font: 300 1.875rem/2.375rem var(--serif); letter-spacing: -.01em; text-wrap: balance; }
+  #album :global(small) { display: block; font: 400 1.0625rem/1.6875rem var(--serif); letter-spacing: 0; color: var(--white-dim); }
+  .turns { position: absolute; right: var(--side); bottom: 2rem; width: var(--column); }
+  .turns button { transition: opacity var(--quick); }
+  .turns [aria-disabled="true"] { opacity: .4; cursor: default; }
+  @keyframes appear { from { opacity: 0; } }
 
-  @media (max-width: 760px) {
-    .intro { grid-template-columns: 38vw minmax(0, 1fr); column-gap: 20px; }
-    .portrait { grid-column: 1; grid-row: 2; width: 100%; margin: 36px 0 0; }
-    .who { grid-column: 2; grid-row: 2; font-size: clamp(1.0625rem, 4.7vw, 1.3125rem); line-height: 1.38; }
-    .contents { grid-column: 1 / -1; grid-row: 4; font-size: 1.125rem; }
-    .contents a { grid-template-columns: 4.9em 1fr; padding-block: 0.72em 0.66em; }
-    .map { grid-column: 1 / -1; grid-row: 3; margin: 32px -3% 0; }
+  /* A phone on its side: the photo fills the left, its words stand on the right. */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    #album { --edge: min(1.5rem, 4vw); --side: max(var(--edge), env(safe-area-inset-right, 0px)); --column: calc(40vw - var(--edge) - var(--side)); }
+    #album :global(li) { align-items: center; justify-content: flex-start; padding: 0 0 0 env(safe-area-inset-left, 0px); }
+    #album :global(img) { width: min(var(--file), 60vw - env(safe-area-inset-left, 0px), var(--window) * var(--shape)); }
+    #album :global(.told) { bottom: 3.75rem; font-size: min(1.25rem, 3.2vw, 7.2vh); line-height: 1.3; }  /* with very large letters a long caption would not fit */
+    #album :global(small) { font-size: min(.9375rem, 2.7vw); line-height: 1.6; }
+    .turns { bottom: .5rem; }
+    .turns .words { --between: min(1.25rem, 2.8vw); }
+    .turns .word { font-size: min(1rem, 2.8vw); }
+  }
+  @media (orientation: portrait) {
+    #album { --side: var(--margin); --column: auto; }
+    /* Photo and words stand together in the middle of the room above the buttons. A tall photo begins at the upper edge. */
+    #album :global(li) { flex-direction: column; align-items: center; justify-content: center; padding: 0 0 calc(3.625rem + env(safe-area-inset-bottom, 0px)); }
+    #album :global(.tall) { justify-content: flex-start; }
+    #album :global(img) { width: min(var(--file), 100vw, (var(--window) - 13.125rem) * var(--shape)); }
+    #album :global(.told) { position: static; width: 100%; padding: 1.375rem var(--side) 0; font-size: min(1.5rem, 6.16vw); line-height: 1.9375rem; }
+    #album :global(small) { font-size: 1rem; line-height: 1.5rem; }
+    .turns { bottom: calc(.875rem + env(safe-area-inset-bottom, 0px)); left: var(--side); }
+    .turns .words { justify-content: space-between; }
+  }
+  /* The way back to the page is soft where a browser can do that. */
+  @supports (transition-behavior: allow-discrete) {
+    #album { opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+    #album[open] { opacity: 1; transition: none; }
   }
 
   /* On paper there is no first screen, so the name stands above the title. */
   @media print {
-    .intro { padding-block: 0 24px; }
-    .intro::before { content: attr(data-name); grid-column: 1; grid-row: 1; align-self: start; font: 700 1.5rem/1 var(--font-display); }
+    .intro { padding-top: 2.5rem; }  /* like the chapters at the top of the other sheets */
+    .intro::before { content: attr(data-name); grid-column: 1 / -1; display: block; margin-bottom: 1.5rem; font: var(--title); }
+    .intro img { min-height: 0; max-height: none; }
+    .mark { display: none; }
   }
 </style>

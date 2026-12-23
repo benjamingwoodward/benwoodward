@@ -1,0 +1,62 @@
+---
+// The road on the drawing, white as far as the sentence below it is told, and the red mark at its end: here Ben is. Style: ui/drawing.css, its clock: ui/telling.js.
+// Only transforms move, so it goes on while the scripts are busy with the island. The road is cut where it turns from up to down. So an edge that goes only up or
+// only down can uncover each part just as far as the mark has come: every part lies in a box that moves, and what is in the box moves back by as much.
+import island from "../../data/island-lines.json";
+import { tale } from "../../lib/tale";
+import { story } from "../../world/story.js";
+import { VIEWS } from "../../world/ui/air.js";
+import { frame } from "../../world/ui/telling.js";
+
+type Point = [x: number, y: number];
+const STEP = 3; // meters between two points of the middle of the road, as in scripts/draw-island.mjs
+const ROOM = 8; // decimeters around a part, so that its line fits into the box
+
+/** Each place is reached when its sentence is told: [how much of all sentences, how many meters of road]. */
+const long = tale.map(({ text, stamp, more = "" }) => text.length + stamp.length + more.length), all = long.reduce((sum, letters) => sum + letters, 0);
+const stops = [[0, 0], ...tale.map(({ id }, i) => [long.slice(0, i + 1).reduce((sum, letters) => sum + letters, 0) / all, story.find(place => place.id === id)!.s])];
+const toldAt = (s: number) => {
+  const i = Math.max(stops.findIndex(([, stop]) => stop >= s), 1), [[a, from], [b, to]] = [stops[i - 1], stops[i]];
+  return a + ((b - a) * (s - from)) / (to - from);
+};
+
+/** The points that matter: without the others the line is nowhere further off than `off`. */
+const thin = (way: Point[], from: number, to: number, off: number): number[] => {
+  const [[ax, ay], [bx, by]] = [way[from], way[to]], [dx, dy] = [bx - ax, by - ay];
+  let far = from, most = off;
+  for (let i = from + 1; i < to; i++) { const d = Math.abs((way[i][0] - ax) * dy - (way[i][1] - ay) * dx) / Math.hypot(dx, dy); if (d > most) [far, most] = [i, d]; }
+  return far === from ? [from] : [...thin(way, from, far, off), ...thin(way, far, to, off)];
+};
+
+const share = (part: number, whole: number) => `${+((part / whole) * 100).toFixed(2)}%`;
+const views = (["wide", "tall"] as const).map(view => {
+  const [wide, high] = [VIEWS[view].wide * 10, VIEWS[view].high * 10], numbers = island[view].map.way.split(" ").map(Number), end = Math.floor(stops[stops.length - 1][1] / STEP);
+  const way = Array.from({ length: end + 1 }, (_, i): Point => [numbers[i * 2], numbers[i * 2 + 1]]);
+  const at = (i: number) => (i === end ? 1 : toldAt(i * STEP));
+  const turns = (i: number, before = way.slice(0, i).findLast(p => p[1] !== way[i][1])) => before && way[i + 1] && (way[i][1] - before[1]) * (way[i + 1][1] - way[i][1]) < 0;
+  const ends = [0, ...way.keys()].filter((i, k) => !k || i === end || (i && turns(i)));
+  const parts = ends.slice(1).map((to, k) => {
+    const from = ends[k], points = way.slice(from, to + 1), [left, top] = [0, 1].map(axis => Math.min(...points.map(p => p[axis])) - ROOM), [width, height] = [left, top].map((edge, axis) => Math.max(...points.map(p => p[axis])) + ROOM - edge);
+    const keys = [...thin(way, from, to, view === "wide" ? 1.5 : 3), to], down = way[to][1] > way[from][1];
+    /** How far the box is away while the mark is at this point of the road. */
+    const away = (i: number) => (i === from ? 1 : i === to ? 0 : down ? 1 - (way[i][1] - top) / height : (way[i][1] - top) / height) * (down ? -100 : 100);
+    return { name: `told-${view}-${k}`, points, keys, box: [left, top, width, height], frames: keys.map(i => (i === from && k ? "0%," : "") + frame(at(i), `translateY(calc(var(--way)*${+away(i).toFixed(1)}%))`)) };
+  });
+  const tip = [...new Set(parts.flatMap(({ keys }) => keys))].map(i => frame(at(i), `translate(${way[i].map((x, axis) => share(x, [wide, high][axis]))})`));
+  return { view, wide, high, parts, tip };
+});
+const css = views.map(({ view, parts, tip }) => `@keyframes told-${view}{${tip.join("")}}` + parts.map(({ name, frames }) => `@keyframes ${name}{${frames.join("")}}`).join("")).join("");
+---
+<div class="routes">
+  <style is:inline set:html={css} />
+  {views.map(({ view, wide, high, parts }) => (
+    <div class={`route ${view}`}>
+      {parts.map(({ name, points, box: [x, y, width, height] }) => (
+        <i class="part" style={`left:${share(x + wide / 2, wide)};top:${share(y + high / 2, high)};width:${share(width, wide)};height:${share(height, high)};animation-name:${name}`}>
+          <svg viewBox={`${x} ${y} ${width} ${height}`} style={`animation-name:${name}`}><path d={`M${points.map(p => p.join(" ")).join("L")}`} /></svg>
+        </i>
+      ))}
+      <i class="spot" style={`animation-name:told-${view}`}></i>
+    </div>
+  ))}
+</div>

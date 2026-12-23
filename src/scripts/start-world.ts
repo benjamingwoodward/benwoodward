@@ -141,12 +141,13 @@ new MutationObserver(() => {
   if (root.classList.contains("driving") && scrollY) scrollTo({ top: 0, behavior: "instant" });
 }).observe(root, { attributeFilter: ["class"] });
 
-// Every link into the article, or a jump with the back button, ends the drive. A link glides to its chapter. The back button and an address
-// like /#finland jump there at once: a glide would rush through the whole page, ask for every photo and start the island in passing.
+// Every link into the article, or a jump with the back button, ends the drive. Not the sentence on the island's map: there each part is a place
+// to fly to. A link glides to its chapter. The back button and an address like /#finland jump there at once: a glide would rush through the
+// whole page, ask for every photo and start the island in passing.
 addEventListener("click", event => {
   const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
   if (!link) return;
-  if (link.hash !== "#world") root.classList.remove("driving");
+  if (link.hash !== "#world" && !link.dataset.jump) root.classList.remove("driving");
   root.classList.add("glides");
   setTimeout(() => root.classList.remove("glides"), 500);
 }, true);

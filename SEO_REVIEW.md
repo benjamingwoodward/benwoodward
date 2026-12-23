@@ -2,7 +2,7 @@
 
 ## The page
 
-- One address, `https://benwoodward.bio/`, with one `h1` (the name), the whole story as HTML text, and all photos as `<img>` with real captions. Nothing is added by a script, and nothing is hidden from visitors that a crawler gets to read, except short labels for screen readers.
+- One address, `https://benwoodward.bio/`, with one `h1` (the name), the whole story as HTML text, and all photos as `<img>` with real captions. Nothing of it is added by a script. What the island keeps for later, such as its ending and its map, only repeats the titles of the story.
 - The first screen is limited in height. Crawlers open pages in windows ten thousand pixels high, and the island would otherwise push the story out of the picture.
 - Title, description, canonical address and link previews come from `src/data/search.ts`. `max-image-preview:large` lets results show the photos large.
 - The island does not load for visitors who land in the article, so it does not slow them down.
@@ -12,7 +12,7 @@
 
 - Every photo has a lasting address that says what it shows, such as `/photos/ben-woodward-helsinki-marathon.webp`. The large version is up to 2000 pixels long and is also what the link around the photo opens.
 - The description says what can be seen, with the name and the place where they are true. The caption belongs to the story and says it in fewer words.
-- `/sitemap.xml` lists every photo and the portrait in three shapes. `robots.txt` names the sitemap.
+- `/sitemap.xml` lists every photo and the portrait in three shapes. `robots.txt` names the sitemap. The portrait is cut from the photo by the river in Tampere. The page shows only the portrait, so only the portrait is listed. The whole photo still answers at its address.
 - Old addresses, from the time when the photos lay in the main folder or in `/_astro/`, lead to the new ones for good (`vercel.json`).
 - Photos carry no camera data.
 - The painted views in the story get the same care: a file name and a description that say what they show, and their place in the sitemap and the structured data. Their captions say that they are from the island. Link previews show the town at night as a card of 1200 x 630 pixels.

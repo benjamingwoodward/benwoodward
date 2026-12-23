@@ -1,4 +1,6 @@
 ---
+import "../styles/base.css";
+import SiteName from "../components/SiteName.astro";
 import VisitorsGlobe from "../components/VisitorsGlobe.jsx";
 import { hasStore, readVisits, type Visit } from "../lib/visits";
 import {
@@ -8,8 +10,8 @@ import {
   sessionToken,
   visitsSecret,
 } from "../lib/auth";
-import "../styles/base.css";
-import "../styles/visitors.css";
+import large from "../styles/fonts/literata-300.woff2?url";
+import text from "../styles/fonts/literata-400-500.woff2?url";
 
 export const prerender = false;
 
@@ -80,23 +82,24 @@ const rows = visits.map((v) => [
 ]);
 ---
 
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="preload" href="/fonts/TWKLausanne-400.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="theme-color" content="#ffffff" />
+    {[large, text].map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <meta name="theme-color" content="#f9f6f7" />
     <title>Visitors</title>
   </head>
-  <body class="visitors">
+  <body>
+    <div class="sign"><SiteName href="/" /></div>
     {!authorised ? (
-      <main class="shell gate">
-        <form method="post" action="/visitors" class="login" autocomplete="off">
-          <a class="back-link" href="/">← Ben Woodward</a>
-          <h1>Visitors</h1>
+      <main>
+        <h1>Visitors</h1>
+        <form method="post" action="/visitors" autocomplete="off">
           <label for="key">Password</label>
-          <div class="row">
+          <div class="line">
             <input
               id="key"
               name="key"
@@ -107,22 +110,22 @@ const rows = visits.map((v) => [
               aria-invalid={wrongPassword ? "true" : undefined}
               aria-describedby={wrongPassword ? "key-error" : undefined}
             />
-            <button type="submit">Enter</button>
+            <button class="word" type="submit"><span>Enter</span></button>
           </div>
-          {wrongPassword && <p id="key-error" class="error">That isn't it.</p>}
+          {wrongPassword && <p id="key-error">That isn't it.</p>}
           <p class="hint">Remembered on this browser for six months.</p>
         </form>
       </main>
     ) : ready ? (
       <VisitorsGlobe client:only="react" visits={rows}>
-        <main slot="fallback" class="shell">
-          <header><h1>Visitors</h1></header>
+        <main slot="fallback">
+          <h1>Visitors</h1>
           <div class="notice"><p>Loading the globe…</p></div>
         </main>
       </VisitorsGlobe>
     ) : (
-      <main class="shell">
-        <header><h1>Visitors</h1></header>
+      <main>
+        <h1>Visitors</h1>
 
         {!configured && (
           <div class="notice">
@@ -150,128 +153,32 @@ const rows = visits.map((v) => [
   </body>
 </html>
 
-<style>
-  .back-link { font-size: 12px; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
-  .visitors {
-    font-family: var(--font);
-    color: var(--foreground);
-  }
+<style is:global>
+  :root { color-scheme: light; color-scheme: only light; }
+  ::selection { background: var(--ink); color: var(--paper); }
 
-  /* Only the waiting/empty states use this centred column; the live view
-     lays itself out edge to edge. */
-  .shell {
-    max-width: 62rem;
-    margin: 0 auto;
-    padding: 4rem 1.5rem 6rem;
-  }
+  /* At the door, while the globe loads and beside it, sign and title stand in the same places. */
+  .sign { position: absolute; top: .75rem; left: var(--margin); }
+  main { padding: 0 var(--margin) 5.5rem; }
+  h1 { padding-top: 7rem; }
 
-  header {
-    border-bottom: 1px solid var(--rule);
-    padding-bottom: 1.25rem;
-    margin-bottom: 1.5rem;
-  }
+  form { max-width: 26.5rem; margin-top: 2.75rem; }
+  label { font: var(--control); color: var(--ink-soft); }
+  .line { display: flex; align-items: center; }
+  .line input { flex: 1; min-width: 0; height: 44px; margin-right: 1.75rem; padding: 0; border: 0; border-bottom: 1px solid var(--ink-dim); border-radius: 0; background: none; font: var(--reading); }
+  .line input:focus { outline: none; border-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+  form p { margin-top: .75rem; }
+  .hint { font: var(--caption); color: var(--ink-dim); }
 
-  h1 {
-    font-family: var(--font);
-    font-size: 2rem;
-    font-weight: 400;
-    margin: 0;
-  }
+  .notice { max-width: 32em; margin-top: 1.25rem; color: var(--ink-soft); text-wrap: pretty; }
+  .notice p + p { margin-top: .75rem; }
+  .notice code { font: inherit; font-weight: 500; overflow-wrap: anywhere; }
 
-  .notice {
-    background: var(--surface);
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 1.25rem 1.5rem;
-    color: var(--muted);
-    font-size: 0.92rem;
-  }
-
-  .gate {
-    min-height: 100svh;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    place-items: center;
-    padding: 2rem 1.5rem;
-  }
-
-  .login {
-    width: min(100%, 22rem);
-    display: grid;
-    gap: 0.6rem;
-    padding: 1.6rem 1.6rem 1.4rem;
-    background: var(--surface);
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-  }
-
-  .login h1 {
-    margin-bottom: 0.4rem;
-  }
-
-  .login label {
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-
-  .login .row {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .login input {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0.6rem 0.75rem;
-    font: inherit;
-    color: var(--foreground);
-    background: var(--background);
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    min-height: 44px;
-  }
-
-  .login input:focus {
-    border-color: var(--accent-text);
-  }
-
-  .login input[aria-invalid="true"] {
-    border-color: #c96a5a;
-  }
-
-  .login button {
-    min-height: 44px;
-    padding: 0.6rem 1rem;
-    font: inherit;
-    color: #000;
-    background: var(--accent);
-    border: 0;
-    border-radius: 2px;
-    cursor: pointer;
-  }
-
-  .login button:hover {
-    filter: brightness(1.08);
-  }
-
-  .login .error {
-    margin: 0;
-    font-size: 0.84rem;
-    color: #000;
-  }
-
-  .login .hint {
-    margin: 0.2rem 0 0;
-    font-size: 0.76rem;
-    color: var(--muted);
-  }
-
-  .notice p { margin: 0 0 0.75rem; }
-  .notice p:last-child { margin-bottom: 0; }
-
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: #000;
-    font-size: 0.88em;
+  @media (max-width: 47.5rem) {
+    .sign { top: .375rem; }
+    main { padding-bottom: 3.5rem; }
+    h1 { padding-top: 5.25rem; }
+    form { margin-top: 1.75rem; }
+    .notice { margin-top: .875rem; }
   }
 </style>

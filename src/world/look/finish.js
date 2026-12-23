@@ -1,6 +1,7 @@
-// The last step: a soft glow around the brightest paint, the weave of the canvas, and a gentle grade.
+// The last step: a soft glow around the brightest paint, the weave of the canvas, a gentle grade, and less light where words stand.
 import * as T from 'three';
 import { drawable, smaller } from './drawable.js';
+import { makeShade, SHADED } from './shade.js';
 
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
@@ -24,7 +25,7 @@ void main() {
   }
   gl_FragColor = vec4(c * .82, 1.);
 }`;
-const LAST = /* glsl */`
+const LAST = /* glsl */`${SHADED}
 uniform sampler2D uPicture, uGlow; uniform vec2 uSize; uniform float uFlat; varying vec2 vUv;
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -33,8 +34,9 @@ void main() {
   float most = max(c.r, max(c.g, c.b)); if (most > 1.) c = mix(c / most, vec3(1.), min((most - 1.) * .10, .5));             /* a golden window stays golden */
   /* lamps glow golden, cold lights keep their color */
   vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
-  float weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + (hash(floor(p / 1.5)) - .5) * .5;
-  gl_FragColor = vec4(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 1.);
+  float grain = hash(floor(p / 1.5)) - .5, weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + grain * .5;
+  c = clamp(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
+  gl_FragColor = vec4(shaded(c, vUv, grain / 255.), 1.);
 }`;
 
 /**
@@ -45,11 +47,11 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
   const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { ...drawable(renderer), depthBuffer: false, ...options });
   // nobody reads the depth of the finished picture, so it is not worked out from the samples
   const picture = target({ ...(small && smaller(renderer, samples) || drawable(renderer, samples)), depthBuffer: true, resolveDepthBuffer: false });
-  const a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() };
+  const a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() }, shade = makeShade();
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
   const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
-  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat });
+  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat, ...shade.uniforms });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);
@@ -72,14 +74,20 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
   return {
     picture,
     materials: [bright, blur, last],
-    resize(w, h) {
+    /** Less light where words stand, see shade.js. */
+    shade: shade.set,
+    /** w, h: in real pixels. dpr: real pixels per pixel of the page. */
+    resize(w, h, dpr) {
       picture.setSize(w, h);
       lighten();
       for (const small of [a, b]) small.setSize(Math.max(w >> 2, 1), Math.max(h >> 2, 1));
       pixel.value.set(1 / w, 1 / h);
       size.value.set(w, h);
+      shade.resize(w / dpr, h / dpr);
     },
-    show() {
+    /** dt: seconds since the last picture. */
+    show(dt) {
+      shade.step(dt);
       draw(bright, a);
       for (const reach of [1, 2.2]) { smear(a, b, reach / a.width, 0); smear(b, a, 0, reach / a.height); }
       draw(last, null);

@@ -1,6 +1,6 @@
 # Ben Woodward
 
-The personal site of Ben Woodward: [benwoodward.bio](https://benwoodward.bio/). It opens with a small 3D island. One road passes ten places, from the start on the beach to the summit, and at every place a card tells a part of the story. Below the island the same story stands in words and photos, as plain HTML that needs no script.
+The personal site of Ben Woodward: [benwoodward.bio](https://benwoodward.bio/). It opens with a small 3D island. One road passes ten places, from the start on the beach to the summit, and every place tells a part of the story. Below the island the same story stands in words and photos, as plain HTML that needs no script.
 
 Built with [Astro](https://astro.build) and [three.js](https://threejs.org). It runs on [Vercel](https://vercel.com) with the default settings for Astro.
 
@@ -23,12 +23,12 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 | Path | What |
 | --- | --- |
-| `src/data/story.ts` | All words and photos of the story. The article, the cards on the island, the image sitemap and the structured data read them from here, so they are changed only once. |
+| `src/data/story.ts` | All words and photos of the story. The article, the island, the image sitemap and the structured data read them from here, so they are changed only once. |
 | `src/data/profile.ts` | The current role and the links to other sites. |
 | `src/data/search.ts` | Title, description and structured data for search engines. |
-| `src/components/Article.astro`, `Chapter.astro` | The written story. |
+| `src/components/Article.astro`, `Chapter.astro` | The written story. `src/scripts/album.ts` shows its photos large. |
 | `src/components/World.astro` | The first screen. `src/scripts/start-world.ts` decides when the island starts. |
-| `src/components/world/`, `src/world/ui/` | The interface over the island: buttons, cards, map. |
+| `src/components/world/`, `src/world/ui/` | The interface over the island: the opening, the words and photos of each place, the line of time, the map. |
 | `src/world/`, `public/world/` | The island and its files. The scripts in `art/` model it. |
 | `src/styles/base.css` | Colors, lettering and spacing, shared by the article and the island. |
 | `src/pages/visitors.astro` | The private visitors page. |
@@ -50,7 +50,9 @@ The originals are in `src/assets/photos/`. To add one:
 
 1. Save it there under a name that says what it shows, such as `ben-woodward-helsinki-marathon.jpg`. The name becomes its address and should never change.
 2. Add it to the list at the top of `scripts/photos.mjs` and run `npm run photos`. This writes every size to `public/photos/`, without the private data that cameras store in a photo, such as time, place and phone.
-3. Give it a caption and a description in `src/data/story.ts`, and place it in a chapter.
+3. Give it a caption and a description in `src/data/story.ts`, and place it in a chapter. It appears on the page, at that place on the island, in the image sitemap and in the structured data.
+
+The portrait at the top of the page is cut from the photo by the river in Tampere. So that photo is not shown again in its chapter. A photo can also have a second version without its ground, for the island: the list `cutouts` in `scripts/photos.mjs` names them, and their originals are PNG files with a transparent ground.
 
 Addresses that search engines know from the time before are redirected in `vercel.json`.
 
@@ -63,7 +65,7 @@ npm run drawing                          # the line drawing on the first screen,
 npm run view -- finland screenshot.png   # a painted view in the story. The one of finland is also the card for shared links
 ```
 
-`view` starts from a large screenshot of the running island, without its buttons and cards. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
+`view` starts from a large screenshot of the running island without its interface: 3200 x 1680 pixels, or 2400 x 1500 for the whole island. Take it when all of the island is painted, as it is at the ending. While somebody drives for the first time the far sea is still a drawing. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
 
 ## Changing the island
 

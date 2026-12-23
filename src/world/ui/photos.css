@@ -1,0 +1,30 @@
+/* The photos of a place, large, one page for each: the photo as large as the window has room for it, and its words beside it, on phones below it. */
+.hud {
+  /* no pinching: the page would stay enlarged on the road, where two fingers look around */
+  .photos, .strip { touch-action: pan-x; }
+  .photos { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ground); color: var(--white); user-select: text; -webkit-user-select: text; pointer-events: auto;
+    --high: calc(100 * var(--svh) - 5 * var(--unit)); }          /* how high a photo can be */
+  .photos::backdrop { background: none; }
+  .strip { position: absolute; inset: 0; display: flex; overflow: auto hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
+  .strip figure { position: relative; flex: 0 0 100%; padding: calc(2.5 * var(--unit)) calc(var(--edge) + 26.75 * var(--unit) + var(--gap)) calc(2.5 * var(--unit)) var(--edge); display: flex; justify-content: flex-end; align-items: flex-end; scroll-snap-align: start; scroll-snap-stop: always; }
+  .strip img { width: min(100%, var(--shape) * var(--high)); height: auto; aspect-ratio: var(--shape); background-size: cover; }
+  .strip figcaption { position: absolute; right: var(--edge); bottom: calc(var(--under) + 5.875 * var(--unit)); width: calc(26.75 * var(--unit)); }
+  .strip small { display: block; font: var(--reading); color: var(--white-dim); }
+  .strip figcaption p { font: 300 calc(1.875 * var(--unit))/calc(2.375 * var(--unit)) var(--serif); letter-spacing: -.01em; text-wrap: balance; }
+  .photos .words { position: absolute; left: calc(100% - var(--edge) - 26.75 * var(--unit)); bottom: calc(var(--under) + 2 * var(--unit)); }
+  .photos [aria-disabled="true"] { opacity: .35; }
+  .photos[data-single] [data-turn] { display: none; }
+
+  @media (orientation: portrait) and (max-width: 62rem) {
+    .photos { --high: calc(100 * var(--svh) - 13.125 * var(--unit) - var(--under)); }
+    .strip figure { padding: 0 0 calc(var(--under) + 3.625 * var(--unit)); flex-direction: column; justify-content: center; align-items: center; &[data-high] { justify-content: flex-start; } }          /* in the middle of the room above the three words, high ones at the upper edge */
+    .strip figcaption { position: static; width: 100%; padding: calc(1.375 * var(--unit)) var(--edge) 0; p { font: 300 calc(1.5 * var(--unit))/calc(1.9375 * var(--unit)) var(--serif); } }
+    .photos .words { left: var(--edge); right: var(--edge); bottom: calc(var(--under) + .875 * var(--unit)); margin: 0; justify-content: space-between; > * { margin: 0; } }
+  }
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .photos { --high: calc(100 * var(--svh)); --words: calc(40cqw - var(--edge) - var(--gap)); }          /* at the left edge of the window, from top to bottom, at most 60 % of its width */
+    .strip figure { padding: 0 40cqw 0 0; align-items: center; justify-content: flex-start; }
+    .strip figcaption { width: var(--words); bottom: calc(var(--under) + 3.75 * var(--unit)); p { font-size: calc(1.375 * var(--unit)); line-height: 1.3; } }
+    .photos .words { left: calc(100% - var(--edge) - var(--words)); bottom: calc(var(--under) + .5 * var(--unit)); --between: calc(1.25 * var(--unit)); flex-wrap: nowrap; }
+  }
+}

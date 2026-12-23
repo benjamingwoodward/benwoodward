@@ -337,17 +337,17 @@ export function makeInput(element, { ring = true } = {}) {
       busy = drives;
       return wishes;
     },
-    /** A finger that is already down somewhere else on the page drives from here on without being lifted. x, y: where it went down, on: the element there. */
-    grab({ pointerId, x, y, on }) {
+    /** A finger, or the mouse, that is already down somewhere else on the page drives from here on without being lifted. x, y: where it went down, on: the element there. */
+    grab({ pointerId, x, y, on, mouse = false }) {
       if (paused || (fingers.size && !wheelRests())) return;                                              // another finger drives already
       try { element.setPointerCapture(pointerId); } catch { return; }                                     // it is already gone
-      const finger = { x, y, from: { x, y }, since: 0, type: 'touch', mouse: false };
+      const type = mouse ? 'mouse' : 'touch', finger = { x, y, from: { x, y }, since: 0, type, mouse };
       fingers.set(pointerId, finger);
       takeWheel(finger);
       finger.moved = true; honkAt = Infinity;
-      use('touch');
+      use(type);
       // Touches are always reported to the element where they began, even when it has left the page. So this finger is never missed when it goes up.
-      for (const end of ['touchend', 'touchcancel']) on.addEventListener(end, ({ timeStamp }) => lift({ type: 'pointercancel', pointerId, timeStamp }), { once: true });
+      if (!mouse) for (const end of ['touchend', 'touchcancel']) on.addEventListener(end, ({ timeStamp }) => lift({ type: 'pointercancel', pointerId, timeStamp }), { once: true });
     },
     /** While something else needs the visitor: the car gets nothing, the arrow keys scroll. Map, sound, enter and back still work. */
     pause(yes) {

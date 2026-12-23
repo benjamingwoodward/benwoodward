@@ -6,13 +6,14 @@
 //   back, up  how many meters the camera hangs farther behind the car and higher
 //   lens      how many degrees more it sees. Less if negative: then far things come closer
 //   tall      how many degrees more it turns in an upright picture, as on a phone, which sees less to the sides
+//   far       how many meters farther behind it hangs there. Only where a wide picture would cut something that an upright one shows whole
 export const POSTCARDS = [
   { s: 6, turn: 14, tilt: 1, back: 1, up: -.2, lens: 2, tall: 21 },
   { s: 30, turn: 28, tilt: 1, back: 2, up: .2, lens: -2, tall: 12 },
   { s: 43, turn: 38, tilt: 1, back: 2, up: .4, lens: 0, tall: 12 },
   { s: 60, turn: 34, tilt: 1, back: 2, up: .3, lens: -1, tall: 8 },
   { s: 74, turn: 36, tilt: 2, back: 2, up: .4, lens: 2, tall: 8 },
-  { s: 84, turn: 42, tilt: 2, back: 2, up: .4, lens: 3, tall: 10 },
+  { s: 84, turn: 46, tilt: 2, back: .5, up: .3, lens: 3, tall: 1, far: 1.5 },
   { s: 104, turn: 30, tilt: 2, back: 2, up: .3, lens: -1, tall: 8 },
   { s: 118, turn: 44, tilt: 3, back: 3, up: .4, lens: 2, tall: 12 },
   { s: 146, turn: 28, tilt: 3, back: 2, up: .2, lens: 2, tall: 8 },
@@ -43,6 +44,6 @@ export const POSTCARDS = [
 export function postcardAt(s, list, out) {
   const next = list.findIndex(card => card.s > s), b = list.at(next), a = next > 0 ? list[next - 1] : b;
   const u = a === b ? 0 : (s - a.s) / (b.s - a.s), t = u * u * (3 - 2 * u);
-  for (const k of ['turn', 'tilt', 'back', 'up', 'lens', 'tall']) out[k] = a[k] + (b[k] - a[k]) * t;
+  for (const k of ['turn', 'tilt', 'back', 'up', 'lens', 'tall', 'far']) out[k] = (a[k] ?? 0) * (1 - t) + (b[k] ?? 0) * t;
   return out;
 }

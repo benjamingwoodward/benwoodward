@@ -1,76 +1,71 @@
-// The road line under the picture: two thin lines, like a road on a plan. Behind the car they fill with paint, in the color of each chapter.
-import { fits, fresh, paint, pull } from './brush.js';
-import { colorOf, paintView, pigments } from './paints.js';
+// The line of time: ten ticks at the places, and Ben's age rides on it where the car is. What lies behind the car is white, what is ahead is faint.
+// Everything that moves is one piece: the number, with a white line to its left and a faint one to its right, each as long as the whole line. What reaches over the ends is cut off.
+import { makeWords } from './words.js';
 
-const JUMP = 6;                                        // meters: whoever gets farther than that at once has not driven
+const DIGIT = .3, AIR = .625, DOT = .75, HALF = .35;   // half as wide as a digit is, in em of the number. How far the line keeps away from the number, and from the middle of the dot, and half as wide as the dot is, in em of the interface
+const NEAR = 6, SHORT = 24;                            // pixels: a tick closer than that to the end of a line is left out, and so is a line shorter than that
 
-/** story: see ../story.js. Returns the line and what it knows about the road: { where, reach, finish, repaint, driven() }. */
-export function makeLine(hud, { story, reduced }) {
-  const track = hud.querySelector('.track'), canvas = track.querySelector('canvas'), length = +track.dataset.length;
-  const stops = id => hud.querySelectorAll(`[data-stop="${id}"]`), painted = new Uint8Array(Math.ceil(length));        // one mark for every meter of road with paint on it
-  let at = -1, ctx = null, chapters = [], finished = false, waiting = [];
+/** story: see ../story.js. Returns { where, at, age, reach, measure }. */
+export function makeLine(hud, { story }) {
+  const track = hud.querySelector('.track'), road = track.querySelector('.road'), scale = track.querySelector('.scale'), ticks = [...scale.querySelectorAll('.tick')], rider = scale.querySelector('.rider'), number = rider.querySelector('.age'), told = track.querySelector('[data-line]');
+  const end = story.at(-1).s, reached = new Set(), looks = ticks.map(() => ''), words = makeWords(hud);
+  let at = -1, here = -1, digits = 1;                  // where the car is, in meters from the start, and at which place
+  let wide = 0, digit = 0, em = 0, step = 1;           // how many pixels the line has, half a digit and the interface's em. The number only moves by whole pixels of the screen
+  let x = NaN, gap = NaN;                              // where the number stands, and how far from there the lines begin
+  let ends = 0, place, stale = false;                  // how much of the line can be seen: at a place the disc stands at its end. place: the one in the last picture
 
-  const stretches = story.map(({ id, from, to }) => ({ id, from, to: Math.min(to, length) })), even = length / (story.length - 1);
-  /** While somebody drives, the line is a scale of the road. On the ending it is a list, with every place equally far from the next (the same words as in hud.css). */
-  const isList = () => hud.matches('[data-page]:not([data-state="fly"], [data-state="drive"])');
-  /** Which part of the line belongs to a chapter, from 0 to 1. */
-  const partOf = ({ from, to }, i) => (isList() ? [Math.max(i - .5, 0) * even, Math.min((i + .5) * even, length)] : [from, to]).map(s => s / length);
-  /** The small drawing of a place, which only the list shows. */
-  function paintPlace(stop, time) {
-    const view = stop.querySelector('canvas');
-    if (view.clientWidth) paintView(view, stop.dataset.stop, time);
+  /** Puts the number where the car is. This happens with every picture, so it only writes what is different, and reads nothing from the page. */
+  function ride() {
+    const stands = 'card' in hud.dataset;              // at a place the age is in the title, and a dot stands here
+    const wish = stands ? DOT * em : digits * digit + AIR * em, half = stands ? HALF * em : digits * digit;
+    const now = Math.round(Math.min(Math.max(at / end * wide, half), (stands ? ends : wide) - half) / step) * step;          // in a narrow window the last places would lie under the disc: there the dot is the end of the line
+    if (now === x && wish === gap) return;
+    if (wish !== gap) rider.style.setProperty('--gap', `${gap = wish}px`);
+    if (now !== x) rider.style.transform = `translateX(${x = now}px)`;
+    const early = x - gap < SHORT, late = ends - x - gap < SHORT;
+    rider.classList.toggle('early', early);
+    rider.classList.toggle('late', late);
+    ticks.forEach((tick, i) => {
+      const away = story[i].s / end * wide - x, look = Math.abs(away) < gap + NEAR || (early && away < 0) || (late && away > 0) ? 'tick under' : away < 0 ? 'tick past' : 'tick';
+      if (look !== looks[i]) tick.className = looks[i] = look;
+    });
   }
-  /** Paints the road from meter a to meter b. */
-  function cover(a, b) {
-    if (!ctx) return;
-    stretches.forEach(({ from, to }, i) => { if (b > from && a < to) chapters[i].paint(ctx, Math.max((a - from) / (to - from), 0), Math.min((b - from) / (to - from), 1)); });
-  }
-  /** The painted parts of the road, as [from, to] in meters. */
-  function driven() {
-    const parts = [];
-    painted.forEach((yes, m) => { if (yes) if (parts.at(-1)?.[1] === m) parts.at(-1)[1]++; else parts.push([m, m + 1]); });
-    return parts;
-  }
-  function mark(a, b) {
-    for (let m = Math.max(Math.floor(a), 0); m < Math.min(b, painted.length); m++) if (!painted[m]) { painted[m] = 1; cover(m, m + 1); }
+
+  /** The same as one sentence, for those who hear the page. */
+  function say() {
+    if (here < 0) return;
+    const sentence = `Age ${number.textContent}, ${ticks[here].dataset.place}, ${reached.size} of ${story.length - 1} places`;
+    if (told.textContent !== sentence) told.textContent = sentence;
   }
 
   return {
     /** The car is s meters from the start. Call it with every picture. */
     where(s) {
-      if (Math.abs(s - at) < .15) return;
-      if (Math.abs(s - at) > .4) track.style.setProperty('--face', s < at ? -1 : 1);
-      track.style.setProperty('--at', Math.min(s / length, 1).toFixed(4));
-      if (Math.abs(s - at) < JUMP) mark(Math.min(s, at), Math.max(s, at));
+      words(s);
       at = s;
+      if (place !== hud.dataset.card) { place = hud.dataset.card; stale = true; }
+      else if (stale) { stale = false; ends = road.clientWidth; x = NaN; }          // one picture later, because then the page is laid out already
+      ride();
+      if (here >= 0 && s >= story[here].from && s < story[here].to) return;
+      here = story.findIndex(({ to }) => s < to);
+      say();
     },
+    /** How many meters from the start the car is. */
+    get at() { return Math.max(at, 0); },
+    /** How old Ben is on this part of the road. */
+    age(years) { number.textContent = years; digits = `${years}`.length; ride(); say(); },
     /** The car was at this place, now or on an earlier visit. */
     reach(id) {
-      stops(id).forEach(stop => stop.classList.add('reached'));
-      const i = story.findIndex(chapter => chapter.id === id), before = story[i - 1];
-      mark(before && stops(before.id)[0].classList.contains('reached') ? before.s : story[i].from, story[i].s);
+      if (id !== story[0].id) reached.add(id);
+      hud.querySelectorAll(`[data-stop="${id}"]`).forEach(stop => stop.classList.add('reached'));
+      say();
     },
-    /** At the end the rest of the road is painted, and every place on it. The first time somebody may look on. */
-    finish() {
-      const time = reduced || finished ? 0 : 1600;
-      finished = true;
-      painted.fill(1);
-      if (ctx) paint(ctx, chapters, time);
-      waiting = [...track.querySelectorAll('li')].map((stop, i, all) => setTimeout(paintPlace, time * i / all.length, stop, time && 500));
+    /** The window or the letters have another size. */
+    measure() {
+      wide = scale.clientWidth; ends = road.clientWidth; em = parseFloat(getComputedStyle(hud).fontSize); digit = DIGIT * parseFloat(getComputedStyle(number).fontSize);
+      step = Math.ceil(devicePixelRatio / 2) / devicePixelRatio;
+      x = NaN;
+      ride();
     },
-    /** If the line has another size than before, all of its paint is there at once. */
-    repaint() {
-      const { clientWidth: width, clientHeight: height } = canvas;
-      if (!width || fits(canvas)) return;
-      waiting.forEach(clearTimeout);
-      ctx = fresh(canvas);
-      chapters = stretches.map((stretch, i) => {
-        const [from, to] = partOf(stretch, i);
-        return pull(`M${from * width} ${height / 2}H${to * width}`, height * .58, pigments[colorOf[stretch.id]], { seed: i + 3, dry: 0 });
-      });
-      for (const [a, b] of driven()) cover(a, b);
-      if (finished) track.querySelectorAll('li').forEach(stop => paintPlace(stop));
-    },
-    driven,
   };
 }

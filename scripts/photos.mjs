@@ -38,6 +38,9 @@ const crops = [
   { suffix: "-16x9", left: 0, top: 516, width: 1200, height: 675 },
 ];
 
+// The same laptop without the white around it, for the words of its place on the island. Its original is a PNG that has been cut out already.
+const cutouts = { pureflow: { name: "ben-woodward-pureflow-laptop", smaller: [480] } };
+
 /**
  * Removes camera data (time, place, phone) from a JPEG without touching a pixel, because the repository is public too.
  * Color profiles stay: they are needed to convert the colors correctly.
@@ -100,5 +103,13 @@ for (const { suffix, smaller: widths = [], ...area } of crops) {
   portraits.push({ name, width: area.width, height: area.height, widths });
 }
 
-await writeFile("src/data/photos.json", `${JSON.stringify({ photos: manifest, portraits }, null, 2)}\n`);
+const cut = {};
+for (const [id, { name, smaller: widths }] of Object.entries(cutouts)) {
+  const file = `${originals}/${name}.png`;
+  const { width, height } = await webp(sharp(file)).toFile(`${served}/${name}.webp`);
+  for (const width of widths) await webp(sharp(file).resize(width)).toFile(`${served}/${name}-${width}.webp`);
+  cut[id] = { name, width, height, widths };
+}
+
+await writeFile("src/data/photos.json", `${JSON.stringify({ photos: manifest, portraits, cutouts: cut }, null, 2)}\n`);
 console.log(`${Object.keys(manifest).length} photos and ${portraits.length} portraits written to ${served}`);

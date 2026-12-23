@@ -1,0 +1,63 @@
+---
+// The words over the lower part of the picture: the name and the ways to begin, and at the summit the ending in the same place. Style: ui/page.css.
+import Dial from "./Dial.astro";
+import Ticks from "./Ticks.astro";
+import { links, name, now } from "../../data/story";
+import { tale } from "../../lib/tale";
+import { AIR } from "../../world/ui/shade.js";
+import { frame, LONG } from "../../world/ui/telling.js";
+
+/** The shade under the words, from the upper edge of the element down. The island makes the same one in its own picture, see world/ui/shade.js. */
+const over = `--over:${AIR.above}em;--wide:${AIR.soft}em;--tall:${AIR.softTall}em;--side-over:${AIR.side.above}em;--side:${AIR.side.soft}em`;
+const shade = Array.from({ length: 21 }, (_, i) => i / 20).map(t => `${AIR.color}${Math.round(255 * AIR.deep * t * t * (3 - 2 * t)).toString(16).padStart(2, "0")} calc(var(--soft)*${t})`).join(",");
+
+/** What tells the story while the island loads, see world/ui/telling.js. Only transforms move, so it goes on while the scripts are busy with the island. */
+const shares = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
+const told = shares(0, 1, 40).map(share => frame(share, `translateX(${+(-100 * share).toFixed(2)}%)`)).join("");
+/** The ticks: two halves turn into their place, and what is in them turns back by the same angle. So nothing seems to turn. */
+const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}}`).join("");
+
+const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
+---
+<div class="page">
+  {/* as long as a drawing stands here. The island makes its own shade */}
+  <i class="shade" style={`${over};background:linear-gradient(${shade})`}></i>
+  <h1>{name}</h1>
+
+  <div class="opening">
+    <p class="now">{now}</p>
+    <p class="why"><span>This device can’t draw the island.</span> <span>The whole story is below.</span></p>
+    <style is:inline set:html={`.hud{--clock:${LONG}s}@keyframes told{${told}}${turns}`} />
+    <Dial word="Drive" data-tell="drive">
+      <i class="lit">{[0, 1].map(() => <i><i><i><Ticks /></i></i></i>)}</i>
+    </Dial>
+    <div class="words">
+      <button type="button" class="word" data-tell="auto"><span>Drive for me</span></button>
+      <a class="word" href="#story" data-tell="read"><span>Read it instead</span></a>
+      <a class="word" href={links[0].href} {...elsewhere}><span>{links[0].label}</span></a>
+    </div>
+    {/* the sentence twice: bright as far as the mark, dim after it */}
+    <div class="soon" aria-hidden="true">
+      <div class="film">
+        {[0, 1].map(() => <div><p class="tale">{tale.map(({ text, stamp, more }) => <Fragment>{text}<sup>{stamp}</sup> {more}</Fragment>)}</p></div>)}
+        <i class="mark"></i>
+      </div>
+      <p class="answer">Drawing the road, then we go</p>
+    </div>
+  </div>
+
+  <div class="ending">
+    {/* the story once more. Each sentence leads to its chapter on the page */}
+    <p class="tale">
+      {tale.map(({ id, text, stamp, age, more }) => <Fragment><a href={`#${id}`}>{text}<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span>{more && <Fragment>{" "}{more}<i class="mark"></i></Fragment>}</a>{" "}</Fragment>)}
+    </p>
+    <div class="ways">
+      <a class="word contact" href={links[0].href} {...elsewhere}><span>Message me</span></a>
+      <div class="words">
+        {links.map(({ label, href }) => <a class="word" href={href} {...elsewhere}><span>{label}</span></a>)}
+        <a class="word" href="#story" data-tell="read"><span>Read it all</span></a>
+      </div>
+    </div>
+    <Dial word="Drive again" small lines={2} data-tell="drive" />
+  </div>
+</div>

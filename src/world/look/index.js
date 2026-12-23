@@ -136,11 +136,12 @@ export async function createLook(stage) {
       return Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(arrival.meterAt(car.position.x, car.position.z)))]);
     },
 
-    resize(w, h, dpr) { drawing.resize(w, h, dpr); finish.resize(w, h); air.resize(w, h); reflection.resize(w, h); },
+    resize(w, h, dpr) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr); air.resize(w, h); reflection.resize(w, h); },
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
     follow: air.follow,
     burst: air.burst,
     shake: trees.shake, shed: air.shed,
+    shade: finish.shade,
 
     render(camera, time, dt, jumped) {
       const px = 500 / Math.tan(camera.fov * Math.PI / 360), e = camera.matrixWorld.elements;
@@ -154,7 +155,7 @@ export async function createLook(stage) {
       reflection.update(camera, dt, jumped);
       renderer.setRenderTarget(finish.picture);
       renderer.render(scene, camera);
-      finish.show();
+      finish.show(dt);
     },
     /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. */
     arrival, arrive: arrival.arrive, finish: drawing.finish,

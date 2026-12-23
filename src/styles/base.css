@@ -1,57 +1,152 @@
-/* What every page shares: the materials of the design, and a few basics.
-   The island is a drawing on ink blue paper that gets painted; the story below it lies on warm drawing paper.
-   The interface over the island (src/world/ui) and the article use the same variables, so the design is changed here. */
+/* What every page shares: letters, colors, sizes, and the few pieces that the island and the written story have in common.
+   The design is changed here. scripts/older-browsers.mjs reads the colors in this file, so each of them is written as --name: #rrggbb; */
+
+/* Literata, cut for this site (license in fonts/LICENSE.txt): 300 for everything large, from 20px on; 400 to 500 for reading and for words to press. */
+@font-face { font-family: Literata; src: url("fonts/literata-300.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+@font-face { font-family: Literata; src: url("fonts/literata-400-500.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+/* Until these have arrived, Georgia stands in, stretched to the same length and height. So nothing moves. */
+@font-face { font-family: "Literata stand-in"; src: local("Georgia"); font-weight: 300; size-adjust: 99%; ascent-override: 118.9%; descent-override: 31.1%; line-gap-override: 0%; }
+@font-face { font-family: "Literata stand-in"; src: local("Georgia"); font-weight: 400 500; size-adjust: 106.4%; ascent-override: 110.6%; descent-override: 28.9%; line-gap-override: 0%; }
+/* The signs on the island are lettered with these four. */
 @font-face { font-family: "National Park"; src: url("../world/ui/fonts/national-park-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "National Park"; src: url("../world/ui/fonts/national-park-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Letter Serif"; src: url("../world/ui/fonts/letter-serif-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Letter Serif"; src: url("../world/ui/fonts/letter-serif-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 
 :root {
-  /* the sheet: warm drawing paper and ink */
-  --paper: #f6f1e6;
-  --print: #fffcf5;                       /* a little whiter, for cards and slips */
-  --ink: #14224a;
-  --ink-soft: #4d5a7d;                    /* captions and measures */
+  /* the written page */
+  --paper: #f9f6f7;
+  --ink: #1d1f3a;
+  --ink-soft: #33354f;                    /* text below a title */
+  --ink-dim: #63657e;                     /* ages, captions */
+  --hairline: #aaa9b3;                    /* the thin line under words to press */
 
-  /* the plan: ink blue paper and light lines */
+  /* words over the painting */
+  --white: #ffffff;
+  --white-soft: #eeeef2;                  /* text below a title */
+  --white-dim: #dee0ea;                   /* ages, and the state behind a word: "off" */
+  --white-far: #bcc0cf;                   /* on the map, the sentences of the other places */
+  --shadow: #14102c;                      /* under "+3" on a photo */
+
+  /* the drawing of the island, blue as a plan */
   --blue: #14306f;
-  --blue-deep: #0f2352;
-  --chalk: #cfe3ff;
-  --chalk-soft: #8fb0e6;
+  --blue-deep: #0f2352;                   /* its upper edge. A phone colors its browser the same, see pages/index.astro */
+  --plan: #091942;                        /* ground under the words of the opening and of the map */
+  --land: #163579;                        /* ring around the points of the map */
+  --chalk: #cfe3ff;                       /* its lines */
+  --grid: 22px;                           /* its squares */
 
-  /* the paint: one warm color, for what was reached and for the one button. Too light for small lettering on paper. */
-  --accent: #e8692c;
+  --mark: #ff4f1f;                        /* the red of the bw mark: only for "you are here" */
+  --sun: #f0b13c;                         /* the sun at noon, in the drawing of the days in Tampere */
 
-  /* lettering */
-  --font-display: "National Park", "Trebuchet MS", sans-serif;
-  --font-text: "Letter Serif", Georgia, serif;
-
-  /* lines and edges, drawn with a ruler */
-  --line: 1.25px;
-  --corner: 2px;
-  --grid: 22px;                           /* graph paper: one square */
-
-  /* spacing: the air at the sides of a page */
-  --gutter: clamp(20px, 5vw, 72px);
+  /* sides of the window, and the gap between two columns */
+  --margin: max(min(4.5rem, 5vw), 50vw - 40.5rem);  /* the story is never wider than 81rem */
+  --gap: 1.5rem;
 
   /* motion */
-  --pace: 1;                              /* 1 is normal, 1.3 is calmer */
-  --ease: cubic-bezier(.2, .9, .3, 1);
+  --quick: .2s;                           /* something answers the hand */
+  --slow: .7s;                            /* words come, the light goes down */
+  --ease: cubic-bezier(.2, .6, .2, 1);
+}
+@media (max-width: 47.5rem) { :root { --margin: 1.5rem; --gap: .5rem; } }
+
+/* Letters: weight, size, height of the line and family in one, made for "font: var(--reading)".
+   They count in --unit. That is 1rem on the page; over the painting it grows with the window, see world/ui/hud.css. */
+:root {
+  --serif: Literata, "Literata stand-in", Georgia, serif;
+  --unit: 1rem;
+  --headline: 300 min(7.2vw, 6.5rem)/.96 var(--serif);
+  --title: 300 clamp(2.125rem, 3.9vw, 3.5rem)/1.0715 var(--serif);
+  --sentence: 300 clamp(1.375rem, 2.36vw, 2.125rem)/1.471 var(--serif);
+  --number: 300 2.5rem/3.125rem var(--serif);
+  --reading: 400 1.125rem/1.8125rem var(--serif);
+  --control: 400 1.0625rem/1.5rem var(--serif);
+  --caption: 400 .9375rem/1.375rem var(--serif);
+}
+@media (max-width: 47.5rem) {
+  :root {
+    --headline: 300 min(13.6vw, 3.5rem)/1 var(--serif);
+    --title: 300 2.125rem/2.375rem var(--serif);
+    --sentence: 300 clamp(1.0625rem, 5.3vw, 1.3125rem)/1.625rem var(--serif);
+    --number: 300 1.75rem/2.25rem var(--serif);
+    --reading: 400 1.0625rem/1.625rem var(--serif);
+    --control: 400 1rem/1.5rem var(--serif);
+    --caption: 400 .875rem/1.25rem var(--serif);
+  }
+}
+/* The thin letters need 20px. On the smallest phones the sentence is set in the others, so that each part of it still fits into one line. */
+@media (max-width: 24rem) { :root { --sentence: 400 max(.96875rem, 4.85vw)/1.625rem var(--serif); } }
+.hud {
+  --hairline: color-mix(in srgb, var(--white) 50%, transparent);
+  --name: 300 min(5.25 * var(--unit), (50vw - 11 * var(--unit)) / 6.45)/1 var(--serif);
+  --title: 300 calc(3.25 * var(--unit))/calc(3.375 * var(--unit)) var(--serif);
+  --sentence: 300 calc(1.5625 * var(--unit))/calc(2.25 * var(--unit)) var(--serif);
+  --number: 300 calc(1.75 * var(--unit))/calc(1.6875 * var(--unit)) var(--serif);
+  --reading: 400 calc(1.0625 * var(--unit))/calc(1.6875 * var(--unit)) var(--serif);
+  --control: 400 var(--unit)/1.5 var(--serif);
+  --caption: 400 calc(.9375 * var(--unit))/calc(1.375 * var(--unit)) var(--serif);
+}
+@media (orientation: portrait) and (max-width: 62rem) {
+  .hud {
+    --name: 300 min(4.5 * var(--unit), (100vw - 2 * var(--edge)) / 6.6)/1 var(--serif);
+    --title: 300 calc(1.8125 * var(--unit))/calc(2.0625 * var(--unit)) var(--serif);
+    --sentence: 300 calc(1.25 * var(--unit))/calc(1.75 * var(--unit)) var(--serif);
+    --number: 300 calc(1.3125 * var(--unit))/calc(1.4375 * var(--unit)) var(--serif);
+    --reading: 400 var(--unit)/calc(1.4375 * var(--unit)) var(--serif);
+    --caption: 400 calc(.875 * var(--unit))/calc(1.25 * var(--unit)) var(--serif);
+  }
 }
 
 * { box-sizing: border-box; }
-html { font-synthesis: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { margin: 0; overflow-wrap: break-word; }
-h1, h2, h3, p, figure, ol, ul, dl, dd { margin: 0; }
+html { font-synthesis: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { background: var(--paper); color: var(--ink); font: var(--reading); overflow-wrap: break-word; }
+body, h1, h2, h3, p, figure, ol, ul, dl, dd { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
-h1, h2, h3, strong, b { font-weight: 400; }
+h1, h2, h3 { font: var(--title); letter-spacing: -.015em; }
+strong, b { font-weight: 500; }
 img, svg { display: block; max-width: 100%; }
 img { height: auto; }
 a { color: inherit; }
-button, input { font: inherit; color: inherit; }
+button, input { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; }
 a, button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 2px; }
 [hidden] { display: none !important; }
 
 /* Read by screen readers and search engines, not shown. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A word to press: a thin line below it, and 44px around it for a finger, also around an "X". The word itself stands in a span, so the line follows it and not the box. */
+.word { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font: var(--control); text-decoration: none; white-space: nowrap; }
+.word span { text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1px; text-underline-offset: .36em; transition: text-decoration-color var(--quick); }
+.word::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: max(100%, 44px); transform: translateX(-50%); }
+@media (hover: hover) { .word:hover span { text-decoration-color: currentColor; } }
+/* Several in a row. Margins, because older browsers know no gap between them. Half on each side, so that the box around them stays inside the edge of a phone. */
+.words { --between: 1.75rem; display: flex; flex-wrap: wrap; margin-left: calc(var(--between) / -2); margin-right: calc(var(--between) / -2); }
+.words > * { margin-left: calc(var(--between) / 2); margin-right: calc(var(--between) / 2); }
+
+/* The sentence: Ben's life in one paragraph, the age raised behind every part, and the mark at the end or where the car is. */
+.tale { font: var(--sentence); letter-spacing: -.005em; text-wrap: pretty; }
+.tale sup { position: relative; top: -.62em; margin-left: .14em; font-size: max(.875rem, .52em); font-weight: 400; line-height: 0; letter-spacing: 0; vertical-align: baseline; white-space: nowrap; color: var(--ink-dim); }
+.hud .tale sup { color: var(--white-dim); }
+@media (max-width: 24rem) { .reading .tale sup { font-size: .8125rem; } }
+.mark { display: inline-block; width: 2px; height: 1.12em; margin: 0 0 -.2em .14em; background: var(--mark); }
+
+/* The one thing to press: a white disc in a dial of sixty ticks, as the car stands in its ring. */
+.disc { position: relative; flex: none; display: grid; place-items: center; width: calc(8 * var(--unit)); height: calc(8 * var(--unit)); padding: 0; border: 0; background: none; color: var(--ink); font: 500 calc(1.1875 * var(--unit))/1 var(--serif); text-decoration: none; }
+.disc::before { content: ""; position: absolute; top: 11%; right: 11%; bottom: 11%; left: 11%; border-radius: 50%; background: var(--white); transition: transform .4s var(--ease); }
+.disc > span { position: relative; }
+.disc svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; fill: none; stroke: var(--white); }
+.disc.small { width: calc(6 * var(--unit)); height: calc(6 * var(--unit)); font-size: calc(.9375 * var(--unit)); }
+@media (hover: hover) { .disc:hover::before { transform: scale(1.06); } }
+.disc:active::before { transform: scale(.96); }
+.disc:focus-visible { border-radius: 50%; }
+
+/* Where the visitor's system chooses the colors, the ground of the disc and the mark would vanish. */
+@media (forced-colors: active) {
+  .disc::before { border: 1px solid; }
+  .disc svg { stroke: CanvasText; }
+  .mark { background: Highlight; }
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

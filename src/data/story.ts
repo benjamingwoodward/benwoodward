@@ -1,6 +1,6 @@
 /**
  * Ben's story in the order it happened, written once.
- * The article, the popups in the world, the image sitemap and the structured data all read it from here.
+ * The page, the words beside the road on the island, the image sitemap and the structured data all read it from here.
  */
 import manifest from "./photos.json" with { type: "json" };
 import { currentRole, socials } from "./profile.ts";
@@ -21,10 +21,10 @@ export type Photo = {
   /** What can be seen, for people who cannot see it. */
   alt: string;
   caption: string;
-  /** Where it was taken, for the measure line under the photo. Only where that is certain and new to the reader. */
-  taken?: string;
   /** True where Ben made the picture. Only then the structured data names Ben as its creator. */
   byBen: boolean;
+  /** The same without its ground, for the words of a place on the island. */
+  cut?: Pick<Photo, "src" | "srcset" | "width" | "height">;
 };
 
 /** A number worth showing big, at most 7 characters, with the words that make it true. */
@@ -35,11 +35,9 @@ export type Chapter = {
   id: ChapterId;
   /** The short name of the place, for the map and the road line. At most 14 letters. */
   place: string;
-  /** The ages that count here, in years. Empty for today. */
-  ages: number[];
-  /** The same in words, such as "Ages 8 to 15". Empty at the start. */
+  /** How old Ben was, in words, such as "Ages 8 to 15". Empty at the start. */
   age: string;
-  /** The same as short as possible, for a stamp. */
+  /** The same as short as possible, to stand small and raised behind the title. */
   stamp: string;
   title: string;
   text: string;
@@ -58,7 +56,7 @@ export const links: Link[] = socials.filter(social => social.label !== "Instagra
 /** The day the words or photos last changed, for search engines. */
 export const updated = "2026-12-23";
 
-const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byBen?: true }> = {
+const words: Record<PhotoId, { caption: string; alt: string; byBen?: true }> = {
   drawing: {
     caption: "Version one, version two and a 7.5 volt battery.",
     alt: "Childhood engineering drawing by Ben Woodward in pencil on graph paper: two versions of a hand-held machine with coils, a 7.5 volt battery and a warning triangle",
@@ -103,7 +101,6 @@ const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byB
   reindeer: {
     caption: "With reindeer in Finland.",
     alt: "Ben Woodward standing in deep snow in Finland with three reindeer, a forest and a blue sky behind",
-    taken: "Finland",
   },
   snow: {
     caption: "A snowy day with mission friends.",
@@ -112,7 +109,6 @@ const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byB
   tampere: {
     caption: "By the river in Tampere.",
     alt: "Ben Woodward smiling by the river in Tampere, Finland, with a tall brick chimney and autumn trees behind",
-    taken: "Tampere",
     byBen: true,
   },
   temple: {
@@ -126,7 +122,6 @@ const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byB
   marathon: {
     caption: "After the Helsinki Marathon.",
     alt: "Ben Woodward biting a finisher’s medal after the Helsinki Marathon, in a blue race shirt with a race number",
-    taken: "Helsinki",
   },
   pureflow: {
     caption: "Pureflow, which I founded and sold.",
@@ -138,16 +133,19 @@ const address = (name: string, type: string, width?: number) => `/photos/${name}
 const sizes = (name: string, type: string, widths: number[], full: number) =>
   [...widths.map(width => `${address(name, type, width)} ${width}w`), `${address(name, type)} ${full}w`].join(", ");
 
+type File = { name: string; width: number; height: number; widths: number[] };
+const files = ({ name, width, height, widths }: File) => ({ src: address(name, "webp"), srcset: sizes(name, "webp", widths, width), width, height });
+const cutouts: Partial<Record<PhotoId, File>> = manifest.cutouts;
+
 const photo = (id: PhotoId): Photo => {
-  const { name, width, height, widths, tone } = manifest.photos[id];
-  return { id, src: address(name, "webp"), srcset: sizes(name, "webp", widths, width), width, height, tone, byBen: false, ...words[id] };
+  const cut = cutouts[id];
+  return { id, ...files(manifest.photos[id]), tone: manifest.photos[id].tone, byBen: false, ...words[id], ...(cut && { cut: files(cut) }) };
 };
 
 export const story: Chapter[] = [
   {
     id: "start",
     place: "Start",
-    ages: [0],
     age: "",
     stamp: "0",
     title: name,
@@ -159,7 +157,6 @@ export const story: Chapter[] = [
   {
     id: "child",
     place: "Graph paper",
-    ages: [0, 18],
     age: "Ages 0 to 18",
     stamp: "0–18",
     title: "It started on graph paper",
@@ -171,7 +168,6 @@ export const story: Chapter[] = [
   {
     id: "shed",
     place: "Workshop",
-    ages: [8, 15],
     age: "Ages 8 to 15",
     stamp: "8–15",
     title: "Then I built the machines",
@@ -183,7 +179,6 @@ export const story: Chapter[] = [
   {
     id: "shop",
     place: "First shop",
-    ages: [15],
     age: "Age 15",
     stamp: "15",
     title: "Then I started selling",
@@ -195,7 +190,6 @@ export const story: Chapter[] = [
   {
     id: "hack",
     place: "Hackathons",
-    ages: [15, 19, 22],
     age: "Ages 15, 19 and 22",
     stamp: "15, 19, 22",
     title: "Then I won three hackathons",
@@ -207,7 +201,6 @@ export const story: Chapter[] = [
   {
     id: "finland",
     place: "Finland",
-    ages: [20, 22],
     age: "Ages 20 to 22",
     stamp: "20–22",
     title: "Then I moved to Finland",
@@ -222,7 +215,6 @@ export const story: Chapter[] = [
   {
     id: "run",
     place: "Marathon",
-    ages: [22],
     age: "Age 22",
     stamp: "22",
     title: "Then I got into endurance sports",
@@ -238,7 +230,6 @@ export const story: Chapter[] = [
   {
     id: "pure",
     place: "Pureflow",
-    ages: [22],
     age: "Age 22",
     stamp: "22",
     title: "Then I built a company and sold it",
@@ -250,7 +241,6 @@ export const story: Chapter[] = [
   {
     id: "redo",
     place: "Redo",
-    ages: [22],
     age: "Age 22",
     stamp: "22",
     title: "Then I joined Redo",
@@ -266,7 +256,6 @@ export const story: Chapter[] = [
   {
     id: "top",
     place: "Summit",
-    ages: [],
     age: "Now",
     stamp: "Now",
     title: "GM of Coverage at Redo",
@@ -277,14 +266,17 @@ export const story: Chapter[] = [
   },
 ];
 
-/** Every photo on the site, in the order of the story. */
+/** Every photo on the site, in the order of the story. On the island all of them are shown. */
 export const photos: Photo[] = story.flatMap(item => item.photos);
+/** The photos of a chapter that stand there on the page too. The one by the river is the portrait at the top, and no photo comes twice. */
+export const onPage = (photos: Photo[]) => photos.filter(({ id }) => id !== "tampere");
 
-/** The portrait in the three shapes search engines ask for. The square one comes first and is shown on the page. */
+/** The portrait in the three shapes search engines ask for, cut from the photo by the river. The square one hangs on the island, the wide one opens the page. */
 export const portraits = manifest.portraits.map(({ name, width, height, widths }) => ({
   src: address(name, "jpg"),
   srcset: sizes(name, "jpg", widths, width),
   width,
   height,
   alt: "Portrait of Ben Woodward, smiling, by the river in Tampere, Finland",
+  caption: words.tampere.caption,
 }));

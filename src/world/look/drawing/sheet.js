@@ -1,6 +1,6 @@
 // From the air the island is a drawing on the sheet that the whole page is made of. The page shows that drawing while the island loads, and
 // then the island itself takes its place. Nobody should see that, so paper and lines are mixed here just as the browser mixes them there:
-// see .sheet and .stroke in ../../ui/hud.css.
+// see .drawing::before and .island-lines in ../../ui/drawing.css.
 import { AWAY } from '../../ui/air.js';
 
 const PEN = .11, THINNEST = .85;                       // how wide a line of weight 1 is: in meters of the island, and in pixels of the page at least

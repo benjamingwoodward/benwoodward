@@ -30,7 +30,7 @@ const OPEN = { right: .15, bottom: .25 };              // more than this is cove
 const FAST = 18, SLOW = 35;                            // from about 30 km/h, and below 10
 const STANDING = 60;                                   // while a card is open or the car drives itself
 
-const MOVES = ['tilt', 'back', 'up', 'lens'];          // what a postcard changes besides the turn
+const MOVES = ['tilt', 'back', 'far', 'up', 'lens'];   // what a postcard changes besides the turn
 const DIRECTIONS = [0, .14, -.14, .28, -.28, .45, -.45, .68, -.68, .95, -.95];       // where to look for a free view, in radians from the best one
 const SOON = [[0, .4], [.5, .35], [1, .25]];           // what hides the car now, in half a second and in a second, and how much each counts
 const TRIES = 180, FEWEST = 3, MOST = 6;               // so many directions it tries per second, but at least and at most so many per picture
@@ -83,7 +83,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   const moves = Object.fromEntries(MOVES.map(key => [key, makeSoft()]));
   const lens = makeSoft(LENS), dodge = makeSoft(), boom = makeSoft(BOOM), lift = makeSoft(), bank = makeSoft();
 
-  const card = { turn: 0, tilt: 0, back: 0, up: 0, lens: 0, tall: 0 }, view = { at: [0, 0, 0], look: [0, 0, 1], lens: 44, roll: 0 };
+  const card = { turn: 0, tilt: 0, back: 0, up: 0, lens: 0, tall: 0, far: 0 }, view = { at: [0, 0, 0], look: [0, 0, 1], lens: 44, roll: 0 };
   const orbit = { yaw: makeSoft(), up: makeSoft(), rest: 9 };                                             // how far somebody has turned the view
   const costs = new Float32Array(DIRECTIONS.length), triedAt = new Float32Array(DIRECTIONS.length);
   const gates = solids.all.filter(({ m }) => m === 'board').map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
@@ -243,7 +243,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
     // How far away it hangs, and whether another direction is better.
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
-    const length = (BOOM + .07 * speed + moves.back.value) * mix(1, 1.12, tall);
+    const length = (BOOM + .07 * speed + moves.back.value + moves.far.value * smooth(1, .8, shape)) * mix(1, 1.12, tall);
     const high = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
     const above = high - duck(car, here, length, y + high) * trust;
     wanted = choose(car, here, { base, yaw: base + swing, to: base + turn, length, above, sees: wide });

@@ -1,40 +1,39 @@
 ---
 import { contactUrl, socials } from "../data/profile";
-import SocialIcon from "./SocialIcon.astro";
+import { name } from "../data/story";
 ---
 <footer class="site-end" id="contact">
   <div class="reach">
-    <h2>Get in touch.</h2>
-    <a class="write" href={contactUrl} target="_blank" rel="noopener noreferrer"><canvas aria-hidden="true"></canvas><span>Message me <span aria-hidden="true">↗</span></span></a>
+    <h2>Get in touch</h2>
+    <a href={contactUrl} target="_blank" rel="noopener noreferrer">Message me</a>
   </div>
   <div class="imprint">
-    <p>© {new Date().getFullYear()} Ben Woodward</p>
-    <nav aria-label="Social links">
+    <p>© {new Date().getFullYear()} {name}</p>
+    <nav class="words" aria-label="Social links">
       {socials.map(({ label, href }) => (
-        <a href={href} aria-label={label} title={label} target="_blank" rel="noopener noreferrer"><SocialIcon name={label} /></a>
+        <a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a>
       ))}
     </nav>
   </div>
 </footer>
 <style>
-  .site-end { padding: clamp(56px, 8vw, 110px) max(var(--gutter), (100% - 1180px) / 2) 28px; background: var(--blue-deep); color: var(--chalk); font-family: var(--font-display); overflow: hidden; }
-  .reach { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 40px; }
-  h2 { font-size: clamp(44px, 7vw, 92px); line-height: 1; letter-spacing: -0.035em; }
-  /* One stroke of the brush, like the button that starts the drive. It is flat until scripts/paint-story.ts has painted it. */
-  .write { position: relative; display: grid; place-items: center; min-height: 62px; padding: 0 32px; background: var(--accent); color: var(--ink); font-weight: 700; font-size: 1.3125rem; text-decoration: none; }
-  .write[data-painted] { background: none; }
-  .write canvas { position: absolute; left: -10px; top: 0; width: calc(100% + 44px); height: 100%; pointer-events: none; }  /* the brush runs dry behind the words */
-  .write > span { position: relative; }
-  .write:hover > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .imprint { display: flex; align-items: center; justify-content: space-between; margin-top: clamp(64px, 9vw, 130px); padding-top: 16px; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); font-size: 0.9375rem; }
-  nav { display: flex; margin-right: -11px; }
-  nav a { display: grid; place-items: center; width: 44px; height: 44px; }
-  nav a:hover { color: var(--accent); }
-
+  .site-end { padding: 8rem var(--margin) 2.25rem; }
+  .reach { font: 300 min(6.1vw, 5.5rem)/1.1 var(--serif); letter-spacing: -.025em; white-space: nowrap; }
+  h2 { font: inherit; letter-spacing: inherit; color: var(--ink-dim); }
+  .reach a { text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1.5px; text-underline-offset: .14em; transition: text-decoration-color var(--quick); }
+  @media (hover: hover) { .reach a:hover { text-decoration-color: currentColor; } }
+  .imprint { display: flex; align-items: center; justify-content: space-between; margin-top: 5.5rem; color: var(--ink-dim); }
+  .imprint, .word { font: 400 1rem/1.5rem var(--serif); }
+  @media (max-width: 47.5rem) {
+    .site-end { padding: 5.5rem var(--margin) 1.5rem; }
+    .reach { font-size: min(2.625rem, 13.5vw); line-height: 1.143; }
+    .imprint { display: block; margin-top: 3.5rem; }
+    nav { --between: 1.375rem; }
+  }
+  @media (max-width: 23rem) { nav { --between: 1rem; } }
   /* On paper there is nothing to press. The links stand at the end of the story, with their addresses. */
   @media print {
-    .site-end { padding-block: 0; background: none; color: var(--ink); }
+    .site-end { padding-top: 0; }
     .reach, nav { display: none; }
-    .imprint { margin-top: 0; }
   }
 </style>

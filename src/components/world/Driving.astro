@@ -1,0 +1,38 @@
+---
+// What stands in the picture while somebody drives: the line of time at the lower edge, the name and four words beside it, hints and messages.
+// Style: ui/driving.css, the line: ui/line.js, when the words come and go: ui/words.js.
+import { name, story } from "../../data/story";
+import { story as road } from "../../world/story.js";
+
+const long = road[road.length - 1].s, places = Object.fromEntries(story.map(({ id, place }) => [id, place]));
+---
+<div class="track">
+  <p class="sr-only" data-line></p>
+  {/* one more way to the map, for the eye and the hand only: the word "Map" does the same for everybody */}
+  <button type="button" class="road" data-tell="map" tabindex="-1" aria-hidden="true">
+    <span class="scale">
+      {road.map(({ id, s }) => <i class="tick" data-place={places[id]} style={`left:${((s / long) * 100).toFixed(3)}%`}></i>)}
+      <span class="rider"><b class="age">0</b><i class="dot"></i></span>
+    </span>
+  </button>
+  <p class="who">{name}</p>
+  <div class="words tools">
+    <button type="button" class="word" data-tell="wheel" aria-pressed="false"><span>Drive for me</span><i class="onoff" aria-hidden="true"><i></i><i>on</i></i></button>
+    <button type="button" class="word" data-tell="sound" aria-pressed="false"><span>Sound</span><i class="onoff" aria-hidden="true"><i>off</i><i>on</i></i></button>
+    <button type="button" class="word" data-tell="map" aria-expanded="false" aria-controls="chart"><span>Map</span></button>
+    <a class="word" href="#story" data-tell="read" aria-label="Read it instead"><span>Read it<i class="longer"> instead</i></span></a>
+  </div>
+</div>
+
+<p class="said hint" data-hint="drive-keys" hidden>Arrow keys to drive</p>
+<p class="said hint" data-hint="drive-touch" hidden>Drag to drive</p>
+<p class="said hint" data-hint="auto-keys" hidden>Press any arrow key to take the wheel</p>
+<p class="said hint" data-hint="auto-touch" hidden>Drag anywhere to take the wheel</p>
+<button type="button" class="word skip" data-tell="skip"><span>Skip</span></button>
+<div role="status">
+  <p class="said" data-note="place" hidden>This place did not load. The road goes on.</p>
+  <p class="said" data-note="sound" hidden>The sound did not load.</p>
+  <p class="said" data-note="lost" hidden>The picture stopped. It should be back in a moment.</p>
+  <p class="said" data-note="slow" hidden>Slow on this device? You can <a class="word" href="#story" data-tell="read"><span>read it instead</span></a>.</p>
+</div>
+<p class="tip" aria-hidden="true" hidden></p>

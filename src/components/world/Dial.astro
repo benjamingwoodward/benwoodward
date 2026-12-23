@@ -1,0 +1,8 @@
+---
+// The one thing to press: a white disc in a dial of sixty ticks. It always leads into the island. Style: .disc in styles/base.css.
+// What stands inside the tag lies between the ticks and the disc.
+import Ticks from "./Ticks.astro";
+interface Props { word: string; small?: boolean; /** 2: one word stands above the other. */ lines?: 2; [attribute: string]: unknown }
+const { word, small, lines, ...rest } = Astro.props;
+---
+<button type="button" class:list={["disc", { small }]} data-lines={lines} {...rest}><Ticks /><slot /><span>{word}</span></button>

@@ -1,0 +1,44 @@
+---
+// A painted view of the island, over the whole width of the window. What stands in the slot lies on the picture.
+import Photo from "./Photo.astro";
+import type { View } from "../data/poster";
+
+interface Props {
+  view: View;
+  /** Phones see all of it too. Otherwise an upright phone sees a part as high as it is wide, with the car in it. */
+  whole?: boolean;
+}
+const { view, whole = false } = Astro.props;
+
+/** How far to the right the car is. */
+const cars: Partial<Record<View["id"], string>> = { shop: "76%", finland: "78%" };
+const sizes = whole ? "100vw" : "(min-width: 35rem) 100vw, (orientation: landscape) 100vw, 130vw";
+---
+<figure class:list={["painting", { part: !whole }]} style={whole ? undefined : `--car: ${cars[view.id] ?? "62%"}`}>
+  <a href={view.src} data-photo><Photo photo={view} sizes={sizes} /></a>
+  <slot />
+  <figcaption class="caption">{view.caption}</figcaption>
+</figure>
+<style>
+  .painting { position: relative; margin: 2rem calc(var(--margin) * -1) 0; }
+  a[data-photo] { display: block; cursor: zoom-in; }
+  .painting :global(img) { width: 100%; }
+  figcaption { margin-top: .5rem; padding: 0 var(--margin); font: var(--caption); color: var(--ink-dim); text-wrap: balance; }
+  @media (max-width: 34.99rem) and (orientation: portrait) {
+    .part :global(img) { aspect-ratio: 39 / 40; object-fit: cover; object-position: var(--car) 50%; }
+  }
+  @media (min-width: 47.5625rem) {
+    .painting { margin-top: 4rem; }
+    figcaption { margin-top: .625rem; }
+  }
+
+  /* The ring of the keyboard would lie outside of the window. */
+  a[data-photo]:focus-visible { outline: 0; }
+  a[data-photo]:focus-visible::after { content: ""; position: absolute; z-index: 1; top: .5rem; right: .5rem; bottom: 2.5rem; left: .5rem; border: 2px solid var(--white); border-radius: 2px; }
+
+  /* Paper has its own white edge, so here a painting is as wide as the text. */
+  @media print {
+    .painting { margin: 1.5rem 0 0; break-inside: avoid; }
+    figcaption { padding: 0; }
+  }
+</style>

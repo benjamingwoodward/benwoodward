@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Globe from "react-globe.gl";
-import { MeshPhongMaterial } from "three";
+import { MeshBasicMaterial } from "three";
 import "./VisitorsGlobe.css";
 
 const HOUR = 3600e3;
@@ -11,14 +11,18 @@ const RANGES = [
   { key: "30d", label: "30d", ms: 30 * 24 * HOUR },
   { key: "all", label: "All", ms: Infinity },
 ];
-// Anything this fresh gets a pulsing ring, like a "visitors right now" marker.
+// Anything this fresh is red, the color of "you are here" on the whole site, and sends out rings.
 const LIVE_MS = 30 * 60e3;
-const TOOLTIP_ROWS = 5;
+const TIP_ROWS = 5;
+// The camera stands far away, in radii from the ground, and its lens is so long that the globe just fills its circle.
+const AWAY = 2.9;
+const LENS = (Math.asin(1 / (1 + AWAY)) * 360) / Math.PI;
+const EDGE = (12 * Math.PI) / 180;
 
-// Palette mirrors visitors.css; the canvas can't read CSS variables.
-const SURFACE = "#e1e5da";
-const LAND = "#647762";
-const ACCENT = "#ff4f1f";
+/** The canvas can't use CSS variables, so it gets the colors of styles/base.css by name. */
+const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+/** For visitors who asked their system for less motion the globe stands still. */
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Rows arrive compact to keep the page small — see visitors.astro.
 function inflate([ts, lat, lng, place, client, path, referrer, ip, duration]) {
@@ -81,13 +85,6 @@ function plural(n, word) {
   return `${n} ${word}${word.endsWith("s") ? "es" : "s"}`;
 }
 
-// The tooltip is raw HTML and path/referrer come from the visitor's browser.
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-  );
-}
-
 /** One pin per location; 2 dp (~1 km) folds a city's jittery geo-IP into one. */
 function cluster(visits) {
   const groups = new Map();
@@ -108,31 +105,29 @@ function cluster(visits) {
   }));
 }
 
-function tooltip(group, now) {
-  const rows = group.visits
-    .slice(0, TOOLTIP_ROWS)
-    .map(
-      (v) =>
-        `<li><span>${ago(v.ts, now)}</span> · ${escapeHtml(v.client)} · <code>${escapeHtml(v.path)}</code>` +
-        (v.referrer ? ` · from ${escapeHtml(host(v.referrer))}` : "") +
-        (v.duration != null ? ` · ${fmtDuration(v.duration)}` : "") +
-        `</li>`,
-    )
-    .join("");
-  const hidden = group.count - TOOLTIP_ROWS;
+/** Several parts on one line with a mark between them. Where the line is full, it breaks behind a mark. */
+const row = (parts, mark) =>
+  parts.filter(Boolean).map((part, i, all) => <Fragment key={i}>{i > 0 && " "}<span>{part}{i < all.length - 1 && mark}</span></Fragment>);
+const facts = (...parts) => row(parts, " ·");
+const inParts = (place) => row(place.split(", "), ",");
+
+/** What is known about the visits behind a pin. */
+function Tip({ group, now }) {
   const ips = [...new Set(group.visits.map((v) => v.ip))];
   const typical = median(group.visits.map((v) => v.duration).filter((d) => d != null));
-
+  const hidden = group.count - TIP_ROWS;
   return (
-    `<div class="pin-tip">` +
-    `<strong>${escapeHtml(group.place)}</strong>` +
-    `<p>${plural(group.count, "visit")} · ${plural(ips.length, "address")}` +
-    (typical != null ? ` · typically ${fmtDuration(typical)}` : "") +
-    `</p>` +
-    `<ul>${rows}</ul>` +
-    (hidden > 0 ? `<p class="more">and ${plural(hidden, "more visit")}</p>` : "") +
-    `<p class="ips">${ips.slice(0, 3).map(escapeHtml).join(" · ")}</p>` +
-    `</div>`
+    <>
+      <strong>{inParts(group.place)}</strong>
+      <p>{facts(plural(group.count, "visit"), plural(ips.length, "address"), typical != null && `typically ${fmtDuration(typical)}`)}</p>
+      <ul>
+        {group.visits.slice(0, TIP_ROWS).map((v, i) => (
+          <li key={i}>{facts(ago(v.ts, now), v.client, v.path, v.referrer && `from ${host(v.referrer)}`, fmtDuration(v.duration))}</li>
+        ))}
+      </ul>
+      {hidden > 0 && <p>and {plural(hidden, "more visit")}</p>}
+      <p className="ips">{facts(...ips.slice(0, 3))}</p>
+    </>
   );
 }
 
@@ -153,10 +148,12 @@ export default function VisitorsGlobe({ visits: rows }) {
 
   const [range, setRange] = useState("24h");
   const [land, setLand] = useState([]);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState(0);
   const [hovered, setHovered] = useState(null);
   const frameRef = useRef(null);
   const globeRef = useRef(null);
+  const tipRef = useRef(null);
+  const inside = useRef(false);
 
   const counts = useMemo(
     () =>
@@ -194,195 +191,225 @@ export default function VisitorsGlobe({ visits: rows }) {
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setSize({ width: Math.round(width), height: Math.round(height) });
-    });
+    const observer = new ResizeObserver(([entry]) => setSize(Math.round(entry.contentRect.width)));
     observer.observe(frame);
     return () => observer.disconnect();
   }, []);
 
-  const globeMaterial = useMemo(
-    () => new MeshPhongMaterial({ color: SURFACE, shininess: 4 }),
-    [],
-  );
-
-  const aim = (target, altitude = 1.8, ms = 1200) => {
-    const globe = globeRef.current;
-    if (!globe || target?.lat == null) return;
-    globe.pointOfView({ lat: target.lat, lng: target.lng, altitude }, ms);
+  const [colors] = useState(() => ({ water: color("paper"), land: color("hairline"), visit: color("ink"), live: color("mark") }));
+  const globeMaterial = useMemo(() => new MeshBasicMaterial({ color: colors.water }), [colors]);
+  const aim = (target, ms = 1200) => {
+    if (target?.lat == null) return;
+    globeRef.current?.pointOfView({ lat: target.lat, lng: target.lng, altitude: AWAY }, still() ? 0 : ms);
   };
 
   const onReady = () => {
+    const globe = globeRef.current;
+    const camera = globe.camera();
+    const controls = globe.controls();
     // Dev-only handle so the globe can be driven from a test harness.
-    if (import.meta.env.DEV) window.__globe = globeRef.current;
-    const controls = globeRef.current?.controls();
-    if (controls) {
-      controls.autoRotate = true;
-      controls.autoRotateSpeed = 0.35;
-    }
-    aim(clusters[0] ?? { lat: 30, lng: -40 }, 2.1);
+    if (import.meta.env.DEV) window.__globe = globe;
+    camera.fov = LENS;
+    camera.updateProjectionMatrix();
+    controls.maxDistance = 100 * (1 + AWAY);
+    controls.autoRotate = !still();
+    controls.autoRotateSpeed = 0.35;
+    globe.scene().onBeforeRender = (renderer, scene) => {
+      const distance = camera.position.length() / 100;
+      // The land stays under the finger that turns it.
+      controls.rotateSpeed = 0.085 * (distance - 1);
+      // Seen from the side a pin is only a thick stroke on the line, so close to the edge there is none.
+      const edge = Math.acos(1 / distance) - EDGE;
+      scene.traverse((thing) => {
+        if (thing.__globeObjType !== "point" && thing.__globeObjType !== "ring") return;
+        thing.visible = thing.position.angleTo(camera.position) < edge;
+        thing.layers.set(thing.visible ? 0 : 1);
+      });
+    };
+    aim(clusters[0] ?? { lat: 30, lng: -40 });
   };
 
   // Switching ranges swings the camera to the newest pin that survives the filter.
   useEffect(() => {
-    aim(clusters[0], 2.1);
+    aim(clusters[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
-  // Hold still while a pin is under the cursor so the tooltip stays put.
+  // Hold still while a pin is under the cursor, so that its box stays put. After a tap it stays until the next one somewhere else.
   useEffect(() => {
     const controls = globeRef.current?.controls?.();
-    if (controls) controls.autoRotate = !hovered;
+    if (controls) controls.autoRotate = !hovered && !still();
+    if (!hovered) return;
+    const close = ({ target }) => frameRef.current.contains(target) || setHovered(null);
+    addEventListener("pointerdown", close);
+    return () => removeEventListener("pointerdown", close);
+  }, [hovered]);
+  // The library goes on looking for pins where a mouse was last, also when it has left.
+  const leave = ({ pointerType }) => {
+    if (pointerType !== "mouse") return;
+    inside.current = false;
+    setHovered(null);
+  };
+
+  // The box opens above or below its pin, where the window has more room, and is always whole.
+  useLayoutEffect(() => {
+    const box = tipRef.current;
+    if (!box) return;
+    const frame = frameRef.current;
+    const pin = globeRef.current.getScreenCoords(hovered.lat, hovered.lng);
+    const left = frame.offsetLeft + pin.x;
+    const top = frame.getBoundingClientRect().top + pin.y;
+    const wish = top > innerHeight / 2 ? top - 16 - box.offsetHeight : top + 16;
+    const inside = Math.max(8, Math.min(wish, innerHeight - 8 - box.offsetHeight));
+    box.style.left = `${left}px`;
+    box.style.top = `${frame.offsetTop + pin.y + inside - top}px`;
+    box.style.transform = `translateX(${(-100 * left) / box.offsetParent.clientWidth}%)`;
   }, [hovered]);
 
   const byCount = [...clusters].sort((a, b) => b.count - a.count).slice(0, 8);
   const maxCount = byCount[0]?.count ?? 1;
   const rangeLabel = RANGES.find((r) => r.key === range).label;
+  const pixel = 88.2 / size;                              // one pixel in the middle of the globe, in degrees
 
   return (
-    <section className="live-view">
-      <aside className="rail">
-        <header className="panel-head">
-          <h1>Visitors</h1>
-          <span className={`pulse ${liveCount > 0 ? "on" : ""}`}>
-            {liveCount > 0 ? `${liveCount} here in the last 30 min` : "quiet right now"}
-          </span>
-        </header>
-
-        <div className="ranges" role="tablist" aria-label="Time range">
+    <main className="live-view">
+      <header>
+        <h1>Visitors</h1>
+        <p className={`pulse ${liveCount > 0 ? "on" : ""}`}>
+          {liveCount > 0 ? `${liveCount} here in the last 30 min` : "quiet right now"}
+        </p>
+        <div className="ranges words" role="tablist" aria-label="Time range">
           {RANGES.map((r) => (
             <button
               key={r.key}
               role="tab"
               type="button"
               aria-selected={range === r.key}
-              className={range === r.key ? "on" : ""}
+              className="word"
               onClick={() => setRange(r.key)}
             >
-              {r.label}
+              <span>{r.label}</span>
               <small>{counts[r.key]}</small>
             </button>
           ))}
         </div>
+      </header>
 
-        <div className="tiles">
-          <Tile label="Right now" value={liveCount} note="last 30 min" />
-          <Tile label="Visits" value={inRange.length} note={range === "all" ? "all time" : `last ${rangeLabel}`} />
-          <Tile label="Addresses" value={addresses} note="distinct IPs" />
-          <Tile label="Locations" value={clusters.length} note="on the globe" />
-          <Tile
-            label="Time on page"
-            value={typicalStay != null ? fmtDuration(typicalStay) : "—"}
-            note={timed.length ? `median of ${timed.length}` : "no reports yet"}
-          />
-          <Tile label="Longest stay" value={longestStay != null ? fmtDuration(longestStay) : "—"} note="in range" />
-        </div>
-
-        <section className="card">
-          <h2>Visits by location</h2>
-          {byCount.length === 0 ? (
-            <p className="empty">No located visits in this range.</p>
-          ) : (
-            <ol className="bars">
-              {byCount.map((c) => (
-                <li key={c.key}>
-                  <button type="button" onClick={() => aim(c, 1.5, 900)} onMouseEnter={() => aim(c, 1.5, 900)}>
-                    <span className="bar-label">{c.place}</span>
-                    <span className="bar-track">
-                      <span className="bar-fill" style={{ width: `${(100 * c.count) / maxCount}%` }} />
-                    </span>
-                    <span className="bar-count">{c.count}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-      </aside>
-
-      <section className="recent card">
-          <h2>Recent</h2>
-          {inRange.length === 0 ? (
-            <p className="empty">Nothing in this range yet.</p>
-          ) : (
-            <ol className="feed">
-              {inRange.map((v, i) => (
-                <li
-                  key={`${v.ts}-${v.ip}-${i}`}
-                  onMouseEnter={() => aim(v, 1.5, 700)}
-                  className={v.lat == null ? "unlocated" : ""}
-                >
-                  <p className="sentence">
-                    {v.place} · {v.client}
-                    {v.path !== "/" && <> · <code>{v.path}</code></>}
-                    {v.referrer ? <> · from {host(v.referrer)}</> : null}
-                  </p>
-                  <p className="meta">
-                    <time dateTime={new Date(v.ts).toISOString()}>{ago(v.ts, now)}</time>
-                    <span>{nthVisit(v.nth)}</span>
-                    {v.duration != null && <i>stayed {fmtDuration(v.duration)}</i>}
-                    {v.lat == null && <em>no coordinates</em>}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+      <dl className="numbers">
+        <Figure label="Right now" value={liveCount} note="last 30 min" />
+        <Figure label="Visits" value={inRange.length} note={range === "all" ? "all time" : `last ${rangeLabel}`} />
+        <Figure label="Addresses" value={addresses} note="distinct IPs" />
+        <Figure label="Locations" value={clusters.length} note="on the globe" />
+        <Figure
+          label="Time on page"
+          value={typicalStay != null ? fmtDuration(typicalStay) : "—"}
+          note={timed.length ? `median of ${timed.length}` : "no reports yet"}
+        />
+        <Figure label="Longest stay" value={longestStay != null ? fmtDuration(longestStay) : "—"} note="in range" />
+      </dl>
 
       <div className="stage">
-        <div className="globe-frame" ref={frameRef}>
-          {size.width > 0 && (
+        {/* The wheel moves the page. Two fingers, or Ctrl and the wheel, bring the globe closer. */}
+        <div
+          className="globe-frame"
+          ref={frameRef}
+          onPointerEnter={() => (inside.current = true)}
+          onPointerLeave={leave}
+          onWheelCapture={(event) => event.ctrlKey || event.stopPropagation()}
+        >
+          {size > 0 && (
             <Globe
               ref={globeRef}
-              width={size.width}
-              height={size.height}
+              width={size}
+              height={size}
               backgroundColor="rgba(0,0,0,0)"
               globeMaterial={globeMaterial}
-              showAtmosphere
-              atmosphereColor={LAND}
-              atmosphereAltitude={0.18}
+              showAtmosphere={false}
               hexPolygonsData={land}
               hexPolygonResolution={3}
               hexPolygonMargin={0.55}
               hexPolygonUseDots
-              hexPolygonColor={() => LAND}
+              hexPolygonColor={() => colors.land}
               pointsData={clusters}
               pointLat="lat"
               pointLng="lng"
-              pointColor={() => ACCENT}
-              pointAltitude={(c) => 0.012 + 0.006 * Math.log2(c.count)}
-              pointRadius={(c) => 0.7 + 0.18 * Math.log2(c.count)}
-              pointsTransitionDuration={600}
-              pointLabel={(c) => tooltip(c, now)}
-              onPointHover={setHovered}
-              ringsData={live}
+              pointColor={(c) => (now - c.latest <= LIVE_MS ? colors.live : colors.visit)}
+              pointAltitude={0.004}
+              pointRadius={(c) => (5.5 + Math.log2(c.count)) * pixel}
+              pointsTransitionDuration={still() ? 0 : 600}
+              onPointHover={(pin) => setHovered(inside.current ? pin : null)}
+              ringsData={still() ? [] : live}
               ringLat="lat"
               ringLng="lng"
-              ringColor={() => (t) => `rgba(255, 79, 31, ${1 - t})`}
-              ringMaxRadius={3}
-              ringPropagationSpeed={1.2}
+              ringColor={() => (t) => colors.live + Math.round(255 * (1 - t)).toString(16).padStart(2, "0")}
+              ringMaxRadius={20 * pixel}
+              ringPropagationSpeed={8 * pixel}
               ringRepeatPeriod={1200}
               onGlobeReady={onReady}
             />
           )}
         </div>
-        <div className="legend" aria-hidden="true">
-          <span><i className="dot" /> visit</span>
-          <span><i className="ring" /> last 30 min</span>
-        </div>
+        {hovered && <div className="tip" ref={tipRef}><Tip group={hovered} now={now} /></div>}
+        <p className="legend" aria-hidden="true">
+          <span><i /> visit</span>
+          <span><i className="live" /> last 30 min</span>
+        </p>
       </div>
-    </section>
+
+      <section className="places">
+        <h2>Visits by location</h2>
+        {byCount.length === 0 ? (
+          <p className="empty">No located visits in this range.</p>
+        ) : (
+          <ol>
+            {byCount.map((c) => (
+              <li key={c.key}>
+                <button type="button" onClick={() => aim(c, 900)} onMouseEnter={() => aim(c, 900)}>
+                  <span>{inParts(c.place)}</span>
+                  <i style={{ transform: `scaleX(${c.count / maxCount})` }} />
+                  <b>{c.count}</b>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="recent">
+        <h2>Recent</h2>
+        {inRange.length === 0 ? (
+          <p className="empty">Nothing in this range yet.</p>
+        ) : (
+          <ol className="feed">
+            {inRange.map((v, i) => (
+              <li key={`${v.ts}-${v.ip}-${i}`} onMouseEnter={() => aim(v, 700)}>
+                <p>{inParts(v.place)}</p>
+                <time dateTime={new Date(v.ts).toISOString()}>{ago(v.ts, now)}</time>
+                <p className="details">
+                  {facts(
+                    v.client,
+                    nthVisit(v.nth),
+                    v.duration != null && `stayed ${fmtDuration(v.duration)}`,
+                    v.referrer && `from ${host(v.referrer)}`,
+                    v.path !== "/" && v.path,
+                    v.lat == null && "no coordinates",
+                  )}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </main>
   );
 }
 
-function Tile({ label, value, note }) {
+/** A large number with its meaning beside it. */
+function Figure({ label, value, note }) {
   return (
-    <div className="tile">
-      <span className="label">{label}</span>
-      <span className="value">{value}</span>
-      {note && <span className="note">{note}</span>}
+    <div>
+      <dt><span>{label}</span> <small>{note}</small></dt>
+      <dd>{value}</dd>
     </div>
   );
 }

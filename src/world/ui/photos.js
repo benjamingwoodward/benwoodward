@@ -1,70 +1,74 @@
-// Photos, large: prints side by side on the dark sheet. A finger, the wheel, the arrow keys or the two buttons move the strip.
+// Photos, large, one page for each. A finger, the wheel, the arrow keys or the two buttons turn them.
+import { UPRIGHT } from './card.js';
 
 const NERVOUS = 400;                                   // milliseconds: a second tap this soon still means the one that opened the photo
+const COMES = 250, NEXT = 200;                         // milliseconds
 
-export function makePhotos(hud, { reduced, tell }) {
-  const table = hud.querySelector('.photos'), strip = table.querySelector('.strip'), count = table.querySelector('.place'), arrows = [...table.querySelectorAll('[data-turn]')];
-  const ease = getComputedStyle(hud).getPropertyValue('--ease'), glide = reduced ? 'instant' : 'smooth';
-  let since = 0;
+/** groundOf(id): the color around the photos of a place. */
+export function makePhotos(hud, { reduced, tell, groundOf }) {
+  const album = hud.querySelector('.photos'), strip = album.querySelector('.strip'), spoken = album.querySelector('[role="status"]'), arrows = [...album.querySelectorAll('[data-turn]')], upright = matchMedia(UPRIGHT);
+  let since = 0, now = -1;
 
-  const center = print => print.offsetLeft + print.offsetWidth / 2 - strip.clientWidth / 2;
-  const away = print => Math.abs(center(print) - strip.scrollLeft);
-  const current = () => [...strip.children].reduce((best, print) => away(print) < away(best) ? print : best);
-  const show = (print, behavior) => strip.scrollTo({ left: center(print), behavior });
-  function turn(step) {
-    const next = current()[step < 0 ? 'previousElementSibling' : 'nextElementSibling'];
-    if (next) show(next, glide);
+  /** Shows a page. With a finger they slide, on a wide screen the next photo comes in the place of the last one. */
+  function show(number, turned) {
+    const page = strip.children[number];
+    if (!page) return;
+    const slides = turned && !reduced && upright.matches;
+    strip.scrollTo({ left: page.offsetLeft, behavior: slides ? 'smooth' : 'instant' });
+    if (turned && !reduced && !slides) page.animate({ opacity: [0, 1] }, NEXT);
   }
   function mark() {
-    const { length } = strip.children;
-    if (!length) return;
-    const now = [...strip.children].indexOf(current()), text = `${now + 1} of ${length}`;
-    if (text !== count.textContent) count.textContent = text;          // a screen reader says it with every change
+    const { length } = strip.children, next = length && Math.round(strip.scrollLeft / strip.clientWidth);
+    if (!length || next === now) return;
+    now = next;
+    spoken.textContent = strip.children[now].querySelector('figcaption').textContent;          // a screen reader says it with every page
     arrows.forEach((arrow, i) => arrow.setAttribute('aria-disabled', now === [0, length - 1][i]));
   }
 
-  function enlarge(small) {
-    const print = document.createElement('figure'), image = small.querySelector('img').cloneNode(), words = document.createElement('figcaption'), { currentSrc } = small.querySelector('img');
+  /** One page: the photo with its words. small: the photo as it stands at the place. */
+  function pageFor(small, i, { length }) {
+    const page = document.createElement('figure'), words = document.createElement('figcaption'), original = small.querySelector('img:last-of-type'), image = original.cloneNode(), { currentSrc } = original;
     if (currentSrc) image.style.backgroundImage = `url("${currentSrc}")`;                      // the small one, until the large one is here
-    image.sizes = '(orientation: landscape) 75vh, 92vw';
-    words.textContent = small.dataset.caption;
-    print.append(image, words);
-    return print;
+    image.style.setProperty('--shape', image.width / image.height);
+    page.toggleAttribute('data-high', image.width / image.height < .8);
+    image.sizes = '(orientation: landscape) 75vh, 100vw';
+    if (length > 1) words.append(Object.assign(document.createElement('small'), { textContent: `${i + 1} of ${length}` }), ' ');
+    words.append(Object.assign(document.createElement('p'), { textContent: small.dataset.caption }));
+    page.append(image, words);
+    return page;
   }
 
-  /** Shows the photos of a card, beginning with number `first`. from: where that one is in the window now, or null. */
-  function open(small, first, from = small[first].getBoundingClientRect()) {
-    strip.replaceChildren(...small.map(enlarge));
-    table.toggleAttribute('data-single', small.length === 1);
-    table.showModal();
+  /** Shows the photos of a place, beginning with number `first`. */
+  function open(small, first) {
+    strip.replaceChildren(...small.map(pageFor));
+    album.style.setProperty('--ground', groundOf(small[first].closest('.slot')?.dataset.id));
+    album.toggleAttribute('data-single', small.length === 1);
+    album.showModal();
     since = performance.now();
-    const print = strip.children[first];
-    show(print, 'instant');
+    now = -1;
+    show(first);
     mark();
-    if (from && !reduced) {
-      const { x, y, width } = print.getBoundingClientRect();
-      print.animate([{ transform: `translate(${from.x - x}px, ${from.y - y}px) scale(${from.width / width})` }, { transform: 'none' }], { duration: 280, easing: ease });
-    }
+    if (!reduced) album.animate({ opacity: [0, 1] }, COMES);
     tell('photo', true);
   }
 
   strip.addEventListener('scroll', mark, { passive: true });
-  table.addEventListener('click', ({ target }) => {
+  album.addEventListener('click', ({ target }) => {
     if (performance.now() - since < NERVOUS) return;
-    const button = target.closest('button'), print = target.closest('figure');
-    if (button?.dataset.turn) turn(+button.dataset.turn);
-    else if (print) show(print, glide);                // one at the side comes forward
-    else if (target !== count) table.close();          // beside "1 of 5" are the arrows: nobody wants to leave there
+    const button = target.closest('button');
+    if (button?.dataset.turn) show(now + +button.dataset.turn, true);
+    else if (button || target.matches('figure')) album.close();          // not on the photo or its words: nobody wants to leave there
   });
-  table.addEventListener('keydown', event => {
+  album.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const step = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[event.code];
-    if (step) { event.preventDefault(); turn(step); }
-    if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(event.code)) table.close();          // they want to drive on
+    if (step) { event.preventDefault(); show(now + step, true); }
+    if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(event.code)) album.close();          // they want to drive on
   });
-  table.addEventListener('close', () => {
+  album.addEventListener('close', () => {
     strip.replaceChildren();
     if (!document.activeElement?.matches(':focus-visible')) document.activeElement?.blur();    // the keys belong to the car again
     tell('photo', false);
   });
-  return { open, isOpen: () => table.open };
+  return { open, isOpen: () => album.open, /** Another size of the window: the same page. */ measure() { if (album.open) show(now); } };
 }

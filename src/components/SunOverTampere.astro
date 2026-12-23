@@ -1,0 +1,72 @@
+---
+// The longest and the shortest day in Tampere, drawn over the same horizon, each with its hours of sun.
+// Both lines come from the formula for the height of the sun. The width is one day, from midnight to midnight.
+import type { Fact } from "../data/story";
+
+interface Props {
+  /** The hours in summer, then those in winter. */
+  days: Fact[];
+}
+const { days } = Astro.props;
+
+const degree = Math.PI / 180, latitude = 61.5 * degree, tilt = 23.44 * degree;
+/** The sun rises when its upper edge shows, and the air bends its light. So the middle of it is still a little below the horizon. */
+const horizon = -0.833 * degree;
+const { sin, cos, asin, acos } = Math;
+
+/** Degrees above the horizon, counted downward as a drawing does. */
+const height = (hour: number, declination: number) =>
+  (horizon - asin(sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos((hour - 12) * 15 * degree))) / degree;
+/** The way of the sun from its rise to its setting. */
+function day(declination: number) {
+  const half = acos((sin(horizon) - sin(latitude) * sin(declination)) / (cos(latitude) * cos(declination))) / degree / 15;
+  const hours = Array.from({ length: 97 }, (_, i) => 12 + half * (i / 48 - 1));
+  return `M${hours.map(hour => `${hour.toFixed(2)} ${height(hour, declination).toFixed(2)}`).join("L")}`;
+}
+const top = -height(12, tilt);
+---
+<div class="sun">
+  <svg viewBox={`0 ${-top} 24 ${top}`} preserveAspectRatio="none" aria-hidden="true">
+    <path class="horizon" d="M0 0H24" />
+    {[tilt, -tilt].map(declination => (
+      <>
+        <path d={day(declination)} />
+        {/* The sun at noon: a line with round ends and almost no length, so it stays round however wide the drawing is. */}
+        <path class="noon" d={`M12 ${height(12, declination).toFixed(2)}h.01`} />
+      </>
+    ))}
+  </svg>
+  <dl>
+    {days.map(({ value, label }) => {
+      const [, where, when] = label.match(/^(.*) (\S+ \S+)$/)!;
+      return <div><dt>{value}</dt><dd><span>{where}</span> <span>{when.replace(" ", "\u00a0")}</span></dd></div>;
+    })}
+  </dl>
+</div>
+<style>
+  .sun { position: relative; margin-top: 2.5rem; text-align: center; }
+  svg { width: 100%; height: 10.875rem; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.25; }
+  path { vector-effect: non-scaling-stroke; }
+  .horizon { stroke: var(--ink-dim); stroke-width: 1; }
+  .noon { stroke: var(--sun); stroke-width: 14; stroke-linecap: round; }
+  /* The summer stands inside its own line, in two rows where the drawing is narrow. The winter stands below the horizon, where its short day is.
+     Where the letters are very large, the line of the sun ends behind them. */
+  div div:first-child { position: absolute; top: 2.5rem; right: 0; left: 0; display: flex; flex-direction: column; align-items: center; }
+  div div:first-child dt, div div:first-child span { background: var(--paper); }
+  div div:first-child span { display: table; margin: 0 auto; white-space: nowrap; }
+  div div:last-child { margin-top: .6875rem; }
+  dt { font: 300 1.875rem/2.25rem var(--serif); letter-spacing: -.015em; }
+  dd { font: var(--caption); color: var(--ink-soft); }
+  @media (max-width: 23.99rem) { div div:first-child { top: 3.5rem; } }
+  @media (min-width: 47.5625rem) {
+    .sun { margin-top: 3.5rem; }
+    svg { height: 13.9375rem; }
+    div div:first-child { top: 4.75rem; }
+    dt { font-size: 2.5rem; line-height: 2.75rem; }
+  }
+  @media (min-width: 80rem) {
+    div div:first-child { top: 5.75rem; }
+    div div:first-child span { display: inline; }
+  }
+  @media print { .sun { break-inside: avoid; } }
+</style>

@@ -1,0 +1,47 @@
+/* While the island loads, a line drawing of it is made on blue paper. Then the island itself takes its place and looks just the same. */
+.hud {
+  /* It lies in the part of the window that the words leave free, and so will the island, see free() in hud.js */
+  .drawing { grid-area: 1 / 1; position: relative; --drawn: 0; --pen: 1.1; z-index: -1; }          /* --drawn runs from 0 to 1, and every group of lines knows when it is its turn. --pen: how wide a line is, in decimeters of the island. ui/opening.js knows it exactly */
+  .drawing::before { content: ""; position: absolute; inset: 0 0 -100cqh; background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% 100cqh no-repeat, var(--blue); }          /* the paper fills the window, also under the words */
+  @media (forced-colors: active) { .drawing { forced-color-adjust: none; } }          /* the island that takes its place keeps its colors as well */
+  .draft, .routes { position: absolute; inset: 0; width: 100%; height: 100%; }
+  @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */
+  @container (orientation: portrait) { .wide { display: none; } .draft, .routes { left: 5%; width: 90%; } }          /* water on both sides, as in free() */
+  &[data-state="loading"] .drawing { animation: draw 3s ease-out both; }
+  [data-state="ask"] > & .drawing, &[data-asked] .drawing { animation: none; --drawn: 1; }          /* some visitors are asked first. For them it is there at once */
+  @media (prefers-reduced-motion: reduce) { .drawing { --drawn: 1; } }
+  /* the road, white as far as the sentence below is told, and the mark at its end. It lies on the drawing like the plan in map.css. See components/world/Road.astro */
+  .routes { z-index: 1; container-type: size; }
+  .route { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .route.wide { width: min(100cqw, 100cqh * 156 / 76); aspect-ratio: 156 / 76; }
+  .route.tall { width: min(100cqw, 100cqh * 144 / 108); aspect-ratio: 144 / 108; }
+  .part { position: absolute; overflow: hidden; --way: 1; }
+  .part svg { width: 100%; height: 100%; --way: -1; }
+  .part path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .spot { position: absolute; inset: 0; }
+  .spot::before { content: ""; position: absolute; left: 50%; top: 50%; width: .6875em; height: .6875em; margin: -.34375em; border-radius: 50%; background: var(--mark); }
+  .part, .part svg, .spot { animation: var(--clock) linear both; }
+  [data-state="ask"] > & .routes { display: none; }
+  @supports not (width: 1cqw) { .routes { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .routes { display: none; } }
+
+  /* the island itself is there */
+  &[data-live] .drawing { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+
+  /* where the island cannot run, a picture of it stands here (see World.astro) */
+  [data-state="off"] > & .drawing { display: none; }
+  @media (scripting: none) { .drawing { display: none; } }
+
+  @media (orientation: portrait) and (max-width: 62rem) { .drawing { --pen: 3.4; } }
+  @media (orientation: landscape) and (max-height: 30rem) { .drawing { --pen: 2.6; } }
+}
+
+/* What stands on the page once and is shown again on the map (<use>).
+   Some browsers look for the rules of such a copy at the original, others only inside the copy. So these rules name nothing that is around it. */
+.island-land { fill: #2a62c8; stroke: none; opacity: calc(.24 * clamp(0, (var(--drawn) - .55) * 2.5, 1)); }
+.island-lines path { stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-opacity: var(--strong); stroke-dasharray: calc(var(--long) * 1px) 9999px; stroke-dashoffset: calc(var(--long) * 1px * (1 - clamp(0, (var(--drawn) - var(--from)) / var(--span), 1))); opacity: calc((var(--drawn) - var(--from)) * 9999); }
+.island-lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
+
+@property --drawn { syntax: "<number>"; inherits: true; initial-value: 0; }
+/* The coast is drawn at once, while the page still loads the rest. After that ui/opening.js draws on. */
+@keyframes draw { to { --drawn: .3; } }

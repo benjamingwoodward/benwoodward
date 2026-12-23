@@ -1,0 +1,9 @@
+---
+// The dial: sixty ticks, and every fifteenth is longer, like the ring that the car stands in.
+/** `count` ticks on a circle, `long` from the inside to the outside and 1.25 wide. */
+const ticks = (count: number, from: number, long: number) => {
+  const r = from + long / 2, step = (2 * Math.PI * r) / count;
+  return { r, "stroke-width": long, "stroke-dasharray": `1.25 ${(step - 1.25).toFixed(4)}`, "stroke-dashoffset": 0.625 };
+};
+---
+<svg viewBox="-64 -64 128 128" aria-hidden="true"><circle {...ticks(60, 57, 5)} /><circle {...ticks(4, 54, 3)} /></svg>

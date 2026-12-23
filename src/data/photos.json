@@ -193,5 +193,15 @@
       "height": 675,
       "widths": []
     }
-  ]
+  ],
+  "cutouts": {
+    "pureflow": {
+      "name": "ben-woodward-pureflow-laptop",
+      "width": 966,
+      "height": 558,
+      "widths": [
+        480
+      ]
+    }
+  }
 }

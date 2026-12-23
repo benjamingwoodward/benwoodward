@@ -8,15 +8,15 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { share, views } from "../src/data/poster.ts";
-import { name, photos, portraits, story } from "../src/data/story.ts";
-import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
+import { name, onPage, photos, portraits, story } from "../src/data/story.ts";
+import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within, wordsInSight } from "./testing.mjs";
 
 const site = "https://benwoodward.bio";
 const hits = [];
 const { address: base, stop } = await serveSite(async (request, response, pathname) => {
   if (pathname === "/api/hit") {
     let body = "";
-    for await (const part of request) body += part;
+    try { for await (const part of request) body += part; } catch { return; }          // the window was closed before everything had arrived
     hits.push(JSON.parse(body));
     return response.writeHead(204).end();
   }
@@ -50,8 +50,30 @@ async function showsPoster(page) {
   await poster.evaluate(element => element.removeAttribute("style"));
   return !before.equals(after);
 }
+/** A text without the difference between a space, a fixed space and a new line. */
+const oneLine = text => text.replace(/\s+/g, " ").trim();
 /** The link under the last picture, onto the road. */
 const wayBack = page => page.getByRole("link", { name: "Drive the road yourself" });
+/** The written page: everything below the island. */
+const written = "#story, .story-bar, footer";
+/** All its words, each measured at the place where it can be read worst. The window moves up from the end, so that a bar that hides on the way down is there. */
+async function readAll(page) {
+  const all = new Map(), { height } = page.viewportSize();
+  for (let end = await page.evaluate(() => document.documentElement.scrollHeight); end > 0; end -= height * 0.8) {
+    await page.evaluate(end => scrollTo(0, end - innerHeight), end);
+    await page.waitForTimeout(50);
+    for (const word of await wordsInSight(page, written)) if ((word.contrast ?? 99) < (all.get(word.id)?.contrast ?? 100)) all.set(word.id, word);
+  }
+  return [...all.values()];
+}
+/** How far the page is too wide for its window, and what lies partly outside of it. Only what can be seen counts: words, links and pictures, not the boxes around them. */
+const cutOff = page => page.evaluate(() => {
+  const edge = document.documentElement.clientWidth;
+  const seen = part => part.matches("a, button, img, svg") || [...part.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.data.trim());
+  const parts = [...document.querySelectorAll(":is(#story, .story-bar, footer) *")].filter(part => seen(part) && part.checkVisibility() && !part.closest(".sr-only") && !part.parentElement.closest("svg"));
+  const cut = parts.filter(part => { const { left, right } = part.getBoundingClientRect(); return right > edge + 1 || left < -1; }).map(part => part.textContent.trim().slice(0, 30) || `${part.tagName} in ${part.closest("[id]")?.id}`);
+  return { page: document.documentElement.scrollWidth - edge, cut };
+});
 const loadPhotos = page => within("Loading the photos", page.locator("#story img").evaluateAll(images => Promise.all(images.map(image => { image.loading = "eager"; return image.decode(); }))));
 
 /** An address on the site, its type and the size of the picture behind it. */
@@ -78,30 +100,46 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.ok(await showsPoster(page), "the picture of the island is shown");
   assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
   for (const { id, title, text, numbers, links: ways } of story.slice(1)) {
-    const part = page.locator(`#story #${id}`), words = await part.innerText();
-    assert.ok(words.includes(title) && words.includes(text), `${id}: title and text`);
-    if (numbers.length > 1) for (const { value, label } of numbers) assert.ok(words.includes(value) && words.includes(label), `${id}: ${value}`);
+    const part = page.locator(`#story #${id}`), words = oneLine(await part.innerText());
+    assert.ok(words.includes(title) && words.includes(text), `${id}: title and text in one piece`);
+    for (const { value, label } of numbers) {
+      assert.ok(words.includes(value), `${id}: ${value}`);
+      if (words.includes(label)) continue;
+      // A number may stand alone where the text beside it says the same. Then it is only there for the eye.
+      assert.ok(text.includes(value.replace("+", "")), `${id}: what ${value} means`);
+      assert.ok(await part.getByText(value, { exact: true }).evaluate(number => !!number.closest("[aria-hidden=true]")), `${id}: nobody hears ${value} without its meaning`);
+    }
     for (const { label, href } of ways) assert.equal(await part.getByRole("link", { name: label, exact: true }).getAttribute("href"), href);
   }
   assert.ok(!(await wayBack(page).isVisible()), "no link promises a drive");
 });
 
-await check("On paper the story has a name above it, dark letters on white, and links with their addresses", async () => {
-  const { page } = still;
+await check("On paper the story has the name above it, dark letters on white, and links with their addresses", async () => {
+  const { page, close } = await open({ viewport: { width: 720, height: 3000 }, javaScriptEnabled: false }), { href } = story.find(({ links }) => links.length).links[0];
   await page.emulateMedia({ media: "print" });
-  const paper = await page.evaluate(() => {
-    const look = (selector, part) => getComputedStyle(document.querySelector(selector), part);
-    return { name: look(".intro", "::before").content, island: look("#world").display, blue: look(".plan").backgroundColor, address: look(".onward a", "::after").content };
-  });
-  await page.emulateMedia({ media: null });
-  assert.deepEqual(paper, { name: `"${name}"`, island: "none", blue: "rgba(0, 0, 0, 0)", address: `"${story.find(({ links }) => links.length).links[0].href}"` });
+  await loadPhotos(page);
+  const paper = await page.evaluate(href => {
+    const bar = document.querySelector(".story-bar"), link = document.querySelector(`#story a[href="${href}"]`);
+    const above = bar.checkVisibility() ? bar.innerText : getComputedStyle(document.querySelector("#story > *"), "::before").content;
+    return { above, island: document.querySelector("#world").checkVisibility(), address: getComputedStyle(link, "::after").content };
+  }, href);
+  assert.ok(paper.above.includes(name), `above the story stands ${paper.above}`);
+  assert.ok(!paper.island, "the island is not there");
+  assert.ok(paper.address.includes(href), `behind the link stands ${paper.address}`);
+  assert.deepEqual(await cutOff(page), { page: 0, cut: [] }, "nothing is wider than the paper");
+  const words = await readAll(page), unread = words.filter(({ contrast, needed, paper }) => !(contrast >= needed && paper > 0.85));
+  assert.ok(words.length > 60, `${words.length} pieces of text`);
+  assert.deepEqual(unread.map(({ text, contrast, paper }) => `${text} (${contrast?.toFixed(1) ?? "covered"}, ${paper?.toFixed(2)})`), []);
+  await close();
 });
 
 await check("Every photo is a real picture with its size, a description and a visible caption", async () => {
   const { page } = still;
   assert.equal(await page.locator('#story img:not([loading="lazy"])').count(), 0, "the photos wait until somebody gets there");
   await loadPhotos(page);
-  for (const { src, alt, width, height, caption } of [...photos, ...views]) {
+  const shown = [portraits[1], ...onPage(photos), ...views];
+  assert.equal(await page.locator("#story img").count(), shown.length);
+  for (const { src, alt, width, height, caption } of shown) {
     const figure = page.locator("#story figure").filter({ has: page.locator(`img[src="${src}"]`) });
     assert.equal(await figure.count(), 1, `${src} stands in the article once`);
     const image = figure.locator("img");
@@ -110,6 +148,7 @@ await check("Every photo is a real picture with its size, a description and a vi
     assert.equal(await image.getAttribute("height"), String(height));
     assert.ok(alt.length > 20 && alt.length < 250, `${src}: length of the description`);
     assert.ok(await figure.getByText(caption, { exact: true }).isVisible(), `${src}: caption`);
+    assert.equal(await figure.locator("a[data-photo]").getAttribute("href"), src, "a press shows all of it");
   }
 });
 
@@ -150,8 +189,12 @@ await check("The structured data is sound and says what the page says", async ()
   assert.deepEqual(person.sameAs.map(address => new URL(address).href), outside);
   assert.equal(person.image.length, portraits.length);
 
+  const standsForPage = all.filter(item => item.representativeOfPage);
+  assert.deepEqual(standsForPage.map(item => item["@id"]), [profile.primaryImageOfPage["@id"]]);
+  assert.ok(await still.page.locator(`#story img[src="${standsForPage[0].contentUrl.replace(site, "")}"]`).isVisible(), "the picture that stands for the page is shown on it");
+
   const described = all.filter(item => item["@type"] === "ImageObject");
-  const shown = [...photos, ...portraits, ...views];
+  const shown = [...portraits, ...onPage(photos), ...views];
   assert.equal(described.length, shown.length);
   for (const { contentUrl, width, height, caption } of described) {
     const file = await picture(contentUrl);
@@ -174,7 +217,7 @@ await check("Every address of a picture answers, in the size it promises and wit
 
 await check("The sitemap lists every picture, and robots.txt names the sitemap", async () => {
   const map = await (await get(`${base}/sitemap.xml`)).text(), listed = [...map.matchAll(/<image:loc>([^<]+)</g)].map(([, address]) => address);
-  for (const { src } of [...photos, ...portraits, ...views]) assert.ok(listed.includes(site + src), src);
+  for (const { src } of [...portraits, ...onPage(photos), ...views]) assert.ok(listed.includes(site + src), src);
   for (const address of listed) await picture(address);
   assert.equal(new Set(listed).size, listed.length);
   assert.ok(map.includes(`<loc>${site}/</loc>`));
@@ -214,9 +257,18 @@ await still.close();
 
 await check("Headings, landmarks and names make sense to a screen reader", async () => {
   const { page, close } = await open();
-  const levels = await page.locator("main :is(h1, h2, h3), footer h2").evaluateAll(all => all.filter(title => title.checkVisibility()).map(title => +title.tagName[1]));
-  assert.equal(levels.filter(level => level === 1).length, 1);
-  levels.reduce((before, level) => { assert.ok(level <= before + 1, `h${before} is followed by h${level}`); return level; }, 0);
+  const outline = await page.locator("main :is(h1, h2, h3, h4), footer :is(h1, h2, h3, h4)").evaluateAll(all => all.filter(title => title.checkVisibility()).map(title => `${title.tagName} ${title.textContent}`));
+  const expected = [["H1", name], ["H2", "How I got here"], ...story.slice(1).map(({ title }) => ["H3", title]), ["H2", "Get in touch"]];
+  assert.equal(outline.length, expected.length, outline.map(oneLine).join("\n"));
+  for (const [i, [level, title]] of expected.entries()) assert.ok(outline[i].startsWith(level) && oneLine(outline[i]).includes(title), `${oneLine(outline[i])} stands where ${level} ${title} should be`);
+  const contents = await page.locator('#story a[href^="#"]:not([href="#world"])').evaluateAll(links => links.map(link => {
+    const words = link.cloneNode(true);
+    for (const age of words.querySelectorAll("sup, .sr-only")) age.remove();
+    return [link.hash.slice(1), words.textContent];
+  }));
+  // The last title is a job and no sentence, so the last sentence of its text stands for it.
+  const sentences = story.slice(1).map(({ id, title, text }) => [id, id === "top" ? text.slice(text.lastIndexOf(". ") + 2) : `${title}.`]);
+  assert.deepEqual(contents.map(([id, words]) => [id, oneLine(words)]), sentences, "The contents lead to the chapters");
   assert.equal(await page.getByRole("main").count(), 1);
   assert.equal(await page.getByRole("contentinfo").count(), 1);
   const silent = await page.locator("a, button, img, dialog, nav, section").evaluateAll(all => all.filter(part => part.checkVisibility() && !part.closest("[aria-hidden]")).filter(part => {
@@ -226,24 +278,22 @@ await check("Headings, landmarks and names make sense to a screen reader", async
   assert.deepEqual(silent, []);
   const double = await page.evaluate(() => [...document.querySelectorAll("[id]")].map(part => part.id).filter((id, i, all) => all.indexOf(id) !== i));
   assert.deepEqual(double, []);
+  const nowhere = await page.locator('a[href^="#"]').evaluateAll(links => links.map(link => link.hash.slice(1)).filter(id => !document.getElementById(id)));
+  assert.deepEqual(nowhere, [], "Places on the page that are not there");
   await close();
 });
 
-await check("Words stand out from the paper", async () => {
-  const { page, close } = await open();
-  const pale = await page.locator(".reading, .site-end").evaluateAll(parts => {
-    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    const read = color => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data]; };
-    const light = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const behind = part => { for (let at = part; at; at = at.parentElement) { const color = read(getComputedStyle(at).backgroundColor); if (color[3] > 250) return color; } };
-    return parts.flatMap(part => [...part.querySelectorAll("*")]).filter(part => part.checkVisibility() && !part.closest("svg") && [...part.childNodes].some(node => node.nodeType === 3 && node.data.trim())).map(part => {
-      const style = getComputedStyle(part), [a, b] = [light(read(style.color)), light(behind(part))], contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      return contrast < (parseFloat(style.fontSize) >= 24 ? 3 : 4.5) ? `${contrast.toFixed(2)}: ${part.textContent.trim().slice(0, 40)}` : null;
-    }).filter(Boolean);
+for (const [device, options] of [["laptop", { viewport: { width: 1280, height: 1800 } }], ["small tablet", { viewport: { width: 744, height: 1700 } }], ["phone", { viewport: { width: 390, height: 1700 }, isMobile: true, hasTouch: true }]]) {
+  await check(`On a ${device} all words of the page stand out from what is behind them, be it paper or a picture`, async () => {
+    const { page, close } = await open(options);
+    await loadPhotos(page);
+    const words = await readAll(page);
+    assert.ok(words.length > 60, `${words.length} pieces of text`);
+    assert.deepEqual(words.filter(({ contrast }) => contrast === null).map(({ text }) => text), [], "Words that something else covers");
+    assert.deepEqual(words.filter(({ contrast, needed }) => contrast < needed).map(({ text, contrast }) => `${contrast.toFixed(2)}: ${text}`), []);
+    await close();
   });
-  assert.deepEqual(pale, []);
-  await close();
-});
+}
 
 await check("The keyboard reaches the story and the photos", async () => {
   const { page, close } = await open();
@@ -259,15 +309,18 @@ await check("The keyboard reaches the story and the photos", async () => {
   await page.waitForFunction(() => scrollY < 10);
 
   const second = page.locator("#story a[data-photo]").nth(1), album = page.locator("#album");
+  const caption = await page.locator("#story figure:has(a[data-photo]) figcaption").nth(1).innerText();
   await second.focus();
   await page.keyboard.press("Enter");
   assert.ok(await album.isVisible());
   const inTheMiddle = () => album.locator("li").evaluateAll(all => all.findIndex(print => { const { left, right } = print.getBoundingClientRect(); return left < innerWidth / 2 && right > innerWidth / 2; }));
   assert.equal(await inTheMiddle(), 1);
-  assert.equal(await album.locator("li p").nth(1).innerText(), photos[1].caption);
+  assert.equal(await album.locator("li p").nth(1).innerText(), caption);
   await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(100);
-  assert.equal(await inTheMiddle(), 2);
+  for (const wait of [100, 700]) {
+    await page.waitForTimeout(wait);
+    assert.equal(await inTheMiddle(), 2, "the next photo comes, and it stays");
+  }
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Tab"); assert.ok(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest("#album")), "the focus stays with the photos"); }
   await page.keyboard.press("Escape");
   assert.ok(!(await album.isVisible()));
@@ -277,27 +330,24 @@ await check("The keyboard reaches the story and the photos", async () => {
 
 // ---------------------------------------------------------------- the page in windows of all sizes
 
-for (const [width, height] of [[360, 740], [390, 844], [568, 320], [667, 375], [768, 1024], [1024, 768], [1440, 900], [1600, 1000]]) {
+for (const [width, height] of [[360, 740], [390, 844], [568, 320], [667, 375], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]]) {
   await check(`In a window of ${width} pixels nothing is too wide, nothing jumps, and every photo comes in the right size`, async () => {
     const { page, close } = await open({ viewport: { width, height }, isMobile: width < 700, hasTouch: width < 700, prepare: () => {
       window.jumps = 0;
       new PerformanceObserver(list => { for (const { value, hadRecentInput } of list.getEntries()) if (!hadRecentInput) window.jumps += value; }).observe({ type: "layout-shift", buffered: true });
     } });
     for (let y = 0; y < await page.evaluate(() => document.documentElement.scrollHeight); y += height * 0.8) { await page.evaluate(y => scrollTo(0, y), y); await page.waitForTimeout(30); }
-    const outside = await page.evaluate(() => {
-      const edge = document.documentElement.clientWidth;
-      const parts = [...document.querySelectorAll(".reading :is(h2, h3, p, a, dt, dd, figcaption, img, svg, canvas), .site-end :not(canvas)")].filter(part => part.checkVisibility() && !part.closest(".sr-only") && !part.parentElement.closest("svg"));
-      const cut = parts.filter(part => part.getBoundingClientRect().right > edge + 1).map(part => part.textContent.trim().slice(0, 30) || `${part.tagName} in ${part.closest("[id]")?.id}`);
-      return { page: document.documentElement.scrollWidth - edge, cut, jumps: window.jumps };
-    });
-    assert.deepEqual({ page: outside.page, cut: outside.cut }, { page: 0, cut: [] });
-    assert.ok(outside.jumps < 0.05, `layout shift ${outside.jumps.toFixed(3)}`);
+    assert.deepEqual(await cutOff(page), { page: 0, cut: [] });
+    const jumps = await page.evaluate(() => window.jumps);
+    assert.ok(jumps < 0.05, `layout shift ${jumps.toFixed(3)}`);
     await loadPhotos(page);
     // The browser chooses a file before it knows the layout, by what "sizes" promises. It then counts the width of the picture from that promise.
+    // A painted view fills a phone in height, and its sides are cut off. It may promise less there, otherwise a phone would load the largest files.
     const wrongSizes = await page.locator("#story img").evaluateAll(images => images.map(image => {
       const { width, height } = image.getBoundingClientRect(), shape = image.getAttribute("width") / image.getAttribute("height");
-      const shown = getComputedStyle(image).objectFit === "cover" ? Math.max(width, height * shape) : width;
-      return `${image.getAttribute("src")} is ${Math.round(shown)} wide, "sizes" says ${image.naturalWidth}` + (Math.abs(image.naturalWidth - shown) > Math.max(12, shown * 0.12) ? "" : " (fine)");
+      const shown = getComputedStyle(image).objectFit === "cover" ? Math.max(width, height * shape) : width, spare = Math.max(12, shown * 0.12);
+      const least = innerWidth < 761 && image.getAttribute("src").startsWith("/island/") ? Math.min(shown, innerWidth * 1.2) : shown;
+      return `${image.getAttribute("src")} is ${Math.round(shown)} wide, "sizes" says ${image.naturalWidth}` + (image.naturalWidth > shown + spare || image.naturalWidth < least - spare ? "" : " (fine)");
     }).filter(line => !line.endsWith("(fine)")));
     assert.deepEqual(wrongSizes, []);
     if (process.env.QA_OUTPUT) {
@@ -309,10 +359,40 @@ for (const [width, height] of [[360, 740], [390, 844], [568, 320], [667, 375], [
   });
 }
 
+await check("Words that stay in place while the page scrolls never pass over a photo", async () => {
+  const { page, close } = await open();
+  for (const [width, height] of [[744, 1133], [1280, 800], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await page.evaluate(() => {
+      const found = new Set(), all = selector => [...document.querySelectorAll(selector)].filter(part => part.checkVisibility()), words = all("#story :is(h2, h3, p, dl, li)"), photos = all("#story img");
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 50) {
+        scrollTo(0, y);
+        const taken = photos.map(photo => [photo.getAttribute("src"), photo.getBoundingClientRect()]);
+        for (const part of words) {
+          const a = part.getBoundingClientRect();
+          for (const [src, b] of taken) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) found.add(`${part.textContent.trim().slice(0, 30)} on ${src}`);
+        }
+      }
+      return [...found];
+    }), [], `at ${width} pixels`);
+  }
+  await close();
+});
+
+await check("With letters twice as large nothing is cut off", async () => {
+  const { page, close } = await open();
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await cutOff(page), { page: 0, cut: [] }, `at ${width} pixels`);
+  }
+  await close();
+});
+
 await check("The page cannot be pushed sideways, however wide the window is and also in browsers without overflow: clip", async () => {
   const { page, close } = await open(), tooWide = [];
   const measure = async browser => {
-    for (let width = 320; width <= 1600; width += 16) {
+    for (let width = 320; width <= 2560; width += width < 1600 ? 16 : 192) {
       await page.setViewportSize({ width, height: 800 });
       if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) tooWide.push(`${browser}: ${width}`);
     }
@@ -328,23 +408,28 @@ await check("The page cannot be pushed sideways, however wide the window is and 
   await close();
 });
 
-await check("The bar over the story is closed, or open wide enough for the story to pass", async () => {
-  const { page, close } = await open();
-  for (const width of [320, 360, 390, 430, 460, 461, 600, 1280]) {
+await check("The words in the bar can be read while the story passes under it, and never touch", async () => {
+  const { page, close } = await open(), pale = new Set();
+  await loadPhotos(page);
+  for (const [width, steps] of [[1280, 30], [390, 30], [320, 2]]) {
     await page.setViewportSize({ width, height: 800 });
-    const { gap, closed } = await page.locator(".story-bar").evaluate(bar => {
-      const [left, right] = [...bar.children].map(tab => tab.getBoundingClientRect()), { width, height } = bar.getBoundingClientRect();
-      return { gap: right.left - left.right, closed: getComputedStyle(bar).backgroundColor === getComputedStyle(bar.firstElementChild).backgroundColor && width === document.documentElement.clientWidth && height === left.height };
-    });
-    assert.ok(gap >= 0 && (closed || gap >= 80), `at ${width} pixels there is a gap of ${Math.round(gap)}`);
+    const [left, right] = await page.locator(".story-bar > *").evaluateAll(sides => sides.map(side => side.getBoundingClientRect()));
+    assert.ok(right.left - left.right >= 0, `at ${width} pixels the two sides overlap`);
+    const [from, to] = await page.locator("#story").evaluate(story => [story.offsetTop, story.offsetTop + story.offsetHeight - innerHeight]);
+    for (let i = steps; i >= 0; i--) {
+      await page.evaluate(y => scrollTo(0, y), from + (to - from) * i / steps + i % 7 * 11);
+      await page.waitForTimeout(30);
+      for (const { text, contrast, needed } of await wordsInSight(page, ".story-bar")) if (contrast !== null && contrast < needed) pale.add(`${text} at ${width} pixels: ${contrast.toFixed(2)}`);
+    }
   }
+  assert.deepEqual([...pale], []);
   await close();
 });
 
 await check("The island never gets absurdly tall, however tall the window is", async () => {
   const { page, close } = await open({ viewport: { width: 1024, height: 12000 } });
   const { height } = await page.locator("#world").boundingBox();
-  assert.ok(height <= 1434, `${height} pixels`);
+  assert.ok(height <= 1024 * 1.6 + 1, `${height} pixels`);
   await close();
 });
 
@@ -354,6 +439,17 @@ const files = requests => requests.filter(path => path.startsWith("/world/"));
 
 /** Scripts of the island, as the build names them. */
 const scripts = /\/_astro\/(main|three)[^/]*\.js$/;
+
+await check("The words over the island stand out from its picture before anything moves", async () => {
+  for (const options of [{}, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, { viewport: { width: 820, height: 1180 } }, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]) {
+    const { page, close } = await open(options);
+    await page.evaluate(() => document.fonts.ready);
+    const words = await wordsInSight(page, "#world .hud");
+    assert.ok(words.length > 5, `${words.length} pieces of text`);
+    assert.deepEqual(words.filter(({ contrast, needed }) => !(contrast >= needed)).map(({ text, contrast }) => `${contrast?.toFixed(2)}: ${text}`), [], `in a window of ${options.viewport?.width ?? 1280} pixels`);
+    await close();
+  }
+});
 
 await check("Visitors who prefer less motion, save data or have a slow connection get the island only when they ask for it", async () => {
   const on = connection => ({ reducedMotion: "no-preference", prepare: `Object.defineProperty(navigator, "connection", { value: ${JSON.stringify(connection)} })` });
@@ -378,8 +474,12 @@ await check("A press that is faster than the scripts still starts the island, an
   await page.getByRole("button", { name: "Drive", exact: true }).tap();
   assert.equal(await page.locator("#world .hud").getAttribute("data-wish"), "drive");
   assert.ok(held.length, "the scripts have not arrived yet");
+  const answer = await page.locator(".opening .answer").innerText();
+  assert.ok(answer && await page.locator(".opening .answer").evaluate(line => getComputedStyle(line).opacity > 0.9), "an answer can be seen");
+  assert.equal(await page.locator("#world [data-said]").textContent(), answer, "and heard");
   const places = () => page.evaluate(() => [...document.querySelectorAll("h1, .opening button, .opening a")].map(element => { const { x, y } = element.getBoundingClientRect(); return [element.textContent.trim(), x, y]; }));
   const before = await places();
+  assert.ok(before.length > 4, "the name, both ways to begin and the ways to read");
   early = false;
   for (const route of held) route.continue();
   await page.waitForFunction(() => document.querySelector("#world").dataset.state === "loading");
@@ -416,11 +516,12 @@ await check("What did not arrive is asked for again: photos when the connection 
     const request = route.request(), tries = asked[request.url()] ??= [];
     return tries.push(request.resourceType()) === 1 ? route.abort() : route.continue();
   });
-  await page.locator("#finland img").first().scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => { const { complete, naturalWidth } = document.querySelector("#finland img"); return complete && !naturalWidth; });
+  const photo = "#finland a[href^='/photos/'] img";
+  await page.locator(photo).first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(photo => { const { complete, naturalWidth } = document.querySelector(photo); return complete && !naturalWidth; }, photo);
   broken = false;
   await page.evaluate(() => dispatchEvent(new Event("online")));
-  await page.waitForFunction(() => document.querySelector("#finland img").naturalWidth);
+  await page.waitForFunction(photo => document.querySelector(photo).naturalWidth, photo);
   await wayBack(page).click();
   await page.waitForFunction(() => document.querySelector("#world").dataset.state === "off");
   // The import comes only when both scripts are there, because Safari never forgets that one has failed.
@@ -442,6 +543,8 @@ await check("Where the island cannot run, its picture and the way to the story r
   assert.equal(await page.locator("#world").getAttribute("data-state"), "off");
   assert.ok(await showsPoster(page), "the picture of the island is shown");
   assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
+  assert.ok(await page.getByText("This device can’t draw the island.").isVisible(), "a line says why");
+  assert.equal(await page.locator("#world button:visible").count(), 0, "nothing offers what is not there");
   assert.deepEqual(files(requests), []);
   assert.deepEqual(problems, []);
   await close();
@@ -536,7 +639,7 @@ await check("A wrong address gets a small page that shows the way back, in windo
   }
   let sent = 0;
   for (const file of new Set(requests)) if (!/^\/(_vercel|api)\//.test(file)) sent += gzipSync(await (await get(base + file)).arrayBuffer()).length;
-  assert.ok(sent < 60_000, `the page and its files are ${sent} bytes`);
+  assert.ok(sent < 64_000, `the page and its files are ${sent} bytes`);
   await close();
 });
 

@@ -1,0 +1,103 @@
+/* What stands in the picture while somebody drives: the line of time at the lower edge, the name and four words beside it, hints and messages. */
+.hud {
+  /* ---- the lower part. Its height is what the camera leaves free at the bottom. Only what can be pressed in it takes a click, the rest of it belongs to the road ---- */
+  .track { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--strip) + var(--under)); visibility: hidden; opacity: 0;
+    --level: calc(5.625 * var(--unit)); --row: calc(3 * var(--unit)); --beside: calc(var(--small) + 1.25 * var(--unit)); }          /* how high the line and the row of words stand, and what the disc of a place needs at the right end */
+  &[data-state="drive"] .track { visibility: visible; opacity: 1; transition: opacity .3s; }
+  &[data-map] .track { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; }
+
+  /* ---- the line of time: ten ticks at the places, and Ben's age rides on it where the car is ---- */
+  .road { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--under) + var(--level) - .5 * var(--high)); height: var(--high); overflow: hidden; --high: max(44px, 2.75 * var(--unit)); }          /* large enough to press, and for the number */
+  .scale { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+  /* at a place the disc stands at its right end. The line ends there, and every tick stays where it is */
+  &[data-card] .road { right: calc(var(--edge) + var(--beside)); }
+  &[data-card] .scale { right: calc(-1 * var(--beside)); }
+  .tick { position: absolute; top: calc(50% - 4px); width: 1px; height: 8px; margin-left: -.5px; background: color-mix(in srgb, var(--white) 60%, transparent); }
+  .tick:nth-of-type(10) { margin-left: -1px; }          /* the last one stands on the end of the line */
+  .tick.past { background: var(--white); }
+  .tick.under { opacity: 0; }
+  .rider { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; margin-left: -50%; will-change: transform; }          /* its middle is where the car is */
+  .rider::before, .rider::after { content: ""; position: absolute; width: 100%; transition: transform .3s; }
+  .rider::before { right: 50%; top: calc(50% - .75px); height: 1.5px; background: var(--white); transform: translateX(calc(-1 * var(--gap, 0px))); }
+  .rider::after { left: 50%; top: calc(50% - .5px); height: 1px; background: var(--hairline); transform: translateX(var(--gap, 0px)); }
+  .rider.early::before, .rider.late::after { opacity: 0; }
+  .age, .dot { position: absolute; left: 50%; top: 50%; transition: opacity .3s; }
+  .age { width: 3em; margin: -.5em -1.5em; font: 300 calc(2.5 * var(--unit))/1 var(--serif); letter-spacing: -.01em; text-align: center; font-variant-numeric: lining-nums; }
+  .dot { width: calc(.6875 * var(--unit)); height: calc(.6875 * var(--unit)); margin: calc(-.34375 * var(--unit)); border-radius: 50%; background: var(--mark); opacity: 0; }
+  &[data-card] .age { opacity: 0; }
+  &[data-card] .dot { opacity: 1; }
+  @media (forced-colors: active) { .road { forced-color-adjust: none; } }          /* it lies on the picture, which keeps its colors as well */
+
+  /* ---- the name, and the four words. When and why they go and come: ui/words.js ---- */
+  .who, .tools { position: absolute; bottom: calc(var(--under) + var(--row) - 22px); min-height: 44px; }
+  .who { left: var(--edge); display: flex; align-items: center; }
+  .tools { right: var(--edge); flex-wrap: nowrap; transition: opacity .2s; }
+  .onoff { display: inline-grid; margin-left: .3em; color: var(--white-soft); > i { grid-area: 1 / 1; } }          /* "off" and "on" have the same place, so nothing moves */
+  .onoff > :last-child, [aria-pressed="true"] > .onoff > :first-child { visibility: hidden; }
+  [aria-pressed="true"] > .onoff > :last-child { visibility: visible; }
+  [data-tell="wheel"][aria-pressed="false"] > .onoff { display: none; }          /* "Drive for me" makes room for its "on" only when it is on, and grows to the left */
+  .track[data-words] .tools:not(:focus-within) .word { pointer-events: none; }          /* on their way, and gone: nobody presses what cannot be seen */
+  .track:is([data-words="gone"], [data-words="moving"]) .tools:not(:focus-within) { opacity: 0; }
+  .track[data-words="gone"] .tools { transition-duration: .6s; }
+  /* at a place the disc needs their corner. They change places only while nobody sees them */
+  .track[data-aside] .tools { right: calc(var(--edge) + var(--beside)); }
+  &[data-card] .track:not([data-aside]) .tools:not(:focus-within), &:not([data-card]) .track[data-aside] .tools:not(:focus-within) { opacity: 0; .word { pointer-events: none; } }
+  /* in low windows a place has words of its own in that corner: the rest of its text, and its photos. There the four stay away. The line still leads to the map */
+  &[data-card] .slot[data-step="bare"]:not([data-ahead]) ~ .track .tools { visibility: hidden; opacity: 0; }
+
+  /* ---- what is said for a moment, always in the same place above the line: how to drive, and what went wrong ---- */
+  .said { position: absolute; left: var(--middle, 50%); bottom: calc(var(--under) + var(--told)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--edge)); text-align: center; text-wrap: balance; color: var(--white); font: var(--reading); font-variant-numeric: lining-nums; animation: come .4s backwards; --told: calc(7.625 * var(--unit)); }
+  .hint { font: 300 calc(1.625 * var(--unit))/calc(2 * var(--unit)) var(--serif); letter-spacing: -.005em; transition: opacity .4s 1s, visibility 0s 1s; }
+  .said .word { min-height: 0; font: inherit; &::after { top: -10px; bottom: -10px; } }
+  &[data-told] .hint, &[data-map] .said { visibility: hidden; transition: none; }
+  &[data-card] .hint { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }          /* a place needs its room. A second after its words have gone it is back */
+  &[data-told="lost"] .said { bottom: 50%; }
+  [role="status"] { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+  /* on the way down from the air: "Skip", where the last of the four words will stand */
+  .skip { position: absolute; right: var(--edge); bottom: calc(var(--under) + 3 * var(--unit) - 22px); animation: come .3s .3s both; }          /* first the button that stood here has to go */
+  &:not([data-state="fly"]) .skip { display: none; }
+  /* beside the mouse: what can be clicked on the island */
+  .tip { position: absolute; left: 0; top: 0; white-space: nowrap; }
+
+  /* ---- upright phones and tablets: the name stands above the line, and the four words fill the row below it ---- */
+  @media (orientation: portrait) and (max-width: 62rem) {
+    .track { --level: calc(4.75 * var(--unit)); --row: calc(2.0625 * var(--unit)); }
+    .who { bottom: calc(var(--under) + 7.25 * var(--unit) - 22px); }
+    .tools { left: var(--edge); margin: 0; justify-content: space-between; > * { margin: 0; } }
+    .longer { display: none; }
+    .skip { bottom: calc(var(--under) + 2.0625 * var(--unit) - 22px); }
+    .hint { font-size: calc(1.5 * var(--unit)); }
+    .said { bottom: calc(100% - var(--floor, 100%) + 1.375 * var(--unit)); }
+    &[data-card]:not([data-told="lost"]) .said { bottom: calc(100% - var(--floor, 100%)); }          /* right above the title */
+    /* at a place its words and photos need all the room: only the line stays, at the very bottom. It does not jump there, it comes anew */
+    .road { animation: come .4s .2s backwards; }
+    &[data-card] .track { --level: calc(1.1875 * var(--unit)); }
+    &[data-card] .road { right: var(--edge); animation-name: come-anew; }
+    &[data-card] .scale { right: 0; }
+    &[data-card] :is(.who, .tools) { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+    @container (max-height: 43.99em) { &[data-card] .road { visibility: hidden; } }          /* in low ones there is no room for it either */
+  }
+  /* ---- the narrowest phones, and others with large letters: "Read it" stands beside the name ---- */
+  @container (orientation: portrait) and (max-width: 21.874em) {
+    .tools > :last-child { position: absolute; right: 0; bottom: calc(5.1875 * var(--unit)); }
+  }
+  /* ---- lying windows in which the four words would run into the name: "Read it" is shorter there, and at a place the name goes ---- */
+  @container (orientation: landscape) and (max-width: 43em) {
+    .longer { display: none; }
+    &[data-card] .who { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+  }
+  @container (orientation: landscape) and (min-height: 30.01em) and (max-width: 53em) {          /* there the margins are wider */
+    .longer { display: none; }
+    &[data-card] .who { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+  }
+  /* ---- phones on their side ---- */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .track { --level: calc(3.5 * var(--unit)); --row: calc(1.5 * var(--unit)); }
+    .age { font-size: calc(1.75 * var(--unit)); }
+    .skip { bottom: calc(var(--under) + 1.5 * var(--unit) - 22px); }
+    .said { --told: calc(4.5 * var(--unit)); }
+  }
+}
+
+@keyframes come { from { opacity: 0; } }
+@keyframes come-anew { from { opacity: 0; } }

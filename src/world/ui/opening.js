@@ -1,78 +1,72 @@
-// The opening. While the island loads, a line drawing of it is made on the sheet. Then the island itself takes its place and looks just the
-// same, so nobody sees it happen. At last the name gets its paint, and the button.
-import { fresh, paint, pull } from './brush.js';
-import { paintButton, pigments } from './paints.js';
+// The opening. While the island loads, a line drawing of it is made on blue paper. Then the island itself takes its place and looks just the
+// same, so nobody sees it happen.
+import { secondsUntil, toldAfter } from './telling.js';
 
 const SLOWEST = 1 / 1.8, HURRY = 1 / .9;               // shares of the drawing per second at most: so long as the island loads, and once it waits
-const FADE = 600;                                      // milliseconds in which the drawing gives way, as in hud.css
+const FADE = 600;                                      // milliseconds in which the drawing gives way, as in drawing.css. In as many the road and the ticks run to their end when the island is there
 const PEN = 1.1, THINNEST = .85;                       // how wide a line is: in decimeters of the island, and in pixels at least, as in ../look/drawing/sheet.js
 
 /** reduced: the visitor asked for less motion. clear(): called when nothing covers the island any more. Returns { loading(share), begin(), finish(), measure(), stop() }. */
 export function makeOpening(section, hud, { reduced, clear }) {
-  const drawing = hud.querySelector('.drawing'), bar = hud.querySelector('.bar'), name = hud.querySelector('h1'), places = [...hud.querySelectorAll('.names li')];
-  let coat = null;                                     // the paint inside the name: the size it was made for, and the address of its image
-  let drawn = reduced ? 1 : +getComputedStyle(drawing).getPropertyValue('--drawn'), aim = Math.max(drawn, .3), last = performance.now(), frame = 0, timer = 0, ready = false, over = false;
+  const drawing = hud.querySelector('.drawing'), lit = hud.querySelector('.lit');
+  let drawn = reduced ? 1 : +getComputedStyle(drawing).getPropertyValue('--drawn'), aim = Math.max(drawn, .3), last = performance.now(), frame = 0, timer = 0, covered = true;
+  let ready = 0, told = 0;                             // when the island was there, and how much of the story was told by then
 
-  // The name can change its size: with the window, on the ending, or when its font arrives late. Its paint grows with it, and is then made again as sharp as before.
-  const watcher = new ResizeObserver(() => { if (name.offsetWidth && (name.offsetWidth !== coat.width || name.offsetHeight !== coat.height)) paintName(0); });
+  /** The clock that tells the story, see telling.js. Its hands are animations of the style sheet: `told` moves the sentence, `told-…` the road and the ticks. */
+  const hands = name => hud.getAnimations({ subtree: true }).filter(({ animationName }) => animationName?.startsWith(name));
+  /** Each hand begins when the page has got that far. From here on all of them show the second of the one that is furthest. Returns that second. */
+  function together() {
+    const all = hands('told'), seconds = Math.max(0, ...all.map(({ currentTime }) => currentTime / 1000));
+    for (const hand of all) hand.currentTime = 1000 * seconds;
+    return seconds;
+  }
 
   /** Draws on, a little with every frame, until the island is there and the drawing is complete. */
   function draw(now) {
-    const live = ready && section.dataset.state === 'live';
+    const live = ready && section.dataset.state === 'live', share = ready ? Math.min(Math.max(now - ready, 0) / FADE, 1) : 0;
     drawn = Math.min(drawn + (now - last) / 1000 * (live ? HURRY : SLOWEST), live ? 1 : aim);
     last = now;
     drawing.style.setProperty('--drawn', drawn.toFixed(4));
-    write(drawn);
-    if (!live || drawn < 1) { frame = requestAnimationFrame(draw); return; }
-    hud.dataset.live = '';
-    timer = setTimeout(finish, reduced ? 0 : FADE);
+    if (ready) for (const hand of hands('told-')) hand.currentTime = 1000 * secondsUntil(told + (1 - told) * share * share * (3 - 2 * share));          // the sentence fades meanwhile. Rushing by, it would only draw the eye away
+    if (!timer && live && drawn >= 1) fade();
+    if (!timer || share < 1) frame = requestAnimationFrame(draw);
   }
-  /** The names of the places are written one after the other, along the road. */
-  function write(share) { for (const place of places) if (share >= +place.dataset.from) place.dataset.written = ''; }
   drawing.style.animation = 'none';                    // the style sheet began to draw before this script was here
+  together();
   draw(last);
 
-  /** The drawing has given way, or the visitor drives already: nothing is left to wait for. */
-  function finish() {
-    if (over) return;
-    over = true;
-    stop();
-    write(1);
-    hud.dataset.live = hud.dataset.ready = '';
+  /** The drawing gives way. */
+  function fade() {
+    hud.dataset.live = '';
+    timer = setTimeout(() => { stop(); hud.dataset.ready = ''; uncover(); }, reduced ? 0 : FADE);
+  }
+  function uncover() {
+    if (!covered) return;
+    covered = false;
     clear();
-    paintName(reduced ? 0 : 900);
-    watcher.observe(name);
-    hud.querySelectorAll('.opening .drive canvas').forEach(canvas => canvas.clientWidth && paintButton(canvas, reduced ? 0 : 450));
   }
-  function stop() { cancelAnimationFrame(frame); clearTimeout(timer); watcher.disconnect(); }
-
-  /** The paint inside the letters: three broad pulls in cream, as an image that is slid in from the left. time: how many milliseconds that takes, 0 for at once. */
-  function paintName(time) {
-    const { offsetWidth: width, offsetHeight: height } = name, broad = height * .42, reach = width + broad * 3, canvas = document.createElement('canvas'), ctx = fresh(canvas, reach, height);
-    const rows = [.2, .5, .8].map((y, i) => pull(`M${-broad} ${height * y}L${reach - broad * [.4, 0, .9][i]} ${height * (y - .02)}`, broad, pigments.cream, { seed: 5 + i, dry: .3 }));
-    paint(ctx, rows);
-    const next = coat = { width, height, address: coat?.address };
-    canvas.toBlob(image => {
-      if (!image || coat !== next) return;             // the name has changed once more
-      URL.revokeObjectURL(next.address);
-      next.address = URL.createObjectURL(image);
-      name.style.setProperty('--coat', `url("${next.address}")`);
-      name.style.setProperty('--reach', `${reach / height}em`);
-      name.dataset.coat = '';
-      name.getAnimations().forEach(slide => slide.cancel());
-      if (time) name.animate([{ backgroundPositionX: `${-reach}px` }, { backgroundPositionX: '0px' }], { duration: time, easing: 'cubic-bezier(.4, 0, .4, 1)' });
-    });
-  }
+  function stop() { cancelAnimationFrame(frame); clearTimeout(timer); }
 
   return {
-    /** How much of the island has arrived, from 0 to 1. The bar on the button goes by the clock, see hud.css, and shows this only where nothing may move. */
-    loading(share) { aim = Math.max(aim, share); bar.style.transform = `scaleX(${share})`; },
+    /** How much of the island has arrived, from 0 to 1. The story does not go by this, but by its clock. Only where nothing may move the ticks show it. */
+    loading(share) { aim = Math.max(aim, share); lit.style.setProperty('--told', share); },
     /** The island is there. It may take the place of the drawing as soon as that is complete. */
-    begin() { ready = true; bar.animate({ transform: 'scaleX(1)' }, { duration: reduced ? 0 : 400, easing: 'ease-out', fill: 'forwards' }); },
-    finish, stop,
+    begin() {
+      ready = performance.now();
+      told = toldAfter(together());
+      hud.dataset.loaded = '';
+    },
+    /** The visitor drives already: nobody waits for the last lines. */
+    finish() {
+      cancelAnimationFrame(frame);
+      if (!timer) fade();
+      uncover();
+    },
+    stop,
     /** The window has another size. The lines stay as wide as those of the island. */
     measure() {
-      for (const svg of drawing.children) {
+      if (!ready) together();                             // a phone that was turned shows the other drawing, and the road on that one starts anew
+      for (const svg of drawing.querySelectorAll('.draft')) {
         const { width, height } = svg.getBoundingClientRect(), box = svg.viewBox.baseVal;
         if (width) drawing.style.setProperty('--pen', Math.max(PEN, THINNEST / Math.min(width / box.width, height / box.height)).toFixed(3));
       }

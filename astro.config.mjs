@@ -28,7 +28,9 @@ export default defineConfig({
   vite: {
     // A second build can run beside the first one with its own cache.
     cacheDir: process.env.VITE_CACHE_DIR || "node_modules/.vite",
-    build: { target: OLDEST, cssTarget: OLDEST },
+    // The styles go back to Safari 14. Browsers older than OLDEST read the story below a still picture, and many of them do not know "inset":
+    // with Safari 14 in the list it is written as top, right, bottom and left.
+    build: { target: OLDEST, cssTarget: ["safari14", ...OLDEST.slice(1)] },
     css: { postcss: { plugins: [olderBrowsers()] } },
     // A background script may load another one: see unzip in src/world/worker.js.
     worker: { format: "es" },

@@ -1,7 +1,7 @@
 /** What search engines and link previews get to know about the page. */
 import { currentRole, socials } from "./profile";
 import { share, views, type View } from "./poster";
-import { name, now, photos, portraits, updated, type Photo } from "./story";
+import { name, now, onPage, photos, portraits, updated, type Photo } from "./story";
 
 export const site = "https://benwoodward.bio/";
 export const title = "Ben Woodward | Exited Founder & Operator";
@@ -12,16 +12,20 @@ const absolute = (path: string) => new URL(path, site).href;
 const person = { "@id": `${site}#person` };
 const page = { "@id": `${site}#profile` };
 
-const portraitImages = portraits.map(({ src, width, height, alt }, index) => ({
+const portraitId = (index: number) => `${site}#portrait${index ? `-${index + 1}` : ""}`;
+/** The wide portrait is the one that readers see. */
+const shown = 1;
+const portraitImages = portraits.map(({ src, width, height, alt, caption }, index) => ({
   "@type": "ImageObject",
-  "@id": `${site}#portrait${index ? `-${index + 1}` : ""}`,
+  "@id": portraitId(index),
   url: absolute(src),
   contentUrl: absolute(src),
   width,
   height,
+  name: caption,
   caption: alt,
-  // Search engines may choose any shape, but this photo is the one that stands for the page.
-  representativeOfPage: index === 0,
+  // Search engines may choose any shape, but this one stands for the page.
+  representativeOfPage: index === shown,
   creator: person,
   creditText: name,
   copyrightNotice: `© ${name}`,
@@ -41,7 +45,7 @@ const storyImage = (id: string, { src, width, height, alt, caption }: Photo | Vi
 });
 const storyImages = [
   // Somebody else held the camera in the other photos, so nobody is named as their creator.
-  ...photos.map(photo => ({ ...storyImage(`photo-${photo.id}`, photo), ...(photo.byBen && { creator: person, copyrightNotice: `© ${name}` }) })),
+  ...onPage(photos).map(photo => ({ ...storyImage(`photo-${photo.id}`, photo), ...(photo.byBen && { creator: person, copyrightNotice: `© ${name}` }) })),
   ...views.map(view => storyImage(`view-${view.id}`, view)),
 ];
 
@@ -79,7 +83,7 @@ export const graph = {
         { "@type": "WebPageElement", "@id": `${site}#world`, name: "The island", url: `${site}#world` },
         { "@type": "WebPageElement", "@id": `${site}#story`, name: "How I got here", url: `${site}#story` },
       ],
-      primaryImageOfPage: { "@id": `${site}#portrait` },
+      primaryImageOfPage: { "@id": portraitId(shown) },
       image: storyImages.map(({ "@id": id }) => ({ "@id": id })),
       thumbnailUrl: absolute(share.src),
     },
