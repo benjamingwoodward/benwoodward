@@ -22,7 +22,7 @@ def show(P, N, C, X, name):
 for name in names:
     A = np.load(os.path.join(BUILD, name + '.npz')); J = json.load(open(os.path.join(BUILD, name + '.json')))
     for node, info in J['nodes'].items():
-        if node + '/P' not in A: continue
+        if node + '/P' not in A or node.startswith('clear'): continue
         W = np.array(info['rest']); P = A[node + '/P'] @ W[:3, :3].T + W[:3, 3]; N = A[node + '/N'] @ np.linalg.inv(W[:3, :3]); show(P, N, A[node + '/C'], np.stack([A[node + '/gloss'], A[node + '/glow'], 0 * A[node + '/glow']], 1), node)
     rest = lambda q: np.array(J['nodes'].get(q['node'], dict(rest=np.eye(4)))['rest'])
     for w in J['windows']:

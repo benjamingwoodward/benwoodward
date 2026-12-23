@@ -7,3 +7,4 @@ dist
 .env*.local
 __pycache__
 art/build
+public/world/models

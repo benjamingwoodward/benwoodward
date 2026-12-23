@@ -30,7 +30,7 @@ def world(alone=None):
         A, J = load(name)
         if J.get('alone') and not alone: continue
         for node, info in J['nodes'].items():
-            if node + '/P' not in A: continue
+            if node + '/P' not in A or node.startswith('clear'): continue      # see-through glass throws no shade
             M = np.array(info['rest']); T.append((A[node + '/P'] @ M[:3, :3].T + M[:3, 3]).reshape(-1, 3, 3)); C.append(A[node + '/C'].reshape(-1, 3, 3).mean(1))
         rest = lambda q: np.array(J['nodes'].get(q['node'], dict(rest=np.eye(4)))['rest'])
         for l in J['lamps']:
