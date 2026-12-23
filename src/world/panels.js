@@ -1,6 +1,7 @@
 // Hangs up the signs of the island: photos, words and screens, see signs.js. Each loads when the car comes near.
 // Its middle is always sharp, because it should be read. Only the edge ends in ragged strokes, so that it belongs into any look.
 import * as T from 'three';
+import { download } from './download.js';
 import { FINE_LAYER } from './place.js';
 import { FONTS, signFor } from './signs.js';
 
@@ -54,12 +55,11 @@ function lampsOn(point, n, lamps) {
 
 async function loadPhoto({ srcset }, pixels) {
   const sizes = srcset.split(', ').map(one => one.split(' ')).map(([url, width]) => [url, parseInt(width)]);
-  const answer = await fetch((sizes.find(([, width]) => width >= pixels) ?? sizes.at(-1))[0]);
-  if (!answer.ok) throw new Error(`${answer.url} answered ${answer.status}`);
-  return createImageBitmap(await answer.blob());       // unpacked in the background
+  const [url] = sizes.find(([, width]) => width >= pixels) ?? sizes.at(-1);
+  return createImageBitmap(await download(url, answer => answer.blob()));                   // unpacked in the background
 }
 
-/** stage, look: see stage.js and look/plain.js. */
+/** stage, look: see stage.js and view.js. */
 export function makePanels({ stage, look, phone }) {
   const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0, touch: matchMedia('(pointer: coarse)').matches }, density = phone ? PLAIN : SHARP, point = new T.Vector3();
   let next = 0;

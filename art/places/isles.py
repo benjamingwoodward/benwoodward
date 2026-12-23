@@ -18,35 +18,42 @@ SPRUCE = ('#27443f', '#2f5148', '#20393c', '#365a4a')
 
 # ---------- an islet close by ----------
 PALE = dict(spring=('#d9c0ae', '#cdb3a4', '#e3cfbc', '#c4aca6'), summer=('#d6bfa8', '#c9b09c', '#e0ccb4', '#bfa89c'), autumn=('#cbb5ac', '#bca5a2', '#d6c2b4', '#b09ea2'), winter=('#c3bac6', '#b2a9bb', '#d0c6cc', '#a59db2'))
-CAP = dict(spring=('#8fae55', '#a8b85a', '#7f9e4e', '#a06a96'), summer=('#9aa04c', '#b7a850', '#86944a', '#9c5f8c'), autumn=('#b9903f', '#a8743a', '#8f8246', '#8c4f70'), winter=('#eef3fb', '#e6edf8', '#f3f6fc', '#c9b98f'))      # the last one grows in patches: heather, or straw that looks out of the snow
-WET, FOAM = ('#4b454f', '#574d50', '#403c48'), '#e4eef2'
+CAP = dict(spring=('#8fae55', '#a8b85a', '#7f9e4e', '#8d7382'), summer=('#9aa04c', '#b7a850', '#86944a', '#8a6876'), autumn=('#b9903f', '#a8743a', '#8f8246', '#7b5662'), winter=('#eef3fb', '#e6edf8', '#f3f6fc', '#c9b98f'))      # the last one is heather, or straw that looks out of the snow
+WET, FOAM = ('#655c66', '#70646a', '#5a5462'), '#c6d6de'
 
 def dome(x, y, long, wide, high, season, seed, turn=-38., cap=.62):
-    """A smooth back of granite that slopes into the water on all sides. Ring after ring from the wet edge to the top, so that every color ends in one clean line.
-    cap: how far down the grass or the snow comes, 0 for bare rock. Returns the function that gives the height at a point."""
-    q = np.random.default_rng(seed); n = int(10 + (long + wide) * .42); way = np.linspace(0, 2 * np.pi, n, endpoint=False) + q.uniform(-.4, .4, n) / n; f = q.uniform(0, 6.28, 5)
-    wave = lambda *parts: sum(size * np.sin(often * way + f[i]) for i, (often, size) in enumerate(parts)); d, s = heading(turn)[:2], heading(turn + 90)[:2]
-    shore = (1 + wave((2, .07), (3, .11), (5, .06), (7, .035)))[:, None] * (np.cos(way)[:, None] * d * long / 2 + np.sin(way)[:, None] * s * wide / 2)
-    def ring(u, lift=0):
-        """One corner in every direction. u: 0 on top, 1 at the water. The top lies toward the end where the ice broke the rock."""
-        u = np.broadcast_to(u, n); return np.c_[np.array([x, y]) + d * long * .13 * (1 - u)[:, None] + shore * u[:, None], np.where(u > 1, -.7, high * (1 - np.minimum(u, 1) ** 2.1) + lift)]
-    wet = (1 - (.38 + wave((3, .05), (5, .05))) / high) ** (1 / 2.1); line = np.clip((cap or .5) * (1 + wave((2, .16), (3, .14), (5, .12))), .2, wet - .12); hump = high * wave((3, .05), (5, .04))
-    rock, soft = [lin(c) for c in PALE[season]], [lin(c) for c in CAP[season]]; heath = q.uniform(0, 6.28, 3); m = 'snow' if season == 'winter' else 'leaf'; V, C, M = [], [], []
+    """A smooth back of granite that slopes into the water on all sides. Rings of rock from the wet edge up, so that every color ends in one clean line,
+    and on top a cap in irregular patches. cap: how far down the grass or the snow comes, 0 for bare rock. Returns the function that gives the height at a point."""
+    q = np.random.default_rng(seed); n = int(10 + (long + wide) * .42); way = np.linspace(0, 2 * np.pi, n, endpoint=False) + q.uniform(-.4, .4, n) / n; f = q.uniform(0, 6.28, 5); d, s = heading(turn)[:2], heading(turn + 90)[:2]
+    wave = lambda a, *parts: sum(size * np.sin(often * a + f[i]) for i, (often, size) in enumerate(parts))
+    def at(u, a, lift=0.):
+        """Points of the back. u: 0 on top, 1 at the water. a: in which direction. The top lies toward the end where the ice broke the rock."""
+        shore = (1 + wave(a, (2, .07), (3, .11), (5, .06), (7, .035)))[:, None] * (np.cos(a)[:, None] * d * long / 2 + np.sin(a)[:, None] * s * wide / 2); u = np.broadcast_to(u, len(a))
+        return np.c_[np.array([x, y]) + d * long * .13 * (1 - u)[:, None] + shore * u[:, None], np.where(u > 1, -.7, high * (1 - np.minimum(u, 1) ** 2.1) + lift)]
+    ring = lambda u, lift=0.: at(u, way, lift); V, C, M = [], [], []
+    wet = (1 - (.36 + wave(way, (3, .10), (5, .08))) / high) ** (1 / 2.1); line = np.clip((cap or .5) * (1 + wave(way, (2, .16), (3, .14), (5, .12))), .2, wet - .12); hump = high * wave(way, (3, .05), (5, .04))
+    rock, soft = [lin(c) for c in PALE[season]], [lin(c) for c in CAP[season]]; m = 'snow' if season == 'winter' else 'leaf'
+    def face(corners, color, what): V.extend(corners); C.extend([color * q.uniform(.95, 1.05)] * 3); M.append(what)
     def band(low, up, color, what):
         """The faces between two rings."""
-        for i in range(n):
-            o = (i + 1) % n; c = color(i) * q.uniform(.95, 1.05)
-            for t in ((low[i], low[o], up[o]), (low[i], up[o], up[i])): V.extend(t); C.extend([c] * 3); M.append(what)
-    granite = lambda j: lambda i: rock[(i * 2 // 5 + j) % 4]; growth = lambda i: soft[3] if min(abs((way[i] - h + 3.14) % 6.28 - 3.14) for h in heath) < .3 else soft[int(q.integers(3))]; plain = lambda i: soft[int(q.integers(3))]
-    band(ring(1.12), ring(wet), lambda i: lin(WET[int(q.integers(3))]), 'stone'); band(ring(wet), ring((wet + line) / 2, hump * .7), granite(0), 'stone'); band(ring((wet + line) / 2, hump * .7), ring(line, hump), granite(1), 'stone')
-    if cap: band(ring(line, hump), ring(line * .96, hump + .16), growth, m); band(ring(line * .96, hump + .16), ring(line * .55, hump * .5 + .16), growth, m); band(ring(line * .55, hump * .5 + .16), ring(0, .16), plain, m)
-    else: band(ring(line, hump), ring(0), granite(2), 'stone')
+        for i in range(n): o = (i + 1) % n; c = color(i, (low[i] + up[o]) / 2); face((low[i], low[o], up[o]), c, what); face((low[i], up[o], up[i]), c, what)
+    granite = lambda j: lambda i, _: rock[(i * 2 // 5 + j) % 4]
+    band(ring(1.12), ring(wet), lambda *_: lin(WET[int(q.integers(3))]), 'stone'); band(ring(wet), ring((wet + line) / 2, hump * .7), granite(0), 'stone'); band(ring((wet + line) / 2, hump * .7), ring(line, hump), granite(1), 'stone')
+    if cap:
+        top = ring(line * .96, hump + .16); far = lambda a: np.interp(a, way, line, period=2 * np.pi); swell = lambda a, u: np.interp(a, way, hump, period=2 * np.pi) * u / far(a) + .16
+        a = q.uniform(0, 6.28, 7); patch = at(far(a) * np.sqrt(q.uniform(.05, .95, 7)), a)[:, :2]; growth = lambda _, p: soft[(3, 0, 1, 2, 3 if m == 'leaf' else 0, 0, 1)[int(np.hypot(*(patch - p[:2]).T).argmin())]]      # what grows here spreads from seven points
+        many = max(3, int(long * wide * cap * cap * .085)); i = np.arange(many); a = i * 2.39996 + f[4]; u = np.sqrt((i + .45) / many) * .80 * far(a); P = np.vstack([top, at(u, a, swell(a, u) + q.uniform(-.12, .16, many))])
+        band(ring(line, hump), top, growth, m)
+        for t in delaunay_2d_cdt([Vector(p[:2]) for p in P], [], [list(range(n))], 1, 1e-6)[2]:
+            c = P[list(t)]; face(c if np.cross(c[1] - c[0], c[2] - c[0])[2] > 0 else c[::-1], growth(0, c.mean(0)), m)
+    else: band(ring(line, hump), ring(0.), granite(2), 'stone')
     V, C, M = np.array(V), np.array(C), np.repeat(M, 3); U, T = np.unique(np.round(V, 3), axis=0, return_inverse=True); T = T.reshape(-1, 3); full = np.linalg.norm(np.cross(U[T[:, 1]] - U[T[:, 0]], U[T[:, 2]] - U[T[:, 0]]), axis=1) > 1e-4; T, C, M = T[full], C[np.repeat(full, 3)], M[np.repeat(full, 3)]; N = smooth_normals(U, T, 50)
     for what in ('stone', m): lay(k, U[T].reshape(-1, 3)[M == what], N[M == what], C[M == what], what)
-    P = []                                             # foam in short pieces along the edge
-    for i in np.flatnonzero(q.random(n) > .28):
-        o = (i + 1) % n; a, b = (ring(u)[j, :2] for u, j in ((1., i), (1., o))); out = unit([(b - a)[1], -(b - a)[0]]); a, b = a + (b - a) * q.uniform(0, .2), b - (b - a) * q.uniform(0, .2); corner = [np.r_[v, .10] for v in (a - out * .3, a + out * q.uniform(.25, .8), b + out * q.uniform(.25, .8), b - out * .3)]; P += [corner[j] for j in (0, 1, 2, 0, 2, 3)]
-    lay(k, np.array(P), np.tile((0., 0, 1), (len(P), 1)), np.tile(lin(FOAM), (len(P), 1)), 'snow'); return Heights(U, T)
+    P, edge = [], ring(1.)[:, :2]; surf = np.clip(wave(way, (3, .34), (2, .20), (5, .22)) - .10, 0, .42); away = np.array([unit(p - (x, y)) for p in edge])          # a little foam, in a few arcs that swell and end again
+    for i in np.flatnonzero(surf + np.roll(surf, -1) > .10):
+        o = (i + 1) % n; corner = [np.r_[v, .08] for v in (edge[i] - away[i] * .2, edge[i] + away[i] * surf[i], edge[o] + away[o] * surf[o], edge[o] - away[o] * .2)]; P += [corner[j] for j in (0, 1, 2, 0, 2, 3)]
+    if P: lay(k, np.array(P), np.tile((0., 0, 1), (len(P), 1)), np.tile(lin(FOAM), (len(P), 1)), 'snow')
+    return Heights(U, T)
 
 
 def group(x, y, long, wide, high, season, seed, beside=((.60, .42, .40), (-.62, -.30, .30)), turn=-38., cap=.62):
@@ -103,10 +110,12 @@ def faces(quads, col, m, **kw):
     k.mesh([v for q in quads for v in q], [[sum(map(len, quads[:i])) + j for j in range(len(q))] for i, q in enumerate(quads)], col=col, m=m, keep=True, smooth=0, **kw)
 
 def hut(x, y, z, rz, w=4.4, d=3.4, h=2.3, up=1.75, snow=True):
-    """A red summer cabin that somebody still heats in winter. A second lit window looks out of the gable."""
+    """A red summer cabin that somebody still heats in winter. A second lit window looks out of the gable. Its red is bright, so that it is still red in the shade and from far away."""
     with k.at(x, y, z, rz=rz):
-        a, b = w / 2, d / 2; faces([[(-a, -b, -.6), (a, -b, -.6), (a, -b, h), (-a, -b, h)], [(a, b, -.6), (-a, b, -.6), (-a, b, h), (a, b, h)], [(a, -b, -.6), (a, b, -.6), (a, b, h), (a, 0, h + up), (a, -b, h)], [(-a, b, -.6), (-a, -b, -.6), (-a, -b, h), (-a, 0, h + up), (-a, b, h)]], 'falu', 'boards')
-        for s in (-1, 1): k.box(w + .8, math.hypot(b + .45, up * (b + .45) / b), .26, (0, s * (b + .45) / 2, h + up - up * (b + .45) / b / 2 + .05), (-s * math.degrees(math.atan2(up, b)), 0, 0), col='snow' if snow else '#5b5560', m='snow' if snow else 'shingle', b=.1 if snow else 0, seg=1, mid=True)
+        a, b = w / 2, d / 2; faces([[(-a, -b, -.6), (a, -b, -.6), (a, -b, h), (-a, -b, h)], [(a, b, -.6), (-a, b, -.6), (-a, b, h), (a, b, h)], [(a, -b, -.6), (a, b, -.6), (a, b, h), (a, 0, h + up), (a, -b, h)], [(-a, b, -.6), (-a, -b, -.6), (-a, -b, h), (-a, 0, h + up), (-a, b, h)]], '#bd4530', 'boards')
+        for s in (-1, 1):
+            slope = math.hypot(b + .45, up * (b + .45) / b); lean = (-s * math.degrees(math.atan2(up, b)), 0, 0); on = (s * (b + .45) / 2, h + up - up * (b + .45) / b / 2 + .05); k.box(w + .8, slope, .26, (0, *on), lean, col='snow' if snow else '#c4624a', m='snow' if snow else 'shingle', b=.1 if snow else 0, seg=1, mid=True)
+            if not snow: [k.box(.22, slope + .05, .34, (e * (a + .42), *on), lean, col='white', m='wood', b=0, mid=True) for e in (-1, 1)]
         for s in (-1, 1): k.box(.16, .16, h + .3, (s * a, -b, -.3), col='white', m='wood', b=0)
         k.box(.62, .62, 1.7, (-.9, .55, h + up * .4), col='brick', m='brick', b=0); k.box(.78, .78, .22, (-.9, .55, h + up * .4 + 1.7), col='snow' if snow else 'char', m='snow' if snow else 'metal', b=.06, seg=1); k.spot('smoke', -.9, .55, h + up * .4 + 1.95)
         k.window(.75, .85, 1.15, 1.05, -b - .03, room='home', lit=1, seed=.4, spill=1.4); k.box(.95, .10, 1.95, (-1.05, -b - .02, -.05), col='white', m='wood', b=0)
@@ -127,16 +136,15 @@ def sea_mark(x, y, z):
         c = lambda r, h: [(r, -r, h), (r, r, h), (-r, r, h), (-r, -r, h)]; lo, hi = c(1.5, -.5), c(.55, 4.6); faces([[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)], 'white', 'boards'); lo, hi = c(1.17, 1.5), c(.90, 2.9)
         faces([[tuple(np.array(v) * (1.03, 1.03, 1)) for v in (lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i])] for i in range(4)], 'red', 'boards'); k.cyl(.09, 2.2, (0, 0, 4.5), col='char', m='metal', n=5, b=0); k.ball(.75, (0, 0, 7.0), col='white', n=1, m='boards')
 
-def bent_pine(x, y, z, tall, lean, seed):
-    """A pine that the wind has combed: a bare trunk that gives way, and flat crowns that all hang to one side. lean: the compass angle it bends to."""
-    q = np.random.default_rng(seed)
-    with k.at(x, y, z, rz=lean):
-        at = lambda u: (tall * .42 * u ** 1.7, 0, tall * u * .92); k.tube([(0, 0, -.4), at(.3), at(.62), at(.92)], [.20, .16, .12, .07], col='#a8674a', n=5, m='wood', round=False)
-        for u, out, r in ((.52, .9, .9), (.68, -.3, 1.0), (.74, 1.2, 1.3), (.88, .3, 1.25), (.97, 1.1, 1.0)): X, _, Z = at(u); k.ball(r * tall / 6, (X + out * tall / 6, q.uniform(-.5, .5), Z + .15), (0, 8, q.uniform(0, 60)), (1.25, .95, .42), col=('#3f6149', '#4d7350', '#35533f')[int(q.integers(3))], n=2, m='leaf')
+def bent_pine(x, y, z, tall, lean):
+    """The pine with the flat crown that the wind has bent, as a spot. lean: the compass angle it bends to."""
+    k.spot('tree_pine', x, y, z - .1); k.meta['spots'][-1].update(h=tall, n=1, turn=round(math.radians(lean), 3))
 
 def seal(x, y, z, rz, long=2.2, col='#77717d'):
-    """A gray seal that has dried in the sun. Head and tail up."""
-    with k.at(x, y, z, rz=rz, k=long / 2.2): k.tube([(-1.12, 0, .34), (-.9, 0, .20), (-.45, 0, .24), (.1, 0, .30), (.55, 0, .34), (.85, 0, .56), (1.08, 0, .62)], [.05, .13, .29, .36, .28, .17, .07], col=col, n=6, m='plain', round=False)
+    """A gray seal that dries in the sun, with its head and its tail up."""
+    with k.at(x, y, z, rz=rz, k=long / 2.2):
+        k.tube([(-1.05, 0, .46), (-.88, 0, .30), (-.45, 0, .27), (.1, 0, .33), (.52, 0, .40), (.76, 0, .66), (.98, 0, .74), (1.14, 0, .70)], [.05, .12, .30, .38, .29, .17, .16, .06], col=col, n=6, m='plain', round=False)
+        for s in (-1, 1): k.box(.36, .13, .05, (-1.12, s * .10, .50), (0, 24, s * 24), col, b=0, mid=True); k.box(.34, .14, .06, (.42, s * .38, .10), (0, 0, s * 50), col, b=0, mid=True)
 
 def lighthouse(x, y, z, tall=13):
     """A small white lighthouse, far out. The node `beacon` holds the lens: turn it slowly around z."""
@@ -169,8 +177,8 @@ h = group(-98, -66, 30, 15, 3.4, 'winter', 51, ((.62, -.42, .36),)); c, go = np.
 h = isle(-126, -158, 84, 28, 8., 'winter', 53, 5); forest(h, -132, -152, 40, 26, 7, 9, 12, True)
 # South, close to the start and right below the island in the last picture: the seals' islet with its mark, and somebody's summer house between two bent pines
 h = group(-22, -112, 27, 14, 3.0, 'autumn', 55, ((.66, .44, .34), (-.64, .1, .26))); sea_mark(-24, -110.5, h(-24, -110.5))
-for x, y, turn, long, col in ((-15.6, -113.0, 118, 2.3, '#77717d'), (-14.4, -116.0, 74, 2.0, '#8d8590'), (-17.6, -117.6, 152, 1.8, '#5c5763')): seal(x, y, h(x, y) - .04, turn, long, col)
+for x, y, turn, long, col in ((-13.4, -113.6, 128, 2.7, '#4d4855'), (-11.9, -116.6, 84, 2.4, '#6b6572'), (-13.4, -121.1, 158, 2.1, '#3f3a46')): seal(x, y, h(x, y) - .04, turn, long, col)
 h = group(52, -128, 29, 16, 3.2, 'spring', 57, ((.64, -.40, .38), (-.62, .36, .28))); hut(50.5, -127, h(50.5, -127) - .05, -65, 4.2, 3.2, 2.1, 1.5, snow=False)
-for x, y, tall, lean in ((56.6, -129.6, 6.4, -24), (45.6, -123.8, 5.0, -8)): bent_pine(x, y, h(x, y), tall, lean, int(tall * 10))
+for x, y, tall, lean in ((56.8, -129.8, 7.2, -30), (45.4, -123.6, 5.4, -18)): bent_pine(x, y, h(x, y), tall, lean)
 peel(k, lambda x, y: 0 * x)
 k.save()

@@ -1,0 +1,120 @@
+---
+// What a wrong address shows, with the status 404: the sheet of the first screen, with the beginning of the island's road on it.
+// The way that goes on from there is only dashed.
+import VisitCounter from "../components/VisitCounter.astro";
+import island from "../data/island-lines.json";
+import { name } from "../data/story";
+import park from "../world/ui/fonts/national-park-400.woff2?url";
+import parkBold from "../world/ui/fonts/national-park-700.woff2?url";
+import "../styles/base.css";
+
+/** The piece of the drawing that windows of all shapes can show, in decimeters. In it the road begins at 324, 168. */
+const [left, top, width, height] = [160, -180, 640, 500];
+const box = `${left} ${top} ${width} ${height}`;
+
+/** Keeps the lines of a path that touch this piece. Each is a point, and steps follow. */
+const cut = (path: string) => path.split(/(?=M)/).filter(line => {
+  const xs: number[] = [], ys: number[] = [];
+  let x = 0, y = 0;
+  line.match(/-?\d+/g)!.forEach((step, i) => i % 2 ? ys.push(y += +step) : xs.push(x += +step));
+  return Math.max(...xs) > left && Math.min(...xs) < left + width && Math.max(...ys) > top && Math.min(...ys) < top + height;
+}).join("");
+
+type Line = [part: string, weight: number, strength: number, path: string];
+// The footpath from the start into town stays away: here nothing leads on.
+const lines = (island.wide.lines as Line[]).filter(([part]) => part !== "lane").map(([part, weight, strength, path]) => ({ part, weight, strength, d: cut(path) })).filter(({ d }) => d);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`This road isn’t on the map | ${name}`}</title>
+    <meta name="robots" content="noindex" />
+    {[park, parkBold].map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <meta name="theme-color" content="#14306f" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <VisitCounter />
+  </head>
+  <body>
+    <main>
+      <div class="picture" aria-hidden="true">
+        <svg class="map" viewBox={box}>
+          <path class="land" d={cut(island.wide.ground)} />
+          {lines.map(({ part, weight, strength, d }) => part === "windows"
+            ? <path class="window" d={d} />
+            : <path stroke-width={+(weight * 1.1).toFixed(2)} stroke-opacity={strength} d={d} />)}
+        </svg>
+        <svg viewBox={box}>
+          <path class="dashes" d="M310 172C268 184 228 184 188 200S128 236 70 230S-20 204-110 236" />
+          {/* the car of the road line (see components/world/Hud.astro), where the road ends. It looks to the left */}
+          <g class="car" transform="translate(352.5 146) scale(-.62 .62)">
+            <path d="M6 30V9q0-4 4-4h46q3 0 5 2l9 10h12q5 0 5.5 4l1 9h-6a10 10 0 0 0-20 0H33a10 10 0 0 0-20 0z" />
+            <path class="glass" d="M12 9.5h11.5v7.5H12zM26 9.5h12.5v7.5H26zM41 9.5h14l6.5 7.5H41z" />
+            <path d="M1.5 11h3v14h-3zM10 2.5h43v1.6H10z" /><circle cx="23" cy="31" r="7.6" /><circle cx="72.5" cy="31" r="7.6" />
+            <circle class="glass" cx="23" cy="31" r="2.6" /><circle class="glass" cx="72.5" cy="31" r="2.6" />
+          </g>
+        </svg>
+      </div>
+      <div class="words">
+        <h1>This road isn’t <span>on the map</span></h1>
+        <p>
+          <a class="button" href="/">Back to the island</a>
+          <a href="/#story">Read the story</a>
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
+
+<style>
+  html { background: var(--blue); }
+  /* The sheet, the sizes and the row at the bottom are those of the first screen (see world/ui/hud.css). */
+  main {
+    --unit: clamp(1rem, .4vw + .6875rem, 1.375rem); --edge: 1.75em; --square: #cfe3ff12 1px, transparent 1px;
+    position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(10rem, 1fr) auto; min-height: 100vh; min-height: 100svh; overflow: hidden;
+    font: 400 var(--unit)/1.25 var(--font-display); color: var(--chalk);
+    background: linear-gradient(var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(var(--blue-deep), var(--blue) 60%);
+  }
+
+  /* The drawing hangs on the point where the road begins: 164 from its left edge and 348 from its top. --dm is one decimeter of the island. */
+  .picture { --dm: max(.125vw, .2vh); --x: 42%; --y: 68%; position: relative; z-index: -1; }
+  svg { position: absolute; left: calc(var(--x) - 164 * var(--dm)); top: calc(var(--y) - 348 * var(--dm)); width: calc(640 * var(--dm)); height: calc(500 * var(--dm)); max-width: none; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  /* toward the left the map is not drawn yet */
+  .map { --fade: linear-gradient(90deg, transparent 1%, #0002 10%, #0009 21%, #000 33%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  .land { fill: #2a62c8; fill-opacity: .24; stroke: none; }
+  .window { fill: #ffc55c; stroke: none; }
+  .dashes { stroke-width: 2.4; stroke-dasharray: 12 9; stroke-linecap: butt; }
+  .car { fill: var(--paper); stroke: var(--blue); stroke-width: 7; paint-order: stroke; }
+  .glass { fill: var(--blue); stroke: none; }
+  @media (prefers-reduced-motion: no-preference) { .dashes { animation: draw 1.6s .5s ease-out backwards; } }
+  @keyframes draw { from { clip-path: inset(-9px -9px -9px 100%); } to { clip-path: inset(-9px); } }
+
+  .words { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 3em; padding: 1.5em var(--edge) 1.9em; }
+  .words::before { content: ""; position: absolute; z-index: -1; inset: -2em 0 0; background: linear-gradient(transparent, var(--blue) 2.5em); }
+  h1 { margin: 0 0 -.12em -.04em; font: 400 min((100vw - 29.5 * var(--unit)) / 10.7, 15vh)/1 var(--font-display); letter-spacing: -.035em; color: var(--paper); -webkit-text-stroke: 1.25px var(--chalk); }
+  p { flex: none; display: grid; grid-auto-flow: column; align-items: center; gap: .5em 1.9em; }
+  a { padding: .75em 0; text-decoration-thickness: 1px; text-underline-offset: .32em; }
+  a:hover { color: var(--paper); }
+  a:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+  .button, .button:hover { order: 1; display: grid; place-items: center; min-height: max(48px, 2.4em); padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; white-space: nowrap; }
+
+  /* Where one line would be small, the title takes two, and the links stand one above the other. */
+  @media (max-width: 1000px), (orientation: portrait) {
+    h1 { font-size: min((100vw - 21 * var(--unit)) / 5.7, 15vh); }
+    h1 span { display: block; }
+    p { grid-auto-flow: row; justify-items: center; }
+    .button { order: 0; }
+  }
+  @media (orientation: portrait) {
+    .picture { --dm: max(.28vw, .15vh); --x: 46%; --y: 72%; }
+    .words { display: grid; gap: 1.9em; padding-bottom: 1.2em; }
+    h1 { margin-bottom: 0; font-size: min((100vw - 2 * var(--edge)) / 5.7, 13vh); }
+    p { justify-items: stretch; text-align: center; }
+  }
+  @media (max-width: 500px) { main { --edge: 1em; } }
+</style>

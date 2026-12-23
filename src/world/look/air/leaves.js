@@ -22,7 +22,9 @@ void main() {
   P += vec3(0., fall * left, 0.) - uLean * left * .8 + vec3(sin(sway), 0., cos(sway * .8 + s.y * 6.)) * .38 * air;
   vec3 lie = normalize(vec3((s.y - .5) * .5, 1., (s.z - .5) * .5)), tumble = normalize(vec3(sin(sway * 1.3 + s.z * 6.), .5 + .6 * cos(sway), cos(sway * 1.1 + s.w * 6.)));
   vec3 N = normalize(mix(lie, tumble, air)), D = normalize(cross(N, vec3(sin(s.w * 6.28 + sway * .5 * air), .13, cos(s.w * 6.28 + sway * .5 * air))));
-  float dist = length(P - cameraPosition), wid = max((petal ? .075 : .14) * (.7 + .8 * s.w * s.w), 4. * dist / uPx) * size * smoothstep(1.2, 3., dist), len = wid * (petal ? 1.35 : 1.6);
+  /* never finer than a dab of paint, and never longer than 3 percent of the picture's height: right in front of the camera a leaf would be a block */
+  float dist = length(P - cameraPosition), longer = petal ? 1.35 : 1.6, wid = clamp((petal ? .075 : .14) * (.7 + .8 * s.w * s.w), 4. * dist / uPx, 30. / longer * dist / uPx);
+  wid *= size * smoothstep(1.2, 3., dist); float len = wid * longer;
   if (air > .5 && dot(N, uSun) < 0.) N = -N;
   float through = air * lum(uSunC) * (.12 + .26 * pow(max(dot(P - cameraPosition, uSun) / dist, 0.), 3.));                             /* the sun shines through it */
 

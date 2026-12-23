@@ -1,8 +1,6 @@
 // Ben's age on the road: which numbers there are, where they lie, and what shape they have. They are as large as road markings and much longer than wide,
-// because they are read from far away and from low above the road. Nothing in here needs a browser, so that the drawing can use it as well.
-import { makeLine } from '../../road.js';
+// because they are read from far away and from low above the road. Nothing in here needs a browser, because the drawing has to know the birthdays as well.
 import { ageAt, story } from '../../story.js';
-import { contour } from '../drawing/contour.js';
 import { letter } from '../drawing/letters.js';
 
 const NAMED = [0, 8, 15, 19, 20, 22];                 // the ages that the story names
@@ -47,22 +45,3 @@ export const numbersOn = line => NAMED.map(age => {
   const scale = [across, long], pen = [PEN.along * across, Math.min(PEN.along * long, PEN.across)];
   return { width, lines, scale, pen, place: (x, y) => { const p = line.at(to + (y - 1) * long, (x - width / 2) * across + middle + (y - .5) * long * lean); return [p.x, p.y, p.z]; } };
 });
-
-/** Tells how far a point of the text is from the lines of a number: 0 in their middle, 1 at the edge of the pen. */
-export function awayFrom({ lines, scale, pen }) {
-  const [wide, high] = scale.map((stretch, k) => stretch / pen[k] * 2);      // in these units the pen is a circle of radius 1
-  return (x, y) => Math.min(...lines.flatMap(points => points.slice(0, -2).map((_, k) => {
-    if (k % 2) return Infinity;
-    const [ax, ay, bx, by] = points.slice(k, k + 4).map((v, i) => (i % 2 ? (v - y) * high : (v - x) * wide)), dx = bx - ax, dy = by - ay, t = Math.min(Math.max(-(ax * dx + ay * dy) / (dx * dx + dy * dy || 1), 0), 1);
-    return Math.hypot(ax + dx * t, ay + dy * t);
-  })));
-}
-
-/** The outline of a number, at the edge of the pen: closed lines of points [x, y] of the text. */
-export function outlineOf(number) {
-  const CELL = .02, RIM = .2, from = awayFrom(number), spot = (i, j) => [i * CELL - RIM, j * CELL - RIM];
-  return contour((i, j) => -from(...spot(i, j)), Math.ceil((number.width + 2 * RIM) / CELL), Math.ceil((1 + 2 * RIM) / CELL), -1).map(points => points.map(([i, j]) => spot(i, j)));
-}
-
-/** The outlines of all numbers as lines in space, for the drawing that is there before the paint: [[x, y, z, x, y, z, ...], ...], `lift` meters above the road. info: island.json. */
-export const ageLines = (info, lift = .05) => numbersOn(makeLine(info.road, info.surface)).flatMap(number => outlineOf(number).map(points => points.flatMap(([x, y]) => { const p = number.place(x, y); return [p[0], p[1] + lift, p[2]]; })));

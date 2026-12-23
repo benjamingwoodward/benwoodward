@@ -404,7 +404,9 @@ def cap(b, rng, share, thick=.10, toward=(0, 0)):
     """Snow or moss on a smooth back: a second, flatter back that comes out of the first one near its top. So it ends in a thin edge where the rock gets steep.
     share: how much of the rock it covers. toward: how far it lies off the middle, in meters."""
     e = b.egg; d = heading(e['turn'])[:2]; f = rng.uniform(.95, 1.05); x, y = np.array([e['x'], e['y']]) - d * e['long'] * .03 + toward
-    return whaleback(x, y, e['long'] * share * f, e['wide'] * share / f, e['high'] + thick, rng, e['turn'] + rng.normal() * 4, e['z'], e['lee'] ** .7, 6, (.5, 1.1, 2.4))
+    c = whaleback(x, y, e['long'] * share * f, e['wide'] * share / f, e['high'] + thick, rng, e['turn'] + rng.normal() * 4, e['z'], e['lee'] ** .7, 6, (.5, 1.1, 2.4))
+    for n, p, w, q in getattr(b, 'trims', []): c.cut(n, p + n * .03).cut(w, q + w * thick * .2)      # where the rock had to give way to a house or a road, its cap ends too
+    return c
 
 def meadow(b, rng, thick=.15):
     """Grass and moss on a ledge. It starts at the next step of the rock, and it ends well before the edge, which stays bare."""

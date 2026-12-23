@@ -6,9 +6,11 @@ import { COLUMNS, dressTable } from './dress.js';
 import { KIND } from './plant.js';
 
 const ACROSS = 64, CELLS = 5;                          // plants side by side in the table, and how many times four numbers each of them has
-const REACH = 5;                                       // meters from the car in which plants feel it
+const REACH = 9;                                       // meters from the car in which plants feel it. The nearest stand four meters from the middle of the road
 const SLOW = 3, FAST = 14, JUMP = 60;                  // m/s: from where on they feel it, where it is strongest, and what must be a car that was put somewhere else
-const DROP = .3;                                       // a bump stronger than this shakes snow off
+const DROP = .3, FALL = 1.6, LATE = .7;                // a bump stronger than this shakes snow off. Seconds until it has landed, and by how much the last of it starts later
+const pace = high => 5 / Math.sqrt(high + .4);         // how fast a plant swings. Tall ones are slow
+const widest = high => .3 + .1 * high;                 // meters: the top of a tree never swings farther, however often it is bumped
 
 /** For vertex shaders that know uTime. bent(): how far a point of a plant is from where it would be without wind. colorOf(): what a column of the dress looks like. */
 export const MOTION = /* glsl */`
@@ -44,8 +46,8 @@ void bend(inout Stroke s, vec4 number) {
   moved = bent(s.P, p) + flutter * .018; s.P += moved; s.D = normalize(s.D + flutter * .10);
 
   if (kind == ${KIND.snow} && r.z > p.snow.z) {                              // shaken off
-    float fall = uTime - p.snow.x - r.w * .7; vec3 way = vec3(r.x - .5, -3.2 * fall, r.y - .5) * max(fall, 0.);
-    if (r.z > p.snow.y || fall > 1.6 || s.P.y + way.y < p.foot.y) { s.len = 0.; return; }
+    float fall = uTime - p.snow.x - r.w * ${LATE.toFixed(1)}; vec3 way = vec3(r.x - .5, -3.2 * fall, r.y - .5) * max(fall, 0.);
+    if (r.z > p.snow.y || fall > ${FALL.toFixed(1)} || s.P.y + way.y < p.foot.y) { s.len = 0.; return; }
     moved += way; s.P += way; s.len *= 1. - .3 * clamp(fall, 0., 1.);
   }
 }`;
@@ -71,7 +73,7 @@ export function makeMotion({ U, stage }, room) {
 
   /** One step of a plant that swings. It wants to stand upright, and is pushed by fx, fz. */
   const swing = (plant, dt) => {
-    const w = 5 / Math.sqrt(plant.high + .4), steps = Math.ceil(dt / .02), t = dt / steps;
+    const w = pace(plant.high), steps = Math.ceil(dt / .02), t = dt / steps;
     for (let i = 0; i < steps; i++) {
       plant.vx += (w * w * (plant.fx - plant.x1) - .28 * w * plant.vx) * t; plant.vz += (w * w * (plant.fz - plant.z1) - .28 * w * plant.vz) * t;
       plant.x1 += plant.vx * t; plant.z1 += plant.vz * t;
@@ -86,7 +88,7 @@ export function makeMotion({ U, stage }, room) {
 
     /** Writes down a new plant. number: its row. dress: see rowOf. high: in meters. soft: how much it gives way. lamp: three numbers, 0 to 1. */
     add({ number, x, y, z, high, dress: row, soft, luck, lamp, tree }) {
-      plants.push({ number, x, z, high, luck, tree, give: .45 * high / (1 + .35 * high * high) * soft, snow: 1, x1: 0, z1: 0, vx: 0, vz: 0, fx: 0, fz: 0, shiver: 0 });
+      plants.push({ number, x, z, high, luck, tree, give: .45 * high / (1 + .35 * high * high) * soft, snow: 1, shaken: -100, x1: 0, z1: 0, vx: 0, vz: 0, fx: 0, fz: 0, shiver: 0 });
       write(number, 0, [x, y, z, high]); write(number, 1, [row, soft, luck, 0]); write(number, 2, [0, 0, 0, 0]); write(number, 3, [-100, 1, 1, 0]); write(number, 4, [...lamp, 0]);
     },
 
@@ -101,7 +103,7 @@ export function makeMotion({ U, stage }, room) {
         for (const plant of plants) {                  // aside, and along with the car
           const u = plant.x - x, v = plant.z - z, far = Math.max(Math.hypot(u, v), .01), near = 1 - far / REACH;
           if (near <= 0) continue;
-          const push = plant.give * power * near * near * 2.2;
+          const push = plant.give * power * near * near * 3.4;
           plant.fx = (u / far * .8 + heading[0] * .7) * push; plant.fz = (v / far * .8 + heading[1] * .7) * push;
           plant.shiver = Math.max(plant.shiver, push * .6);
           awake.add(plant);
@@ -110,17 +112,18 @@ export function makeMotion({ U, stage }, room) {
       for (const plant of awake) swing(plant, Math.min(dt, .1));
     },
 
-    /** Something bumps into a tree. at: [x, y, z] of its foot. strength: 0 to 1. */
-    shake(at, strength) {
+    /** Something bumps into a tree. at: [x, y, z] of its foot. strength: 0 to 1. way: where to, [x, z], one meter long. Without it, where the car is going. */
+    shake(at, strength, way = heading) {
       let hit = null, least = 1.5;
       for (const plant of plants) { const far = plant.tree ? Math.hypot(plant.x - at[0], plant.z - at[2]) : 9; if (far < least) { least = far; hit = plant; } }
       if (!hit) return;
-      hit.vx += heading[0] * strength * 1.3; hit.vz += heading[1] * strength * 1.3; hit.shiver = Math.max(hit.shiver, strength);
+      const vx = hit.vx + way[0] * strength * 1.3, vz = hit.vz + way[1] * strength * 1.3, left = Math.sqrt(Math.max(0, widest(hit.high) ** 2 - hit.x1 ** 2 - hit.z1 ** 2)), slower = Math.min(1, left * pace(hit.high) / Math.max(Math.hypot(vx, vz), .01));
+      hit.vx = vx * slower; hit.vz = vz * slower; hit.shiver = Math.max(hit.shiver, strength);
       awake.add(hit);
-      if (strength < DROP) return;
-      const before = hit.snow;
-      hit.snow *= 1 - .8 * strength;
-      write(hit.number, 3, [U.uTime.value, before, hit.snow, 0]);
+      const now = U.uTime.value, before = hit.snow;
+      if (strength < DROP || now - hit.shaken < FALL + LATE) return;     // what is still falling has to land first, or it would vanish in the air
+      hit.snow *= 1 - .8 * strength; hit.shaken = now;
+      write(hit.number, 3, [now, before, hit.snow, 0]);
     },
     dispose() { table.dispose(); dresses.dispose(); },
   };

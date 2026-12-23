@@ -177,7 +177,7 @@ group('spruce', -15.6, -36.0, [9.0, 7.6, 5.6], 1.2, 1.8)
 group('spruce', -33.4, -37.6, [9.8, 8.0, 6.4, 4.0], 2, 2.2, -45)
 
 # ---------- the hill: only what stays below the road, so that the sea is seen from everywhere ----------
-group('pine', 29.0, 10.4, [4.0, 3.0], 1.2, 2)
+alone('pine', 28.9, 9.4, 4.4, n=1, turn=2.2)                                             # bent by the wind, on the edge of the rock above the workshop
 group('spruce', 21.6, 25.6, [5.6, 4.4, 3.2], 2, 1.4)
 group('pine', 30.0, -22.4, [6.0, 4.6], 2, 1.4)
 
@@ -191,14 +191,14 @@ for s, away, many in ((129, -2.6, 1), (145, 2.8, 1), (162, 3, 1), (183, 2.8, 1),
 for s, away, many in ((187, 2.8, 3), (193, 3, 4), (212, 2.6, 3), (237, 2.8, 4), (242, 2.6, 4), (277, 2.4, 3), (282, 2.4, 3), (241, -2.6, 3), (248, -2.4, 2), (257, -2.4, 3), (263, -2.4, 4), (272, -2.2, 2)): verge('stalks', s, away, many)
 for s, away, many in ((190, 3.4, 1), (213, 3.4, 1), (239, 3.4, 2), (280, 3, 2)): verge('thicket', s, away, many)
 for s, away, many in ((189, 4, 2), (195, 4, 2), (211, 4, 2), (236, 4, 2), (243, 4, 1)): verge('sapling', s, away, many)
-for s, away, many in ((349, -2.6, 2), (354, -2.6, 2), (363, 2.4, 1)): verge('thicket', s, away, many, season='thaw')
+for s, away, many in ((349, -2.6, 2), (354, -2.6, 2)): verge('thicket', s, away, many, season='thaw')
 for s, away, many in ((361, 2.4, 2), (369, 2.6, 2), (376, 2.4, 2)): verge('grass', s, away, many, season='thaw')
 for s, away, many in ((381, -2.4, 3), (385, 2.4, 3), (388, -2.4, 4), (404, -2.4, 3), (424, -2.4, 4), (429, -2.4, 3), (434, -2.4, 3)): verge('heather', s, away, many)
 for s, away, many in ((384, -3, 1), (391, -3, 2), (427, -3, 2)): verge('juniper', s, away, many, h=1.2)
 verge('stalks', 448, 2.2, 2, h=.46)
 for x, y, many in ((32, -58, 2), (45.5, -56, 2), (54.5, -45, 2), (66, -31, 2), (70, -8, 2), (69, 14, 2)): patch('rose', x, y, many)
-for x, y, many in ((57, -44.6, 4), (47.6, -59.2, 3), (-4.4, -35.9, 3), (68.4, 29.6, 3), (-54.6, -29, 3), (-40.4, -29, 3)): patch('reeds', x, y, many, 2, 2)
-for x, y, kind, many in ((16.6, -38.6, 'lupin', 3), (24.6, -43.9, 'parsley', 4), (22.2, -36.8, 'parsley', 3), (25.2, -35.4, 'lupin', 3), (35, 9, 'juniper', 1), (35, -18, 'fern', 2), (28, 51, 'heather', 3), (41, 46, 'fern', 2), (57, 44, 'juniper', 2), (5, 57, 'heather', 4), (44, -50, 'juniper', 2), (50, -47, 'juniper', 1),
+for x, y, many in ((57, -44.6, 4), (47.6, -59.2, 3), (68.4, 29.6, 3), (-54.6, -29, 3), (-40.4, -29, 3)): patch('reeds', x, y, many, 2, 2)
+for x, y, kind, many in ((16.6, -38.6, 'lupin', 3), (22.2, -36.8, 'parsley', 3), (25.2, -35.4, 'lupin', 3), (35, 9, 'juniper', 1), (35, -18, 'fern', 2), (28, 51, 'heather', 3), (41, 46, 'fern', 2), (57, 44, 'juniper', 2), (5, 57, 'heather', 4), (44, -50, 'juniper', 2), (50, -47, 'juniper', 1),
                          (-14, 53, 'sapling', 2), (-16, -25, 'sapling', 2), (-22, 24, 'juniper', 1), (-46, 44, 'sapling', 2), (-52, 45, 'sapling', 2), (66.6, 34, 'juniper', 2), (-23, 49, 'sapling', 2)): patch(kind, x, y, many)      # at the feet of the boulders, and in the grass of the orchard
 for at in SUNK: k.meta['spots'].append(dict(id='sunk', node='static', at=at, f=[0, 1, 0]))      # planting.js leaves these out
 k.save(); print('stand', sum(placed.values()), dict(placed), '\nrefused', dict(refused), '\nsunk', len(SUNK))

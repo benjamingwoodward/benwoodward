@@ -1,8 +1,11 @@
 // Which plants there are: a few individuals of each kind, painted once when the first copy is needed.
-import { bare, birch, thicket } from './birches.js';
+import { bare, thicket } from './bare.js';
+import { birch } from './birches.js';
 import { bush, oak } from './broadleaf.js';
 import { juniper, pine, spruce } from './conifers.js';
-import { fern, grass, heather, hollyhock, parsley, reeds, spire, stalks, sunflower } from './meadow.js';
+import { hollyhock, sunflower } from './garden.js';
+import { fern, grass, heather, parsley, reeds, spire, stalks } from './meadow.js';
+import { withCrowns } from '../drawing/clouds.js';
 
 /* Per individual: its dress (see dress.js), its height in meters, and how it is painted. */
 export const SPECIES = {
@@ -55,7 +58,7 @@ export const SPECIES = {
   sunflower: [['sunflower', 1.8, height => sunflower(4, { height })], ['sunflower', 2.1, height => sunflower(15, { height, stalks: 2 })]],
   hollyhock: [['hollyhock', 1.9, height => hollyhock(3, { height })], ['hollyhock', 1.6, height => hollyhock(10, { height, stalks: 5 })]],
   heather: [['heather', 0.34, height => heather(1, { height })], ['heather', 0.28, height => heather(2, { height, wide: .7 })]],
-  stalks: [['meadow', 0.65, height => stalks(5, { height })], ['meadow', 0.9, height => stalks(12, { height, many: 7, wide: .22 })]],
+  stalks: [['meadow', 0.65, height => stalks(5, { height })], ['meadow', 0.9, height => stalks(12, { height, wide: .22, fans: 3, umbels: 5 })]],
 };
 
 /* The first so many of a kind stand anywhere. The others only where a spot asks for them. */
@@ -67,5 +70,5 @@ export function pick(kind, h, luck) {
   return fit[Math.floor(luck * fit.length)].n;
 }
 
-/** Paints individual n of a kind. Returns plain arrays, see `finish` in plant.js. */
-export const paintPlant = (kind, n) => { const [, height, paint] = SPECIES[kind][n]; return paint(height).finish(); };
+/** Paints individual n of a kind, with the outlines of its crown for the drawing. Returns plain arrays, see `finish` in plant.js. */
+export const paintPlant = (kind, n) => { const [, height, paint] = SPECIES[kind][n]; return withCrowns(paint(height).finish(), kind); };

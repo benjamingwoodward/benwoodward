@@ -2,7 +2,7 @@
 // The markup is in components/world/Hud.astro, the words come from data/story.ts.
 import { makeEvents } from '../events.js';
 import { fits, fresh, mix } from './brush.js';
-import { makeCards } from './card.js';
+import { makeCards, UPRIGHT } from './card.js';
 import { makeLine } from './line.js';
 import { makeMap } from './map.js';
 import { makeNames } from './names.js';
@@ -13,6 +13,7 @@ import { wash } from './wash.js';
 
 const DRIVING = ['fly', 'drive'];                      // the picture fills the screen, and only the road line stays of the sheet
 const MEMORY = 'island-hints';
+const FLICK = 45;                                      // pixels that a finger goes down to put a sheet away
 const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' };
 
 /**
@@ -25,7 +26,7 @@ const letters = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: '
  */
 export function makeHud(section, { story, reached = [], touch, reduced }) {
   const hud = section.querySelector('.hud'), find = selector => hud.querySelector(selector), all = selector => [...hud.querySelectorAll(selector)];
-  const sheet = find('.sheet'), track = find('.track'), mapButton = find('[data-tell="map"]'), soundButton = find('[data-tell="sound"]');
+  const sheet = find('.sheet'), track = find('.track'), tip = find('.tip'), [wheel, soundButton, mapButton] = ['wheel', 'sound', 'map'].map(name => find(`[data-tell="${name}"]`));
   const { on, tell } = makeEvents();
   let state = 'loading';
 
@@ -57,7 +58,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     state = hud.dataset.state = next;
     document.documentElement.classList.toggle('driving', isOpen());
     if (next === 'drive' && before !== 'fly') say(touch ? 'Thumb down, and pull.' : 'Arrow keys to drive. M opens the map.');
-    if (!isOpen()) { cards.close(); map(false); hint(null); }
+    if (!isOpen()) { cards.close(); map(false); hint(null); label(null); }
     if (next === 'island' && before === 'loading') { opening.begin(); say('The island is ready. Press Enter to drive.'); }
     if (next === 'island' && before !== 'loading') delete hud.dataset.new;
     if (before === 'island' && isOpen()) leave();
@@ -115,13 +116,6 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   }
   const stamp = id => { line.reach(id); cards.first(id); };
 
-  let years = 0, place = null;
-  /** The age beside the name. The road counts it up as far as the ring, but the card of a place lies there a few meters earlier, and both say the same. */
-  function writeAge() {
-    find('.age').hidden = false;
-    find('.age b').textContent = Math.max(years, story.find(({ id }) => id === place)?.age ?? 0);
-  }
-
   // ---------------------------------------------------------------- the map
 
   function map(open) {
@@ -135,9 +129,9 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     moved();
   }
 
-  // ---------------------------------------------------------------- sound, hints, messages
+  // ---------------------------------------------------------------- the wheel, sound, hints, messages
 
-  const sound = playing => soundButton.setAttribute('aria-pressed', playing);
+  const auto = alone => wheel.setAttribute('aria-pressed', alone), sound = playing => soundButton.setAttribute('aria-pressed', playing);
 
   const known = new Set(recall());
   let shown = null;
@@ -156,12 +150,22 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   function note(kind) {
     clearTimeout(noteTimer);
     all('[data-note]').forEach(slip => { slip.hidden = slip.dataset.note !== kind; });
-    if (kind !== 'lost') noteTimer = setTimeout(note, 7000);
+    if (kind && kind !== 'lost') noteTimer = setTimeout(note, 7000);
+  }
+
+  /** A small label beside the mouse, for what can be clicked on the island. Without text it goes. x, y: the mouse, in CSS pixels. */
+  function label(text, x, y) {
+    tip.hidden = !text;
+    if (!text) return;
+    if (tip.textContent !== text) tip.textContent = text;
+    const { offsetWidth: width, offsetHeight: height } = tip, { h } = free();
+    tip.style.translate = `${x + 14 + width < hud.clientWidth ? x + 14 : x - 10 - width}px ${Math.min(y + 18, h - height)}px`;
   }
 
   // ---------------------------------------------------------------- what the visitor does
 
   const wants = {
+    wheel: () => tell(wheel.getAttribute('aria-pressed') === 'true' ? 'drive' : 'auto'),
     map: () => map(!chart.isOpen),
     sound: () => { const playing = soundButton.getAttribute('aria-pressed') !== 'true'; sound(playing); tell('sound', playing); },
   };
@@ -172,14 +176,24 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (want) wants[want] ? wants[want]() : go(want);
     if (jump && touch && button.offsetWidth < 24) map(true);          // two stops this close: the finger may mean the other one, so the map asks
     else if (jump) { map(false); go('jump', jump); }
-    if (photo) photos.open(button.closest('.card'), +photo);
+    if (photo) photos.open([...button.closest('.card').querySelectorAll('.print')], +photo);
     if (more !== undefined) cards.turn();
     if (close === 'card') cards.dismiss();
     if (close === 'map') map(false);
   });
   // A click must not take the focus away from the road, or the space bar would press the button again.
   hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
-  hud.addEventListener('touchstart', () => {}, { passive: true });          // Safari only shows what a finger is pressing (:active) where somebody listens
+  // On an upright phone the card and the map are sheets at the bottom, and a finger that goes down puts them away.
+  // Somebody has to listen here in any case: only then Safari shows what a finger is pressing (:active).
+  let grip = null;                                     // where the finger took the sheet
+  hud.addEventListener('touchstart', ({ target, changedTouches: [{ clientY }] }) => {
+    const held = matchMedia(UPRIGHT).matches && target.closest('.card, .chart');
+    grip = held && !held.querySelector('.body')?.scrollTop ? clientY : null;          // a text that has moved goes back first
+  }, { passive: true });
+  hud.addEventListener('touchend', ({ target, changedTouches: [{ clientY }] }) => {
+    if (grip === null || clientY - grip < FLICK) return;
+    if (chart.holds(target)) map(false); else cards.dismiss();
+  });
   // The name of a stop stands above the finger for as long as it is on the dot.
   for (const type of ['pointerdown', 'pointerup', 'pointercancel']) track.addEventListener(type, ({ target, pointerType }) => {
     if (pointerType !== 'mouse') target.closest('button')?.toggleAttribute('data-down', type === 'pointerdown');
@@ -213,15 +227,17 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   for (const id of reached) line.reach(id);
   if (reached.length) delete hud.dataset.new;          // who has been on the road before knows where it starts
   return {
-    on, show, where, stamp, sound, hint, note, free, spot, loading: opening.loading, car: chart.car,
-    /** How old Ben is on this part of the road. */
-    age(n) { years = n; writeAge(); },
+    on, show, where, stamp, sound, hint, note, label, free, spot, loading: opening.loading, car: chart.car,
+    /** Does the car drive by itself? Then the switch for it is on. */
+    auto,
+    /** Opens a photo that hangs on the island, with the others of its place beside it. photo: as in data/story.ts. from: where it is in the window, { x, y, width } in CSS pixels. */
+    photo(photo, from = null) { photos.open(...cards.printsWith(photo), from); },
+    /** Somebody reads or points at the card right now, so it should not go away by itself. */
+    get busy() { return cards.busy(); },
+    /** How old Ben is on this part of the road. While a card says it, this one is behind the name, see hud.css. */
+    age(n) { find('.age').hidden = false; find('.age b').textContent = n; },
     /** The car has reached a place, or left it (null). */
-    card(id) {
-      place = id;
-      writeAge();
-      if (id && isOpen()) cards.open(id); else cards.close();
-    },
+    card(id) { if (id && isOpen()) cards.open(id); else cards.close(); },
     /** The world opens or closes the map. When it closes it, the visitor drives, so the keys belong to the car again. */
     map(open) {
       if (!open && hud.contains(document.activeElement)) document.activeElement.blur();
@@ -230,6 +246,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     stop() {
       opening.stop();
       watcher.disconnect();
+      clearTimeout(noteTimer);
       removeEventListener('keydown', keydown);
       removeEventListener('keyup', keyup);
       removeEventListener('resize', settle);

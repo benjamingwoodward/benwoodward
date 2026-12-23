@@ -7,6 +7,8 @@ const PEN = .11, THINNEST = .85;                       // how wide a line of wei
 const LOW = 35, HIGH = 90;                             // meters: a camera above HIGH sees the sheet, one below LOW things that stand in the landscape
 /** The islets around the island are not on the sheet. They are farther from its middle than everything that belongs to it. In meters. */
 export const ISLETS = 93;
+/** Ice on the water has the color of the water: everything that is not higher than this, in meters above the sea. */
+export const AFLOAT = .12;
 
 /**
  * uSheet: 1 on the sheet, 0 in the landscape. uFlat: 1 while the picture has to look exactly like the page, so nothing glows and its edges are not darker.

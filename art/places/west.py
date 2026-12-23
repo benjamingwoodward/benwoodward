@@ -74,7 +74,7 @@ def pier(k):
         rope_coil(p, -49.3, 2.6, .79, .24); v = at(1.2, .62); p.log(v, v + Vector((1.5, .30, .95)), .018, 'pine', n=3)
         p.log(v + Vector((1.5, .30, .95)), v + Vector((1.55, .30, -.78)), .012, TRIM, n=3)
 
-def campfire(k, x=-56.7, y=6.9):
+def campfire(k, x=-56.48, y=6.86):
     """A fire that has burned down to embers, a kettle over it, and logs to sit on."""
     z = g(x, y); q = random.Random(6); fire = ('#ff7a24', '#ffb03a', '#ff4d1a')
     with Shapes(k) as p:
@@ -92,8 +92,9 @@ def campfire(k, x=-56.7, y=6.9):
         ring = lambda r, h: [(x + r * math.cos(i * math.tau / 8), y + r * math.sin(i * math.tau / 8), z + h) for i in range(8)]
         p.grid([ring(.13, .68), ring(.17, .76), ring(.13, .88), ring(.05, .94)], '#3b4660', 'metal', 50, True, gloss=.4)
         p.put(ring(.13, .68), [tuple(range(8))[::-1]], '#3b4660', 'metal'); p.log((x + .14, y, z + .78), (x + .30, y, z + .90), .025, '#3b4660', m='metal', n=4)
-        for a, l in ((200, 1.7), (292, 1.5), (112, 1.5)):                                      # half logs on short feet, around the side away from the water
-            c = Vector((x + 1.55 * math.cos(math.radians(a)), y + 1.55 * math.sin(math.radians(a)), 0))
+        for a, l in ((200, 1.5), (292, 1.5), (112, 1.5)):                                      # logs on short feet, around the side away from the water
+            c = Vector((x + 1.38 * math.cos(math.radians(a)), y + 1.38 * math.sin(math.radians(a)), 0))
+            with k.at(c.x, c.y, g(c.x, c.y), rz=a + 90): k.solid(0, 0, l, .38, h=.5)
             t = Vector((-math.sin(math.radians(a)), math.cos(math.radians(a)), 0)); A, B = c - t * l / 2, c + t * l / 2; A.z, B.z = (g(v.x, v.y) + .30 for v in (A, B))
             p.log(A, B, .19, tone('bark', .08, q), tone('pine', .06, q), n=7, caps=(1, 1))
             p.drift((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2 + .15, l * .62, .30, .10, math.degrees(math.atan2(t.y, t.x)), a, 9, 3.5)
@@ -114,11 +115,10 @@ def surveyor(k):
         # the staff, red and white
         for i in range(6):
             p.log((-55.55, -4.35, g(-55.55, -4.35) - .1 + i * .22), (-55.53, -4.34, g(-55.55, -4.35) + .12 + i * .22), .045, (RED, TRIM)[i % 2], n=4, caps=(0, 1))
-    with k.at(x, y, z + 1.06, rz=6):
-        with Shapes(k) as p:
-            p.box(-.13, .13, -.12, .12, 0, .13, 'mustard', 'metal'); p.box(-.17, .13, -.09, .09, .13, .25, 'mustard', 'metal', skip='')
-            p.log((-.24, 0, .19), (.26, 0, .19), .062, 'char', m='metal', n=7)
-        k.ball(.030, (.02, -.125, .07), col=GLOW, n=1, glow=1, m='led'); k.ball(.045, (.265, 0, .19), k=(.4, 1, 1), col=GLOW, n=1, glow=.8, m='led')
+    with k.at(x, y, z + 1.06, rz=6, k=1.25), Shapes(k) as p:                                   # the level looks at the town, its small screen at the road
+        yellow = '#ffc02c'; p.box(-.14, .13, -.12, .12, 0, .14, yellow, 'plain'); p.box(-.17, .13, -.09, .09, .14, .26, yellow, 'plain', skip='')
+        p.log((-.23, 0, .20), (.26, 0, .20), .062, 'char', m='metal', n=7, caps=(1, 1)); p.put([(.264, .055 * math.cos(a), .20 + .055 * math.sin(a)) for a in (i * math.tau / 7 for i in range(7))], [tuple(range(7))], GLOW, 'led', glow=.8)
+        p.put([(-.143, .085, .025), (-.143, -.085, .025), (-.143, -.085, .115), (-.143, .085, .115)], [(0, 1, 2, 3)], GLOW, 'led', glow=.9)
     with k.at(u, v, b + .92, rz=-84, rx=14), Shapes(k) as p:                                   # the sheet is a blueprint: the row of houses in a few glowing lines
         p.box(-.46, .46, -.33, .33, -.04, 0, TIMBER, skip=''); p.box(-.41, .41, -.28, .28, 0, .012, '#1d3f7a', 'cloth', skip='u')
         house = lambda a, b, h: [(a, -.10), (a, h), ((a + b) / 2, h + (b - a) * .42), (b, h), (b, -.10)]

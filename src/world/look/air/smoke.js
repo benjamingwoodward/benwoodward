@@ -15,10 +15,11 @@ const KINDS = {
   smoke: { life: 11, rise: 5.6, from: .16, to: 1.5, much: .46 },
   steam: { life: 7, rise: 2.6, from: .18, to: 1.05, much: .56 },
 };
-/** Plumes that are not of the usual size. spread: how far from the middle it rises, in meters, as from a tub. thin: how much less paint. */
+/** Plumes that are not of the usual size, by the place and the name of the spot, or else by its kind. spread: how far from the middle it rises, in meters, as from a tub. thin: how much less paint. */
 const SPECIAL = {
   'sauna steam': { size: 2, spread: .6 }, 'sauna smoke': { size: .9, thin: .7 }, 'forest smoke': { size: .6, thin: .6 }, 'pure steam': { size: 1.8, spread: 1.3 },
   'shop steam': { size: .16 }, 'hack steam': { size: .16 }, 'market steam': { size: .22 }, 'isles smoke': { size: 1.5 },
+  'river smoke-boat': { size: .4, thin: .8 }, 'west smoke-fire': { size: .55, thin: .7 },
 };
 
 const pick = key => `(steam ? ${float(KINDS.steam[key])} : ${float(KINDS.smoke[key])})`;
@@ -64,7 +65,7 @@ export function makeSmoke(kit) {
       for (const { id, p, at, node } of spots) {
         const kind = id.startsWith('steam') ? 'steam' : /^(smoke|chimney)/.test(id) ? 'smoke' : null;
         if (!kind || kind === 'smoke' && smoking.some(other => other.distanceTo(p) < APART)) continue;
-        const { size = 1, spread = 0, thin = 1 } = SPECIAL[`${name} ${kind}`] ?? {}, source = p.clone();
+        const { size = 1, spread = 0, thin = 1 } = SPECIAL[`${name} ${id}`] ?? SPECIAL[`${name} ${kind}`] ?? {}, source = p.clone();
         near.add(source, [[0, 0, 0, size], [count++ * .618034 % 1, +(kind === 'steam'), spread, thin]]);
         if (node === 'static' && kind === 'smoke') smoking.push(p);
         if (node !== 'static') moving.push({ source, at: new T.Vector3(...at), node: place.nodes[node] });

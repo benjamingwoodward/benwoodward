@@ -31,6 +31,7 @@ export function plantsOf({ name, spots }, ground, sunk = []) {
   const add = (kind, { x, z, y = 0, h, n, turn, season = home ?? seasonAt(x, z) }) => {
     const luck = chance(x, z), foot = Math.max(ground.height(x, z), y);           // on the ground, or on the rock that lies on it
     if (season === 'autumn' && foot > HILL) season = 'late';
+    if (kind === 'stalks') season = 'winter';            // what is left of a summer is dry, also where the snow begins
     if (LEAFLESS[season]?.[kind]) { const [other, numbers] = LEAFLESS[season][kind]; kind = other; n = one(numbers, luck); }
     const number = n ?? pick(kind, h, luck), dress = rowOf(SPECIES[kind][number][0], season, chance(z, x));
     list.push({ kind, n: number, dress, soft: swayOf(dress), x, y: foot, z, high: h ?? SPECIES[kind][number][1] * (.88 + .24 * chance(z, x)), turn: turn ?? (kind === 'sunflower' ? MORNING + luck * .8 - .4 : luck * 44), luck, tree: false });

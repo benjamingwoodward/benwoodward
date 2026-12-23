@@ -80,6 +80,12 @@ export async function serverPart() {
   };
 }
 
+/** What the build tells Vercel to show at an address that leads nowhere. It is the last of its rules. */
+const { dest, status } = JSON.parse(await readFile(join(output, "config.json"), "utf8")).routes.at(-1);
+export async function leadsNowhere(response) {
+  response.writeHead(status, { "Content-Type": types[extname(dest)] ?? "text/plain" }).end(await readFile(join(output, "static", dest)).catch(() => ""));
+}
+
 /** `server(request, response, pathname)` gets every request that is neither a redirect nor a file. Returns { address, stop }. */
 export async function serveSite(server) {
   const host = createServer(async (request, response) => {

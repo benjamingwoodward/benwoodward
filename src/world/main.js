@@ -41,17 +41,34 @@ async function rehearse(draw) {
 export async function start(section, { strict = true } = {}) {
   const canvas = section.querySelector('canvas'), wants = query => matchMedia(query).matches;
   const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
-  const address = new URLSearchParams(location.search), plain = address.get('look') === 'plain';
-  const stats = address.has('stats') ? (await import('./stats.js')).makeStats(section) : null;
+  const stats = new URLSearchParams(location.search).has('stats') ? (await import('./stats.js')).makeStats(section) : null;
   const tale = makeStory(), sound = makeSound(), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
   const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), ears = new AbortController();
-  let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, lost = false, stopped = false;
+  let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
+  let lost = null;                                     // the graphics card is gone: this is what happens if it does not come back in time
 
-  /** Builds the island, with the car at a spot. Rejects when the browser takes the graphics card away meanwhile. */
-  async function open(spot) {
-    const gone = new Promise((_, reject) => canvas.addEventListener('webglcontextlost', () => reject(new Error('The graphics card is gone.')), { once: true, signal: ears.signal }));
-    const next = await Promise.race([openIsland(canvas, { strict, phone, calm, spot, plain, progress: hud.loading, play: sound.play }), gone]);
-    if (stopped) return next.stop();
+  /** Resolves when the browser gives the graphics card back, and rejects when that takes too long. */
+  const cardReturns = () => new Promise((done, reject) => {
+    canvas.addEventListener('webglcontextrestored', () => { lost = null; wait(); done(); }, { once: true, signal: ears.signal });
+    lost = reject;
+    wait();
+  });
+
+  /** Builds the island, with the car at a spot. If the browser takes the graphics card away meanwhile, there is a second try as soon as it is back. */
+  async function open(spot, again = true) {
+    const attempt = new AbortController(), gone = new Promise(done => canvas.addEventListener('webglcontextlost', () => done(null), { once: true, signal: ears.signal }));
+    let next = null;
+    try {
+      next = await Promise.race([openIsland(canvas, { strict, phone, calm, spot, progress: hud.loading, play: sound.play, signal: attempt.signal }), gone]);
+    } finally {
+      if (!next) attempt.abort();                      // nothing goes on in the background
+    }
+    if (stopped) return next?.stop();
+    if (!next) {
+      if (!again) throw new Error('The graphics card is gone.');
+      await cardReturns();
+      return open(spot, false);
+    }
     island = next;
     island.resize(screen.width, screen.height);
     visit.enter(island);
@@ -60,7 +77,7 @@ export async function start(section, { strict = true } = {}) {
   const picture = dt => {
     time += dt;
     visit.update(dt);
-    island.draw(time, dt, visit.state === 'fly');
+    island.draw(time, dt, visit.state === 'fly', visit.ended);
   };
   const draw = stats?.watch(picture, () => island) ?? picture;
 
@@ -72,7 +89,7 @@ export async function start(section, { strict = true } = {}) {
     if (covered && passed < HIDDEN) return;
     last = now;
     try {
-      if (covered) island.quality.wake(); else island.quality.measure(passed);
+      if (covered) island.quality.wake(); else island.quality.measure(passed, island.stage.files.busy);
       draw(Math.min(passed, LONGEST));
       failures = 0;
     } catch (error) {
@@ -110,7 +127,7 @@ export async function start(section, { strict = true } = {}) {
   /** Some browsers keep the card for as long as nobody sees the page. So only the time counts in which somebody does. */
   function wait() {
     clearTimeout(waiting);
-    if (lost && screen.visible) waiting = setTimeout(giveUp, RETURN, 'The graphics card did not come back.');
+    if (lost && screen.visible) waiting = setTimeout(lost, RETURN, new Error('The graphics card did not come back.'));
   }
 
   canvas.addEventListener('webglcontextlost', event => {
@@ -121,13 +138,13 @@ export async function start(section, { strict = true } = {}) {
     island = null;
     run();
     hud.note('lost');
-    lost = true;
+    lost = giveUp;
     wait();
   }, { signal: ears.signal });
 
   canvas.addEventListener('webglcontextrestored', async () => {
-    if (!lost) return;
-    lost = false;
+    if (lost !== giveUp) return;                       // an island that was still loading takes care of itself, see open
+    lost = null;
     wait();
     try { await open(parked.recall()); hud.note('back'); run(); } catch (error) { giveUp(error); }
   }, { signal: ears.signal });
@@ -154,9 +171,9 @@ export async function start(section, { strict = true } = {}) {
 
   try {
     await open(parked.recall());
-    const trial = () => draw(1 / 60);
+    const trial = () => { if (island) draw(1 / 60); }; // the graphics card may go away at any moment
     if (!await rehearse(trial) && strict) {
-      island.quality.least();
+      island?.quality.least();
       if (!await rehearse(trial)) throw new Error('This device is too slow for the island.');
     }
   } catch (error) {

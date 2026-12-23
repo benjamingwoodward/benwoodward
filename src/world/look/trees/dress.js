@@ -27,7 +27,7 @@ const DRESSES = {
   birch: [                                             // spring, summer, gold, last leaves
     dress({ leaves: .85 }, BIRCH, '#4c6f30 #8bb042 #c6da5c #e2e678 #68a662', '#d9d08a #b9a25a', SNOW, GROUND.spring),
     dress({ litter: .25 }, BIRCH, '#2f5c48 #5f9440 #a2c250 #cdc858 #4f9484', '#b9a25a #9a8248', SNOW, GROUND.summer),
-    dress({ litter: 1 }, BIRCH, '#8a5522 #dd9f2d #f7cf48 #f08a30 #b0a83e', '#b9a25a #9a8248', SNOW, GROUND.gold),
+    dress({ litter: 1 }, BIRCH, '#a0641e #ecaa2a #fdd74a #f6922e #c2b23e', '#b9a25a #9a8248', SNOW, GROUND.gold),
     dress({ leaves: .4, litter: 1 }, BIRCH, '#74431f #c98328 #eab53c #d8652a #94803a', '#b9a25a #9a8248', SNOW, GROUND.gold),
   ],
   bare: [                                              // a birch without leaves: twigs of plum and wine, and frost. Then the first buds
@@ -45,8 +45,8 @@ const DRESSES = {
   oak: [                                               // spring, summer, amber, red
     dress({ leaves: .9, sway: .6 }, OAK, '#48662e #8aac42 #c2d458 #dcd870 #62985a', '#f2dce0 #e8b8c4', SNOW, GROUND.spring),
     dress({ litter: .25, sway: .6 }, OAK, '#2a553c #4c8238 #8fae46 #c0be50 #418070', '#b9a25a #9a8248', SNOW, GROUND.summer),
-    dress({ litter: 1, sway: .6 }, OAK, '#74401f #c8702a #ec9f38 #f4c650 #908c38', '#b9a25a #9a8248', SNOW, GROUND.rust),
-    dress({ leaves: .9, litter: 1, sway: .6 }, '#3a2f2c #66554a #8e7b69 #75804f', '#5a2226 #b03a28 #e0662d #f4a03e #7f3c4c', '#b9a25a #9a8248', SNOW, GROUND.red),
+    dress({ litter: 1, sway: .6 }, OAK, '#8c4a1e #dc7a26 #f6a836 #fbcd50 #a8983a', '#b9a25a #9a8248', SNOW, GROUND.rust),
+    dress({ leaves: .9, litter: 1, sway: .6 }, '#3a2f2c #66554a #8e7b69 #75804f', '#722828 #c8402a #ee7030 #f8a840 #8f4054', '#b9a25a #9a8248', SNOW, GROUND.red),
   ],
   apple: [                                             // in blossom, in leaf, with red apples
     dress({ leaves: .9, flowers: 1, sway: .6 }, APPLE, '#8f8a62 #dcb6b8 #f9e3e0 #fdf3e8 #b7a5c2', '#fdf5f2 #f3bccb', SNOW, '#f0dfe0 #e3b7c3 #76a045'),
@@ -56,7 +56,7 @@ const DRESSES = {
   bush: [                                              // white blossom, green, red and orange
     dress({ flowers: 1, sway: .7 }, APPLE, '#466a34 #7da646 #b8cf62 #d8d884 #6a9c70', '#fbf8ee #e9ecd2', SNOW, GROUND.spring),
     dress({ sway: .7 }, APPLE, '#2c563e #52863c #90b04c #bab954 #458270', '#d4d08a #b0ba5a', SNOW, GROUND.summer),
-    dress({ litter: .8, sway: .7 }, APPLE, '#5f2a26 #b4472c #e07c32 #f0b24a #8a5a50', '#d23a28 #e8703a', SNOW, GROUND.red),
+    dress({ litter: .8, sway: .7 }, APPLE, '#682c26 #b8482c #e07c34 #f2b44a #8e5c50', '#d23a28 #e8703a', SNOW, GROUND.red),
   ],
   rose: [                                              // pink flowers, then red hips
     dress({ flowers: .55, sway: .7 }, APPLE, '#244a34 #4a7c42 #86a650 #b0b45a #3f7a68', '#ef7fa2 #f7b9c8', SNOW, GROUND.summer),

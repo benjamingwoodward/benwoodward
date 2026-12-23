@@ -9,7 +9,7 @@ const { random } = Math;
 
 export class Paint {
   constructor(desk, music) {
-    Object.assign(this, { desk, music, fresh: 1, last: -9, rest: 0, drawn: -9, waiting: 0, number: 0 });
+    Object.assign(this, { desk, music, fresh: 1, last: -9, rest: 0, drawn: -9, waiting: 0, number: 0, finished: false });
     this.canvas = desk.to(desk.music, 1);
     music.hear = beat => this.beat(beat);
   }
@@ -64,10 +64,11 @@ export class Paint {
   /** The music tells every beat that it is about to play. climb: 0 to 1 while everything rises to the summit, otherwise nothing. */
   beat({ at, chord, climb }) {
     const { desk } = this;
-    if (climb !== undefined) {                                                                    // the whole island is being painted, all the way to the horizon
-      const strokes = LIFT[climb * 4];
+    if (climb !== undefined) {                                                                    // the whole island is being painted, all the way to the horizon. That happens only once
+      const strokes = this.finished ? 0 : LIFT[climb * 4];
       for (let i = 0; i < strokes; i++) this.stroke(Math.max(at - .3 + i * BEAT / strokes, desk.now), climb ? 1.3 - climb : .5, mix(.2, 1, climb));
-      if (!climb) desk.play('wave', { when: at + BEAT, volume: .24, hall: .3, to: this.canvas });
+      if (!climb && !this.finished) desk.play('wave', { when: at + BEAT, volume: .24, hall: .3, to: this.canvas });
+      this.finished ||= climb === .75;
       this.waiting = mix(.45, 1.1, climb);
     }
     if (!this.waiting) return;

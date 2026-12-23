@@ -6,6 +6,7 @@
 - The first screen is limited in height. Crawlers open pages in windows ten thousand pixels high, and the island would otherwise push the story out of the picture.
 - Title, description, canonical address and link previews come from `src/data/search.ts`. `max-image-preview:large` lets results show the photos large.
 - The island does not load for visitors who land in the article, so it does not slow them down.
+- A wrong address answers with the status 404 and is not listed.
 
 ## Photos
 
@@ -22,14 +23,19 @@
 
 ## After publishing
 
-These steps need the live site or an account, so nobody has done them yet:
+These steps need the live site or an account, so nobody has done them yet. In this order:
 
-1. Open an old address, such as `/marathon.jpg`, and see that it lands on the new photo.
-2. In Google Search Console, submit `https://benwoodward.bio/sitemap.xml` and ask for a new look at the homepage.
-3. Run the homepage through the Rich Results Test and PageSpeed Insights.
-4. Share the link once in a chat, to see the preview picture.
+1. Open the homepage on a laptop and on a phone, and drive a little.
+2. Open an old address, such as `/marathon.jpg`: it lands on the new photo. Open a wrong one, such as `/nothing-here`: it says that this road isn't on the map.
+3. Put `https://benwoodward.bio/` into the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) and inspect it. It shows the winter night, and LinkedIn forgets the preview it had saved.
+4. Paste the address into a new post on X, look at the preview, and do not send it. X keeps old previews for about a week and has no button to renew them. `https://benwoodward.bio/?v=2` shows the new one at once.
+5. Open the property for `benwoodward.bio` in [Google Search Console](https://search.google.com/search-console). If there is none, add it as a domain, with the DNS record that Google shows.
+6. Submit `https://benwoodward.bio/sitemap.xml` there under Sitemaps.
+7. Inspect `https://benwoodward.bio/` there, test the live address and request indexing.
+8. Run the homepage through the [Rich Results Test](https://search.google.com/test/rich-results). It finds a profile page without errors.
+9. Name `https://benwoodward.bio/` as the website in the profiles on LinkedIn, GitHub and X.
 
-Google takes days to weeks to show new photos and decides on its own which ones it shows. Links from the profiles on LinkedIn, GitHub and X to this site help it to connect the name with the photos.
+Google takes days to weeks to show new photos and decides on its own which ones it shows. The links from the profiles help it to connect the name with the photos. In Search Console, the results for the search type Image show later which photos appear.
 
 ## Sources
 

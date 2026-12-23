@@ -23,6 +23,8 @@ import { makeTracks } from './tracks.js';
 import { makeTrails } from './trails.js';
 import { makeWind } from './wind.js';
 
+const PAUSE = 150;                                     // milliseconds before each of the things that come late
+
 export function makeAir(kit) {
   const { U, renderer } = kit, group = new T.Group(), sky = new T.Group();
   U.uPixel = { value: 1 };                             // the size of one real pixel, in thousandths of the picture's height
@@ -37,9 +39,14 @@ export function makeAir(kit) {
   sky.name = 'night sky';
   for (const thing of things) if (thing.group && !thing.late) join(thing);
 
-  /** What is seen only in winter, at night or after a slide comes when the first pictures are there. Its shaders are translated one after the other, and nobody waits for them. */
+  /**
+   * What is seen only in winter, at night or after a slide comes when the first pictures are there, so that nobody has to wait until its shaders are translated.
+   * It comes one by one, because some browsers stop for each of them.
+   */
   const bringLate = async camera => {
     for (const thing of things.filter(({ late }) => late)) {
+      await new Promise(done => setTimeout(done, PAUSE));
+      if (gone) return;
       await renderer.compileAsync(thing.group, camera, group.parent);
       if (gone) return end(thing.group);
       join(thing);

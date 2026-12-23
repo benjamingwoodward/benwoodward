@@ -9,7 +9,7 @@ const DOWN = [0, -1, 0];
  * Covers heads [{ at, size }] with leaves. middle: the heart of the crown. leaf: length of one spray in meters.
  * flowers: share of the light touches that are flowers or fruit, where the dress has them.
  */
-export function foliage(t, heads, { middle, leaf = .44, flowers = 0 }) {
+function foliage(t, heads, { middle, leaf = .44, flowers = 0 }) {
   const inside = (p, me) => heads.some(({ at, size }, i) => { if (i === me) return false; const o = add(p, at, -1); return (o[0] / size[0]) ** 2 + (o[1] / size[1]) ** 2 + (o[2] / size[2]) ** 2 < .5; });
   heads.forEach(({ at, size }, me) => {
     const [a, b, c] = size, area = 4.2 * Math.PI * (a * b + b * c + a * c) / 3 / (leaf * leaf), tint = t.about(.07), warm = t.random();

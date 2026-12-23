@@ -115,6 +115,8 @@ const onCard = ({ photos }: Chapter) => {
   const last = photos.findIndex(photo => (width += photo.width / photo.height) > 1.75);
   return last < 0 ? photos.length : last + 1;
 };
+/** Photos of pencil on paper. They are pale, so the style sheet gives them more contrast. */
+const pencil = ["drawing", "warning"];
 const summit = story[story.length - 1];
 ---
 <div class="hud" data-state="loading" data-new>
@@ -181,13 +183,14 @@ const summit = story[story.length - 1];
     </div>
   </div>
 
-  {/* the names of the places on the water. Each is a way to begin right there. On upright screens the start is only a hint for the eye: the button above does the same */}
+  {/* the names of the places on the water. Each is a way to begin right there. The one that is read first, at the top left, says that the numbers are ages.
+      On upright screens the start is only a hint for the eye: the button above does the same */}
   {names.map(({ view, size, places }) => (
     <ol class={`names ${view}`} style={size} aria-label="Places on the island" aria-hidden={view === "tall" ? "true" : undefined}>
       {places.map(({ id, place, stamp, age, side, foot, from, style }) => (
         <li data-stop={id} data-side={side} data-foot={foot} data-from={from} style={style}>
           <i></i>
-          <button type="button" data-jump={id} tabindex={view === "tall" ? -1 : undefined}><span>{place}{id === "start" && <b class="new"> here</b>}</span><small aria-hidden="true">{stamp}</small>{age && <span class="sr-only">, {age}</span>}</button>
+          <button type="button" data-jump={id} tabindex={view === "tall" ? -1 : undefined}><span>{place}{id === "start" && <b class="new"> here</b>}</span><small aria-hidden="true">{id === "hack" && "ages "}{stamp}</small>{age && <span class="sr-only">, {age}</span>}</button>
         </li>
       ))}
     </ol>
@@ -196,6 +199,7 @@ const summit = story[story.length - 1];
 
   <p class="corner label"><span>{name}</span><span class="age" hidden>age <b></b></span></p>
   <div class="corner tools">
+    <button type="button" data-tell="wheel" aria-label="Drive for me" aria-pressed="false"><span>Drive for me</span><svg viewBox="0 0 24 18" aria-hidden="true"><circle cx="12" cy="9" r="8.8" /><circle cx="12" cy="9" r="2.4" /><path d="M3.2 9h6.4M14.4 9h6.4M12 11.4v6.4" /></svg></button>
     <button type="button" data-tell="sound" aria-label="Sound" aria-pressed="false"><span>Sound</span><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M1.5 6.2h3.6L10.5 1.5v15L5.1 11.8H1.5z" /><path class="off" d="M15 6l6 6M21 6l-6 6" /><path class="on" d="M14 6a4.4 4.4 0 0 1 0 6M17.2 3a8.8 8.8 0 0 1 0 12" /></svg></button>
     <button type="button" data-tell="map" aria-expanded="false" aria-controls="chart">Map</button>
     <a href="#story" data-tell="read" aria-label="Read it instead"><span>Read it<i> instead</i></span></a>
@@ -230,6 +234,7 @@ const summit = story[story.length - 1];
     <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="40" r="19" /><g class="thumb"><circle cx="32" cy="40" r="8" /></g></svg>
     <p>Thumb down, and pull</p>
   </div>
+  <p class="tip" aria-hidden="true" hidden></p>
   <p class="slip" data-hint="auto-keys" hidden>Press any arrow key to take the wheel</p>
   <p class="slip" data-hint="auto-touch" hidden>Pull anywhere to take the wheel</p>
   <button type="button" class="slip skip" data-tell="skip">Skip</button>
@@ -242,7 +247,7 @@ const summit = story[story.length - 1];
 
   <dialog class="photos" aria-label="Photos">
     <div class="strip" tabindex="-1"></div>
-    <p class="place"></p>
+    <p class="place" role="status"></p>
     <button type="button" class="turn back" data-turn="-1" aria-label="Previous photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5 5 8l5.5 5.5" /></svg></button>
     <button type="button" class="turn on" data-turn="1" aria-label="Next photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5 11 8l-5.5 5.5" /></svg></button>
     <button type="button" class="plain away">Close</button>
@@ -272,7 +277,7 @@ const summit = story[story.length - 1];
                 <div class="prints">
                   {chapter.photos.map((photo, i) => (
                     <button type="button" class="print" data-photo={i} data-spare={i >= shown ? "" : undefined} data-caption={photo.caption} style={`--shape:${(photo.width / photo.height).toFixed(3)}`} aria-label={`Photo ${i + 1} of ${chapter.photos.length}: ${photo.caption}`}>
-                      <Photo photo={photo} sizes="(orientation: portrait) 40vw, 20rem" eager /><canvas></canvas>
+                      <Photo photo={photo} sizes="(orientation: portrait) 40vw, 20rem" eager class={pencil.includes(photo.id) ? "pencil" : undefined} /><canvas></canvas>
                     </button>
                   ))}
                 </div>

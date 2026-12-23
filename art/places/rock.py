@@ -19,6 +19,7 @@ LINES = [(island.road, .7), *((line, .5) for line, _ in island.lanes.values()), 
 ROADS = corridor(island.road, .62) + [b for line, _ in island.lanes.values() for b in corridor(line, .45)] + corridor(WALL, 3.3) + corridor(LAST, 0) + corridor(RUN, .9, 2)
 ROOMS = [place_room(n) for n in PLACES if n not in ('top', 'church', 'redo')] + [room(-6.2, 6.2, -5.7, 5.7, 16.22, 40, 0, PLACES['top']['at']), room(-10.25, 10.25, -4.6, 4.6, 12.65, 43, 38, (20.6, -16.9)), room(-2.7, .3, -2.7, 2.7, 16.58, 40, 20, (10.5, 7.5))]                         # the parcel hall, and the doorstep of the lighthouse
 ROOMS += [room(-36.15, -20.5, 13.2, 25.3, 7.9, 30), room(-38.0, -30, 12.3, 18.8, 0, 4.9), room(-36.95, -30, 12.3, 18.8, 4.8, 20)]                                                                                             # the churchyard and its stairs
+x, y, _, t = road_at(342.3, float(island.road[684, 3]) + .9); ROOMS.append(room(-2.3, 2.3, -.4, 3.3, 7.6, 40, t - 90, (x, y)))                                                                                       # the last house before the finish leans on the hill
 RAMP = room(2.6, 15.2, -36.0, -29.4, 4.7, 20)           # below the start of the soapbox run the ground stays open
 OTHERS = Neighbors(skip=('rock', 'way', 'top', 'isles', 'test', 'animals', 'props', 'defender', 'ground-mesh', 'island', 'grove'))
 TIMBER = '#8a6b52'
@@ -198,7 +199,7 @@ if DONE:
         for x, y in ((-14.6, 6.4), (-14.8, -5.6)):     # two lanterns that somebody lights every evening
             z = on(x, y); k.box(.26, .26, .34, (x, y, z), col='lamp', m='led', b=.03, seg=1, glow=.9); k.box(.36, .36, .10, (x, y, z + .34), col='char', m='metal', b=.02, seg=1, top=(.5, .5)); k.lamp(x - .5, y, z + .7, 8, p=1.4, size=.12, halo=1.2)
     if not ONLY or 'summit' in ONLY:
-        for kind, x, y, h in (('pine', 9.8, -4.4, None), ('pine', 2.2, -8.6, 3), ('spruce', 13.8, 2.8, None)): tree(kind, x, y, h=h)
+        for kind, x, y, h in (('pine', 9.8, -4.4, None), ('pine', 2.2, -8.6, 3), ('spruce', 13.8, 2.8, 3.2)): tree(kind, x, y, h=h)       # the one behind the cabin stays below its roof
     if not ONLY or 'shore' in ONLY:
         for kind, x, y in (('pine', 3.6, 61.4), ('pine', 6.8, 59.8), ('pine', 29.6, 54.2), ('pine', 62.4, 49.6)): tree(kind, x, y)
     wall = []                                          # where rock stands beside the road, the car should not drive into it

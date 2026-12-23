@@ -42,6 +42,12 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
   return g;
 }
 
+/** A shape can have a second, shorter list of triangles behind the first one, see lighten in afar.js. short: draws that one from now on. */
+export function chooseList(geometry, short) {
+  const { whole } = geometry.userData, rest = geometry.index.count - whole;
+  if (short && rest) geometry.setDrawRange(whole, rest); else geometry.setDrawRange(0, whole);
+}
+
 /** Where every node of a place rests on the island. */
 function restsOf(nodes) {
   const rests = {}, find = id => rests[id] ??= restOf(nodes[id]).premultiply(nodes[id].parent ? find(nodes[id].parent) : new T.Matrix4());

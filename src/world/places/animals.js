@@ -175,17 +175,14 @@ export function create(world) {
 
   return {
     tick(dt) {
+      herd.clear();
       for (const animal of list) {
         const { at, home, life } = animal, awake = away(home, car) < AWAKE;
         if (!awake && !animal.awake) continue;
         animal.awake = awake;
         animal.distance = away(at, car);
         if (awake) life.tick(dt, animal.distance); else { at.copy(home); animal.yaw = animal.facing; life.rest?.(); }
-        herd.show(animal);
-      }
-      for (const { parts, herd: animals } of herd.kinds) {
-        const yes = animals.some(({ awake, distance, at }) => awake && (distance < NEAR || sees(at, 1.5)));
-        for (const { meshes } of parts) for (const mesh of meshes) mesh.visible = yes;
+        if (awake && (animal.distance < NEAR || sees(at, 1.5))) herd.show(animal);
       }
     },
     honk() { for (const { awake, distance, life } of list) if (awake && distance < HEARD) life.scare?.(); },

@@ -1,14 +1,15 @@
-// Checks the finished homepage the way readers, search engines and screen readers meet it.
+// Checks the finished homepage the way readers, search engines and screen readers meet it, and the page for wrong addresses.
 //   npm run build && npm run test:page
 // CHROMIUM_PATH selects an installed Chromium. QA_OUTPUT is where the screenshots go, if set.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { share, town } from "../src/data/poster.ts";
 import { name, photos, portraits, story } from "../src/data/story.ts";
-import { get, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
+import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within } from "./testing.mjs";
 
 const site = "https://benwoodward.bio";
 const hits = [];
@@ -21,7 +22,7 @@ const { address: base, stop } = await serveSite(async (request, response, pathna
   }
   // The script that counts visitors for Vercel only exists over there.
   if (pathname.startsWith("/_vercel/")) return response.writeHead(200, { "Content-Type": "text/javascript" }).end();
-  response.writeHead(404).end();
+  await leadsNowhere(response);
 });
 
 const { check, finish } = makeChecks();
@@ -363,6 +364,36 @@ await check("Each visit is counted once, with its time on the page", async () =>
   assert.match(visit.id, /^[A-Za-z0-9-]{8,64}$/);
   assert.equal(visit.path, "/");
   assert.ok(later.length > 0 && later.every(({ id, duration }) => id === visit.id && duration >= 1000));
+  await close();
+});
+
+// ---------------------------------------------------------------- a wrong address
+
+await check("A wrong address gets a small page that shows the way back, in windows of all sizes", async () => {
+  const path = "/a/road/that/nobody/built", answer = await get(base + path), lost = await answer.text();
+  assert.equal(answer.status, 404);
+  assert.match(lost, /<meta name="robots" content="noindex"/);
+  const scripts = [...lost.matchAll(/<script[^>]*>[^]*?<\/script>/g)].map(([script]) => script);
+  assert.ok(scripts.length > 0 && scripts.every(script => html.includes(script)), "it counts the visit just like the homepage, and has no other script");
+
+  const { page, requests, close } = await open({ path });
+  assert.ok((await page.title()).includes(name));
+  assert.equal(await page.locator("h1").count(), 1);
+  const links = page.locator("a");
+  assert.deepEqual(await links.evaluateAll(all => all.map(link => [link.textContent, link.getAttribute("href")])), [["Back to the island", "/"], ["Read the story", "/#story"]]);
+  for (const link of await links.all()) {
+    await page.keyboard.press("Tab");
+    assert.ok(await link.evaluate(link => link === document.activeElement && getComputedStyle(link).outlineStyle === "solid"), "the keyboard reaches both links, and one can see it");
+  }
+  for (const [width, height] of [[360, 640], [390, 844], [740, 360], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]]) {
+    await page.setViewportSize({ width, height });
+    const outside = await page.locator("h1, a, .car").evaluateAll(parts => parts.filter(part => { const { left, top, right, bottom } = part.getBoundingClientRect(); return left < 0 || top < 0 || right > innerWidth || bottom > innerHeight; }).map(part => part.textContent.trim() || "the car"));
+    assert.deepEqual([outside, await page.evaluate(() => document.documentElement.scrollWidth)], [[], width], `at ${width} x ${height}`);
+    if (process.env.QA_OUTPUT) await page.screenshot({ path: join(process.env.QA_OUTPUT, `lost-${width}.png`), animations: "disabled" });
+  }
+  let sent = 0;
+  for (const file of new Set(requests)) if (!/^\/(_vercel|api)\//.test(file)) sent += gzipSync(await (await get(base + file)).arrayBuffer()).length;
+  assert.ok(sent < 60_000, `the page and its files are ${sent} bytes`);
   await close();
 });
 

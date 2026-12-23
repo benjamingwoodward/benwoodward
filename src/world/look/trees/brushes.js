@@ -2,7 +2,7 @@
 // Same kind of picture as ../brushes.js: 4 x 8 strokes, slope of the paint, streaks of a second color, and how much paint there is.
 
 /** Where each kind starts, and how many variants it has. A row holds four. When a stroke is very wide on the screen it falls apart, and its parts take any brush of the same row. */
-export const MARK = { long: [0, 1], flick: [1, 1], leaf: [2, 2], loaded: [4, 2], dry: [6, 2], dab: [8, 4], leaves: [12, 4], hanging: [16, 4], needles: [20, 4], tuft: [24, 4], twigs: [28, 2], haze: [30, 2] };
+export const MARK = { long: [0, 1], flick: [1, 1], leaf: [2, 2], loaded: [4, 2], dry: [6, 2], dab: [8, 4], leaves: [12, 2], spray: [14, 2], hanging: [16, 4], needles: [20, 4], tuft: [24, 4], twigs: [28, 2], haze: [30, 2] };
 
 /** Draws height (red), how much paint there is (green) and the share of the second color (blue). x runs along a stroke, y across it. */
 export const LEAF_SHAPE = /* glsl */`
@@ -53,12 +53,12 @@ void main() {
   if (row < 1.) { if (id.x < 1.) bristles(p, s, .55, .25, .2); else if (id.x < 2.) bristles(p, s, .85, .95, .3); else broad(p, s); }
   else if (row < 2.) { if (id.x < 2.) bristles(p, s, .92, 0., .35); else bristles(p, s, .08, 0., .3); }
   else if (row < 3.) bristles(p, s, .9, .15, 1.);
-  else if (row < 4.) {                                   /* leaves: a loose handful, pointing away from the twig. 1.5 widths long */
-    p.x *= 1.5;
-    for (float i = 0.; i < 15.; i++) {
-      float a = h1(s * 7. + i * 1.7), b = h1(s * 11. + i * 2.9), turn = i * 2.4 + s, far = sqrt((i + .5) / 15.), big = .22 + .16 * b;
-      vec2 at = vec2(.75, 0.) + vec2(cos(turn) * .55, sin(turn) * .34) * far; float way = at.y * 1.6 + (a - .5) * 1.5; vec2 e = vec2(cos(way), sin(way)) * big * .5;
-      leaf(p, at - e, at + e, .075 + .045 * a, 1., s * 13. + i);
+  else if (row < 4.) {                                   /* leaves: a loose handful, pointing away from the twig. spray: many tiny ones with air between them. 1.5 widths long */
+    bool tiny = id.x > 1.; float many = tiny ? 20. : 15.; vec2 wide = tiny ? vec2(.55, .35) : vec2(.55, .34); p.x *= 1.5;
+    for (float i = 0.; i < many; i++) {
+      float a = h1(s * 7. + i * 1.7), b = h1(s * 11. + i * 2.9), turn = i * 2.4 + s, far = sqrt((i + .5) / many), big = tiny ? .13 + .19 * b : .22 + .16 * b;
+      vec2 at = vec2(.75, 0.) + vec2(cos(turn), sin(turn)) * wide * far + (tiny ? .20 : 0.) * (vec2(h1(s * 5. + i * 4.3), h1(s * 3. + i * 5.9)) - .5); float way = at.y * 1.6 + (a - .5) * (tiny ? 2.4 : 1.5); vec2 e = vec2(cos(way), sin(way)) * big * .5;
+      leaf(p, at - e, at + e, tiny ? .026 + .28 * big : .075 + .045 * a, 1., s * 13. + i);
     }
   }
   else if (row < 5.) {                                   /* hanging: a birch twig with small leaves. 3 widths long */
@@ -86,21 +86,24 @@ void main() {
     }
     paint.y *= smoothstep(.5, .48, abs(p.y)) * smoothstep(1.3, 1.27, p.x);
   }
-  else if (id.x > 1.) {                                  /* haze: a bare crown from far away, a few broken lines. 1.8 widths long */
+  else if (id.x > 1.) {                                  /* haze: a net of the finest twigs. The film between its lines is too thin to be seen, only from far away, where both melt into one, it makes a veil. 1.8 widths long */
     p.x *= 1.8;
-    for (float i = 0.; i < 11.; i++) {
-      float a = h1(s * 7. + i * 1.7), b = h1(s * 3. + i * 2.9), way = (a - .5) * 1.7; vec2 at = vec2(.12 + 1.45 * fract(i * .618 + b * .3), (b - .5) * .62), e = vec2(cos(way), sin(way)) * (.20 + .16 * b);
-      twig(p, at - e, at + e, .036, .020, s * 5. + i);
+    for (float k = 0.; k < 5.; k++) {
+      float r = h1(s * 3. + k * 2.3), y0 = (k - 2.) * .07; vec2 a = vec2(.02 + .16 * r, y0), e = normalize(vec2(1., (k - 2.) * .17 + .12 * (r - .5))); twig(p, a, a + e * (1.1 + .5 * r), .013, .005, s + k);
+      for (float i = 0.; i < 8.; i++) {
+        float q = h1(s * 7. + k * 5. + i * 1.7), z = h1(s * 9. + k * 3. + i * 2.9), side = z < .5 ? 1. : -1.; vec2 c = a + e * (.10 + .13 * i + .10 * q), f = normalize(e + vec2(0., side * (.25 + .5 * q))); twig(p, c, c + f * (.14 + .30 * z * z), .009, .004, s * 5. + i + k);
+      }
     }
-    paint.y *= smoothstep(.5, .46, abs(p.y)) * smoothstep(1.8, 1.74, p.x) * smoothstep(0., .05, p.x);
+    float film = smoothstep(.5, .2, abs(p.y) + .16 * n2(p * 9. + s)) * smoothstep(1.75, 1.1, p.x) * smoothstep(0., .3, p.x);
+    paint.y = max(paint.y * smoothstep(.5, .47, abs(p.y)) * smoothstep(1.8, 1.76, p.x), .27 * film);
   }
   else {                                                 /* twigs: the end of a bare branch. 1.8 widths long */
     p.x *= 1.8; vec2 a = vec2(0., 0.), way = vec2(1., (h1(s) - .5) * .25);
     for (float i = 0.; i < 8.; i++) {
-      vec2 b = a + normalize(way) * .215; twig(p, a, b, .024 - i * .0022, .022 - i * .0022, s + i);
+      vec2 b = a + normalize(way) * .215; twig(p, a, b, .019 - i * .0017, .0175 - i * .0017, s + i);
       float side = mod(i, 2.) * 2. - 1., r = h1(s * 7. + i), l = (.46 - .035 * i) * (.7 + .5 * r); vec2 e = normalize(way + vec2(0., side * (.75 + .5 * r))), c = a + e * l;
-      twig(p, a, c, .017, .008, s * 3. + i); vec2 m = a + e * l * .45; twig(p, m, m + normalize(e + vec2(.7, -side * .35)) * l * .55, .012, .007, s * 5. + i);
-      m = a + e * l * .7; twig(p, m, m + normalize(e + vec2(.2, side * .8)) * l * .35, .010, .007, s * 9. + i);
+      twig(p, a, c, .013, .006, s * 3. + i); vec2 m = a + e * l * .45; twig(p, m, m + normalize(e + vec2(.7, -side * .35)) * l * .55, .009, .005, s * 5. + i);
+      m = a + e * l * .7; twig(p, m, m + normalize(e + vec2(.2, side * .8)) * l * .35, .008, .005, s * 9. + i);
       a = b; way += vec2(0., (h1(s * 3. + i * 1.9) - .5) * .5 - a.y * .8);
     }
     paint.y *= smoothstep(.5, .48, abs(p.y));

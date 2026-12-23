@@ -2,9 +2,11 @@
 //
 //   lines.js     finds the lines of a model, in the background worker, with faces.js, edges.js and neighbors.js
 //   outlines.js  the same for the view from the air, with bodies.js, doubles.js, feet.js (where things meet the ground), hill.js and crowns.js (trees)
+//   snow.js      which lines of snow are left out
 //   table.js     how lines are stored                      ribbons.js   draws them
 //   plan.js      the lines on the ground: road, coast      contour.js   finds lines of equal height
 //   notes.js     names and measures                        letters.js   the alphabet
+//   grove.js     the plants beside the road                clouds.js    the outlines of their crowns
 //   paper.js     what things are drawn on, as a shader     sheet.js     the same from the air: the sheet of the page
 //   arrival.js   where the paint has arrived, for everybody
 import * as T from 'three';
@@ -12,12 +14,14 @@ import { plantsOf, sunkIn } from '../trees/planting.js';
 import { makeArrival } from './arrival.js';
 import { drawCrowns } from './crowns.js';
 import { drawFoot } from './feet.js';
+import { drawPlant } from './grove.js';
 import { drawHill } from './hill.js';
 import { noteIsland } from './notes.js';
 import { planOf } from './plan.js';
 import { makeRibbons, SEEN } from './ribbons.js';
 import { sheetUniforms, updateSheet } from './sheet.js';
-import { KIND, LineTable, SHORT } from './table.js';
+import { liesFlat, withoutLow } from './snow.js';
+import { LineTable } from './table.js';
 
 const DRAW = 1.8, DRAW_PLAN = 4, WRITE = 4;            // seconds in which the lines of a place draw themselves, those on the ground, and in which the notes are written
 const LATE = .3;                                       // seconds in which a place gets its lines on the sheet, when it comes after the visit has begun. Its windows are lit at once
@@ -66,11 +70,12 @@ export function makeDrawing({ stage, U }) {
         const { lines, moves } = mesh.userData;
         if (!lines) continue;
         mesh.userData.lines = null;
-        if (moves || name === 'defender') { if (lines.near.length) show(lines.near, mesh, DRAW, SEEN.near); continue; }
-        near.append(lines.near);
+        if (moves || name === 'defender') { const own = new LineTable().append(lines.near).append(lines.drift); if (own.rows) show(own.done(), mesh, DRAW, SEEN.near); continue; }
+        near.append(lines.near).append(withoutLow(lines.drift, ground));
         if (!onSheet) continue;
-        far.append(lines.far);
-        for (const body of lines.bodies) drawFoot(far, mesh.geometry.attributes.position.array, body, ground);
+        const corners = mesh.geometry.attributes.position.array, snow = lines.snow.filter(({ index }) => !liesFlat(corners, index, ground));
+        for (const rows of [lines.far, ...snow.map(({ rows }) => rows)]) far.append(rows);
+        for (const body of [...lines.bodies, ...snow.map(({ foot }) => foot)]) drawFoot(far, corners, body, ground);
         if (lines.tops) tops.push(lines.tops);
       }
       drawHill(far, tops, ground);
@@ -79,19 +84,10 @@ export function makeDrawing({ stage, U }) {
       showFar(far);
       showFar(crowns, true);
     },
-    /**
-     * Adds the lines of plants that stand in many places: one draw call per list. copies: [{ plant, x, y, z, turn, size }].
-     * plant.lines: [[x, y, z, x, y, z, weight], ...], where 1 is an axis, .6 an outline and .3 something fine. From far away only outlines are left.
-     */
+    /** Adds the lines of plants, as they are seen from the road: one draw call per list. copies: see drawPlant. */
     plant(copies) {
       const table = new LineTable(4096);
-      for (const { plant: { lines }, x, y, z, turn, size } of copies) {
-        const c = Math.cos(turn) * size, s = Math.sin(turn) * size, place = (a, b, e) => [x + a * c + e * s, y + b * size, z + e * c - a * s];
-        for (const [a, b, e, p, q, r, weight] of lines) {
-          const reach = Math.hypot(p - a, q - b, r - e) * size / SHORT;
-          table.add([...place(a, b, e), ...place(p, q, r)], weight === 1 ? { kind: KIND.axis, weight: .3, reach: reach * .5 } : { weight, reach: weight < .6 ? reach * .5 : reach * 2 });
-        }
-      }
+      for (const copy of copies) drawPlant(table, copy, info.road);
       showNear(table);
     },
     arrive: arrival.arrive,

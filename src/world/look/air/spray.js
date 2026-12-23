@@ -10,27 +10,28 @@ export const DENSE = [.33, .5, .85, 1];                 // and which share of wh
 /**
  * life: seconds. fall: how it is pulled down, in m/s2, or up if negative. drag: how soon the air stops it, per second. from, to: width at the beginning and
  * at the end, in meters. long: length by width. fast: what speed adds to the length, in seconds. spin: turns per second. much, cover, blur: see dabs.js.
- * flat: 1 for bits of paper that turn over and over. light: 1 for what shines by itself. thin: 1 for what the sun shines through.
+ * flat: 1 for bits of paper that turn over and over. light: 1 for what shines by itself. thin: how much sun shines through it. Dust is brighter than the road it comes from.
+ * most: how long it may be on the screen, in thousandths of the picture's height. The camera drives through all this, and right in front of it a leaf would be a block.
  */
 const KINDS = {
-  powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .10, to: .50, long: 1.6, fast: .06, spin: 0, much: .66, cover: 1, blur: .50, brush: BRUSH.dab },
-  dust: { life: 1.6, fall: -.12, drag: 2.7, from: .14, to: .80, long: 1.7, fast: .04, spin: 0, much: .46, cover: .95, blur: .55, brush: BRUSH.dab },
-  sand: { life: .95, fall: 6, drag: 1.2, from: .045, to: .15, long: 1.6, fast: .035, spin: 0, much: .85, cover: 1, blur: .10, brush: BRUSH.dab },
-  grass: { life: 1.05, fall: 7.5, drag: .9, from: .04, to: .035, long: 4, fast: 0, spin: 1.4, much: 1, cover: 1, blur: 0, brush: BRUSH.flick },
-  water: { life: 1.0, fall: 9, drag: .5, from: .11, to: .07, long: 1.4, fast: .17, spin: 0, much: .95, cover: .9, blur: 0, brush: BRUSH.flick },
-  leaf: { life: 2.3, fall: 1.9, drag: 2.1, from: .14, to: .12, long: 1.6, fast: 0, spin: .8, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, thin: 1 },
-  paint: { life: 1.8, fall: 5.2, drag: .8, from: .14, to: .10, long: 2.6, fast: .06, spin: .15, much: 1, cover: 1, blur: 0, brush: BRUSH.loaded },
-  breath: { life: 2.8, fall: -.40, drag: 2.2, from: .07, to: .52, long: 1.3, fast: .02, spin: 0, much: .30, cover: .9, blur: .60, brush: BRUSH.soft },
-  confetti: { life: 4.8, fall: 2.6, drag: 1.9, from: .13, to: .13, long: 1.6, fast: 0, spin: .5, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, flat: 1, thin: 1 },
-  spark: { life: .72, fall: 9, drag: .4, from: .085, to: .035, long: 2, fast: .10, spin: 0, much: 1, cover: .85, blur: .10, brush: BRUSH.drop, light: 1 },
-  flash: { life: .20, fall: 0, drag: 1, from: .50, to: .95, long: 1, fast: 0, spin: 0, much: .62, cover: 0, blur: 1, brush: BRUSH.soft, light: 1 },
+  powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .10, to: .50, long: 1.6, fast: .06, spin: 0, much: .66, cover: 1, blur: .50, brush: BRUSH.dab, most: 130 },
+  dust: { life: 1.6, fall: -.12, drag: 2.7, from: .14, to: .80, long: 1.7, fast: .04, spin: 0, much: .50, cover: .95, blur: .55, brush: BRUSH.dab, thin: 1.4, most: 150 },
+  sand: { life: .95, fall: 6, drag: 1.2, from: .045, to: .15, long: 1.6, fast: .035, spin: 0, much: .85, cover: 1, blur: .10, brush: BRUSH.dab, most: 90 },
+  grass: { life: 1.05, fall: 7.5, drag: .9, from: .04, to: .035, long: 4, fast: 0, spin: 1.4, much: 1, cover: 1, blur: 0, brush: BRUSH.flick, most: 80 },
+  water: { life: 1.0, fall: 9, drag: .5, from: .11, to: .07, long: 1.4, fast: .17, spin: 0, much: .95, cover: .9, blur: 0, brush: BRUSH.flick, most: 120 },
+  leaf: { life: 2.3, fall: 1.9, drag: 2.1, from: .14, to: .12, long: 1.6, fast: 0, spin: .8, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, thin: 1, most: 32 },
+  paint: { life: 1.8, fall: 5.2, drag: .8, from: .14, to: .10, long: 2.6, fast: .06, spin: .15, much: 1, cover: 1, blur: 0, brush: BRUSH.loaded, most: 90 },
+  breath: { life: 2.8, fall: -.40, drag: 2.2, from: .07, to: .52, long: 1.3, fast: .02, spin: 0, much: .30, cover: .9, blur: .60, brush: BRUSH.soft, most: 90 },
+  confetti: { life: 4.8, fall: 2.6, drag: 1.9, from: .13, to: .13, long: 1.6, fast: 0, spin: .5, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, flat: 1, thin: 1, most: 36 },
+  spark: { life: .72, fall: 9, drag: .4, from: .085, to: .035, long: 2, fast: .10, spin: 0, much: 1, cover: .85, blur: .10, brush: BRUSH.drop, light: 1, most: 120 },
+  flash: { life: .20, fall: 0, drag: 1, from: .50, to: .95, long: 1, fast: 0, spin: 0, much: .62, cover: 0, blur: 1, brush: BRUSH.soft, light: 1, most: 900 },
 };
 const NAMES = Object.keys(KINDS), LONGEST = Math.max(...Object.values(KINDS).map(({ life }) => life)) * 1.3;            // seconds until the last stroke is surely gone
 
 const rgb = (...colors) => colors.map(color => (typeof color === 'string' ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : color));
 /** The colors of each kind, if nobody asks for others. */
 export const COLORS = {
-  powder: rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb'), dust: rgb('#cfa27c', '#b98c6e', '#dcb891', '#a98a86'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
+  powder: rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb'), dust: rgb('#efcda6', '#dfb893', '#f6e0c2', '#cbaaa0'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
   grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: rgb('#e6f2fa', '#bcd8ec', '#ffffff'), leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
   paint: rgb('#e2563c', '#f0b03e', '#3f86c8', '#fff3ea'), confetti: rgb('#e2563c', '#f0b03e', '#3f86c8', '#5c9a47', '#fff3ea', '#e8889c'), spark: rgb('#fff1cc', '#ffd98a', '#ffc060'),
   flash: rgb('#fff1cc'), petal: rgb('#ffe3ea', '#f7c3d0', '#fff6f2'), rubber: rgb('#a9a3b4', '#8d8aa2', '#beb6bc'),
@@ -40,7 +41,7 @@ const row = (name, keys, type = `vec${keys.length}`) => `const ${type} ${name}[$
 const VERTEX = /* glsl */`
 attribute vec4 aBorn, aFling, aTint;                     /* aBorn: where and when. aFling: how fast, and the kind with a random number behind the point */
 ${row('MOVE', ['life', 'fall', 'drag', 'spin'])} ${row('SIZE', ['from', 'to', 'long', 'fast'])}
-${row('LOOK', ['much', 'cover', 'blur', 'brush'])} ${row('SORT', ['flat', 'light', 'thin'])}
+${row('LOOK', ['much', 'cover', 'blur', 'brush'])} ${row('SORT', ['flat', 'light', 'thin', 'most'])}
 /* A cloud in front of the back of the car is hardly there, so that the driver always sees its lamps. */
 float besideCar(vec3 P) {
   vec3 eye = (uCarM * vec4(cameraPosition, 1.)).xyz, q = (uCarM * vec4(P, 1.)).xyz; if (eye.z < 3. || q.z < 1.8) return 1.;
@@ -59,6 +60,7 @@ void main() {
 
   vec3 V = E / dist, D = w - V * dot(w, V), idle = onScreen(own * 40. + t * move.w * 6.28); float speed = length(D), clear_ = 1. - see.z;
   float wid = max(mix(size.x, size.y, pow(age, .6)) * (.7 + .6 * own) * mix(1., smoothstep(1., .72, age), clear_), (2.2 + 1.6 * SORT[kind].y) * dist / uPx), len = wid * size.z + speed * size.w;
+  float fit = min(SORT[kind].w * dist / uPx / len, 1.); wid *= fit; len *= fit;
   D = speed > .4 && move.w < .5 ? normalize(D + idle * speed * .15) : idle;
   vec3 c = tone(fogged(toLinear(aTint.rgb) * (caught(P) * 1.1 + uSunC * .35 * SORT[kind].z), P));
   if (SORT[kind].x > 0.) { float turned = sin(t * (6. + 7. * own) + own * 60.); wid *= .18 + .82 * abs(turned); c *= turned > 0. ? 1.12 : .72; }      /* paper shows its bright side, its edge, its dark side */
@@ -66,7 +68,7 @@ void main() {
   if (see.z == 1.) widest = 1e3;                         /* a glow has no edges, so it may be wide */
   vC = c; vC2 = turnHue(c, (own - .5) * .5, 1.1) * (.80 + .3 * own);
   dab(P, D, len, wid, see.w + floor(own * 3.99), own < .5 ? 1. : -1., .06);
-  look(see.x * smoothstep(0., .05, age) * mix(1. - smoothstep(.35, 1., age), 1., clear_ * clear_) * (see.z > .2 ? besideCar(P) : 1.), see.y, see.z, 0.);
+  look(see.x * smoothstep(0., .05, age) * smoothstep(.6, 2., dist) * mix(1. - smoothstep(.35, 1., age), 1., clear_ * clear_) * (see.z > .2 ? besideCar(P) : 1.), see.y, see.z, 0.);
 }`;
 
 export function makeSpray(kit) {

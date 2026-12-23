@@ -5,6 +5,7 @@
 // This makes src/data/island-lines.json and the pictures in public/island. Run it again when something on the island has moved:
 //   npm run drawing [-- <folder with the world files> [<folder of the site, to write somewhere else>]]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { bigBodies, isRock, steepOnly } from '../src/world/look/drawing/bodies.js';
 import { contour } from '../src/world/look/drawing/contour.js';
@@ -15,6 +16,7 @@ import { noteIsland } from '../src/world/look/drawing/notes.js';
 import { outlinesOf } from '../src/world/look/drawing/outlines.js';
 import { planOf } from '../src/world/look/drawing/plan.js';
 import { ISLETS } from '../src/world/look/drawing/sheet.js';
+import { liesFlat, SNOW } from '../src/world/look/drawing/snow.js';
 import { KIND } from '../src/world/look/drawing/table.js';
 import { plantsOf, sunkIn } from '../src/world/look/trees/planting.js';
 import { story } from '../src/world/story.js';
@@ -81,10 +83,10 @@ const outlines = tableOf('outlines'), sunk = sunkIn(places);
 for (const { name, nodes, big, step, spots } of places) {
   const pieces = big ? unpackPieces(await open(big.file), big.pieces, step) : [], tops = [];
   for (const i of nodes.static?.big ?? []) {
-    const piece = pieces[i], bodies = bigBodies(piece), solid = bodies.filter(body => !isRock(body));
+    const piece = pieces[i], bodies = bigBodies(piece), solid = bodies.filter(body => !isRock(body)), flat = new Set(solid.filter(({ index, material }) => material === SNOW && liesFlat(piece.position, index, ground)));
     things.push({ chapter: chapterOf(name), ...piece });
-    for (const { from, to, ...look } of outlinesOf(piece, solid, i + 1)) outlines.add([...from, ...to], look);
-    for (const body of steepOnly(piece, solid)) drawFoot(outlines, piece.position, body, ground);
+    for (const { body, from, to, ...look } of outlinesOf(piece, solid, i + 1)) if (!flat.has(body)) outlines.add([...from, ...to], look);
+    for (const body of steepOnly(piece, solid.filter(body => !flat.has(body)))) drawFoot(outlines, piece.position, body, ground);
     tops.push(topsOf(piece, bodies.filter(isRock)));
   }
   drawHill(tableOf('cliffs'), tops.filter(Boolean), ground);
@@ -97,10 +99,17 @@ for (const { name, nodes, big, step, spots } of places) {
 const windows = places.flatMap(place => place.windows).filter(({ at }) => near(at));
 const drawings = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, drawSheet(name, view, { ground, things, lines, windows })]));
 const kilobytes = bytes => `${(bytes / 1024).toFixed(1)} KB`;
-await mkdir(`${site}/src/data`, { recursive: true });
-await writeFile(`${site}/src/data/island-lines.json`, JSON.stringify(drawings));
+const files = { 'src/data/island-lines.json': JSON.stringify(drawings) };
 for (const [name, drawing] of Object.entries(drawings)) {
   const parts = Object.entries(Object.groupBy([['ground', drawing.ground], ['map', drawing.map], ...drawing.lines], ([part]) => part)).map(([part, all]) => `${part} ${kilobytes(JSON.stringify(all).length)}`);
   console.log(`${name}: ${kilobytes(JSON.stringify(drawing).length)}, that is ${parts.join(', ')}`);
-  for (const [file, bytes] of Object.entries(await drawPoster(name, drawing, `${site}/public`))) console.log(`  ${file} ${kilobytes(bytes)}`);
+  for (const [file, picture] of Object.entries(await drawPoster(name, drawing))) {
+    files[`public${file}`] = picture;
+    console.log(`  ${file} ${kilobytes(picture.length)}`);
+  }
+}
+/* The drawing and its pictures belong together. So they are written at the very end, and nothing has changed if somebody stops this earlier. */
+for (const [file, content] of Object.entries(files)) {
+  await mkdir(dirname(`${site}/${file}`), { recursive: true });
+  await writeFile(`${site}/${file}`, content);
 }

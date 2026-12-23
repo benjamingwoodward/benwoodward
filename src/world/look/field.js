@@ -4,11 +4,12 @@
 import * as T from 'three';
 import { BLOCK, makeBlocks, nearestFirst, outside, sidesOf } from './block.js';
 import { PAINT_LAYER } from './crowd.js';
-export { define } from './pack.js';
 import { thriftOf } from './thrift.js';
+export { define } from './pack.js';
 
 const SIDE = 8, TILES = 4096;                          // cells along the side of a tile, and tiles per picture at most
 const REACH = 2.6;                                     // cells. So far a stroke may stick out of its tile
+const PAINTED = .5;                                    // about this share of the cells gets a stroke, the others are too small or one too many
 
 /** For the vertex shader, after PLACE of strokes.js: the size of the cells, the number of this cell, a rank from 0 to 1 that is spread evenly over neighbors, and `fit`. */
 export const CELL = /* glsl */`
@@ -92,7 +93,7 @@ export class Field {
     this.last.copy(eye);
     sidesOf(camera, this.sides);
     let n = this.collect(eye, px, arrival);
-    if (thrift.weigh(this.group.name || 'field', n * BLOCK * .5, jumped)) n = this.collect(eye, px, arrival);
+    if (thrift.weigh(this.group.name || 'field', n * BLOCK * PAINTED, jumped)) n = this.collect(eye, px, arrival);
     nearestFirst(seen.far, n, seen.order);
     const tiles = blocks.next();
     for (let i = 0; i < n; i++) { const k = seen.order[i]; tiles[i * 3] = seen.x[k]; tiles[i * 3 + 1] = seen.z[k]; tiles[i * 3 + 2] = seen.size[k]; }

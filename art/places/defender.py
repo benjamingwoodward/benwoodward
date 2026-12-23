@@ -699,16 +699,34 @@ def shell(k):
 
 def trim(k, first, rounds=40, ways=40):
     """Takes away what nobody can see from outside. Like peel() in the kit, but with 1600 lines of sight from random points of every face, because the bottom of a groove shows only as a thin stripe.
-    Where more than 5 mm2 of the back of a face can be seen, it gets a dark one, so that no edge ends in nothing. first: from this triangle on, all stay (the skin)."""
-    import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
-    u = k.nodes['static']; P = np.concatenate(u.P); T = P.reshape(-1, 3, 3).astype(float); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); area = np.linalg.norm(n, axis=1) / 2; n = unit(n); rays = RayMeshIntersector(trimesh.Trimesh(P, np.arange(len(P)).reshape(-1, 3), process=False)); chance = np.random.default_rng(1)
-    i = np.arange(rounds * ways); z = 1 - 1.4 * (i + .5) / len(i); D = np.stack([np.sqrt(1 - z * z) * np.cos(i * 2.39996), np.sqrt(1 - z * z) * np.sin(i * 2.39996), z], 1)[chance.permutation(len(i))]; need = np.stack([np.ones(len(T)), 5e-6 * len(i) / np.maximum(area, 1e-12)]); free = np.zeros((2, len(T))); free[:, first:] = np.inf          # free lines of sight, in front and behind
+    What is left can be seen from one side only. seal() finds the faces that need a dark back, so that nobody looks right through the car. first: from this triangle on it is the skin, which stays."""
+    u = k.nodes['static']; P = np.concatenate(u.P); T = P.reshape(-1, 3, 3).astype(float); n = unit(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])); rays = caster(T); chance = np.random.default_rng(1)
+    i = np.arange(rounds * ways); z = 1 - 1.4 * (i + .5) / len(i); D = np.stack([np.sqrt(1 - z * z) * np.cos(i * 2.39996), np.sqrt(1 - z * z) * np.sin(i * 2.39996), z], 1)[chance.permutation(len(i))]; front = np.arange(len(T)) >= first
     for d in np.split(D, rounds):
-        for side, count, enough in zip((1, -1), free, need):
-            t = np.flatnonzero(count < enough); i, j = np.nonzero((side * n[t] @ d.T > .04) & (T[t].mean(1)[:, 2:] + d[None, :, 2] * 2 > .1))          # the eye is at least two meters away, and above the ground
-            if len(i): clear = ~rays.intersects_any((T[t[i]] * chance.dirichlet((1, 1, 1), len(i))[:, :, None]).sum(1) + side * n[t[i]] * .0006, d[j]); np.add.at(count, t[i[clear]], 1)
-    front, back = free >= need; back[first:] = False; B = T[back][:, ::-1].reshape(-1, 3).astype('f'); m = len(B); print(f'{(~front).sum()} of {len(T)} triangles are hidden and go, {back.sum()} get a dark back'); extra = dict(P=B, N=np.repeat(-n[back], 3, 0).astype('f'), C=np.tile(lin(DARK['col']), (m, 1)).astype('f'), mat=np.full(m, MATERIALS['plain'], 'u1'))
+        t = np.flatnonzero(~front); i, j = np.nonzero((n[t] @ d.T > .04) & (T[t].mean(1)[:, 2:] + d[None, :, 2] * 2 > .1))          # the eye is at least two meters away, and above the ground
+        if len(i): front[t[i[~rays.intersects_any(anywhere(T[t[i]], chance) + n[t[i]] * .0006, d[j])]]] = True
+    back = np.zeros(len(T), bool); back[front] = seal(T[front], n[front], front[:first].sum(), chance); B = T[back][:, ::-1].reshape(-1, 3).astype('f'); m = len(B); print(f'{(~front).sum()} of {len(T)} triangles are hidden and go, {back.sum()} get a dark back')
+    extra = dict(P=B, N=np.repeat(-n[back], 3, 0).astype('f'), C=np.tile(lin(DARK['col']), (m, 1)).astype('f'), mat=np.full(m, MATERIALS['plain'], 'u1'))
     for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): old = np.concatenate(getattr(u, key)); setattr(u, key, [old[np.repeat(front, 3)], extra.get(key, np.zeros(m, old.dtype))])
+
+def caster(T):
+    """Finds out quickly which of the triangles T a line meets."""
+    import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
+    return RayMeshIntersector(trimesh.Trimesh(T.reshape(-1, 3), np.arange(len(T) * 3).reshape(-1, 3), process=False))
+
+anywhere = lambda T, chance: (T * chance.dirichlet((1, 1, 1), len(T))[:, :, None]).sum(1)          # a random point on each of the triangles T
+
+def seal(T, n, first, chance, rounds=600, ways=100000):
+    """Finds the faces that need a dark back. Random eyes around the car look at random faces from behind, every second one from where the camera follows the car. A line of sight that meets
+    nothing but backs would come out on the other side of the car. So the skin it went through, or else the face itself, becomes dark on both sides."""
+    rays = caster(T); dark = np.zeros(len(T), bool); area = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1); chase = np.arange(ways) % 2 > 0
+    for _ in range(rounds):
+        f = chance.choice(len(T), ways, p=area / area.sum()); to = anywhere(T[f], chance); turn = np.where(chase, chance.normal(np.pi, .35, ways), chance.uniform(0, 2 * np.pi, ways)); tilt = np.where(chase, chance.uniform(.1, .5, ways), chance.uniform(0, 1, ways) ** 1.5 * 1.3)
+        at = np.stack([np.cos(tilt) * np.sin(turn), np.cos(tilt) * np.cos(turn), np.sin(tilt)], 1) * chance.uniform(4, 8, ways)[:, None] + [0, 0, .85]; d = unit(to - at); live = np.flatnonzero((n[f] * d).sum(1) > 0)
+        for _ in range(12):
+            hit = rays.intersects_first(at[live], d[live]); dark[f[live[hit < 0]]] = True; steep = (n[hit] * d[live]).sum(1); go = (hit >= 0) & (steep > .001) & ~dark[hit]; live, hit, steep = live[go], hit[go], steep[go]
+            f[live] = np.where(hit >= first, hit, f[live]); at[live] += d[live] * (np.maximum(((T[hit][:, 0] - at[live]) * n[hit]).sum(1) / steep, 0) + 3e-5)[:, None]          # on through the back of a face
+    return dark
 
 def facts(k):
     """Points the game asks for."""

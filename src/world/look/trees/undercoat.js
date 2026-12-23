@@ -72,8 +72,9 @@ export function makeUndercoat(kit, { uniforms }, room) {
     if (!shapes.has(solid)) shapes.set(solid, { full: batch.addGeometry(geometryOf(solid, solid.index)), simple: batch.addGeometry(geometryOf(solid, solid.far)), shadow: new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(solid.position, 3)).setIndex(new T.BufferAttribute(solid.shadow, 1)) });
     return shapes.get(solid);
   };
-  /* The light sees the full shapes. They hang in the scene without being visible, that is enough for shadow.js. */
+  /* The light sees the full shapes, without the stems of small plants. They hang in the scene without being visible, that is enough for shadow.js. */
   const cast = (shape, matrix) => {
+    if (!shape.shadow.index.count) return;
     let caster = casters.get(shape);
     if (!caster || caster.count === MANY) {
       casters.set(shape, caster = new T.InstancedMesh(shape.shadow, nothing, MANY));

@@ -1,4 +1,28 @@
 // Everything that can be seen, as one thing: the stage, its light and shadows, and the look that draws them.
+//
+// A look decides how everything is drawn, see look/index.js. createLook(stage) gets the stage and returns:
+//   scene                   where others may add their objects
+//   casters                 its own objects that throw shadows (trees)
+//   lights, air, morning    optional: its own list of lights, one for the island seen from the air, and one for that after the ending, see light.js
+//   material(vertex, fragment, options)   for others who bring their own shapes. The fragment shader may use everything in COMMON, and
+//                           lit(color, P, N, sky, lamp, glow)   how a surface of this color looks at P, with the haze in front of it
+//                           arrived(P, rnd)                     0 to 1: is the point finished, or still a sketch?
+//                           put(color, alpha)                   the end of every shader. All colors are linear
+//   dress(part)             gives new meshes their materials; may take its time and return a promise. See makePart in stage.js.
+//                           mesh.userData.lines holds what drawPiece in painter.js has found
+//   paint(part)             optional: the same part a second time, now with mesh.userData.strokes, what paintPart has found
+//   warm()                  optional: translates all shaders in the background, resolves when that is done
+//   resize(w, h, dpr)       the picture has a new size, in real pixels
+//   quality(level)          0 (weak phone) to 3 (strong computer)
+//   render(camera, time, dt, jumped)   jumped: the camera is somewhere else than a moment ago
+//   follow({ drive, road }) optional, called once: what the car does, for tracks and spray
+//   arrive(x, z, radius)    everything inside this circle shall be finished, the rest may still be a sketch. Called in every frame
+//   arrive('all')           everything shall be finished
+//   arrive('here', x, z, radius)   from now on exactly this circle is finished, and those told right after it. The rest is a sketch (again)
+//   finish()                optional: the sketch itself is complete at once, no line is still being drawn
+//   shake(at, strength)     optional: something has hit the tree at this point, from 0 to 1
+//   dispose()
+// No shader may use more than 16 textures: that is all WebGL 2 promises, and iPhones have no more. The one of the ground uses 14.
 import * as T from 'three';
 import { makeLamplight } from './lamplight.js';
 import { makeLight } from './light.js';
@@ -9,14 +33,14 @@ const ROAD = 30, AIR = 70;                             // meters above the sea: 
 
 /**
  * Resolves when the first picture can be drawn. What loads slowly joins later, without a pause.
- *   createLook  see look/plain.js
+ *   createLook  see above
  *   phone       a small device
  *   casters     more objects that throw shadows
  * The other options go to openStage.
  */
 export async function openView(canvas, createLook, { phone = false, ...options } = {}) {
   const stage = await openStage(canvas, { phone, helpers: phone ? 2 : 4, fineFrom: phone ? 24 : 36, ...options }), { U, camera, renderer, car } = stage;
-  const look = await createLook(stage), casters = [...look.casters], light = makeLight(U, look.lights, look.air), lamplight = makeLamplight(stage.maps, stage.ground.info);
+  const look = await createLook(stage), casters = [...look.casters], light = makeLight(U, look.lights, look.air, look.morning), lamplight = makeLamplight(stage.maps, stage.ground.info);
   const shadow = makeShadow(stage, { size: phone ? 2048 : 4096, casters });
   const sky = new T.Vector3(), lamp = new T.Vector3();
   let first = true;
@@ -39,7 +63,7 @@ export async function openView(canvas, createLook, { phone = false, ...options }
   const high = lands => (lands ? 0 : T.MathUtils.smoothstep(camera.position.y, ROAD, AIR));
 
   /** The light of another place at once, with its shadows. */
-  const cut = s => { light.cut(s, high()); shadow.drawAll(light.next[0]); };
+  const cut = (s, ended) => { light.cut(s, high(), ended); shadow.drawAll(light.next[0]); };
 
   return {
     stage, look, light, shadow, lamplight, cut,
@@ -55,15 +79,15 @@ export async function openView(canvas, createLook, { phone = false, ...options }
       camera.updateProjectionMatrix();
       look.resize(w, h, dpr);
     },
-    /** One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. lands: it is on its way down to the road. */
-    draw(time, dt, s, jumped = false, lands = false) {
+    /** One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. lands: it is on its way down to the road. ended: the drive is over. */
+    draw(time, dt, s, jumped = false, lands = false, ended = false) {
       renderer.info.reset();
       camera.updateMatrixWorld();
-      if (first) cut(s);
+      if (first) cut(s, ended);
       first = false;
       U.uTime.value = time;
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
-      light.update(dt, s, shadow, high(lands));
+      light.update(dt, s, shadow, high(lands), ended);
       shadow.update(dt, light.next);
       stage.sight.update(camera, jumped);
       look.render(camera, time, dt, jumped);

@@ -3,7 +3,7 @@
 import { FLOATS, lengthOf, liftByte, widthOf, WORDS } from './pack.js';
 
 /** What is known about a chunk, number by number. first, count: its strokes. x, y, z, step: the corner of its box and how finely it is divided.
-    middle, radius: a ball around it. facing, low, limit: see `turnedAway` in crowd.js. widest: its widest stroke in meters. samples: where it starts in `reach`. */
+    middle, radius: a ball around it. facing, low, limit: they tell whether it is turned away, see `collect` in crowd.js. widest: its widest stroke in meters. samples: where it starts in `reach`. */
 export const CHUNK = { first: 0, count: 1, x: 2, y: 3, z: 4, step: 5, middle: 6, radius: 9, facing: 10, low: 13, limit: 14, widest: 15, samples: 16, size: 17 };
 /** `reach` has one byte for every so many strokes: from how far the next ones can be seen. */
 export const SAMPLE = 16;

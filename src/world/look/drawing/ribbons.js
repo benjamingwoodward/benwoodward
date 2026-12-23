@@ -1,8 +1,9 @@
 // Draws lines as thin glowing ribbons that keep their width on the screen.
 //
 // Lines never add up: where two of them cross, the brighter one wins. So a far town with thousands of lines stays a drawing and does not
-// turn into a white spot. Far away there are fewer lines, not thinner ones (see `reach` in table.js). From the air they are the lines of
-// the page: just as wide, just as bright, and at first without any glow (see sheet.js). Trees are filled there, so nothing shows through.
+// turn into a white spot. Far away there are fewer of them (see `reach` in table.js), and they are finer and paler, as if there were air
+// in between. From above they are the lines of the page: just as wide, just as bright, and at first without any glow (see sheet.js). Trees are
+// filled there, so nothing shows through.
 import * as T from 'three';
 import { PAINT_LAYER } from '../crowd.js';
 import { ARRIVED } from './arrival.js';
@@ -66,6 +67,7 @@ void main() {
     look = mix(vec2(.85, .20 + .35 * weight), vec2(1.45 + .25 * outline, .86 + .14 * outline), firm);
     page = kind == 1. ? mix(vec2(.8, .6), vec2(1.2, 1.), weight) * vec2(1., outline) : mix(vec2(.8, 2. * weight), kind == 0. ? mix(vec2(.8, .78), vec2(1.2, 1.), outline) : vec2(1.6, 1.), firm);
   }
+  look *= mix(vec2(1.), vec2(.75, .50), smoothstep(45., 150., far));                                  /* the farther away, the finer the pen */
   look = mix(look * vec2(sharp, 1.), page * vec2(uPen, 1.), air);
   float wide = look.x, strong = look.y * ink.x * shown * smoothstep(1., 1.7, size * mix(1., more * mix(1., ${SMALLER}, outline), air)); if (strong <= 0.) return;
 
@@ -136,7 +138,11 @@ export function makeRibbons(uniforms) {
     /** The lines of a finished table as one mesh, and that is one draw call. seen: see SEEN. filled: it holds trees, and their insides are one more call. */
     mesh(rows, seen = SEEN.everywhere, filled = false) {
       const buffer = new T.InstancedInterleavedBuffer(rows, ROW), box = new T.Box3(), point = new T.Vector3();
-      for (let i = 0; i < rows.length; i += ROW) { box.expandByPoint(point.fromArray(rows, i)); if (rows[i + 10] % 8 !== KIND.note) box.expandByPoint(point.fromArray(rows, i + 4)); }
+      for (let i = 0; i < rows.length; i += ROW) {
+        box.expandByPoint(point.fromArray(rows, i));
+        if (rows[i + 10] % 8 !== KIND.note) box.expandByPoint(point.fromArray(rows, i + 4));
+        else for (const [right, up] of [[rows[i + 3], rows[i + 4]], [rows[i + 5], rows[i + 6]]]) for (const way of [-1, 1]) box.expandByPoint(point.set(rows[i] + way * right, rows[i + 1] + up, rows[i + 2] + way * right));
+      }
       const around = box.getBoundingSphere(new T.Sphere()), mesh = new T.Mesh(shapeOf(strip, index, buffer, around), material), shapes = [mesh.geometry];
       if (filled) { const fill = new T.Mesh(shapeOf(corners, triangle, buffer, around), inside); fill.renderOrder = 2; mesh.add(fill); shapes.push(fill.geometry); }
       Object.assign(mesh, { name: 'lines', renderOrder: 3, userData: { rows, box, count: rows.length / ROW, seen, shapes } });

@@ -1,7 +1,8 @@
 // All trees and plants of the island. Each individual is painted once, stroke by stroke, and then stands in many places in different dresses.
 //
 //   planting.js   what grows where      species.js   the individuals      dress.js   their colors through the year      motion.js   wind and bumps
-//   conifers.js, birches.js, broadleaf.js, meadow.js   how they are painted, with plant.js and foot.js      undercoat.js   the dark shape under the strokes
+//   conifers.js, birches.js, bare.js, broadleaf.js, meadow.js, garden.js   how they are painted, with plant.js and foot.js
+//   undercoat.js   the dark shape under the strokes
 import * as T from 'three';
 import { makeBrushes } from '../brushes.js';
 import { makeCrowd } from '../crowd.js';

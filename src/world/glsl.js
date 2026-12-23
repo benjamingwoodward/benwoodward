@@ -48,18 +48,6 @@ vec3 worldBeams(vec3 q, vec3 N) {
   float facing = .2 + .8 * max(dot(N, -normalize(v)), 0.), far = 9. / (1. + ahead * (.22 + ahead * .035)) * smoothstep(46., 12., ahead) * smoothstep(.1, 1.6, ahead);
   return vec3(1., .80, .54) * spread * low * facing * far;
 }
-/* All light that arrives at a point, before the surface colors it. sky and lamp are the baked values. */
-vec3 arriving(vec3 P, vec3 N, vec3 sky, vec3 lamp) {
-  float d = max(dot(N, uSun), 0.); vec3 q = (uCarM * vec4(P, 1.)).xyz, c = vec3(0.);
-  if (d > 0. && uSunC.x + uSunC.y + uSunC.z > .001) c = uSunC * d * sunlight(P, N);
-  if (abs(q.x) < 1.05 && abs(q.z) < 2.3 && q.y > .12 && q.y < 2.2) {      // the car takes the light of the ground it stands on
-    sky *= uCarSky; lamp = max(lamp, uCarLamp * (.8 + .2 * N.y));
-  } else if (abs(q.y) < .6) {                                              // and no sky reaches the ground under it
-    vec2 e = max(abs(q.xz) - vec2(.62, 1.75), 0.); sky *= 1. - .6 * exp(-dot(e, e) * 5.) * smoothstep(.6, .1, abs(q.y));
-  }
-  if (uBeams > 0.) c += worldBeams(q, mat3(uCarM) * N) * uBeams;
-  return c + skylight(N) * sky * sky + lamp * lamp * 6. * uLamp;
-}
 `;
 
 /** What a vertex shader needs to hand over for models from Blender. Loose things are drawn many at once, and carry the lamplight of where they lie. */

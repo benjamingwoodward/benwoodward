@@ -9,7 +9,7 @@ import sys; sys.path.insert(0, __file__.rsplit('/places', 1)[0])
 from parts import *
 from island import ground, road_at
 from child import INK, PAPER, along, bar, block, dart, down, loose, paper_boat
-from shore import Hull, rowing_boat
+from shore import Hull, Shapes, shell
 
 RED, SEA, SUN, WOOD = '#c4432f', '#2c7a80', '#f0b545', '#c08a55'
 
@@ -48,7 +48,7 @@ def sign(k):
     X, Z = ([a + (b - a) * i / n for i in range(n + 1)] for a, b, n in ((-1.32, 1.32, 6), (1.21, 2.95, 4)))     # cut into fields, so that the light of the lamps can fade across it
     flat(k, [[(x, -.035, z) for x, z in ((X[i], Z[j]), (X[i + 1], Z[j]), (X[i + 1], Z[j + 1]), (X[i], Z[j + 1]))] for i in range(6) for j in range(4)], PAPER, 'sign', glow=.15); lettering(k, -.044); k.panel('sign', 2.6, 1.7, (0, -.052, 2.08))
     top = small_roof(k, 4.5, 1.25, 3.02, 31)                # high enough that the wheel in the gable has room
-    flat(k, [[(-1.95, -.34, 3.16), (1.95, -.34, 3.16), (0, -.34, top - .04)]], 'cream', 'boards'); block(k, 4.1, .10, .17, (0, -.40, 3.06), col='white')
+    flat(k, [[(-1.95, -.34, 3.16), (1.95, -.34, 3.16), (0, -.34, top - .04)]], SEA, 'boards'); block(k, 4.1, .10, .17, (0, -.40, 3.06), col='white')
     wheel = [(.34 * math.cos(a), -.42, 3.68 + .34 * math.sin(a)) for a in (i * math.tau / 16 for i in range(16))]; k.tube(wheel, .06, col=INK, m='sign', n=6, round=False, closed=True)
     k.slab([(-.13, -.15), (.13, -.15), (.19, .03), (.14, .12), (-.14, .12), (-.19, .03)], .09, (0, -.41, 3.68), col=INK, m='sign', b=0)                  # the wide middle with the horn
     for x, z in ((-.33, 0), (.33, 0), (0, -.33)): bar(k, (0, -.42, 3.68), (x, -.42, 3.68 + z), .05, INK, 'sign', 5)
@@ -165,6 +165,15 @@ def boat_house(k, w=3.7, d=3.8, H=2.35, pitch=50):
     for i in range(4): k.ball(.115, ring((i + .5) * math.pi / 2), col='orange', n=1, m='plain')
     k.cyl(.10, 1.5, (-.95, .7, top - 1.1), col='char', m='metal', n=8, b=0); k.cyl(.22, .16, (-.95, .7, top + .46), col='char', m='metal', n=8, b=0, r2=.03); k.spot('smoke', -.95, .7, top + .66); k.solid(0, 0, w, d, h=4)
 
+def rowing_boat(k, hull, bands):
+    """The boat from the river, without the snow that lies in those. Its bottom boards are high enough that the sea does not show inside."""
+    with Shapes(k) as p:
+        shell(p, hull, bands, 'pine', floor=.66)
+        for t in (.22, .47, .72): v = hull.at(t, .84); p.box(v.x - .12, v.x + .12, v.y + .03, -v.y - .03, v.z, v.z + .05, 'pine')
+        for s in (-1, 1):                                   # the oars are shipped
+            a, b = Vector((hull.L * .32, s * hull.B * .10, hull.H)), Vector((-hull.L * .42, s * hull.B * .25, hull.H * 1.08)); d = (b - a).normalized()
+            p.log(a, b, .028, 'pine', n=4); p.board(b - d * .05, b + d * .46, .15, .03, (0, 0, 1), 'pine')
+
 
 # ---------- the beach ----------
 def weather_mast(k, H=6.2):
@@ -236,7 +245,7 @@ def build():
     with down(k, 10.9, -55.65, -108): milestone(k)
     with down(k, 15.9, -55.9, 176): mailbox(k)
     with k.at(*ROOT, 0, rz=WAY - 90): jetty(k)
-    with k.node('boat', (21.9, -65.9, -.16), (0, 0, WAY + 176)): rowing_boat(k, Hull(4.3, 1.55, .56), ((0, .40, SEA), (.40, .80, 'white'), (.80, 1, SUN)), 'pine', 'walnut', snow=False)
+    with k.node('boat', (21.9, -65.9, -.16), (0, 0, WAY + 176)): rowing_boat(k, Hull(4.3, 1.55, .56), ((0, .40, SEA), (.40, .80, 'white'), (.80, 1, SUN)))
     with down(k, 25.3, -57.2, 20): weather_mast(k)
     with down(k, 14.3, -58.9, 30): beach_fire(k)
     for x, y, n, s in ((3.2, -62.5, 18, 1), (5.4, -62.9, 14, 2), (23.0, -65.4, 14, 3), (-1.5, -62.4, 16, 4), (30.8, -66.4, 16, 5)): reeds(k, x, y, n, seed=s)

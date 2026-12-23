@@ -20,6 +20,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 - The island waits for a click when less motion is preferred, does not load for visitors of the article, and gives way to its picture where WebGL 2 is missing.
 - The page stands still while somebody drives, and a link into the story ends the drive.
 - One visit is counted once, with its time on the page.
+- A wrong address answers with the status 404 and one small page that search engines leave out. Its title, the car and both links are inside the window at seven sizes, from 360 to 2560 pixels wide, and the keyboard reaches the links.
 
 ## The visitors page: `npm run test:visitors`
 

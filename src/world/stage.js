@@ -1,39 +1,37 @@
 // The stage: loads the island and builds everything that can be seen, except how it looks.
-// A look (see look/plain.js) brings the materials, the trees, the water and the sky, and draws the picture.
+// A look (see view.js) brings the materials, the trees, the water and the sky, and draws the picture.
 //
 // The ground comes first. Then the places arrive one after the other, the closest to the car first: their big shapes, their small detail,
 // and in a second round the brush strokes for both, if the look paints.
 import * as T from 'three';
 import { makeCar, wheelsOf } from './car.js';
+import { download } from './download.js';
 import { makeEvents } from './events.js';
 import { makeFiles } from './files.js';
 import { COMMON, MAT, VARYING, VERTEX } from './glsl.js';
 import { makeGround } from './ground.js';
 import { makeMirror, makeReflectionMeter } from './mirror.js';
-import { addPieces, CLOSE_LAYER, factsOf, FINE_LAYER, makePlace } from './place.js';
+import { addPieces, chooseList, CLOSE_LAYER, factsOf, FINE_LAYER, makePlace } from './place.js';
 import { makeSight } from './sight.js';
 
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
 const CELLS = [.12, .4], PHONE_CELLS = [.2, .5], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
-const CAR_LIGHT = .03;                                 // the same for the car up close on weak devices, because it is in every picture
+const SHORT = { defender: .03, animals: .04, props: .05, way: .05, start: .05, finish: .05, shed: .05, shop: .05 };       // the same up close, for weak devices. Only where it saves much
 const HORIZON = 'isles';                               // small islands all around. They are in every picture, so they come first
 const SCATTERED = 90;                                  // meters: rocks and signposts stand all over the island, so some are always near. As one shape they would be of no use
 const SEEN = 250;                                      // a thing is drawn up to this many times its own size away. Beyond that it is a speck
 const AT_ONCE = 60000;                                 // new triangles per frame, so that sending them to the graphics card does not show
 const LATER = { big: 0, fine: 30, bigPaint: 25, finePaint: 35 };       // what loads first. A place this many meters closer to the car overtakes
 
-async function json(url) {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
-  return answer.json();
-}
+const json = url => download(url, answer => answer.json());
 
 /** A picture used as data: no color conversion. It covers the whole map, north up. */
 async function picture(url) {
   const image = new Image();
-  image.src = url;
+  image.src = URL.createObjectURL(await download(url, answer => answer.blob()));
   await image.decode();
+  URL.revokeObjectURL(image.src);
   const texture = new T.Texture(image);
   texture.colorSpace = T.NoColorSpace; texture.minFilter = T.LinearMipmapLinearFilter; texture.anisotropy = 4; texture.needsUpdate = true;
   return texture;
@@ -76,8 +74,9 @@ const breathe = () => new Promise(done => { const late = setTimeout(done, 60); r
  *   helpers: how many files may load at the same time
  *   fineFrom: small detail is drawn up to this many meters away
  *   progress(0..1): is told how much of the big shapes has arrived
+ *   signal: ends everything as soon as it is aborted, also before the stage is open
  */
-export async function openStage(canvas, { base = '/world', strict = true, phone = false, spot, helpers = 3, fineFrom = 36, progress = () => {} } = {}) {
+export async function openStage(canvas, { base = '/world', strict = true, phone = false, spot, helpers = 3, fineFrom = 36, progress = () => {}, signal } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: strict });
   renderer.outputColorSpace = T.LinearSRGBColorSpace;  // the looks do their own color work
   renderer.toneMapping = T.NoToneMapping;
@@ -85,6 +84,13 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
 
   // Everything for the first picture starts loading at once, the ground and the car before the rest.
   const files = makeFiles(helpers), { on, tell } = makeEvents();
+  /** Nobody needs the island any more: the helpers go home, and the graphics card gets its memory back. */
+  const stop = () => {
+    files.stop();
+    renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+  };
+  signal?.addEventListener('abort', stop);
   const [info, index] = await Promise.all([json(`${base}/island.json`), json(`${base}/places.json`)]);
   const names = Object.keys(index.places), carModel = makeCar(), [x, z] = spot ? [spot.x, spot.z] : info.road[0];
   carModel.group.position.set(x, 0, z);
@@ -98,7 +104,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     const entry = index.places[name], file = entry[part];
     if (!file) return [];
     const join = part === 'big' && (name === CAR ? CAR_CELLS : !entry.alone && (name === HORIZON || !isScattered(entry)) && (phone ? PHONE_CELLS : CELLS)), copies = name === CAR ? { wheel: wheelsOf(entry) } : {};
-    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: name === CAR && CAR_LIGHT }, urgencyOf(name, part));
+    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: SHORT[name], keep: name === CAR }, urgencyOf(name, part));
     loaded += file.bytes;
     return arrays;
   };
@@ -127,7 +133,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
 
   /** How far these are from the eye. For all others the nearest piece counts, see sight.js. */
   const FAR = { [CAR]: eye => eye.distanceTo(carModel.group.position), [HORIZON]: () => Infinity };
-  const parts = [];                                    // all parts that can be seen
+  const parts = [], both = [];                         // all parts that can be seen, and all shapes with two lists of triangles
+  let weak = false;                                    // draw the shorter ones?
   let paintNext = null;                                // what to do with a new part, once the look has begun to paint
 
   /** Lets the look dress a part and then shows it. One after the other and piece by piece, so that no frame has too much to do. */
@@ -159,6 +166,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     let meshes = addPieces(place, part, arrays);
     if (place.name === CAR) meshes = carModel.share(meshes);
     for (const mesh of meshes) mesh.visible = false;
+    if (SHORT[place.name]) for (const { geometry, userData } of meshes) if (!userData.afar) { both.push(geometry); chooseList(geometry, weak); }
     return show(makePart(place, part === 'fine', meshes), dress);
   };
 
@@ -192,7 +200,12 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     /** How much of the picture shows land mirrored in water, 0 to 1. Always 0 on devices for which that would be too much. */
     reflections: camera => (mirrors ? meter(camera) : 0),
     /** level: 0 to 3, how much the device can do. */
-    quality(level) { mirrors = level > 1; sight.quality(level); carModel.quality(level); },
+    quality(level) {
+      mirrors = level > 1;
+      weak = level < 2;
+      for (const geometry of both) chooseList(geometry, weak);
+      sight.quality(level);
+    },
     /**
      * 'place' (part): something new can be seen. 'painted' (part): its strokes are there too.
      * 'missing' (name): a file did not come, the world goes on without it. 'planted': some trees stand, which come later than the shapes
@@ -222,6 +235,6 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     },
     /** How much the helpers have downloaded. */
     get bytes() { return loaded; },
-    stop() { files.stop(); renderer.dispose(); },
+    stop,
   };
 }

@@ -138,7 +138,7 @@ export function makeArrival(T, ground, roads, calm = false) {
     spread(x, z);
     measured = { ...front };
   };
-  const none = () => { front = null; painted.fill(0); since.fill(0); busy = true; };
+  const none = () => { front = null; painted.fill(0); since.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
   const here = (x, z, radius = 38) => {
     measure(x, z, EVERYWHERE);
     front = { x, z, meter: meterAt(x, z), edge: Math.min(way.reduce((most, d) => Math.max(most, d)), FARTHEST), goal: radius, wide: false };

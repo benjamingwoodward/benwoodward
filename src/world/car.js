@@ -22,14 +22,8 @@ export function makeCar() {
     return { id, hub, axle, height: 0, left: isLeft(id), front: id.startsWith('wheel_f') };
   });
 
-  let geometries = [], light = false;
-  /** Every piece of the car has a second, shorter list of triangles, see lighten in afar.js. */
-  const choose = () => { for (const g of geometries) { const { whole } = g.userData; if (light) g.setDrawRange(whole, g.index.count - whole); else g.setDrawRange(0, whole); } };
-
   return {
     group,
-    /** level: 0 to 3, how much the device can do. */
-    quality(level) { light = level < 2; choose(); },
     /** place is the pack of the car, built by makePlace. */
     fill(place) {
       group.add(place.group);
@@ -41,8 +35,6 @@ export function makeCar() {
     },
     /** The pack has one wheel. Gives every corner its own copy, and returns all meshes that a look has to dress. */
     share(meshes) {
-      geometries = meshes.filter(({ userData }) => !userData.afar).map(({ geometry }) => geometry);
-      choose();
       return meshes.flatMap(mesh => {
         mesh.userData.shadow = !!mesh.userData.afar;   // for that its simple shape is enough
         if (mesh.userData.node !== 'wheel') return [mesh];

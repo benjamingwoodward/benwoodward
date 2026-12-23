@@ -5,7 +5,7 @@ import { COLORS, DENSE } from './spray.js';
 const SURFACES = {
   snow: { kind: 'powder', from: 1.5, rate: 1.5, slide: 5 }, deepsnow: { kind: 'powder', from: .8, rate: 3, slide: 6 }, ice: { kind: 'powder', from: 3, rate: .4, slide: 3 },
   sand: { kind: 'sand', from: 1.5, rate: 2.4, slide: 5 }, grass: { kind: 'grass', from: 3, rate: .7, slide: 4 }, water: { kind: 'water', from: .8, rate: 4, slide: 4 },
-  dirt: { kind: 'dust', from: 3, rate: .9, slide: 3 }, rock: { kind: 'dust', from: 4, rate: .3, slide: 1.5 }, wood: { kind: 'dust', from: 99, rate: 0, slide: .5 },
+  dirt: { kind: 'dust', from: 3, rate: 1.4, slide: 4 }, rock: { kind: 'dust', from: 4, rate: .5, slide: 2 }, wood: { kind: 'dust', from: 99, rate: 0, slide: .5 },
   asphalt: { kind: 'dust', from: 99, rate: 0, slide: 2.4, colors: COLORS.rubber }, cobble: { kind: 'dust', from: 99, rate: 0, slide: 1.8, colors: COLORS.rubber },
 };
 const PIPE = [.47, .42, 2.19], COLD = [196, 384];      // where the exhaust is on the car (right, up, back), and between which road meters breath can be seen

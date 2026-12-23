@@ -2,10 +2,11 @@
 // Plain arrays in, plain arrays out, because this runs in the background worker right after a piece is unpacked.
 import { STONE } from './bodies.js';
 import { withoutDoubles } from './doubles.js';
+import { SNOW } from './snow.js';
 import { KIND, LineTable } from './table.js';
 
 /** Stone, snow and leaves have no real edges, so they are made simpler and only their outline is drawn. The steps of shingles are not worth a line either. Material numbers. */
-const [SNOW, LEAF, SHINGLE] = [7, 9, 12];
+const [LEAF, SHINGLE] = [9, 12];
 /** Corners closer than this become one, in meters. So a rounded edge is a single line again, and it knows the two broad faces beside it. */
 const NEAR = .22, SHARE = .28, FAR = 1.1;             // for soft things a share of their size, but not more than FAR
 const ACROSS = .15, GAP = .3;                          // meters: how far beside a border we look for the next part of a sheet, and how much higher or lower it may lie
@@ -76,7 +77,7 @@ function goesOn({ a, b, faces: [{ corners, normal }] }, all, at) {
 export const lookOf = ({ wide, material }) => ({ weight: material === STONE ? 0 : 1, reach: wide / 8 });
 
 /**
- * All lines of an unpacked piece that are seen from the air: [{ from, to, kind, left, right, weight, reach, begin }]. bodies: see bodies.js. seed: any
+ * All lines of an unpacked piece that are seen from the air: [{ body, from, to, kind, left, right, weight, reach, begin }]. bodies: see bodies.js. seed: any
  * number that differs from piece to piece. A body is there as a whole or not at all, because all of its lines have the same reach.
  */
 export function outlinesOf({ position }, bodies, seed = 1) {
@@ -87,15 +88,15 @@ export function outlinesOf({ position }, bodies, seed = 1) {
     for (const edge of edges) {
       const sides = sidesOf(edge.faces);
       if (!sides || (dot(...sides) < -.8 && goesOn(edge, faces, at))) continue;
-      lines.push({ ...look, from: at(edge.a), to: at(edge.b), kind: folds && dot(...sides) < FOLD ? KIND.edge : KIND.soft, left: sides[0], right: sides[1] });
+      lines.push({ ...look, body, from: at(edge.a), to: at(edge.b), kind: folds && dot(...sides) < FOLD ? KIND.edge : KIND.soft, left: sides[0], right: sides[1] });
     }
   }
   return withoutDoubles(lines);
 }
 
-/** The same as rows of a LineTable. */
+/** The same as rows of tables: { far, snow }. snow: [{ body, rows }], the lines of each body of snow, because not all of them are drawn (see snow.js). */
 export function findOutlines(piece, bodies, seed) {
-  const table = new LineTable();
-  for (const line of outlinesOf(piece, bodies, seed)) table.add([...line.from, ...line.to], line);
-  return table.done();
+  const table = new LineTable(), snow = new Map(bodies.filter(({ material }) => material === SNOW).map(body => [body, new LineTable()]));
+  for (const line of outlinesOf(piece, bodies, seed)) (snow.get(line.body) ?? table).add([...line.from, ...line.to], line);
+  return { far: table.done(), snow: [...snow].map(([body, lines]) => ({ body, rows: lines.done() })) };
 }

@@ -22,7 +22,7 @@ import { poster } from "../data/poster";
   .poster img { object-fit: cover; }
   canvas { visibility: hidden; }
   #world[data-state="live"] canvas { visibility: visible; }
-  :global(html.driving) #world { height: 100dvh; touch-action: none; }
+  :global(html.driving) #world { height: 100dvh; max-height: none; touch-action: none; }
 
   /* The picture is only downloaded where it is needed. */
   .poster { display: none; }

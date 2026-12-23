@@ -1,6 +1,5 @@
 // One painted plant: its strokes, the dark shape under them, and the lines of its drawing.
 // All in meters and in the plant's own space: y is up, the foot stands at 0, 0, 0. Vectors are plain arrays, so this needs no three.js.
-import { rankAt } from '../pack.js';
 import { dice, FAR, Strokes } from '../painter.js';
 import { MARK } from './brushes.js';
 
@@ -44,8 +43,8 @@ export class Plant {
     this.limits = this.strokes.far;
     this.lines = [];
     /* the dark shape: per corner a place, a normal, [column, light, kind], sky light, which way its coat of paint runs, meters along and across it, and the way to the heart of its part.
-       index: its triangles. far: fewer of them, for a tree that is far away. hidden: more, that only throw a shadow */
-    this.solid = { position: [], normal: [], tint: [], sky: [], way: [], coat: [], heart: [], index: [], far: [], hidden: [] };
+       index: its triangles. fine: more, that are only there close by and throw no shadow. far: fewer, for a tree that is far away. hidden: these only throw a shadow */
+    this.solid = { position: [], normal: [], tint: [], sky: [], way: [], coat: [], heart: [], index: [], fine: [], far: [], hidden: [] };
   }
 
   /** A random number around 0, at most k away. */
@@ -58,11 +57,9 @@ export class Plant {
    * One stroke at p. n: the side it shows. d: the way it runs. mark: which brush, see MARK. color: a column of the dress (dress.js). light: darker (0) or lighter (1).
    * sky: how much sky it sees, 0 to 1. Even the heart of a crown sees some, so its shade has color. foot: true if p is where the stroke starts, not its middle.
    * limits: how far this one may grow in the distance, if not like the others. stay: true for the few broad ones that are still there when all others have left.
-   * until: meters. It leaves when the smallest brush on the screen is this wide, instead of by its rank, so that a head and its stem go together.
    */
-  stroke(p, n, d, { mark = 'dab', length, width, color, light = .5, kind = KIND.leaf, sky = .8, lift = .02, rank = this.random(), stay = false, wind = .4, foot = false, limits = this.limits, until }) {
+  stroke(p, n, d, { mark = 'dab', length, width, color, light = .5, kind = KIND.leaf, sky = .8, lift = .02, rank = this.random(), stay = false, wind = .4, foot = false, limits = this.limits }) {
     const [first, many] = MARK[mark];
-    if (until) rank = rankAt(width / until, width, length, limits);
     n = unit(n); d = along(d, n);
     if (foot) p = add(p, d, length * .45);
     const s = Math.max(0, Math.min(255, (.3 + .7 * sky) * 255));
@@ -86,7 +83,7 @@ export class Plant {
     const long = limb.length * (to - from), steps = Math.max(1, Math.round(long / (length * .6)));
     for (let i = 0; i < steps; i++) {
       const t = mix(from, to, (i + .5) / steps), { p, d, r } = limb.at(t), thin = r < .03;
-      const w = thin ? Math.max(2.3 * r, .014) : Math.min(width, r * 1.1), many = thin ? 2 : Math.max(3, Math.round(cover * Math.PI * 2 * r / w)), turn = this.random() * 6.28, side = unit(cross(d, Math.abs(d[1]) > .8 ? [1, 0, 0] : UP)), other = cross(d, side), limits = thin ? this.limits : within(r * 1.1 + .04, length * 2.5);
+      const w = thin ? Math.max(2.3 * r, .014) : Math.min(width, r * 1.1), many = thin ? 2 : Math.max(3, Math.round(cover * Math.PI * 2 * r / w)), turn = this.random() * 6.28, side = unit(cross(d, Math.abs(d[1]) > .8 ? [1, 0, 0] : UP)), other = cross(d, side), limits = within(thin ? .07 : r * 1.1 + .04, length * 2.5);
       for (let k = 0; k < many; k++) {
         const a = turn + k / many * 6.283 + (thin ? 0 : this.about(.2)), n = add(side.map(v => v * Math.cos(a)), other, Math.sin(a));
         this.stroke(add(add(p, n, thin ? 0 : r), d, thin ? 0 : this.about(length * .3)), n, thin ? d : this.jitter(d, .08), { mark, length: length * this.between(.8, 1.25), width: w * this.between(.85, 1.2), color: colors[Math.floor(this.random() * colors.length)], light: light + this.about(.22), kind: KIND.wood, sky: sky * (.75 + .25 * n[1]), lift: .01, wind: 0, rank: this.random() * (thin ? 1 : .6), limits });
@@ -101,18 +98,18 @@ export class Plant {
     return position.length / 3 - 1;
   }
 
-  /** The dark shape of a limb. upper: the color of its bark above `change`, a share of its length. coarse: how many of its steps are one step from far away. */
-  tube(limb, sides, color, { light = .35, sky = .6, to = 1, upper = color, change = .4, coarse = 3 } = {}) {
+  /** The dark shape of a limb. upper: the color of its bark above `change`, a share of its length. step: only every so many of its points. coarse: how many of these steps are one step from far away. fine: it is only there close by. */
+  tube(limb, sides, color, { light = .35, sky = .6, to = 1, upper = color, change = .4, step = 1, coarse = 3, fine = false } = {}) {
     const rings = []; let far = 0;
     limb.points.forEach((p, i) => {
-      if (i / (limb.points.length - 1) > to + 1e-6) return;
+      if (i % step || i / (limb.points.length - 1) > to + 1e-6) return;
       const { d } = limb.at(Math.min(i / (limb.points.length - 1), .999)), side = unit(cross(d, Math.abs(d[1]) > .8 ? [1, 0, 0] : UP)), other = cross(d, side), r = limb.radii[i] * .92;
-      if (i) far += Math.hypot(...add(p, limb.points[i - 1], -1));
+      if (i) far += Math.hypot(...add(p, limb.points[i - step], -1));
       rings.push(Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * 6.2832, n = add(side.map(v => v * Math.cos(a)), other, Math.sin(a)); return this.corner(add(p, n, r), n, i / (limb.points.length - 1) > change ? upper : color, light, KIND.wood, sky, d, [far, a * r], p); }));
     });
     const skin = (list, i, j, k, l) => { const [a, b, c, d] = [rings[i][k], rings[i][l], rings[j][k], rings[j][l]]; list.push(a, b, c, b, d, c); };
-    for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) skin(this.solid.index, i - 1, i, k, k + 1);
-    for (let i = 0; i < rings.length - 1; i += coarse) for (let k = 0; k < 3; k++) skin(this.solid.far, i, Math.min(i + coarse, rings.length - 1), Math.round(k * sides / 3), Math.round((k + 1) * sides / 3));
+    for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) skin(fine ? this.solid.fine : this.solid.index, i - 1, i, k, k + 1);
+    if (!fine) for (let i = 0; i < rings.length - 1; i += coarse) for (let k = 0; k < 3; k++) skin(this.solid.far, i, Math.min(i + coarse, rings.length - 1), Math.round(k * sides / 3), Math.round((k + 1) * sides / 3));
   }
 
   /** A lump of leaves or snow: a rough ball with half axes `size` along `axes`. fine: 0 for 8 faces, 1 for 32. hidden: it only throws a shadow. near: from far away something else stands for it. */
@@ -131,12 +128,12 @@ export class Plant {
 
   /** The finished plant as plain arrays, so that a background worker can hand it over. */
   finish() {
-    const { position, normal, tint, sky, way, coat, heart, index, far, hidden } = this.solid, four = (list, Numbers, k) => { const out = new Numbers(list.length / 3 * 4); list.forEach((v, i) => { out[(i / 3 | 0) * 4 + i % 3] = Math.round(v * k); }); return out; };
+    const { position, normal, tint, sky, way, coat, heart, index, fine, far, hidden } = this.solid, all = [...index, ...fine], four = (list, Numbers, k) => { const out = new Numbers(list.length / 3 * 4); list.forEach((v, i) => { out[(i / 3 | 0) * 4 + i % 3] = Math.round(v * k); }); return out; };
     return {
       height: this.height, lines: this.lines, strokes: this.strokes.finish({ cell: CELL }),
-      solid: index.length ? {
+      solid: all.length ? {
         position: Float32Array.from(position), normal: four(normal, Int8Array, 127), way: four(way, Int8Array, 127), tint: four(tint, Uint8Array, 1), heart: four(heart, Int8Array, 127 / WIDEST), coat: Float32Array.from(coat),
-        sky: Uint8Array.from(sky, v => Math.max(0, Math.min(255, v * 255))), index: Uint16Array.from(index), far: Uint16Array.from(far), shadow: Uint16Array.from([...index, ...hidden]),
+        sky: Uint8Array.from(sky, v => Math.max(0, Math.min(255, v * 255))), index: Uint16Array.from(all), far: Uint16Array.from(far.length ? far : all.slice(0, 3)), shadow: Uint16Array.from([...index, ...hidden]),
       } : null,
     };
   }

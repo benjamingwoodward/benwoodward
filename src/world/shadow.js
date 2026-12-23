@@ -58,9 +58,9 @@ function makeCopies(culled) {
     of(mesh) {
       if (copies.has(mesh)) return copies.get(mesh);
       const copy = mesh.isInstancedMesh ? new T.InstancedMesh(mesh.geometry, paint, 0) : new T.Mesh(mesh.geometry, paint);
-      if (mesh.isInstancedMesh) copy.instanceMatrix = mesh.instanceMatrix;
+      if (mesh.isInstancedMesh) Object.assign(copy, { instanceMatrix: mesh.instanceMatrix, count: mesh.count });
       copy.matrixWorld = mesh.matrixWorld;
-      if (!mesh.isBatchedMesh) copy.onBeforeRender = mesh.onBeforeRender;           // a batch leaves out what is not in the picture, a shadow needs all of it
+      copy.onBeforeRender = mesh.onBeforeRender;
       copy.frustumCulled = culled && !mesh.isInstancedMesh;
       copies.set(mesh, copy);
       pairs.push({ mesh, copy });
@@ -75,10 +75,10 @@ function makeCopies(culled) {
  * casters: more objects that throw shadows, such as the trees of a look. They may grow over time.
  * Meshes with userData.moves go into the small map. Those with userData.shadow === false throw none.
  */
-export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { size = 4096, casters = [] } = {}) {
+export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, casters = [] } = {}) {
   let shown = makeMap(size), next = makeMap(size), job = null, fade = 1, news = 0, most = RICH;                          // news: how often something new has arrived
   const small = makeMap(1024), still = makeCopies(false), moving = makeCopies(true);
-  const box = new T.Box3(), ball = new T.Sphere(), point = new T.Vector3(), center = new T.Vector3(), sun = U.uSun.value;
+  const known = new WeakSet(), box = new T.Box3(), ball = new T.Sphere(), point = new T.Vector3(), center = new T.Vector3(), sun = U.uSun.value;
 
   // The browser refuses to draw anything that reads a map which does not exist yet. So all of them are there from the start, even if neither sun nor moon shines in the first picture.
   for (const { target } of [shown, next, small]) renderer.initRenderTarget(target);
@@ -94,7 +94,7 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
 
   /** Finds everything that throws a shadow. Glass and small detail do not. Returns what belongs into the large map. */
   const collect = () => {
-    const list = [still.of(groundMesh)];
+    const list = ground.parts.map(still.of);
     for (const root of [world, car, ...casters]) root.traverse(object => {
       const { moves, clear, fine, shadow } = object.userData;
       if (!object.isMesh || clear || fine || shadow === false) return;
@@ -121,6 +121,9 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     return ball.distanceToPoint(point.setFromMatrixPosition(car.matrixWorld));
   };
 
+  /** How long an object takes, in triangles. place.js lets go of the numbers of a shape once the graphics card has them. */
+  const cost = copy => triangles(copy) * (copy.geometry.index?.array && !known.has(copy.geometry) ? FRESH : 1);
+
   /** Starts to draw the map that is not in use, for a sun that stands there. */
   const begin = light => {
     turn(next, light);
@@ -134,15 +137,16 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     job = { map: next, list: all.map(({ copy }) => copy), near: all.filter(({ far }) => far < NEAR).length, at: 0 };
   };
 
-  /** Draws the next few objects of the large map. share: how many times as much as usual. */
+  /** Draws the next objects of the large map: at least one, and then as many as there is time for. share: how many times as much as usual. */
   const proceed = share => {
     const { map, list, near, at } = job, limit = most.triangles * share, objects = most.objects * share;
-    let end = at;
-    for (let sum = 0; end < list.length && sum < limit && end - at < objects; end++) {
-      const copy = list[end], fresh = copy.geometry.index?.array;                      // place.js lets go of the numbers once they are there
-      copy.visible = true;
-      sum += triangles(copy) * (fresh ? FRESH : 1);
-    }
+    let end = at, sum = 0;
+    do {
+      list[end].visible = true;
+      sum += cost(list[end]);
+      known.add(list[end].geometry);
+      end++;
+    } while (end < list.length && sum + cost(list[end]) <= limit && end - at < objects);
     draw(map, still, at === 0);
     for (let i = at; i < end; i++) list[i].visible = false;
     job.at = end;
@@ -154,6 +158,14 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
   /** From now on the other map is in use. start: 0 if it fades in, 1 if it is there at once. */
   const swap = start => { [shown, next] = [next, shown]; fade = start; };
 
+  /** Is at least one copy of a mesh close enough to the car for the small map? Three.js finds that out only for things that are there once. */
+  const isClose = ({ isInstancedMesh, instanceMatrix, count }) => {
+    if (!isInstancedMesh) return true;
+    const { array } = instanceMatrix, { 12: x, 14: z } = car.matrixWorld.elements;
+    for (let i = 0; i < count * 16; i += 16) if (Math.hypot(array[i + 12] - x, array[i + 14] - z) < REACH * 1.8) return true;
+    return false;
+  };
+
   /** The small map around the car. It moves in steps of whole pixels, otherwise the edges of shadows would crawl. */
   const drawMoving = () => {
     const pixel = 2 * REACH / small.size;
@@ -164,7 +176,7 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     box.min.copy(center).subScalar(REACH);
     box.max.copy(center).addScalar(REACH);
     frame(small, box);
-    for (const { mesh, copy } of moving.pairs) copy.visible = isShown(mesh);
+    for (const { mesh, copy } of moving.pairs) copy.visible = isShown(mesh) && isClose(mesh);
     draw(small, moving, true);
     U.uShadowCar.value = small.target.depthTexture;
     U.uShadowCarM.value.copy(small.matrix);

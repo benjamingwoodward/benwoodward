@@ -19,7 +19,7 @@ export const story = [
   { id: 'top', s: 452, from: 435, to: Infinity, age: 22 },
 ];
 
-const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it, and wants the car near the road
+export const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it, and wants the car near the road
 const memory = makeMemory('island-reached');           // what was reached, until the tab is closed
 
 /** The chapter that the road belongs to at s. */

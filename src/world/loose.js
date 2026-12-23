@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { KINDS } from './props.js';
 
-const FAR = 70;                                        // meters: further away they are too small to matter
+const FAR = 70, WEAK = 45;                             // meters: further away they are too small to matter. The second is for weak devices
 
 /** A plain shape for a kind that has no model. */
 function standIn({ size: [w, h, d], rims, ball }) {
@@ -22,7 +22,7 @@ function standIn({ size: [w, h, d], rims, ball }) {
 export function makeLoose({ props, lamplight, look }) {
   const group = new T.Group(), sky = new T.Vector3(), lamp = new T.Vector3(), matrix = new T.Matrix4(), at = new T.Vector3(), turn = new T.Quaternion(), scale = new T.Vector3();
   const part = { name: 'loose', place: null, fine: false, models: [], windows: null, lamps: [], spots: [], panels: [], trees: [] };
-  let painted = false;
+  let painted = false, far = FAR;
   group.name = 'loose';
 
   const put = (mesh, { x, y, z, q, size }, i) => {
@@ -40,8 +40,14 @@ export function makeLoose({ props, lamplight, look }) {
     look.paint(part);
   };
 
+  /** Is this what copy number i shows? If not, the thing has moved, or gone home while nobody looked, or it was another one's turn until now. */
+  const shows = ({ instanceMatrix: { array } }, { asleep, x, y, z }, i) =>
+    asleep && array[i * 16 + 12] === Math.fround(x) && array[i * 16 + 13] === Math.fround(y) && array[i * 16 + 14] === Math.fround(z);
+
   return {
     group, paint,
+    /** level: 0 to 3, how much the device can do. */
+    quality(level) { far = level > 1 ? FAR : WEAK; },
     /** models: the meshes of the pack `props`, one per kind. Kinds without a model get a plain shape. */
     async show(models) {
       const kinds = {};
@@ -62,13 +68,14 @@ export function makeLoose({ props, lamplight, look }) {
     /** Call once per frame, after the car. */
     update({ position }) {
       for (const mesh of part.models) {
-        let near = false;
-        mesh.userData.list.forEach((prop, i) => {
-          near ||= Math.hypot(prop.x - position.x, prop.z - position.z) < FAR;
-          if (!prop.asleep || prop.shown !== prop.asleep) put(mesh, prop, i);
-          prop.shown = prop.asleep;                    // draw it once more after it has come to rest
-        });
-        mesh.visible = near;
+        let near = 0;
+        for (const prop of mesh.userData.list) {
+          if (Math.hypot(prop.x - position.x, prop.z - position.z) > far) continue;
+          if (!shows(mesh, prop, near)) put(mesh, prop, near);
+          near++;
+        }
+        mesh.count = near;
+        mesh.visible = near > 0;
       }
     },
   };

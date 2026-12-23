@@ -2,6 +2,8 @@
 import * as T from 'three';
 import { heightReader } from './unpack.js';
 
+const PARTS = 8;                                       // the shadow draws the ground in so many parts
+
 function geometryOf({ position, normal, index }) {
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.BufferAttribute(position, 3));
@@ -11,21 +13,32 @@ function geometryOf({ position, normal, index }) {
   return geometry;
 }
 
+/** The first `count` patches as a few meshes that share their numbers with the ground, for whoever does not draw all of it at once. */
+function partsOf(ground, count) {
+  const { position } = ground.geometry.attributes;
+  return Array.from({ length: PARTS }, (_, k) => {
+    const first = ground.getGeometryRangeAt(Math.round(k * count / PARTS)), last = ground.getGeometryRangeAt(Math.round((k + 1) * count / PARTS) - 1), geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', position);
+    geometry.setIndex(ground.geometry.index);
+    geometry.setDrawRange(first.start, last.start + last.count - first.start);
+    geometry.userData.whole = geometry.drawRange.count;
+    return new T.Mesh(geometry);
+  });
+}
+
 /**
  * info: island.json. land: from the background worker, { heights, patches }, see patches.js.
- * Returns { info, heights, height(x, z), mesh, choose }. The look gives the mesh its material.
+ * Returns { info, heights, height(x, z), mesh, parts, choose }. The look gives the mesh its material. parts: see partsOf.
  */
 export function makeGround(info, { heights, patches }) {
   const count = patches.length, shapes = [...patches.map(({ fine }) => fine), ...patches.map(({ rough }) => rough)];
-  const sum = (list, name) => list.reduce((n, shape) => n + shape[name].length, 0), whole = sum(shapes.slice(0, count), 'index');
-  const mesh = new T.BatchedMesh(shapes.length, sum(shapes, 'position') / 3, sum(shapes, 'index')), boxes = [];
+  const sum = name => shapes.reduce((n, shape) => n + shape[name].length, 0);
+  const mesh = new T.BatchedMesh(shapes.length, sum('position') / 3, sum('index')), boxes = [];
   for (const shape of shapes) {
     const geometry = geometryOf(shape);
     mesh.addInstance(mesh.addGeometry(geometry));
     boxes.push(geometry.boundingBox);
   }
-  mesh.geometry.setDrawRange(0, whole);                // whoever draws the ground in one go, like the shadow, takes the fine patches
-  mesh.geometry.userData.whole = whole;
   mesh.sortObjects = false;
   mesh.name = 'ground';
 
@@ -38,5 +51,5 @@ export function makeGround(info, { heights, patches }) {
     }
   };
   choose(new T.Vector3(), Infinity);
-  return { info, heights, height: heightReader(info, heights), mesh, choose };
+  return { info, heights, height: heightReader(info, heights), mesh, parts: partsOf(mesh, count), choose };
 }

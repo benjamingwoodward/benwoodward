@@ -5,6 +5,8 @@ import { Vector3 } from 'three';
 /** strokes: per picture. thin: how much larger the smallest stroke is than on a strong computer. By level, see ../quality.js. */
 const LEVELS = [{ strokes: 45000, thin: 3 }, { strokes: 110000, thin: 1.9 }, { strokes: 260000, thin: 1.24 }, { strokes: 400000, thin: 1 }];
 const CLOSE = .85;                                     // from this share of the limit on it begins to save
+/* The strokes of the sky, the far sea and the air are not counted here, because they are there on every level and nobody can save any. The trees are counted in full,
+   although almost half of their strokes turn their back and are never painted. Along the road that comes out about even. */
 const WIDEST = 48;                                     // no stroke is wider on the screen, in thousandths of the picture's height
 const NARROW = .75;                                    // an upright picture is measured by its height but seen by its width, so its strokes are finer. 0: not at all, 1: as fine as the picture is narrow
 const LOW = 15, HIGH = 60;                             // meters above the ground. From high up the whole island is in the picture, and that takes so few strokes that every level can have fine ones

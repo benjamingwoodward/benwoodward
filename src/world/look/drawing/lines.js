@@ -6,6 +6,7 @@ import { faceWidths, markSlim } from './faces.js';
 import { topsOf } from './hill.js';
 import { Neighbors } from './neighbors.js';
 import { findOutlines } from './outlines.js';
+import { SNOW } from './snow.js';
 import { CLOSE, KIND, LineTable, SHORT } from './table.js';
 
 /** Lines that can only be seen from closer than about 13 meters are not worth keeping: the paint arrives earlier. */
@@ -37,16 +38,20 @@ const ease = (from, to, x) => { const t = Math.min(Math.max((x - from) / (to - f
 
 /**
  * All lines of an unpacked piece. seed: any number that differs from piece to piece. way: from the painter. The corners of slim faces are marked in it.
- * Returns the rows of two tables: near, what is drawn in the landscape, and far, what is drawn from the air. For the view from the air there is more
- * that only the island itself can complete. bodies: see drawFoot in feet.js. tops: see drawHill in hill.js.
+ * Returns the rows of tables: near, what is drawn in the landscape, and far, what is drawn from the air. There is more that only the island itself can
+ * complete. bodies: see drawFoot in feet.js. tops: see drawHill in hill.js. drift: near lines of snow, and snow: [{ index, foot, rows }], the big bodies
+ * of it with their far lines, see snow.js.
  */
 export function findLines(piece, seed = 1, way = null) {
-  const all = bigBodies(piece), rocks = all.filter(isRock), bodies = all.filter(body => !isRock(body));
-  return { near: closeLines(piece, seed, way), far: findOutlines(piece, bodies, seed), bodies: steepOnly(piece, bodies), tops: topsOf(piece, rocks) };
+  const all = bigBodies(piece), rocks = all.filter(isRock), bodies = all.filter(body => !isRock(body)), { far, snow } = findOutlines(piece, bodies, seed);
+  return {
+    ...closeLines(piece, seed, way), far, bodies: steepOnly(piece, bodies.filter(({ material }) => material !== SNOW)), tops: topsOf(piece, rocks),
+    snow: snow.map(({ body, rows }) => ({ index: body.index, foot: steepOnly(piece, [body])[0], rows })),
+  };
 }
 
 function closeLines(piece, seed, way) {
-  const table = new LineTable(), neighbors = new Neighbors([LEAST * CLOSE, .3, 1]), circles = [], widthOf = faceWidths(piece);
+  const near = new LineTable(), drift = new LineTable(), neighbors = new Neighbors([LEAST * CLOSE, .3, 1]), circles = [], widthOf = faceWidths(piece);
   if (way) markSlim(way, piece.position.length / 3, widthOf);
 
   // The best line of every bundle comes first: long, on the outside, between broad faces, and rather on top of things than below them.
@@ -63,7 +68,7 @@ function closeLines(piece, seed, way) {
     neighbors.remember(line);
     const dice = Math.abs(Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1, { points, length, left, right, material, broad } = line;
     // Firm lines are the edges of the big shapes, and long lines that stand alone, such as doors and beams. Everything else is drawn lightly.
-    const n = points.length, straight = Math.hypot(points[n - 3] - points[0], points[n - 2] - points[1], points[n - 1] - points[2]) / length;
+    const table = material === SNOW ? drift : near, n = points.length, straight = Math.hypot(points[n - 3] - points[0], points[n - 2] - points[1], points[n - 1] - points[2]) / length;
     const weight = .15 + .85 * ease(.4, 3, length) * Math.max(broad, .7 * ease(.45, 1, room) * ease(.985, .998, straight));
     table.add(points, { kind: SOFT.includes(material) ? KIND.soft : KIND.edge, length, left, right, seed: dice, reach: Math.min(length / SHORT, room / CLOSE, (line.widest + length * .015) / SLIM), weight, begin: .25 + .5 * dice });
     const circle = length > 1.2 && length < 40 ? circleOf(line) : null;
@@ -71,5 +76,5 @@ function closeLines(piece, seed, way) {
     circles.push(circle);
     for (const axis of axesOf(circle)) table.add(axis, { kind: KIND.axis, weight: .4, seed: dice, begin: .8, reach: circle.radius / SHORT });
   });
-  return table.done();
+  return { near: near.done(), drift: drift.done() };
 }

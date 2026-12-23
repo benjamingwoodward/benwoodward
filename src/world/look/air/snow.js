@@ -31,9 +31,12 @@ void main() {
   much *= smoothstep(1., .72, max(e.x, max(e.y, e.z)));
   vec3 E = P - cameraPosition; float dist = length(E); much *= smoothstep(size.x, size.y, dist); if (much <= 0. || dot(E, uAhead) < 0.) return;
   much *= smoothstep(0., .4, arrived(P, r.x));
+  /* a large blot right in front of the car would look like a stain on it */
+  vec3 eye = (uCarM * vec4(cameraPosition, 1.)).xyz - vec3(0., .95, 0.);            /* measured from the middle of the car */
+  if (depth == 2) much *= mix(.2, 1., smoothstep(1.3, 2.3, length(cross(eye, mat3(uCarM) * E / dist))));
 
   /* against a fast camera a flake is a short stroke */
-  float wid = max(mix(size.z, size.w, r.w * r.w), LOOK[depth].x * dist / uPx);
+  float wid = clamp(mix(size.z, size.w, r.w * r.w), LOOK[depth].x * dist / uPx, widest * dist / uPx);
   vec3 way = uWind - vec3(0., fall, 0.) - uRush, V = E / dist, D = way - V * dot(way, V); float speed = length(D);
   float len = wid * (1.15 + .5 * q.z) + min(speed * .016, wid * 3.5); D = speed > .01 ? D / speed : uRight;
   /* a painter gives snow its white even in the evening, so it stays lighter than what lies behind it */

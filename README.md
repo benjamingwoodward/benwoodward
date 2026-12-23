@@ -11,9 +11,11 @@ npm ci
 npm run dev             # work on the site, at localhost:4321
 npm run check           # types
 npm run build           # the finished site, in .vercel/output
-npm run test:page       # checks the finished homepage
+npm run test:page       # checks the finished homepage, and the page for wrong addresses
 npm run test:visitors   # checks the private visitors page, with made-up visits
 ```
+
+They need Node 22.18 or newer: some scripts read TypeScript files directly.
 
 The tests look at the last build, so build first. They open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots. On a busy machine, `QA_PATIENCE=5` makes their time limits five times as long.
 
@@ -30,6 +32,7 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 | `src/world/`, `public/world/` | The island and its files. The scripts in `art/` model it. |
 | `src/styles/base.css` | Colors, lettering and spacing, shared by the article and the island. |
 | `src/pages/visitors.astro` | The private visitors page. |
+| `src/pages/404.astro` | What a wrong address shows. |
 
 `ASSET_PROVENANCE.md` says where photos, fonts and drawings come from. `SEO_REVIEW.md` says what the page tells search engines, and `QA_REPORT.md` what was checked.
 
@@ -59,6 +62,20 @@ npm run view -- town.png      # the town from the bridge: the end of the story, 
 ```
 
 `view` starts from a large screenshot of the running island. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
+
+## Changing the island
+
+Everything on the island is modeled in Python with Blender's `bpy` (Python 3.13, with `bpy`, `numpy`, `scipy`, `trimesh`, `embreex` and `Pillow`). `art/island.py` holds the plan: the coast, the road and where every place stands. Every file in `art/places/` builds one place on it. From `art/`:
+
+```sh
+python island.py              # the shape of the ground, only after a change to the plan
+python ground.py              # the ground for the browser, only after island.py
+python places/shop.py         # models one place
+python bake.py shop           # works out how light falls on it
+python split.py               # packs everything into public/world/
+```
+
+Then `npm run drawing`, so that the line drawing on the first screen shows the same island. `art/build/` holds what is only needed in between and is not in the repository, so the first time every place has to be built once.
 
 ## Visitors
 

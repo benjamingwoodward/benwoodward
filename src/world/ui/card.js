@@ -4,13 +4,15 @@ import { fresh, paint } from './brush.js';
 import { figure } from './figures.js';
 import { colorOf, paintEdge, paintView, pigments } from './paints.js';
 
-const UPRIGHT = '(orientation: portrait) and (max-width: 62rem)';      // the same words as in hud.css
+/** Here the card and the map are sheets at the bottom: the same words as in hud.css. */
+export const UPRIGHT = '(orientation: portrait) and (max-width: 62rem)';
+const LINGER = 4000;                                   // milliseconds: this long after the last touch somebody is still busy with a card
 
 export function makeCards(hud, { reduced, tell, say, moved }) {
   const originals = hud.querySelector('template').content, copies = new Map(), upright = matchMedia(UPRIGHT);
   const look = getComputedStyle(hud), style = name => look.getPropertyValue(name).trim(), ease = style('--ease'), pace = +style('--pace');
   const fresher = new Set();                           // reached for the first time: their age is still to be painted
-  let slot = null, painting = [];
+  let slot = null, painting = [], touched = -Infinity;
 
   /** The card of a place, if it has one: the start and the summit do not. From the moment it is copied, its photos are loading. */
   function prepare(id) {
@@ -20,7 +22,8 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     copy.style.setProperty('--wide', width);
     age.firstElementChild.setAttribute('viewBox', `0 0 ${width} 100`);
     age.firstElementChild.innerHTML = lines;
-    copy.querySelector('.body').addEventListener('scroll', () => { if (slot === copy) fit(); }, { passive: true });
+    copy.querySelector('.body').addEventListener('scroll', () => { if (slot === copy) { touched = performance.now(); fit(); } }, { passive: true });
+    for (const type of ['pointerdown', 'pointermove']) copy.addEventListener(type, ({ movementX, movementY }) => { if (type === 'pointerdown' || movementX || movementY) touched = performance.now(); });
     copies.set(id, copy);
     return copy;
   }
@@ -62,12 +65,12 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     const edge = slot.querySelector('.body').getBoundingClientRect().bottom;
     slot.querySelectorAll('.facts p').forEach((fact, i) => {
       if (fact.getBoundingClientRect().bottom > edge) return;
-      const number = fact.querySelector('.number'), text = number.textContent, whole = parseInt(text), rest = text.slice(String(whole).length), start = performance.now() + 250 + i * 150;
+      const number = fact.querySelector('.number'), text = number.textContent, start = performance.now() + 250 + i * 150;
       fact.querySelector('.measure').animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 700 * pace, delay: 250 + i * 150, easing: ease, fill: 'backwards' });
       let frame = 0;
       const step = now => {
         const t = Math.min(Math.max((now - start) / 500 / pace, 0), 1);
-        number.textContent = t < 1 ? Math.floor(whole * t) + rest.replace('½', '') : text;
+        number.textContent = t < 1 ? text.replace(/\d+/, whole => Math.floor(whole * t)).replace('½', '') : text;
         if (t < 1) frame = requestAnimationFrame(step);
       };
       step(start);
@@ -112,6 +115,12 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
   /** The visitor puts the card away, although the car is still here. */
   function dismiss() { if (slot) { close(); tell('card', null); } }
 
+  /** All photos of the card that this one lies on, and its number there. A photo that is on no card is alone. photo: as in data/story.ts. */
+  function printsWith({ src, srcset, alt, caption = '' }) {
+    const same = `.print img[src="${src}"]`, id = originals.querySelector(same)?.closest('.slot').dataset.id, prints = id ? [...prepare(id).querySelectorAll('.print')] : [document.createElement('div')];
+    if (!id) { prints[0].dataset.caption = caption; prints[0].append(Object.assign(new Image(), { srcset, src, alt })); }
+    return [prints, id ? prints.findIndex(print => print.querySelector(`img[src="${src}"]`)) : 0];
+  }
   /** The corner of the card, for the camera. */
   function box() {
     if (!slot) return null;
@@ -119,7 +128,9 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     return { x: upright.matches ? 0 : slot.offsetLeft + card.offsetLeft, y: slot.offsetTop + card.offsetTop };
   }
   return {
-    open, close, dismiss, prepare, box, turn,
+    open, close, dismiss, prepare, box, turn, printsWith,
+    /** Is somebody busy with the card? The focus is in it, or a finger or the mouse was just there. A mouse that only lies there does not count. */
+    busy: () => !!slot && (slot.matches(':focus-within') || performance.now() - touched < LINGER),
     /** The car is at this place for the first time, so its age is painted while the visitor looks on. */
     first: id => fresher.add(id),
     /** The window has another size. */

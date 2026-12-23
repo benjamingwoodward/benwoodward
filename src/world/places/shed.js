@@ -9,6 +9,7 @@ const NEEDLE = 19 * Math.PI / 180;                     // how far the needle can
 const FELT = [8, 38];                                  // meters between the car and the seismometer: full strength up to here, nothing from there on
 const PAPER = 1.2;                                     // radians per second: the drums that pull the paper
 const COIL = .47;                                      // meters, the length of the spring at rest
+const SWING = .19;                                     // meters that the weight moves when the needle is all the way out, like the end of its lever
 const LOOKS = 24, NECK = 1.2;                          // the cat: from so many meters on it watches the car, and so far it turns its head
 
 /** The seismometer. It feels the car driving, landing after a jump, and honking. */
@@ -25,8 +26,8 @@ function makeSeismometer({ part, car, calm }) {
       time += dt;
       tremor.now = force * (.65 * Math.sin(time * 10) + .35 * Math.sin(time * 17));
       needle.turn('y', tremor.now * NEEDLE);
-      mass.move(0, -tremor.now * .07, 0);
-      coil.object.scale.y = 1 + tremor.now * .07 / COIL;
+      mass.move(0, -tremor.now * SWING, 0);
+      coil.object.scale.y = 1 + tremor.now * SWING / COIL;
       if (!calm || force > .05) pulled -= PAPER * lively * dt;
       for (const drum of drums) drum?.turn('z', pulled);
     },

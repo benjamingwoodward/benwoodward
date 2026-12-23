@@ -36,7 +36,7 @@ export const POSTCARDS = [
   { s: 407, turn: 22, tilt: 2, back: 2, up: .6, lens: 1, tall: 0 },
   { s: 425, turn: 10, tilt: 2, back: 3, up: 1.6, lens: 4, tall: 0 },
   { s: 442, turn: 14, tilt: 3, back: 3, up: 2.4, lens: 7, tall: 0 },
-  { s: 451, turn: -26, tilt: 5, back: 4.5, up: 3, lens: 11, tall: 0 },
+  { s: 451, turn: -26, tilt: 5, back: 4.5, up: 3, lens: 11, tall: 8 },
 ];
 
 /** The postcard for the road meter s, between two of the list. Fills and returns `out`. */

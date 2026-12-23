@@ -1,6 +1,7 @@
 // One sheet of the drawing: all lines of the island as they are seen from one side, for draw-island.mjs.
 // How wide and how strong a line is, and how far it may lie behind something, follows the same rules as in src/world/look/drawing/ribbons.js.
 import { beside } from '../../src/world/look/drawing/plan.js';
+import { AFLOAT } from '../../src/world/look/drawing/sheet.js';
 import { KIND } from '../../src/world/look/drawing/table.js';
 import { story } from '../../src/world/story.js';
 import { AWAY, eyeOf, onPaper } from '../../src/world/ui/air.js';
@@ -60,10 +61,13 @@ export function drawSheet(name, view, { ground, things, lines, windows }) {
   }
   /** Trees and letters stand upright on the sheet. A trunk rises toward the eye, and a crown is round. closer: how much closer to the eye they are still. */
   const upright = (at, middle, closer = 0) => { const [x, y, far] = put(at); return ([a, b]) => [x + a * AWAY / far, y - b * AWAY / far, far - (middle ? b * 1.12 * down + middle * .6 + .5 : 0) - closer]; };
-  things.forEach(({ position, index, crown, at, high }, id) => {
+  things.forEach(({ land, position, index, crown, at, high }, id) => {
     if (crown) { const put = upright(at, high * .45), points = crown.map(put), middle = put([0, high * .45]); points.forEach((p, i) => fill([middle, points.at(i - 1), p], id)); return; }
     const corners = range(0, position.length - 3, 3).map(i => put(position.subarray(i, i + 3)));
-    for (let i = 0; i < index.length; i += 3) fill([corners[index[i]], corners[index[i + 1]], corners[index[i + 2]]], id);
+    for (let i = 0; i < index.length; i += 3) {
+      const ends = [index[i], index[i + 1], index[i + 2]], afloat = !land && ends.every(k => position[k * 3 + 1] < AFLOAT);
+      fill(ends.map(k => corners[k]), afloat ? things.length : id);
+    }
   });
   /** Is something in front of this point on paper? closer: how many meters it is moved toward the eye, so that a line lies on top of its own surface. */
   function hidden([x, y, far], closer) {
@@ -128,7 +132,7 @@ export function drawSheet(name, view, { ground, things, lines, windows }) {
   lights.sort(([a], [b]) => a[0] - b[0]);
 
   // ---- the land, and the buildings of each chapter, as closed shapes
-  const shapeOf = (belongs, slack) => write(outline(i => depth[i] < water[Math.floor(i / W)] - 1e-3 && belongs(things[seen[i]]), W, H, slack * fine).map(ring => ring.map(onSheet)));
+  const shapeOf = (belongs, slack) => write(outline(i => depth[i] < water[Math.floor(i / W)] - 1e-3 && !!things[seen[i]] && belongs(things[seen[i]]), W, H, slack * fine).map(ring => ring.map(onSheet)));
   const buildings = Object.fromEntries(story.map(({ id }) => [id, shapeOf(({ chapter }) => chapter === id, slack * 2.5)]).filter(([, shape]) => shape));
 
   // ---- for the map: the middle of the road, a point every few meters, and the surface of the road as far as it can be seen

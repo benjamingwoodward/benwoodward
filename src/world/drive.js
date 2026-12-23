@@ -30,6 +30,8 @@ export const SURFACES = {
 const STEP = 1 / 120, GRAVITY = 13;                    // stronger than real: the world is small, and its jumps should feel heavy
 const LOCK = .64;                                      // how far the front wheels turn, in radians
 const HOP = 3.6;                                       // m/s upward
+const EASES = 1.8, PICKS_UP = 2.6;                     // m/s2: how calmly it slows down where there is something to see, and how it picks up again behind that
+const LEANS = 1;                                       // m/s: with the foot down the car goes about this much faster than the help would like
 const LIFTED = 1.6, CLOSE_BY = 7;                      // meters: how high a rescue lifts the car, and how far it carries it over
 
 // Four springs carry a body that weighs 1. It sinks SAG into them when it stands still, and wobbles about 1.35 times per second.
@@ -105,7 +107,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0 };                // what the driver wants, and the help they get
   let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
   let air = 0, wet = 0, kind = 'dirt', hopWanted = 0, hopAgain = 0, hitAgain = 0, held = 0, heldTo = 0, outward = 0, leaves = 0, owed = 0, help = .8, calm = false;
-  let line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, soaked = 0, stuck = 0;
+  let sights = [], line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, soaked = 0, stuck = 0;
   const tail = { x: 0, z: 0 }, circle = { x: 0, z: 0, time: 0 };
 
   function aim() {
@@ -206,10 +208,17 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   }
 
   // ---------- a helping hand ----------
+  /** How fast somebody goes at s who has come to look around: slowly where there is something new to see, with a calm way down to that and up again. */
+  function strolling(s) {
+    let pace = Infinity;
+    for (const { from, to, speed } of sights) pace = Math.min(pace, Math.sqrt(speed ** 2 + 2 * Math.max(EASES * (from - s), PICKS_UP * (s - to), 0)));
+    return pace - LEANS;
+  }
+
   /**
    * Nobody should need practice to stay on the road. As long as the visitor leaves the wheel alone, the car keeps to the lane it is in, and it
-   * eases off before sharp bends. A short press moves it over a little. Only who keeps steering away from the middle of the road wants to turn
-   * off, and then this lets go. It also lets go beside the road, and when the car points away from it.
+   * eases off before sharp bends and where there is something new to see. A short press moves it over a little. Only who keeps steering away from
+   * the middle of the road wants to turn off, and then this lets go. It also lets go beside the road, and when the car points away from it.
    * Fills hint: share is how much of the steering it does (0 to 1), steer where it wants the wheels, ease how much gas it takes away.
    */
   function guide(v) {
@@ -231,11 +240,11 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const patience = (intoBend ? 1.1 : .35) * smooth(2, 8, v);
     leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(input.steer)) - leaves, -STEP / .3, STEP / .1);
 
-    // Slower before bends and before the end of the line, as slow as passengers would like it.
+    // Slower before bends, before the end of the line and where there is something new to see, as slow as passengers would like it.
     const limit = Math.min(7 * help, under.grip * .62), left = way > 0 ? line.length - spot.s : spot.s;
     let bend = .002;
     for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
-    const pace = Math.min(Math.sqrt(limit / bend), 3.5 + left * .5);
+    const pace = Math.min(Math.sqrt(limit / bend), 3.5 + left * .5, line === road && way > 0 ? strolling(spot.s) : Infinity);
 
     // Steer at a point ahead in the lane. If that takes a sharper curve than the tires can do, slow down too.
     const reach = 3.2 + v * .7, room = Math.max(half - CAR.width / 2 - .25, 0);
@@ -529,7 +538,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     steer = throttle = braking = pause = pushAhead = pushRight = climb = tilt = slip = bump = air = wet = soaked = stuck = held = outward = leaves = 0;
     carry = null;
     aim();
-    WHEELS.forEach((w, i) => { feetBefore[i] = floor.height(x + right.x * w.x - nose.x * w.z, z + right.z * w.x - nose.z * w.z, from + .3); now.travel[i] = 0; });
+    WHEELS.forEach((w, i) => { feetBefore[i] = tread(x + right.x * w.x - nose.x * w.z, z + right.z * w.x - nose.z * w.z, from + .3); now.travel[i] = 0; });
     const [fl, fr, rl, rr] = feetBefore;
     now.y = (fl + fr + rl + rr) / 4;
     now.pitch = Math.asin(clamp((fl + fr - rl - rr) / 2 / CAR.base, -.8, .8)); now.roll = Math.asin(clamp((fr + rr - fl - rl) / 2 / CAR.track, -.7, .7));
@@ -558,6 +567,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
       while (owed >= 1 - 1e-6) { tick(); owed--; }
       show(clamp(owed));
     },
+    /** Where along the main road there is something new to see: [{ from, to, speed }], in meters and m/s. There the car eases down as before a bend. */
+    set sights(list) { sights = list; },
     /** How much the car helps to follow the road, 0 to 1. */
     get help() { return help; }, set help(v) { help = clamp(v); },
     /** For visitors who prefer less motion: the way back to the road is a plain cut. */

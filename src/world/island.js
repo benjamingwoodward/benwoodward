@@ -1,6 +1,6 @@
 // The island as something to drive on: the picture, the car, the camera, loose things, and life in the places.
 // All of it hangs on the graphics card, so it is built as one piece, and once more if the browser takes the card away.
-import { story as chapters } from '../data/story.ts';
+import { readingTime } from './arrival.js';
 import { makeAuto } from './auto.js';
 import { makeChase } from './chase.js';
 import { makeDrive } from './drive.js';
@@ -19,23 +19,17 @@ import { openView } from './view.js';
 const BASE = '/world';
 const HOME = { s: 4, side: 1.1 };                      // where the car is parked at the beginning
 
-/** The bare shapes without paint, to compare. */
-const createPlainLook = async stage => (await import('./look/plain.js')).createLook(stage);
-
-/** Seconds that "Drive for me" waits at a ring: long enough to look at the photos and read the card. */
-const restAt = id => { const { text, photos } = chapters.find(chapter => chapter.id === id); return 3 + text.split(' ').length / 4 + Math.min(photos.length, 2); };
-const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: restAt(id) }));
+const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(id) }));          // "Drive for me" waits at every ring until the card can have been read
 
 /**
  * Resolves when the first picture can be drawn.
  *   phone, calm: a small device, a visitor who prefers less motion
  *   spot: where the car was left last time, { x, y, z, yaw, s }
  *   play: lets a sound be heard, see sound.js
- *   plain: show it without the paint
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, calm, spot, play, plain, ...options }) {
-  const view = await openView(canvas, plain ? createPlainLook : createLook, { phone, base: BASE, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
+export async function openIsland(canvas, { phone, calm, spot, play, ...options }) {
+  const view = await openView(canvas, createLook, { phone, base: BASE, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
   const road = makeRoad(ground.info), surface = await loadSurface(BASE, ground.info, road), places = stage.known.map(({ name, entry }) => ({ name, ...entry }));
   const drive = makeDrive({ ground, road, surface, ...collect(places) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm }), overview = makeOverview(camera, { calm }), auto = makeAuto({ road, drive, stops: STOPS });
@@ -65,21 +59,25 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
   });
   stage.loadFine(look.dress);
 
-  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, quality = null, size = '';
+  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, width = 0, height = 0;
   stage.carModel.pose(car);
+  const quality = makeQuality(stage.renderer.getContext(), phone, ({ level, scale }) => {
+    view.quality(level);
+    loose.quality(level);
+    view.resize(Math.round(width * scale), Math.round(height * scale), scale);
+  });
 
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, life,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, life, quality,
     /** Where the car is along the main road, also when it has taken a side lane: { s, side, distance }. */
     get at() { return at; },
     /** Where the car stands, to put it there again later. */
     get spot() { return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, s: at.s }; },
-    get quality() { return quality; },
-    /** width, height: the size on the page. How sharp the picture can be is found out here. */
-    resize(width, height) {
-      if (size === (size = `${width} ${height}`)) return;
-      const fit = ({ level, scale }) => { view.quality(level); view.resize(Math.round(width * scale), Math.round(height * scale), scale); };
-      if (quality) quality.apply = fit; else quality = makeQuality(stage.renderer.getContext(), phone, fit);
+    /** The size on the page. */
+    resize(w, h) {
+      if (w === width && h === height) return;
+      width = w; height = h;
+      quality.resize(width, height);
     },
     /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
     move(dt, hands, waits = false) {
@@ -93,8 +91,8 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
     },
-    /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. */
-    draw(time, dt, lands) { view.draw(time, dt, at.s, jumped, lands); jumped = false; },
+    /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning. */
+    draw(time, dt, lands, ended) { view.draw(time, dt, at.s, jumped, lands, ended); jumped = false; },
     stop() { view.stop(); },
   };
 }

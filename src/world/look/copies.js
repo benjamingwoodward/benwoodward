@@ -57,12 +57,13 @@ export function makeCopies(places, free) {
     get used() { return used; },
     /**
      * Puts a stored model somewhere. Returns null if there is no room left. lamp: lamplight that falls on it. numbers: up to 4 * free, for the shader.
-     * owner: a mesh that it moves with, and hides with. number: which of its instances, if it has any.
+     * owner: a mesh that it moves with, and hides with. number: which of its instances, if it has any. From one picture to the next an instance can stand for
+     * another animal, so all of them have the same random numbers (salt). Otherwise the strokes of an animal would change whenever it gets another number.
      */
     put(model, matrix, { lamp = [0, 0, 0], numbers = [], owner = null, number = -1 } = {}) {
       const count = model.chunks.length / CHUNK.size, first = reserve(count);
       if (first < 0) return null;
-      const copy = { model, first, count, matrix, lamp, numbers, owner, number, was: new T.Matrix4().copy(matrix), size: 1, salt: model.copies ? 1 + model.copies % 31 : 0, born: -1, mark: 0, rest: 0 };
+      const copy = { model, first, count, matrix, lamp, numbers, owner, number, was: new T.Matrix4().copy(matrix), size: 1, salt: number < 0 && model.copies ? 1 + model.copies % 31 : 0, born: -1, mark: 0, rest: 0 };
       model.copies++;
       list.push(copy);
       stand(copy);
@@ -78,11 +79,11 @@ export function makeCopies(places, free) {
       list.splice(list.indexOf(copy), 1);
       spare.push({ first: copy.first, count: copy.count });
     },
-    /** Something that moves takes its strokes along. Returns false while it is hidden. */
+    /** Something that moves takes its strokes along. Returns false while it is hidden, or while its owner draws fewer instances. */
     follow(copy) {
       const { owner, number, matrix, was } = copy;
       if (!owner) return true;
-      if (!shown(owner)) return false;
+      if (!shown(owner) || number >= owner.count) return false;
       if (number >= 0) {
         matrix.fromArray(owner.instanceMatrix.array, number * 16).premultiply(owner.matrixWorld);
         copy.lamp = owner.geometry.attributes.lampThere?.array.subarray(number * 3, number * 3 + 3) ?? copy.lamp;

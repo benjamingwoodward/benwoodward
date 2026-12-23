@@ -80,14 +80,15 @@ function goalOf(U, key, value) {
 /**
  * U: the uniforms of the stage. lights: LIGHTS, or the list of a look.
  * air: one more light, without `at`, for the island seen from the air. What it does not have stays as on the road.
+ * morning: the same for the end of the drive, when the camera has risen from the summit.
  * Every light becomes one row of numbers, so that blending is one loop.
  */
-export function makeLight(U, lights = LIGHTS, air = null) {
-  const examples = Object.assign({}, ...lights, air), columns = Object.keys(examples).filter(key => !SPECIAL.includes(key));
+export function makeLight(U, lights = LIGHTS, air = null, morning = air) {
+  const examples = Object.assign({}, ...lights, air, morning), columns = Object.keys(examples).filter(key => !SPECIAL.includes(key));
   const empty = key => numbersOf(examples[key]).fill(0), goals = columns.map(key => ({ to: goalOf(U, key, examples[key]), length: empty(key).length }));
   const rowOf = (light, without) => new Float32Array(columns.flatMap(key => (light[key] === undefined ? without(key) : numbersOf(light[key]))));
   const keys = lights.map(light => ({ from: light.at[0], to: light.at[1], moon: !!light.moon, sun: toward(...light.sun), row: rowOf(light, empty) }));
-  const above = air && { sun: toward(...air.sun), row: rowOf(air, key => empty(key).fill(NaN)) };
+  const [above, after] = [air, morning].map(light => light && { sun: toward(...light.sun), row: rowOf(light, key => empty(key).fill(NaN)) });
   const goal = new Float32Array(keys[0].row.length), now = new Float32Array(goal.length), goalSun = new T.Vector3(), turned = new T.Vector3(), sun = U.uSun.value;
   let clear = 1;                                       // 1: the sun shines, 0: it is behind a cloud
 
@@ -106,8 +107,9 @@ export function makeLight(U, lights = LIGHTS, air = null) {
   });
   const next = [suns[0].sun, suns[0].sun];             // the sun whose shadows belong here, and the one that comes after it
 
-  /** Works out which light belongs to road meter s, seen from the road (high = 0) or from the air (1). */
-  const aim = (s, high) => {
+  /** Works out which light belongs to road meter s, seen from the road (high = 0) or from the air (1). ended: the drive is over. */
+  const aim = (s, high, ended) => {
+    const over = ended ? after : above;
     let i = keys.findIndex(key => s <= key.to), n = 0;
     if (i < 0) i = keys.length - 1;
     const b = keys[i], a = keys[i - 1] ?? b, way = s >= b.from || a === b ? 1 : (s - a.to) / (b.from - a.to), t = smooth(clamp(way));
@@ -115,12 +117,12 @@ export function makeLight(U, lights = LIGHTS, air = null) {
     if (b.turns) goalSun.lerpVectors(a.sun, b.sun, t).normalize(); else goalSun.copy(way < EARLY ? a.sun : b.sun);
     while (suns[n + 1]?.from <= s) n++;
     next[0] = suns[n].sun;
-    next[1] = (suns[n + 1] ?? above ?? suns[n]).sun;                              // from the end of the road the camera rises
-    if (!above || !high) return;
-    for (let k = 0; k < goal.length; k++) if (!Number.isNaN(above.row[k])) goal[k] += (above.row[k] - goal[k]) * high;
-    if (goalSun.angleTo(above.sun) < FAR) goalSun.lerp(above.sun, high).normalize(); else goalSun.copy(above.sun);
+    next[1] = (suns[n + 1] ?? after ?? suns[n]).sun;                              // from the end of the road the camera rises
+    if (!over || !high) return;
+    for (let k = 0; k < goal.length; k++) if (!Number.isNaN(over.row[k])) goal[k] += (over.row[k] - goal[k]) * high;
+    if (goalSun.angleTo(over.sun) < FAR) goalSun.lerp(over.sun, high).normalize(); else goalSun.copy(over.sun);
     next[1] = next[0];                                                            // and from up here it can only go down to the car
-    next[0] = above.sun;
+    next[0] = over.sun;
   };
 
   /** Hands the light over to the shaders. */
@@ -133,9 +135,9 @@ export function makeLight(U, lights = LIGHTS, air = null) {
   return {
     /** Whose shadows are needed: those of the present sun, and those of the one that comes next. */
     next,
-    /** Call once per frame. s: where the car is. shadows: they say how far the sun may go, see shadow.js. high: 0 on the road, 1 in the air. */
-    update(dt, s, shadows, high = 0) {
-      aim(s, high);
+    /** Call once per frame. s: where the car is. shadows: they say how far the sun may go, see shadow.js. high: 0 on the road, 1 in the air. ended: the drive is over. */
+    update(dt, s, shadows, high = 0, ended = false) {
+      aim(s, high, ended);
       const k = 1 - Math.exp(-dt / SETTLE), step = dt / CLOUD, far = sun.angleTo(goalSun) > FAR, cloud = far && shadows.fit(goalSun);
       for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * k;
       clear += Math.min(Math.max((cloud ? 0 : 1) - clear, -step), step);
@@ -144,6 +146,6 @@ export function makeLight(U, lights = LIGHTS, air = null) {
       show();
     },
     /** This light at once, for the first picture. */
-    cut(s, high = 0) { aim(s, high); now.set(goal); sun.copy(goalSun); clear = 1; show(); },
+    cut(s, high = 0, ended = false) { aim(s, high, ended); now.set(goal); sun.copy(goalSun); clear = 1; show(); },
   };
 }

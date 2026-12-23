@@ -383,7 +383,7 @@ def build():
     with down(k, *spot(-5.35, 1.9), rz - 28), k.at(k=1.25): desk_lamp(k)
     with down(k, 36.9, -35.5, -24): ink_bottle(k)
     puddle(k, 40.1, -36.9, -20, 3.5, 1.9)
-    photo(k, 'car', 61.5, 1.0, 1.33, 'red'); photo(k, 'weld', 69, 1.1, 1.1, '#4f9d63')
+    photo(k, 'car', 61.5, 1.0, 1.33, 'red'); photo(k, 'weld', 69, 1.1, 1.1, '#4f9d63', side=9)
     x, y, *_ = road_at(65.3, 5.6)
     with down(k, x, y, -45), k.at(k=1.3): workshop(k)                       # between the two photos
     with down(k, 26.8, -30.6, 6): fort(k)

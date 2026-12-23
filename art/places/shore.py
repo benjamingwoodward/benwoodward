@@ -123,7 +123,8 @@ class Shapes:
         """A soft heap or cushion. sharp: 2 is an oval, 5 almost a rectangle. on(x, y): the ground it lies on. thin: hardly any height."""
         q = random.Random(seed); p1, p2, p3 = (q.uniform(0, 6.3) for _ in range(3)); cr, sr = math.cos(math.radians(rz)), math.sin(math.radians(rz)); rows = []
         def at(px, py, h): X, Y = x + px * cr - py * sr, y + px * sr + py * cr; return (X, Y, (on(X, Y) if on else 0) + z + h)
-        for f, h in ((1., -.05 if on else 0.), (.72, .9)) if thin else ((1., -.06 if on else 0.), (.93, .55), (.62, .93)):
+        # what lies on a thing has a wider level top and a narrow round edge: broad strokes lie flat on the top, on the edge they would stick out
+        for f, h in ((1., -.05 if on else 0.), (.72, .9)) if thin else ((1., -.06 if on else 0.), (.93, .55), (.62 if on else .76, .93)):
             row = []
             for i in range(n):
                 a = i * math.tau / n; c, s = math.cos(a), math.sin(a)
@@ -399,7 +400,7 @@ def ice_lantern(k, x, y, z, s=1.):
             p.grid([low, high], mix(lin('ice'), lin('#ff9a30'), honey), 'ice', 40, True, glow=glow)
         p.log((0, 0, .29), (0, 0, .43), .06, 'candle', m='led', n=6, k2=.25, glow=1)
 
-def snow_lantern(k, x, y, z, seed=0, p=.6):
+def snow_lantern(k, x, y, z, seed=0):
     """Snowballs piled up around a candle, as children do it when the snow is wet. The light comes out between them."""
     q = random.Random(seed)
     with k.at(x, y, z - .05, rz=seed * 50):
@@ -407,7 +408,7 @@ def snow_lantern(k, x, y, z, seed=0, p=.6):
         for row, (n, r) in enumerate(((7, .32), (5, .225), (3, .115), (1, 0))):
             for i in range(n):
                 a = math.tau * (i + .5 * (row % 2)) / n + q.uniform(-.06, .06); k.ball(.122 * q.uniform(.90, 1.08), (r * math.cos(a), r * math.sin(a), .10 + .185 * row), (q.uniform(0, 90), q.uniform(0, 90), 0), (1, .94, .9), 'snow', 2, m='snow')
-        k.lamp(0, 0, .36, 3.6, 'candle', p, .10, .8)
+        k.lamp(0, 0, .36, 3.6, 'candle', .6, .10, .8)
 
 
 # ---------- jetties, steps, railings ----------

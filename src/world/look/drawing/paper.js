@@ -1,7 +1,7 @@
 // The paper that the island is drawn on: ink blue, washed a little lighter where the light falls and hatched where it does not. On the
 // ground there is a fine grid with height lines. All lines keep their width on the screen. From the air it is the flat sheet of the page.
 import { COATED } from './arrival.js';
-import { SHEET } from './sheet.js';
+import { AFLOAT, SHEET } from './sheet.js';
 
 /**
  * For fragment shaders, after MIX. uPaper, uLine: from hours.js.
@@ -20,7 +20,7 @@ float hatch(float x, float w) {
   return (1. - smoothstep(w * .5, w * .5 + 1., d)) * mix(1., 1. - fract(k), mod(n, 2.));
 }
 vec3 paper(vec3 P, vec3 N, float heights, float v, float slim) {
-  vec3 flatly = uSheet > 0. ? fromScreen(heights > 0. ? groundOnSheet(P) : sheet(onSheet(P))) : vec3(0.); if (uSheet >= 1.) return flatly;
+  vec3 flatly = uSheet > 0. ? fromScreen(heights > 0. ? groundOnSheet(P) : sheet(onSheet(P) * step(${AFLOAT.toFixed(2)}, P.y))) : vec3(0.); if (uSheet >= 1.) return flatly;
   vec3 E = cameraPosition - P, a = abs(N); float far = length(E), facing = dot(N, E) / far, near = exp(-far * .012);
   vec2 q = a.y > .8 ? P.xz : a.x > a.z ? P.zy : P.xy;
 

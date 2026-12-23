@@ -113,8 +113,10 @@ for f, begin, gaps in ((1.10, .94, ((2, 13), (16, 31))), (1.24, .96, ((5, 11), (
 def bridge():
     """From the barrier at the end of the road over the sea: two edges, the dashes between them, and piers where it crosses the water."""
     x, y, z, t = island.road_at(island.LENGTH); go = np.array([-math.sin(math.radians(t)), math.cos(math.radians(t))]); end = np.array([x, y]); land = place(2.5, -12.4)[:2]
-    line, S = island.spline(np.array([end + go * 3.4, end + go * 12, end + go * 24 + AWAY * 6, MIDDLE - AWAY * 118 - RIGHT * 6, MIDDLE - AWAY * 66 - RIGHT * 4, MIDDLE - AWAY * 34 + RIGHT * 2, land]), .5)
+    # it bends to the left as soon as it is past the barrier: farther out, the rock at the edge of the summit would hide the bend
+    line, S = island.spline(np.array([end + go * 3.4, end + go * 7 + AWAY * 2, end + go * 8 + AWAY * 16, MIDDLE - AWAY * 118 - RIGHT * 6, MIDDLE - AWAY * 66 - RIGHT * 4, MIDDLE - AWAY * 34 + RIGHT * 2, land]), .5)
     far = S / S[-1]; high = z + .15 + (.8 - z) * (far - .035 * (1 - np.exp(-far / .035))) / (1 - .035); turn = np.gradient(line, axis=0); turn /= np.linalg.norm(turn, axis=1)[:, None]; right = np.stack([turn[:, 1], -turn[:, 0]], 1)
+    high += S * .1 * np.exp(1 - S / 5)                 # it rises a little over our own snow first
     at = lambda s, side=0, up=0: (lambda i: np.array([*(line[i] + right[i] * side), high[i] + up]))(min(int(s * 2), len(line) - 1)); steps = np.r_[np.arange(0, 40, 1.), np.arange(40, S[-1], 2.5), S[-1]]
     for side in (-2.3, 2.3): draw([at(s, side) for s in steps], 1, .0 if side < 0 else .04, road=True)
     s = 11.

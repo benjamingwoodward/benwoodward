@@ -6,13 +6,15 @@ from shore import *
 
 START, END = 279.9, 298.7                                                                      # road meters where the deck begins and ends. It crosses the west bank at a slant
 WIDE, RAIL = 2.70, 2.56                                                                        # from the middle to the edge of the deck, and to the railing
+RAMP = 2.1                                                                                     # so many meters at both ends rise a little steeper
 PIERS, BANKS = (287.35, 293.05), (283.75, 296.55)
 IRON, FOOT = '#2f5560', 1.40                                                                   # FOOT: the height where the arches stand on the piers
 UP = Vector((0, 0, 1))
 
 def deck_at(s, side=0., up=0.):
-    """A point on the bridge, s road meters along and `side` to the driver's right. The deck has a slightly fuller hump than the road line."""
-    x, y, z, _ = road_at(s, side); t = min(max((s - START) / (END - START), 0), 1); return Vector((x, y, z + .03 + .20 * math.sin(math.pi * t) ** 1.5 + up))
+    """A point on the bridge, s road meters along and `side` to the driver's right. A short ramp lifts the deck out of the snow, then it has a slightly fuller hump than the road line."""
+    x, y, z, _ = road_at(s, side); t = min(max((s - START) / (END - START), 0), 1); ramp = min(t, 1 - t, RAMP / (END - START)) * (END - START) / RAMP
+    return Vector((x, y, z + .02 + .08 * ramp * ramp * (3 - 2 * ramp) + .18 * math.sin(math.pi * t) ** 1.5 + up))
 
 def along(side, up, n=12): return [deck_at(START + (END - START) * i / n, side, up) for i in range(n + 1)]
 
@@ -21,10 +23,11 @@ def deck(k):
     q = random.Random(21); n = round((END - START) / .30)
     with Shapes(k) as p:
         for i in range(n):
-            # they overlap a little, so nothing shines through
+            # they overlap a little and their edges are closed, so nothing shines through
             s0, s1 = START + (END - START) * i / n - .012, START + (END - START) * (i + 1) / n + .012; j = q.uniform(-.05, .05); X = [-WIDE + j, 0, WIDE + j]
             c = tone(TIMBER, .10, q); p.grid([[deck_at(s, v, .007 * (-1) ** i) for v in X] for s in (s0, s1)], c, 'wood')
-            if i in (0, n - 1): e = s1 if i else s0; p.put([deck_at(e, v, h) for h in (-.14, .007 * (-1) ** i) for v in X[::-1 if i else 1]], [(0, 1, 4, 3), (1, 2, 5, 4)], c)     # the edge a wheel meets
+            for s, o, end in ((s0, 1, i == 0), (s1, -1, i == n - 1)):                             # its long edges, and the first and the last one is what a wheel meets
+                p.put([deck_at(s, v, h) for h in (-.14 if end else -.03, .007 * (-1) ** i) for v in X[::o]], [(0, 1, 4, 3), (1, 2, 5, 4)], c * (1 if end else .75))
             for v, o in ((X[0], 1), (X[2], -1)): p.put([deck_at(s0, v, -.08), deck_at(s0, v), deck_at(s1, v), deck_at(s1, v, -.08)][::o], [(0, 1, 2, 3)], c)
         for e in (-1, 1): p.bank(along(e * 2.16, -.01, 16), .74, .27, 5 + e)
         # what the wind left: a thin wavy hem along the swept snow, and here and there a line of it in a seam between two planks
@@ -35,13 +38,12 @@ def deck(k):
             if q.random() < .30:
                 s, side, long, w = START + (END - START) * i / n, q.choice((-1, 1)), q.uniform(.35, .95), q.uniform(.030, .045); a = side * q.choice((q.uniform(0, .5), 1.62))
                 p.put([deck_at(s + u * w, a - side * v * long, .019) for u, v in ((0, 0), (1, .45), (0, 1), (-1, .55))][::side], [(0, 1, 2, 3)], 'snow', 'snow')
-        # its underside, and the dark between the planks
-        p.grid([along(v, -.09, 8) for v in (WIDE, 0, -WIDE)][::-1], RAFTER, 'boards'); p.grid([along(v, -.03, 8) for v in (WIDE, 0, -WIDE)], RAFTER, 'boards')
+        p.grid([along(v, -.22) for v in (.13 - WIDE, 0, WIDE - .13)], RAFTER, 'boards')                  # seen from the water. It ends inside the long beams and keeps its distance from the planks, or its strokes would come through
 
 def ironwork(k):
     """Timber beams under the deck, and below them iron arches with posts and braces."""
     with Shapes(k) as p:
-        for e in (-1, 1): p.rail(along(e * (WIDE - .06), -.26), .16, .32, POST); p.rail(along(e * (WIDE + .03), -.13), .07, .14, TRIM, sides='tlru')
+        for e in (-1, 1): p.rail(along(e * (WIDE - .06), -.31), .16, .22, POST); p.rail(along(e * (WIDE + .03), -.13), .07, .14, TRIM, sides='tlru')      # the dark beam ends where the white one begins
         for s0, s1 in zip(BANKS[:1] + PIERS, PIERS + BANKS[1:]):
             def arch(t, side): v = deck_at(s0 + (s1 - s0) * t, side, -.44); v.z = FOOT + .05 + (v.z - FOOT - .05) * (1 - abs(2 * t - 1) ** 2.1); return v
             for e in (-1, 0, 1):
@@ -88,10 +90,14 @@ def railings(k):
 
 def drivable(k):
     """What the car stands on, and what stops it at the sides."""
+    ends = (-.3, .6, 1.35, RAMP); S = [START + u for u in ends] + [START + RAMP + (END - START - 2 * RAMP) * i / 7 for i in range(1, 7)] + [END - u for u in ends[::-1]]      # shorter pieces where it bends more
+    P = [deck_at(s) for s in S]; turn = [math.degrees(math.atan2(v.y - u.y, v.x - u.x)) for u, v in zip(P, P[1:])]
+    for i, (u, v) in enumerate(zip(P, P[1:])):
+        c, d = (u + v) / 2, v - u; L = d.to_2d().length; bend = max(abs(t - turn[i]) for t in turn[max(i - 1, 0):i + 2])
+        k.floor(c.x, c.y, c.z, 5.0, round(L + .06 + 2.5 * math.radians(bend), 3), turn[i] - 90, round(d.z / L, 4))                 # so long that they also meet on the outside of the bend
     m = 9
     for i in range(m):
-        s0, s1 = (START - .3 + (END - START + .6) * j / m for j in (i, i + 1)); u, v = deck_at(s0), deck_at(s1); c, d = (u + v) / 2, v - u; L = d.to_2d().length
-        k.floor(c.x, c.y, c.z, 5.0, round(L + .12, 3), math.degrees(math.atan2(d.y, d.x)) - 90, round(d.z / L, 4))
+        s0, s1 = (START - .3 + (END - START + .6) * j / m for j in (i, i + 1))
         for e in (-1, 1):
             u, v = deck_at(s0, e * RAIL), deck_at(s1, e * RAIL); c, d = (u + v) / 2, v - u
             with k.at(c.x, c.y, c.z, rz=math.degrees(math.atan2(d.y, d.x)) - 90): k.solid(0, 0, .16, d.to_2d().length + .05, 1.0)

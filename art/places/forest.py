@@ -82,7 +82,7 @@ pole_fence(k, [(-40.4, 45.6), (-36.8, 47.3), (-32.2, 48.2), (-27.4, 48.0), (-23.
 pole_fence(k, [F(-14.2, 1.6), F(-12.4, 3.2), F(-9.2, 3.9), F(-6.4, 3.6)], snow, seed=5)
 x, y, z, a = island.road_at(191.5, 3.5)
 with k.at(x, y, snow(x, y), a - 8): deer_sign(k)
-for s, side in ((194, 3.05), (203, 3.05), (213, 3.05), (236, 3.05), (192, -3.05), (200, -3.05), (220, -3.05), (228, -3.05), (236, -3.05)):
+for s, side in ((194, 3.05), (203, 3.05), (213, 3.05), (236, 3.05), (192, -3.05)):
     x, y, z, a = island.road_at(s, side)
     with k.at(x, y, snow(x, y) - .04, rx=q.uniform(-3, 3), ry=q.uniform(-3, 3)): marker(k)
 
@@ -145,7 +145,7 @@ def lives(name, at, look, kind=None, up=-.03):
     x, y = at; k.spot(name, x, y, max(snow(x, y), ground(x, y)) + up, look - 90); k.meta['spots'][-1]['kind'] = kind or name.rstrip('0123456789')
 along = lambda s: island.road_at(s)[3] + 90
 lives('deer1', R(209.6, 4.5), along(209.6) + 108)                                                    # it is about to cross the road, just like the one on the sign
-lives('deer2', (-31.9, 43.95), 42, 'graze'); lives('deer3', R(201.6, 5.8), along(201.6) + 150); lives('calf1', R(207.9, 5.5), along(207.9) + 96); lives('deer4', R(213.0, 7.9), along(213) - 25, 'graze'); lives('deer5', R(221.5, 4.2), along(221.5) + 120); lives('deer6', R(233.2, -3.7), along(233) - 70)
+lives('deer2', (-31.9, 43.95), 42, 'graze'); lives('deer3', R(201.6, 5.8), along(201.6) + 150); lives('calf1', R(207.9, 5.5), along(207.9) + 96); lives('deer4', R(213.0, 7.9), along(213) - 25, 'graze'); lives('deer5', R(221.5, 4.2), along(221.5) + 120); lives('deer6', R(231.6, -3.8), along(231.6) - 70)
 lives('fox1', R(227, -3.65), 49); lives('curl1', F(-1.9, -.35), 150)                                    # on the crest of the bank behind the snowman it watches the road
 lives('bird1', (-34.6, 47.75), 200, up=1.05); lives('bird2', (-30.6, 45.4), 190, up=2.35); lives('bird3', (-30.2, 48.15), 170, up=1.08)
 for a, b in ((0, 0), (.62, .36), (.62, -.36), (1.24, .72), (1.24, 0), (1.24, -.72)): x, y = R(226.4 + a * .8, 7.4 + b); k.spot('prop_snowball', x, y, ICE)                                         # six snowballs on the ice, for bowling

@@ -58,9 +58,9 @@ void main() {
   float t = uTime * .10 + r.w * 40.; vec2 p = (id + r.xy) * s + vec2(sin(t), cos(t * .7)) * .25 * s;
   vec3 P = vec3(p.x, 0., p.y), N = vec3(0., 1., 0.), E = cameraPosition - P;
   float dist = length(E), coast = offshore(p), open = uAir * smoothstep(6., 14., coast), much;
-  float share = min(enough(.55, E.y / dist, LEAN, LAYERS), 1.) * mix(1., .55, open) * smoothstep(EDGE, EDGE - 30., length(p)), least = mix(LEAST, ABOVE, open);
+  float share = min(enough(.55, E.y / dist, LEAN, LAYERS), 1.) * smoothstep(EDGE, EDGE - 30., length(p)), least = mix(LEAST, ABOVE, open);
   /* From high above a small device has to save so many strokes that none would be left on the water around the island. Then a few hundred large ones take over */
-  bool coarse = s > 4.; if (coarse) { share *= uAir * smoothstep(1., 1.3, least * uThin * dist / (.15 * s * uPx)); least /= max(uThin, 1.); }
+  if (s > 4.) { share *= uAir * smoothstep(.9, 1.2, least * uThin * dist / (.15 * s * uPx)); least /= max(uThin, 1.); } else share *= mix(1., .55, open);
   float big = fit(.30 * s * uPx / dist, least, 30., share, cellRank(cell), r.z, much);
   if (big <= 0.) return;
   vec4 seen = projectionMatrix * viewMatrix * vec4(P, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.2) return;
@@ -106,12 +106,15 @@ void main() {
   if (here > 0.) {
     vec2 q = vP.xz * .7 + uTime * vec2(.04, .07), r = vec2(noise(q * 1.3) - .5, noise(q * 1.7 + 9.) - .5);
     c = mix(c, shallow(mix(waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80, openSea(vP, vec4(.5)), smoothstep(20., 60., coast)), coast), here);
-    c = mix(c, vec3(1., .56, .32), .45 * morning(vP.xz).y);
+    if (uDawn.w > 0.) {                                // the first gold is brushed on in level pulls, so its edge is frayed
+      float pull = floor(dot(vP.xz, vec2(-uRight.z, uRight.x)) / 1.3 + 2. * noise(vP.xz * .05));
+      c = mix(c, vec3(1., .56, .32), .45 * morning(vP.xz + uDawn.xy * (hash4(vec2(pull, 3.)).x - .5) * 40.).y);
+    }
   }
   gl_FragColor = vec4(c, 1.);
 }`;
 
-const SIZES = [.4, .8, 1.6, 3.2, 6.4];                 // meters from one dab to the next. For the last ones see `coarse` above
+const SIZES = [.4, .8, 1.6, 3.2, 6.4];                 // meters from one dab to the next. The last ones are only for the view from high above
 
 export function makeWater(kit) {
   const { stage, U, GLSL } = kit;

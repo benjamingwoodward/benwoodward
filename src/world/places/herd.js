@@ -37,32 +37,37 @@ export function makeHerd({ place: { nodes, models }, list, look, lamplight }) {
   for (const animal of list) (kinds[animal.kind] ??= { herd: [] }).herd.push(animal);
   for (const [kind, { herd }] of Object.entries(kinds)) {
     const parts = kinds[kind].parts = partsOf(kind, nodes, herd.length);
-    herd.forEach((animal, number) => Object.assign(animal, { number, lit: new T.Vector3(Infinity), pose: Object.fromEntries(parts.map(({ name }) => [name, makePose()])) }));
+    kinds[kind].drawn = [];                            // which animal each copy shows
+    for (const animal of herd) Object.assign(animal, { lit: new T.Vector3(Infinity), pose: Object.fromEntries(parts.map(({ name }) => [name, makePose()])) });
   }
   const meshes = Object.values(kinds).flatMap(({ parts }) => parts.flatMap(part => part.meshes));
   const part = { name: 'herd', place: null, fine: false, models: meshes, windows: null, lamps: [], spots: [], panels: [], trees: [] };
 
-  /** Takes over into the picture where an animal is and how it holds itself. */
-  function show({ kind, number, at, yaw, pose, lit }) {
-    const moved = !(lit.distanceTo(at) < MOVED);
-    if (moved) { lamplight(at.x, at.z, sky, lamp); lit.copy(at); }
+  /** Nobody is in the picture any more. */
+  function clear() { for (const mesh of meshes) { mesh.count = 0; mesh.visible = false; } }
+
+  /** One more animal in the picture, where it is now and how it holds itself. */
+  function show(animal) {
+    const { kind, at, yaw, pose, lit } = animal, { parts, drawn } = kinds[kind], number = parts[0].meshes[0].count, fresh = drawn[number] !== animal || !(lit.distanceTo(at) < MOVED);
+    if (fresh) { lamplight(at.x, at.z, sky, lamp); lit.copy(at); drawn[number] = animal; }
     stand.makeRotationY(yaw).setPosition(at);
-    for (const { name, up, joint, matrix, meshes } of kinds[kind].parts) {
+    for (const { name, up, joint, matrix, meshes } of parts) {
       matrix.compose(spot.addVectors(joint, pose[name].shift), turn.setFromEuler(pose[name]), ONE).premultiply(up ? up.matrix : stand);
       for (const mesh of meshes) {
         mesh.setMatrixAt(number, matrix);
         mesh.instanceMatrix.needsUpdate = true;
-        if (moved) mesh.geometry.attributes.lampThere.setXYZ(number, lamp.x, lamp.y, lamp.z).needsUpdate = true;
+        if (fresh) mesh.geometry.attributes.lampThere.setXYZ(number, lamp.x, lamp.y, lamp.z).needsUpdate = true;
+        mesh.count = number + 1;
+        mesh.visible = true;
       }
     }
   }
 
   let painted = false;
   return {
-    group, show, kinds: Object.values(kinds),
-    /** Has the copies dressed, and puts every animal where it belongs. */
+    group, clear, show,
+    /** Has the copies dressed. */
     async dress() {
-      list.forEach(show);
       await look.dress(part);
       group.add(...meshes);
     },

@@ -3,8 +3,7 @@ was cut, reflector posts, snow stakes, milestones, signposts, bird houses, lante
 
     python places/way.py          writes build/way.npz
 
-It is one set of parts, repeated by rule, so that the road reads as one line from the beach to the summit. The lights in its edge are spots
-called `stud`: the browser draws them.
+It is one set of parts, repeated by rule, so that the road reads as one line from the beach to the summit.
 
 The camera flies behind the car and swings to the outside of every bend. Whatever it looks over on the way to the car is lower than LOW, and what
 has to be taller stands farther out.
@@ -178,20 +177,5 @@ signs(18.4, -59.0, 160, [('way1', -1, 2.12, -18), ('way2', -1, 1.66, 22)], size=
 signs(-36.4, -25.5, 165, [('way3', 1, 2.12, 8), ('way4', -1, 1.66, -10)], snow=True)                    # behind the bridge: the lane to the sauna, the lane by the river
 signs(-25.0, 8.3, -98, [('way5', -1, 2.1, 0)], snow=True)                                               # where the lane by the river comes up again
 bunting([(*edge(s, 1, o)[:2], ground(*edge(s, 1, o)[:2]) + h) for s, o, h in ((426.5, 3.0, 2.8), (433.5, 3.0, 2.7), (440, 2.4, 2.9))])
-
-
-# ---------- lights in the edge of the road ----------
-def studs(s0, s1, at, half):
-    for s in np.arange(s0, s1, 3.):
-        for side in (-1, 1): x, y, z, t = at(s, side * (half(s) - .10)); k.spot('stud', x, y, z + .02, t)
-studs(1.5, island.LENGTH, road_at, HALF)
-for line, S in island.lanes.values():
-    T = np.stack([np.gradient(line[:, 0]), np.gradient(line[:, 1])], 1); T /= np.linalg.norm(T, axis=1)[:, None]
-    for s in np.arange(S[0] + 3, S[-1] - 2, 3.):
-        i = int(np.argmin(np.abs(S - s)))
-        for side in (-1, 1):
-            x, y = line[i, :2] + np.array([T[i, 1], -T[i, 0]]) * side * (line[i, 3] - .10)
-            if island.from_road(x, y) > .2: k.spot('stud', x, y, ground(x, y) + .02, math.degrees(math.atan2(-T[i, 0], T[i, 1])))
-print(sum(s['id'] == 'stud' for s in k.meta['spots']), 'lights in the road')
 peel(k, ground)
 k.save()
