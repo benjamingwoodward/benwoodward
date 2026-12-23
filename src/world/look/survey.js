@@ -10,6 +10,7 @@ import { TILE } from './materials.js';
 /** On a road the coat of paint under the strokes runs along it, so many times longer than elsewhere, and after so many meters of road (LAP) it repeats. */
 export const ALONG = 3, LAP = TILE * ALONG;
 const SHOULDER = 3.2;                                  // meters beside a road in which strokes still follow it
+const TALL = 1.4;                                      // meters: what is lower does not count as a house
 
 const float = new Float32Array(1), bits = new Uint32Array(float.buffer);
 /** A number with half as many bits, for the graphics card. What does not fit is cut off. */
@@ -49,8 +50,9 @@ function mapsOf({ info, heights }) {
   return { land, way, run };
 }
 
-/** info: island.json. heights: of the ground, see unpack.js. Returns { maps, plan, cells }: see mapsOf, planOf in drawing/plan.js and cellsOf in drawing/arrival.js. */
-export function survey(info, heights) {
+/** info: island.json. heights: of the ground, see unpack.js. places: from places.json. Returns { maps, plan, cells }: see mapsOf, planOf in drawing/plan.js and cellsOf in drawing/arrival.js. */
+export function survey(info, heights, places = {}) {
   const ground = { info, heights, height: heightReader(info, heights) }, roads = [info.road, ...Object.values(info.lanes).map(({ line }) => line)];
-  return { maps: mapsOf(ground), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads) };
+  const houses = Object.values(places).flatMap(({ solids }) => solids.filter(({ node, h }) => node === 'static' && h > TALL));
+  return { maps: mapsOf(ground), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses) };
 }

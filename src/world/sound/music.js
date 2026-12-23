@@ -5,6 +5,7 @@ import { ANYWHERE, BEAT, FORM, PARTS, STEP, WAVE, line } from './song.js';
 import { PHRASES, SCENES, VOICES } from './voices.js';
 
 const AHEAD = .8;                                      // seconds between writing a beat down and hearing it. Longer than any hiccup of the page
+const PATIENT = 3;                                     // seconds that it waits for the piano, before it begins without some of the notes
 const FEW = 4, SOON = .3;                              // so many notes go to the players in one frame, and all that are heard within so many seconds. Forty at once would hold up the picture
 const SINGERS = ['glass', 'strings', 'kantele', 'mallet', 'toy', 'piano'];     // who can take over the tune, newest first
 const SUMMIT = SCENES[SCENES.length - 1];
@@ -53,8 +54,12 @@ export class Music {
     this.desk = desk;
     this.band = new Ensemble(desk);
     this.next = desk.now + .35;
+    this.latest = desk.now + PATIENT;
     this.gather();
   }
+
+  /** The film of the first flight lasts four bars, and so does the second half of the clearing. So the tune arrives together with the car. */
+  score() { Object.assign(this, { part: 0, beat: 16, notes: null, scene: null, star: null, greeting: null, guest: 0 }); }
 
   /** Asks for the recordings of everybody who plays now or soon, in the order they come in. */
   gather() {
@@ -74,6 +79,11 @@ export class Music {
   tick(meters, energy, night) {
     const { desk } = this;
     if (!desk) return;
+    if (this.latest) {
+      if (desk.now < this.latest && !recordings('piano', desk.light).every(name => desk.shelf.get(name))) return;
+      this.latest = 0;
+      this.next = Math.max(this.next, desk.now + .1);
+    }
     if (this.next < desk.now) {                                             // the page was busy or asleep: go on with a beat that is still ahead
       const missed = Math.ceil((desk.now + .1 - this.next) / BEAT);
       this.next += missed * BEAT;

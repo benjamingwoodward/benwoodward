@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { DAB } from './brushes.js';
 import { MOON } from './hours.js';
+import { pigment } from './pigment.js';
 import { cut, showSectors } from './sectors.js';
 import { composeSky, FROM_ABOVE } from './skies.js';
 import { CORNER } from './shapes.js';
@@ -17,25 +18,43 @@ export const HEAVEN = /* glsl */`
 uniform vec3 uSky[7];
 vec2 angles(vec3 d) { return vec2(atan(d.z, d.x), asin(clamp(d.y, -1., 1.))); }
 vec3 toward(vec2 a) { return vec3(cos(a.x) * cos(a.y), sin(a.y), sin(a.x) * cos(a.y)); }
-vec3 heaven(vec2 a) {
-  vec3 d = toward(a), c = mix(uSky[0], uSky[1], smoothstep(-.01, .065, a.y)); c = mix(c, uSky[2], smoothstep(.05, .15, a.y));
-  c = mix(c, uSky[3], smoothstep(.13, .29, a.y)); c = mix(c, uSky[4], smoothstep(.27, .62, a.y));
-  float s = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), uSun), 0.); return c + uSunC * (pow(s, 40.) * .20 + pow(s, 700.) * 1.2);
+vec3 rising(vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, float up) {
+  return mix(mix(mix(mix(a, b, smoothstep(-.01, .065, up)), c, smoothstep(.05, .15, up)), d, smoothstep(.13, .29, up)), e, smoothstep(.27, .62, up));
 }
-/* 1: closed paint, 0: bare paper */
-float skyPaint(vec2 a) { return clamp(1.10 - smoothstep(.34, .66, a.y + (noise(vec2(cos(a.x), sin(a.x)) * 5. + a.y * 7.) - .5) * .22), 0., 1.); }
+vec3 aroundSun(vec2 a) { vec3 d = toward(a); float s = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), uSun), 0.); return uSunC * (pow(s, 40.) * .20 + pow(s, 700.) * 1.2); }
+vec3 heaven(vec2 a) { return rising(uSky[0], uSky[1], uSky[2], uSky[3], uSky[4], a.y) + aroundSun(a); }
+/* 1: closed strokes, 0: none. They end where wash() in clouds.js stops, and above that there is only the coat under them */
+float skyPaint(vec2 a) { return clamp(1.10 - smoothstep(.56, .72, a.y + (noise(vec2(cos(a.x), sin(a.x)) * 5. + a.y * 7.) - .5) * .22), 0., 1.); }
 `;
 
-/* The paper behind it: compass and height angles, and circles around the sun, washed with a thin coat of the sky. */
+/* uSkies: the number of the old sky, of the new one, and how much of the new one is there. uComes: where its sun is around the horizon, and 1 if it comes from above */
+const TURN = /* glsl */`
+uniform vec3 uSkies; uniform vec2 uComes;
+/* When the new sky reaches a point, from 0 to 1. r: a random number */
+float turnOf(vec2 a, float r) {
+  float up = smoothstep(-.03, .30, a.y), aside = .5 - .5 * cos(a.x - uComes.x), o = mix(up, aside, .3);
+  return mix(mix(o, 1. - o, uComes.y), r, .08);
+}
+/* How far the new sky has come */
+float tideOf(float much) { return smoothstep(0., .8, much) * 1.1; }
+`;
+
+/* The paper behind it: compass and height angles, and circles around the sun, until a thin coat of the sky covers them.
+   uCoats: five colors of the old sky and five of the new one. The coat turns where the strokes on it do. */
 const PAGE = /* glsl */`
+uniform vec3 uCoats[10];
 varying vec3 vD;
+vec3 coat(vec2 a) {
+  vec3 old = rising(uCoats[0], uCoats[1], uCoats[2], uCoats[3], uCoats[4], a.y), fresh = rising(uCoats[5], uCoats[6], uCoats[7], uCoats[8], uCoats[9], a.y);
+  return mix(old, fresh, smoothstep(.02, .10, tideOf(uSkies.z) - turnOf(a, noise(a * 9.)))) + aroundSun(a);
+}
 float line(float x, float w) { return 1. - smoothstep(w * .5, w * .5 + 1., abs(x) / max(fwidth(x), 1e-6)); }
 void main() {
   vec3 d = normalize(vD); vec2 a = angles(d), g = a * 57.29578;
   float ink = (rule(g.x, .5) + rule(g.y, .5)) * .07 + (rule(g.x / 5., .9) + rule(g.y / 5., .9)) * .20, o = acos(clamp(dot(d, uSun), -1., 1.)) * 57.29578;
   ink += rule(o / 10., 1.) * .42 * step(2., o) + line(o - 3., 1.4) * .7;
   vec3 sheet = uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55,
-    c = mix(sheet, tone(heaven(a)), smoothstep(.20, .80, skyPaint(a) + (noise(g * .45) - .5) * .4) * skyArrived(d, 1.));
+    c = mix(sheet, tone(coat(a)) * (.95 + .10 * noise(d.xz / (abs(d.y) + .35) * 5.)), skyArrived(d, 1.));
   // the sea behind everything that is drawn as water
   if (d.y < 0.) c = mix(uPaper * .64, openSea(cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4), vec4(.5)), uBeyond);
   gl_FragColor = vec4(c, 1.);
@@ -46,20 +65,13 @@ void main() {
    number of the sky with a random number behind the point. aTint: color, and how strongly it shines (1/4 is normal). Moon, stars and northern lights hang in front of .99994, see air/. */
 const STROKE = /* glsl */`
 attribute vec4 aSpot, aWay, aTint;
-uniform vec3 uSkies; uniform vec2 uComes;
-/* uSkies: the number of the old sky, of the new one, and how much of the new one is there. uComes: where its sun is around the horizon, and 1 if it comes from above */
-/* When the new sky reaches a point, from 0 to 1. r: a random number */
-float turnOf(vec2 a, float r) {
-  float up = smoothstep(-.03, .30, a.y), aside = .5 - .5 * cos(a.x - uComes.x), o = mix(up, aside, .3);
-  return mix(mix(o, 1. - o, uComes.y), r, .08);
-}
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
   vec2 a = aSpot.xy, reach = vec2(cos(aWay.x) / max(cos(a.y), .2), sin(aWay.x)) * aSpot.z; float r = fract(aWay.w), hour = floor(aWay.w);
   float one = turnOf(a + reach, r), two = turnOf(a - reach, r), first = min(one, two), last = max(one, two), start = one < two ? 1. : -1.;
   // tide: how far the new sky has come. Its strokes are pulled along with the border, beginning at the end (start) that comes first.
   // An old stroke leaves as soon as all of it is covered
-  float tide = smoothstep(0., .8, uSkies.z) * 1.1, mine = 0., whole = 1.;
+  float tide = tideOf(uSkies.z), mine = 0., whole = 1.;
   float ripe = 1.;                                     // near the border both skies meet in one color, so that no stroke stands out like a hole
   if (hour == uSkies.y) { mine = tide - first; whole = clamp(mine / max(last - first, 1e-4), 0., 1.); ripe = max(smoothstep(0., .45, mine), smoothstep(.75, 1.1, tide)); }
   else if (hour == uSkies.x) { mine = last + .1 - tide; ripe = max(smoothstep(.1, .55, mine), smoothstep(.35, 0., tide)); }
@@ -86,15 +98,15 @@ void main() {
 }`;
 
 const LAST = 100;                                      // drawn after everything else that is not transparent
-const JUMP = 2.5, REPAINT = 1.2;                       // hours per second: faster than any car. And seconds that a new sky needs
+const JUMP = 2.5, REPAINT = 1.2, QUICKER = 1.7;        // hours per second: faster than any car. Seconds that a new sky needs, and how much sooner it is ready when somebody is in haste
 
 /** hours: from hours.js, with the colors of every sky. */
 export function makeSky({ stage, U, GLSL }, hours) {
   const page = new T.ShaderMaterial({
-    uniforms: U, depthWrite: false, fragmentShader: `${GLSL.LIT}${GLSL.PAPER}${WATER}${HEAVEN}${PAGE}`,
+    uniforms: U, depthWrite: false, fragmentShader: `${GLSL.LIT}${GLSL.PAPER}${WATER}${HEAVEN}${TURN}${PAGE}`,
     vertexShader: 'varying vec3 vD; void main() { vec4 p = vec4(position.xy, 1., 1.), v = inverse(projectionMatrix) * p; vD = transpose(mat3(viewMatrix)) * v.xyz; gl_Position = p; }',
   });
-  const paint = new T.ShaderMaterial({ uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${HEAVEN}${STROKE}`,
+  const paint = new T.ShaderMaterial({ uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${HEAVEN}${TURN}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true, depthFunc: T.LessDepth });
   const dome = new T.Mesh(new T.PlaneGeometry(2, 2), page), strokes = new T.Group(), skies = [];
   dome.name = 'sky'; strokes.name = 'sky strokes';
@@ -136,8 +148,9 @@ export function makeSky({ stage, U, GLSL }, hours) {
     for (const mesh of all.children) mesh.renderOrder = order;
   };
 
-  const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() };
-  const turnTo = (from, to, much) => { now.value.set(from, to, much); if (hours[to]) comes.value.set(-hours[to].sun[0] * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
+  const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() }, coats = U.uCoats = { value: Array.from({ length: 10 }, () => new T.Vector3()) };
+  const plain = hours.map(({ colors }) => colors.slice(0, 5).map(color => new T.Vector3(...pigment(color))));
+  const turnTo = (from, to, much) => { now.value.set(from, to, much); coats.value = [...plain[from], ...plain[to] ?? plain[from]]; if (hours[to]) comes.value.set(-hours[to].sun[0] * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
   let last = 0, waiting = false, begun = false, gone = false;
 
   return {
@@ -146,17 +159,17 @@ export function makeSky({ stage, U, GLSL }, hours) {
     ready: some => Promise.all(some.map(hour => order(hour, -1).catch(() => {}))),
     /**
      * Call once per frame. Along the road the sky follows the light. When the light jumps over several hours, the old sky waits until
-     * it has arrived, and then the new one is painted over it. jumped: do it at once.
+     * it has arrived, and then the new one is painted over it. jumped: do it at once. haste: so many times as fast as usual the light changes.
      */
-    update(camera, dt, jumped) {
+    update(camera, dt, jumped, haste = 1) {
       const hour = U.uHour.value, speed = Math.abs(hour - last) / Math.max(dt, 1e-3), shown = now.value;
       last = hour;
       U.uShineY.value = Math.sin(Math.asin(U.uSun.value.y) * (hours[Math.round(hour)].moon ? MOON : 1));
       if (jumped) waiting = false; else if (speed > JUMP) waiting = true;
       if (!waiting) turnTo(Math.floor(hour + 1e-3), Math.floor(hour + 1e-3) + 1, Math.max(hour - Math.floor(hour + 1e-3), 0));
-      else if (speed < 1) {
+      else if (speed < (haste > 1 ? 4 : 1)) {
         if (Math.round(hour) !== shown.y) turnTo(shown.z < .5 ? shown.x : shown.y, Math.round(hour), 0);
-        shown.z = Math.min(shown.z + dt / REPAINT, 1);
+        shown.z = Math.min(shown.z + dt / REPAINT * (haste > 1 ? QUICKER : 1), 1);
         waiting = shown.z < 1 && shown.x !== shown.y;
       }
       for (const all of strokes.children) all.visible = false;

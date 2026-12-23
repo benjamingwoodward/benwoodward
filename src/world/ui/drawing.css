@@ -25,11 +25,9 @@
   @supports not (width: 1cqw) { .routes { display: none; } }
   @media (prefers-reduced-motion: reduce) { .routes { display: none; } }
 
-  /* the island itself is there */
-  &[data-live] .drawing { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+  /* the island itself is there. Or it cannot run, and the picture that stands here instead has come (see World.astro) */
+  &[data-live] .drawing, [data-state="off"] > &[data-still] .drawing { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
 
-  /* where the island cannot run, a picture of it stands here (see World.astro) */
-  [data-state="off"] > & .drawing { display: none; }
   @media (scripting: none) { .drawing { display: none; } }
 
   @media (orientation: portrait) and (max-width: 62rem) { .drawing { --pen: 3.4; } }

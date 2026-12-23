@@ -10,7 +10,7 @@ const LINGER = 4000;                                   // milliseconds: this lon
 const LEAVES = 300;                                    // milliseconds
 const TAIL = 5;                                        // pixels below the end of a text, where there is nothing to read
 
-export function makeCards(hud, { reduced, tell, say, moved }) {
+export function makeCards(hud, { reduced, tell, say, moved, rest }) {
   const originals = hud.querySelector('template').content, copies = new Map(), boxes = new Map(), upright = matchMedia(UPRIGHT), look = getComputedStyle(hud);
   let slot = null, touched = -Infinity;
 
@@ -103,6 +103,7 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
   function close() {
     if (!slot) return;
     const old = slot;
+    if (old.contains(document.activeElement)) rest();
     slot = null;
     delete hud.dataset.card;
     old.dataset.gone = '';

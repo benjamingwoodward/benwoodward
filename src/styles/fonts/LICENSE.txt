@@ -1,4 +1,4 @@
-literata-300.woff2, literata-400-500.woff2
+literata-300.woff2, literata-400-500.woff2, literata-400-accents.woff2
   Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)
   Cut out of Literata 3.103. They hold only the characters this site needs, and the plus and minus of the light one are drawn anew.
 

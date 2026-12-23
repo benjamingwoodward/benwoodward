@@ -143,12 +143,12 @@ export async function createLook(stage) {
     shake: trees.shake, shed: air.shed,
     shade: finish.shade,
 
-    render(camera, time, dt, jumped) {
+    render(camera, time, dt, jumped, haste) {
       const px = 500 / Math.tan(camera.fov * Math.PI / 360), e = camera.matrixWorld.elements;
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(camera.position.y, ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);
-      flare(); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped); sea.update(camera);
+      flare(); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
       trees.update(camera, time, dt); air.update(camera, time, dt);
 
@@ -157,6 +157,8 @@ export async function createLook(stage) {
       renderer.render(scene, camera);
       finish.show(dt);
     },
+    /** Has the skies of these road meters composed before all others, because they will be needed out of order. */
+    foresee: meters => { sky.ready([...new Set(meters.flatMap(hoursAt))]); },
     /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. */
     arrival, arrive: arrival.arrive, finish: drawing.finish,
     dispose() { for (const thing of [drawing, atlas, coat, noise, under, many, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },

@@ -40,6 +40,10 @@ const MEMORY = .6;                                     // for about so many seco
 const SWINGS = 1.6;                                    // radians per second: faster than this the direction to the road behind the car only changes when it is another road
 const AHEAD = [0], AROUND = [0, .12, -.12, .24, -.24], NEAR = .36;                   // where it feels for walls: usually, and while somebody turns the view
 
+const HURRY = .6;                                      // seconds that are left of a flight when nobody wants to wait for it
+const LANDS = 1;                                       // seconds before its end, from which on a film is not cut short any more. Then it hurries too
+const UNCOVERS = 1.6;                                  // seconds in which a film takes over the parts of the picture that the opening has covered
+
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -61,7 +65,7 @@ function makeSoft(value = 0) {
   };
 }
 
-/** A soft curve through points, for flights. t runs from 0 (first) to 1 (last). */
+/** A soft curve through points, for short flights. t runs from 0 (first) to 1 (last). */
 function through(points, t) {
   const last = points.length - 1, u = clamp(t) * last, i = Math.min(Math.floor(u), last - 1), f = u - i, p = k => points[clamp(k, 0, last)];
   return points[0].map((_, k) => {
@@ -88,7 +92,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   const costs = new Float32Array(DIRECTIONS.length), triedAt = new Float32Array(DIRECTIONS.length);
   const gates = solids.all.filter(({ m }) => m === 'board').map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
   let dt = 0, time = 0, cuts = -1, jump = true;        // jump: be there at once in this frame, instead of moving there
-  let next = 0, wanted = 0, stands = 0, hidden = 0, tremble = 0, backBefore = 0, flight = null;
+  let leaps = false, jumped = false;                   // the next picture, and this one, comes from quite another place than the one before
+  let next = 0, wanted = 0, stands = 0, hidden = 0, tremble = 0, backBefore = 0, flight = null;            // flight: see fly
 
   /** Moves a soft value on and returns it. */
   const glide = (soft, target, seconds) => { if (jump) soft.set(target); return soft.follow(target, seconds, dt); };
@@ -219,8 +224,9 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     takePostcard(car, here);
 
     // The view is composed for the part of the picture that nothing covers. Narrow pictures see more, and so do fast drivers.
-    glide(right, wish?.right ?? 0, calm ? .05 : .6);
-    glide(bottom, wish?.bottom ?? 0, calm ? .05 : .6);
+    const uncovers = calm ? .05 : flight?.pose ? UNCOVERS : .6;
+    glide(right, wish?.right ?? 0, uncovers);
+    glide(bottom, wish?.bottom ?? 0, uncovers);
     const shape = camera.aspect * (1 - right.value) / (1 - bottom.value), tall = smooth(1, .55, shape);
     const opening = Math.atan(LENS * (WIDE / shape) ** .3) + (3 * smooth(4, 13, speed) + moves.lens.value / 2) * DEGREE;
     const up = glide(lens, Math.tan(opening), .8), wide = up * shape, edge = Math.atan(wide * EDGE);
@@ -243,7 +249,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
     // How far away it hangs, and whether another direction is better.
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
-    const length = (BOOM + .07 * speed + moves.back.value + moves.far.value * smooth(1, .8, shape)) * mix(1, 1.12, tall);
+    const length = (BOOM + .07 * speed + moves.back.value + moves.far.value * smooth(1, .8, camera.aspect)) * mix(1, 1.12, tall);
     const high = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
     const above = high - duck(car, here, length, y + high) * trust;
     wanted = choose(car, here, { base, yaw: base + swing, to: base + turn, length, above, sees: wide });
@@ -302,15 +308,44 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     camera.updateMatrixWorld();
   }
 
-  /** The view during a flight: along the shots and into the driving view, which goes on living underneath. */
-  function flying() {
-    flight.speed = mix(flight.haste, flight.speed, Math.exp(-9 * dt));
-    flight.t = Math.min(flight.t + dt / flight.seconds * flight.speed, 1);
-    const t = flight.t * flight.t * (3 - 2 * flight.t), shots = [...flight.shots, view], along = key => through(shots.map(shot => shot[key]), t);
-    const pose = { at: along('at'), look: along('look'), lens: through(shots.map(shot => [shot.lens ?? view.lens]), t)[0], roll: view.roll * t };
-    pose.at[1] = Math.max(pose.at[1], ground.height(pose.at[0], pose.at[2]) + mix(2.5, .9, t));
-    if (flight.t === 1) { const { done } = flight; flight = null; done(true); }
+  // ---------- flying ----------
+  /** Along a few shots and into the driving view, all in one soft move. t: from 0 to 1. */
+  function sweep(shots, t) {
+    const soft = t * t * (3 - 2 * t), all = [...shots, view], along = key => through(all.map(shot => shot[key]), soft);
+    const pose = { at: along('at'), look: along('look'), lens: through(all.map(({ lens }) => [lens ?? view.lens]), soft)[0], roll: view.roll * soft };
+    pose.at[1] = Math.max(pose.at[1], ground.height(pose.at[0], pose.at[2]) + mix(2.5, .9, soft));
     return pose;
+  }
+
+  /** What the camera sees during a flight. The driving view goes on living underneath. */
+  function flying() {
+    const { shots, seconds, now } = flight;
+    flight.speed = mix(flight.haste, flight.speed, Math.exp(-9 * dt));
+    flight.part = Math.min(flight.part + dt / seconds * flight.speed, 1);
+    now.t = flight.part * seconds;
+    const pose = flight.pose?.(now.t, view) ?? sweep(shots, flight.part), scene = pose.scene ?? 0;
+    now.key = pose.key;
+    if (scene !== flight.scene) leaps = true;
+    flight.scene = scene;
+    if (flight.part === 1) land();
+    return pose;
+  }
+
+  /** The flight is over, and the driving view goes on from here. */
+  function land() {
+    const { done } = flight;
+    flight = null;
+    done(true);
+  }
+
+  /** Cuts a film short: the picture gets dark, and when the light comes back, the camera is behind the car. */
+  async function cutShort(film) {
+    if (film.ends) return;
+    film.ends = true;
+    await film.darken?.();
+    if (flight !== film) return;                       // meanwhile it has landed, or another flight has begun
+    jump = leaps = true;
+    land();
   }
 
   return {
@@ -328,10 +363,15 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       follow(car, wish);
       restOrbit(car);
       aim(flight ? flying() : view);
-      jump = false;
+      jumped = leaps;
+      jump = leaps = false;
     },
-    /** Next time, be there at once instead of moving there. */
-    cut() { jump = true; },
+    /** Next time, be behind the car at once instead of moving there. A flight that is still on its way ends too. */
+    cut() {
+      flight?.done(false);
+      flight = null;
+      jump = true;
+    },
     /** Looks around: turns the camera around the car, in radians. It returns by itself after a while. */
     look(yaw, up = 0) {
       orbit.yaw.set(clamp(orbit.yaw.value + yaw, -Math.PI, Math.PI));
@@ -340,16 +380,28 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     },
     /** A knock. k from 0 to 1. */
     shake(k) { if (!calm) tremble = Math.max(tremble, clamp(k)); },
-    /** Flies along shots ([{ at: [x, y, z], look: [x, y, z], lens }]) and into the driving view. Resolves to false if it was cut short by the next flight. */
-    fly(shots, seconds = 5) {
+    /**
+     * Flies into the driving view in so many seconds. Resolves to false if it was cut short by the next flight. There are two kinds, see flights.js and film.js:
+     *   { shots, seconds }          along a few shots, [{ at: [x, y, z], look: [x, y, z], lens }], in one soft move
+     *   { pose, seconds, darken }   a film. pose(t, view): what the camera sees after t seconds, see pilot.js. darken(): makes the picture dark for a moment, and
+     *                               resolves as soon as it is. For those who have seen enough of the film
+     */
+    fly({ shots, seconds = 5, pose, darken }) {
       flight?.done(false);
       flight = null;
-      if (calm || !shots?.length) { jump = true; return Promise.resolve(true); }
-      return new Promise(done => { flight = { shots, seconds, speed: 1, haste: 1, t: 0, done }; });
+      if (calm || !shots?.length && !pose) { jump = leaps = true; return Promise.resolve(true); }
+      return new Promise(done => { flight = { shots, seconds, pose, darken, done, part: 0, speed: 1, haste: 1, scene: 0, now: { t: 0, key: null } }; });
     },
-    /** The visitor does not want to wait: the rest of the flight takes a moment. */
-    skip() { if (flight) flight.haste = Math.max(flight.haste, flight.seconds * (1 - flight.t) / .6); },
-    get flying() { return !!flight; },
+    /** The visitor does not want to wait. A short flight hurries. A film is cut short, because it would race through the houses. */
+    skip() {
+      if (!flight) return;
+      const left = flight.seconds * (1 - flight.part);
+      if (flight.pose && left > LANDS) cutShort(flight); else flight.haste = Math.max(flight.haste, left / HURRY);
+    },
+    /** Null behind the car. During a flight { t, key }: for how many seconds already, and the last key that a film has passed. */
+    get flying() { return flight && flight.now; },
+    /** In this picture the camera is suddenly somewhere else, because a film has a hidden cut there or was cut short. */
+    get jumped() { return jumped; },
     /** Is a ball of radius r at this point in the picture? Loose things ask before they go home. */
     sees(x, y, z, r = 1) {
       const e = camera.matrixWorldInverse.elements, depth = -(e[2] * x + e[6] * y + e[10] * z + e[14]);

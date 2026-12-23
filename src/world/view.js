@@ -17,6 +17,7 @@
 //   render(camera, time, dt, jumped)   jumped: the camera is somewhere else than a moment ago
 //   follow({ drive, road }) optional, called once: what the car does, for tracks and spray
 //   arrive(x, z, radius)    everything inside this circle shall be finished, the rest may still be a sketch. Called in every frame
+//   foresee(meters)         optional: the light of these road meters will be needed soon, although the car is not there
 //   arrive('all')           everything shall be finished
 //   arrive('here', x, z, radius)   from now on exactly this circle is finished, and those told right after it. The rest is a sketch (again)
 //   finish()                optional: the sketch itself is complete at once, no line is still being drawn
@@ -75,8 +76,8 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
   /** How much of the light is that of the air. On the way down that of the road is the goal from the first moment, so that its sun and its shadows are there when the camera arrives. */
   const high = lands => (lands ? 0 : T.MathUtils.smoothstep(camera.position.y, ROAD, AIR));
 
-  /** The light of another place at once, with its shadows. */
-  const cut = (s, ended) => { light.cut(s, high(), ended); shadow.drawAll(light.next[0]); };
+  /** The light of another place at once, with its shadows. lands: the camera will be on the road in the next picture. */
+  const cut = (s, ended, lands) => { light.cut(s, high(lands), ended); shadow.drawAll(light.next[0]); };
 
   return {
     stage, look, light, shadow, lamplight, cut,
@@ -92,18 +93,21 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
       camera.updateProjectionMatrix();
       look.resize(w, h, dpr);
     },
-    /** One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. lands: it is on its way down to the road. ended: the drive is over. */
-    draw(time, dt, s, jumped = false, lands = false, ended = false) {
+    /**
+     * One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. lands: it is on its way down to the road. ended: the drive is over.
+     * For the film of the first flight, see film.js: soon: the road meter whose light comes next. haste: so many times as fast the light changes. leaps: the camera is somewhere else, but nobody should notice.
+     */
+    draw(time, dt, s, jumped = false, lands = false, ended = false, { soon, haste = 1, leaps = false } = {}) {
       renderer.info.reset();
       camera.updateMatrixWorld();
       if (first) cut(s, ended);
       first = false;
       U.uTime.value = time;
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
-      light.update(dt, s, shadow, high(lands), ended);
+      light.update(dt * haste, s, shadow, high(lands), ended, soon);
       shadow.update(dt, light.next);
-      stage.sight.update(camera, jumped);
-      look.render(camera, time, dt, jumped);
+      stage.sight.update(camera, jumped || leaps);
+      look.render(camera, time, dt, jumped, haste);
     },
     /** Often the graphics card is gone already. Whatever goes wrong with one part then, the others still have to end. */
     stop() {

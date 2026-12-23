@@ -2,10 +2,12 @@
 import { story } from "../data/story";
 import { keep } from "./keep";
 
-const summit = story[story.length - 1], [today, next] = keep(summit.text).split(/(?<=\.) /);
+const summit = story[story.length - 1];
+/** No line ends with the first word of a sentence, and the last one holds more than one word. */
+const today = keep(summit.text).replace(/(?<=(^|\. )\S+) | (?=\S+$)/g, "\u00a0");
 
-/** Every sentence with the age that belongs to it. `more`: what follows after that age. */
-export const tale: { id: string; text: string; stamp: string; age: string; more?: string }[] = [
+/** Every sentence with the age that belongs to it. The last one begins with "Today" and needs none. */
+export const tale: { id: string; text: string; stamp?: string; age?: string }[] = [
   ...story.slice(1, -1).map(({ id, title, stamp, age }) => ({ id, text: `${keep(title)}.`, stamp, age })),
-  { id: summit.id, text: today, stamp: summit.stamp, age: summit.age, more: next },
+  { id: summit.id, text: today },
 ];

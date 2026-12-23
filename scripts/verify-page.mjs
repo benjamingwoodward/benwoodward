@@ -325,6 +325,15 @@ await check("The keyboard reaches the story and the photos", async () => {
   await page.keyboard.press("Escape");
   assert.ok(!(await album.isVisible()));
   assert.ok(await second.evaluate(link => link === document.activeElement), "the focus is back where it was");
+
+  await page.waitForFunction(() => !history.state);
+  const where = () => page.evaluate(() => [location.href, Math.round(scrollY)]), before = await where();
+  await page.keyboard.press("Enter");
+  assert.ok(await album.isVisible());
+  await page.goBack();
+  assert.ok(!(await album.isVisible()), "the way back closes the photo");
+  assert.deepEqual(await where(), before, "and the page stays where it was");
+  await page.waitForFunction(link => link === document.activeElement, await second.elementHandle());
   await close();
 });
 

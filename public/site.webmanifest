@@ -4,8 +4,8 @@
   "description": "Exited founder. Now GM of Coverage at Redo, leading a business line worth $750M.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#14306f",
-  "theme_color": "#14306f",
+  "background_color": "#0f2352",
+  "theme_color": "#0f2352",
   "icons": [
     {
       "src": "/favicon.png",

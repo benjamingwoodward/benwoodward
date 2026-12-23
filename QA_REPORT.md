@@ -16,7 +16,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 - Old addresses of photos lead to the new photos, and the one of a logo that is gone to the page.
 - Order of headings, landmarks, names of links and buttons, double ids, links to places on the page. The nine sentences at the top lead to the nine chapters, word for word.
 - All words of the page stand out from what is really behind them, be it paper or a picture, and nothing covers them, also not while the page scrolls. This is measured on screenshots everywhere on the page, on a laptop, a small tablet and a phone. The first words over the island are measured in the same way in four windows.
-- The keyboard alone: the way to the story and back, opening a photo, turning, closing, and the focus afterwards.
+- The keyboard alone: the way to the story and back, opening a photo, turning, closing, and the focus afterwards. Going back in the browser closes an open photo too, and the page stays where it was.
 - Nothing cut off at 360, 390, 568, 667, 768, 1024, 1440 and 2560 pixels, almost no layout shift while scrolling, and every photo tells the browser how wide it is really shown, so that none is soft or needlessly large. Nothing is cut off with letters twice as large either.
 - No sideways scrolling at any width from 320 to 2560, also in browsers that do not know `overflow: clip`.
 - The words in the bar over the story can be read wherever the page stands, and its two sides never touch.

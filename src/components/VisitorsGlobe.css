@@ -1,5 +1,8 @@
 /* The private page beside its globe. The title, the sign and the other states are in pages/visitors.astro, letters and colors in styles/base.css. */
 
+/* Letters with accents, for places like São Paulo. A browser fetches them only where one of them stands. */
+@font-face { font-family: Literata; src: url("../styles/fonts/literata-400-accents.woff2") format("woff2"); font-weight: 400 500; font-display: swap; unicode-range: U+C0-17E; }
+
 /* Numbers and lists on the left. The globe keeps the right half of the window while they go by. */
 .live-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: var(--gap); }
 .live-view > * { grid-column: 1; }

@@ -5,12 +5,11 @@ import Chapter from "./Chapter.astro";
 import WayBack from "./WayBack.astro";
 import { viewOf } from "../data/poster";
 import { name, now, portraits, story } from "../data/story";
+import { keep } from "../lib/keep";
 
 const [, portrait] = portraits;                                            // the wide one
 const chapters = story.slice(1), last = chapters[chapters.length - 1];
 
-/** Words that belong together stay on one line. */
-const tie = (text: string) => ["Then I", "sold it", "at Redo"].reduce((all, words) => all.replace(words, words.replace(" ", "\u00a0")), text).replace(/\bI (?=\S)/g, "I\u00a0");
 // The contents: the title of every chapter is one sentence of the paragraph and leads there. Only the last title is no sentence, it is a job.
 // There the last sentence of the chapter goes on instead, and the mark stands where the road ends for now.
 const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
@@ -23,13 +22,13 @@ const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
     </figure>
     <div class="who">
       <h2 id="story-title">How I got here</h2>
-      <p>{tie(now)}</p>
+      <p>{keep(now)}</p>
     </div>
   </header>
   <nav class="contents" aria-label="Chapters">
     <ol class="tale" role="list">
       {chapters.map(chapter => (
-        <><li><a href={`#${chapter.id}`}>{chapter === last ? `${onward} ` : tie(`${chapter.title}.`)}<span class="end">{chapter === last && end}<sup aria-hidden="true">{chapter.stamp}</sup>{chapter === last && <i class="mark"></i>}</span><span class="sr-only"> {chapter.age}.</span></a></li>{" "}</>
+        <><li><a href={`#${chapter.id}`}>{chapter === last ? `${onward} ` : keep(`${chapter.title}.`)}<span class="end">{chapter === last && end}<sup aria-hidden="true">{chapter.stamp}</sup>{chapter === last && <i class="mark"></i>}</span><span class="sr-only"> {chapter.age}.</span></a></li>{" "}</>
       ))}
     </ol>
   </nav>
@@ -87,7 +86,7 @@ const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
     .intro a:focus-visible { outline-color: var(--white); outline-offset: -.625rem; }
     figcaption { padding: 0 var(--margin); }
     .who { margin: 0; padding: 1.125rem var(--margin) 0; }
-    h2 { margin-left: 0; font: var(--headline); }
+    h2 { margin-left: 0; font: var(--headline); font-size: min(13.6vw, 3.5rem, (100vw - 2 * var(--margin)) * .163); }
     .who p { margin-bottom: 0; }
   }
 

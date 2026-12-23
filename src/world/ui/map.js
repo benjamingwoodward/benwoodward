@@ -10,8 +10,8 @@ const LONG = 9;                                        // letters of a long name
 const GOES = 300;                                      // milliseconds until the map is gone, as in ui/map.css
 const FADE = 40;                                       // pixels in which the sentence fades where it goes on
 
-/** line: how far the car is, see line.js. */
-export function makeMap(hud, { line } = {}) {
+/** line: how far the car is, see line.js. rest(): takes the focus away from what is about to go, see hud.js. */
+export function makeMap(hud, { line, rest } = {}) {
   const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), tale = chart.querySelector('.tale'), title = chart.querySelector('.name'), mark = chart.querySelector('.mark');
   const parts = [...tale.querySelectorAll('[data-jump]')], names = {};
   const plans = [...chart.querySelectorAll('.view')].map(sheet => {
@@ -19,7 +19,7 @@ export function makeMap(hud, { line } = {}) {
     for (const { dataset } of points) names[dataset.jump] = dataset.place;
     return { sheet, points, view: VIEWS[sheet.classList.contains('tall') ? 'tall' : 'wide'], box: sheet.querySelector('svg').viewBox.baseVal, driven: sheet.querySelector('.driven'), here: sheet.querySelector('.here'), way: Array.from({ length: numbers.length / 2 }, (_, i) => numbers.slice(i * 2, i * 2 + 2)) };
   });
-  const shown = () => plans.find(({ sheet }) => sheet.clientWidth) ?? plans[0];
+  const shown = () => plans.find(({ sheet }) => sheet.clientHeight) ?? plans[0];
   let isOpen = false, leaves = 0, before = null;       // before: what had the focus when the map was opened
   let car = [0, 2, 0], at = 0, drawn = 0;              // where the car is, in meters: on the island, along the road, and up to where the road is white already
   let here = '', lit = null;                           // the place that the car is at, and the one that somebody points at
@@ -93,7 +93,7 @@ export function makeMap(hud, { line } = {}) {
     if (event.pointerType !== 'mouse') light(null);
     if (id) shown().points.find(({ dataset }) => dataset.jump === id).click();
   });
-  island.addEventListener('touchend', event => event.preventDefault());          // or the same tap would also press what lies under the map
+  island.addEventListener('touchend', event => { if (event.cancelable) event.preventDefault(); });          // or the same tap would also press what lies under the map. After a slide nothing is pressed anyway
   for (const type of ['pointerleave', 'pointercancel']) island.addEventListener(type, () => { pressed = false; light(null); });
   const placeOf = ({ target }) => target.closest('[data-jump]')?.dataset.jump ?? null;
   for (const type of ['pointerover', 'focusin']) tale.addEventListener(type, event => light(placeOf(event)));
@@ -112,9 +112,10 @@ export function makeMap(hud, { line } = {}) {
   /** The lines are as wide as on the first screen, and the road is 3 pixels wide. */
   function measure() {
     if (chart.hidden) return;
-    const { sheet, box } = shown(), pixel = box.width / sheet.clientWidth;          // how much of the island is one pixel, in decimeters
+    const { sheet, box } = shown(), pixel = box.height / sheet.clientHeight;          // how much of the island is one pixel, in decimeters
     sheet.style.setProperty('--pen', Math.max(1.1, .85 * pixel).toFixed(3));
     sheet.style.setProperty('--pixel', pixel.toFixed(3));
+    sheet.toggleAttribute('data-sized', true);
     more();
   }
 
@@ -131,12 +132,12 @@ export function makeMap(hud, { line } = {}) {
     show(open, s) {
       clearTimeout(leaves);
       isOpen = open;
-      chart.toggleAttribute('data-gone', !open);
+      chart.toggleAttribute('data-leaves', !open);
       if (!open) {
         const inside = chart.contains(document.activeElement);
         leaves = setTimeout(() => { chart.hidden = true; }, GOES);
         light(null);
-        if (inside) { document.activeElement.blur(); queueMicrotask(() => before?.focus({ preventScroll: true })); }          // the word "Map" can only take it when it can be seen again, and that comes right after this
+        if (inside) { rest(); queueMicrotask(() => { if (hud.dataset.state === 'drive') before?.focus({ preventScroll: true }); }); }          // the word "Map" can only take it when it can be seen again, and that comes right after this. After a jump it is about to go
         return;
       }
       before = document.activeElement;

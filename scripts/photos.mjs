@@ -10,7 +10,7 @@ const served = "public/photos";
 // The name is the public address, so it stays the same forever. `cut` removes stray borders, in pixels.
 // `from` names the original when it is not the photo's own: the warning is a detail of the drawing.
 const photos = {
-  drawing: { name: "ben-woodward-childhood-engineering-drawing", cut: { left: 4 } },
+  drawing: { name: "ben-woodward-childhood-engineering-drawing", cut: { left: 18, bottom: 14 } },          // on the left are the holes of the pad, and the bottom keeps the shape
   warning: { name: "ben-woodward-childhood-drawing-warning", from: "ben-woodward-childhood-engineering-drawing", cut: { left: 232, right: 1042, top: 206, bottom: 1032 } },
   "wooden-car": { name: "ben-woodward-wooden-car" },
   welding: { name: "ben-woodward-welding", cut: { top: 4 } },

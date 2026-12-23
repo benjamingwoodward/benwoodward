@@ -92,7 +92,7 @@ function makeRing() {
 export function makeInput(element, { ring = true } = {}) {
   const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, listeners = {}, ears = new AbortController();
   const usual = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';                               // what most people use on a device like this one
-  const pressed = new Map(), brief = new Set(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
+  const pressed = new Map(), brief = new Set(), waiting = new Set(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
   let presses = 0, seen = 0, horn = false, honk = false, hop = false, paused = false, busy = false, kind = usual;
   let stick = null, circle = null, clicked = null, lastTap = -Infinity, hasPad = false, padButtons = 0, padTime = 0;
   let honkAt = Infinity, pulled = -Infinity;           // when a tap is going to honk, and when the last pull has ended
@@ -114,6 +114,12 @@ export function makeInput(element, { ring = true } = {}) {
     dropStick();
   }
 
+  /** From here on nobody tells the page any more which keys go up. */
+  function loseSight() {
+    releaseAll();
+    waiting.clear();
+  }
+
   // ---------- keys ----------
   /** Below the picture there is a page to read. When the picture is mostly scrolled away, the arrow keys scroll again. */
   function isInView() {
@@ -130,12 +136,15 @@ export function makeInput(element, { ring = true } = {}) {
   listen(window, 'keydown', event => {
     const { code, key, target, repeat } = event;
     if (event.metaKey || event.ctrlKey || event.altKey) {                                                 // a shortcut of the browser
-      if (key === 'Meta') releaseAll();                // while this key is down, others are never reported as released
+      if (key === 'Meta') loseSight();                 // while this key is down, others are never reported as released
       return;
     }
     if (event.defaultPrevented || event.isComposing || belongsToPage(target) || !isInView()) return;
     if (wayOf(event)) {
-      if (paused) return;
+      if (paused) {
+        if (!repeat) waiting.add(code || key);         // see carryOn
+        return;
+      }
       event.preventDefault();                          // or the page would scroll
       if (!repeat) { pressed.set(code || key, ++presses); brief.delete(code || key); }
       use('keys');
@@ -151,8 +160,9 @@ export function makeInput(element, { ring = true } = {}) {
   });
   listen(window, 'keyup', event => {
     const { code, key } = event, id = code || key;
+    waiting.delete(id);
     if (pressed.get(id) > seen) brief.add(id); else pressed.delete(id);                                   // on a slow device a tap can fall between two pictures. It still counts for one
-    if (key === 'Meta') releaseAll();
+    if (key === 'Meta') loseSight();
     if (actionOf(event) === 'horn') horn = false;
   });
 
@@ -277,9 +287,9 @@ export function makeInput(element, { ring = true } = {}) {
   const takeTouch = event => { const { clientX: x } = event.changedTouches[0]; if (x > SWIPE && x < innerWidth - SWIPE) event.preventDefault(); };
   listen(element, 'touchstart', takeTouch);
 
-  listen(window, 'blur', releaseAll);
-  listen(window, 'pagehide', releaseAll);
-  listen(document, 'visibilitychange', () => { if (document.hidden) releaseAll(); });
+  listen(window, 'blur', loseSight);
+  listen(window, 'pagehide', loseSight);
+  listen(document, 'visibilitychange', () => { if (document.hidden) loseSight(); });
 
   const before = element.style.cssText;
   Object.assign(element.style, {
@@ -355,6 +365,11 @@ export function makeInput(element, { ring = true } = {}) {
       paused = yes;
       releaseAll();
       if (yes) element.removeEventListener('touchstart', takeTouch); else listen(element, 'touchstart', takeTouch);
+    },
+    /** The car is ready. Who has called it with a key and still holds that key drives on with it, and need not press it again. */
+    carryOn() {
+      for (const id of waiting) { pressed.set(id, ++presses); use('keys'); }
+      waiting.clear();
     },
     /** What was used last: 'keys', 'mouse', 'touch' or 'pad'. */
     get kind() { return kind; },

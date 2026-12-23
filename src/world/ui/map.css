@@ -5,7 +5,7 @@
     --column: min(26.75 * var(--unit), 34vw);
     background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%); pointer-events: auto; touch-action: none; animation: come .3s backwards; }
   .chart:focus { outline: none; }
-  .chart[data-gone] { opacity: 0; transition: opacity .3s; pointer-events: none; :is(a, button) { pointer-events: none; } }
+  .chart[data-leaves] { opacity: 0; transition: opacity .3s; pointer-events: none; a, button { pointer-events: none; } }
   /* under the words the drawing gives way to the plain color of the plan. In a low window the island begins right above them, so the last part (--dusk) is shorter there */
   .chart::after { content: ""; grid-area: 2 / 1 / 3 / 3; z-index: 1; margin: calc(-1 * var(--dusk)) calc(-1 * var(--edge)) calc(-1 * var(--foot)); pointer-events: none;
     background: linear-gradient(0deg, var(--plan) 20%, color-mix(in srgb, var(--plan) 88%, transparent) 50%, color-mix(in srgb, var(--plan) 36%, transparent) 80%, transparent); }
@@ -14,7 +14,8 @@
   .island { grid-area: island; position: relative; margin: 0 calc(-1 * var(--edge)); }
   .island[data-near] { cursor: pointer; }
   .view { position: absolute; left: 50%; height: var(--high); transform: translateX(-50%); }
-  .view > svg { width: auto; height: 100%; }
+  .view > svg { width: auto; height: 100%; pointer-events: none; }
+  .view:not([data-sized]) > svg { display: none; }          /* first the size, then the drawing: so its many hundred lines get their width and their style only once */
   .view.wide { aspect-ratio: 1.6; --high: min(62.5vw, (100% - 1.5 * var(--unit)) / .68); top: calc(.5 * (100% - .68 * var(--high)) + .5 * var(--unit) - .12 * var(--high)); }
   .view.tall { aspect-ratio: .5; --high: min(200vw, (100% - .5 * var(--unit)) / .33); top: calc(100% - .523 * var(--high)); }
   .driven { stroke: var(--white); stroke-width: calc(3px * var(--pixel, 1.28)); stroke-linecap: round; stroke-linejoin: round; animation: drive-in .9s var(--ease) backwards; }
@@ -32,9 +33,12 @@
 
   /* ---- the words ---- */
   .chart .tale { grid-area: tale; align-self: end; z-index: 2; max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; font-size: calc(1.5625 * var(--unit)); line-height: calc(2.75 * var(--unit)); margin: 0 -8px; padding: 0 8px; position: relative; }
-  .chart .tale a { padding: .2em 0; color: var(--white-far); text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: color .2s, text-decoration-color .2s; }
+  .chart .tale a { padding: .2em 0; color: var(--white-far); text-decoration: none; transition: color .2s; }
+  .chart .tale a > :first-child { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color .2s; }          /* the words. The raised age has no line */
   .chart .tale :is([aria-current], [data-lit]) { color: var(--white); }
-  .chart .tale [data-lit] { text-decoration-color: var(--hairline); }
+  .chart .tale [data-lit] > :first-child { text-decoration-color: var(--hairline); }
+  /* without a mouse nobody can find out that they can be pressed, so there a faint line says it */
+  @media (hover: none) { .chart .tale a > :first-child { text-underline-offset: .3em; } .chart .tale a:not([aria-current]):not([data-lit]) > :first-child { text-decoration-color: color-mix(in srgb, var(--white) 25%, transparent); } }
   .chart .tale a:focus-visible { outline-offset: 0; }
   /* where it scrolls, the rows fade on the side where there is more */
   .chart .tale[data-scrolls] { --fade: linear-gradient(transparent, #000 var(--above, 0px), #000 calc(100% - var(--below, 0px)), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
@@ -48,11 +52,11 @@
   @media (orientation: portrait) and (max-width: 62rem) {
     .chart { --foot: calc(.875 * var(--unit) + var(--under)); --dusk: max(2 * var(--unit), min(8 * var(--unit), 40vh - 13.1 * var(--unit))); grid-template: "island island" minmax(30%, 1fr) "tale tale" fit-content(64%) "place place" auto / minmax(0, 1fr) auto; column-gap: 0; }
     .chart::after { grid-area: 2 / 1 / 4 / 3; }
-    .chart .tale { font-size: max(var(--unit), min(1.25 * var(--unit), 5.7vw - .14 * var(--unit))); line-height: 1.3; a { display: block; padding: calc(1.375 * var(--unit) - .65em) 0; } }
+    .chart .tale { font-size: max(.96875 * var(--unit), min(1.25 * var(--unit), 6.43vw - .317 * var(--unit))); line-height: 1.3; a { display: block; padding: calc(1.375 * var(--unit) - .65em) 0; } }
     .chart .name { align-self: center; margin: calc(.25 * var(--unit)) 0 0; font-size: min(1.8125 * var(--unit), (100vw - 2 * var(--edge) - var(--small) - var(--unit)) / 5.55); line-height: 1.138; }
     .chart .disc { align-self: center; margin: calc(-.125 * var(--unit)) calc(-.5 * var(--unit)) calc(.375 * var(--unit)) 0; }
-    /* low ones have no room for the name of the place, and the disc stands beside the last two rows. In even lower ones the sentence scrolls, so there the disc needs its own row again */
-    @container (min-height: 34.375em) and (max-height: 43.99em) {
+    /* low ones have no room for the name of the place, and the disc stands beside the last two rows. In even lower ones the sentence scrolls, and in narrower ones a row reaches as far as the disc, so there it needs its own row again */
+    @container (min-width: 19.99em) and (min-height: 34.375em) and (max-height: 43.99em) {
       .chart { grid-template: "island island" minmax(24%, 1fr) "tale tale" fit-content(74%) / minmax(0, 1fr) auto; }
       .chart::after { grid-area: 2 / 1 / 3 / 3; }
       .chart .name { display: none; }

@@ -12,7 +12,7 @@ const long = road[road.length - 1].s, places = Object.fromEntries(story.map(({ i
   <button type="button" class="road" data-tell="map" tabindex="-1" aria-hidden="true">
     <span class="scale">
       {road.map(({ id, s }) => <i class="tick" data-place={places[id]} style={`left:${((s / long) * 100).toFixed(3)}%`}></i>)}
-      <span class="rider"><b class="age">0</b><i class="dot"></i></span>
+      <span class="rider"><b class="age"><i class="label">Age</i><span>0</span></b><i class="dot"></i></span>
     </span>
   </button>
   <p class="who">{name}</p>

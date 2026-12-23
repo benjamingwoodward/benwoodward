@@ -19,6 +19,11 @@ export const story = [
   { id: 'top', s: 452, from: 435, to: Infinity, age: 22 },
 ];
 
+/**
+ * The town on the other side of the river. Its paint comes all at once, for everybody who sees it for the first time: in the film of the first flight,
+ * and between these two meters of the road.
+ */
+export const TOWN = { x: -34, z: 2, radius: 44, from: 222, to: 290 };
 export const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it, and wants the car near the road
 const memory = makeMemory('island-reached');           // what was reached, until the tab is closed
 

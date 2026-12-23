@@ -66,9 +66,10 @@ export function makePhotos(hud, { reduced, tell, groundOf }) {
     if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(event.code)) album.close();          // they want to drive on
   });
   album.addEventListener('close', () => {
+    if (album.open) return;                            // the browser tells it a frame later, and on a slow phone the next photo can already be there
     strip.replaceChildren();
     if (!document.activeElement?.matches(':focus-visible')) document.activeElement?.blur();    // the keys belong to the car again
     tell('photo', false);
   });
-  return { open, isOpen: () => album.open, /** Another size of the window: the same page. */ measure() { if (album.open) show(now); } };
+  return { open, close: () => album.close(), isOpen: () => album.open, /** Another size of the window: the same page. */ measure() { if (album.open) show(now); } };
 }

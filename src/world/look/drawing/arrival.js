@@ -14,6 +14,9 @@ const SPACING = .5;                                    // meters between two poi
 const JUMP = 12;                                       // meters: a car that moves further than this between two frames was put somewhere else
 const PATCH = 20;                                      // meters: a smaller circle is only a patch on the drawing. Then sky and open sea stay paper
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
+const BEHIND = 2.5, STRETCH = 45;                      // meters around a house that belong to it, and meters of road from which on two places are not neighbors any more
+const STEEP = 1.1, RISES = 2.5, SEEN = 36;             // a wall: so many meters up for each meter, so far above the road below it, and at most so far away from there
+const DISTANT = .95, STAYS = 10;                       // how much of the open sea is painted together with the second circle, and for how many seconds after it is not wanted any more
 const LOW = -4, HIGH = 24;                             // heights of the ground that the map can hold
 const SQUARE = 9;                                      // cells along each side of the square around a spot in which a stroke of the coat may look, see `settled`
 
@@ -81,17 +84,40 @@ function meterOn(road) {
 /**
  * What has to be known about the cells of the map before any paint can run. It never changes, so a helper works it out, see ../survey.js.
  * roads: lists of [x, z, height, half width], the first one is the road that the visitor follows.
+ * houses: { at, ax, w, d }, the middle and the first side of each, and how long its sides are. All of a house belongs to the stretch of the road that passes it first.
  * kind: see spread.js. low: the height of the ground, as the shaders get it. wobble: so many meters the front is ahead there, or it would be a circle.
- * meters: the nearest meter of the road.
+ * meters: the meter of the road that each cell belongs to, usually the nearest. But a wall belongs to the road below, where everybody sees it, and not to the one on top of it.
  */
-export function cellsOf(height, roads) {
+export function cellsOf(height, roads, houses = []) {
   const kind = kindsOf(height, roads), low = new Uint8Array(COUNT), wobble = new Float32Array(COUNT), meters = new Float32Array(COUNT), meterAt = meterOn(roads[0]);
+  const heights = new Float32Array(COUNT);
   for (let i = 0; i < COUNT; i++) {
     const x = xOf(i), z = zOf(i);
-    low[i] = Math.min(Math.max((height(x, z) - LOW) / (HIGH - LOW), 0), 1) * 255;
+    heights[i] = height(x, z);
+    low[i] = Math.min(Math.max((heights[i] - LOW) / (HIGH - LOW), 0), 1) * 255;
     wobble[i] = (Math.sin(x * .31 + Math.sin(z * .23) * 1.7) + Math.sin(z * .37 + Math.sin(x * .19 + 2) * 1.9)) * 1.6;
     meters[i] = meterAt(x + wobble[i], z + wobble[(i + COUNT / 2) % COUNT]);
   }
+  const points = roads[0].filter((_, i) => i % 4 === 0);
+  for (let i = CELLS; i < COUNT - CELLS; i++) {
+    if (Math.max(Math.abs(heights[i + 1] - heights[i - 1]), Math.abs(heights[i + CELLS] - heights[i - CELLS])) < STEEP * 2 * STEP) continue;
+    const x = xOf(i), z = zOf(i);
+    let top = 0;
+    around(x, z, 3 * STEP, k => { top = Math.max(top, heights[k]); });
+    const first = points.findIndex(([a, b, up]) => up < top - RISES && (a - x) ** 2 + (b - z) ** 2 < SEEN * SEEN);
+    if (first >= 0) around(x, z, STEP, k => { meters[k] = Math.min(meters[k], first * 4 * SPACING); });
+  }
+  const owned = houses.map(({ at: [x, , z], ax: [a, , b], w, d }) => {
+    let first = Infinity;
+    const own = [], reach = Math.hypot(w, d) / 2 + BEHIND;
+    around(x, z, reach, i => {
+      const p = xOf(i) - x, q = zOf(i) - z, out = Math.max(Math.abs(p * a + q * b) - w / 2, Math.abs(q * a - p * b) - d / 2);
+      if (out < BEHIND) own.push(i);
+      if (out < STEP / 2) first = Math.min(first, meters[i]);
+    });
+    return { own, first };
+  });
+  for (const { own, first } of owned) for (const i of own) if (meters[i] > first + STRETCH) meters[i] = first;
   return { kind, low, wobble, meters };
 }
 
@@ -113,7 +139,8 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   measure(0, 0, EVERYWHERE);                           // the first time is slow, and nobody should see that when the paint comes
 
   // The front: where it started, how far it has come (edge) and how far it will go (goal). It either comes or leaves.
-  let front = null, measured = null, leaving = false, busy = true, first = true;
+  // second: a circle somewhere else that gets painted meanwhile.
+  let front = null, measured = null, leaving = false, busy = true, first = true, second = null;
   const reach = () => {
     const { edge, goal, meter, wide } = front, rough = Math.min(goal / 30, 1), most = leaving ? goal : edge;
     for (let i = 0; i < COUNT; i++) {
@@ -130,11 +157,12 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     wave(x, z);
     measured = { ...front };
   };
-  const none = () => { front = null; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
+  const none = () => { front = second = null; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
   const here = (x, z, radius = 38) => {
     measure(x, z, EVERYWHERE);
     front = { x, z, meter: meterAt(x, z), edge: Math.min(way.reduce((most, d) => Math.max(most, d)), FARTHEST), goal: radius, wide: false };
     leaving = first = true;
+    second = null;
     kept.fill(0);
     measured = { ...front };
   };
@@ -149,9 +177,58 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     Object.assign(front, { x, z, meter: meterAt(x, z), goal: radius, wide: false });
     leaving = false;
   };
-  const orders = { all, none, here };
+  const also = (x, z, radius) => {
+    if (second?.x !== x || second.z !== z) second = { x, z, last: meterAt(x, z) + radius, edge: 0, goal: radius };
+    second.wanted = true;
+  };
+  const spread = dt => {
+    const { x, z, goal, last } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
+    around(x, z, edge + 4, i => { if (Math.hypot(xOf(i) - x, zOf(i) - z) < edge + wobble[i] && meters[i] <= last) painted[i] = kept[i] = 1; });
+    busy = true;
+  };
   /** How many meters the wave has come. For somebody who stands on the hill it moves evenly: that is slowly through the town, and then faster and faster over the water. */
   const waveAt = ({ time, from, goal }) => (time < WAVE ? from * HALF / T.MathUtils.lerp(HALF, from, time / WAVE) : goal);
+
+  const update = dt => {
+    if (calm) dt = 1e3;
+    const { uHeaven, uBeyond } = uniforms, wants = front?.goal > PATCH || second?.wanted, wide = front?.wide;
+    first = false;
+    if (wide) front.time += dt;
+    const sea = second?.wanted && second.edge >= second.goal, ebb = second && !leaving ? dt / STAYS : dt;
+    uBeyond.value = Math.max(sea ? Math.min(uBeyond.value + dt / TIDE, DISTANT) : uBeyond.value - ebb, wide ? Math.min((front.time - WAVE) / TIDE, 1) : 0, 0);
+    uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
+    if (front) {
+      const before = front.edge;
+      front.edge = wide ? waveAt(front) : leaving ? Math.max(front.edge - LEAVES * dt, front.goal) : Math.min(front.edge + COMES * dt, front.goal);
+      const moved = !measured || Math.hypot(measured.x - front.x, measured.z - front.z) > 1 || measured.wide !== front.wide || measured.goal !== front.goal;
+      if (moved && !(leaving && front.edge > front.goal)) { measure(front.x, front.z, front.goal + 6); measured = { ...front }; }
+      if (moved || front.edge !== before) { reach(); busy = true; }
+      if (leaving && front.edge <= front.goal) leaving = false;
+    }
+    if (second) { if (second.edge < second.goal) spread(dt); second.wanted = false; }
+    if (!busy) return;
+    busy = false;
+    const dries = dt * (wide ? 2 * LAST / TIDE : 1);       // in the wave as fast as on the open sea, so that there is no seam between them
+    for (let i = 0, row = 0; row < CELLS; row++) {
+      let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
+      for (const end = i + CELLS; i < end; i++) {
+        const t = since[i] = painted[i] ? Math.min(since[i] + dries, LAST) : Math.max(since[i] - dt * 1.6, 0);
+        if (t !== (painted[i] ? LAST : 0)) busy = true;
+        data[i * 2] = t < LAST ? t / LAST * 255 : 254;
+        if (since[i] > 0) wetHere++;
+        if (since[i] >= LAST) dryHere++;
+        corner++;
+        wet[corner] = wet[corner - CORNERS] + wetHere;
+        dry[corner] = dry[corner - CORNERS] + dryHere;
+        // the highest number says that the whole square around a spot is dry. This cell is the last one of such a square
+        const above = corner - SQUARE * CORNERS;
+        if (dryHere >= SQUARE && row >= SQUARE - 1 && dry[corner] - dry[corner - SQUARE] - dry[above] + dry[above - SQUARE] === SQUARE * SQUARE) data[(i - (SQUARE - 1) / 2 * (CELLS + 1)) * 2] = 255;
+      }
+    }
+    texture.needsUpdate = true;
+  };
+  const done = () => update(LAST + 1);
+  const orders = { all, none, here, also, done };
 
   return {
     uniforms, meterAt,
@@ -160,6 +237,8 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('all')          a wave that paints the whole island
      * arrive('here', x, z, radius)   exactly this circle is painted from now on, and those that arrive(x, z, radius) adds before the next frame.
      *                        Elsewhere the paint leaves, and what is still a drawing stays one
+     * arrive('also', x, z, radius)   paints this circle too, wherever the car is. As long as somebody calls it in every frame, the open sea has paint as well
+     * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins
      */
     arrive(what, ...rest) { if (orders[what]) orders[what](...rest); else follow(what, ...rest); },
@@ -172,42 +251,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
       return inBox(dry, west, north, east, south) === (east - west + 1) * (south - north + 1);
     },
     /** Call once per frame. */
-    update(dt) {
-      if (calm) dt = 1e3;
-      const { uHeaven, uBeyond } = uniforms, wants = front && front.goal > PATCH, wide = front?.wide;
-      first = false;
-      if (wide) front.time += dt;
-      uBeyond.value = Math.max(uBeyond.value - dt, wide ? Math.min((front.time - WAVE) / TIDE, 1) : 0, 0);
-      uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
-      if (front) {
-        const before = front.edge;
-        front.edge = wide ? waveAt(front) : leaving ? Math.max(front.edge - LEAVES * dt, front.goal) : Math.min(front.edge + COMES * dt, front.goal);
-        const moved = !measured || Math.hypot(measured.x - front.x, measured.z - front.z) > 1 || measured.wide !== front.wide || measured.goal !== front.goal;
-        if (moved && !(leaving && front.edge > front.goal)) { measure(front.x, front.z, front.goal + 6); measured = { ...front }; }
-        if (moved || front.edge !== before) { reach(); busy = true; }
-        if (leaving && front.edge <= front.goal) leaving = false;
-      }
-      if (!busy) return;
-      busy = false;
-      const dries = dt * (wide ? 2 * LAST / TIDE : 1);       // in the wave as fast as on the open sea, so that there is no seam between them
-      for (let i = 0, row = 0; row < CELLS; row++) {
-        let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
-        for (const end = i + CELLS; i < end; i++) {
-          const t = since[i] = painted[i] ? Math.min(since[i] + dries, LAST) : Math.max(since[i] - dt * 1.6, 0);
-          if (t !== (painted[i] ? LAST : 0)) busy = true;
-          data[i * 2] = t < LAST ? t / LAST * 255 : 254;
-          if (since[i] > 0) wetHere++;
-          if (since[i] >= LAST) dryHere++;
-          corner++;
-          wet[corner] = wet[corner - CORNERS] + wetHere;
-          dry[corner] = dry[corner - CORNERS] + dryHere;
-          // the highest number says that the whole square around a spot is dry. This cell is the last one of such a square
-          const above = corner - SQUARE * CORNERS;
-          if (dryHere >= SQUARE && row >= SQUARE - 1 && dry[corner] - dry[corner - SQUARE] - dry[above] + dry[above - SQUARE] === SQUARE * SQUARE) data[(i - (SQUARE - 1) / 2 * (CELLS + 1)) * 2] = 255;
-        }
-      }
-      texture.needsUpdate = true;
-    },
+    update,
     dispose() { texture.dispose(); },
   };
 }

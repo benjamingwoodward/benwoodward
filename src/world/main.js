@@ -91,7 +91,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const picture = dt => {
     time += dt;
     visit.update(dt);
-    island.draw(time, dt, visit.state === 'fly', visit.ended);
+    island.draw(time, dt, visit.state === 'fly', visit.ended, visit.scene);
   };
   const draw = stats?.watch(picture, () => island) ?? picture;
 
@@ -106,7 +106,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     if (waits) return;
     last = now;
     try {
-      if (gap) quality.wake(); else quality.measure(passed, island.stage.files.busy);           // a break says nothing about the device
+      if (gap) quality.wake(); else quality.measure(passed, island.stage.files.busy || visit.films);     // a break says nothing about the device, and the film of the first flight little about the drive
       if (quality.hopeless && !warned && visit.drives) { warned = true; hud.note('slow'); }
       draw(Math.min(passed, LONGEST));
       pace.watch(passed, visit.stands, visit.acts);

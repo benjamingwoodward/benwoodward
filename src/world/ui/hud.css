@@ -6,6 +6,8 @@
 :where(.hud) :where(button) { font: inherit; }
 :where(.hud) :where(i) { font-style: normal; }
 :where(.hud) :where(svg) { fill: none; stroke: currentColor; }
+/* the island takes the focus when what had it goes, see rest() in hud.js. A ring around the whole picture would say nothing */
+#world:focus { outline: none; border-radius: 0; }
 .hud {
   /* letters grow with the setting of the visitor, but only as far as the window has room for them. In the article below there is no such limit */
   --svh: 1vh; @supports (height: 1svh) { --svh: 1svh; }          /* a hundredth of the height that is always free */

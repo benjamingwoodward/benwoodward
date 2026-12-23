@@ -25,6 +25,8 @@ import "../../world/ui/photos.css";
       var hud = document.currentScript.parentNode, world = hud.parentNode;
       // Where the island cannot run there is no button for it. Browsers without findLast could not read the other scripts.
       if (!window.WebGL2RenderingContext || ![].findLast) world.setAttribute("data-state", "off");
+      // A picture of it stands there instead, see World.astro. It takes a while to come, and the drawing stays until then.
+      world.querySelector(".poster img").addEventListener("load", function () { hud.setAttribute("data-still", ""); });
 
       function waits() { return hud.getAttribute("data-state") === "loading" && world.getAttribute("data-state") !== "off"; }
 

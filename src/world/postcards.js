@@ -13,7 +13,7 @@ export const POSTCARDS = [
   { s: 43, turn: 38, tilt: 1, back: 2, up: .4, lens: 0, tall: 12 },
   { s: 60, turn: 34, tilt: 1, back: 2, up: .3, lens: -1, tall: 8 },
   { s: 74, turn: 36, tilt: 2, back: 2, up: .4, lens: 2, tall: 8 },
-  { s: 84, turn: 46, tilt: 2, back: .5, up: .3, lens: 3, tall: 1, far: 1.5 },
+  { s: 84, turn: 46, tilt: 2, back: .5, up: .3, lens: 3, tall: 1, far: 4 },
   { s: 104, turn: 30, tilt: 2, back: 2, up: .3, lens: -1, tall: 8 },
   { s: 118, turn: 44, tilt: 3, back: 3, up: .4, lens: 2, tall: 12 },
   { s: 146, turn: 28, tilt: 3, back: 2, up: .2, lens: 2, tall: 8 },

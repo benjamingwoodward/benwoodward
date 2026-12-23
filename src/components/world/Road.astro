@@ -13,7 +13,7 @@ const STEP = 3; // meters between two points of the middle of the road, as in sc
 const ROOM = 8; // decimeters around a part, so that its line fits into the box
 
 /** Each place is reached when its sentence is told: [how much of all sentences, how many meters of road]. */
-const long = tale.map(({ text, stamp, more = "" }) => text.length + stamp.length + more.length), all = long.reduce((sum, letters) => sum + letters, 0);
+const long = tale.map(({ text, stamp = "" }) => text.length + stamp.length), all = long.reduce((sum, letters) => sum + letters, 0);
 const stops = [[0, 0], ...tale.map(({ id }, i) => [long.slice(0, i + 1).reduce((sum, letters) => sum + letters, 0) / all, story.find(place => place.id === id)!.s])];
 const toldAt = (s: number) => {
   const i = Math.max(stops.findIndex(([, stop]) => stop >= s), 1), [[a, from], [b, to]] = [stops[i - 1], stops[i]];

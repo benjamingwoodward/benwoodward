@@ -44,9 +44,9 @@ export const views: View[] = [
   {
     id: "morning",
     ...picture("-in-the-morning", 2400, 1500, [800, 1200, 1800]),
-    tone: "#938ca3",
+    tone: "#9b90a8",
     caption: "The whole island, early in the morning.",
-    alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: a snowy town, green hills, one road up to the summit, and its next stretch over the sea, drawn in thin lines of light",
+    alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: a snowy town, green hills, one road up to the summit, and behind it a bridge to a second island, both only drawn in thin lines of light",
   },
 ];
 export const viewOf = (id: View["id"]) => views.find(view => view.id === id);

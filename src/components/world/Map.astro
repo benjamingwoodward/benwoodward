@@ -34,7 +34,7 @@ const views = (["wide", "tall"] as const).map(view => {
       </div>
     ))}
   </div>
-  <p class="tale">{story.slice(1).map(({ id, title, stamp, age }) => <Fragment><a href={`#${id}`} data-jump={id}>{keep(title)}.<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
+  <p class="tale">{story.slice(1).map(({ id, title, stamp, age }) => <Fragment><a href={`#${id}`} data-jump={id}><span>{keep(title)}.</span><sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
   <p class="name"></p>
   <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the map" />
 </section>

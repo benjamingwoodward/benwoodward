@@ -39,7 +39,6 @@ const asList = question => question.replace(/^\((\(.*?\)) or (\(.*?\))\) and (.*
 export const olderBrowsers = () => ({
   postcssPlugin: "older-browsers",
   Once(root, { AtRule, list }) {
-    if (/visitors/i.test(root.source?.input.file)) return;                       // the private page has other colors
     const inside = (node, test) => { while ((node = node.parent)) if (test(node)) return true; };
     const isCopy = ({ params }) => params === NO_CONTAINERS || params === NO_MIXING, hasCopy = node => isCopy(node.next() ?? {});          // Astro shows us some styles twice
     const copy = (node, params, ...nodes) => node.after(new AtRule({ name: "supports", params, nodes }));

@@ -37,7 +37,7 @@ export async function work({ url, land, info, places, phone, pieces, step, facts
   const bytes = await inTurn(() => download(url, unzip, { cache: paint ? 'force-cache' : 'default' }));       // for its paint a file is needed again, and the browser still has it
   if (land) {
     const ground = unpackLand(bytes, land, info);
-    return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground.heights) }];
+    return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground.heights, places) }];
   }
   const shapes = unpackPieces(bytes, pieces, step);
   if (paint) return painter.paintPart(shapes, facts, island);

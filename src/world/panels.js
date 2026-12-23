@@ -62,7 +62,7 @@ async function loadPhoto({ srcset }, pixels) {
 /** stage, look: see stage.js and view.js. */
 export function makePanels({ stage, look, phone, frugal }) {
   const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0, touch: matchMedia('(pointer: coarse)').matches }, density = frugal ? LEAST : phone ? PLAIN : SHARP, point = new T.Vector3();
-  let next = 0;
+  let next = 0, soon = null;                           // soon: where the camera will come before the car does
   const paint = uniforms => look.material(vertexShader, fragmentShader, { uniforms });
   stage.renderer.compileAsync(new T.Mesh(new T.PlaneGeometry(), paint()), stage.camera, look.scene).catch(() => {});       // no picture should have to wait for it later
 
@@ -92,20 +92,22 @@ export function makePanels({ stage, look, phone, frugal }) {
     return texture;
   }
 
+  /** Resolves with the picture of the sign, as soon as it hangs. */
   async function open(one) {
     one.asked = true;
     const { sign, panel: { w, h } } = one, whole = [[0, 0], [1, 0], [1, 1], [0, 1]];
     if (sign.photo) {
       const { photo, corners } = sign, share = corners ? corners[1][0] - corners[0][0] : 1;
       const picture = await loadPhoto(photo, Math.min(w / share, 3) * density);
-      hang(one, picture, corners ?? crop(photo.width / photo.height, w / h)).onUpdate = texture => { texture.onUpdate = null; texture.source.data = null; picture.close(); };          // now the graphics card has it
-      return;
+      const texture = hang(one, picture, corners ?? crop(photo.width / photo.height, w / h));
+      texture.onUpdate = () => { texture.onUpdate = null; texture.source.data = null; picture.close(); };          // now the graphics card has it
+      return texture;
     }
     await Promise.all(FONTS.map(font => document.fonts.load(font)));
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * density), height: Math.round(h * density) });
     one.pen = canvas.getContext('2d');
     redraw(one);
-    one.texture = hang(one, canvas, whole);
+    return one.texture = hang(one, canvas, whole);
   }
 
   function redraw(one) {
@@ -117,6 +119,8 @@ export function makePanels({ stage, look, phone, frugal }) {
   }
 
   return {
+    /** The signs up to `reach` meters around this place load as well, because somebody will see them before the car is there. */
+    expect({ x, z }, reach) { soon = { x, z, reach }; },
     /** Call once per frame. car: see drive.js. s: its road meter. */
     update(dt, car, s, age) {
       Object.assign(now, { s, age, time: now.time + dt, shaking: Math.min(Math.abs(car.speed) / 9, 1) });
@@ -124,7 +128,9 @@ export function makePanels({ stage, look, phone, frugal }) {
       next = OFTEN;
       for (const one of list) {
         const far = one.moves ? 0 : point.copy(one.panel.p).distanceTo(car);
-        if (far < NEAR && !one.asked) open(one).catch(() => {});                    // then the board stays empty
+        const early = !!soon && !one.moves && Math.hypot(point.x - soon.x, point.z - soon.z) < soon.reach;
+        // an early one goes to the graphics card now, and not in the middle of a flight. If a file does not come, the board stays empty
+        if ((far < NEAR || early) && !one.asked) open(one).then(texture => { if (early) stage.renderer.initTexture(texture); }).catch(() => {});
         const lively = far < (one.sign.reach ?? LIVELY);
         one.since = lively ? one.since + OFTEN : 0;
         now.since = one.since;

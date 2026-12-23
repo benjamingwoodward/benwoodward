@@ -1,27 +1,14 @@
 // Shows the photos of the story in full size, in one row: a finger, the arrow keys or two words turn from one to the next.
 // Without this script, or in a browser that has no dialogs, the link around each photo simply opens the picture.
+import { closeWithBack } from "../lib/back";
+
 const album = document.querySelector<HTMLDialogElement>("#album")!;
 const row = album.querySelector("ol")!, says = album.querySelector("[role=status]")!, turns = album.querySelectorAll<HTMLElement>("[data-turn]");
 const links = [...document.querySelectorAll<HTMLAnchorElement>("#story a[data-photo]")];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let now = 0;                                                               // the photo that is seen
-
-/** Gives a dialog a step of its own in the history, so that the browser's "back" (on an iPhone a swipe from the left edge) closes it and does not leave the page. Returns what has to be called before each showModal(). */
-function closeWithBack(dialog: HTMLDialogElement) {
-  const isHere = () => history.state === "dialog";
-  dialog.addEventListener("close", () => { if (isHere()) history.back(); });
-  addEventListener("popstate", () => {
-    if (isHere()) return;
-    dialog.close();
-    setTimeout(() => { history.scrollRestoration = "auto"; });
-  });
-  return () => {
-    history.scrollRestoration = "manual";                                  // on the way back the page stays where it is. Its old place would be wrong on a phone that was turned meanwhile
-    history.pushState("dialog", "");
-    history.scrollRestoration = "auto";
-  };
-}
-const addStep = closeWithBack(album);
+let pressed: HTMLElement | null = null;                                    // the one in the page that opened it
+const changed = closeWithBack(() => album.open, () => album.close());      // the browser's "back" closes the photo
 
 const prints = () => [...row.children] as HTMLElement[];
 const picture = (print: HTMLElement | undefined) => print?.querySelector("img");
@@ -67,8 +54,9 @@ function show(index: number) {
 
 function open(index: number) {
   if (!row.children.length) row.append(...links.map(enlarge));
-  addStep();
+  pressed = links[index];
   album.showModal();
+  changed();
   row.scrollLeft = prints()[index].offsetLeft;
   tell(index);
   const small = links[index].querySelector("img")!;                        // stands in until the large file has arrived
@@ -87,6 +75,7 @@ album.addEventListener("click", ({ target }) => {
   if (button?.dataset.turn) show(now + Number(button.dataset.turn));
   else if (button || !(target as Element).closest("img, .told, .turns")) album.close();
 });
+album.addEventListener("close", changed);
 album.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;              // with these, the browser goes back a page
   const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -100,6 +89,13 @@ row.addEventListener("scroll", () => {
   if (album.open && index !== now) tell(index);
 }, { passive: true });
 addEventListener("resize", () => { if (album.open) row.scrollLeft = prints()[now].offsetLeft; });
+// After closing, the browser goes to where the page was. When a phone was turned meanwhile, something else is there now.
+addEventListener("popstate", () => setTimeout(() => {
+  if (!pressed || album.open) return;
+  const { top, bottom } = pressed.getBoundingClientRect();
+  if (bottom < 0 || top > innerHeight) pressed.scrollIntoView({ block: "center" });
+  pressed = null;
+}));
 // Up and down would scroll the page behind the photos. With Ctrl, or two fingers on a trackpad, the wheel enlarges.
 album.addEventListener("wheel", event => {
   if (!event.ctrlKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.preventDefault();

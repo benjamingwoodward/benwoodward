@@ -153,7 +153,6 @@ export default function VisitorsGlobe({ visits: rows }) {
   const frameRef = useRef(null);
   const globeRef = useRef(null);
   const tipRef = useRef(null);
-  const inside = useRef(false);
 
   const counts = useMemo(
     () =>
@@ -235,21 +234,20 @@ export default function VisitorsGlobe({ visits: rows }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
-  // Hold still while a pin is under the cursor, so that its box stays put. After a tap it stays until the next one somewhere else.
+  // Hold still while a pin is under the cursor, so that its box stays put.
   useEffect(() => {
     const controls = globeRef.current?.controls?.();
     if (controls) controls.autoRotate = !hovered && !still();
-    if (!hovered) return;
-    const close = ({ target }) => frameRef.current.contains(target) || setHovered(null);
-    addEventListener("pointerdown", close);
-    return () => removeEventListener("pointerdown", close);
   }, [hovered]);
-  // The library goes on looking for pins where a mouse was last, also when it has left.
-  const leave = ({ pointerType }) => {
-    if (pointerType !== "mouse") return;
-    inside.current = false;
-    setHovered(null);
-  };
+
+  // The library goes on looking for pins where the pointer was last. So it is told that the pointer is far away
+  // when a mouse has left the globe, or a finger has touched something else.
+  const leave = () => frameRef.current.querySelector("canvas")?.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: -1e5 }));
+  useEffect(() => {
+    const touch = ({ target }) => frameRef.current.contains(target) || leave();
+    addEventListener("pointerdown", touch);
+    return () => removeEventListener("pointerdown", touch);
+  }, []);
 
   // The box opens above or below its pin, where the window has more room, and is always whole.
   useLayoutEffect(() => {
@@ -313,8 +311,7 @@ export default function VisitorsGlobe({ visits: rows }) {
         <div
           className="globe-frame"
           ref={frameRef}
-          onPointerEnter={() => (inside.current = true)}
-          onPointerLeave={leave}
+          onPointerLeave={({ pointerType }) => pointerType === "mouse" && leave()}
           onWheelCapture={(event) => event.ctrlKey || event.stopPropagation()}
         >
           {size > 0 && (
@@ -337,7 +334,7 @@ export default function VisitorsGlobe({ visits: rows }) {
               pointAltitude={0.004}
               pointRadius={(c) => (5.5 + Math.log2(c.count)) * pixel}
               pointsTransitionDuration={still() ? 0 : 600}
-              onPointHover={(pin) => setHovered(inside.current ? pin : null)}
+              onPointHover={setHovered}
               ringsData={still() ? [] : live}
               ringLat="lat"
               ringLng="lng"

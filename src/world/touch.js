@@ -72,7 +72,7 @@ export function makeTouch({ island, hud, canvas, play }) {
       }
       if ((honks || photo && !ink) && point.setFromMatrixColumn(matrix, 2).dot(ray.direction) < 0) {              // it is seen from the front
         const face = { matrix, box: new Box3(new Vector3(-w / 2, -h / 2, 0), new Vector3(w / 2, h / 2, .03)), r: Math.hypot(w, h) / 2 };
-        list.push(photo ? { ...face, label: 'Look closer', act: () => hud.photo(photo, frameOf(panel)) } : { ...face, what: 'car' });
+        list.push(photo ? { ...face, act: () => hud.photo(photo, frameOf(panel)) } : { ...face, what: 'car' });
       }
     }
     for (const part of parts) {

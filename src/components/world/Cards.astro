@@ -8,7 +8,7 @@ import { keep, linesOfTitle } from "../../lib/keep";
 import { linesOf, otherNumbers } from "../../lib/numbers";
 
 /** Photos are cut to the same shape. How far down the part lies that is left, in percent: 50, if there is nothing here. */
-const down: Record<string, number> = { drawing: 30, reindeer: 78, tampere: 62, snow: 60, temple: 52, rollerblades: 86, marathon: 15, billboard: 42, "first-place": 15, welding: 45, "wooden-car": 40, "robot-arm": 35 };
+const down: Record<string, number> = { drawing: 30, reindeer: 54, tampere: 62, snow: 100, temple: 52, rollerblades: 86, marathon: 12, billboard: 30, "first-place": 15, welding: 45, "wooden-car": 40, "robot-arm": 8 };
 /** On the island Ben in the wooden car comes first. */
 const order: Record<string, string[]> = { child: ["wooden-car", "welding", "drawing", "warning"] };
 const sizes = (i: number) => `(orientation: portrait) 10rem, ${i ? 14 : 24}rem`;

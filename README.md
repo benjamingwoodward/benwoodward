@@ -40,6 +40,8 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 The name, one line and the links are there at once, over a line drawing of the island. As soon as the page can be read, the island loads behind it. It waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It never loads for somebody who came for the article, or whose browser has no WebGL 2; there a picture takes its place.
 
+The first "Drive" of a visit is a short film: down over the bay, up the main street of the town and out of the morning sky to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
+
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. The class `driving` on `<html>` keeps the page from scrolling while somebody drives.
 
 `vercel.json` says how long browsers may keep a file. Scripts, fonts, the ground and the places carry a version in their address and are kept for a year. The lists in `public/world/` name those versions, so every visit asks whether they are still the same.
@@ -65,7 +67,7 @@ npm run drawing                          # the line drawing on the first screen,
 npm run view -- finland screenshot.png   # a painted view in the story. The one of finland is also the card for shared links
 ```
 
-`view` starts from a large screenshot of the running island without its interface: 3200 x 1680 pixels, or 2400 x 1500 for the whole island. Take it when all of the island is painted, as it is at the ending. While somebody drives for the first time the far sea is still a drawing. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
+`view` starts from a large screenshot of the running island without its interface: 3200 x 1680 pixels, or 2400 x 1500 for the whole island. Take it when all of the island is painted, as it is at the ending. While somebody drives for the first time the far sea is still a drawing. For the whole island the camera is 19 meters further back than at the ending and looks 4 degrees higher, so that the drawn next island is in the picture too. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
 
 ## Changing the island
 

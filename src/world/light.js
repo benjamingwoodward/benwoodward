@@ -106,16 +106,18 @@ export function makeLight(U, lights = LIGHTS, air = null, morning = air) {
     }));
   });
   const next = [suns[0].sun, suns[0].sun];             // the sun whose shadows belong here, and the one that comes after it
+  /** The number of the sun whose shadows belong to road meter s. */
+  const sunAt = s => { let n = 0; while (suns[n + 1]?.from <= s) n++; return n; };
 
   /** Works out which light belongs to road meter s, seen from the road (high = 0) or from the air (1). ended: the drive is over. */
   const aim = (s, high, ended) => {
     const over = ended ? after : above;
-    let i = keys.findIndex(key => s <= key.to), n = 0;
+    let i = keys.findIndex(key => s <= key.to);
+    const n = sunAt(s);
     if (i < 0) i = keys.length - 1;
     const b = keys[i], a = keys[i - 1] ?? b, way = s >= b.from || a === b ? 1 : (s - a.to) / (b.from - a.to), t = smooth(clamp(way));
     for (let k = 0; k < goal.length; k++) goal[k] = a.row[k] + (b.row[k] - a.row[k]) * t;
     if (b.turns) goalSun.lerpVectors(a.sun, b.sun, t).normalize(); else goalSun.copy(way < EARLY ? a.sun : b.sun);
-    while (suns[n + 1]?.from <= s) n++;
     next[0] = suns[n].sun;
     next[1] = (suns[n + 1] ?? after ?? suns[n]).sun;                              // from the end of the road the camera rises
     if (!over || !high) return;
@@ -135,9 +137,13 @@ export function makeLight(U, lights = LIGHTS, air = null, morning = air) {
   return {
     /** Whose shadows are needed: those of the present sun, and those of the one that comes next. */
     next,
-    /** Call once per frame. s: where the car is. shadows: they say how far the sun may go, see shadow.js. high: 0 on the road, 1 in the air. ended: the drive is over. */
-    update(dt, s, shadows, high = 0, ended = false) {
+    /**
+     * Call once per frame. s: where the car is. shadows: they say how far the sun may go, see shadow.js. high: 0 on the road, 1 in the air. ended: the drive is over.
+     * soon: the road meter whose light comes next, if it is not simply the one further along the road.
+     */
+    update(dt, s, shadows, high = 0, ended = false, soon) {
       aim(s, high, ended);
+      if (soon !== undefined) next[1] = suns[sunAt(soon)].sun;
       const k = 1 - Math.exp(-dt / SETTLE), step = dt / CLOUD, far = sun.angleTo(goalSun) > FAR, cloud = far && shadows.fit(goalSun);
       for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * k;
       clear += Math.min(Math.max((cloud ? 0 : 1) - clear, -step), step);

@@ -63,9 +63,9 @@ export class Desk {
   /**
    * Plays a recording once, or for `seconds` if it goes on forever.
    * when: the time of the audio clock. pitch: 1 is as recorded. pan: -1 to 1. to: a group or a voice. hall: how much of it is heard from the hall.
-   * dull: hertz above which it is taken away, for things far off. rise and fall: seconds to swell and to let go.
+   * dull: hertz above which it is taken away, for things far off. rise and fall: seconds to swell and to let go. from: the second of the recording to begin with.
    */
-  play(name, { when = 0, volume = 1, pitch = 1, pan = 0, to = this.touch, hall = 0, dull, rise = 0, fall = .06, seconds } = {}) {
+  play(name, { when = 0, volume = 1, pitch = 1, pan = 0, to = this.touch, hall = 0, dull, rise = 0, fall = .06, seconds, from = 0 } = {}) {
     const sound = this.shelf.get(name);
     if (!sound || !sane(when, volume, pitch, pan) || volume < .0005) return;
     const { context } = this, start = Math.max(when, context.currentTime), gain = new GainNode(context, { gain: rise ? 0 : volume });
@@ -76,7 +76,7 @@ export class Desk {
     end.connect(to);
     this.echo(end, hall);
     if (rise) gain.gain.setTargetAtTime(volume, start, rise / 3);
-    source.start(start, sound.loop ? Math.random() * sound.buffer.duration : 0);
+    source.start(start, sound.loop ? Math.random() * sound.buffer.duration : from);
     if (seconds !== undefined) {
       gain.gain.setTargetAtTime(0, start + seconds, fall / 4);
       source.stop(start + seconds + fall * 1.8);

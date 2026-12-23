@@ -9,17 +9,19 @@
 // The island itself is a drawing too, and looks just like the one on the sheet when it takes its place. Paint comes only where somebody drives.
 import { END, SILENT, makeArrival } from './arrival.js';
 import { across, down, shotOf } from './flights.js';
-import { ageAt, chapterAt, story } from './story.js';
+import { ageAt, chapterAt, story, TOWN } from './story.js';
 import { makeTouch } from './touch.js';
 
 const SPOT = 7, PAINTED = 38, PLACE = 54;              // meters around the car that are painted: before anybody drives, on the road, and at a ring, where it is the whole place
+const START = 46, STARTS = 12;                         // meters that are painted where the road begins, and how long that is
 const TOUCH = 12;                                      // meters of new road between two sounds of the brush
 const PATIENCE = 60000, HURRY = 4000;                  // milliseconds that the drawing of the page waits for places that are still loading: usually, as long as somebody looks at it, and once somebody wants to drive
 const BEGIN = /^(Arrow(Up|Left|Right)|Key[WAD])$/, DRIVE = /^(Arrow\w+|Key[WASD])$/;       // keys that begin the drive, and those that drive. In the air the down arrow still scrolls to the article
 const PULL = 24;                                       // pixels to pull on the picture with a finger, for the same
 const BEFORE = 7, BEHIND = 2;                          // meters: a jump ends this far before the ring, and at the summit behind it, because only there everything is in the picture
 const LANE = 1.1;                                      // meters from the middle of the road to the middle of a lane
-const LOST = 1, MOVED = 4;                             // seconds at rest until the visitor is told how to drive, and meters by hand that count as a drive
+const TAPS = ['touch', 'mouse'];                       // two quick taps on the island begin the flight, so they do not end it
+const LOST = 1, READS = 4, MOVED = 4;                  // seconds at rest until the visitor is told how to drive, and at the sign that says so itself. And meters by hand that count as a drive
 const TOLD = 6;                                        // seconds that the hint stays that tells how to take the wheel back
 const RING = 4;                                        // the car has arrived when it stops less than so many meters before the last ring
 const HALT = 3;                                        // m/s2: many come with the key still down. They are stopped before the end of the road, this softly
@@ -30,7 +32,7 @@ const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, BRAKES 
 const WAVE = 4;                                        // seconds between the moment when the paint sets off over the whole island and the one when the camera rises
 const FIT = .3;                                        // seconds after a change of the window in which the picture from the air is at its new place at once
 const CRAWL = .05;                                     // m/s: slower than this the car stands
-const LOW = 5, HIGH = 50;                              // meters that the camera is above the car when the island begins to sound far away, and when it does completely
+const NEAR = 16, FAR = 80;                             // meters from the camera to the car when the island begins to sound far away, and when it does completely. On the road it is never more than 16
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const share = v => (v > 0 ? Math.min(v, 1) : 0);
@@ -40,12 +42,13 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
  * calm: the visitor prefers less motion.
  */
 export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
-  let island = null, touch = null, state = 'loading', free = hud.free(), shade = {}, age = -1, reading = false, charted = false, acts = false;
+  let island = null, film = null, touch = null, state = 'loading', free = hud.free(), shade = {}, age = -1, reading = false, charted = false, acts = false;
   let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
   let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
   let hurried = false;                                 // somebody up there has seen enough
   let told = null, toldFor = 0, knows = false;         // the hint that shows, and for how long already; the visitor has moved the car once, so they know how
   let alone = false;                                   // the car drives by itself, or will as soon as it has landed
+  let flown = false;                                   // the camera has come down to the car once in this visit
   let clear = false, finished = null, earned = false;  // nothing covers the island any more; it is painted all over (null: nowhere); it has been once, and then it stays like that for the rest of the visit
   let bloom = Infinity, wave = 0;                      // seconds until all of it gets painted, and until the camera may rise after that
   let newest = 0, playing = false;                     // the last road meter with a sound of the brush; something can be heard
@@ -56,6 +59,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let whole;                                           // call it when nothing is missing any more in the picture
   const complete = new Promise(done => { whole = done; });
   /** Time stands still while somebody reads the article, because then nothing loads. */
+  const DARKENS = .25, BRIGHTENS = .4;                 // seconds
+  const dark = () => canvas.style.opacity === '0';     // the island is hidden for a moment, see darken
   const patience = async () => { for (let left = PATIENCE; left > 0 && state === 'loading' && !stopped;) { await pause(500); if (screen.inView) left -= 500; } };
   const inAir = () => state !== 'fly' && state !== 'drive', covered = () => reading || charted;               // something lies over the picture
   const wish = {}, where = {}, arrival = makeArrival({ hud, tale });
@@ -70,6 +75,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     state = next;
     hud.show(next);
     shareHands();
+    if (next === 'drive') input.carryOn();
   }
 
   /**
@@ -78,11 +84,24 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
    */
   function paint(all = earned || state === 'end' || tale.reached.size === story.length || calm && !inAir()) {
     if (all === finished) return;                      // the rest comes with the car, see update
-    const { look, car, road } = island;
     finished = earned = all;
-    if (all) return look.arrive('all');
-    look.arrive('here', car.x, car.z, tale.reached.size ? PAINTED : SPOT);
+    if (all) return island.look.arrive('all');
+    repaint(tale.reached.size ? PAINTED : SPOT);
+  }
+
+  /** Paint is only around the car and where the visitor has been. */
+  function repaint(radius) {
+    const { look, car, road } = island;
+    look.arrive('here', car.x, car.z, radius);
     for (const { id, s } of story) if (tale.reached.has(id)) { const { x, z } = road.at(s); look.arrive(x, z, PAINTED); }
+    if (tale.reached.has('finland')) look.arrive('also', TOWN.x, TOWN.z, TOWN.radius);
+  }
+
+  /** The same at once, while nobody sees the island: in the middle of the film, and when somebody skips it. What it has shown is a drawing again, until the car gets there. */
+  function clearAway() {
+    if (finished) return;
+    repaint(PAINTED);
+    island.look.arrive('done');
   }
 
   /** The drawing on the sheet has faded away. Until then the island behind it looked exactly the same, so nothing was allowed to move. */
@@ -99,8 +118,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     hud.auto(yes);
   }
 
-  /** The camera flies to the car. Then the visitor drives, or if they would rather watch, the car does it by itself. asked: they have picked this place on the map. */
-  function fly({ shots, seconds }, itself, asked = false) {
+  /** The camera flies to the car, see chase.js. Then the visitor drives, or if they would rather watch, the car does it by itself. asked: they have picked this place on the map. */
+  function fly(flight, itself, asked = false) {
     const leaves = inAir();
     tell(null);
     tale.leave();
@@ -113,11 +132,31 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     still = driven = 0;
     climbs ||= asked;
     over = false;
-    island.chase.fly(shots, seconds).then(arrived => {
-      if (!arrived || state !== 'fly') return;         // another flight has begun, or the visitor is back in the air
+    flown = true;
+    island.chase.fly(flight).then(arrived => {
+      if (!arrived || state !== 'fly') return brighten();     // another flight has begun, or the visitor is back in the air
       go('drive');
+      const hidden = dark();
+      brighten();
+      if (hidden) { clearAway(); island.look.shade(shade, true); island.cut(); }
       if (alone) island.auto.start();
     });
+  }
+
+  /** Down from the air. The first time it is a film of the island, as long as nothing that it shows is still missing. */
+  function descend() {
+    const { car, overview: { view } } = island;
+    return !flown && film?.ready ? film.flight(view, darken) : down(view, car);
+  }
+
+  /** The picture goes dark, so that nobody sees how the camera gets somewhere else. Resolves as soon as it is. */
+  function darken() {
+    canvas.style.cssText += `;transition: opacity ${DARKENS}s; opacity: 0`;
+    return pause(DARKENS * 1000);
+  }
+
+  function brighten() {
+    if (dark()) requestAnimationFrame(() => requestAnimationFrame(() => { canvas.style.cssText += `;transition: opacity ${BRIGHTENS}s; opacity: 1`; }));
   }
 
   /** itself: nobody has the wheel. again: from the start of the road. A car that drives by itself has no other way, once the whole road lies behind it. */
@@ -125,7 +164,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     if (state !== 'island' && state !== 'end') return;
     if (again) return jump(story[0].id, itself);
     if (state === 'end') turnRound();
-    fly(down(island.overview.view, island.car), itself);
+    fly(descend(), itself);
   }
 
   /**
@@ -143,7 +182,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     tale.leave();
     arrival.putAway();
     island.auto.stop();
-    island.overview.rise(island.chase.view, next === 'end');
+    island.overview.rise(state === 'fly' ? shotOf(island.camera) : island.chase.view, next === 'end');
+    island.chase.cut();                                // whoever leaves in the middle of a flight does not come back to the rest of it
     if (next === 'end') { ended = true; sound.play('dawn'); }
     go(next);
     paint();
@@ -156,6 +196,13 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     auto.stop();
     drive.place(id === 'top' ? s + BEHIND : Math.max(s - BEFORE, 4), LANE);
     fly(inAir() ? down(overview.view, car) : across(shotOf(camera), car), itself, true);
+  }
+
+  /** Nobody has to wait for the camera. */
+  function skip() {
+    if (state !== 'fly') return false;
+    island.chase.skip();
+    return true;
   }
 
   // ---------------------------------------------------------------- sound
@@ -185,7 +232,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     if (auto.active) return;
     driven += speed * dt;
     if (told === 'drive' && knows) tell(null, true);
-    if (!told && !knows && still > LOST && !nearsEnd()) tell('drive');
+    if (!told && !knows && still > (tale.current === story[0] ? READS : LOST) && !nearsEnd()) tell('drive');
   }
 
   // ---------------------------------------------------------------- the summit
@@ -231,7 +278,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   hud.on('clear', uncover);
   hud.on('drive', () => { if (inAir()) begin(false, state === 'end'); else if (state === 'drive') island.auto.stop(); else letDrive(false); });
   hud.on('auto', () => { if (inAir()) begin(true); else if (state !== 'drive') letDrive(true); else if (climbs) island.auto.start(); else jump(story[0].id, true); });       // from the end of the road it begins again
-  hud.on('skip', () => island.chase.skip());
+  hud.on('skip', skip);
   hud.on('jump', id => jump(id));
   hud.on('read', () => { if (!inAir()) rise('island'); });
   hud.on('sound', listen);
@@ -255,10 +302,10 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   input.on('go', () => {
     if (hurry()) return;
     hud.map(false);
-    if (state === 'fly') island.chase.skip();
+    skip();
   });
-  input.on('hop', hurry);
-  input.on('enter', () => hurry() || begin());
+  input.on('hop', () => hurry() || !TAPS.includes(input.kind) && skip());
+  input.on('enter', () => hurry() || skip() || begin());
   input.on('tap', (x, y) => state === 'fly' || touch?.press(x, y, input.kind === 'touch', state) || hurry() || begin());
   input.on('point', (x, y) => touch?.point(x, y));
   input.on('sound', () => listen(!sound.playing));
@@ -281,6 +328,10 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     get ended() { return ended; },
     /** An open photo lies over the island, so that hardly anything of it can be seen. */
     get hidden() { return reading; },
+    /** Whose light the picture has, if it is not that of the place where the car stands: see film.js. */
+    get scene() { return state === 'fly' ? island.chase.flying?.key || undefined : !flown && inAir() ? film?.before : undefined; },
+    /** The film of the first flight runs, or another one that is as long. */
+    get films() { return state === 'fly' && !!island.chase.flying?.key; },
     /** Hands are on the car right now. */
     get acts() { return acts; },
     /** The car rolls and nothing lies over the road. */
@@ -291,6 +342,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     /** A new island is there: the first one, or another one after the graphics card was taken away. */
     enter(next) {
       island = next;
+      film = island.film;
       island.look.shade(shade, true);
       touch = makeTouch({ island, hud, canvas, play: sound.play });
       age = -1;
@@ -312,7 +364,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     /** The first picture is there. As soon as nothing is missing in it, it takes the place of the drawing, and the road is open. wish: resolves when somebody wants to drive. */
     async open(wish) {
       sound.play('draw', { amount: 1 });
-      await Promise.race([complete, patience(), wish.then(() => Promise.race([island.stage.near, pause(HURRY)]))]);
+      await Promise.race([complete, patience(), wish.then(() => Promise.race([Promise.all([island.stage.near, film?.complete]), pause(HURRY)]))]);
       if (stopped) return;
       island.look.finish?.();
       go('island');
@@ -346,15 +398,20 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       if ((fits -= dt) > 0 && inAir()) chase.cut();
       wave -= dt;
       if ((bloom -= dt) <= 0) paint(true);
-      if (!finished && !inAir()) {
-        look.arrive(car.x, car.z, tale.current ? PLACE : PAINTED);
-        if (at.s > newest + TOUCH) { newest = at.s; sound.play('paint', { amount: .3 }); }
-      }
       chase.update(dt, car, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active }));
       if (inAir()) overview.update(dt, screen, free, clear);
+      if (!finished && !inAir()) {
+        const filming = !!chase.flying?.key, early = filming && film.inTown(chase.flying.t);
+        if (filming && chase.jumped) clearAway();        // nothing but the sky is in the picture
+        if (filming && chase.flying.key.haste) hud.lands();          // the morning comes, and after it only the car
+        if (early || at.s > TOWN.from && at.s < TOWN.to) look.arrive('also', TOWN.x, TOWN.z, TOWN.radius);
+        look.arrive(car.x, car.z, early ? SPOT : tale.current ? PLACE : at.s < STARTS ? START : PAINTED);
+        if (at.s > newest + TOUCH) { newest = at.s; sound.play('paint', { amount: .3 }); }
+      }
 
       touch.update(dt, reading ? null : state);
-      sound.update(dt, car, Object.assign(where, { s: at.s, far: share((camera.position.y - car.y - LOW) / (HIGH - LOW)) }));
+      if (chase.flying?.key && !dark()) sound.film(chase.flying.t, camera);
+      sound.update(dt, car, Object.assign(where, { s: this.scene?.s ?? at.s, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },
 

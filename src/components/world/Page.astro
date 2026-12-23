@@ -15,7 +15,7 @@ const shade = Array.from({ length: 21 }, (_, i) => i / 20).map(t => `${AIR.color
 const shares = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
 const told = shares(0, 1, 40).map(share => frame(share, `translateX(${+(-100 * share).toFixed(2)}%)`)).join("");
 /** The ticks: two halves turn into their place, and what is in them turns back by the same angle. So nothing seems to turn. */
-const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}}`).join("");
+const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}100%{transform:none}}`).join("");
 
 const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
 ---
@@ -39,7 +39,7 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
     {/* the sentence twice: bright as far as the mark, dim after it */}
     <div class="soon" aria-hidden="true">
       <div class="film">
-        {[0, 1].map(() => <div><p class="tale">{tale.map(({ text, stamp, more }) => <Fragment>{text}<sup>{stamp}</sup> {more}</Fragment>)}</p></div>)}
+        {[0, 1].map(() => <div><p class="tale">{tale.map(({ text, stamp }) => <Fragment>{text}{stamp && <sup>{stamp}</sup>}{" "}</Fragment>)}</p></div>)}
         <i class="mark"></i>
       </div>
       <p class="answer">Drawing the road, then we go</p>
@@ -49,7 +49,7 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
   <div class="ending">
     {/* the story once more. Each sentence leads to its chapter on the page */}
     <p class="tale">
-      {tale.map(({ id, text, stamp, age, more }) => <Fragment><a href={`#${id}`}>{text}<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span>{more && <Fragment>{" "}{more}<i class="mark"></i></Fragment>}</a>{" "}</Fragment>)}
+      {tale.map(({ id, text, stamp, age }) => <Fragment><a href={`#${id}`}>{text}{stamp ? <Fragment><sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></Fragment> : <i class="mark"></i>}</a>{" "}</Fragment>)}
     </p>
     <div class="ways">
       <a class="word contact" href={links[0].href} {...elsewhere}><span>Message me</span></a>

@@ -1,5 +1,6 @@
 // Where words stand, the light in the picture goes down. The island does that itself, in the last step of the picture (../look/shade.js), because a layer of the page
-// over a moving picture costs too much. Here it is worked out where: a band along the lower edge, and beside the car a box behind the words of a place.
+// over a moving picture costs too much. Here it is worked out where: a band along the lower edge, and beside the car a box behind the words of a place. In flight it is only
+// the corner behind "Skip".
 import { chapterAt } from '../story.js';
 import { UPRIGHT } from './card.js';
 
@@ -11,7 +12,7 @@ const partsOf = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
 
 /** The paint runs only from the second color to the first one there, instead of from black to white. So white words can be read, whatever is painted behind them: 4.5 to 1 and more. */
 const LIGHT = {
-  fly: { ground: ['#3a5490', '#091942'], tall: ['#3a5490', '#091942'] },          // it begins over the plan, and there no color of the beach may be seen
+  fly: { sky: ['#707074', '#091942'] },          // black turns into the blue of the plan, because over the plan it begins. White is gray, for the snow and the sunrise that follow
   start: { ground: ['#705460', '#302434'], tall: ['#705460', '#1e1222'] },
   child: { sky: ['#506e94', '#0a1a30'], ground: ['#586854', '#1e2c2a'], tall: ['#5a725a', '#0a1e18'] },
   shed: { sky: ['#506e94', '#0a1a30'], ground: ['#685a4a', '#2c2624'], tall: ['#706050', '#1c1410'] },
@@ -37,7 +38,7 @@ const layer = (color, deep) => {
 
 /** page: the words from the air. words(): where the words of a place stand, { x, y, w, h, left }, or null. hinted(), noted(): does a hint stand above the line of time (never at a place), or a note? */
 export function makeShade(hud, { page, words, hinted, noted, tell }) {
-  const upright = matchMedia(UPRIGHT), side = matchMedia(SIDE), look = getComputedStyle(hud), tale = page.querySelector('.ending .tale');
+  const upright = matchMedia(UPRIGHT), side = matchMedia(SIDE), look = getComputedStyle(hud), tale = page.querySelector('.ending .tale'), skip = hud.querySelector('.skip');
   let last = '';
 
   /** The lengths are those of the design, where 1em is 16 pixels. */
@@ -45,15 +46,20 @@ export function makeShade(hud, { page, words, hinted, noted, tell }) {
     const { clientWidth: width, clientHeight: height } = hud, unit = parseFloat(look.fontSize) / 16, tall = upright.matches, kind = tall ? 'tall' : 'ground';
     const band = (full, soft, [light, dark]) => ({ height: full * unit, soft: soft * unit, light, dark });
     if (state === 'end') return { band: band((height - page.offsetTop - tale.offsetTop) / unit, tall ? 70 : 140, LIGHT.end[kind]) };          // the sentence begins where the shade is full
-    if (state !== 'fly' && state !== 'drive') {
+    if (state === 'fly') {
+      if ('lands' in hud.dataset && !skip.matches(':focus-visible')) return {};
+      const [light, dark] = LIGHT.fly.sky, [across, down] = tall ? [150, 120] : side.matches ? [160, 60] : [300, 170];
+      return { box: { x: skip.offsetLeft - 20 * unit, y: skip.offsetTop + skip.firstElementChild.offsetTop - 4 * unit, w: width, h: height, soft: [across * unit, down * unit], light, dark } };
+    }
+    if (state !== 'drive') {
       const { above, soft } = side.matches ? AIR.side : { above: AIR.above, soft: tall ? AIR.softTall : AIR.soft };
       return { band: { height: page.offsetHeight + (above - soft) * 16 * unit, soft: soft * 16 * unit, ...layer(AIR.color, AIR.deep) } };
     }
-    const colors = LIGHT[state === 'fly' ? state : chapterAt(s).id], at = words(), high = at ? noted() : hinted() || noted(), edge = side.matches ? [high ? 104 : 64, 40] : [high ? 150 : 96, at ? 64 : 72];
+    const colors = LIGHT[chapterAt(s).id], at = words(), high = at ? noted() : hinted() || noted(), edge = side.matches ? [high ? 104 : 64, 40] : [high ? 150 : 96, at ? 64 : 72];
     if (tall) return { band: at ? band((height - at.y) / unit + (high ? 56 : -40), 96, colors.tall) : band(high ? 172 : 118, 90, colors.tall) };          // a note stands just above the words
     if (!at) return { band: band(...edge, colors.ground) };
     // beside the car it is the upper right corner of the window. The large ages and numbers may already stand where it is not full yet
-    const [light, dark] = colors.sky ?? colors.ground, [inside, across, down] = side.matches ? [46, 160, 60] : [84, 290, 140];
+    const [light, dark] = colors.sky ?? colors.ground, [inside, across, down] = side.matches ? [30, 160, 60] : [56, 290, 140];
     return { box: { x: at.left + inside * unit, y: 0, w: width, h: at.y + at.h, soft: [across * unit, down * unit], light, dark }, band: band(...edge, colors.ground) };
   }
   return {

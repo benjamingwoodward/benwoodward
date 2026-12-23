@@ -24,6 +24,7 @@ const SEEN = 250;                                      // a thing is drawn up to
 const AT_ONCE = 60000;                                 // new triangles per frame, so that sending them to the graphics card does not show
 const NEAR = 20;                                       // meters from the car to a place that must not be missing in the first picture
 const LATER = { big: 0, fine: 30, bigPaint: 25, finePaint: 35 };       // what loads first. A place this many meters closer to the car overtakes
+const TOUR = 20;                                       // the places of the tour load as if they were so many meters away from the car: right after those that stand around it
 const PATIENCE = 4000, DOUBT = 100;                    // so often the graphics card is asked whether its shaders are ready, every 10 ms. An old computer may need 20 seconds for all of them. And so often after a no
 
 const json = url => download(url, answer => answer.json());
@@ -97,13 +98,14 @@ const tellWhenReady = gl => {
  *   phone: a small device
  *   frugal: as little memory as possible. The look finds it here, for the pictures that it makes itself
  *   spot: where the car will stand, { x, z }. Without it, at the start of the road
+ *   tour: where the camera flies before it comes to the car, { x, z, reach }, see film.js. The places up to `reach` meters around it load early
  *   helpers: how many files may load at the same time
  *   fineFrom: small detail is drawn up to this many meters away
  *   progress(0..1): is told how much of the big shapes has arrived
  *   wanted(): does anybody look at the island? If not, it leaves the connection to the rest of the page
  *   signal: ends everything as soon as it is aborted, also before the stage is open
  */
-export async function openStage(canvas, { base = '/world', strict = true, phone = false, frugal = false, spot, helpers = 3, fineFrom = 36, progress = () => {}, wanted, signal } = {}) {
+export async function openStage(canvas, { base = '/world', strict = true, phone = false, frugal = false, spot, tour = null, helpers = 3, fineFrom = 36, progress = () => {}, wanted, signal } = {}) {
   // The look draws into pictures of its own and puts only the last one on the canvas. So the canvas needs neither smooth edges nor depth.
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: strict });
   const deaf = tellWhenReady(renderer.getContext());
@@ -148,8 +150,10 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const total = names.reduce((sum, name) => sum + (index.places[name].big?.bytes ?? 0), index.land.bytes);
   let arrived = 0, loaded = 0;
   const count = ({ bytes }) => { arrived += bytes; progress(arrived / total); };
+  const toured = names.filter(name => tour && index.places[name].big && distanceTo(index.places[name], tour.x, tour.z) < tour.reach), seen = new Set(), painted = new Set();      // seen, painted: the names of all places that can be seen, and of those with their strokes
+  const far = name => { const { x, z } = carModel.group.position, away = distanceTo(index.places[name], x, z); return toured.includes(name) ? Math.min(away, TOUR) : away; };
   /** Small numbers go first. It is asked again and again, because the car moves. */
-  const urgencyOf = (name, kind) => () => name === CAR ? -2 : name === HORIZON ? -1 : LATER[kind] + distanceTo(index.places[name], carModel.group.position.x, carModel.group.position.z);
+  const urgencyOf = (name, kind) => () => name === CAR ? -2 : name === HORIZON ? -1 : LATER[kind] + far(name);
   /** Loads one file of a place, 'big' or 'fine', and unpacks it. Some places have no shapes, because they are only a list of trees. */
   const loadPart = async (name, part) => {
     const entry = index.places[name], file = entry[part];
@@ -209,7 +213,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     if (joined?.userData.afar) part.place.view = sight.join(joined, pieces, FAR[part.name]);
     if (part.windows) { windows.add(part.windows); sight.watch(part.windows, part.place.box); }
     for (const key of ['models', 'lamps', 'spots', 'panels', 'trees']) lists[key].push(...part[key]);
-    if (!part.fine) lists.places.push(part.place);
+    if (!part.fine) { lists.places.push(part.place); seen.add(part.name); }
     parts.push(part);
     tell('place', part);
     paintNext?.(part);
@@ -238,6 +242,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     const strokes = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, kind, { phone }), island, paint: true }, urgencyOf(name, `${kind}Paint`));
     for (const mesh of part.models) mesh.userData.strokes = strokes[mesh.userData.number];
     if (!isCopied(part.place)) await paint(part);
+    if (!part.fine) painted.add(name);
     tell('painted', part);
   };
 
@@ -287,6 +292,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     },
     get complete() { return complete; },
     get near() { return near; },
+    /** The places of the tour: can all of them be seen, and do they have their strokes? Null without a tour. */
+    tour: tour && { get seen() { return toured.every(name => seen.has(name)); }, get painted() { return toured.every(name => painted.has(name)); } },
     /** Adds the small detail. Nobody misses it where it does not come. */
     loadFine(dress) {
       for (const place of known) if (place.files.fine) big[place.name].then(() => loadPart(place.name, 'fine')).then(arrays => addPart(place, 'fine', arrays, dress)).catch(() => {});

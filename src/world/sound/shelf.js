@@ -55,7 +55,14 @@ export class Shelf {
     try {
       this.worker ??= Object.assign(new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), {
         onmessage: ({ data }) => this.keep(data),
-        onerror: () => { this.finish(); this.workHere(); },
+        onerror: () => {
+          this.finish();
+          if (this.stumbled) return this.workHere();
+          this.stumbled = true;                        // WebKit once failed over a recording that it makes well every other time. So a new worker tries it again
+          this.soon.unshift(this.now);
+          this.now = null;
+          this.work();
+        },
       });
       this.worker.postMessage({ name: this.now, light: this.light });
     } catch { this.workHere(); }

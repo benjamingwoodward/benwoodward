@@ -4,6 +4,7 @@ import { readingTime } from './arrival.js';
 import { makeAuto } from './auto.js';
 import { makeChase } from './chase.js';
 import { makeDrive } from './drive.js';
+import { makeFilm, TOUR } from './film.js';
 import { createLook } from './look/index.js';
 import { makeLoose } from './loose.js';
 import { makeOverview } from './overview.js';
@@ -18,6 +19,7 @@ import { openView } from './view.js';
 
 const BASE = '/world';
 const HOME = { s: 4, side: 1.1 };                      // where the car is parked at the beginning
+const START = 12;                                      // the first so many meters of the road, where the film of the first flight ends
 
 const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(id) }));          // "Drive for me" waits at every ring until the card can have been read
 
@@ -31,7 +33,8 @@ const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(
  *   Everything else goes to openStage.
  */
 export async function openIsland(canvas, { phone, frugal, lower, calm, spot, play, ...options }) {
-  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
+  const tour = calm || frugal || spot?.s > START ? null : TOUR;                          // no film for those who prefer less motion, where memory is short, and for a car that stands somewhere else
+  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
   const road = makeRoad(ground.info), surface = await loadSurface(BASE, ground.info, road), places = stage.known.map(({ name, entry }) => ({ name, ...entry }));
   const drive = makeDrive({ ground, road, surface, ...collect(places) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm }), overview = makeOverview(camera, { calm }), auto = makeAuto({ road, drive, stops: STOPS });
@@ -60,6 +63,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
     if (solid.crown) look.shake?.(solid.at, Math.min(speed / 8, 1));
   });
   stage.loadFine(look.dress);
+  const film = makeFilm({ stage, look, road, car, chase, panels });
 
   let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, width = 0, height = 0;
   stage.carModel.pose(car);
@@ -70,7 +74,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
   });
 
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, life, quality,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, life, quality, film,
     /** Where the car is along the main road, also when it has taken a side lane: { s, side, distance }. */
     get at() { return at; },
     /** Where the car stands, to put it there again later. */
@@ -93,8 +97,13 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
     },
-    /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning. */
-    draw(time, dt, lands, ended) { view.draw(time, dt, at.s, jumped, lands, ended); jumped = false; },
+    /** The light of the place where the car stands, at once. That takes a moment, so nobody should be looking. */
+    cut() { jumped = true; view.cut(at.s, false, true); },
+    /**
+     * One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning.
+     * scene: where the light comes from if not from the place of the car, { s, soon, haste }, see film.js.
+     */
+    draw(time, dt, lands, ended, { s = at.s, soon, haste } = {}) { view.draw(time, dt, s, jumped, lands, ended, { soon, haste, leaps: chase.jumped }); jumped = false; },
     stop() { view.stop(); },
   };
 }

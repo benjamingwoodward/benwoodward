@@ -1,5 +1,6 @@
 // The interface over the island. The world says what happens (show, card, where ...), and what the visitor wants goes back as events.
 // The markup is in components/world/Hud.astro, the words come from data/story.ts.
+import { closeWithBack } from '../../lib/back.ts';
 import { makeEvents } from '../events.js';
 import { makeCards } from './card.js';
 import { makeLine } from './line.js';
@@ -31,8 +32,14 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   let state = 'loading', shown = null;                 // the state, and the hint that stands there now
 
   const say = text => { find('[data-said]').textContent = text; };
+  /** What has the focus is about to go. The island itself takes it, so the next Tab leads to the first thing that can be seen, and not on into the article. */
+  function rest() {
+    if (!hud.contains(document.activeElement)) return;
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+  }
   const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf });
-  const cards = makeCards(hud, { reduced, tell, say, moved }), line = makeLine(hud, { story }), chart = makeMap(hud, { line });
+  const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest });
   const shade = makeShade(hud, { page, words: cards.box, hinted: () => !!shown, noted: () => !!hud.dataset.told, tell });
 
   // ---------------------------------------------------------------- where the words stand
@@ -65,7 +72,9 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (next === state) return;
     const before = state;
     state = hud.dataset.state = next;
+    delete hud.dataset.lands;
     document.documentElement.classList.toggle('driving', isOpen());
+    if (before !== 'loading') rest();
     if (!isOpen()) { cards.close(); map(false); hint(null); label(null); }
     const { wish } = hud.dataset;                      // somebody wanted to drive, or go to a place, while the island was still loading
     if (next === 'island' && before === 'loading') { opening.begin(); if (!wish) say(`The island is ready.${touch ? '' : ' Press Enter to drive.'}`); }
@@ -111,6 +120,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     mapButton.setAttribute('aria-expanded', open);
     tell('map', open);
   }
+  const changed = closeWithBack(() => chart.isOpen || photos.isOpen(), () => { map(false); photos.close(); });
+  for (const over of ['map', 'photo']) on(over, changed);
 
   // ---------------------------------------------------------------- the wheel, sound, hints, messages
 
@@ -142,7 +153,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     shade.update(state, line.at, reduced);
   }
 
-  /** A small label beside the mouse, for what can be clicked on the island. Without text it goes. x, y: the mouse, in CSS pixels. */
+  /** A small label beside the mouse: where a click on a letter box leads. Without text it goes. x, y: the mouse, in CSS pixels. */
   function label(text, x, y) {
     tip.hidden = !text;
     if (!text) return;
@@ -158,13 +169,14 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     map: () => map(!chart.isOpen),
     sound: () => { const playing = soundButton.getAttribute('aria-pressed') !== 'true'; sound(playing); tell('sound', playing); },
   };
+  const enlarge = photo => photos.open([...photo.closest('.slot').querySelectorAll('.print')], +photo.dataset.photo);
   hud.addEventListener('click', ({ target }) => {
     const button = target.closest('button, a');
     if (!button || button.closest('dialog') || state === 'loading') return;
     const { tell: want, jump, photo, close, more } = button.dataset;
     if (want) wants[want] ? wants[want]() : tell(want);
     if (jump) { map(false); tell('jump', jump); }
-    if (photo) photos.open([...button.closest('.slot').querySelectorAll('.print')], +photo);
+    if (photo) enlarge(button);
     if (more !== undefined) cards.turn();
     if (close === 'card') cards.dismiss();
     if (close === 'map') map(false);
@@ -172,7 +184,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   // A click must not take the focus away from the road, or the space bar would press the button again.
   hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
   // Everything here stands in the picture, just where a thumb wants to be. So a pull that begins on a word, a photo or a button means the road: the same finger
-  // drives on, nothing gets pressed, and the words of the place go. A text that can scroll keeps up and down for itself. The mouse can also select a text, so with it only buttons and links count.
+  // drives on, nothing gets pressed, and the words of the place go. A text that can scroll keeps up and down for itself. A finger that goes to the side over a photo
+  // opens it, because people swipe there to see the others. The mouse can also select a text, so with it only buttons and links count.
   let finger = null, pulled = false;                   // where it went down
   hud.addEventListener('pointerdown', ({ target, pointerType, pointerId, buttons, clientX: x, clientY: y }) => {
     const words = target.closest('.slot'), button = target.closest('button, a'), mouse = pointerType === 'mouse';
@@ -189,6 +202,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     finger = null;
     if (scrolls && across < along) return;
     pulled = true;
+    const photo = on.closest('[data-photo]');
+    if (photo && !mouse && across > along) { enlarge(photo); return; }
     if (words) cards.dismiss();
     tell('grab', { pointerId, x, y, on, mouse });
   });
@@ -230,9 +245,15 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     age: line.age,
     /** The car has reached a place, or left it (null). */
     card(id) { if (id && isOpen()) cards.open(id); else cards.close(); },
+    /** The first flight ends in a few seconds. From here on nothing stands in the picture any more. */
+    lands() {
+      if ('lands' in hud.dataset) return;
+      hud.dataset.lands = '';
+      shade.update(state, line.at, reduced);
+    },
     /** The world opens or closes the map. When it closes it, the visitor drives, so the keys belong to the car again. */
     map(open) {
-      if (!open && hud.contains(document.activeElement)) document.activeElement.blur();
+      if (!open) rest();
       map(open);
     },
     stop() {
