@@ -1,11 +1,11 @@
-// The brush. Everything that is painted in the interface comes from here: the age on a card, the button, the road line, the small views.
-// One pull of the brush is a bundle of hairs, each a line of its own beside the others. Some run dry before the end, as with real paint.
+// The brush. Everything that is painted in the interface comes from here: the age on a card, the button, the road line, the places on the map.
+// One pull of the brush is a bundle of hairs. Each leaves a ridge that catches the light, and runs dry in its own time.
 
-const SVG = 'http://www.w3.org/2000/svg';
-const ruler = document.createElementNS(SVG, 'path');   // measures lines, is never shown
+const ruler = document.createElementNS('http://www.w3.org/2000/svg', 'path');      // measures lines, is never shown
+const LIGHT = [-.6, -.8];                              // it falls from the upper left, as on a desk by the window
 
 /** Random numbers that are the same on every visit. */
-export function dice(seed) {
+function dice(seed) {
   let a = seed * 2654435769 | 0;
   return (low = 0, high = 1) => {
     a = a + 1831565813 | 0;
@@ -14,51 +14,64 @@ export function dice(seed) {
     return low + ((t ^ t >>> 14) >>> 0) / 4294967296 * (high - low);
   };
 }
-
-const place = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-/** A smooth line: it bends at every point and passes through the middle between two of them. */
-function smooth(points) {
-  const middle = i => [(points[i][0] + points[i + 1][0]) / 2, (points[i][1] + points[i + 1][1]) / 2];
-  return `M${place(points[0])}${points.slice(1, -1).map((point, i) => `Q${place(point)} ${place(i + 3 === points.length ? points[i + 2] : middle(i + 1))}`).join('')}`;
+/** A soft random curve through one value per whole number. */
+function wave(roll, low, high) {
+  const values = Array.from({ length: 64 }, () => roll(low, high));
+  return x => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return values[i & 63] * (1 - k) + values[i + 1 & 63] * k; };
 }
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /**
- * One pull of the brush along `line` (path data).
- *   colors: from the darkest to the lightest
- *   dry:    0 the brush is full to the end, 1 it runs dry early
- * Returns path elements as text. Each knows when the brush passes it: --from and --to, 0 to 1. See .hair in hud.css.
+ * One pull of the brush along `line` (path data, in CSS pixels).
+ *   colors  three pigments: deep, body, light
+ *   dry     0: the brush is full to the end. 1: it runs dry halfway
+ * Returns { length, paint(ctx, from, to) }. Moments go from 0 to 1, so a stroke can grow on the paper.
  */
-export function pull(line, width, colors, { seed = 1, hairs = Math.round(8 + width / 3), dry = .5 } = {}) {
+export function pull(line, width, colors, { seed = 1, dry = .5 } = {}) {
   ruler.setAttribute('d', line);
-  const roll = dice(seed), length = ruler.getTotalLength(), steps = Math.max(5, Math.ceil(length / width * 3));
-  const spine = Array.from({ length: steps + 3 }, (_, i) => { const { x, y } = ruler.getPointAtLength((i - 1) / steps * length); return [x, y]; });
-  const press = t => .86 + .14 * Math.sin(Math.min(t * 5, 1) * Math.PI / 2) - .1 * Math.max(0, t - .7);
-  const waves = [roll(0, 7), roll(0, 7)];
+  const roll = dice(seed), length = ruler.getTotalLength(), pace = Math.min(2.5, width / 5), steps = Math.ceil(length / pace), count = Math.max(6, Math.round(width / 1.05));
+  const [deep, body, light] = colors.map(rgb), shine = mix(light, [255, 250, 235], .55);
 
-  /** The line of one hair, `side` from -1 to 1 across the brush, between two moments of the pull. */
-  const hair = (side, from, to) => {
-    const at = t => {
-      const u = Math.min(Math.max(t, 0), 1) * steps, i = Math.min(Math.floor(u), steps - 1), f = u - i, k = i + 1;
-      const x = spine[k][0] + (spine[k + 1][0] - spine[k][0]) * f, y = spine[k][1] + (spine[k + 1][1] - spine[k][1]) * f;
-      const a = spine[Math.max(k - 1, 1)], b = spine[Math.min(k + 2, steps + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-      const off = side * press(t) * width / 2 + Math.sin(t * 5 + waves[0] + side * 2) * width * .012;
-      return [x - dy / l * off, y + dx / l * off];
-    };
-    const n = Math.max(3, Math.ceil((to - from) * steps) + 1);
-    return smooth(Array.from({ length: n }, (_, i) => at(from + (to - from) * i / (n - 1))));
-  };
-  const path = (side, from, to, thick, color) => `<path class="hair" pathLength="1" d="${hair(side, from, to)}" stroke="${color}" stroke-width="${thick.toFixed(1)}" style="--from:${from.toFixed(2)};--to:${to.toFixed(2)}"/>`;
+  // where the brush is at every step, and which way is across
+  const spine = Array.from({ length: steps + 1 }, (_, i) => ruler.getPointAtLength(i / steps * length));
+  const across = spine.map((_, i) => {
+    const a = spine[Math.max(i - 2, 0)], b = spine[Math.min(i + 2, steps)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return [-(b.y - a.y) / l, (b.x - a.x) / l];
+  });
 
-  const paths = [], thick = width / hairs;
-  // the body of the paint, a little narrower than the brush
-  for (const side of [-.62, -.2, .22, .64]) paths.push(path(side, roll(.01, .04), roll(.86, .95) - dry * roll(.05, .3), width * .27, colors[1]));
-  for (let i = 0; i < hairs * 2; i++) {
-    const side = (i % hairs + roll(.1, .9)) / hairs * 2 - 1, edge = Math.abs(side) ** 3;
-    const tone = Math.sin(side * 5.5 + waves[1]) * .5 + roll(-.75, .75), color = colors[tone < -.45 ? 0 : tone < .3 ? 1 : tone < .85 ? 2 : 3] ?? colors[2];
-    const from = roll(0, .04) + edge * roll(0, .08), to = 1 - dry * roll(0, .55) ** 1.6 - edge * roll(0, .12), size = thick * roll(.55, 1.5);
-    const gap = from + (to - from) * roll(.55, .95);
-    if (roll() < dry * .7) paths.push(path(side, from, gap, size, color), path(side, Math.min(gap + roll(.02, .09), to - .02), to, size * .8, color));
-    else paths.push(path(side, from, to, size, color));
+  // the hairs: how thick the paint lies on each, which pigment it carries and for how long
+  const blend = wave(roll, -1, 1), sway = wave(roll, -1, 1), swell = wave(roll, 0, 1), height = Array.from({ length: count }, () => roll());
+  const hairs = height.map((h, i) => {
+    const side = (i + .5) / count * 2 - 1, rim = Math.abs(side) ** 6;
+    const slope = ((height[i + 1] ?? -.5) - (height[i - 1] ?? -.5)) * .5 - Math.sign(side) * rim * .7;
+    return { side: side + roll(-.4, .4) / count, slope, tone: blend(side * 2.2 + 9) * .75 + roll(-.35, .35), from: roll(0, .5) * width * .22 + rim * width * .16, load: 1.06 - dry * roll(0, .62) ** 1.5 - rim * roll(0, .1), grain: wave(roll, 0, 1), thick: width / count * roll(1.15, 1.6) };
+  });
+
+  /** The color of a hair at a step: its pigment, and the light on its ridge. */
+  function color(hair, i) {
+    const tone = hair.tone + sway(i * pace / width * .7 + hair.side + 8) * .3, lit = -hair.slope * (across[i][0] * LIGHT[0] + across[i][1] * LIGHT[1]) * (.7 + .5 * swell(i * pace / width * 2 + hair.side * 3 + 8));
+    const pigment = tone < 0 ? mix(body, deep, Math.min(-tone * .55, 1)) : mix(body, light, Math.min(tone * .6, 1));
+    return `rgb(${(lit > 0 ? mix(pigment, shine, Math.min(lit * .75, .8)) : mix(pigment, deep, Math.min(-lit * .9, .85))).map(Math.round).join()})`;
   }
-  return paths.join('');
+
+  return {
+    length,
+    paint(ctx, from = 0, to = 1) {
+      const first = Math.floor(from * steps), last = Math.min(Math.ceil(to * steps), steps);
+      ctx.lineCap = 'butt';
+      for (const hair of hairs) {
+        ctx.lineWidth = hair.thick;
+        const press = i => hair.side * width / 2 * (.9 + .1 * Math.min(i * pace / width * 2, 1));
+        for (let i = first; i < last; i += 3) {
+          const left = hair.load - i / steps, end = Math.min(i + 3, steps);
+          if (i * pace < hair.from || left < 0 || (left < .22 * dry && hair.grain(i * .8) > .35 + left / (.22 * dry) * .65)) continue;
+          ctx.strokeStyle = color(hair, i);
+          ctx.beginPath();
+          for (let k = Math.max(i - 1, 0); k <= end; k++) ctx.lineTo(spine[k].x + across[k][0] * press(k), spine[k].y + across[k][1] * press(k));
+          ctx.stroke();
+        }
+      }
+    },
+  };
 }

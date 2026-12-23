@@ -20,18 +20,34 @@ function restOf({ at, rot }) {
 /** Once the graphics card has the numbers, the browser does not need to keep them. */
 function letGo() { this.array = null; }
 
-/** Turns unpacked arrays into a geometry. */
-export function geometryOf({ position, normal, tint, sky, lamp, index }, { lo, hi }) {
+/** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). */
+export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index }, { lo, hi }) {
   const g = new T.BufferGeometry(), attribute = (array, size, whole) => new T.BufferAttribute(array, size, whole).onUpload(letGo);
   g.setAttribute('position', attribute(position, 3));
   g.setAttribute('normal', attribute(normal, 4, true));
   g.setAttribute('tint', attribute(tint, 4, true));
   g.setAttribute('sky', attribute(sky, 4, true));
   g.setAttribute('lamp', attribute(lamp, 4, true));
+  if (way) g.setAttribute('way', attribute(way, 4, true));
+  if (coat) g.setAttribute('coat', attribute(coat, 2));
   g.setIndex(attribute(index, 1));
   g.boundingBox = new T.Box3(vector(lo), vector(hi));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
   return g;
+}
+
+/**
+ * What the painter should know about each piece in a file of a place, in the order of the file.
+ *   entry      from places.json. part: 'big' or 'fine'
+ *   matrixOf   (node) -> where it rests on the island. Only strokes need that, and only on what can move
+ */
+export function factsOf(name, entry, part, { phone, matrixOf }) {
+  const facts = [];
+  for (const [node, { [part]: numbers = [] }] of Object.entries(entry.nodes)) for (const number of numbers) {
+    const windows = entry.windows.filter(window => window.node === node), matrix = node === 'static' ? undefined : matrixOf?.(node).elements;
+    facts[number] = { place: name, node, number, fine: part === 'fine', phone, windows, matrix, alone: !!entry.alone };
+  }
+  return facts;
 }
 
 /** All windows of a place as one mesh of quads. The attribute `pane` holds: seed, light on (0 or 1), room number, width / height. */
@@ -80,7 +96,7 @@ export function makePlace(name, entry, ground) {
     for (const k of part === entry.big ? big : fine) box.union(new T.Box3(vector(part.pieces[k].lo), vector(part.pieces[k].hi)).applyMatrix4(matrixOf(id)));
   }
   return {
-    name, alone: !!entry.alone, group, nodes, box, models: [], windows: windowsOf(entry.windows, matrixOf),
+    name, alone: !!entry.alone, group, nodes, matrixOf, box, models: [], windows: windowsOf(entry.windows, matrixOf),
     lamps: entry.lamps.map(placed), spots, trees,
     panels: entry.panels.map(panel => ({ ...placed(panel), matrix: new T.Matrix4().makeBasis(vector(panel.r), vector(panel.u), vector(panel.n)).setPosition(...panel.at).premultiply(matrixOf(panel.node)) })),
     solids: entry.solids, floors: entry.floors, files: { big: entry.big, fine: entry.fine }, step: entry.step, entry,
@@ -93,7 +109,7 @@ export function addPieces(place, part, arrays) {
   for (const [id, node] of Object.entries(place.entry.nodes)) for (const k of node[part] ?? []) {
     const mesh = new T.Mesh(geometryOf(arrays[k], place.files[part].pieces[k]));
     mesh.name = id;
-    mesh.userData = { place: place.name, node: id, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear') };
+    mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), lines: arrays[k].lines };
     if (part === 'fine') mesh.layers.set(FINE_LAYER);
     place.nodes[id].add(mesh);
     mesh.updateMatrixWorld(true);

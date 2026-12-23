@@ -1,19 +1,18 @@
 ---
-// One chapter of the written story: stamp and small map beside it, then the words, the photos and what follows from them.
+// One chapter of the written story. Beside it stand a drawing of its place on the island, measured in years of age,
+// and a small map with the road so far. Then come the words and the photos.
 import IslandMap from "./IslandMap.astro";
 import Photo from "./Photo.astro";
-import { stamps } from "../world/ui/stamp.js";
-import type { Chapter, ChapterId } from "../data/story";
+import { drawings } from "../world/ui/drawings.js";
+import type { Chapter } from "../data/story";
 
 interface Props {
   chapter: Chapter;
-  /** The chapter before it, whose light it starts in. */
-  after: ChapterId;
   /** How many photos stand side by side, row by row. Within a row all are equally high. */
   rows?: number[];
 }
-const { chapter, after, rows = [] } = Astro.props;
-const { id, age, title, text, photos, numbers, links } = chapter;
+const { chapter, rows = [] } = Astro.props;
+const { id, age, stamp, title, text, photos, numbers, links } = chapter;
 
 let next = 0;
 const shelves = rows.map(count => {
@@ -23,9 +22,10 @@ const shelves = rows.map(count => {
 });
 if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} photos, but its rows hold ${next}`);
 ---
-<section class={`chapter chapter-${id}`} id={id} aria-labelledby={`${id}-title`} style={`--before: var(--light-${after}); --light: var(--light-${id})`}>
-  <div class="beside">
-    <div class="ages" set:html={stamps(chapter)} />
+<section class:list={["chapter", `chapter-${id}`, { plan: id === "redo" }]} id={id} aria-labelledby={`${id}-title`}>
+  <div class="beside" aria-hidden="true">
+    <svg class="sketch" viewBox="0 0 64 64" set:html={drawings[id]} />
+    <p class="measure">{stamp === age ? age : `Age ${stamp}`}</p>
     <IslandMap at={id} />
   </div>
   <div class="column">
@@ -50,7 +50,10 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
             <a href={photo.src} data-photo>
               <Photo photo={photo} sizes={`(min-width: 1180px) ${Math.round(share * 940)}px, (min-width: 761px) ${Math.round(share * 74)}vw, ${row.length === 1 ? 92 : Math.round(share * 92)}vw`} />
             </a>
-            <figcaption>{photo.caption}</figcaption>
+            <figcaption>
+              <span class="measure">{photo.taken}</span>
+              <span class="caption">{photo.caption}</span>
+            </figcaption>
           </figure>
         ))}
       </div>
@@ -58,28 +61,30 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
   </div>
 </section>
 <style>
-  .chapter { --ground: var(--light); display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--gap); padding-block: clamp(64px, 7.5vw, 104px); scroll-margin-top: calc(var(--bar) - 24px); background: linear-gradient(var(--before), var(--light) 280px); }
-  .beside { position: sticky; top: calc(var(--bar) + 28px); align-self: start; display: grid; gap: 22px; }
+  .chapter { --ground: var(--paper); display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--gap); padding-block: clamp(64px, 7.5vw, 108px); scroll-margin-top: calc(var(--bar) - 32px); }
+  .beside { position: sticky; top: calc(var(--bar) + 28px); align-self: start; display: grid; gap: 18px; }
+  .sketch { fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linejoin: round; stroke-linecap: round; overflow: visible; }
+  .sketch :global(*) { vector-effect: non-scaling-stroke; }
   .column { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(32px, 3.6vw, 52px); }
 
   h3 { max-width: 14em; font-size: clamp(38px, 5.2vw, 70px); line-height: 0.98; letter-spacing: -0.03em; }
   .words { max-width: 33em; margin-top: clamp(18px, 2vw, 28px); font-size: clamp(19px, 1.55vw, 22px); line-height: 1.58; text-wrap: pretty; }
 
-  .ages { display: flex; color: var(--stamp); margin: -14px 0 0 -10px; }
-  .ages :global(.stamp) { width: 100%; height: auto; rotate: var(--turn); overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; filter: url(#worn-lightly); }
-  .ages :global(.stamp:not(:only-child)) { width: 41%; margin-right: -6%; stroke-width: 1.8; }
-  .ages :global(.frame) { stroke-width: 3; }
-  .ages :global(.stamp:not(:only-child) .frame) { stroke-width: 4.4; }
-  .ages :global(.view *) { vector-effect: non-scaling-stroke; }
-  .ages :global(text) { fill: currentColor; stroke: none; font-family: var(--font-display); font-weight: 700; text-anchor: middle; letter-spacing: -0.02em; }
-  .ages :global(.place) { letter-spacing: 0.08em; }
+  /* A measure line as on a plan, from edge to edge of the thing it belongs to. */
+  .measure { display: flex; align-items: center; gap: 9px; font: 400 15px/1 var(--font-display); white-space: nowrap; }
+  .measure::before, .measure::after { content: ""; flex: 1; height: 9px; background: linear-gradient(currentColor 0 0) 0 50% / 100% 1px no-repeat; border: 0 solid currentColor; opacity: 0.55; }
+  .measure::before { border-left-width: 1px; }
+  .measure::after { border-right-width: 1px; }
+  .measure:empty { gap: 0; }
+  .beside .measure { font-size: 17px; }
 
   /* Photos side by side are equally high, because each is as wide as its shape asks for. */
   .shelf { display: flex; gap: clamp(12px, 1.7vw, 24px); }
   figure { flex: calc(var(--shape) * 100) 1 0; min-width: 0; }
-  figure a { display: block; cursor: zoom-in; border-radius: var(--corner); }
-  figure :global(img) { width: 100%; border-radius: var(--corner); }
-  figcaption { margin-top: 12px; font: 400 15px/1.4 var(--font-display); color: var(--ink-soft); text-wrap: balance; }
+  figure a { display: block; cursor: zoom-in; }
+  figure :global(img) { width: 100%; }
+  figcaption { display: grid; gap: 9px; margin-top: 12px; }
+  .caption { font: 400 15px/1.4 var(--font-display); color: var(--ink-soft); text-wrap: balance; }
 
   .ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 3vw, 48px); margin-top: clamp(44px, 5vw, 72px); }
   dt { font: 400 clamp(44px, 5.2vw, 72px)/1 var(--font-display); letter-spacing: -0.04em; white-space: nowrap; }
@@ -87,16 +92,17 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
   .onward { display: flex; flex-wrap: wrap; gap: 6px 32px; margin-top: 32px; font: 400 clamp(19px, 1.6vw, 23px)/1.3 var(--font-display); }
   .onward a { display: inline-block; padding-block: 9px; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
-  /* The night: the same paper and ink, changed over. */
-  .chapter-redo { --paper: #16231c; --ink: #f1efdf; --stamp: #ff8658; background: var(--light); color: var(--ink); }
-  .chapter-top { background: var(--light); }
-  .chapter-child { background: linear-gradient(transparent, var(--light) 80%), var(--texture), var(--light); }
+  /* The first chapter stands on graph paper. */
+  .chapter-child { background: linear-gradient(var(--paper), transparent 240px calc(100% - 240px), var(--paper)), repeating-linear-gradient(#1d47a01f 0 1px, transparent 1px var(--grid)), repeating-linear-gradient(90deg, #1d47a01f 0 1px, transparent 1px var(--grid)); }
 
-  /* The warning is a slip of paper that lies on the drawing. */
-  .photo-drawing { flex: 235 1 0; }
-  .photo-warning { flex: 100 1 0; align-self: flex-end; position: relative; margin-left: clamp(-72px, -6vw, -28px); }
-  .photo-warning a { padding: 8px; background: var(--print); box-shadow: var(--lift); rotate: 1.8deg; }
-  .photo-warning figcaption { margin-top: 18px; padding-left: clamp(28px, 6vw, 72px); }
+  /* The warning is drawn out as a detail. The frame on the drawing shows where it was cut from (see scripts/photos.mjs). */
+  .chapter-child .shelf-of-2:has(.photo-warning) { display: grid; grid-template-columns: 1fr 2.1fr; }
+  .photo-drawing { grid-area: 1 / 2; }
+  .photo-warning { grid-area: 1 / 1; position: relative; }
+  .photo-warning a { outline: 2px solid var(--accent); }
+  .photo-drawing a { position: relative; }
+  .photo-drawing a::after { content: ""; position: absolute; left: 12.5%; top: 11.3%; width: 30.3%; height: 32.1%; border: 2px solid var(--accent); }
+  .photo-drawing a::before { content: ""; position: absolute; right: 87.5%; left: calc(clamp(12px, 1.7vw, 24px) * -1); top: 24%; border-top: 2px solid var(--accent); }
 
   /* The robot arm stands beside the two smaller machines. */
   .chapter-shed .shelf { display: grid; grid-template-columns: 1.7fr 1fr; grid-template-rows: auto auto; }
@@ -110,21 +116,20 @@ if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} 
     .chapter-run .column { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
   @media (max-width: 760px) {
-    .chapter { grid-template-columns: minmax(0, 1fr); row-gap: 26px; }
-    .beside { position: static; grid-template-columns: 116px 84px; justify-content: space-between; align-items: center; }
+    .chapter { grid-template-columns: minmax(0, 1fr); row-gap: 30px; }
+    .beside { position: static; grid-template-columns: 104px 1fr 88px; column-gap: 16px; align-items: end; }
+    .beside .measure { align-self: center; }
     .ledger { grid-template-columns: 1fr; }
-    .chapter-shed .shelf { grid-template-columns: 1fr 1fr; }
+    .chapter-child .shelf-of-2:has(.photo-warning) { grid-template-columns: 1fr; row-gap: 26px; }
+    .photo-drawing, .photo-warning { grid-area: auto; }
+    .photo-drawing a::before { content: none; }
+    .photo-warning { width: 62%; }
+    .chapter-shed .shelf { grid-template-columns: 1fr 1fr; row-gap: 26px; }
     .photo-robot-arm { grid-row: auto; grid-column: 1 / -1; }
     .photo-electric-car :global(img), .photo-seismometer :global(img) { aspect-ratio: 1; object-fit: cover; }
     /* The reindeer first, then two and two. */
     .chapter-finland .column { grid-template-columns: 1fr 1fr; gap: 26px 12px; }
     .chapter-finland .shelf { display: contents; }
     .chapter-finland .told, .photo-reindeer { grid-column: 1 / -1; }
-    /* No room beside the drawing, so the slip lies across its lower edge. */
-    .chapter-child .shelf:has(.photo-warning) { display: grid; }
-    .photo-drawing, .photo-warning { grid-area: 1 / 1; }
-    .photo-drawing figcaption { padding-right: 46%; }
-    .photo-warning { width: 42%; justify-self: end; margin: 0 -8px -14px 0; }
-    .photo-warning figcaption { margin-top: 14px; padding-left: 0; }
   }
 </style>

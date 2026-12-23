@@ -212,14 +212,17 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015, patience = (intoBend ? 1.1 : .35) * smooth(2, 8, v);                 // who steers into a bend wants to follow it
     leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(input.steer)) - leaves, -STEP / .3, STEP / .1);
 
+    // Slower before bends and before the end of the line, as slow as passengers would like it.
     const limit = Math.min(7 * help, under.grip * .62), left = way > 0 ? line.length - spot.s : spot.s;
     let bend = .002;
     for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
-    hint.ease = trust * help * smooth(-.4, 1.6, v - Math.min(Math.sqrt(limit / bend), 3.5 + left * .5));
+    const pace = Math.min(Math.sqrt(limit / bend), 3.5 + left * .5);
 
+    // Steer at a point ahead in the lane. If that takes a sharper curve than the tires can do, slow down too.
     const reach = 3.2 + v * .7, room = Math.max(half - CAR.width / 2 - .25, 0), aim = line.at(spot.s + way * reach, way * clamp(aside + input.steer * reach * .22, -room, room));
-    const dx = aim.x - now.x, dz = aim.z - now.z, most = Math.atan(CAR.base * limit / Math.max(v * v, 9));
-    hint.steer = clamp(Math.atan(2 * CAR.base * (dx * right.x + dz * right.z) / (dx * dx + dz * dz)), -most, most);
+    const dx = aim.x - now.x, dz = aim.z - now.z, wanted = Math.atan(2 * CAR.base * (dx * right.x + dz * right.z) / (dx * dx + dz * dz)), most = Math.atan(CAR.base * under.grip * .85 / Math.max(v * v, 9));
+    hint.steer = clamp(wanted, -most, most);
+    hint.ease = trust * help * Math.max(smooth(-.4, 1.6, v - pace), smooth(1, 1.8, Math.abs(wanted) / most));
     hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves);
   }
 

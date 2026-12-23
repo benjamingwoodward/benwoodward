@@ -21,6 +21,8 @@ export type Photo = {
   /** What can be seen, for people who cannot see it. */
   alt: string;
   caption: string;
+  /** Where it was taken, if that is certain, for the measure line under the photo. */
+  taken?: string;
   /** True where Ben made the picture. Only then the structured data names Ben as its creator. */
   byBen: boolean;
 };
@@ -56,7 +58,7 @@ export const links: Link[] = socials.filter(social => social.label !== "Instagra
 /** The day the words or photos last changed, for search engines. */
 export const updated = "2026-12-23";
 
-const words: Record<PhotoId, { caption: string; alt: string; byBen?: true }> = {
+const words: Record<PhotoId, { caption: string; alt: string; taken?: string; byBen?: true }> = {
   drawing: {
     caption: "Version one, version two and a 7.5 volt battery.",
     alt: "Childhood engineering drawing by Ben Woodward in pencil on graph paper: two versions of a hand-held machine with coils, a 7.5 volt battery and a warning triangle",
@@ -101,27 +103,33 @@ const words: Record<PhotoId, { caption: string; alt: string; byBen?: true }> = {
   reindeer: {
     caption: "With reindeer in Finland.",
     alt: "Ben Woodward standing in deep snow in Finland with three reindeer, a forest and a blue sky behind",
+    taken: "Finland",
   },
   snow: {
     caption: "A snowy day with mission friends.",
     alt: "Ben Woodward and three friends one behind the other on a snowy path between birch trees in Finland",
+    taken: "Finland",
   },
   tampere: {
     caption: "By the river in Tampere.",
     alt: "Ben Woodward smiling by the river in Tampere, Finland, with a tall brick chimney and autumn trees behind",
+    taken: "Tampere",
     byBen: true,
   },
   temple: {
     caption: "Outside the temple in Finland.",
     alt: "Ben Woodward in a long gray coat and a tie in front of the Helsinki Finland Temple at night",
+    taken: "Finland",
   },
   rollerblades: {
     caption: "On rollerblades with a mission companion.",
     alt: "Ben Woodward and a mission companion on rollerblades in white shirts, in front of a brick building with tall pines in Finland",
+    taken: "Finland",
   },
   marathon: {
     caption: "After the Helsinki Marathon.",
     alt: "Ben Woodward biting a finisher’s medal after the Helsinki Marathon, in a blue race shirt with a race number",
+    taken: "Helsinki",
   },
   pureflow: {
     caption: "Pureflow, which I founded and sold.",

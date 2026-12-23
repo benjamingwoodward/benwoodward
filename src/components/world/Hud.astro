@@ -159,7 +159,7 @@ const summit = story[story.length - 1];
           ))}
           <div class="foot">
             {chapter.photos.length > 2 && <button type="button" class="plain" data-photo="0">{chapter.photos.length} photos</button>}
-            {chapter.links.map(({ label, href }) => <a class="plain" href={href} target="_blank" rel="noopener">{label}</a>)}
+            {chapter.links.map(({ label, href }) => <a class="plain" href={href} target="_blank" rel="noopener" set:text={label} />)}
             <button type="button" class="plain close" data-close="card">Close</button>
           </div>
         </article>
