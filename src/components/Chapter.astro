@@ -21,13 +21,25 @@ const { id, age, stamp, title, text, photos, numbers, links } = chapter;
 const figures = photos.length ? numbers.filter(({ value }) => !text.includes(value.split(" ")[0])) : numbers;
 
 let next = 0;
+/** Where the styles below lay photos out in another way than side by side by their shape: which part of the width each one gets, in a wide window and on a phone. */
+const parts: Record<string, { wide?: number; phone: number }> = {
+  drawing: { wide: 0.65, phone: 1 }, warning: { wide: 0.31, phone: 0.62 },
+  "robot-arm": { wide: 0.64, phone: 1 }, seismometer: { wide: 0.36, phone: 0.49 }, "electric-car": { wide: 0.36, phone: 0.48 },
+  reindeer: { phone: 1 }, tampere: { phone: 0.48 }, snow: { phone: 0.48 }, temple: { phone: 0.48 }, rollerblades: { phone: 0.48 },
+  marathon: { wide: 0.46, phone: 1 },
+};
 const pictures: (Picture | View)[][] = rows.map(count => photos.slice(next, (next += count)));
 if (next !== photos.length) throw new Error(`Chapter ${id} has ${photos.length} photos, but its rows hold ${next}`);
 if (view) pictures.push([view]);
 const shelves = pictures.map(shelf => {
   const row = shelf.map(photo => ({ photo, shape: photo.width / photo.height }));
   const total = row.reduce((sum, { shape }) => sum + shape, 0);
-  return row.map(item => ({ ...item, share: item.shape / total }));
+  return row.map(({ photo, shape }) => {
+    const { wide = shape / total, phone = shape / total } = parts[photo.id] ?? {};
+    // How wide the photo is shown. The browser chooses a file by this, before it knows the layout.
+    const sizes = `(min-width: 1180px) ${Math.round(wide * 940)}px, (min-width: 761px) calc((90vw - 170px) * ${wide.toFixed(2)}), ${Math.round(phone * 90)}vw`;
+    return { photo, shape, sizes };
+  });
 });
 ---
 <section class:list={["chapter", `chapter-${id}`, { plan: id === "redo" }]} id={id} aria-labelledby={`${id}-title`}>
@@ -53,10 +65,10 @@ const shelves = pictures.map(shelf => {
     </div>
     {shelves.map(row => (
       <div class={`shelf shelf-${row[0].photo.id}`}>
-        {row.map(({ photo, shape, share }) => (
+        {row.map(({ photo, shape, sizes }) => (
           <figure class={`photo-${photo.id}`} style={`--shape:${shape.toFixed(3)}`}>
             <a href={photo.src} data-photo>
-              <Photo photo={photo} sizes={`(min-width: 1180px) ${Math.round(share * 940)}px, (min-width: 761px) ${Math.round(share * 74)}vw, ${row.length === 1 ? 92 : Math.round(share * 92)}vw`} />
+              <Photo photo={photo} sizes={sizes} />
             </a>
             <figcaption>
               <span class="measure" aria-hidden="true">{photo.taken}</span>
@@ -69,7 +81,7 @@ const shelves = pictures.map(shelf => {
   </div>
 </section>
 <style>
-  .chapter { --ground: var(--paper); display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--gap); padding-block: clamp(64px, 7.5vw, 108px); scroll-margin-top: calc(var(--bar) - 32px); }
+  .chapter { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--gap); padding-block: clamp(64px, 7.5vw, 108px); scroll-margin-top: calc(var(--bar) - 32px); }
   .beside { position: sticky; top: calc(var(--bar) + 28px); align-self: start; display: grid; gap: 18px; }
   .sketch { position: relative; }
   .sketch svg { position: relative; fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linejoin: round; stroke-linecap: round; overflow: visible; }
@@ -145,5 +157,24 @@ const shelves = pictures.map(shelf => {
     .chapter-finland .column { grid-template-columns: 1fr 1fr; gap: 26px 12px; }
     .chapter-finland .shelf { display: contents; }
     .chapter-finland .told, .photo-reindeer, .photo-finland { grid-column: 1 / -1; }
+  }
+  /* A very narrow window, or very large letters: the measure needs its room, the small map takes what is left, if anything. */
+  @media (max-width: 22em) {
+    .beside { grid-template-columns: 64px 1fr minmax(0, 88px); }
+  }
+  @media (max-width: 19em) {
+    .beside { grid-template-columns: 64px 1fr; }
+    .beside > :global(:last-child) { display: none; }
+  }
+
+  /* On paper no page ends within the words or within a photo, and links say where they lead. */
+  @media print {
+    .chapter { padding-block: 28px; }
+    .beside { position: static; }
+    .told, .shelf { break-inside: avoid; }
+    .told { break-after: avoid; }
+    .photo-warning a { outline-offset: -2px; }
+    .onward { display: grid; }
+    .onward a::after { content: attr(href); margin-left: 1em; font-size: 0.8em; color: var(--ink-soft); }
   }
 </style>

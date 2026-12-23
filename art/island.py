@@ -137,9 +137,9 @@ def build():
     fray = noise(X, Y, 1.6, 17) * .30
     for k_, (R, S) in lanes.items():
         D, i = cKDTree(R[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1), distance_upper_bound=9); ok = np.isfinite(D); i = np.where(ok, i, 0).reshape(N, N); D = np.where(ok, D, 99.).reshape(N, N); names = [min(LANES[k_], key=lambda p: math.hypot(p[0] - a[0], p[1] - a[1]))[4] for a in R]
-        for kind in set(names): on = np.array([n == kind for n in names])[i]; paint(kind, smooth(.35, -.25, D - R[i, 3] + fray) * on)
+        for kind in sorted(set(names)): on = np.array([n == kind for n in names])[i]; paint(kind, smooth(.35, -.25, D - R[i, 3] + fray) * on)
     kinds = np.array([road_surface(s) for s in road_s]); 
-    for kind in set(kinds): on = blur((kinds == kind).astype(float), 5)[idx]; paint(kind, smooth(.35 if kind != 'dirt' else .6, -.25, edge + fray * (1 if kind == 'dirt' else .25)) * on)
+    for kind in sorted(set(kinds)): on = blur((kinds == kind).astype(float), 5)[idx]; paint(kind, smooth(.35 if kind != 'dirt' else .6, -.25, edge + fray * (1 if kind == 'dirt' else .25)) * on)
     os.makedirs(BUILD, exist_ok=True); np.savez(os.path.join(BUILD, 'island.npz'), h=h.astype('f4'), shore=shore.astype('f4'), W=W.astype('f4'), edge=edge.astype('f4'), season=np.stack([sp, su, au, wi]).astype('f4'))
     # a plan to look at
     col = np.array([[128, 158, 84], [205, 178, 104], [176, 146, 112], [92, 90, 98], [150, 142, 134], [240, 244, 250], [224, 206, 164], [150, 146, 140]], float); rgb = np.tensordot(W, col, (0, 0)); light = np.clip(.80 + (-gx * .5 - gy * .5) * .55, .45, 1.25); rgb = np.where((h > -.1)[..., None], rgb * light[..., None], np.stack([40 + 20 * np.exp(shore / 6), 70 + 50 * np.exp(shore / 6), 96 + 50 * np.exp(shore / 6)], -1))

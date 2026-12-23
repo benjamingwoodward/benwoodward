@@ -3,7 +3,7 @@
 // A finger or the mouse can go down anywhere on the picture and pull. The direction steers, the distance is the gas, and pulling back brakes
 // and then reverses. The point where it went down follows a finger that goes far, so turning around never takes a long way.
 
-// Keys for driving count by their place on the keyboard, the others by their letter.
+// Keys for driving count by their place on the keyboard, the others by their letter, or by their place where that letter means nothing here.
 const DRIVE = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
@@ -13,9 +13,13 @@ const PRESSES = ['hop', 'enter'];                      // the keys for these als
 
 // Pixels a pull needs to count, to be full gas, and before the anchor follows.
 const DEAD = 9, FULL = 68, LEASH = 84;
+// Pixels at the edge of the screen: a finger does not get closer to it than this, less room is not made up for, and a swipe that begins
+// here belongs to the phone.
+const RIM = 8, TIGHT = 16, SWIPE = 20;
 // Degrees away from straight up: no steering yet, full steering, it brakes from here, and gas again from here.
 const STRAIGHT = 9, SHARP = 62, BACK = 122, FORTH = 108;
 const TAP_TIME = 260, DOUBLE_TIME = 320, TOGETHER = 140;                                                  // milliseconds
+const SLOW_TAP = 700;                                  // the same for a tap on the island from the air, where a finger that rests cannot mean anything else
 const WAIT = 220;                                      // milliseconds after a tap until it honks, because a second one may turn it into a hop
 const LOOK = .0052;                                    // radians per pixel
 const STICK_DEAD = .16;
@@ -35,6 +39,13 @@ function belongsToPage(target) {
   if (target.closest(READING)) return true;
   return target.matches('input') && !['button', 'submit', 'reset', 'checkbox', 'image'].includes(target.type);
 }
+
+/** What a key is for. The keys of remote controls and some others do not tell their place. */
+const wayOf = ({ code, key }) => DRIVE[code || key];
+const actionOf = ({ code = '', key = '' }) => ACTIONS[key.toLowerCase()] ?? ACTIONS[code.replace('Key', '').toLowerCase()];
+
+/** Close to the edge of the screen a finger has little room to pull. There a short way counts as much as a long one elsewhere. */
+const stretch = (way, room) => way * FULL / clamp(room - RIM, TIGHT, FULL);
 
 /** What a pull of (dx, dy) pixels means. back: it was already braking. Fills and returns out: { steer, gas, brake, back }. */
 export function readPull(dx, dy, back, out) {
@@ -80,12 +91,13 @@ function makeRing() {
  */
 export function makeInput(element, { ring = true } = {}) {
   const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, listeners = {}, ears = new AbortController();
-  const pressed = new Map(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
-  let presses = 0, horn = false, hop = false, paused = false, busy = false, kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  const usual = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';                               // what most people use on a device like this one
+  const pressed = new Map(), brief = new Set(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
+  let presses = 0, seen = 0, horn = false, honk = false, hop = false, paused = false, busy = false, kind = usual;
   let stick = null, circle = null, clicked = null, lastTap = -Infinity, hasPad = false, padButtons = 0, padTime = 0;
   let honkAt = Infinity, pulled = -Infinity;           // when a tap is going to honk, and when the last pull has ended
 
-  const listen = (where, event, fn) => where.addEventListener(event, fn, { signal: ears.signal, passive: false });
+  const listen = (where, event, fn, passive = false) => where.addEventListener(event, fn, { signal: ears.signal, passive });
   const on = (action, fn) => { (listeners[action] ??= new Set()).add(fn); return () => listeners[action].delete(fn); };
   /** Returns what the listeners answer, if they do. */
   const tell = (action, ...facts) => { let answer; listeners[action]?.forEach(fn => { answer = fn(...facts) ?? answer; }); return answer; };
@@ -97,8 +109,8 @@ export function makeInput(element, { ring = true } = {}) {
   }
 
   function releaseAll() {
-    pressed.clear(); fingers.clear();
-    horn = hop = busy = false; honkAt = Infinity;
+    pressed.clear(); brief.clear(); fingers.clear();
+    horn = honk = hop = busy = false; honkAt = Infinity;
     dropStick();
   }
 
@@ -122,33 +134,32 @@ export function makeInput(element, { ring = true } = {}) {
       return;
     }
     if (event.defaultPrevented || event.isComposing || belongsToPage(target) || !isInView()) return;
-    const way = DRIVE[code];
-    if (way) {
+    if (wayOf(event)) {
       if (paused) return;
       event.preventDefault();                          // or the page would scroll
-      if (!repeat) pressed.set(code, ++presses);
+      if (!repeat) { pressed.set(code || key, ++presses); brief.delete(code || key); }
       use('keys');
       return;
     }
-    const latin = key.length > 1 || key.charCodeAt(0) < 128;                                              // in other alphabets the key in the same place counts
-    const action = ACTIONS[(latin ? key : code.replace('Key', '')).toLowerCase()];
+    const action = actionOf(event);
     if (!action || (PRESSES.includes(action) && pressesButton(target))) return;
     if (action === 'hop' && !paused) event.preventDefault();
     if (repeat) return;
-    if (action === 'horn') horn = !paused;
+    if (action === 'horn') horn = honk = !paused;
     use('keys');
     act(action);
   });
-  listen(window, 'keyup', ({ code, key }) => {
-    pressed.delete(code);
+  listen(window, 'keyup', event => {
+    const { code, key } = event, id = code || key;
+    if (pressed.get(id) > seen) brief.add(id); else pressed.delete(id);                                   // on a slow device a tap can fall between two pictures. It still counts for one
     if (key === 'Meta') releaseAll();
-    if (ACTIONS[key.toLowerCase()] === 'horn' || code === 'KeyH') horn = false;
+    if (actionOf(event) === 'horn') horn = false;
   });
 
   /** Of two opposite keys the one that was pressed last counts. That feels quicker than when they cancel each other. */
   function lastOf(way) {
     let last = 0;
-    for (const [code, order] of pressed) if (DRIVE[code] === way) last = Math.max(last, order);
+    for (const [id, order] of pressed) if (DRIVE[id] === way) last = Math.max(last, order);
     return last;
   }
   const between = (a, b) => { const x = lastOf(a), y = lastOf(b); return x === y ? 0 : x > y ? -1 : 1; };
@@ -160,42 +171,69 @@ export function makeInput(element, { ring = true } = {}) {
     circle?.hide();
   }
 
+  /** This finger drives. The pull begins where it came down. */
+  function takeWheel(finger) {
+    for (const other of fingers.values()) other.drives = false;
+    finger.drives = true; finger.looks = finger.moved = false;
+    stick = { ...finger.from, dx: 0, dy: 0 };
+  }
+
+  /** The finger is not there any more. If nobody drives now and another one is waiting, that one does, from where it is: this is how people change hands. */
+  function forget(id) {
+    if (fingers.get(id)?.drives) dropStick();
+    fingers.delete(id);
+    const others = [...fingers.values()], next = others.find(({ moved }) => !moved);
+    if (!next || others.some(({ drives }) => drives)) return;
+    next.from = { x: next.x, y: next.y };
+    takeWheel(next);
+  }
+
+  /** Does the finger that drives only lie there, like a palm or the thumb that holds the tablet? Then another one may take over. */
+  const wheelRests = () => [...fingers.values()].some(({ drives, moved }) => drives && !moved);
+
   function moveStick(finger) {
-    const dx = finger.x - stick.x, dy = finger.y - stick.y, far = Math.hypot(dx, dy);
-    if (far > LEASH) { stick.x += dx * (1 - LEASH / far); stick.y += dy * (1 - LEASH / far); }
-    stick.dx = finger.x - stick.x; stick.dy = finger.y - stick.y;
-    readPull(stick.dx, stick.dy, pull.back, pull);
-    if (far < DEAD) return;
-    finger.moved = true;
+    const dx = finger.x - stick.x, dy = finger.y - stick.y;
+    finger.moved ||= Math.hypot(dx, dy) > DEAD;
+    if (!finger.moved) return;
+    const aside = stretch(dx, dx < 0 ? stick.x : innerWidth - stick.x), back = stretch(dy, dy < 0 ? stick.y : innerHeight - stick.y);
+    const part = Math.min(LEASH / Math.hypot(aside, back), 1);
+    stick.x += dx * (1 - part); stick.y += dy * (1 - part);
+    stick.dx = dx * part; stick.dy = dy * part;
+    readPull(aside * part, back * part, pull.back, pull);
     if (!ring || paused) return;
     circle ??= makeRing();
     circle.show(stick);
   }
 
   listen(element, 'pointerdown', event => {
-    const { pointerId, pointerType, button, clientX: x, clientY: y, timeStamp } = event, mouse = pointerType === 'mouse';
+    const { pointerId, pointerType: type, button, clientX: x, clientY: y, timeStamp } = event, mouse = type === 'mouse';
     if (mouse && button !== 0 && button !== 2) return;
     honkAt = Infinity;
     try { element.setPointerCapture(pointerId); } catch { /* it is already gone */ }
     if (mouse) event.preventDefault();                 // no selecting of text while pulling
-    const finger = { x, y, since: timeStamp, moved: false, looks: mouse && button === 2, drives: false, mouse, again: timeStamp - pulled < DOUBLE_TIME };       // again: the thumb only takes a new grip
+    // There is only one mouse and one pen. If it is already down here, nobody has told us that it went up.
+    if (type !== 'touch') for (const [id, old] of [...fingers]) if (old.type === type) forget(id);
     const other = [...fingers.values()][0];
-    if (!finger.looks && !other) { finger.drives = true; stick = { x, y, dx: 0, dy: 0 }; } else finger.looks = true;
+    const finger = { x, y, from: { x, y }, since: timeStamp, type, mouse, moved: false, looks: !!other || button === 2, drives: false };
+    finger.again = timeStamp - pulled < DOUBLE_TIME;   // the thumb only takes a new grip
+    fingers.set(pointerId, finger);
+    if (!finger.looks) takeWheel(finger);
     if (other?.drives && !other.moved && timeStamp - other.since < TOGETHER) {                            // two fingers at once only want to look around
       other.drives = false; other.looks = true;
       dropStick();
     }
-    fingers.set(pointerId, finger);
     use(mouse ? 'mouse' : 'touch');
   });
 
   listen(element, 'pointermove', event => {
+    if (event.pointerType === 'mouse' && !event.buttons) forget(event.pointerId);                         // it was let go where nobody could see it
     const finger = fingers.get(event.pointerId);
     if (!finger) { if (event.pointerType === 'mouse') tell('point', event.clientX, event.clientY); return; }
-    if (finger.mouse && finger.moved) tell('point');                                                     // it pulls, so it points at nothing
+    if (finger.mouse && finger.moved) tell('point');                                                      // it pulls, so it points at nothing
     const dx = event.clientX - finger.x, dy = event.clientY - finger.y;
     finger.x = event.clientX; finger.y = event.clientY;
-    if (finger.drives && stick) moveStick(finger);
+    if (finger.looks && wheelRests() && Math.hypot(finger.x - finger.from.x, finger.y - finger.from.y) > DEAD) takeWheel(finger);
+    if (finger.drives) moveStick(finger);
     if (!finger.looks) return;
     finger.way = (finger.way ?? 0) + Math.hypot(dx, dy);
     finger.moved ||= finger.way > DEAD;
@@ -213,10 +251,9 @@ export function makeInput(element, { ring = true } = {}) {
   const lift = event => {
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
-    fingers.delete(event.pointerId);
-    if (finger.drives) dropStick();
+    forget(event.pointerId);
     if (finger.drives && finger.moved) pulled = event.timeStamp;
-    if (event.type === 'pointercancel' || finger.moved || event.timeStamp - finger.since > TAP_TIME || (finger.mouse && finger.looks)) return;
+    if (event.type === 'pointercancel' || finger.moved || event.timeStamp - finger.since > (paused ? SLOW_TAP : TAP_TIME) || (finger.mouse && finger.looks)) return;
     const again = event.timeStamp - lastTap < DOUBLE_TIME;
     lastTap = again ? -Infinity : event.timeStamp;
     if (again || (finger.looks && fingers.size)) act('hop');                                              // a double tap, or a tap with the other hand while driving
@@ -224,18 +261,20 @@ export function makeInput(element, { ring = true } = {}) {
   };
   listen(element, 'pointerup', lift);
   listen(element, 'pointercancel', lift);
+  // The screen knows how many fingers there are. If the one that has just come is alone, the others have left without a word.
+  listen(element, 'touchstart', ({ touches }) => {
+    const newest = [...fingers.keys()].at(-1);
+    if (touches.length === 1) for (const [id, { type }] of [...fingers]) if (type === 'touch' && id !== newest) forget(id);
+  }, true);
   listen(element, 'pointerleave', ({ pointerType }) => { if (pointerType === 'mouse') tell('point'); });
-  listen(element, 'lostpointercapture', ({ pointerId }) => {
-    const finger = fingers.get(pointerId);
-    fingers.delete(pointerId);
-    if (finger?.drives) dropStick();
-  });
+  listen(element, 'lostpointercapture', ({ pointerId }) => forget(pointerId));
   listen(element, 'contextmenu', event => event.preventDefault());                                        // the right button looks around
   listen(window, 'pointerdown', event => { clicked = event.target; });
 
   // An iPhone shows its magnifying glass when a finger comes down twice, unless the page takes the touch for itself. That is only done
-  // while somebody drives: at other times a swipe scrolls the page, and it should not have to wait for this.
-  const takeTouch = event => event.preventDefault();
+  // while somebody drives: at other times a swipe scrolls the page, and it should not have to wait for this. At the sides of the screen the
+  // touch stays with the phone, because there a swipe leads back to the page before.
+  const takeTouch = event => { const { clientX: x } = event.changedTouches[0]; if (x > SWIPE && x < innerWidth - SWIPE) event.preventDefault(); };
   listen(element, 'touchstart', takeTouch);
 
   listen(window, 'blur', releaseAll);
@@ -249,6 +288,7 @@ export function makeInput(element, { ring = true } = {}) {
 
   // ---------- gamepad ----------
   listen(window, 'gamepadconnected', () => { hasPad = true; });
+  listen(window, 'gamepaddisconnected', () => { if (kind === 'pad') use(usual); });
 
   const PAD = { 0: 'hop', 1: 'horn', 2: 'enter', 3: 'rescue', 8: 'sound', 9: 'map' };                     // A, B, X, Y, and the two small ones in the middle
 
@@ -258,8 +298,8 @@ export function makeInput(element, { ring = true } = {}) {
     const found = [...navigator.getGamepads()].find(p => p?.connected && p.mapping === 'standard');
     const now = performance.now(), dt = clamp((now - padTime) / 1000, 0, .05);
     padTime = now;
-    if (!found) return;
-    const { axes: [x, y, lookX = 0, lookY = 0], buttons } = found, value = i => buttons[i]?.value ?? 0;
+    if (!found) { padButtons = 0; return; }
+    const { axes: [x = 0, y = 0, lookX = 0, lookY = 0], buttons } = found, value = i => buttons[i]?.value ?? 0;
     pad.steer = clamp(beyond(x, STICK_DEAD) + value(15) - value(14), -1, 1);
     pad.gas = Math.max(value(7), value(12), beyond(-y, .3), 0);
     pad.brake = Math.max(value(6), value(13), beyond(y, .3), 0);
@@ -287,8 +327,11 @@ export function makeInput(element, { ring = true } = {}) {
       wishes.brake = idle ? 0 : Math.max(-ahead, pull.brake, pad.brake, 0);
       const late = performance.now() >= honkAt;
       if (late) { honkAt = Infinity; tell('horn'); }
-      wishes.hop = !idle && hop; wishes.horn = !idle && (horn || late || pad.horn);
-      hop = false;
+      wishes.hop = !idle && hop; wishes.horn = !idle && (horn || honk || late || pad.horn);
+      hop = honk = false;
+      for (const id of brief) pressed.delete(id);
+      brief.clear();
+      seen = presses;
       const drives = wishes.gas > .05 || wishes.brake > .05 || Math.abs(wishes.steer) > .05;
       if (drives && !busy) tell('go');
       busy = drives;
@@ -296,10 +339,12 @@ export function makeInput(element, { ring = true } = {}) {
     },
     /** A finger that is already down somewhere else on the page drives from here on without being lifted. x, y: where it went down, on: the element there. */
     grab({ pointerId, x, y, on }) {
-      if (paused || fingers.size) return;              // another finger drives already
+      if (paused || (fingers.size && !wheelRests())) return;                                              // another finger drives already
       try { element.setPointerCapture(pointerId); } catch { return; }                                     // it is already gone
-      fingers.set(pointerId, { x, y, since: 0, moved: true, looks: false, drives: true, mouse: false });
-      stick = { x, y, dx: 0, dy: 0 }; honkAt = Infinity;
+      const finger = { x, y, from: { x, y }, since: 0, type: 'touch', mouse: false };
+      fingers.set(pointerId, finger);
+      takeWheel(finger);
+      finger.moved = true; honkAt = Infinity;
       use('touch');
       // Touches are always reported to the element where they began, even when it has left the page. So this finger is never missed when it goes up.
       for (const end of ['touchend', 'touchcancel']) on.addEventListener(end, ({ timeStamp }) => lift({ type: 'pointercancel', pointerId, timeStamp }), { once: true });

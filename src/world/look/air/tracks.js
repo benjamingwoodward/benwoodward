@@ -93,6 +93,7 @@ export function makeTracks({ stage, U }) {
   };
 
   return {
+    scene,
     /** Call once per frame. */
     update(car, dt) {
       if (!target) return;

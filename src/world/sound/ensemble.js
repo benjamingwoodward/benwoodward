@@ -5,16 +5,17 @@ import { VOICES } from './voices.js';
 
 const SOUND = { bells: 'bell', drops: 'drop' };        // where a voice and its recording have different names
 const BELLS = [59, 64, 66];                            // bells are too peculiar to be played faster or slower
-/** For all others there is one recording for every three neighboring notes. */
-const recorded = note => Math.round((note - 2) / 3) * 3 + 2;
+/** All others share one recording between three neighboring notes, or between five on a weak device. */
+const shared = light => light ? 5 : 3;
+const recorded = (note, light) => Math.round((note - 2) / shared(light)) * shared(light) + 2;
 
 /** All recordings a voice needs. */
-export function recordings(name) {
+export function recordings(name, light) {
   const { kit, range } = VOICES[name], sound = SOUND[name] ?? name;
   if (kit) return Object.values(kit).flatMap(one => [0, 1, 2].map(i => `${one}:${i}`));
   if (name === 'bells') return BELLS.map(note => `bell:${note}`);
   const names = [];
-  for (let note = recorded(range[0]); note <= range[1] + 1; note += 3) names.push(`${sound}:${note}`);
+  for (let note = recorded(range[0], light); note <= recorded(range[1], light); note += shared(light)) names.push(`${sound}:${note}`);
   return names;
 }
 
@@ -23,16 +24,16 @@ export class Ensemble {
   roll = dice(11);
   constructor(desk) { this.desk = desk; }
 
-  /** One note by one player, never quite the same twice. note: a number, or a letter's worth of a kit. long: in steps. time: of the audio clock. */
-  perform({ voice, note, long = 0, loud }, time) {
-    const { desk, roll } = this, { loose, hold } = VOICES[voice], volume = loud * mix(.86, 1.08, roll()), when = time + (roll() - .5) * 2 * loose;
+  /** One note by one player, never quite the same twice. note: a number, or a letter's worth of a kit. long: in steps. at: the time of the audio clock. */
+  perform({ voice, note, long = 0, loud, at }) {
+    const { desk, roll } = this, { loose, hold } = VOICES[voice], volume = loud * mix(.86, 1.08, roll()), when = at + (roll() - .5) * 2 * loose;
     const options = { when, volume, to: this.channel(voice).in };
     if (typeof note === 'string') {
       desk.play(`${note}:${Math.floor(roll() * 3)}`, options);
       if (note === 'heart') desk.play('beat:0', { ...options, when: when + STEP * 1.5, volume: volume * .6 });                       // ba-dum
       return;
     }
-    const from = voice === 'bells' ? note : recorded(note);
+    const from = voice === 'bells' ? note : recorded(note, desk.light);
     if (hold) Object.assign(options, { rise: hold[0], fall: hold[1], seconds: long * STEP });
     desk.play(`${SOUND[voice] ?? voice}:${from}`, { ...options, pitch: hertz(note) / hertz(from) });
   }
@@ -40,10 +41,10 @@ export class Ensemble {
   channel(voice) { return this.channels[voice] ??= this.open(voice); }
   open(voice) {
     const { desk } = this, { context } = desk, { pan, room, sweep } = VOICES[voice], volume = new GainNode(context, { gain: 0 }), place = new StereoPannerNode(context, { pan });
-    const filter = sweep && new BiquadFilterNode(context, { type: 'lowpass', frequency: sweep[0], Q: .8 });
+    const filter = sweep && desk.filter({ type: 'lowpass', frequency: sweep[0], Q: .8 });
     if (filter) volume.connect(filter).connect(place); else volume.connect(place);
     place.connect(desk.music);
-    place.connect(desk.to(desk.hall, room));
+    desk.echo(place, room);
     return { in: volume, share: 0, filter };
   }
 

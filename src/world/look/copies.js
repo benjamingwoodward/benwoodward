@@ -9,14 +9,16 @@ import { COPIES, texelsOf } from './strokes.js';
 export const BALL = 9;
 const MOVES = 1 << 15;                                 // the mark of a copy that moves. In a block it stands next to the place, see strokes.js
 const REST = 120;                                      // frames without moving, and it counts as a part of the landscape again
+const STRAY = .3, ROUGH = 14;                          // meters that wind moves a stroke. And how far its rough place can be from the exact one, in steps of its chunk
 const WIDE = Float64Array.from({ length: 256 }, (_, code) => widthOf(code << 18));       // meters
 
+const length = (x, y, z) => Math.sqrt(x * x + y * y + z * z);          // Math.hypot leaves garbage behind
 const shown = object => { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; };
 
 /** places: how many chunks of copies can stand on the island. free: how many vec4 of its own every copy has. */
 export function makeCopies(places, free) {
   const texels = texelsOf(free), rows = Math.ceil(places / COPIES), table = new Float32Array(rows * COPIES * texels * 4), sheet = new T.DataTexture(table, COPIES * texels, rows, T.RGBAFormat, T.FloatType);
-  const balls = new Float64Array(places * BALL), list = [], spare = [];
+  const balls = new Float64Array(places * BALL), whole = new Float64Array(places * 4), list = [], spare = [];
   let used = 0;
   sheet.needsUpdate = true;
 
@@ -29,9 +31,9 @@ export function makeCopies(places, free) {
     return used - n;
   };
 
-  /** Writes down where the chunks of a copy are now. */
+  /** Writes down where the chunks of a copy are now, and in `whole` a ball around all of them. */
   const stand = copy => {
-    const { model: { chunks }, matrix: { elements: m }, first, count, lamp, numbers } = copy, size = Math.hypot(m[0], m[1], m[2]) || 1;
+    const { model: { chunks }, matrix: { elements: m }, first, count, lamp, numbers } = copy, size = length(m[0], m[1], m[2]) || 1;
     for (let i = 0; i < count; i++) {
       const c = i * CHUNK.size, x = chunks[c + CHUNK.x], y = chunks[c + CHUNK.y], z = chunks[c + CHUNK.z], step = chunks[c + CHUNK.step], t = (first + i) * texels * 4, b = (first + i) * BALL;
       const u = chunks[c + CHUNK.middle], v = chunks[c + CHUNK.middle + 1], w = chunks[c + CHUNK.middle + 2], p = chunks[c + CHUNK.facing] / size, q = chunks[c + CHUNK.facing + 1] / size, r = chunks[c + CHUNK.facing + 2] / size;
@@ -50,15 +52,19 @@ export function makeCopies(places, free) {
     }
     copy.size = size;
     sheet.needsUpdate = true;
+    let x = 0, y = 0, z = 0, r = 0;
+    for (let b = first * BALL; b < (first + count) * BALL; b += BALL) { x += balls[b] / count; y += balls[b + 1] / count; z += balls[b + 2] / count; }
+    for (let b = first * BALL; b < (first + count) * BALL; b += BALL) r = Math.max(r, length(balls[b] - x, balls[b + 1] - y, balls[b + 2] - z) + balls[b + 3]);
+    whole[first * 4] = x; whole[first * 4 + 1] = y; whole[first * 4 + 2] = z; whole[first * 4 + 3] = r;
   };
 
   return {
-    /** The table, the balls, and all copies. */
-    sheet, balls, list,
+    /** The table, the balls around the chunks, the balls around whole copies (x, y, z and radius, at the first place of the copy), and all copies. */
+    sheet, balls, whole, list,
     get used() { return used; },
     /**
      * Puts a stored model somewhere. Returns null if there is no room left. lamp: lamplight that falls on it. numbers: up to 4 * free, for the shader.
-     * owner: a mesh that it moves with, and hides with. number: which of its instances, if it has any. From one picture to the next an instance can stand for
+     * owner: a mesh that it moves with, and hides with, or something that is not a mesh and only hides it, with `visible`. number: which of its instances, if it has any. From one picture to the next an instance can stand for
      * another animal, so all of them have the same random numbers (salt). Otherwise the strokes of an animal would change whenever it gets another number.
      */
     put(model, matrix, { lamp = [0, 0, 0], numbers = [], owner = null, number = -1 } = {}) {
@@ -84,6 +90,7 @@ export function makeCopies(places, free) {
     follow(copy) {
       const { owner, number, matrix, was } = copy;
       if (!owner) return true;
+      if (!owner.isObject3D) return owner.visible;
       if (!shown(owner) || number >= owner.count) return false;
       if (number >= 0) {
         matrix.fromArray(owner.instanceMatrix.array, number * 16).premultiply(owner.matrixWorld);
@@ -96,17 +103,23 @@ export function makeCopies(places, free) {
       stand(copy);
       return true;
     },
-    /** How wide the widest of some strokes looks from the eye: its width through its distance. place: of their chunk. words: `a` in makeChunks, from: the first stroke. */
-    widest(place, words, from, count, eye) {
-      const t = place * texels * 4, a = table[t], b = table[t + 1], c = table[t + 2], x = table[t + 3] - eye.x, d = table[t + 4], e = table[t + 5], f = table[t + 6], y = table[t + 7] - eye.y,
-        g = table[t + 8], h = table[t + 9], i = table[t + 10], z = table[t + 11] - eye.z;
+    /**
+     * Looks at some strokes near the eye. How many lanes does the widest of those in the picture need, see strokes.js? 0: none is in the picture.
+     * place: of their chunk. model, block, from, count: which strokes. view: the eye, the sides of the picture (see sidesOf in block.js), and how many
+     * lanes a stroke needs that is one meter wide and one meter away. Whole numbers and objects only, because every other number would leave garbage.
+     */
+    lanes(place, { rough, blocks }, block, from, count, { eye, sides, lanes }) {
+      const t = place * texels * 4, size = table[t + 15], out = -blocks[block * 2 + 1] * size - STRAY, off = ROUGH * length(table[t], table[t + 4], table[t + 8]);
+      const a = table[t] * 16, b = table[t + 1] * 16, c = table[t + 2] * 16, d = table[t + 4] * 16, e = table[t + 5] * 16, f = table[t + 6] * 16, g = table[t + 8] * 16, h = table[t + 9] * 16, i = table[t + 10] * 16;
+      const x = table[t + 3] - eye.x, y = table[t + 7] - eye.y, z = table[t + 11] - eye.z;
       let most = 0;
-      for (let n = from * 4, end = n + count * 4; n < end; n += 4) {
-        const u = words[n] & 4095, v = words[n + 1] & 4095, w = words[n] >>> 12 & 4095, wide = WIDE[words[n + 2] >>> 18 & 255];
-        const p = a * u + b * v + c * w + x, q = d * u + e * v + f * w + y, r = g * u + h * v + i * w + z;
-        most = Math.max(most, wide * wide / (p * p + q * q + r * r));
+      for (let n = from; n < from + count; n++) {
+        const word = rough[n], u = (word & 255) + .47, v = (word >>> 16 & 255) + .47, w = (word >>> 8 & 255) + .47, p = a * u + b * v + c * w + x, q = d * u + e * v + f * w + y, r = g * u + h * v + i * w + z;
+        if (sides[0] * p + sides[1] * q + sides[2] * r < out || sides[4] * p + sides[5] * q + sides[6] * r < out || sides[8] * p + sides[9] * q + sides[10] * r < out || sides[12] * p + sides[13] * q + sides[14] * r < out) continue;
+        const looks = WIDE[word >>> 24] / Math.max(Math.sqrt(p * p + q * q + r * r) - off, .01);
+        if (looks > most) most = looks;
       }
-      return Math.sqrt(most) * table[t + 15];
+      return most && Math.max(Math.ceil(most * size * lanes), 1);
     },
     dispose() { sheet.dispose(); },
   };

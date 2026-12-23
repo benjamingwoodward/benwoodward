@@ -3,6 +3,7 @@ import * as T from 'three';
 import { COLUMNS, ROWS } from './materials.js';
 
 const WIDTH = 512, HEIGHT = 256, ENOUGH = .22;         // paint that is thinner than this is never drawn, see DAB in brushes.js
+const TRIES = 90, PAUSE = 8;                           // how often to ask whether the graphics card is done. The pauses get longer by so many milliseconds, half a minute in all
 
 /** For vertex shaders. corner: turns a corner of the unit square (-.5 to .5) into a corner of brush n. flip: -1 mirrors the stroke. */
 export const CORNER = /* glsl */`
@@ -31,17 +32,40 @@ function rim(points, x0, x1, side) {
   return [side * left, side * right];
 }
 
-/** Looks at the atlas once. Returns two vec4 per brush for `corner`. */
-export function fitShapes(renderer, atlas) {
-  const target = new T.WebGLRenderTarget(WIDTH, HEIGHT, { depthBuffer: false }), pixels = new Uint8Array(WIDTH * HEIGHT * 4), w = WIDTH / COLUMNS, h = HEIGHT / ROWS, shapes = [];
+/** Reads the picture that was just painted, while the page goes on. Returns false if the graphics card does not answer, or is lost. */
+async function read(gl, pixels) {
+  const buffer = gl.createBuffer(), hold = to => gl.bindBuffer(gl.PIXEL_PACK_BUFFER, to);
+  hold(buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, pixels.length, gl.STREAM_READ);
+  gl.readPixels(0, 0, WIDTH, HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+  hold(null);
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  let answer = gl.TIMEOUT_EXPIRED;
+  for (let i = 1; fence && answer === gl.TIMEOUT_EXPIRED && i <= TRIES; i++) {
+    await new Promise(next => setTimeout(next, i * PAUSE));
+    answer = gl.clientWaitSync(fence, gl.SYNC_FLUSH_COMMANDS_BIT, 0);
+  }
+  const came = answer === gl.CONDITION_SATISFIED || answer === gl.ALREADY_SIGNALED;
+  if (came) { hold(buffer); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels); hold(null); }
+  gl.deleteSync(fence);
+  gl.deleteBuffer(buffer);
+  return came;
+}
+
+/** Looks at the atlas once and draws in the corners of `shapes`. */
+async function measure(renderer, atlas, shapes) {
+  const target = new T.WebGLRenderTarget(WIDTH, HEIGHT, { depthBuffer: false }), pixels = new Uint8Array(WIDTH * HEIGHT * 4), w = WIDTH / COLUMNS, h = HEIGHT / ROWS;
   const material = new T.ShaderMaterial({ uniforms: { uAtlas: { value: atlas } }, depthTest: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D uAtlas; varying vec2 vUv; void main() { gl_FragColor = texture2D(uAtlas, vUv).aaaa; }' });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), material), before = renderer.getRenderTarget();
   sheet.frustumCulled = false;
   renderer.setRenderTarget(target);
   renderer.render(sheet, new T.Camera());
-  renderer.readRenderTargetPixels(target, 0, 0, WIDTH, HEIGHT, pixels);
+  const reading = read(renderer.getContext(), pixels);
   renderer.setRenderTarget(before);
+  const came = await reading;
   for (const thing of [target, material, sheet.geometry]) thing.dispose();
+  if (!came) return;
 
   for (let n = 0; n < COLUMNS * ROWS; n++) {
     const low = [], high = [], paint = (x, y) => pixels[(((n / COLUMNS | 0) * h + y) * WIDTH + n % COLUMNS * w + x) * 4] > ENOUGH * 255;
@@ -52,9 +76,20 @@ export function fitShapes(renderer, atlas) {
       if (a === h) continue;
       for (const edge of [x - .5, x + 1.5]) { low.push([edge / w - .5, (a - .5) / h - .5]); high.push([edge / w - .5, (b + 1.5) / h - .5]); }
     }
-    if (!low.length) { shapes.push(new T.Vector4(-.5, .5, 0, 0), new T.Vector4(-.5, .5, -.5, .5)); continue; }
+    if (!low.length) continue;
     const x0 = Math.max(low[0][0], -.5), x1 = Math.min(low[low.length - 1][0], .5), below = rim(low, x0, x1, -1), above = rim(high, x0, x1, 1);
-    shapes.push(new T.Vector4(x0, x1, 0, 0), new T.Vector4(below[0], above[0], below[1], above[1]));
+    shapes[n * 2].set(x0, x1, 0, 0);
+    shapes[n * 2 + 1].set(below[0], above[0], below[1], above[1]);
   }
+}
+
+/**
+ * Two vec4 per brush for `corner`. At first each shape is as large as its cell, and the tight ones come as soon as the graphics card has answered,
+ * because the page should not stand still until then. A table would not do: the brushes are drawn on the visitor's device, and every graphics card
+ * makes other random numbers.
+ */
+export function fitShapes(renderer, atlas) {
+  const shapes = Array.from({ length: COLUMNS * ROWS * 2 }, (_, i) => (i % 2 ? new T.Vector4(-.5, .5, -.5, .5) : new T.Vector4(-.5, .5, 0, 0)));
+  measure(renderer, atlas, shapes).catch(() => {});    // without an answer they stay large. That looks the same and only costs a little more
   return shapes;
 }

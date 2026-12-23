@@ -41,8 +41,10 @@ float mist(vec2 xz) { return uDawn.w > 0. ? mix(uFog, uDawn.w, morning(xz).x) : 
 /* From high above, the islets far out melt into the blue, so that the island stands alone in its sea. In the morning at the end only those behind it do.
    From here on all haze comes from this function. */
 vec3 veiled(vec3 c, vec3 P) {
-  float far = smoothstep(80., 170., length(P.xz)) * mix(1., smoothstep(-40., 60., dot(P, cross(uUpward, uRight))), uGold);
-  return mix(mix(c, fogged(c, P), mist(P.xz) / max(uFog, 1e-6)), uHaze, uAir * .6 * far);
+  vec3 v = fogged(c, P);
+  if (uDawn.w > 0.) v = mix(c, v, mist(P.xz) / max(uFog, 1e-6));
+  if (uAir > 0.) v = mix(v, uHaze, uAir * .6 * smoothstep(80., 170., length(P.xz)) * mix(1., smoothstep(-40., 60., dot(P, cross(uUpward, uRight))), uGold));
+  return v;
 }
 #define fogged veiled
 /* Turns a color around the wheel (a, in radians) without changing how light it is. s: more or less color. */
@@ -50,6 +52,11 @@ vec3 turnHue(vec3 c, float a, float s) {
   float y = dot(c, vec3(.299, .587, .114)), i = dot(c, vec3(.596, -.274, -.322)) * s, q = dot(c, vec3(.211, -.523, .312)) * s, k = cos(a), l = sin(a);
   vec2 r = vec2(i * k - q * l, i * l + q * k);
   return max(vec3(y + .956 * r.x + .621 * r.y, y - .272 * r.x - .647 * r.y, y - 1.106 * r.x + 1.703 * r.y), 0.);
+}
+/* The same without turning it. */
+vec3 richer(vec3 c, float s) {
+  const vec3 y = vec3(.299, .587, .114), i = vec3(.596, -.274, -.322), q = vec3(.211, -.523, .312);
+  return max(vec3(dot(c, y + (.956 * i + .621 * q) * s), dot(c, y - (.272 * i + .647 * q) * s), dot(c, y - (1.106 * i - 1.703 * q) * s)), 0.);
 }
 /* From light to pigment. Darks stay open: paint has no pure black. */
 vec3 tone(vec3 c) { return 1. - exp(-${EXPOSURE.toFixed(1)} * c - vec3(.010, .009, .020)); }
@@ -68,17 +75,18 @@ float sunOn(vec3 P, vec3 N) {
   if (uShadowCarTexel > 0. && s > 0.) s *= reached(uShadowCar, (uShadowCarM * vec4(P + N * .03, 1.)).xyz);
   return s;
 }
-float sunAt(vec3 P, vec3 N) { return sunOn(P, N) * pools(P.xz); }
+float sunAt(vec3 P, vec3 N) { float s = sunOn(P, N); return s > 0. ? s * pools(P.xz) : 0.; }
 
 /* The car takes the light of the ground it stands on, and keeps the sky from the ground under it. q: the point seen from the car. */
 void nearCar(vec3 q, vec3 N, inout vec3 sky, inout vec3 lamp) {
+  if (dot(q, q) > 20.) return;                         // from here on it makes no difference
   if (abs(q.x) < 1.05 && abs(q.z) < 2.3 && q.y > .12 && q.y < 2.2) { sky *= uCarSky; lamp = max(lamp, uCarLamp * (.8 + .2 * N.y)); }
   else if (abs(q.y) < .6) { vec2 e = max(abs(q.xz) - vec2(.62, 1.75), 0.); sky *= 1. - .6 * exp(-dot(e, e) * 5.) * smoothstep(.6, .1, abs(q.y)); }
 }
 /* Lamps throw pools with an edge, and it stays quiet between them. lamp: as stored in the models. */
 vec3 lamplight(vec3 lamp) { vec3 c = lamp * lamp * 6. * uLamp; return c * mix(.6, 1.7, smoothstep(.10, .85, lum(c))); }
 /* How much brighter than usual the lamps around P burn at this moment, 1 or more. */
-float flare(vec3 P) { return 1. + uFlare.w * smoothstep(9., 2., distance(P, uFlare.xyz)); }
+float flare(vec3 P) { return uFlare.w > 0. ? 1. + uFlare.w * smoothstep(9., 2., distance(P, uFlare.xyz)) : 1.; }
 /* Things that shine by themselves. Strong light would bleach a red lamp to pink, so the richer a color is, the less it is driven. */
 vec3 glowing(vec3 a, float glow) {
   vec3 c = a * glow * (1. + 5. * uLamp); float m = max(c.r, max(c.g, c.b)), rich = 1. - min(c.r, min(c.g, c.b)) / max(m, 1e-4);
@@ -87,21 +95,27 @@ vec3 glowing(vec3 a, float glow) {
 /* The northern lights are no lamp and throw no shadow (uNorth, uNorthD: see air/aurora.js).
    Snow and roofs that face them turn a little green, and smooth things show one broad soft sheen in direction d. */
 vec3 northern(vec3 N) { return uNorth * smoothstep(-.2, .9, dot(N, uNorthD)); }
-vec3 northSheen(vec3 d) { return uNorth * pow(max(dot(d, normalize(uNorthD * vec3(1., .5, 1.))), 0.), 6.) * 1.5; }
+vec3 northSheen(vec3 d) { return uNorth.g > 0. ? uNorth * pow(max(dot(d, normalize(uNorthD * vec3(1., .5, 1.))), 0.), 6.) * 1.5 : vec3(0.); }
 /* What a painter mixes for a surface of color a. Every point belongs either to the light family (warm) or to the shadow family (cool), with little in between.
    sky, lamp: the baked light. sun: what comes back from sunAt. */
 vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   vec3 q = (uCarM * vec4(P, 1.)).xyz; nearCar(q, N, sky, lamp);
 
-  float more = flare(P), gold = morning(P.xz).y;                         // the first light is redder, and it lies on everything that is not turned away
-  vec3 day = uSunC * mix(vec3(1.), vec3(1.2, .66, .28), gold) * smoothstep(.015, mix(.56, .26, gold), dot(N, uSun)) * sun;
-  vec3 warm = day + lamplight(lamp) * more, cool = (skylight(N) + northern(N)) * sky * sky;
+  float more = flare(P), soft = .56; vec3 warm = uSunC, cool = skylight(N);
+  if (uDawn.w > 0.) {                                  // the first light is redder, and it lies on everything that is not turned away
+    float gold = morning(P.xz).y; warm *= mix(vec3(1.), vec3(1.2, .66, .28), gold); soft = mix(.56, .26, gold);
+  }
+  warm *= smoothstep(.015, soft, dot(N, uSun)) * sun;
+  if (dot(lamp, lamp) > 0.) warm += lamplight(lamp) * more;
   if (uBeams > 0.) warm += worldBeams(q, mat3(uCarM) * N) * uBeams;
+  if (uNorth.g > 0.) cool += northern(N);
+  cool *= sky * sky;
   vec3 c = a * (warm + cool);
   float w = lum(warm), f = w / (w + lum(cool) + 1e-4), l = lum(c);
   c = mix(c, l * uCool / (lum(uCool) + .22), mix(.20, .36, uGold) * (1. - f));            // deep shadows lean toward one common blue
   c = mix(vec3(lum(c)), c, 1.06 + .28 * f * (1. - f));                   // and color is strongest where light turns into shade
-  return max(c, 0.) + glowing(a, glow * more);
+  c = max(c, 0.); if (glow != 0.) c += glowing(a, glow * more);
+  return c;
 }
 
 /* How far a surface turns away from the viewer: 0 face-on, 1 at its edge. facing: the dot product. Rounding can make that a little larger than 1,

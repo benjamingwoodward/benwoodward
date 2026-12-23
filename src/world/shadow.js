@@ -17,17 +17,32 @@ const DIM = .015;                                      // light weaker than this
 const NEAR = 45;                                       // meters around the car: once everything in there is drawn, a map can be used, and the rest follows
 const CLOSE = .32;                                     // radians: nobody notices that shadows belong to a sun that is so far away from the real one
 
-const paint = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+// one for single things and one for those that are there many times: three.js looks for the shader again whenever a material changes between the two
+const [paint, many] = [0, 1].map(() => new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));
 const triangles = ({ geometry: { index, attributes, userData }, count = 1 }) => (userData.whole ?? (index ?? attributes.position).count) / 3 * count;
 
-/** A shadow map: a depth picture, and the camera that takes it from where the light is. */
-function makeMap(size) {
-  const depthTexture = new T.DepthTexture(size, size, T.UnsignedShortType);
+/**
+ * A picture that holds nothing but depth. Three.js gives every picture a color part as well, which would take half as much memory again
+ * and which nobody looks at. So this one brings a frame of its own.
+ */
+function makeDepthPicture(renderer, size) {
+  const gl = renderer.getContext(), frame = gl.createFramebuffer(), depthTexture = new T.DepthTexture(size, size, T.UnsignedShortType);
   depthTexture.compareFunction = T.LessEqualCompare;
   depthTexture.minFilter = depthTexture.magFilter = T.LinearFilter;
-  // every picture needs a color part too, so take the smallest there is
-  const target = new T.WebGLRenderTarget(size, size, { format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture });
-  const camera = new T.OrthographicCamera();
+  depthTexture.needsUpdate = true;
+  renderer.initTexture(depthTexture);
+  renderer.state.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, renderer.properties.get(depthTexture).__webglTexture, 0);
+  gl.drawBuffers([gl.NONE]);
+  renderer.state.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const target = new T.WebGLRenderTarget(size, size, { depthTexture });
+  renderer.setRenderTargetFramebuffer(target, frame);
+  return target;
+}
+
+/** A shadow map: a depth picture, and the camera that takes it from where the light is. */
+function makeMap(renderer, size) {
+  const target = makeDepthPicture(renderer, size), camera = new T.OrthographicCamera();
   return { target, camera, matrix: new T.Matrix4(), toward: new T.Vector3(0, 1, 0), size, news: -1, usable: false, whole: false };
 }
 
@@ -57,7 +72,7 @@ function makeCopies(culled) {
     scene, pairs,
     of(mesh) {
       if (copies.has(mesh)) return copies.get(mesh);
-      const copy = mesh.isInstancedMesh ? new T.InstancedMesh(mesh.geometry, paint, 0) : new T.Mesh(mesh.geometry, paint);
+      const copy = mesh.isInstancedMesh ? new T.InstancedMesh(mesh.geometry, many, 0) : new T.Mesh(mesh.geometry, paint);
       if (mesh.isInstancedMesh) Object.assign(copy, { instanceMatrix: mesh.instanceMatrix, count: mesh.count });
       copy.matrixWorld = mesh.matrixWorld;
       copy.onBeforeRender = mesh.onBeforeRender;
@@ -76,12 +91,15 @@ function makeCopies(culled) {
  * Meshes with userData.moves go into the small map. Those with userData.shadow === false throw none.
  */
 export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, casters = [] } = {}) {
-  let shown = makeMap(size), next = makeMap(size), job = null, fade = 1, news = 0, most = RICH;                          // news: how often something new has arrived
-  const small = makeMap(1024), still = makeCopies(false), moving = makeCopies(true);
+  let shown = makeMap(renderer, size), next = makeMap(renderer, size), job = null, fade = 1, news = 0, most = RICH;                          // news: how often something new has arrived
+  const small = makeMap(renderer, Math.min(size / 2, 1024)), still = makeCopies(false), moving = makeCopies(true);
   const known = new WeakSet(), box = new T.Box3(), ball = new T.Sphere(), point = new T.Vector3(), center = new T.Vector3(), sun = U.uSun.value;
 
-  // The browser refuses to draw anything that reads a map which does not exist yet. So all of them are there from the start, even if neither sun nor moon shines in the first picture.
-  for (const { target } of [shown, next, small]) renderer.initRenderTarget(target);
+  // all shapes share four shaders: with normals or without, and there once or many times. They should be ready before the first map is drawn
+  const samples = new T.Group(), full = new T.PlaneGeometry(), bare = new T.BufferGeometry().setAttribute('position', full.attributes.position);
+  for (const shape of [full, bare]) samples.add(new T.Mesh(shape, paint), new T.InstancedMesh(shape, many, 1));
+  renderer.compileAsync(samples, small.camera);
+
   U.uShadow.value = U.uShadowOld.value = shown.target.depthTexture;
   U.uShadowCar.value = small.target.depthTexture;
 

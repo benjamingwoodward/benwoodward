@@ -56,7 +56,7 @@ export function makeAir(kit) {
   };
 
   return {
-    group, sky,
+    group, sky, tracks: tracks.scene,
     burst: spray.burst, shed: shaken,
     follow(what) { ride = what; for (const thing of things) thing.follow?.(what); },
     dress(part) { for (const thing of things) thing.dress?.(part); },

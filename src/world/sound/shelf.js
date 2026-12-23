@@ -1,58 +1,95 @@
-// Keeps every recording once it is made. Whoever wants to play something asks for it by name; what is missing is made in the background.
+// Keeps every recording once it is made. Whoever wants to play something asks for it by name. What is missing is made in the background, one after the other,
+// by a worker that only exists while there is something to make.
+
+const EASY = 3;                                        // after a recording that has time, the worker rests so many times as long as it took. A phone has other things to do
+const LATER = 5000;                                    // milliseconds until the next attempt, if nothing can be made
 
 export class Shelf {
-  constructor() {
-    this.made = new Map();
-    this.asked = new Set();
-    try {
-      this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-      this.worker.onmessage = ({ data }) => this.keep(data);
-      this.worker.onerror = () => this.workHere();
-    } catch { this.workHere(); }
-  }
+  made = new Map();
+  soon = [];                                           // names of recordings that are missing, the next one first
+  later = [];                                          // the same for what has time
+  open = true;
+  light = false;                                       // smaller recordings from now on, for a weak device
 
-  /** Ask for recordings before they are needed. */
+  /** For what is heard right away. */
   ask(...names) {
-    for (const name of names) {
-      if (this.asked.has(name)) continue;
-      this.asked.add(name);
-      if (this.worker) this.worker.postMessage(name);
-      else this.todo.push(name);
-    }
-    if (!this.worker) this.nextHere();
+    const { made, soon, now } = this, missing = names.filter(name => name !== now && !made.has(name) && !soon.includes(name));
+    if (!missing.length) return;
+    soon.push(...missing);
+    this.work();
   }
-
+  /** For what is heard later. */
+  plan(...names) {
+    this.later.push(...names);
+    this.work();
+  }
   /** The recording, or nothing if it is still being made. */
   get(name) {
     const found = this.made.get(name);
     if (!found) this.ask(name);
     return found;
   }
+  /** Nobody has needed it for a while. A weak device is glad about the memory, and makes it again if it has to. */
+  forget(name) { if (this.light) this.made.delete(name); }
+
+  /** Nobody listens, so nothing is made. */
+  close() {
+    this.open = false;
+    clearTimeout(this.pause);
+    if (!this.now) this.finish();
+  }
+  /** Somebody listens again. */
+  reopen() {
+    this.open = true;
+    this.work();
+  }
+
+  /** On to the next one, unless there is one in the making. */
+  work() {
+    if (this.now || !this.open) return;
+    clearTimeout(this.pause);
+    do this.now = this.soon.shift() ?? this.later.shift(); while (this.made.has(this.now));
+    if (!this.now) return this.finish();
+    this.began = performance.now();
+    if (this.alone) return this.workHere();
+    try {
+      this.worker ??= Object.assign(new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), {
+        onmessage: ({ data }) => this.keep(data),
+        onerror: () => { this.finish(); this.workHere(); },
+      });
+      this.worker.postMessage({ name: this.now, light: this.light });
+    } catch { this.workHere(); }
+  }
+  /** No worker? Then it has to be done here. */
+  async workHere() {
+    this.alone = true;
+    try {
+      const { make } = await import('./make.js');
+      if (this.now) this.keep({ name: this.now, ...make(this.now, this.light) });
+    } catch {                                          // not even here: the network is gone, or the memory is full. The others first, and then once more from the start
+      this.soon.push(this.now);
+      Object.assign(this, { now: null, alone: false });
+      this.pause = setTimeout(() => this.work(), LATER);
+    }
+  }
 
   keep({ name, rate, loop, channels }) {
     const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: rate });
     channels.forEach((channel, i) => buffer.copyToChannel(channel, i));
     this.made.set(name, { buffer, loop });
+    this.now = null;
+    if (!this.open) return this.finish();
+    if (this.soon.length && !this.alone) this.work(); else this.pause = setTimeout(() => this.work(), Math.max(16, EASY * (performance.now() - this.began)));
   }
-
-  /** No worker? Then do it here, one recording at a time with a pause after each. */
-  workHere() {
+  finish() {
+    this.worker?.terminate();
     this.worker = null;
-    this.todo = [...this.asked].filter(name => !this.made.has(name));
-    this.nextHere();
-  }
-  nextHere() {
-    if (this.busy || !this.todo?.length) return;
-    this.busy = true;
-    import('./make.js').then(({ make }) => {
-      const step = () => {
-        const name = this.todo.shift();
-        if (name) this.keep({ name, ...make(name) });
-        if (this.todo.length) setTimeout(step, 16); else this.busy = false;
-      };
-      step();
-    });
   }
 
-  dispose() { this.worker?.terminate(); this.made.clear(); }
+  dispose() {
+    this.close();
+    this.finish();
+    this.now = null;
+    this.made.clear();
+  }
 }

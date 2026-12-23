@@ -78,7 +78,8 @@ void main() {
   }
   look *= mix(vec2(1.), vec2(.75, .50), smoothstep(45., 150., far));                                  /* the farther away, the finer the pen */
   look = mix(look * vec2(sharp, 1.), page * vec2(uPen, 1.), air);
-  float wide = look.x, strong = look.y * ink.x * shown * smoothstep(1., 1.7, size * mix(1., more * mix(1., ${SMALLER}, outline), air)); if (strong <= 0.) return;
+  float most = max(inkA.x, inkB.x), wide = look.x, strong = look.y * most * shown * smoothstep(1., 1.7, size * mix(1., more * mix(1., ${SMALLER}, outline), air)); if (strong <= 0.) return;
+  strong *= ink.x / most;                                                                            /* where only one end has ink, the line runs out toward the other */
 
   /* the pen runs a little past every corner */
   vec3 D = normalize(B - A); float past = kind == 0. || kind == 3. ? min(sharp * pixel * 11., whole * .08) * (.3 + .7 * seed) * weight * (1. - air) : 0.;

@@ -41,8 +41,6 @@ def world(alone=None):
     if alone: q = np.array([[-15, -15, 0], [15, -15, 0], [15, 15, 0], [-15, 15, 0]], 'f4'); T.append(q[[0, 1, 2, 0, 2, 3]].reshape(-1, 3, 3)); C.append(np.full((2, 3), .30)); return np.concatenate(T).astype('f4'), np.clip(np.concatenate(C), 0, 1).astype('f4'), lights
     ground = np.load(os.path.join(BUILD, 'ground-mesh.npz')); V, F = ground['V'], ground['T']; t = V[F]; T.append(t); from PIL import Image
     im = lin(np.asarray(Image.open(os.path.join(WEB, 'ground-color.webp')).convert('RGB'))[::-1] / 255.); c = t.mean(1); s = im.shape[0]; uv = np.clip(((c[:, :2] + 80) / 160 * s).astype(int), 0, s - 1); C.append(im[uv[:, 1], uv[:, 0]])
-    extra = os.path.join(BUILD, 'occluders.npz')       # crowns and trunks of scattered trees, as simple shapes
-    if os.path.exists(extra): e = np.load(extra); T.append(e['T']); C.append(e['C'])
     return np.concatenate(T).astype('f4'), np.clip(np.concatenate(C), 0, 1).astype('f4'), lights
 
 def start(rays, alone=None):

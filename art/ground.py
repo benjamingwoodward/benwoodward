@@ -2,9 +2,9 @@
 
     python ground.py          after island.py
 """
-import gzip, json, os, sys
+import gzip, json, os
 import numpy as np
-from island import BUILD, HERE, N, SIZE, SURFACES, blur, mix, noise, sample, smooth
+from island import BUILD, HERE, N, SIZE, noise, sample
 import island
 
 WEB = os.path.join(HERE, '..', 'public', 'world')
@@ -22,7 +22,7 @@ def _blur(a, r):
     from scipy import ndimage; return ndimage.gaussian_filter(a, r)
 
 def write(name, arrays):
-    with open(os.path.join(WEB, name), 'wb') as f: f.write(gzip.compress(b''.join(a.tobytes() for a in arrays), 9))
+    with open(os.path.join(WEB, name), 'wb') as f: f.write(gzip.compress(b''.join(a.tobytes() for a in arrays), 9, mtime=0))      # without the time, so that the same ground gives the same file
     return os.path.getsize(os.path.join(WEB, name))
 
 if __name__ == '__main__':

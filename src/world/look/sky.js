@@ -4,10 +4,13 @@
 import * as T from 'three';
 import { DAB } from './brushes.js';
 import { MOON } from './hours.js';
+import { cut, showSectors } from './sectors.js';
 import { composeSky, FROM_ABOVE } from './skies.js';
 import { CORNER } from './shapes.js';
-import { PLACE, QUAD } from './strokes.js';
+import { PLACE } from './strokes.js';
 import { WATER } from './water.js';
+
+const BEYOND = 1.3;                                    // how far out a stroke may have its middle. 1 is the edge of the picture
 
 /** The plain sky as a function. Angles in radians: x around the horizon, y up. uSky: see hours.js. */
 export const HEAVEN = /* glsl */`
@@ -61,7 +64,7 @@ void main() {
   if (hour == uSkies.y) { mine = tide - first; whole = clamp(mine / max(last - first, 1e-4), 0., 1.); ripe = max(smoothstep(0., .45, mine), smoothstep(.75, 1.1, tide)); }
   else if (hour == uSkies.x) { mine = last + .1 - tide; ripe = max(smoothstep(.1, .55, mine), smoothstep(.35, 0., tide)); }
   if (mine <= 0. || whole < .12) return;
-  vec3 d = toward(a); vec4 seen = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.3) return;
+  vec3 d = toward(a); vec4 seen = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * ${BEYOND}) return;
   float full = skyPaint(a), grow = smoothstep(0., .1, mine), come = skyArrived(d, r);
   // the first rays shoot out of the sun when the paint has reached the horizon, see beyond() in drawing/arrival.js
   if (aWay.z >= 1.) come *= clamp((uBeyond * 3. - 1.5 - acos(clamp(dot(d, uSun), -1., 1.)) * .9 - r * .2) / .35, 0., 1.);
@@ -101,31 +104,36 @@ export function makeSky({ stage, U, GLSL }, hours) {
   /** What composeSky wants to know about an hour. */
   const orderOf = hour => { const { colors, sun: [angle, height], moon } = hours[hour]; return [hour, colors, { az: -angle, el: moon ? height * MOON : height }]; };
   const hang = (hour, { spots, ways, tints }) => {
-    const geometry = new T.InstancedBufferGeometry(), mesh = new T.Mesh(geometry, paint);
-    for (let i = 3; i < ways.length; i += 4) ways[i] = hour + ways[i] * .999;
-    geometry.index = QUAD.index;
-    geometry.setAttribute('position', QUAD.attributes.position);
-    geometry.setAttribute('aSpot', new T.InstancedBufferAttribute(spots, 4));
-    geometry.setAttribute('aWay', new T.InstancedBufferAttribute(ways, 4));
-    geometry.setAttribute('aTint', new T.InstancedBufferAttribute(tints, 4, true));
-    mesh.frustumCulled = false;
-    mesh.layers.mask = strokes.layers.mask;
-    strokes.add(mesh);
-    return mesh;
+    let low = 0, high = 0;
+    for (let i = 3; i < ways.length; i += 4) { ways[i] = hour + ways[i] * .999; low = Math.min(low, spots[i - 2]); high = Math.max(high, spots[i - 2]); }
+    const all = cut(paint, [['aSpot', spots], ['aWay', ways], ['aTint', tints, true]], i => spots[i * 4],
+      a => [low, high].flatMap(up => [Math.cos(a), Math.tan(up), Math.sin(a), 0]));
+    strokes.add(all);
+    return all;
   };
   /** The sky of an hour. If it is needed before `prepare` came to it, it is composed on the spot. */
   const skyOf = hour => skies[hour] ??= hang(hour, composeSky(...orderOf(hour)));
 
-  /** Composes the other skies one after the other, the next ones along the road first. */
+  /** Has a sky composed in the background. */
+  const order = async (hour, urgency) => {
+    const [made] = await stage.files.load({ sky: orderOf(hour) }, () => urgency);
+    if (!gone) skies[hour] ??= hang(hour, made);
+  };
+  /** The other skies come one after the other, the next ones along the road first. */
   const prepare = async first => {
     for (let i = 1; i < hours.length; i++) {
       const hour = (first + i) % hours.length;
       await new Promise(done => setTimeout(done, 60));
       if (gone) return;
-      if (skies[hour]) continue;
-      const [made] = stage.files ? await stage.files.load({ sky: orderOf(hour) }, () => 9) : [composeSky(...orderOf(hour))];
-      if (!gone) skies[hour] ??= hang(hour, made);
+      if (!skies[hour]) await order(hour, 9);
     }
+  };
+
+  const show = (hour, camera, order) => {
+    const all = skyOf(hour);
+    all.visible = true;
+    showSectors(all, camera, BEYOND, BEYOND);
+    for (const mesh of all.children) mesh.renderOrder = order;
   };
 
   const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() };
@@ -134,11 +142,13 @@ export function makeSky({ stage, U, GLSL }, hours) {
 
   return {
     dome, strokes, paint,
+    /** Resolves when the skies of these hours are there. Before the first picture they are as urgent as the car. */
+    ready: some => Promise.all(some.map(hour => order(hour, -1).catch(() => {}))),
     /**
      * Call once per frame. Along the road the sky follows the light. When the light jumps over several hours, the old sky waits until
      * it has arrived, and then the new one is painted over it. jumped: do it at once.
      */
-    update(dt, jumped) {
+    update(camera, dt, jumped) {
       const hour = U.uHour.value, speed = Math.abs(hour - last) / Math.max(dt, 1e-3), shown = now.value;
       last = hour;
       U.uShineY.value = Math.sin(Math.asin(U.uSun.value.y) * (hours[Math.round(hour)].moon ? MOON : 1));
@@ -149,11 +159,11 @@ export function makeSky({ stage, U, GLSL }, hours) {
         shown.z = Math.min(shown.z + dt / REPAINT, 1);
         waiting = shown.z < 1 && shown.x !== shown.y;
       }
-      for (const mesh of strokes.children) mesh.visible = false;
-      if (shown.z < 1) Object.assign(skyOf(shown.x), { visible: true, renderOrder: LAST - 1 });
-      if (shown.z > 1e-3) Object.assign(skyOf(shown.y), { visible: true, renderOrder: LAST - 2 });
+      for (const all of strokes.children) all.visible = false;
+      if (shown.z < 1) show(shown.x, camera, LAST - 1);
+      if (shown.z > 1e-3) show(shown.y, camera, LAST - 2);
       if (!begun) { begun = true; prepare(shown.x).catch(() => {}); }
     },
-    dispose() { gone = true; for (const { geometry } of strokes.children) geometry.dispose(); for (const thing of [page, paint, dome.geometry]) thing.dispose(); },
+    dispose() { gone = true; strokes.traverse(({ geometry }) => geometry?.dispose()); for (const thing of [page, paint, dome.geometry]) thing.dispose(); },
   };
 }

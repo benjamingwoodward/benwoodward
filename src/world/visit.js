@@ -15,7 +15,7 @@ import { makeTouch } from './touch.js';
 
 const SPOT = 7, PAINTED = 38, PLACE = 54;              // meters around the car that are painted: before anybody drives, on the road, and at a ring, where it is the whole place
 const TOUCH = 12;                                      // meters of new road between two sounds of the brush
-const PATIENCE = 60000, HURRY = 4000;                  // milliseconds that the drawing of the page waits for places that are still loading: usually, and once somebody wants to drive
+const PATIENCE = 60000, HURRY = 4000;                  // milliseconds that the drawing of the page waits for places that are still loading: usually, as long as somebody looks at it, and once somebody wants to drive
 const BEGIN = /^(Arrow(Up|Left|Right)|Key[WAD])$/, DRIVE = /^(Arrow\w+|Key[WASD])$/;       // keys that begin the drive, and those that drive. In the air the down arrow still scrolls to the article
 const PULL = 24;                                       // pixels to pull on the picture with a finger, for the same
 const BEFORE = 7, BEHIND = 2;                          // meters: a jump ends this far before the ring, and at the summit behind it, because only there everything is in the picture
@@ -54,6 +54,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let stopped = false;                                 // the island is gone for good
   let whole;                                           // call it when nothing is missing any more in the picture
   const complete = new Promise(done => { whole = done; });
+  /** Time stands still while somebody reads the article, because then nothing loads. */
+  const patience = async () => { for (let left = PATIENCE; left > 0 && state === 'loading' && !stopped;) { await pause(500); if (screen.inView) left -= 500; } };
   const inAir = () => state !== 'fly' && state !== 'drive', covered = () => reading || charted;               // something lies over the picture
   const wish = {}, where = {}, point = new Vector3(), arrival = makeArrival({ hud, tale });
 
@@ -277,6 +279,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       island.auto.on('stop', () => letDrive(false));
       island.auto.on('end', finish);
       if (state === 'loading') { island.stage.complete.then(whole); return; }          // also when the graphics card was away for a moment: the island that is there now counts
+      island.look.finish?.();                                                            // the drawing was complete already
       if (!inAir()) go('drive');
       if (clear) paint();
     },
@@ -284,7 +287,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     /** The first picture is there. As soon as nothing is missing in it, it takes the place of the drawing, and the road is open. wish: resolves when somebody wants to drive. */
     async open(wish) {
       sound.play('draw', { amount: 1 });
-      await Promise.race([complete, pause(PATIENCE), wish.then(() => pause(HURRY))]);
+      await Promise.race([complete, patience(), wish.then(() => Promise.race([island.stage.near, pause(HURRY)]))]);
       if (stopped) return;
       island.look.finish?.();
       go('island');

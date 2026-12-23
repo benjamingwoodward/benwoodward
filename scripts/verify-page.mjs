@@ -26,7 +26,8 @@ const { address: base, stop } = await serveSite(async (request, response, pathna
 });
 
 const { check, finish } = makeChecks();
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+// The test never leaves this computer: every other address goes to a proxy that is not there. Local addresses need none.
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--proxy-server=http://127.0.0.1:9"] });
 
 /** Opens the homepage in a fresh browser. Most checks ask for less motion, so that the island waits until somebody starts it. */
 async function open({ path = "/", prepare, ...options } = {}) {
@@ -83,6 +84,17 @@ await check("Without JavaScript the whole story can be read", async () => {
     for (const { label, href } of ways) assert.equal(await part.getByRole("link", { name: label, exact: true }).getAttribute("href"), href);
   }
   assert.ok(!(await wayBack(page).isVisible()), "no link promises a drive");
+});
+
+await check("On paper the story has a name above it, dark letters on white, and links with their addresses", async () => {
+  const { page } = still;
+  await page.emulateMedia({ media: "print" });
+  const paper = await page.evaluate(() => {
+    const look = (selector, part) => getComputedStyle(document.querySelector(selector), part);
+    return { name: look(".intro", "::before").content, island: look("#world").display, blue: look(".plan").backgroundColor, address: look(".onward a", "::after").content };
+  });
+  await page.emulateMedia({ media: null });
+  assert.deepEqual(paper, { name: `"${name}"`, island: "none", blue: "rgba(0, 0, 0, 0)", address: `"${story.find(({ links }) => links.length).links[0].href}"` });
 });
 
 await check("Every photo is a real picture with its size, a description and a visible caption", async () => {
@@ -190,9 +202,9 @@ await check("The styles also work in browsers that do not know nested rules", as
 });
 
 await check("Old addresses of photos lead to the new ones", async () => {
-  for (const { source } of redirects) {
+  for (const { source, destination } of redirects) {
     const answer = await get(base + source.replace("(.*)", "B2kQ-x9_Z1abc2.webp"));
-    assert.ok(answer.redirected && answer.status === 200 && answer.headers.get("content-type").startsWith("image/"), source);
+    assert.ok(answer.redirected && answer.status === 200 && answer.headers.get("content-type").startsWith(destination === "/" ? "text/html" : "image/"), source);
   }
 });
 
@@ -265,8 +277,8 @@ await check("The keyboard reaches the story and the photos", async () => {
 
 // ---------------------------------------------------------------- the page in windows of all sizes
 
-for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1600, 1000]]) {
-  await check(`Nothing is wider than a window of ${width} pixels, and nothing jumps`, async () => {
+for (const [width, height] of [[360, 740], [390, 844], [568, 320], [667, 375], [768, 1024], [1024, 768], [1440, 900], [1600, 1000]]) {
+  await check(`In a window of ${width} pixels nothing is too wide, nothing jumps, and every photo comes in the right size`, async () => {
     const { page, close } = await open({ viewport: { width, height }, isMobile: width < 700, hasTouch: width < 700, prepare: () => {
       window.jumps = 0;
       new PerformanceObserver(list => { for (const { value, hadRecentInput } of list.getEntries()) if (!hadRecentInput) window.jumps += value; }).observe({ type: "layout-shift", buffered: true });
@@ -274,21 +286,47 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
     for (let y = 0; y < await page.evaluate(() => document.documentElement.scrollHeight); y += height * 0.8) { await page.evaluate(y => scrollTo(0, y), y); await page.waitForTimeout(30); }
     const outside = await page.evaluate(() => {
       const edge = document.documentElement.clientWidth;
-      const parts = [...document.querySelectorAll(".reading :is(h2, h3, p, a, dt, dd, figcaption, img, svg, canvas), .site-end *")].filter(part => part.checkVisibility() && !part.closest(".sr-only") && !part.parentElement.closest("svg"));
+      const parts = [...document.querySelectorAll(".reading :is(h2, h3, p, a, dt, dd, figcaption, img, svg, canvas), .site-end :not(canvas)")].filter(part => part.checkVisibility() && !part.closest(".sr-only") && !part.parentElement.closest("svg"));
       const cut = parts.filter(part => part.getBoundingClientRect().right > edge + 1).map(part => part.textContent.trim().slice(0, 30) || `${part.tagName} in ${part.closest("[id]")?.id}`);
       return { page: document.documentElement.scrollWidth - edge, cut, jumps: window.jumps };
     });
     assert.deepEqual({ page: outside.page, cut: outside.cut }, { page: 0, cut: [] });
     assert.ok(outside.jumps < 0.05, `layout shift ${outside.jumps.toFixed(3)}`);
+    await loadPhotos(page);
+    // The browser chooses a file before it knows the layout, by what "sizes" promises. It then counts the width of the picture from that promise.
+    const wrongSizes = await page.locator("#story img").evaluateAll(images => images.map(image => {
+      const { width, height } = image.getBoundingClientRect(), shape = image.getAttribute("width") / image.getAttribute("height");
+      const shown = getComputedStyle(image).objectFit === "cover" ? Math.max(width, height * shape) : width;
+      return `${image.getAttribute("src")} is ${Math.round(shown)} wide, "sizes" says ${image.naturalWidth}` + (Math.abs(image.naturalWidth - shown) > Math.max(12, shown * 0.12) ? "" : " (fine)");
+    }).filter(line => !line.endsWith("(fine)")));
+    assert.deepEqual(wrongSizes, []);
     if (process.env.QA_OUTPUT) {
       await mkdir(process.env.QA_OUTPUT, { recursive: true });
-      await loadPhotos(page);
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: join(process.env.QA_OUTPUT, `page-${width}.png`), fullPage: true });
     }
     await close();
   });
 }
+
+await check("The page cannot be pushed sideways, however wide the window is and also in browsers without overflow: clip", async () => {
+  const { page, close } = await open(), tooWide = [];
+  const measure = async browser => {
+    for (let width = 320; width <= 1600; width += 16) {
+      await page.setViewportSize({ width, height: 800 });
+      if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) tooWide.push(`${browser}: ${width}`);
+    }
+  };
+  await measure("new");
+  await page.route(/\/$|\.css$/, async route => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(/(overflow(?:-[xy])?: ?)clip/g, "$1unknown") });
+  });
+  await page.reload({ waitUntil: "load" });
+  await measure("old");
+  assert.deepEqual(tooWide, []);
+  await close();
+});
 
 await check("The bar over the story is closed, or open wide enough for the story to pass", async () => {
   const { page, close } = await open();
@@ -314,26 +352,70 @@ await check("The island never gets absurdly tall, however tall the window is", a
 
 const files = requests => requests.filter(path => path.startsWith("/world/"));
 
-await check("Visitors who prefer less motion, or who have to save data, get the island only when they ask for it", async () => {
-  const slow = { reducedMotion: "no-preference", prepare: () => Object.defineProperty(navigator, "connection", { value: { effectiveType: "2g" } }) };
-  const saving = { reducedMotion: "no-preference", prepare: () => Object.defineProperty(navigator, "connection", { value: { effectiveType: "4g", saveData: true } }) };
-  for (const visitor of [{}, slow, saving]) {
+/** Scripts of the island, as the build names them. */
+const scripts = /\/_astro\/(main|three)[^/]*\.js$/;
+
+await check("Visitors who prefer less motion, save data or have a slow connection get the island only when they ask for it", async () => {
+  const on = connection => ({ reducedMotion: "no-preference", prepare: `Object.defineProperty(navigator, "connection", { value: ${JSON.stringify(connection)} })` });
+  for (const visitor of [{}, on({ effectiveType: "2g" }), on({ effectiveType: "4g", saveData: true }), on({ effectiveType: "3g" })]) {
     const { page, requests, problems, close } = await open(visitor);
     await page.waitForTimeout(2500);
     assert.equal(await page.locator("#world").getAttribute("data-state"), "ask");
-    assert.deepEqual(requests.filter(path => /^\/world\/|\/main\./.test(path)), []);
+    assert.deepEqual(files(requests), []);
+    // On a slow connection the scripts come in the meantime, so that the drive begins sooner after the click.
+    assert.equal(requests.some(path => scripts.test(path)), !!visitor.prepare?.includes("3g"));
     assert.ok(await page.getByRole("button", { name: "Drive", exact: true }).isVisible());
     assert.deepEqual(problems, []);
     await close();
   }
 });
 
+await check("A press that is faster than the scripts still starts the island, and nothing moves when it begins", async () => {
+  const context = await openWindow(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage(), held = [];
+  let early = true;
+  await page.route(/\.js$/, route => { if (early) held.push(route); else if (!scripts.test(route.request().url())) route.continue(); });
+  await page.goto(base, { waitUntil: "commit" });
+  await page.getByRole("button", { name: "Drive", exact: true }).tap();
+  assert.equal(await page.locator("#world .hud").getAttribute("data-wish"), "drive");
+  assert.ok(held.length, "the scripts have not arrived yet");
+  const places = () => page.evaluate(() => [...document.querySelectorAll("h1, .opening button, .opening a")].map(element => { const { x, y } = element.getBoundingClientRect(); return [element.textContent.trim(), x, y]; }));
+  const before = await places();
+  early = false;
+  for (const route of held) route.continue();
+  await page.waitForFunction(() => document.querySelector("#world").dataset.state === "loading");
+  assert.deepEqual(await places(), before);
+  await context.close();
+});
+
+await check("After a page has ended on a phone while the island ran, the next one waits for a click, and after two of them the picture stays", async () => {
+  const fallen = times => ({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference", prepare: `sessionStorage.setItem("island-falls", "${times}")` });
+  const stateOf = page => page.locator("#world").getAttribute("data-state"), count = page => page.evaluate(() => sessionStorage.getItem("island-falls"));
+  for (const [times, state] of [[1, "ask"], [2, "off"]]) {
+    const { page, requests, close } = await open(fallen(times));
+    await page.waitForTimeout(1500);
+    assert.equal(await stateOf(page), state);
+    assert.deepEqual(requests.filter(path => scripts.test(path) || path.startsWith("/world/")), []);
+    if (state === "ask") {
+      await page.route(scripts, () => {});             // never answered, so the island goes on loading
+      await wayBack(page).click();
+      await page.waitForFunction(() => document.querySelector("#world").dataset.state === "loading");
+      assert.equal(await count(page), "2", "the next fall is counted in advance");
+      await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
+      assert.equal(await count(page), "1", "whoever leaves the usual way has not fallen");
+    }
+    await close();
+  }
+});
+
 await check("What did not arrive is asked for again: photos when the connection is back, the island by itself", async () => {
-  const { page, close } = await open();
-  let broken = true, tries = 0;
+  const { page, close } = await open(), asked = {};
+  let broken = true;
   await page.route("**/world/**", route => route.abort());
   await page.route("**/photos/**", route => broken ? route.abort() : route.continue());
-  await page.route("**/_astro/main.*.js", route => ++tries === 1 ? route.abort() : route.continue());
+  await page.route(scripts, route => {
+    const request = route.request(), tries = asked[request.url()] ??= [];
+    return tries.push(request.resourceType()) === 1 ? route.abort() : route.continue();
+  });
   await page.locator("#finland img").first().scrollIntoViewIfNeeded();
   await page.waitForFunction(() => { const { complete, naturalWidth } = document.querySelector("#finland img"); return complete && !naturalWidth; });
   broken = false;
@@ -341,7 +423,8 @@ await check("What did not arrive is asked for again: photos when the connection 
   await page.waitForFunction(() => document.querySelector("#finland img").naturalWidth);
   await wayBack(page).click();
   await page.waitForFunction(() => document.querySelector("#world").dataset.state === "off");
-  assert.equal(tries, 2, "the script of the island is asked for twice");
+  // The import comes only when both scripts are there, because Safari never forgets that one has failed.
+  assert.deepEqual(Object.values(asked), [["fetch", "fetch", "script"], ["fetch", "fetch", "script"]]);
   await close();
 });
 
@@ -392,6 +475,18 @@ await check("While somebody drives, the page stands still, and a link into the s
   await page.waitForFunction(() => scrollY > innerHeight / 2);
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains("driving")), false);
   await close();
+});
+
+await check("A link to another site opens a new tab, but the browsers inside apps stay in the one they have", async () => {
+  const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  for (const [browserName, tabs] of [["Version/18.1 Mobile/15E148 Safari/604.1", 2], ["Mobile/15E148 [LinkedInApp]/9.30.1", 1]]) {
+    const { page, close } = await open({ userAgent: `${phone} ${browserName}` }), context = page.context();
+    await context.route(address => !address.href.startsWith(base), route => route.fulfill({ contentType: "text/html", body: "<title>Another site</title>" }));
+    await page.getByRole("contentinfo").getByRole("link", { name: "LinkedIn" }).click();
+    await within("The other site", (async () => { while (!context.pages().some(tab => tab.url().includes("linkedin.com"))) await page.waitForTimeout(50); })());
+    assert.equal(context.pages().length, tabs, browserName);
+    await close();
+  }
 });
 
 await check("Each visit is counted once, with its time on the page", async () => {

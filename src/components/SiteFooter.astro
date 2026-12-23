@@ -17,7 +17,7 @@ import SocialIcon from "./SocialIcon.astro";
   </div>
 </footer>
 <style>
-  .site-end { padding: clamp(56px, 8vw, 110px) max(var(--gutter), (100% - 1180px) / 2) 28px; background: var(--blue-deep); color: var(--chalk); font-family: var(--font-display); }
+  .site-end { padding: clamp(56px, 8vw, 110px) max(var(--gutter), (100% - 1180px) / 2) 28px; background: var(--blue-deep); color: var(--chalk); font-family: var(--font-display); overflow: hidden; }
   .reach { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 40px; }
   h2 { font-size: clamp(44px, 7vw, 92px); line-height: 1; letter-spacing: -0.035em; }
   /* One stroke of the brush, like the button that starts the drive. It is flat until scripts/paint-story.ts has painted it. */
@@ -30,4 +30,11 @@ import SocialIcon from "./SocialIcon.astro";
   nav { display: flex; margin-right: -11px; }
   nav a { display: grid; place-items: center; width: 44px; height: 44px; }
   nav a:hover { color: var(--accent); }
+
+  /* On paper there is nothing to press. The links stand at the end of the story, with their addresses. */
+  @media print {
+    .site-end { padding-block: 0; background: none; color: var(--ink); }
+    .reach, nav { display: none; }
+    .imprint { margin-top: 0; }
+  }
 </style>

@@ -1,9 +1,8 @@
-// Strokes are drawn in blocks of 64 or less, all blocks of one kind with a single call. A block is one instance of a small mesh: a few rectangles,
+// Strokes are drawn in blocks of 32 or less, all blocks of one kind with a single call. A block is one instance of a small mesh: a few rectangles,
 // each of which knows its number. Which strokes those are is said by a few numbers per block.
 import * as T from 'three';
 
-/** Strokes in one block, at most. */
-export const BLOCK = 64;
+const BLOCK = 32;                                      // strokes in one block, at most
 
 const corners = [], index = [];
 for (let i = 0; i < BLOCK; i++) {
@@ -31,9 +30,9 @@ export function makeBlocks(material, name, Numbers, size, most, strokes = BLOCK)
   let turn = 0;
   return {
     mesh, most,
-    /** The numbers of the next list. Fill them in, then call show(how many blocks). */
+    /** The numbers of the next list. Fill them in, then call show(how many blocks, and how many strokes there are in one at most). */
     next() { turn = (turn + 1) % 3; return lists[turn].blocks.array; },
-    show(count) {
+    show(count, full = strokes) {
       const { geometry, blocks } = lists[turn];
       if (count) {
         blocks.clearUpdateRanges();
@@ -41,6 +40,7 @@ export function makeBlocks(material, name, Numbers, size, most, strokes = BLOCK)
         blocks.needsUpdate = true;
       }
       geometry.instanceCount = count;
+      geometry.setDrawRange(0, full * 6);
       mesh.geometry = geometry;
       mesh.visible = count > 0;
     },
@@ -48,13 +48,22 @@ export function makeBlocks(material, name, Numbers, size, most, strokes = BLOCK)
   };
 }
 
-const SHELVES = 96, shelf = new Uint32Array(SHELVES + 1), shelfOf = far => Math.min(SHELVES - 1, Math.log2(far + 1) * 13 | 0);
-/** The numbers 0 to count - 1 in `order`, the nearest first. Near and far need no exact order, so they are only sorted into shelves. */
+const SHELVES = 160, FIRST = 2032, shelf = new Uint32Array(SHELVES + 1), meters = new Float32Array(1), bits = new Uint32Array(meters.buffer);
+let home = new Uint8Array(4096);
+/**
+ * The numbers 0 to count - 1 in `order`, the nearest first. Near and far need no exact order, so they are only sorted into shelves: 16 for
+ * each doubling of the distance. The upper bits of a float say which one, and that is much faster than a logarithm. FIRST: those bits of the number 1.
+ */
 export function nearestFirst(far, count, order) {
+  if (home.length < count) home = new Uint8Array(count * 2);
   shelf.fill(0);
-  for (let i = 0; i < count; i++) shelf[shelfOf(far[i]) + 1]++;
+  for (let i = 0; i < count; i++) {
+    meters[0] = far[i] + 1;
+    const at = home[i] = Math.min(SHELVES - 1, (bits[0] >>> 19) - FIRST);
+    shelf[at + 1]++;
+  }
   for (let i = 0; i < SHELVES; i++) shelf[i + 1] += shelf[i];
-  for (let i = 0; i < count; i++) order[shelf[shelfOf(far[i])]++] = i;
+  for (let i = 0; i < count; i++) order[shelf[home[i]]++] = i;
 }
 
 const frustum = new T.Frustum(), view = new T.Matrix4();
@@ -69,8 +78,9 @@ export function sidesOf(camera, sides) {
   frustum.planes.forEach(({ normal, constant }, i) => { const k = [0, 1, 2, 3, -1, 4][i] * 4; if (k >= 0) { sides[k] = normal.x; sides[k + 1] = normal.y; sides[k + 2] = normal.z; sides[k + 3] = constant; } });
   return sides;
 }
-/** Is a ball completely out of the picture? */
-export function outside(sides, x, y, z, radius) {
+/** Is a ball completely out of the picture? The array holds its middle and its radius from `at` on. */
+export function outside(sides, balls, at) {
+  const x = balls[at], y = balls[at + 1], z = balls[at + 2], radius = balls[at + 3];
   for (let k = 0; k < 20; k += 4) if (sides[k] * x + sides[k + 1] * y + sides[k + 2] * z + sides[k + 3] < -radius) return true;
   return false;
 }

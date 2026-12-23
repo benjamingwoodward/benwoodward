@@ -121,46 +121,20 @@ void main() {
   oB = vec4(N.xz * .5 + .5, fract(atan(dir.y, dir.x) / 6.2832 + 1.), (floor(frost * 15. + .5) * 16. + floor(way.w * 15. + .5)) / 255.);
 }`;
 
-/** On a road the coat of paint under the strokes runs along it, and after so many meters of road (lap) it repeats. */
-function makeMaps({ info, heights }, lap) {
-  const { n, size }
-  = info, step = size / n, half = T.DataUtils.toHalfFloat, land = new Uint16Array(n * n * 4), way = new Uint8Array(n * n * 4).fill(128),
-    run = new Uint16Array(n * n * 2), near = new Float32Array(n * n).fill(99);
-  const texture = (data, type, format = T.RGBAFormat) => { const t = new T.DataTexture(data, n, n, format, type); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; };
-  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
-    const a = heights[j * n + Math.max(i - 1, 0)] - heights[j * n + Math.min(i + 1, n - 1)],
-      b = heights[Math.max(j - 1, 0) * n + i] - heights[Math.min(j + 1, n - 1) * n + i], l = Math.hypot(a, 2 * step, b);
-    land[k * 4] = half(heights[k]); land[k * 4 + 1] = half(a / l); land[k * 4 + 2] = half(-b / l);
-    way[k * 4 + 3] = 0;
-  }
-  const SHOULDER = 3.2;                                // meters beside a road in which strokes still follow it
-  const lay = line => { let far = 0; line.forEach((p, i) => {
-    if (i) far += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]);
-    const a = line[Math.max(i - 2, 0)], b = line[Math.min(i + 2, line.length - 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
-    const width = p[3], reach = width + SHOULDER, ci = (p[0] + size / 2) / step, cj = (size / 2 - p[1]) / step, r = Math.ceil(reach / step);
-    for (let j = Math.max(0, cj - r | 0); j <= Math.min(n - 1, cj + r); j++) for (let q = Math.max(0, ci - r | 0); q <= Math.min(n - 1, ci + r); q++) {
-      const x = (q + .5) * step - size / 2 - p[0], z = size / 2 - (j + .5) * step - p[1], d = Math.hypot(x, z), k = j * n + q;
-      if (d >= reach || d - width >= near[k]) continue;
-      near[k] = d - width;
-      way.set([127.5 + dx * 127, 127.5 + dz * 127, 127.5 + (z * dx - x * dz) * 24, 255 * Math.min(1, Math.max(0, 1 - (d - width) / SHOULDER))], k * 4);
-      const angle = (far + x * dx + z * dz) / lap * 2 * Math.PI;
-      run[k * 2] = half(Math.cos(angle)); run[k * 2 + 1] = half(Math.sin(angle));
-    }
-  }); };
-  for (const { line } of Object.values(info.lanes)) lay(line);
-  lay(info.road);
-  return { land: texture(land, T.HalfFloatType), way: texture(way, T.UnsignedByteType), run: texture(run, T.HalfFloatType, T.RGFormat) };
-}
-
-/**
- * Adds the maps of the island to the uniforms, north up. uLand: height and the slope (x and z of the normal). uWay: direction of the nearest road, how far to its side, and how close.
- * uRun: how far along that road, as cosine and sine of an angle that goes around once per lap, because that can be blended from point to point. uEarthA, uEarthB: see EARTH.
- */
-export function makeEarth({ stage, renderer, U, GLSL }, lap) {
-  const { land, way, run }
-  = makeMaps(stage.ground, lap), earth = new T.WebGLRenderTarget(SIDE, SIDE, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+/** Adds the maps of the island to the uniforms. uLand, uWay, uRun: see mapsOf in survey.js. uEarthA, uEarthB: see EARTH. */
+export function makeEarth({ stage, renderer, U, GLSL }) {
+  const { info: { n }, survey: { maps } } = stage.ground, earth = new T.WebGLRenderTarget(SIDE, SIDE, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  /** The page forgets the numbers as soon as the graphics card has them. */
+  const texture = (data, type, format = T.RGBAFormat) => {
+    const t = new T.DataTexture(data, n, n, format, type);
+    t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true;
+    t.onUpdate = () => { t.source.data = null; t.onUpdate = null; };
+    return t;
+  };
+  const land = texture(maps.land, T.HalfFloatType), way = texture(maps.way, T.UnsignedByteType), run = texture(maps.run, T.HalfFloatType, T.RGFormat);
   Object.assign(U, { uLand: { value: land }, uWay: { value: way }, uRun: { value: run } });
   bake(renderer, earth, `${GLSL.COMMON}${GLSL.MIX}${POINT}`, U, { glslVersion: T.GLSL3 });
+  for (const map of [stage.maps.mixA, stage.maps.mixB]) map.dispose();                              // they are in the earth now, and nobody looks at them again
   U.uEarthA = { value: earth.textures[0] };
   U.uEarthB = { value: earth.textures[1] };
   return { dispose() { for (const thing of [land, way, run, earth]) thing.dispose(); } };

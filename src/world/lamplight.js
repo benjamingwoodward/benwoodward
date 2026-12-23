@@ -1,4 +1,5 @@
 // How much sky and lamplight reaches the ground anywhere on the island, for things that move around and so could not be lit in advance.
+import { makePause } from './breathe.js';
 
 const CELLS = 320;                                     // the light pictures are read at half a meter per pixel
 
@@ -9,9 +10,13 @@ function pixels({ image }) {
   return pen.getImageData(0, 0, CELLS, CELLS).data;
 }
 
-/** maps: from the stage. Returns read(x, z, sky, lamp), which fills the two vectors with what the shaders call sky and lamp. */
-export function makeLamplight({ shade, lamps }, { size }) {
-  const sky = pixels(shade), lamp = pixels(lamps);
+/** maps: from the stage. Resolves to read(x, z, sky, lamp), which fills the two vectors with what the shaders call sky and lamp. */
+export async function makeLamplight({ shade, lamps }, { size }) {
+  const pause = makePause();
+  await pause();
+  const sky = pixels(shade);
+  await pause();
+  const lamp = pixels(lamps);
   // The corner of the map is open sea: full sky and no lamps. If the browser hands out something else to protect its visitor, do without.
   const honest = sky[0] > 200 && lamp[0] < 40;
 

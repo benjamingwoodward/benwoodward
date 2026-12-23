@@ -4,7 +4,7 @@
 // even if it is quite near: the town across the river until the car is on the bridge, and the hill until it climbs up there. Every spot remembers
 // for how long the paint has been there. That time tells each line when to light up and each stroke when to fly in, so nothing hangs in the air
 // when the car stops.
-import { CELLS, HALF, makeSpread, STEP } from './spread.js';
+import { around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, STEP, xOf, zOf } from './spread.js';
 
 const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
@@ -15,6 +15,7 @@ const JUMP = 12;                                       // meters: a car that mov
 const PATCH = 20;                                      // meters: a smaller circle is only a patch on the drawing. Then sky and open sea stay paper
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
 const LOW = -4, HIGH = 24;                             // heights of the ground that the map can hold
+const SQUARE = 9;                                      // cells along each side of the square around a spot in which a stroke of the coat may look, see `settled`
 
 /**
  * For all shaders, vertex and fragment.
@@ -31,7 +32,7 @@ float beyond(vec3 P, float here) { float d = length(max(abs(P.xz) - ${HALF - 2}.
 /* It climbs up the walls: seconds later for a point above the ground. */
 float climbing(vec3 P, float ground) { return clamp(P.y - mix(${LOW}., ${HIGH}., ground), 0., 14.) * .04; }
 float arrived(vec3 P, float rnd) {
-  vec2 here = texelFetch(uArrival, ivec2(clamp(asked(P, rnd) / ${STEP} + ${CELLS / 2}., 0., ${CELLS - 1}.)), 0).rg; here.r = beyond(P, here.r); if (here.r >= 1.) return 1.; if (here.r <= 0.) return 0.;
+  vec2 here = texelFetch(uArrival, ivec2(clamp(asked(P, rnd) / ${STEP} + ${CELLS / 2}., 0., ${CELLS - 1}.)), 0).rg; here.r = beyond(P, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
   return clamp((here.r * ${LAST} - .60 - climbing(P, here.g) - rnd * rnd * .75) / .70, 0., 1.);
 }
 float skyArrived(vec3 d, float rnd) { return clamp((uHeaven * 1.7 - max(d.y, 0.) - rnd * .35) / .35, 0., 1.); }
@@ -43,51 +44,79 @@ vec2 inkAt(vec3 P) {
 
 /**
  * For fragment shaders, after ARRIVED: the coat of paint under the strokes. 0 is paper, 1 is paint.
- *   coated(C, rnd, q)   every stroke of the coat grows from its start (q.x = -1) to its end (q.x = 1), with a round tip (q.y: -1 to 1 across it).
- *                       C: the middle of the stroke, rnd: its number. Both have to be the same everywhere on it.
+ *   coated(P, C, rnd, q)   every stroke of the coat grows from its start (q.x = -1) to its end (q.x = 1), with a round tip (q.y: -1 to 1 across it).
+ *                       P: this spot. C: the middle of the stroke, rnd: its number. Both have to be the same everywhere on it.
  *   flooded(P)          the same for water, which has no coat: long level strokes
  */
 export const COATED = /* glsl */`
-float coated(vec3 C, float rnd, vec2 q) {
-  float x = q.x + .35 * q.y * q.y, edge = clamp(fwidth(x), .02, .3);
-  vec2 here = texture2D(uArrival, clamp(asked(C, rnd) / ${HALF * 2}. + .5, .004, .996)).rg; here.r = beyond(C, here.r); if (here.r >= .999) return 1.; if (here.r <= 0.) return 0.;
+/* Is all paint around P dry? Then no stroke there has to look for itself. */
+bool settled(vec3 P) { return uBeyond >= 1. || max(abs(P.x), abs(P.z)) < ${HALF - 7}. && textureLod(uArrival, P.xz / ${HALF * 2}. + .5, 0.).r > .9985; }
+float grown(vec3 C, float rnd, float x, float edge) {
+  vec2 here = textureLod(uArrival, clamp(asked(C, rnd) / ${HALF * 2}. + .5, .004, .996), 0.).rg; here.r = beyond(C, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
   return smoothstep(-edge, edge, (here.r * ${LAST} - .15 - climbing(C, here.g) - rnd * .60) / .45 * 2.7 - 1.2 - x);
+}
+float coated(vec3 P, vec3 C, float rnd, vec2 q) {
+  float x = q.x + .35 * q.y * q.y, edge = clamp(fwidth(x), .02, .3);
+  return settled(P) ? 1. : grown(C, rnd, x, edge);
 }
 float flooded(vec3 P) {
   float row = floor(P.z / .5), shift = hash4(vec3(row, 3., 7.)).x, i = floor(P.x / 3.4 + shift), small = fwidth(P.z / .5);
-  float near = coated(vec3((i + .5 - shift) * 3.4, 0., (row + .5) * .5), hash4(vec3(row, i, 1.)).x, vec2(fract(P.x / 3.4 + shift), fract(P.z / .5)) * 2. - 1.);
-  return mix(near, coated(P, .5, vec2(0.)), smoothstep(.3, .6, small));             /* too far away to see single strokes */
+  vec2 q = vec2(fract(P.x / 3.4 + shift), fract(P.z / .5)) * 2. - 1.; float x = q.x + .35 * q.y * q.y, edge = clamp(fwidth(x), .02, .3);
+  if (settled(P)) return 1.;
+  float near = grown(vec3((i + .5 - shift) * 3.4, 0., (row + .5) * .5), hash4(vec3(row, i, 1.)).x, x, edge);
+  return mix(near, grown(P, .5, 0., .02), smoothstep(.3, .6, small));             /* too far away to see single strokes */
 }
 `;
 
-/** ground: from the stage. roads: lists of [x, z, height, half width], the first one is the road that the visitor follows. Where they cross water there is a bridge. calm: no waves of paint, every change is there at once. */
-export function makeArrival(T, ground, roads, calm = false) {
-  const { count, xOf, zOf, way, around, every, measure, wave } = makeSpread(ground.height, roads), since = new Float32Array(count), painted = new Uint8Array(count), kept = new Uint8Array(count);
-  const wobble = new Float32Array(count), meters = new Float32Array(count), data = new Uint8Array(count * 2), texture = new T.DataTexture(data, CELLS, CELLS, T.RGFormat);
-  const uniforms = { uArrival: { value: texture }, uHeaven: { value: 0 }, uBeyond: { value: 0 } };
-  texture.minFilter = texture.magFilter = T.LinearFilter;
-
-  /** The meter of the road that is closest to (x, z). */
-  const meterAt = (x, z) => {
+/** The meter of a road that is closest to (x, z), as a function. */
+function meterOn(road) {
+  const points = Float64Array.from(road.filter((_, i) => i % 4 === 0).flatMap(([x, z]) => [x, z]));
+  return (x, z) => {
     let best = 0, least = Infinity;
-    for (let i = 0; i < roads[0].length; i += 4) { const [a, b] = roads[0][i], d = (a - x) ** 2 + (b - z) ** 2; if (d < least) { least = d; best = i; } }
-    return best * SPACING;
+    for (let i = 0; i < points.length; i += 2) { const d = (points[i] - x) ** 2 + (points[i + 1] - z) ** 2; if (d < least) { least = d; best = i; } }
+    return best * 2 * SPACING;
+  };
+}
+
+/**
+ * What has to be known about the cells of the map before any paint can run. It never changes, so a helper works it out, see ../survey.js.
+ * roads: lists of [x, z, height, half width], the first one is the road that the visitor follows.
+ * kind: see spread.js. low: the height of the ground, as the shaders get it. wobble: so many meters the front is ahead there, or it would be a circle.
+ * meters: the nearest meter of the road.
+ */
+export function cellsOf(height, roads) {
+  const kind = kindsOf(height, roads), low = new Uint8Array(COUNT), wobble = new Float32Array(COUNT), meters = new Float32Array(COUNT), meterAt = meterOn(roads[0]);
+  for (let i = 0; i < COUNT; i++) {
+    const x = xOf(i), z = zOf(i);
+    low[i] = Math.min(Math.max((height(x, z) - LOW) / (HIGH - LOW), 0), 1) * 255;
+    wobble[i] = (Math.sin(x * .31 + Math.sin(z * .23) * 1.7) + Math.sin(z * .37 + Math.sin(x * .19 + 2) * 1.9)) * 1.6;
+    meters[i] = meterAt(x + wobble[i], z + wobble[(i + COUNT / 2) % COUNT]);
+  }
+  return { kind, low, wobble, meters };
+}
+
+/** cells: from cellsOf. road: the one that the visitor follows. calm: no waves of paint, every change is there at once. */
+export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false) {
+  const { way, measure, wave } = makeSpread(kind), meterAt = meterOn(road), since = new Float32Array(COUNT), painted = new Uint8Array(COUNT), kept = new Uint8Array(COUNT);
+  const data = new Uint8Array(COUNT * 2), texture = new T.DataTexture(data, CELLS, CELLS, T.RGFormat), uniforms = { uArrival: { value: texture }, uHeaven: { value: 0 }, uBeyond: { value: 0 } };
+  texture.minFilter = texture.magFilter = T.LinearFilter;
+  for (let i = 0; i < COUNT; i++) data[i * 2 + 1] = low[i];
+
+  // Many ask in every picture whether there is paint in some part of the map. So each corner of a cell knows how many cells north and west of it have
+  // any, and how many are dry. Then four numbers are enough for a box of any size.
+  const CORNERS = CELLS + 1, wet = new Uint16Array(CORNERS * CORNERS), dry = new Uint16Array(CORNERS * CORNERS);
+  const inBox = (sums, west, north, east, south) => {
+    const top = north * CORNERS, bottom = (south + 1) * CORNERS;
+    return sums[bottom + east + 1] - sums[bottom + west] - sums[top + east + 1] + sums[top + west];
   };
 
-  for (let i = 0; i < count; i++) {
-    const x = xOf(i), z = zOf(i);
-    data[i * 2 + 1] = Math.min(Math.max((ground.height(x, z) - LOW) / (HIGH - LOW), 0), 1) * 255;
-    wobble[i] = (Math.sin(x * .31 + Math.sin(z * .23) * 1.7) + Math.sin(z * .37 + Math.sin(x * .19 + 2) * 1.9)) * 1.6;      // the front is not a circle
-    meters[i] = meterAt(x + wobble[i], z + wobble[(i + count / 2) % count]);
-  }
-
-  measure(0, 0, EVERYWHERE);                             // the first time is slow, and nobody should see that when the paint comes
+  measure(0, 0, EVERYWHERE);                           // the first time is slow, and nobody should see that when the paint comes
 
   // The front: where it started, how far it has come (edge) and how far it will go (goal). It either comes or leaves.
   let front = null, measured = null, leaving = false, busy = true, first = true;
   const reach = () => {
     const { edge, goal, meter, wide } = front, rough = Math.min(goal / 30, 1), most = leaving ? goal : edge;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < COUNT; i++) {
       const far = way[i] - wobble[i] * rough;
       if (most > 0 && far <= most && (wide || far < BESIDE || meters[i] <= meter + most) || leaving && kept[i]) painted[i] = 1;
       else if (leaving && (far > edge || edge <= goal)) painted[i] = 0;
@@ -101,7 +130,7 @@ export function makeArrival(T, ground, roads, calm = false) {
     wave(x, z);
     measured = { ...front };
   };
-  const none = () => { front = null; painted.fill(0); since.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
+  const none = () => { front = null; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
   const here = (x, z, radius = 38) => {
     measure(x, z, EVERYWHERE);
     front = { x, z, meter: meterAt(x, z), edge: Math.min(way.reduce((most, d) => Math.max(most, d)), FARTHEST), goal: radius, wide: false };
@@ -125,7 +154,7 @@ export function makeArrival(T, ground, roads, calm = false) {
   const waveAt = ({ time, from, goal }) => (time < WAVE ? from * HALF / T.MathUtils.lerp(HALF, from, time / WAVE) : goal);
 
   return {
-    uniforms,
+    uniforms, meterAt,
     /**
      * arrive(x, z, radius)   the car is here: paint what is around it. Call it in every frame while somebody drives.
      * arrive('all')          a wave that paints the whole island
@@ -134,10 +163,14 @@ export function makeArrival(T, ground, roads, calm = false) {
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins
      */
     arrive(what, ...rest) { if (orders[what]) orders[what](...rest); else follow(what, ...rest); },
-    /** 0: nothing within r meters is painted yet. 1: at least one spot is finished. */
-    reached(x, z, r) { let most = 0; around(x, z, r, i => { if (since[i] > most) most = since[i]; }); return most / LAST; },
-    /** Is everything in this box painted? */
-    finished(box) { return (Math.max(-box.min.x, -box.min.z, box.max.x, box.max.z) <= HALF || uniforms.uBeyond.value >= 1) && every(box, i => since[i] >= LAST); },
+    /** Is there any paint in a square that reaches r meters to all sides? */
+    reached: (x, z, r) => inBox(wet, cell(x - r), cell(z - r), cell(x + r), cell(z + r)) > 0,
+    /** Is everything in this box painted? It asks half a cell farther to all sides, because in between the shaders mix two cells. */
+    finished({ min, max }) {
+      if (Math.max(-min.x, -min.z, max.x, max.z) > HALF && uniforms.uBeyond.value < 1) return false;
+      const west = cell(min.x - STEP / 2), north = cell(min.z - STEP / 2), east = cell(max.x + STEP / 2), south = cell(max.z + STEP / 2);
+      return inBox(dry, west, north, east, south) === (east - west + 1) * (south - north + 1);
+    },
     /** Call once per frame. */
     update(dt) {
       if (calm) dt = 1e3;
@@ -157,10 +190,21 @@ export function makeArrival(T, ground, roads, calm = false) {
       if (!busy) return;
       busy = false;
       const dries = dt * (wide ? 2 * LAST / TIDE : 1);       // in the wave as fast as on the open sea, so that there is no seam between them
-      for (let i = 0; i < count; i++) {
-        const t = since[i] = painted[i] ? Math.min(since[i] + dries, LAST) : Math.max(since[i] - dt * 1.6, 0);
-        if (t !== (painted[i] ? LAST : 0)) busy = true;
-        data[i * 2] = t / LAST * 255;
+      for (let i = 0, row = 0; row < CELLS; row++) {
+        let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
+        for (const end = i + CELLS; i < end; i++) {
+          const t = since[i] = painted[i] ? Math.min(since[i] + dries, LAST) : Math.max(since[i] - dt * 1.6, 0);
+          if (t !== (painted[i] ? LAST : 0)) busy = true;
+          data[i * 2] = t < LAST ? t / LAST * 255 : 254;
+          if (since[i] > 0) wetHere++;
+          if (since[i] >= LAST) dryHere++;
+          corner++;
+          wet[corner] = wet[corner - CORNERS] + wetHere;
+          dry[corner] = dry[corner - CORNERS] + dryHere;
+          // the highest number says that the whole square around a spot is dry. This cell is the last one of such a square
+          const above = corner - SQUARE * CORNERS;
+          if (dryHere >= SQUARE && row >= SQUARE - 1 && dry[corner] - dry[corner - SQUARE] - dry[above] + dry[above - SQUARE] === SQUARE * SQUARE) data[(i - (SQUARE - 1) / 2 * (CELLS + 1)) * 2] = 255;
+        }
       }
       texture.needsUpdate = true;
     },

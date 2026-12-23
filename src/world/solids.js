@@ -27,16 +27,19 @@ function makeSquares() {
 /**
  * list holds what place files call solids, in island coordinates (see collect): { at: [x, y, z], ax: [x, y, z], w, d, h }.
  * That is a box, w wide along ax and d deep, or a circle of diameter w if d is 0. Trees may add `crown`, the radius of their leaves, which only the camera avoids.
- * Afterwards every solid also has: x, z, bottom, top, half (its half sizes, [0, 0] for a circle), radius (0 for a box) and off (true: ignore me for now).
+ * Out of each it makes a solid that also has: x, z, bottom, top, half (its half sizes, [0, 0] for a circle), radius (0 for a box) and off (true: ignore me for now).
  */
 export function makeSolids(list = [], ground) {
   const squares = makeSquares(), all = [];
 
-  const add = solid => {
-    const [x, y, z] = solid.at, [ax, , az] = solid.ax ?? [1, 0, 0], l = Math.hypot(ax, az) || 1, low = ground ? ground.height(x, z) : y;
-    const half = solid.d ? [solid.w / 2, solid.d / 2] : [0, 0], radius = solid.d ? 0 : solid.w / 2, size = Math.max(Math.hypot(...half), radius, solid.crown || 0);
-    Object.assign(solid, { x, z, ux: ax / l, uz: az / l, half, radius, size, top: Math.max(y, low) + solid.h, off: solid.off ?? false });
-    solid.bottom = y > low + 1.5 ? y : Math.min(y, low) - FOOT;       // a beam high above the ground stays a beam: drive under it
+  const add = ({ m, place, at, ax = [1, 0, 0], w, d, h, crown = 0, cone = false, off = false }) => {
+    const [x, y, z] = at, l = Math.hypot(ax[0], ax[2]) || 1, low = ground ? ground.height(x, z) : y;
+    const half = d ? [w / 2, d / 2] : [0, 0], radius = d ? 0 : w / 2, size = Math.max(Math.hypot(...half), radius, crown);
+    // They are asked thousands of times per second, and that is only cheap as long as all of them have the same fields in the same order
+    const solid = {
+      m, place, at, ax, w, d, h, crown, cone, off, x, z, ux: ax[0] / l, uz: ax[2] / l, half, radius, size, top: Math.max(y, low) + h,
+      bottom: y > low + 1.5 ? y : Math.min(y, low) - FOOT,             // a beam high above the ground stays a beam: drive under it
+    };
     all.push(solid);
     squares.enter(solid);
     return solid;
@@ -143,15 +146,21 @@ function corners({ x, z, ux, uz, half: [a, b] }, visit) {
  * If so, fills `out` with the direction that frees the box (nx, nz), how deep they overlap (depth) and where (x, z), and returns true.
  */
 export function touching(box, solid, out) {
-  if (solid.m === 'cloth') return false;               // it gives way
-  if (solid.radius) {
-    outline(box, solid.x, solid.z, spot);
-    out.depth = box.round + solid.radius - spot.gap; out.nx = -spot.nx; out.nz = -spot.nz;
-    out.x = solid.x - spot.nx * solid.radius; out.z = solid.z - spot.nz * solid.radius;
-    return out.depth > 0;
-  }
-  // Two boxes are apart if a line between them exists along one of their four directions. Otherwise the best of the four is the way out.
-  const dx = box.x - solid.x, dz = box.z - solid.z, cos = Math.abs(box.ux * solid.ux + box.uz * solid.uz), sin = Math.abs(box.ux * solid.uz - box.uz * solid.ux);
+  const dx = box.x - solid.x, dz = box.z - solid.z, reach = solid.size + box.half[0] + box.half[1] + box.round;
+  if (dx * dx + dz * dz > reach * reach || solid.m === 'cloth') return false;                             // most are too far away, and cloth gives way
+  return solid.radius ? byCircle(box, solid, out) : byBox(box, solid, dx, dz, out);
+}
+
+function byCircle(box, solid, out) {
+  outline(box, solid.x, solid.z, spot);
+  out.depth = box.round + solid.radius - spot.gap; out.nx = -spot.nx; out.nz = -spot.nz;
+  out.x = solid.x - spot.nx * solid.radius; out.z = solid.z - spot.nz * solid.radius;
+  return out.depth > 0;
+}
+
+/** Two boxes are apart if a line between them exists along one of their four directions. Otherwise the best of the four is the way out. */
+function byBox(box, solid, dx, dz, out) {
+  const cos = Math.abs(box.ux * solid.ux + box.uz * solid.uz), sin = Math.abs(box.ux * solid.uz - box.uz * solid.ux);
   const [a, b] = box.half, [c, d] = solid.half;
   let gap = -Infinity, bySolid = false;
   const line = (nx, nz, reach, fromSolid) => {

@@ -277,8 +277,6 @@ export const story: Chapter[] = [
   },
 ];
 
-export const chapter = (id: ChapterId): Chapter => story.find(item => item.id === id)!;
-
 /** Every photo on the site, in the order of the story. */
 export const photos: Photo[] = story.flatMap(item => item.photos);
 

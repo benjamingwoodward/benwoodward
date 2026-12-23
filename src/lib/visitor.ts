@@ -86,10 +86,6 @@ export function parsePlace(headers: Headers): Place {
   };
 }
 
-export function describePlace(headers: Headers) {
-  return parsePlace(headers).place;
-}
-
 /** "Chrome on macOS" — enough to recognise yourself in the log, no more. */
 export function describeClient(ua: string | null) {
   if (!ua) return "an unknown client";

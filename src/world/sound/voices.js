@@ -16,6 +16,7 @@
  * hold:   seconds to swell and to let go, for voices that sustain
  * drives: gets quiet when the car stands still
  * sweep:  a filter that opens and closes slowly between these two pitches, in hertz
+ * spare:  a weak device does without it
  */
 export const VOICES = {
   piano:   { from: 'start', level: .50, pan: -.10, room: .34, loose: .012, lift: 1, solo: 1.1, range: [38, 90],
@@ -40,7 +41,7 @@ export const VOICES = {
   drops:   { from: 'pure', level: .16, pan: -.30, room: .50, loose: .012, range: [86, 95], top: true, walk: '3.....1..........4...0.', bars: 'x.xx.xx.' },
   arp:     { from: 'redo', level: .25, pan: -.15, room: .30, loose: .002, drives: true, sweep: [650, 2600], range: [59, 89], bars: 'xxxxxxx.',
              figure: ['2436475857463524', '2536475968574635'] },
-  pad:     { from: 'top', level: .22, pan: 0, room: .40, loose: 0, range: [53, 68], chord: true, hold: [1.4, 1.6] },
+  pad:     { from: 'top', level: .22, pan: 0, room: .40, loose: 0, range: [53, 68], chord: true, hold: [1.4, 1.6], spare: true },
 };
 
 /** What a place plays the moment the car gets there: the new voice introduces itself. All notes are from D E F# A B, which fit on every chord of the song.

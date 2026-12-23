@@ -19,7 +19,6 @@ import { drawPlant } from './grove.js';
 import { drawHill } from './hill.js';
 import { makeNext } from './next.js';
 import { noteIsland } from './notes.js';
-import { planOf } from './plan.js';
 import { makeRibbons, SEEN } from './ribbons.js';
 import { HIGH, sheetUniforms, updateSheet } from './sheet.js';
 import { liesFlat, withoutLow } from './snow.js';
@@ -40,7 +39,7 @@ function seenFrom(mesh, other) {
 /** kit: { stage, U }, see ../index.js. Call it before any shader is translated, because it adds uniforms that all of them share. */
 export function makeDrawing({ stage, U }) {
   const { ground } = stage, { info } = ground, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const arrival = makeArrival(T, ground, [info.road, ...Object.values(info.lanes).map(({ line }) => line)], calm);
+  const arrival = makeArrival(T, ground.survey.cells, info.road, calm);
   Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 } });
 
   const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), eye = new T.Vector3(), pens = [];
@@ -78,11 +77,11 @@ export function makeDrawing({ stage, U }) {
 
   const lettering = new LineTable();
   noteIsland(lettering, ground);
-  show(planOf(new LineTable(), ground).done(), group, DRAW_PLAN);
+  show(ground.survey.plan, group, DRAW_PLAN);
   const notes = show(lettering.done(), group, WRITE);
 
   return {
-    group, arrival,
+    group, arrival, inside: ribbons.inside,
     /**
      * Adds the lines of new meshes, see findLines. What moves keeps its own ones while it is near. From afar a place is one shape with everything at rest
      * (see ../../afar.js), and one list has the lines of all that could move. From the air it is too small to be seen.

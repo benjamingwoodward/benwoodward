@@ -5,8 +5,9 @@ import { ANYWHERE, BEAT, FORM, PARTS, STEP, WAVE, line } from './song.js';
 import { PHRASES, SCENES, VOICES } from './voices.js';
 
 const AHEAD = .8;                                      // seconds between writing a beat down and hearing it. Longer than any hiccup of the page
+const FEW = 4, SOON = .3;                              // so many notes go to the players in one frame, and all that are heard within so many seconds. Forty at once would hold up the picture
 const SINGERS = ['glass', 'strings', 'kantele', 'mallet', 'toy', 'piano'];     // who can take over the tune, newest first
-const SUMMIT = SCENES.at(-1);
+const SUMMIT = SCENES[SCENES.length - 1];
 const ACCENTS = [1, .62, .74, .62, .86, .62, .74, .62];                        // how loud each sixteenth of half a bar is
 
 export class Music {
@@ -18,6 +19,7 @@ export class Music {
   star = null;                                         // the new voice, which then has the tune until the part is over
   feast = false;                                       // the lift and the tune after it: everybody plays, even if the car stands still
   hear = null;                                         // somebody who wants to know every beat before it is played: { at, chord, climb }
+  sheet = [];                                          // the notes that the players do not have yet, the next one first
 
   // ---------------------------------------------------------------- what the story asks for
 
@@ -58,7 +60,9 @@ export class Music {
   gather() {
     if (!this.desk) return;
     const order = ['start', ...Object.keys(PHRASES), 'top'], last = Math.max(...[...this.places].map(id => order.indexOf(id)));
-    for (const [name, { from }] of Object.entries(VOICES)) if (this.place === SUMMIT || order.indexOf(from) <= last + 2) this.desk.shelf.ask(...recordings(name));
+    for (const [name, { from }] of Object.entries(VOICES)) {
+      if (this.able(name) && (this.place === SUMMIT || order.indexOf(from) <= last + 2)) this.desk.shelf.ask(...recordings(name, this.desk.light));
+    }
   }
 
   /** The next sixteenth, for sounds that want to be in time. */
@@ -75,6 +79,7 @@ export class Music {
       this.next += missed * BEAT;
       this.beat += missed;
       this.notes = null;
+      this.sheet = [];
     }
     const place = SCENES.find(({ until }) => meters < until);
     if (place !== this.place) { this.place = place; this.gather(); }
@@ -89,12 +94,14 @@ export class Music {
       if (this.beat % 4 === 0 || !this.notes) this.compose(this.beat >> 2);
       this.balance(energy, night);
       const from = this.beat % 4 * 4;
-      for (const note of this.notes) if (note.step >= from && note.step < from + 4) this.band.perform(note, this.next + (note.step - from) * STEP);
+      this.hand(this.notes.filter(({ step }) => step >= from && step < from + 4).map(note => ({ ...note, at: this.next + (note.step - from) * STEP })));
       this.hear?.({ at: this.next, chord: this.chord(from), climb: this.part < 0 ? this.beat / 4 : undefined });
       this.next += BEAT;
       this.beat++;
     }
+    for (let i = 0; this.sheet.length && (i < FEW || this.sheet[0].at < desk.now + SOON); i++) this.band.perform(this.sheet.shift());
   }
+  hand(notes) { this.sheet = [...this.sheet, ...notes].sort((a, b) => a.at - b.at); }
 
   /** On to the next part. After the lift comes the last one, the fullest. */
   turn() {
@@ -173,7 +180,9 @@ export class Music {
     });
   }
   /** At the summit everybody is here, also for those who took a short cut over the map. */
-  here(name) { return this.places.has(VOICES[name].from) || this.scene === SUMMIT && this.places.has('top'); }
+  here(name) { return this.able(name) && (this.places.has(VOICES[name].from) || this.scene === SUMMIT && this.places.has('top')); }
+  /** Whether the device has the strength for this voice. */
+  able(name) { return !(this.desk.light && VOICES[name].spare); }
 
   // ---------------------------------------------------------------- who is heard
 
@@ -193,14 +202,14 @@ export class Music {
   /** The newest voice introduces itself on the next beat, whatever the others are doing. */
   greet() {
     const { desk, band } = this, phrase = PHRASES[this.greeting], at = this.next - Math.floor((this.next - desk.now - .05) / BEAT) * BEAT;
-    if (!Object.keys(phrase).every(name => recordings(name).every(one => desk.shelf.get(one)))) return;         // still being made: try again in the next frame
+    if (!Object.keys(phrase).every(name => recordings(name, desk.light).every(one => desk.shelf.get(one)))) return;         // still being made: try again in the next frame
     this.star = SINGERS.find(name => name in phrase && VOICES[name].from === this.greeting) ?? null;
     this.greeting = null;
     for (const [name, text] of Object.entries(phrase)) {
       const { kit, top, solo = 1.1 } = VOICES[name];
       band.level(name, 1, .03);
-      if (kit || top) [...text].forEach((sign, step) => { if (sign !== '.') band.perform({ voice: name, note: kit ? kit[sign] : ANYWHERE[sign], loud: 1 }, at + step * STEP); });
-      else for (const { at: eighth, note, long } of line(text)[0]) band.perform({ voice: name, note, long: long * 2, loud: solo }, at + eighth * 2 * STEP);
+      if (kit || top) this.hand([...text].flatMap((sign, step) => sign === '.' ? [] : { voice: name, note: kit ? kit[sign] : ANYWHERE[sign], loud: 1, at: at + step * STEP }));
+      else this.hand(line(text)[0].map(({ at: eighth, note, long }) => ({ voice: name, note, long: long * 2, loud: solo, at: at + eighth * 2 * STEP })));
     }
     this.guest = at + 5 * BEAT;
   }

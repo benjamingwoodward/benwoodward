@@ -33,7 +33,11 @@ const STANDING = 60;                                   // while a card is open o
 const MOVES = ['tilt', 'back', 'up', 'lens'];          // what a postcard changes besides the turn
 const DIRECTIONS = [0, .14, -.14, .28, -.28, .45, -.45, .68, -.68, .95, -.95];       // where to look for a free view, in radians from the best one
 const SOON = [[0, .4], [.5, .35], [1, .25]];           // what hides the car now, in half a second and in a second, and how much each counts
-const MEMORY = .9;                                     // a direction that was bad a moment ago is still avoided: a tree may stand between two of these moments
+const TRIES = 180, FEWEST = 3, MOST = 6;               // so many directions it tries per second, but at least and at most so many per picture
+const PATIENCE = .5;                                   // for so many seconds a corner may be in the way while the car turns round or is off the road: the view soon swings past it
+const CORNER = 2;                                      // meters: what shortens the boom by less than this is no sudden corner
+const MEMORY = .6;                                     // for about so many seconds a bad direction is still avoided: a tree may stand between two of these moments
+const SWINGS = 1.6;                                    // radians per second: faster than this the direction to the road behind the car only changes when it is another road
 const AHEAD = [0], AROUND = [0, .12, -.12, .24, -.24], NEAR = .36;                   // where it feels for walls: usually, and while somebody turns the view
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
@@ -68,22 +72,23 @@ function through(points, t) {
 
 /** camera: a three.js PerspectiveCamera. calm: for visitors who prefer less motion. postcards: another list of views. */
 export function makeChase(camera, { ground, solids, road, calm = false, postcards = POSTCARDS }) {
-  const { between, foreground, hill } = makeObstacles({ ground, solids });
+  const { between, foreground, hill, inWall } = makeObstacles({ ground, solids });
 
   // Everything that moves softly.
   const right = makeSoft(), bottom = makeSoft();       // the covered parts of the picture
   const trail = makeSoft(), height = makeSoft();       // the direction behind the car, and its height
   const onRoad = makeSoft(), lead = makeSoft();        // how much the camera follows the road, and how far it looks into the curve
+  const late = makeSoft(), sense = makeSoft(1);        // how far it still has to swing over, and which way along the road the car faces: 1 to the end, -1 to the start
   const share = makeSoft(), gaze = makeSoft();         // how much the postcard counts, and how far the view turns toward the place
   const moves = Object.fromEntries(MOVES.map(key => [key, makeSoft()]));
   const lens = makeSoft(LENS), dodge = makeSoft(), boom = makeSoft(BOOM), lift = makeSoft(), bank = makeSoft();
 
   const card = { turn: 0, tilt: 0, back: 0, up: 0, lens: 0, tall: 0 }, view = { at: [0, 0, 0], look: [0, 0, 1], lens: 44, roll: 0 };
   const orbit = { yaw: makeSoft(), up: makeSoft(), rest: 9 };                                             // how far somebody has turned the view
-  const costs = new Float32Array(DIRECTIONS.length);
+  const costs = new Float32Array(DIRECTIONS.length), triedAt = new Float32Array(DIRECTIONS.length);
   const gates = solids.all.filter(({ m }) => m === 'board').map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
   let dt = 0, time = 0, cuts = -1, jump = true;        // jump: be there at once in this frame, instead of moving there
-  let next = 0, wanted = 0, stands = 0, tremble = 0, flight = null;
+  let next = 0, wanted = 0, stands = 0, hidden = 0, tremble = 0, backBefore = 0, flight = null;
 
   /** Moves a soft value on and returns it. */
   const glide = (soft, target, seconds) => { if (jump) soft.set(target); return soft.follow(target, seconds, dt); };
@@ -121,14 +126,12 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   }
 
   // ---------- what is in the way ----------
-  /**
-   * What it costs to have the camera in this direction from the car, now and in the next second. A tree that passes by costs little.
-   * base: the direction to the road behind the car. yaw: the best direction, turn: how far from it. to: where the camera looks.
-   */
-  function costOf(car, here, { base, yaw, to, length, above, sees }, turn) {
-    let cost = 0;
-    for (const [seconds, counts] of SOON) {
-      const far = car.speed * seconds;
+  const moments = SOON.map(([seconds, counts]) => ({ seconds, counts, x: 0, y: 0, z: 0, turned: 0 }));
+
+  /** Where the car will be now and in the next second, and how far the road behind it has turned by then. base: the direction to it now. */
+  function lookAhead(car, here, base) {
+    for (const moment of moments) {
+      const far = car.speed * moment.seconds;
       let { x, z } = car, y = car.y - car.lifted, turned = 0;
       if (Math.abs(far) > .5 && here?.trust > .5) {
         const s = car.s + here.way * Math.abs(far), from = behind(here.line, s, car.side, here.way);
@@ -139,41 +142,54 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
         z -= Math.cos(car.yaw) * far;
         y = Math.max(ground.height(x, z), y - 1);
       }
-      y += CHEST;
+      moment.x = x; moment.y = y + CHEST; moment.z = z; moment.turned = turned;
+    }
+  }
+
+  /**
+   * What it costs to have the camera in this direction from the car at all these moments. A tree that passes by costs little.
+   * yaw: the best direction, turn: how far from it. to: where the camera looks.
+   */
+  function costOf({ yaw, to, length, above, sees }, turn) {
+    let cost = 0;
+    for (const { counts, x, y, z, turned } of moments) {
       const angle = yaw + turned + turn, dx = Math.sin(angle) * length, dz = Math.cos(angle) * length;
-      const { free, hidden } = between(x, y, z, dx, above, dz), close = foreground(x + dx, y + above, z + dz, to + turned, sees);
-      cost += counts * ((1 - free) * 7 + hidden * 2.4 + close * close * 2 + Math.min(hill(x, y, z, dx, above, dz), 4) * .35);
+      const { free, hidden, over } = between(x, y, z, dx, above, dz), close = foreground(x + dx, y + above, z + dz, to + turned, sees);
+      cost += counts * ((1 - free) * 7 + hidden * 2.4 + close * close * 2 + Math.min(Math.max(hill(x, y, z, dx, above, dz), over), 4) * .35);
     }
     return cost;
   }
 
-  /** Picks the direction with the best view, but does not change its mind for little. Three directions are tried per frame, after a jump all of them. */
+  /** Picks the direction with the best view, but does not change its mind for little. Every frame tries a few of them, the first one after a jump all. */
   function choose(car, here, plan) {
-    for (let k = jump ? DIRECTIONS.length : 3; k > 0; k--) {
+    lookAhead(car, here, plan.base);
+    for (let k = jump ? DIRECTIONS.length : clamp(Math.round(dt * TRIES), FEWEST, MOST); k > 0; k--) {
       next = (next + 1) % DIRECTIONS.length;
-      const cost = costOf(car, here, plan, DIRECTIONS[next]);
-      costs[next] = jump ? cost : Math.max(cost, costs[next] * MEMORY);
+      const cost = costOf(plan, DIRECTIONS[next]);
+      costs[next] = jump ? cost : Math.max(cost, costs[next] * Math.exp((triedAt[next] - time) / MEMORY));
+      triedAt[next] = time;
     }
     if (jump) wanted = 0;
     let best = 0, least = Infinity;
-    for (const [i, turn] of DIRECTIONS.entries()) {
-      const cost = costs[i] + Math.abs(turn) * 1.1 + Math.abs(turn - wanted) * .5;
+    for (let i = 0; i < DIRECTIONS.length; i++) {
+      const turn = DIRECTIONS[i], cost = costs[i] + Math.abs(turn) * 1.1 + Math.abs(turn - wanted) * .5;
       if (cost < least) { least = cost; best = turn; }
     }
     return best;
   }
 
   /**
-   * How far the camera can go in this direction without a wall in between. While somebody turns the view, walls to the left and right count
-   * a little already. So it draws closer before it passes a corner, not after.
+   * How far the camera can go in this direction. free: without coming close to a wall, clear: without a wall in between. While somebody turns
+   * the view, walls to the left and right count a little already. So it draws closer before it passes a corner, not after.
    */
   function room(x, y, z, yaw, length, above) {
-    let far = length;
+    let free = length, clear = length;
     for (const beside of Math.abs(orbit.yaw.value) > .01 ? AROUND : AHEAD) {
-      const { free } = between(x, y, z, Math.sin(yaw + beside) * length, above, Math.cos(yaw + beside) * length);
-      far = Math.min(far, length * mix(free, 1, Math.abs(beside) / NEAR));
+      const way = between(x, y, z, Math.sin(yaw + beside) * length, above, Math.cos(yaw + beside) * length);
+      free = Math.min(free, length * mix(way.free, 1, Math.abs(beside) / NEAR));
+      if (!beside) clear = length * way.clear;
     }
-    return Math.max(far, SHORTEST);
+    return { free: Math.max(free, SHORTEST), clear: Math.max(clear, SHORTEST) };
   }
 
   // ---------- following ----------
@@ -211,13 +227,19 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
     // The direction from the car to the camera, before anything turns it. In reverse gear it stays where it is.
     if (jump || car.speed > -.3 || car.carried) glide(trail, trail.value + wrap(car.yaw - trail.value), mix(.9, .42, smooth(.5, 5, speed)));
-    const trust = glide(onRoad, here?.trust ?? 0, .7), base = trail.value + (here ? wrap(here.back - trail.value) * trust : 0);
+    const trust = glide(onRoad, here?.trust ?? 0, .7), back = trail.value + (here ? wrap(here.back - trail.value) * trust : 0);
+
+    // Where the car turns round or takes a side lane, the road behind it is another one all at once. Then the view swings over calmly.
+    const leap = wrap(back - backBefore), tooFar = leap - clamp(leap, -SWINGS * dt, SWINGS * dt);
+    if (tooFar) late.set(wrap(late.value - tooFar));
+    backBefore = back;
+    const base = back + glide(late, 0, .8);
 
     // The view turns a little into the curve, and toward the place. The car stands aside for it, and the camera swings around the car
     // as far as that is not enough.
     const front = mix(car.turn * .35, here ? wrap(here.front - base) : 0, trust), into = glide(lead, clamp(front * .25, -.2, .2), .5);
     const turn = into + turnToPlace(car, way, wish, front - into, Math.atan(wide), tall);
-    const aside = clamp(into + Math.atan(wide * mix(ASIDE, ASIDE_TALL, tall)) * share.value * way, -edge, edge), swing = turn - aside;
+    const aside = clamp(into + Math.atan(wide * mix(ASIDE, ASIDE_TALL, tall)) * share.value * glide(sense, way, .5), -edge, edge), swing = turn - aside;
 
     // How far away it hangs, and whether another direction is better.
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
@@ -225,12 +247,18 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     const high = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
     const above = high - duck(car, here, length, y + high) * trust;
     wanted = choose(car, here, { base, yaw: base + swing, to: base + turn, length, above, sees: wide });
-    const yaw = base + swing + glide(dodge, wanted, mix(.55, .8, smooth(2, 8, speed))) + orbit.yaw.value;
+    const yaw = base + swing + glide(dodge, wanted, hidden ? .3 : mix(.55, .8, smooth(2, 8, speed))) + orbit.yaw.value;
 
-    // Walls shorten the boom, quickly. It grows back slowly. Closer means higher, to look down on the car. Hills only lift the camera.
-    const dx = Math.sin(yaw) * length, dz = Math.cos(yaw) * length, reach = room(x, y, z, yaw, length, above), over = hill(x, y, z, dx, above, dz);
+    // Walls shorten the boom, quickly, and at once if they really are in the way. It grows back slowly. Only a corner that comes in between while
+    // the car turns round, or beside the road, is given a moment. Closer means higher, to look down on the car. Hills and low walls only lift the camera.
+    const dx = Math.sin(yaw) * length, dz = Math.cos(yaw) * length, { free: reach, clear } = room(x, y, z, yaw, length, above);
+    const over = Math.max(hill(x, y, z, dx, above, dz), between(x, y, z, dx, above, dz).over);
     if (reach > boom.value && boom.speed < 0) boom.set(boom.value);          // it is close enough now, whatever its momentum says
-    if (glide(boom, reach, reach < boom.value ? .16 : 1.4) > reach + .25) boom.set(reach + .25);
+    const before = boom.value, most = clear + .25, tooLong = glide(boom, reach, reach < before ? .16 : 1.4) > most;
+    const waits = tooLong && !jump && trust < .9 && before - most > CORNER && hidden < PATIENCE && Math.abs(orbit.yaw.value) < .01
+      && !inWall(x + Math.sin(yaw) * before, y + above + lift.value, z + Math.cos(yaw) * before);
+    if (tooLong) boom.set(waits ? before : most);
+    hidden = waits ? hidden + dt : 0;
     const free = boom.value / length, higher = glide(lift, over, over > lift.value ? .22 : .9);
     const px = x + dx * free, pz = z + dz * free;
     const py = Math.max(y + above * mix(1, free, .35) + (1 - free) ** 2 * 3 + higher, ground.height(px, pz) + .9);

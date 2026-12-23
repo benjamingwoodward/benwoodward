@@ -7,7 +7,7 @@ import { FONTS, signFor } from './signs.js';
 
 const NEAR = 50;                                       // meters between the car and a sign when it begins to load
 const LIVELY = 24, OFTEN = .08;                        // up to here signs may move, unless they have a reach of their own, and this many seconds lie between two of their pictures
-const SHARP = 330, PLAIN = 220;                        // pixels per meter, on computers and on phones
+const SHARP = 330, PLAIN = 220, LEAST = 130;           // pixels per meter, on computers, on phones, and where memory is short
 const FULL = 6;                                        // light that counts as full in the baked models
 
 const vertexShader = /* glsl */`
@@ -60,9 +60,11 @@ async function loadPhoto({ srcset }, pixels) {
 }
 
 /** stage, look: see stage.js and view.js. */
-export function makePanels({ stage, look, phone }) {
-  const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0, touch: matchMedia('(pointer: coarse)').matches }, density = phone ? PLAIN : SHARP, point = new T.Vector3();
+export function makePanels({ stage, look, phone, frugal }) {
+  const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0, touch: matchMedia('(pointer: coarse)').matches }, density = frugal ? LEAST : phone ? PLAIN : SHARP, point = new T.Vector3();
   let next = 0;
+  const paint = uniforms => look.material(vertexShader, fragmentShader, { uniforms });
+  stage.renderer.compileAsync(new T.Mesh(new T.PlaneGeometry(), paint()), stage.camera, look.scene);                       // no picture should have to wait for it later
 
   const add = ({ place, panels }) => {
     for (const panel of panels) {
@@ -76,9 +78,9 @@ export function makePanels({ stage, look, phone }) {
   function hang(one, picture, corners) {
     const { sign, panel, place } = one, { w, h, node, matrix, p } = panel, texture = new T.Texture(picture), n = new T.Vector3().setFromMatrixColumn(matrix, 2).normalize();
     texture.flipY = false; texture.colorSpace = T.NoColorSpace; texture.anisotropy = 8; texture.needsUpdate = true;
-    const mesh = one.mesh = new T.Mesh(new T.PlaneGeometry(w, h), look.material(vertexShader, fragmentShader, { uniforms: {
+    const mesh = one.mesh = new T.Mesh(new T.PlaneGeometry(w, h), paint({
       uPicture: { value: texture }, uCut: { value: cutOut(corners) }, uSize: { value: new T.Vector2(w, h) }, uLampHere: { value: lampsOn(p, n, place.lamps) }, uGlow: { value: sign.glow ?? 0 }, uInk: { value: sign.ink ? 1 : 0 },
-    } }));
+    }));
     mesh.name = `sign ${panel.id}`;
     mesh.userData.shadow = false;
     mesh.layers.set(FINE_LAYER);
@@ -95,7 +97,8 @@ export function makePanels({ stage, look, phone }) {
     const { sign, panel: { w, h } } = one, whole = [[0, 0], [1, 0], [1, 1], [0, 1]];
     if (sign.photo) {
       const { photo, corners } = sign, share = corners ? corners[1][0] - corners[0][0] : 1;
-      hang(one, await loadPhoto(photo, Math.min(w / share, 3) * density), corners ?? crop(photo.width / photo.height, w / h));
+      const picture = await loadPhoto(photo, Math.min(w / share, 3) * density);
+      hang(one, picture, corners ?? crop(photo.width / photo.height, w / h)).onUpdate = texture => { texture.onUpdate = null; texture.source.data = null; picture.close(); };          // now the graphics card has it
       return;
     }
     await Promise.all(FONTS.map(font => document.fonts.load(font)));

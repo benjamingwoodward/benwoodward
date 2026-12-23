@@ -4,6 +4,7 @@ import { joinPieces, lighten } from './afar.js';
 import { download } from './download.js';
 import * as painter from './look/painter.js';
 import { composeSky } from './look/skies.js';
+import { survey } from './look/survey.js';
 import { paintPlant } from './look/trees/species.js';
 import { cutIntoPatches } from './patches.js';
 import { unpackLand, unpackPieces } from './unpack.js';
@@ -11,14 +12,19 @@ import { unpackLand, unpackPieces } from './unpack.js';
 /** What a look may ask for without a file. Each gets a list of what it wants to know. */
 const CHORES = { sky: composeSky, plant: paintPlant };
 
-const unzip = async answer => new Uint8Array(await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+/** Safari can only unzip since version 16.4. Before that it gets a small helper. */
+async function unzip(answer) {
+  if ('DecompressionStream' in globalThis) return new Uint8Array(await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const { gunzipSync } = await import('three/addons/libs/fflate.module.js');
+  return gunzipSync(new Uint8Array(await answer.arrayBuffer()));
+}
 
 /** Every buffer inside an object, however deep. */
 const buffersOf = value => (ArrayBuffer.isView(value) ? [value.buffer] : value && typeof value === 'object' ? Object.values(value).flatMap(buffersOf) : []);
 
 /**
  * Does one job. Returns a list of plain objects full of arrays, one for each piece in the file.
- *   { url, land, info, places, phone }   the ground, and what the painter has to know about the whole island
+ *   { url, land, info, places, phone }   the ground, what the painter has to know about the whole island, and what the look has to know about the land
  *   { url, pieces, step, facts, join, light }   the shapes of a place, with the lines of the drawing. join: one more, all of them together.
  *                                        light: each with a shorter list of triangles too. For both see afar.js
  *   { ..., facts, island, paint: true }  the brush strokes for the same shapes
@@ -30,7 +36,7 @@ export async function work({ url, land, info, places, phone, pieces, step, facts
   const bytes = await download(url, unzip, { cache: paint ? 'force-cache' : 'default' });       // for its paint a file is needed again, and the browser still has it
   if (land) {
     const ground = unpackLand(bytes, land, info);
-    return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone) }];
+    return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground.heights) }];
   }
   const shapes = unpackPieces(bytes, pieces, step);
   if (paint) return painter.paintPart(shapes, facts, island);

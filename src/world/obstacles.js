@@ -3,8 +3,13 @@ import { crownAt, outline } from './solids.js';
 
 const STEP = .55;                                      // meters between two looks along the way
 const THIN = .4;                                       // what does not reach further than this from its middle hides only a stripe
+const ABOVE_IT = .4, SOON = .75;                       // this high above a wall the view is free, and from this height on the camera begins to rise, so that it never sinks into one
+const RISE = 1.2, AT_THE_END = .8;                     // to look over a low wall, the camera rises this much at most, but less over what is close to itself
+const LOW = .8, SLIM = .5;                             // a wall is low if it reaches no more than this above the point of the car. What is higher and not slim may well have a roof
 const LEAVES = 1;                                      // so many meters of leaves hide two thirds of what is behind them
 const CAR = .95;                                       // half the width of the car
+const ROOM = .75, TIGHT = .25;                         // so many meters the camera stays away from walls, because roofs stick out over them, and closer than that they are in its way
+const BESIDE = 1.1;                                    // nothing below asks for more room beside the line than this
 const CLOSE = 2.5;                                     // what is farther away than this may frame the picture
 const COLUMNS = [-.6, 0, .6];                          // where in the picture it looks for close walls and roofs, from the middle (0) to a side (1)
 const BELOW = .6, ABOVE = .2;                          // how much of the picture lies below and above the horizon, one meter away
@@ -23,37 +28,59 @@ function crossing({ x, z, ux: ax, uz: az, half, radius }, px, pz, ux, uz, out) {
 }
 
 export function makeObstacles({ ground, solids }) {
-  const spot = {}, answer = { free: 1, hidden: 0 };
+  const spot = {}, answer = { free: 1, clear: 1, hidden: 0, over: 0 }, few = [];
+
+  /**
+   * Puts everything into `few` that can be in the way on a line at all: it begins at (x, z), runs `far` meters along (ux, uz), and stays between the
+   * heights low and high. Most of what stands in a square cannot. Returns how many there are.
+   */
+  function sift(square, x, z, ux, uz, far, low, high) {
+    let count = 0;
+    for (const solid of square) {
+      const dx = solid.x - x, dz = solid.z - z, reach = solid.size + BESIDE, along = dx * ux + dz * uz;
+      if (along < -reach || along > far + reach || Math.abs(dx * uz - dz * ux) > reach || high < solid.bottom - .3 || low > solid.top + SOON) continue;
+      few[count++] = solid;
+    }
+    return count;
+  }
 
   return {
     /**
      * Looks from a point of the car to a camera that is (dx, dy, dz) away from it. The answer is always the same object:
-     *   free    how much of the way, seen from the car, has no wall in it: 0 to 1
+     *   free    how much of the way, seen from the car, has no wall in it or close beside it: 0 to 1
+     *   clear   the same, but only a wall that really is in the way counts
      *   hidden  how much of the car is behind leaves and posts: 0 to 1
+     *   over    how much higher the camera must be to look over what is just a little too high
      */
     between(x, y, z, dx, dy, dz) {
-      const far = Math.hypot(dx, dz), steps = Math.ceil(far / STEP), step = far / steps, ux = dx / far, uz = dz / far;
-      let leaves = 0, open = 1;
-      answer.free = 1;
+      const far = Math.sqrt(dx * dx + dz * dz), steps = Math.ceil(far / STEP), step = far / steps, ux = dx / far, uz = dz / far;
+      let leaves = 0, open = 1, here = null, count = 0;
+      answer.free = answer.clear = 1; answer.over = 0;
       for (let i = 1; i <= steps; i++) {
-        const t = i / steps, px = x + dx * t, py = y + dy * t, pz = z + dz * t;
-        const room = .12 + .75 * t * t;                // the camera needs more room than the line of sight, because roofs stick out over walls
+        const t = i / steps, px = x + dx * t, py = y + dy * t, pz = z + dz * t, square = solids.near(px, pz);
+        if (square !== here) { here = square; count = sift(square, x, z, ux, uz, far, Math.min(y, y + dy), Math.max(y, y + dy)); }
         const wide = CAR * (1 - t) + .1;               // what is this far beside the line still hides a part of the car
         let inLeaves = false;
-        for (const solid of solids.near(px, pz)) {
-          if (solid.off || py < solid.bottom - .3 || py > solid.top + .4) continue;
+        for (let k = 0; k < count; k++) {
+          const solid = few[k], above = py - solid.top;
+          if (solid.off || py < solid.bottom - .3 || above > SOON) continue;
           const reach = Math.max(solid.half[0], solid.half[1], solid.radius);
-          if (solid.crown && !inLeaves) { const crown = crownAt(solid, py); inLeaves = crown > 0 && Math.hypot(px - solid.x, pz - solid.z) < crown + wide * .5; }
+          if (solid.crown && !inLeaves) { const crown = crownAt(solid, py); inLeaves = crown > 0 && (px - solid.x) ** 2 + (pz - solid.z) ** 2 < (crown + wide * .5) ** 2; }
           if (reach > THIN) {
-            if (outline(solid, px, pz, spot).gap < room) { answer.free = (i - 1) / steps; answer.hidden = 1 - open * Math.exp(-leaves / LEAVES); return answer; }
-          } else if (Math.abs((solid.x - px) * ux + (solid.z - pz) * uz) <= step / 2) {                   // this is the step that passes the post
+            const { gap } = outline(solid, px, pz, spot), first = answer.free === 1;
+            if (gap >= .12 + ROOM * t * t) continue;
+            const noRoof = solid.top < y + LOW || Math.min(solid.half[0], solid.half[1]) < SLIM, most = noRoof ? t < AT_THE_END ? RISE : ABOVE_IT : 0;
+            if ((ABOVE_IT - above) / t < most) { if (first) answer.over = Math.max(answer.over, (SOON - above) / t); continue; }
+            if (first) { answer.free = (i - 1) / steps; answer.hidden = 1 - open * Math.exp(-leaves / LEAVES); }
+            if (gap < .12 + TIGHT * t * t) { answer.clear = (i - 1) / steps; return answer; }
+          } else if (above < ABOVE_IT && Math.abs((solid.x - px) * ux + (solid.z - pz) * uz) <= step / 2) {        // this is the step that passes the post
             const beside = Math.abs((solid.x - px) * uz - (solid.z - pz) * ux);
             if (beside < wide + reach) open *= 1 - Math.min(reach / wide, 1);
           }
         }
         if (inLeaves) leaves += step;
       }
-      answer.hidden = 1 - open * Math.exp(-leaves / LEAVES);
+      if (answer.free === 1) answer.hidden = 1 - open * Math.exp(-leaves / LEAVES);
       return answer;
     },
 
@@ -81,6 +108,15 @@ export function makeObstacles({ ground, solids }) {
         }
       }
       return Math.min(covered, 1);
+    },
+
+    /** Is the camera inside a wall here, or so close to one that it would look into it? */
+    inWall(x, y, z) {
+      for (const solid of solids.near(x, z)) {
+        if (solid.off || y < solid.bottom - .3 || y > solid.top + ABOVE_IT || Math.max(solid.half[0], solid.half[1], solid.radius) <= THIN) continue;
+        if (outline(solid, x, z, spot).gap < .12 + TIGHT) return true;
+      }
+      return false;
     },
 
     /** How much higher the camera must be so that no hill is in the way. */

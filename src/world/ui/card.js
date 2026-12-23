@@ -118,6 +118,7 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     close();
     slot = prepare(id);
     hud.prepend(slot);                                 // first in the page, so that the first Tab leads into it
+    hud.dataset.card = id;
     slot.getAnimations({ subtree: true }).forEach(animation => animation.cancel());          // it may still have been on its way out
     slot.querySelector('.body').scrollTop = 0;
     arrange();
@@ -138,7 +139,11 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     slot = null;
     dry();
     const leaving = old.animate([{ opacity: 1, transform: 'none' }, beside(old, '1.5rem')], { duration: 150 * pace, easing: 'ease-in', fill: 'forwards' });
-    leaving.finished.then(() => { old.remove(); leaving.cancel(); }, () => {});          // not finished: the card is needed again
+    leaving.finished.then(() => {
+      old.remove();
+      leaving.cancel();
+      if (!slot) delete hud.dataset.card;
+    }, () => {});                                      // not finished: the card is needed again
     moved();
   }
 

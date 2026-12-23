@@ -1,7 +1,7 @@
 // How one stroke of paint is drawn: a flat dab in space that lies on the thing it paints, takes its light once, and has a relief of thick paint.
 import * as T from 'three';
 import { ATLAS, DAB } from './brushes.js';
-import { define, FADE, FAR, LEAST, SUBJECT, UNPACK } from './pack.js';
+import { define, FADE, FAR, LEAST, LOOSE, SLANT, SUBJECT, UNPACK } from './pack.js';
 import { CORNER } from './shapes.js';
 import { FETCH } from './store.js';
 
@@ -24,7 +24,7 @@ ${ATLAS}
 /* Color and light are the same for a whole stroke, and only one of its corners hands them over (flat varyings). True in that corner: the others need not work them out. */
 bool leads() { return uFirst > .5 ? position.x < 0. && position.y < 0. : position.x > 0. && position.y > 0.; }
 /* Detail where the eye goes: toward the edges of the picture the smallest strokes are broader, and there are fewer of them. 1 in the middle. E: from the stroke to the eye. */
-float loose(vec3 E, float dist) { float c = dot(E, vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) / dist; return 1. + .9 * (1. / max(c * c, .4) - 1.); }
+float loose(vec3 E, float dist) { float c = dot(E, vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) / dist; return 1. + ${LOOSE} * (1. / max(c * c, ${SLANT}) - 1.); }
 /* A stroke takes half a second to grow or to go, no matter how fast the camera moves. Returns its size, 0 to 1. left: how far it is from the edge of the range in which it can be
    seen, in meters for example. way: how far it gets in half a second. most: it may take no more than that, or it would never be complete. */
 float slowly(float left, float way, float most) { return clamp(left / max(min(way, most), .001), 0., 1.); }

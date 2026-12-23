@@ -43,7 +43,8 @@ void main() {
  */
 export function makeFinish(renderer, uFlat, samples = 4) {
   const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { ...drawable(renderer), depthBuffer: false, ...options });
-  const picture = target({ ...drawable(renderer, samples), depthBuffer: true }), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() };
+  // nobody reads the depth of the finished picture, so it is not worked out from the samples
+  const picture = target({ ...drawable(renderer, samples), depthBuffer: true, resolveDepthBuffer: false }), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() };
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
   const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });

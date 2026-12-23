@@ -10,6 +10,9 @@ export const LEAST = 4.6;
  */
 export const FADE = 160, SUBJECT = 2;                  // SUBJECT: as a multiple of the camera's height above the ground
 
+/** Detail where the eye goes: toward the edges of the picture the smallest strokes are broader. cos: of the angle between a stroke and the middle of the picture. */
+export const LOOSE = .9, SLANT = .4, looseAt = cos => 1 + LOOSE * (1 / Math.max(cos * cos, SLANT) - 1);
+
 /**
  * Far away only some strokes are left, those with a low rank. They grow, so that they still cover what all of them did, but only up to a limit. Before
  * they get there they fade out, and what lies under them is enough. A tree far away is a few dabs of paint, but a wall has edges that nothing should cross.

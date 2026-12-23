@@ -47,7 +47,7 @@ export const wheels = {
   },
 
   /** Cobbles: a tire that falls from stone to stone, and a whole car that rattles along. Recorded at three speeds, because the stones keep their size. */
-  cobble: (roll, number) => {
+  cobble: (roll, number, light) => {
     const speed = PACES[number], stones = Math.round(4.4 * speed / .155), rate = HALF, sides = space(stones * .155 / speed, rate, 2);
     for (const out of sides) {
       const push = new Float32Array(out.length);
@@ -56,7 +56,7 @@ export const wheels = {
       }
       body(out, rate, push, [[74, 2.2, .8], [138, 2.6, .8], [255, 2.6, .55], [470, 2.2, .40], [900, 1.6, .22], [1700, 1.4, .08]]);
     }
-    return endlessly(rate, sides);
+    return endlessly(rate, sides, light);
   },
 
   /** Cold, dry snow: crystals break by the thousand, now and then a lump gives way, and the tread squeaks. */

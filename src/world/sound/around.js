@@ -7,7 +7,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 /** Reads a value off a list of [meters along the road, value]. */
 function along(list, s) {
   const i = list.findIndex(([at]) => at > s);
-  if (i < 1) return list.at(i)[1];
+  if (i < 1) return list[i < 0 ? list.length - 1 : 0][1];
   const [a, from] = list[i - 1], [b, to] = list[i];
   return mix(from, to, (s - a) / (b - a));
 }
@@ -50,7 +50,7 @@ export class Around {
     this.ear = { x: 0, y: 0, z: 0, yaw: 0 };                       // the car, as soon as there is one
     this.settle(info);
 
-    this.quiet = new BiquadFilterNode(desk.context, { type: 'lowpass', frequency: 12000, Q: .5 });                 // snow swallows the high tones
+    this.quiet = desk.filter({ type: 'lowpass', frequency: 12000, Q: .5 });                                       // snow swallows the high tones
     this.quiet.connect(desk.world);
     const long = 8 * BEAT, inTime = () => ((music.beat % 8 * BEAT - (music.next - desk.now)) % long + long) % long;                   // machines run in loops of two bars
     const open = (name, hall, options) => new Loop(desk, name, this.quiet, { hall, ease: .5, ...options });
@@ -78,18 +78,19 @@ export class Around {
   /** Direction and distance of a point, for somebody who sits in the car: [meters, -1 left to 1 right]. */
   bearing(x, z, y = this.ear.y) {
     const { ear } = this, dx = x - ear.x, dz = z - ear.z, flat = Math.hypot(dx, dz);
-    return [Math.hypot(flat, y - ear.y), flat < .5 ? 0 : (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / flat * Math.min(1, flat / 6) * .85];
+    return [Math.hypot(flat, y - ear.y), .85 * (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / Math.max(flat, 6)];
   }
-  /** The nearest bit of a shore, and from which side most of it is heard. */
+  /** The nearest bit of a shore, and from which side most of it is heard. As above, but for hundreds of points several times a second, so it saves every step. */
   shore(points) {
-    let nearest = 1e9, side = 0, sum = 0;
-    for (const [x, z] of points) {
-      const [d, pan] = this.bearing(x, z), much = 1 / (d * d + 9);
-      nearest = Math.min(nearest, d);
-      side += pan * much;
+    const { x, z, yaw } = this.ear, right = Math.cos(yaw), ahead = Math.sin(yaw);
+    let nearest = 1e18, side = 0, sum = 0;
+    for (const point of points) {
+      const dx = point[0] - x, dz = point[1] - z, square = dx * dx + dz * dz, much = 1 / (square + 9);
+      if (square < nearest) nearest = square;
+      side += (dx * right - dz * ahead) / Math.max(Math.sqrt(square), 6) * much;
       sum += much;
     }
-    return [nearest, sum ? side / sum : 0];
+    return [Math.sqrt(nearest), sum ? .85 * side / sum : 0];
   }
 
   /** car: see drive.js. where: { s, night, winter, far, wind }, the last two may be left out. */

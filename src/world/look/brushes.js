@@ -1,7 +1,7 @@
 // The brushes: 32 strokes drawn in code when the page loads. Each has bristle streaks, a wet start, a dry end and real thickness.
 import * as T from 'three';
 import { drawable } from './drawable.js';
-import { BRUSH, COLUMNS, ROWS } from './materials.js';
+import { BRUSH, COLUMNS, ROWS, TILE } from './materials.js';
 
 /** For a vertex shader: where in the atlas stroke n is. k: the corner, -.5 to .5. flip: -1 mirrors the stroke. */
 export const ATLAS = /* glsl */`
@@ -19,9 +19,6 @@ void main() {
   float h = 1. - length(n * .9 - vRelief.zw); c += vShine * pow(clamp(h, 0., 1.), 9.) * .55;
   gl_FragColor = vec4(c, a);
 }`;
-
-/** How large one tile of the coat is, in meters. */
-export const TILE = 3.2;
 
 /* Draws height (red), how much paint there is (green) and streaks of a second color (blue). x runs along a stroke, y across it. */
 const SHAPE = /* glsl */`

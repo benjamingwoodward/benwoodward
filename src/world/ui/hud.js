@@ -54,6 +54,9 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     tell('free', rect);
   }
 
+  /** The button that somebody pressed while the island was still loading comes up again. */
+  const release = () => find('[data-chosen]')?.removeAttribute('data-chosen');
+
   function show(next) {
     if (next === state) return;
     const before = state;
@@ -61,14 +64,19 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     document.documentElement.classList.toggle('driving', isOpen());
     if (next === 'drive' && before !== 'fly') say(touch ? 'Drag to drive.' : 'Arrow keys to drive. M opens the map.');
     if (!isOpen()) { cards.close(); map(false); hint(null); label(null); }
-    if (next === 'island' && before === 'loading') { opening.begin(); say('The island is ready. Press Enter to drive.'); }
+    const { wish } = hud.dataset;                      // somebody wanted to drive, or go to a place, while the island was still loading
+    if (next === 'island' && before === 'loading') { opening.begin(); if (!wish) say(`The island is ready.${touch ? '' : ' Press Enter to drive.'}`); }
     if (next === 'island' && before !== 'loading') delete hud.dataset.new;
     if (before === 'island' && isOpen()) leave();
     if (next === 'end') hud.dataset.page = 'ending';
     if (hud.dataset.page) line.repaint();              // on the ending the road line is larger
     if (next === 'end') { line.finish(); paintButton(find('.ending .drive canvas'), reduced ? 0 : 450); }
-    const { wish } = hud.dataset;                      // somebody wanted to drive, or go to a place, while the island was still loading
-    if (next === 'island' && wish) { delete hud.dataset.wish; go(...wish.split(' ')); }
+    if (next === 'still') { delete hud.dataset.page; note(null); }             // the island is gone for good, and what belongs to it goes as well
+    if (next === 'drive') release();
+    if (next === 'island' && wish) {
+      delete hud.dataset.wish;
+      if (hud.getBoundingClientRect().bottom > innerHeight / 2) go(...wish.split(' ')); else release();          // else they have gone on to the article
+    }
     moved();
   }
 
@@ -112,7 +120,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   function where(s) {
     line.where(s);
     const now = story.findIndex(({ to }) => s < to);
-    if (now === here) return;
+    if (now === here || !isOpen()) return;             // behind the drawing the island itself comes first
     here = now;
     if (story[now + 1]) cards.prepare(story[now + 1].id);          // its photos start loading one place ahead
   }
@@ -153,6 +161,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   function note(kind) {
     clearTimeout(noteTimer);
     all('[data-note]').forEach(slip => { slip.hidden = slip.dataset.note !== kind; });
+    hud.toggleAttribute('data-told', !!find('[data-note]:not([hidden])'));
     if (kind && kind !== 'lost') noteTimer = setTimeout(note, 7000);
   }
 
@@ -162,7 +171,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (!text) return;
     if (tip.textContent !== text) tip.textContent = text;
     const { offsetWidth: width, offsetHeight: height } = tip, { h } = free();
-    tip.style.translate = `${x + 14 + width < hud.clientWidth ? x + 14 : x - 10 - width}px ${Math.min(y + 18, h - height)}px`;
+    tip.style.transform = `translate(${x + 14 + width < hud.clientWidth ? x + 14 : x - 10 - width}px, ${Math.min(y + 18, h - height)}px)`;
   }
 
   // ---------------------------------------------------------------- what the visitor does

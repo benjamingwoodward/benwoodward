@@ -2,6 +2,8 @@
 
 /** The atlas of brush strokes (see brushes.js): how many it holds side by side and one above the other. */
 export const COLUMNS = 4, ROWS = 8;
+/** How large one tile of the coat of paint is that lies under the strokes, in meters. */
+export const TILE = 3.2;
 /** Where each kind of stroke starts in the atlas. Every kind has four variants: add 0 to 3. */
 export const BRUSH = { long: 0, loaded: 4, soft: 8, dry: 12, dab: 16, knife: 20, flick: 24, drop: 28 };
 

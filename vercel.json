@@ -23,6 +23,9 @@
     { "source": "/_astro/ben-builder-electric-car.(.*)", "destination": "/photos/ben-woodward-electric-car-prototype.webp", "permanent": true },
     { "source": "/hackathon-win.jpg", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
     { "source": "/_astro/hackathon-win.(.*)", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
+    { "source": "/hackathon-byu-cutout.png", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
+    { "source": "/hackathon-defhacks.png", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
+    { "source": "/hackathon-just-build.png", "destination": "/photos/ben-woodward-hackathon-first-place.webp", "permanent": true },
     { "source": "/hackathon-billboard.jpg", "destination": "/photos/ben-woodward-redo-hackathon-billboard.webp", "permanent": true },
     { "source": "/_astro/hackathon-billboard.(.*)", "destination": "/photos/ben-woodward-redo-hackathon-billboard.webp", "permanent": true },
     { "source": "/mission-reindeer.jpg", "destination": "/photos/ben-woodward-reindeer-finland.webp", "permanent": true },
@@ -38,6 +41,7 @@
     { "source": "/_astro/marathon.(.*)", "destination": "/photos/ben-woodward-helsinki-marathon.webp", "permanent": true },
     { "source": "/pureflow-poster.jpg", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
     { "source": "/_astro/pureflow-poster.(.*)", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
+    { "source": "/benjaminwoodward.svg", "destination": "/", "permanent": true },
     { "source": "/og-image.png", "destination": "/island/ben-woodward-island-town-at-night.jpg", "permanent": true },
     { "source": "/island/ben-woodward-island-share.jpg", "destination": "/island/ben-woodward-island-town-at-night.jpg", "permanent": true }
   ]

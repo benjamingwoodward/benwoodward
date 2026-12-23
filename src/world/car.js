@@ -32,6 +32,7 @@ export function makeCar() {
         if (spot) corner.hub.position.copy(spot.p);
         corner.height = corner.hub.position.y;
       }
+      group.updateMatrixWorld(true);                   // nothing in the pack finds out by itself that it has moved, see standStill in place.js
     },
     /** The pack has one wheel. Gives every corner its own copy, and returns all meshes that a look has to dress. */
     share(meshes) {

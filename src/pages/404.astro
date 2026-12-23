@@ -110,7 +110,8 @@ const lines = (island.wide.lines as Line[]).filter(([part]) => part !== "lane").
     p { grid-auto-flow: row; justify-items: center; }
     .button { order: 0; }
   }
-  @media (orientation: portrait) {
+  /* one below the other, also in a window that is narrow because somebody has enlarged the page a lot */
+  @media (orientation: portrait), (max-width: 500px) {
     .picture { --dm: max(.28vw, .15vh); --x: 46%; --y: 72%; }
     .words { display: grid; gap: 1.9em; padding-bottom: 1.2em; }
     h1 { margin-bottom: 0; font-size: min((100vw - 2 * var(--edge)) / 5.7, 13vh); }

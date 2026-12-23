@@ -38,7 +38,7 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 ## How the first screen starts
 
-The name, one line and the links are there at once, over a line drawing of the island. When the page is done loading, the island loads behind it. It waits for a click if the visitor prefers less motion, saves data or is on a very slow connection. It never loads for somebody who came for the article, or whose browser has no WebGL 2; there a picture takes its place.
+The name, one line and the links are there at once, over a line drawing of the island. As soon as the page can be read, the island loads behind it. It waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It never loads for somebody who came for the article, or whose browser has no WebGL 2; there a picture takes its place.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. The class `driving` on `<html>` keeps the page from scrolling while somebody drives.
 
@@ -77,7 +77,7 @@ python bake.py shop ground    # works out how light falls on it, and on the grou
 python split.py               # packs everything into public/world/
 ```
 
-Then `npm run drawing`, so that the line drawing on the first screen shows the same island. `art/build/` holds what is only needed in between and is not in the repository, so the first time every place has to be built once.
+Then `npm run drawing`, so that the line drawing on the first screen shows the same island. `art/build/` holds what is only needed in between and is not in the repository. So the first time, build every place once and run `python bake.py all` before `split.py`: what is not baked is missing on the island.
 
 ## Visitors
 

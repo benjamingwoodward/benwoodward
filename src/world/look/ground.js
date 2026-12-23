@@ -1,12 +1,13 @@
 // The ground: snow, grass, rock, dirt, asphalt, cobbles and sand, each painted in its own way. Strokes run along the height lines and along the road.
 // See earth.js for what lies where.
 import * as T from 'three';
-import { DAB, TILE } from './brushes.js';
+import { DAB } from './brushes.js';
 import { EARTH, makeEarth } from './earth.js';
 import { CELL, define, Field } from './field.js';
-import { BRUSH } from './materials.js';
+import { BRUSH, TILE } from './materials.js';
 import { CORNER } from './shapes.js';
 import { PLACE } from './strokes.js';
+import { ALONG, LAP } from './survey.js';
 import { COAT } from './under.js';
 
 const { long, loaded, soft, dry, dab, knife, flick, drop } = BRUSH;
@@ -121,8 +122,7 @@ void main() {
   vRelief *= vec4(1., flip, 1., flip); vDry = .30 + .28 * r.y + away * .5 + much * .4;
 }`;
 
-/** On a road the coat of paint under the strokes runs along it. Its strokes are this much larger than those of under.js, along and across. */
-const PULL = [3, 1.5], LAP = TILE * PULL[0];           // LAP: after so many meters of road the coat repeats
+const PULL = [ALONG, 1.5];                             // the strokes of the coat on a road are this much larger than those of under.js, along and across
 
 const UNDER = /* glsl */`
 varying vec3 vP, vN; uniform sampler2D uRun;
@@ -135,7 +135,7 @@ Coat coatAlong(vec2 m, vec2 size, vec2 dx, vec2 dy) {
 vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
   vec2 uv = onMap(C.xz); Earth e = earthAt(C.xz); float along = (floor((4. * k.off.y * k.off.y - k.off.x) / .54) + .5) * .54;
   float sun = sunAt(C + vec3(X.x, -dot(X.xz, N.xz) / max(N.y, .3), X.z) * along, N);
-  vec3 a = turnHue(e.color, 0., 1.12) * (e.kind == SNOW ? .90 : .74), M = normalize(e.N + (k.id.x - .5) * .16 * X + (k.id.y - .5) * .16 * Y);
+  vec3 a = richer(e.color, 1.12) * (e.kind == SNOW ? .90 : .74), M = normalize(e.N + (k.id.x - .5) * .16 * X + (k.id.y - .5) * .16 * Y);
   float h = embossed(k.slope, vP, X, Y, sun);
   return tone(fogged(mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.), vP)) * (1. + h * (h > 0. ? .4 : .32));
 }
@@ -151,7 +151,7 @@ void main() {
   }
   if (!road) { size = vec2(1.5); d = vec2(.8, .6); A = mat2(d.x, -d.y, d.y, d.x); k = coatAlong(A * p, size, A * dx, A * dy); o = k.off * A; }
   vec3 X = vec3(d.x, 0., d.y), Y = vec3(-d.y, 0., d.x), C = vec3(p.x + o.x, vP.y - dot(o, N.xz) / max(N.y, .3), p.y + o.y);
-  float here = coated(C, k.id.y, -k.off / (size * vec2(.4, .1)));
+  float here = coated(vP, C, k.id.y, -k.off / (size * vec2(.4, .1)));
   if (here < 1.) c = paper(vP, N, 1.);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C), here);
   gl_FragColor = vec4(c, 1.);
@@ -161,7 +161,7 @@ const SIZES = [.16, .32, .64, 1.28, 2.56];             // meters from one stroke
 
 export function makeGround(kit) {
   const { stage, U, GLSL } = kit;
-  const earth = makeEarth(kit, LAP);
+  const earth = makeEarth(kit);
   const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const under = new T.ShaderMaterial({

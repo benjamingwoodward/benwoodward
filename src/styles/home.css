@@ -9,8 +9,8 @@ html.glides { scroll-behavior: smooth; }
 .to-story { position: fixed; z-index: 100; top: 10px; left: 10px; padding: 12px 18px; background: var(--ink); color: var(--paper); font-family: var(--font-display); transform: translateY(-200%); }
 .to-story:focus { transform: none; }
 
-/* The same sheet turned to the plan: light lines on ink blue paper. */
-.plan { --paper: var(--blue); --print: var(--blue); --ink: var(--chalk); --ink-soft: var(--chalk-soft); background: var(--paper); color: var(--ink); }
+/* The same sheet turned to the plan: light lines on ink blue paper. A printer keeps to white paper. */
+@media screen { .plan { --paper: var(--blue); --print: var(--blue); --ink: var(--chalk); --ink-soft: var(--chalk-soft); background: var(--paper); color: var(--ink); } }
 
 /* While somebody drives, no finger and no wheel moves the page. */
 html.driving { overflow: hidden; overscroll-behavior: none; }
@@ -20,8 +20,8 @@ html.driving { overflow: hidden; overscroll-behavior: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Printed, or saved as a PDF: only the story, with its blue pages. */
+/* Printed, or saved as a PDF: the name and the story, on white paper. */
 @media print {
+  :root { --paper: #fff; }
   #world, .to-story { display: none; }
-  .plan, .site-end { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

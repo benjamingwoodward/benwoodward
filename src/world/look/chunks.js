@@ -6,8 +6,8 @@ import { FLOATS, lengthOf, liftByte, widthOf, WORDS } from './pack.js';
     middle, radius: a ball around it. facing, low, limit: they tell whether it is turned away, see `collect` in crowd.js. samples: where it starts in `reach`. */
 export const CHUNK = { first: 0, count: 1, x: 2, y: 3, z: 4, step: 5, middle: 6, radius: 9, facing: 10, low: 13, limit: 14, samples: 15, size: 16 };
 /** `reach` has one byte for every so many strokes: from how far the next ones can be seen. */
-export const SAMPLE = 16;
-/** `broad` has one number for every so many strokes: how wide the widest of them is, in meters. crowd.js draws them in blocks of the same size. */
+export const SAMPLE = 4;
+/** crowd.js draws the strokes in blocks of so many at most. `blocks` has two numbers for each: how wide the widest stroke is, and how long the longest, in meters. */
 export const BROAD = 32;
 
 const FEW = 72;                                        // groups smaller than this are put together
@@ -53,12 +53,13 @@ function sorted(count, W, group, groups) {
 
 /**
  * strokes: a collection from pack.js. cell: the size of a chunk in meters.
- * Returns { count, a, b, chunks, reach, broad }: four and two words per stroke for the graphics card, CHUNK.size numbers per chunk, and see SAMPLE and BROAD.
+ * Returns { count, a, b, rough, chunks, reach, blocks }: four and two words per stroke for the graphics card, one for the processor (x, z, y and the width, 8 bits
+ * each), CHUNK.size numbers per chunk, and see SAMPLE and BROAD.
  */
 export function makeChunks({ count, floats: F, words: W }, { cell = 7 } = {}) {
   if (!count) return null;
   const { group, groups } = groupOf(count, F, cell), { order, from } = sorted(count, W, group, groups);
-  const a = new Uint32Array(count * 4), b = new Uint32Array(count * 2), rows = [], reach = [], broad = [];
+  const a = new Uint32Array(count * 4), b = new Uint32Array(count * 2), rough = new Uint32Array(count), rows = [], reach = [], blocks = [];
   for (let g = 0; g < groups; g++) {
     const first = from[g], end = from[g + 1];
     if (first === end) continue;
@@ -81,16 +82,17 @@ export function makeChunks({ count, floats: F, words: W }, { cell = 7 } = {}) {
       a[k * 4 + 1] = j | W[q] << 12;
       a[k * 4 + 2] = shape;
       a[k * 4 + 3] = W[q + 2] | liftByte(lift);
+      rough[k] = i >> 4 | h >> 4 << 8 | j >> 4 << 16 | shape >>> 18 << 24;
       b[k * 2] = W[q + 3];
       b[k * 2 + 1] = W[q + 4];
     }
     rows.push(first, end - first, ...lo, step, ...middle, radius, u, v, w, low, Math.cos(Math.min(Math.PI, BACK + Math.acos(Math.max(-1, Math.min(1, spread))))), reach.length);
     for (let k = first; k < end; k += BROAD) {
-      let most = 0;
-      for (let i = k; i < Math.min(end, k + BROAD); i++) most = Math.max(most, W[order[i] * WORDS + 1] >>> 18 & 255);
-      broad.push(widthOf(most << 18));
+      let wide = 0, long = 0;
+      for (let i = k; i < Math.min(end, k + BROAD); i++) { const shape = W[order[i] * WORDS + 1]; wide = Math.max(wide, widthOf(shape)); long = Math.max(long, lengthOf(shape)); }
+      blocks.push(wide, long);
       for (let i = k; i < k + BROAD; i += SAMPLE) reach.push(i < end ? W[order[i] * WORDS] >>> 24 : 0);
     }
   }
-  return { count, a, b, chunks: new Float32Array(rows), reach: Uint8Array.from(reach), broad: Float32Array.from(broad) };
+  return { count, a, b, rough, chunks: new Float32Array(rows), reach: Uint8Array.from(reach), blocks: Float32Array.from(blocks) };
 }

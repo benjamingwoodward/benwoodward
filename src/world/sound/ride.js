@@ -30,9 +30,9 @@ const board = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math
 export class Ride {
   constructor(desk) {
     this.desk = desk;
-    this.muffler = new BiquadFilterNode(desk.context, { type: 'lowpass', frequency: 250, Q: .6 });
+    this.muffler = desk.filter({ type: 'lowpass', frequency: 250, Q: .6 });
     this.muffler.connect(desk.car);
-    this.motor = FIRES.map((_, i) => new Loop(desk, `motor:${i}`, this.muffler, { ease: .06 }));
+    this.motor = FIRES.map((_, i) => new Loop(desk, `motor:${i}`, this.muffler, { ease: .06, keep: true }));
     this.stones = PACES.map((_, i) => new Loop(desk, `cobble:${i}`, desk.car));
     this.tires = ['dirt', 'asphalt', 'grass', 'snow', 'deck', 'sand', 'ice', 'water'].map(name => new Loop(desk, name, desk.car, { hall: .04 }));
     this.scrape = new Loop(desk, 'scrape', desk.car, { hall: .05 });
@@ -169,6 +169,6 @@ export class Ride {
 
 /** Recordings of the same thing at different speeds: plays the two nearest, each at the right pitch, and fades between them. */
 function crossfade(loops, speeds, wanted, loud) {
-  const i = clamp(speeds.findLastIndex(speed => speed <= wanted), 0, speeds.length - 2), t = clamp(Math.log(wanted / speeds[i]) / Math.log(speeds[i + 1] / speeds[i]), 0, 1);
+  const i = clamp(speeds.filter(speed => speed <= wanted).length - 1, 0, speeds.length - 2), t = clamp(Math.log(wanted / speeds[i]) / Math.log(speeds[i + 1] / speeds[i]), 0, 1);
   loops.forEach((loop, k) => loop.set(loud * (k === i ? Math.cos(t * Math.PI / 2) : k === i + 1 ? Math.sin(t * Math.PI / 2) : 0), wanted / speeds[k]));
 }

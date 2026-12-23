@@ -1,8 +1,12 @@
-// Starts the 3D island behind the drawing, politely: after the page itself is done, and only where it can run.
+// Starts the 3D island behind the drawing, and only where it can run.
 // The state of the section tells the interface and the style sheet what is going on:
 // poster (nothing yet), ask (only after a click), loading, live, off (this visitor keeps the poster).
-type World = { start(section: HTMLElement): Promise<unknown> };
+import { insideApp } from "../world/apps.js";
+
+type World = { start(section: HTMLElement, options: { light: boolean }): Promise<unknown> };
 type Connection = { saveData?: boolean; effectiveType?: string };
+/** The addresses of main.js and of the scripts that it imports. The build writes them in here, see astro.config.mjs. */
+declare const WORLD_SCRIPTS: string[];
 
 const root = document.documentElement;
 const section = document.querySelector<HTMLElement>("#world")!;
@@ -10,22 +14,60 @@ const [load] = Object.values(import.meta.glob<World>("../world/main.js"));
 
 const prefers = (query: string) => matchMedia(query).matches;
 const { saveData = false, effectiveType = "" } = (navigator as Navigator & { connection?: Connection }).connection ?? {};
-const able = Boolean(load) && "WebGL2RenderingContext" in window && "DecompressionStream" in window;
-// The island weighs about six megabytes and it moves. Where that is not welcome, the drawing stays until somebody asks for more.
+// Whether this browser is new enough has been found out already, by a small script in Hud.astro that every browser understands.
+const able = Boolean(load) && section.dataset.state !== "off";
+// The island weighs about six megabytes and it moves. Where that is not welcome, the finished drawing stays until somebody asks for more.
 const quiet = saveData || effectiveType.includes("2g") || prefers("(prefers-reduced-data: reduce)") || prefers("(prefers-reduced-motion: reduce)");
+// On a slow connection as well. But there the scripts come in the meantime, so that the drive begins sooner after the click.
+const slow = effectiveType === "3g";
+
+// An iPhone ends a page that needs more memory than it can spare, and loads it again by itself. When that happens a second time, it shows nothing
+// but an error. So after a fall the island waits for a click and makes do with the least, and after two falls in the same tab the drawing stays.
+const FALLS = "island-falls";
+const falls = (() => { try { return Number(sessionStorage.getItem(FALLS)); } catch { return 0; } })();
+/**
+ * Counts the next fall in advance. Whoever leaves the page the usual way, or looks at something else, takes that back.
+ * Only phones and tablets load a page again by themselves. Elsewhere somebody may copy the tab, and the number with it.
+ */
+const keepWatch = (leaves = false) => {
+  const runs = prefers("(pointer: coarse)") && /loading|live/.test(section.dataset.state ?? "") && !document.hidden && !leaves;
+  try { sessionStorage.setItem(FALLS, String(falls + Number(runs))); } catch { /* private windows may forbid it, then nobody watches */ }
+};
+document.addEventListener("visibilitychange", () => keepWatch());
+addEventListener("pagehide", () => keepWatch(true));
+addEventListener("pageshow", () => keepWatch());
 
 /** Resolves after a while, or as soon as the device is online again. */
 const rest = (ms: number) => new Promise(done => navigator.onLine ? setTimeout(done, ms) : addEventListener("online", done, { once: true }));
-/** On a bad connection the scripts get a second and a third chance, like everything else that the island downloads. */
+/**
+ * Gets the scripts of the island. On a bad connection they have a second and a third chance, like everything else that the island downloads.
+ * fetch() asks for them, because Safari never forgets that an import has failed. The import then finds them in the cache of the browser.
+ */
 async function fetchWorld() {
-  for (const wait of [1000, 4000]) {
+  for (const wait of [1000, 4000, 0]) {
     try {
-      return await load();
-    } catch {
+      await Promise.all(WORLD_SCRIPTS.map(async address => {
+        const answer = await fetch(address);
+        if (!answer.ok) throw new Error(`${address} answered ${answer.status}`);
+        await answer.arrayBuffer();
+      }));
+      break;
+    } catch (error) {
+      if (!wait) throw error;
       await rest(wait);
     }
   }
   return load();
+}
+let world: Promise<World> | undefined;
+/** The same, but only once, unless it has failed. */
+const getWorld = () => world ??= fetchWorld().catch(error => { world = undefined; throw error; });
+
+/** What the island asks for first, see stage.js. It comes beside the scripts, because on a slow line every question that waits for an answer costs time. */
+function fetchFirst() {
+  for (const file of ["island.json", "places.json", ...["color", "mix-a", "mix-b", "shade", "lamps"].map(name => `ground-${name}.webp`), "shore.webp"]) {
+    document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "fetch", crossOrigin: "anonymous", fetchPriority: "low", href: `/world/${file}` }));
+  }
 }
 
 let started = false;
@@ -33,9 +75,11 @@ async function start() {
   if (started || !able) return;
   started = true;
   section.dataset.state = "loading";
+  keepWatch();
+  fetchFirst();
   try {
-    const world = await fetchWorld();
-    await world.start(section);
+    const island = await getWorld();
+    await island.start(section, { light: falls > 0 });
     section.dataset.state = "live";
   } catch {
     section.dataset.state = "off";
@@ -45,19 +89,22 @@ async function start() {
 
 const whenLoaded = (run: () => void) => { if (document.readyState === "complete") run(); else addEventListener("load", run, { once: true }); };
 
-if (!able) section.dataset.state = "off";
+if (!able || falls > 1) section.dataset.state = "off";
 else {
   section.addEventListener("start", start);
-  if (quiet) section.dataset.state = "ask";
+  if (section.querySelector<HTMLElement>(".hud")!.dataset.wish) start();          // somebody was faster than this script, see Hud.astro
   else {
+    if (quiet || slow || falls) section.dataset.state = "ask";
     // Whoever came for the article never downloads the island, unless they scroll up to it.
     const seen = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       seen.disconnect();
-      if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 2000 });
-      else setTimeout(start, 200);
+      if (slow) getWorld().catch(() => {}); else start();
     }, { threshold: 0.25 });
-    whenLoaded(() => seen.observe(section));
+    const watch = () => { if (!quiet && !falls) seen.observe(section); };
+    // With an address like /#finland, and for those who come back to the page, the browser is still on its way to the right place.
+    const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (location.hash || visit?.type !== "navigate") whenLoaded(watch); else watch();
   }
 }
 
@@ -67,6 +114,11 @@ const askAgain = () => {
 };
 addEventListener("online", askAgain);
 document.addEventListener("visibilitychange", askAgain);
+
+// Where a new tab may never open, a link takes this one. The way back leads here again.
+if (insideApp) addEventListener("click", ({ target }) => {
+  if (target instanceof Element) target.closest('a[target="_blank"]')?.removeAttribute("target");
+}, true);
 
 // Links glide to their chapter. An address like /#finland jumps there at once, because the island above it would start in passing.
 whenLoaded(() => setTimeout(() => root.classList.add("glides"), 300));

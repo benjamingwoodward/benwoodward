@@ -1,7 +1,7 @@
 // Water: a dark smooth ground, and on it long level dabs. Each dab takes one color from the mirrored picture at its middle. For the open sea see sea.js.
 import * as T from 'three';
 import { DAB } from './brushes.js';
-import { CELL, define, Field } from './field.js';
+import { CELL, define, enough, Field } from './field.js';
 import { GLINTS, makeGlints } from './glints.js';
 import { BRUSH } from './materials.js';
 import { CORNER } from './shapes.js';
@@ -15,7 +15,8 @@ uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShin
 /* What the water mirrors at P (see reflection.js for the picture). wave: how far it is bent, in parts of the picture. Where no land shows in the water it is only the sky.
    A painter's trick: near a bank reflections are pressed together, so that whole houses and their windows fit into a narrow river. */
 vec3 mirrored(vec3 P, vec2 wave, float blur) {
-  vec3 v = P - cameraPosition, d = normalize(vec3(v.x, abs(v.y) + length(v) * abs(wave.y), v.z)), sky = tone(skyColor(d) + northSheen(d));
+  vec3 sky = vec3(0.);
+  if (uMirrored < 1.) { vec3 v = P - cameraPosition, d = normalize(vec3(v.x, abs(v.y) + length(v) * abs(wave.y), v.z)); sky = tone(skyColor(d) + northSheen(d)); }
   if (uMirrored <= 0.) return sky;
   P.xz += normalize(cameraPosition.xz - P.xz) * clamp(offshore(P.xz) + .4, 0., 12.) * 1.15; vec4 m = uMirrorM * vec4(P, 1.);
   return mix(sky, textureLod(uMirror, clamp(m.xy / m.w + wave, .002, .998), blur).rgb, uMirrored);
@@ -125,11 +126,15 @@ void main() {
 const FLAT = /* glsl */`
 varying vec3 vP;
 void main() {
-  float here = flooded(vP), coast = offshore(vP.xz); vec3 c = vec3(0.);
+  float here = flooded(vP), coast = offshore(vP.xz), open = max(smoothstep(20., 60., coast), uGold); vec3 c = vec3(0.), near = c, far = c;
   if (here < 1.) c = chart(vP);
   if (here > 0.) {
-    vec2 q = vP.xz * .7 + uTime * vec2(.04, .07), r = vec2(noise(q * 1.3) - .5, noise(q * 1.7 + 9.) - .5);
-    c = mix(c, shallow(mix(waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80, openSea(vP, vec4(.5)), max(smoothstep(20., 60., coast), uGold)), coast), here);
+    if (open < 1.) {
+      vec2 q = vP.xz * .7 + uTime * vec2(.04, .07), r = vec2(noise(q * 1.3) - .5, noise(q * 1.7 + 9.) - .5);
+      near = waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80;
+    }
+    if (open > 0.) far = openSea(vP, vec4(.5));
+    c = mix(c, shallow(mix(near, far, open), coast), here);
     if (uDawn.w > 0.) {                                // the first gold is brushed on in level pulls, so its edge is frayed
       float pull = floor(dot(vP.xz, vec2(-uRight.z, uRight.x)) / 1.3 + 2. * noise(vP.xz * .05));
       c = mix(c, vec3(1., .56, .32), .45 * morning(vP.xz + uDawn.xy * (hash4(vec2(pull, 3.)).x - .5) * 40.).y);
@@ -150,7 +155,7 @@ export function makeWater(kit) {
   const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LEAST, ABOVE, LAYERS, LEAN, EDGE })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${WATER}${GLINTS}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const flat = new T.Mesh(new T.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), under),
-    field = new Field(strokes, { sizes: SIZES, wide: .30, least: LEAST, low: 0, high: 0, edge: EDGE, land: stage.ground, wet: true });
+    field = new Field(strokes, { sizes: SIZES, wide: .30, least: LEAST, low: 0, high: 0, edge: EDGE, land: stage.ground, wet: true, share: facing => enough(.55, facing, LEAN, LAYERS), aloft: 4 });
   flat.name = 'water';
   field.group.name = 'water strokes';
   return { flat, field, dispose() { field.dispose(); for (const thing of [under, strokes, flat.geometry]) thing.dispose(); } };

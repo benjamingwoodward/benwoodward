@@ -20,7 +20,8 @@
 //   arrive('all')           everything shall be finished
 //   arrive('here', x, z, radius)   from now on exactly this circle is finished, and those told right after it. The rest is a sketch (again)
 //   finish()                optional: the sketch itself is complete at once, no line is still being drawn
-//   shake(at, strength)     optional: something has hit the tree at this point, from 0 to 1
+//   shake(at, strength, way)   optional: something has hit the tree at this point, from 0 to 1. way: [x, z], where the push goes. Without it, the way of the car
+//   shed(tree)              optional: this tree, one of the solids, loses snow or leaves, see look/air/shaken.js
 //   burst(kind, count, at, options)   optional: throws confetti, snow or drops into the air, see look/air/spray.js
 //   dispose()
 // No shader may use more than 16 textures: that is all WebGL 2 promises, and iPhones have no more. The one of the ground uses 14.
@@ -28,27 +29,36 @@ import * as T from 'three';
 import { makeLamplight } from './lamplight.js';
 import { makeLight } from './light.js';
 import { makeShadow } from './shadow.js';
-import { openStage } from './stage.js';
+import { breathe, openStage } from './stage.js';
 
 const ROAD = 30, AIR = 70;                             // meters above the sea: up to here the camera has the light of the road, and from here on that of the air
+
+/** Sends the pictures of the ground to the graphics card, one after the other, so that the first picture does not have to wait for all of them. */
+async function sendMaps({ maps, renderer }) {
+  for (const map of Object.values(maps)) if (map.image) { await breathe(); renderer.initTexture(map); }
+}
 
 /**
  * Resolves when the first picture can be drawn. What loads slowly joins later, without a pause.
  *   createLook  see above
  *   phone       a small device
+ *   frugal      as little memory as possible, see main.js
  *   casters     more objects that throw shadows
  * The other options go to openStage.
  */
-export async function openView(canvas, createLook, { phone = false, ...options } = {}) {
-  const stage = await openStage(canvas, { phone, helpers: phone ? 2 : 4, fineFrom: phone ? 24 : 36, ...options }), { U, camera, renderer, car } = stage;
-  const look = await createLook(stage), casters = [...look.casters], light = makeLight(U, look.lights, look.air, look.morning), lamplight = makeLamplight(stage.maps, stage.ground.info);
-  const shadow = makeShadow(stage, { size: phone ? 2048 : 4096, casters });
+export async function openView(canvas, createLook, { phone = false, frugal = false, ...options } = {}) {
+  const stage = await openStage(canvas, { phone, frugal, helpers: frugal ? 1 : phone ? 2 : 4, fineFrom: phone ? 24 : 36, ...options }), { U, camera, renderer, car } = stage;
+  const lamplight = await makeLamplight(stage.maps, stage.ground.info);                // before anything is drawn, because then the page forgets these pictures
+  const look = await createLook(stage), casters = [...look.casters], light = makeLight(U, look.lights, look.air, look.morning);
+  const shadow = makeShadow(stage, { size: frugal ? 1024 : phone ? 2048 : 4096, casters });
   const sky = new T.Vector3(), lamp = new T.Vector3();
   let first = true;
   stage.on('place', part => { if (!part.fine) shadow.refresh(); });
   stage.on('planted', shadow.refresh);
   const warm = look.warm?.();                          // shaders are translated in the background while the shapes are on their way
+  const sent = sendMaps(stage);
   await stage.load(look.dress);
+  await sent;
   await (warm ?? renderer.compileAsync(look.scene, camera));
   if (look.paint) stage.paint(look.paint);
 

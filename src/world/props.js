@@ -375,7 +375,12 @@ export function makeProps({ solids, floor, emit }) {
       tumble(p, dt);
     }
     // From the lowest to the highest, so that everything in a stack knows whether it stands on something firm.
-    order.sort((a, b) => a.cy - b.cy);
+    for (let i = 1; i < order.length; i++) {           // they hardly ever change places, so this has next to nothing to do
+      const p = order[i];
+      let k = i;
+      while (k && order[k - 1].cy > p.cy) order[k] = order[--k];
+      order[k] = p;
+    }
     for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) {
       const a = order[i], b = order[j], reach = a.reach + b.reach;
       if ((a.asleep && b.asleep) || Math.abs(a.cx - b.cx) > reach || Math.abs(a.cz - b.cz) > reach || b.cy - a.cy > reach) continue;
@@ -385,8 +390,6 @@ export function makeProps({ solids, floor, emit }) {
 
   return {
     list, add, step, push,
-    /** Everything back in its place, at once. */
-    tidy: () => list.forEach(goHome),
     /** seen(x, y, z, radius): is this place in the picture? Then nothing goes home there. The camera has one: chase.sees. */
     set seen(fn) { seen = fn; },
   };

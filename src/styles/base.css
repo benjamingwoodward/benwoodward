@@ -30,7 +30,6 @@
   --line: 1.25px;
   --corner: 2px;
   --grid: 22px;                           /* graph paper: one square */
-  --lift: 0 1px 2px #0f235233, 0 10px 28px #0f235226;
 
   /* spacing: the air at the sides of a page */
   --gutter: clamp(20px, 5vw, 72px);

@@ -4,7 +4,6 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview",
     "check": "astro check",
     "photos": "node scripts/photos.mjs",
     "drawing": "node scripts/draw-island.mjs",

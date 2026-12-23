@@ -164,23 +164,3 @@ def bench(k, w=1.5, at=(0, 0, 0), rz=0, col='oak', legs='char', snow=0):
         for i in range(2): k.box(w, .04, .12, (0, .22 + i * .03, .58 + i * .17), (-10, 0, 0), col, m='wood', b=.01, seg=1, j=.05)
         for s in (1, -1): k.tube([(s * w * .38, -.18, 0), (s * w * .38, -.16, .41), (s * w * .38, .20, .41), (s * w * .38, .30, .88)], .022, col=legs, m='metal', n=6, round=False); k.tube([(s * w * .38, .20, .41), (s * w * .38, .24, 0)], .022, col=legs, m='metal', n=6, round=False)
         if snow: k.box(w - .04, .40, snow, (0, 0, .46), col='snow', m='snow', b=snow * .45, seg=2)
-
-def fence(k, points, h=.85, gap=1.6, col='driftwood', rails=2, snow=0, ground=None):
-    """Posts and rails that follow the ground. ground: a function (x, y) -> z."""
-    g = ground or (lambda x, y: 0); q = random.Random(3)
-    for a, b in zip(points, points[1:]):
-        L = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, round(L / gap)); P = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]; P = [(x, y, g(x, y)) for x, y in P]
-        for x, y, z in P: k.box(.11, .11, h + .25, (x, y, z - .25), (q.uniform(-2, 2), q.uniform(-2, 2), q.uniform(0, 90)), col, m='wood', b=.02, seg=1, j=.06)
-        for (x, y, z), (u, v, w) in zip(P, P[1:]):
-            for i in range(rails):
-                zz = h * (.92 - i * .40); k.tube([(x, y, z + zz), (u, v, w + zz)], .036, col=col, m='wood', n=6, round=False, j=.06)
-                if snow and i == 0: k.tube([(x, y, z + zz + .05), (u, v, w + zz + .05)], snow * .5, col='snow', m='snow', n=6, round=False)
-
-def signpost(k, id, w=1.5, h=1.0, z=1.15, col='walnut', roof_col='char', at=(0, 0, 0), rz=0, snow=0, **kw):
-    """A small roofed board for a photo or a page. The browser fills panel `id`."""
-    with k.at(*at, rz=rz):
-        for s in (1, -1): k.box(.10, .10, z + h + .22, (s * (w / 2 + .09), .02, 0), col=col, m='wood', b=.014, seg=1)
-        k.box(w + .14, .06, h + .14, (0, .02, z - .07), col=col, m='wood', b=.012, seg=1); k.panel(id, w, h, (0, -.016, z + h / 2), **kw)
-        for s in (1, -1): k.box(w + .5, .32, .045, (0, s * .13, z + h + .20), (s * 24, 0, 0), roof_col, m='shingle', b=.01, seg=1)
-        if snow: k.box(w + .48, .48, snow, (0, 0, z + h + .25), col='snow', m='snow', b=snow * .45, seg=3)
-        k.solid(0, 0, w + .3, .2, h=2)

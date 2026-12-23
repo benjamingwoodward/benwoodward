@@ -3,7 +3,8 @@
    cards are warm paper, laid on the picture. Colors, lettering and motion are in src/styles/base.css. Sizes are in em, so everything grows with --unit. */
 .hud {
   /* letters grow with the setting of the visitor, but only as far as the window has room for them. In the article below there is no such limit */
-  --most: max(min(16px, 5vw, 5svh), min(3svh, 5.9vw));
+  --svh: 1vh; @supports (height: 1svh) { --svh: 1svh; }          /* a hundredth of the height that is always free */
+  --most: max(min(16px, 5vw, 5 * var(--svh)), min(3 * var(--svh), 5.9vw));
   --unit: min(clamp(1rem, .4vw + .6875rem, 1.375rem), var(--most));
   --edge: 1.75em;                         /* the space left, right and above the island. At the end it is a frame of paper around the picture */
   --rough: .9em;                          /* how far the edge of the paint is uneven */
@@ -17,6 +18,7 @@
   --under: env(safe-area-inset-bottom, 0px);
   position: absolute; inset: 0; z-index: 2; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); overflow: clip; container-type: size; pointer-events: none; user-select: none; -webkit-user-select: none;
   font: 400 var(--unit)/1.5 var(--font-text); color: var(--chalk); -webkit-font-smoothing: antialiased;
+  @supports not (overflow: clip) { overflow: hidden; }
 
   :where(button, a) { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
   :where(button, a):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -34,22 +36,22 @@
   .view > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 
   /* ---- the drawing of the island: one for wide and one for upright windows. --drawn runs from 0 to 1, and every group of lines knows when it is its turn ---- */
-  .drawing { --drawn: 0; grid-area: 1 / 1; position: relative; }
+  .drawing { --drawn: 0; grid-area: 1 / 1; position: relative; z-index: -1; }          /* it comes after the name in the page, but lies under it */
   .drawing::before { content: ""; position: absolute; inset: 0 0 -100cqh; background: var(--sheet); }          /* the sheet itself goes on under the name */
   .draft { position: absolute; left: var(--edge); top: var(--edge); width: calc(100% - 2 * var(--edge)); height: calc(100% - var(--edge)); }
   @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */
   @container (orientation: portrait) { .wide { display: none; } }
   &[data-state="loading"] .drawing { animation: draw 3s ease-out both; }
-  [data-state="ask"] > & .drawing { animation: none; --drawn: 1; }
+  [data-state="ask"] > & .drawing, &[data-asked] .drawing { animation: none; --drawn: 1; }
   @media (prefers-reduced-motion: reduce) { .drawing { --drawn: 1; } }
   /* the island itself is there */
   &[data-live] .drawing { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
 
   /* ---- the names of the places, on the water around the island. All numbers are decimeters, as in the drawing (see Hud.astro) ---- */
   .names { grid-area: 1 / 1; position: relative; margin: var(--edge) var(--edge) 0; container-type: size; transition: opacity .25s; }
-  .names li { --meter: min(1000cqw / var(--wide), 1000cqh / var(--high)); position: absolute; left: calc(50% + var(--x) / 10 * var(--meter)); top: calc(50% + var(--y) / 10 * var(--meter)); font: 400 min(1.9 * var(--meter), 1.25em)/1 var(--font-display); letter-spacing: .05em; }
+  .names li { --meter: min(1000 * var(--cqw, 1cqw) / var(--wide), 1000 * var(--cqh, 1cqh) / var(--high)); position: absolute; left: calc(50% + var(--x) / 10 * var(--meter)); top: calc(50% + var(--y) / 10 * var(--meter)); font: 400 min(1.9 * var(--meter), 1.25em)/1 var(--font-display); letter-spacing: .05em; }
   /* the line down to the place, with a point at its end */
-  .names i { position: absolute; left: -.5px; top: 0; width: 1px; height: calc(var(--far) / 10 * var(--meter)); rotate: var(--turn); transform-origin: 50% 0; background: color-mix(in srgb, var(--chalk) 70%, var(--blue)); }
+  .names i { position: absolute; left: -.5px; top: 0; width: 1px; height: calc(var(--far) / 10 * var(--meter)); transform: rotate(var(--turn)); transform-origin: 50% 0; background: color-mix(in srgb, var(--chalk) 70%, var(--blue)); }
   .names i::after { content: ""; position: absolute; left: -2px; bottom: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--chalk); }
   .names button { position: absolute; left: 0; bottom: 0; padding: max(.45em, 23px - 1.3em) .1em .3em .4em; border-bottom: 1px solid color-mix(in srgb, var(--chalk) 70%, var(--blue)); text-transform: uppercase; white-space: nowrap; }
   .names [data-side="-1"] button { left: auto; right: 0; padding-inline: .4em .1em; }
@@ -68,11 +70,11 @@
   .names i { transition: clip-path .4s ease-out; }
   .names button { clip-path: inset(-8px); transition: clip-path .4s .3s ease-out; }
   .names li:not([data-written]) { visibility: hidden; i { clip-path: inset(100% -3px -3px); } button { clip-path: inset(-8px 100% -8px -8px); } }
-  [data-state="ask"] > & .names li { visibility: visible; i, button { clip-path: none; } }
+  [data-state="ask"] > & .names li, &[data-asked] .names li { visibility: visible; i, button { clip-path: none; } }
   /* on the road they are gone at once, and at the end the paint speaks for itself */
   &:not([data-state="loading"], [data-state="island"]) .names, .names[data-away] { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
   @container (max-width: 64rem) or (max-height: 42rem) { .names.wide { display: none; } }
-  .names.tall li { font-size: min(1em, 4.7cqw); }
+  .names.tall li { font-size: min(1em, 4.7 * var(--cqw, 1cqw)); }
   &:not([data-new]) .names.tall { display: none; }
 
   /* ---- the sheet below the picture ---- */
@@ -95,7 +97,7 @@
   &:not([data-page]):is([data-leaving="now"], :not([data-state="fly"], [data-state="drive"])) .rim { visibility: hidden; }
 
   /* ---- the page on the sheet: the opening, and at the summit the ending in the same place ---- */
-  .page { position: relative; z-index: 0; display: flex; align-items: flex-end; gap: 3em; padding: 1.5em var(--edge) calc(1.9em + var(--under)); }
+  .page { position: relative; z-index: 0; display: flex; align-items: flex-end; gap: 3em; padding: 1.5em var(--edge) calc(2.4em + var(--under)); }
   /* the sea fades out above the name, so that all words stand on calm paper */
   &:not([data-page]) .page::before { content: ""; position: absolute; z-index: -1; inset: -2em 0 0; background: linear-gradient(transparent, var(--blue) 2.5em); }
   &:not([data-page]) .ending, &[data-page] .opening { display: none; }
@@ -108,28 +110,53 @@
   .go { margin-left: auto; display: grid; grid-auto-flow: column; grid-template-rows: auto auto; align-items: center; justify-items: end; gap: .2em 1.9em; }
   .go .plain { padding: .4em .6em; margin-inline: -.6em; white-space: nowrap; }          /* "X" is wide enough for a finger as well */
   .first, .go > .drive { order: 1; grid-row: span 2; }
-  .first { display: grid; }
-  .first > * { grid-area: 1 / 1; }
+  .first { position: relative; display: grid; }
+  .opening.go { position: relative; margin-bottom: .5em; }
   .drive { position: relative; display: grid; place-items: center; min-width: 9em; min-height: max(48px, 2.4em); padding: 0 1.4em; color: var(--ink); font: 700 1.25em/1 var(--font-display); white-space: nowrap; background: var(--accent); }
   .drive[data-painted] { background: none; }
   .drive canvas { position: absolute; left: -.35em; top: 0; width: calc(100% + .95em); height: 100%; }
   .drive span { position: relative; }
-  .drive:active span { translate: 0 1px; }
+  .drive:active span { transform: translateY(1px); }
   .drive:focus-visible { outline-color: var(--paper); }
-  /* first the button is only a plan as well: a thin box, which says what is being drawn */
-  .soon { display: grid; place-items: center; border: 1px solid var(--line-soft); font: 400 1em/1 var(--font-display); white-space: nowrap; }
-  &[data-ready] .soon { display: none; }
-  &:not([data-ready]) .opening button { visibility: hidden; }
-  [data-state="ask"] > & { .opening button { visibility: visible !important; } .soon { display: none; } h1 { -webkit-text-fill-color: currentColor !important; } }
-  /* where the island cannot run, a picture of it stands here (see World.astro), and reading is the one thing to do */
+  /* first the button is only a plan as well: a thin box, with a bar that goes by the clock, faster at first and then slower and slower, so it never stands still. But it can be pressed already, and then it stays lit until the island is there */
+  .first::after { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
+  .first:active::after { border-width: 3px; }
+  .bar { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: 0 0; animation: fill 45s cubic-bezier(.1, .35, .2, 1) both; pointer-events: none; }
+  .first::after, .bar, .soon { transition: opacity .3s; }
+  .first .drive { transition: color .2s .15s; }                   /* when the paint reaches the word */
+  &:not([data-ready]) .first .drive { background: none; color: var(--paper); transition: none; }
+  &[data-ready] :is(.bar, .soon), &[data-ready] .first::after { opacity: 0; }
+  &:not([data-page]) .first .drive[data-chosen] { background: linear-gradient(var(--accent), var(--accent)) center / calc(100% - 10px) calc(100% - 10px) no-repeat; color: var(--ink); span { transform: translateY(1px); } }
+  .go .plain[data-chosen], .names button[data-chosen] { background: var(--accent); color: var(--ink); text-decoration: none; }
+  /* below it the wait tells the story, see Hud.astro. Its place is always there, so nothing ever moves */
+  .soon { position: absolute; right: 0; top: calc(100% + .35em); height: 1.6em; overflow: hidden; font: 400 .9375em/1.6 var(--font-display); color: var(--paper); white-space: nowrap; pointer-events: none; }
+  .soon ol { animation: roll ease-in-out both; }
+  .soon li { display: flex; align-items: center; justify-content: flex-end; gap: .5em; height: 1.6em; }
+  .soon b { font-weight: 700; color: var(--chalk); }
+  .soon svg { --fine: 0; flex: none; width: 1.6em; height: 1.6em; fill: none; stroke: var(--chalk); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+  .answer { position: absolute; inset: 0; background: var(--blue); text-align: right; opacity: 0; }
+  &[data-wish] .answer { opacity: 1; animation: answer 2.5s both; }
+  &[data-asked] .soon ol { animation-delay: .7s; }          /* the answer comes first, and then the first title */
+  &[data-ready] .soon ol { animation-play-state: paused; }
+  /* some visitors are asked first. Nothing is drawn for them until they say yes */
+  [data-state="ask"] > & {
+    .first .drive { background: var(--accent); color: var(--ink); }
+    .first::after, .bar, .soon { visibility: hidden; }
+    .bar, .soon ol { animation: none; }
+  }
+  [data-state="ask"] > & h1, &[data-asked]:not([data-ready]) h1 { -webkit-text-fill-color: currentColor !important; }
+  /* where the island cannot run, a picture of it stands here (see World.astro), reading is the one thing to do, and a line says why */
+  .why { display: none; position: absolute; right: 0; top: calc(100% + .4em); width: max-content; max-width: 17em; font: 400 .9375em/1.4 var(--font-display); color: var(--paper); text-align: right; text-wrap: balance; }
   [data-state="off"] > & {
-    .drawing, .names, .first, .opening button { display: none; }
-    .opening .plain { grid-row: span 2; display: grid; place-items: center; min-height: max(48px, 2.4em); margin: 0; padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; }
+    .drawing, .names, .first, .soon, .opening button { display: none; }
+    .opening a.plain { grid-row: span 2; display: grid; place-items: center; min-height: max(48px, 2.4em); margin: 0; padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; }
+    .why { display: block; }
+    .opening.go { margin-bottom: 1.5em; }
     h1 { -webkit-text-fill-color: currentColor !important; }
   }
   @media (scripting: none) {
-    .drawing, .names, .first, .opening button { display: none; }
-    .opening .plain { grid-row: span 2; display: grid; place-items: center; min-height: max(48px, 2.4em); margin: 0; padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; }
+    .drawing, .names, .first, .soon, .opening button { display: none; }
+    .opening a.plain { grid-row: span 2; display: grid; place-items: center; min-height: max(48px, 2.4em); margin: 0; padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; }
     h1 { -webkit-text-fill-color: currentColor !important; }
   }
   @media (forced-colors: active) { h1 { -webkit-text-fill-color: currentColor !important; } .drive { border: 1px solid; } .drive canvas { display: none; } }
@@ -146,11 +173,11 @@
   .track li { position: absolute; left: calc(var(--at) * 100%); top: var(--y); }
   /* two stops may be close to each other: then their buttons are narrower, and none lies on the other */
   .track button { --width: min(2.6em, var(--room) * 100cqw); position: absolute; width: var(--width); height: 2.4em; margin: -1.2em calc(var(--width) / -2); }
-  .track button::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: .8em; height: .8em; margin: -.4em; border-radius: 50%; border: var(--line) solid var(--chalk); background: var(--blue); transition: scale var(--quick) var(--ease); }
+  .track button::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: .8em; height: .8em; margin: -.4em; border-radius: 50%; border: var(--line) solid var(--chalk); background: var(--blue); transition: transform var(--quick) var(--ease); }
   .track .reached button::before { background: var(--paper); border-color: var(--paper); }
-  .track button span { position: absolute; left: 50%; bottom: 2.7em; translate: calc(var(--at) * -100%) 0; padding: .35em .75em; background: var(--blue); font: 400 .9375em/1.3 var(--font-display); white-space: nowrap; opacity: 0; transition: opacity var(--quick); pointer-events: none; }
+  .track button span { position: absolute; left: 50%; bottom: 2.7em; transform: translateX(calc(var(--at) * -100%)); padding: .35em .75em; background: var(--blue); font: 400 .9375em/1.3 var(--font-display); white-space: nowrap; opacity: 0; transition: opacity var(--quick); pointer-events: none; }
   @media (pointer: coarse) { .track button span { bottom: 4.6em; } }          /* above the finger */
-  .track button:is([data-down], :focus-visible) { &::before { scale: 1.35; } span { opacity: 1; } }
+  .track button:is([data-down], :focus-visible) { &::before { transform: scale(1.35); } span { opacity: 1; } }
   .track .car { position: absolute; left: 0; top: var(--y); width: 2.7em; height: 1.17em; margin: -.95em -1.35em; pointer-events: none; fill: var(--paper); stroke: var(--blue); stroke-width: 9; paint-order: stroke; transform: translateX(calc(var(--at, .01) * 100cqw)) scaleX(var(--face, 1)); }
   .track .view { display: none; }
 
@@ -172,7 +199,7 @@
     .track li { left: calc(var(--turn) / 9 * 100%); }
     .track .view { --inner: var(--ink); }
     .track button { --room: 1; }
-    .track button span { bottom: auto; top: 2em; translate: -50% 0; padding: 0; opacity: 1; background: none; }
+    .track button span { bottom: auto; top: 2em; transform: translateX(-50%); padding: 0; opacity: 1; background: none; }
   }
 
   /* ---- the corners ---- */
@@ -184,7 +211,7 @@
   .label b { display: inline-block; min-width: 1.3em; color: var(--paper); font-weight: 700; }
   /* a card says the age itself: meanwhile this one slides behind the name */
   .label .age { padding-left: 0; transition: transform var(--quick) var(--ease), visibility 0s; }
-  &:has(> .slot) .age { transform: translateX(-100%); visibility: hidden; transition: transform var(--quick) var(--ease), visibility 0s var(--quick); }
+  &[data-card] .age { transform: translateX(-100%); visibility: hidden; transition: transform var(--quick) var(--ease), visibility 0s var(--quick); }
   .tools { right: 1.75em; max-width: calc(100% - 2em); flex-wrap: wrap; justify-content: flex-end; }          /* very large text needs a second row */
   .tools > * { display: flex; align-items: center; justify-content: center; gap: .55em; padding: .4em 1em; min-width: 2.75em; min-height: 2.75em; white-space: nowrap; }
   .tools > * + * { border-left: 1px solid color-mix(in srgb, var(--chalk) 25%, var(--blue)); }
@@ -197,8 +224,8 @@
   /* it is never higher than the picture. If there is more to read, the text scrolls, and the last line of the card stays where it is */
   .card { --behind: var(--paper); --side: 1.6em; --top: 1.4em; --tall: 5.2em; position: relative; min-height: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; pointer-events: auto; }
   /* a pull on the card drives on (hud.js), so the browser leaves it alone, except where a text can scroll */
-  .card, .body { touch-action: none; }
-  .card[data-long] .body { touch-action: pan-y; }
+  .card, .body, .chart { touch-action: none; }
+  .card[data-long] .body, .island[data-long] { touch-action: pan-y; button { touch-action: auto; } }
   .card::before { content: ""; position: absolute; z-index: 1; inset: 0; border: var(--line) solid var(--ink); pointer-events: none; }
   .body { min-height: 0; padding: var(--top) var(--side) .3em; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, var(--paper)) transparent; }
   /* the age stands between two guide lines like the lettering on a plan. First its center lines are drawn, then it is painted */
@@ -233,7 +260,7 @@
   .strip .pencil { filter: brightness(.88) contrast(1.6); }
   .print canvas { position: absolute; inset: -.15em; width: calc(100% + .3em); height: calc(100% + .3em); }
   /* a single upright photo stands beside the numbers */
-  .card:not(.beside) .body:has(.facts + .prints > :only-child) {
+  .card:not(.beside) .body[data-lone] {
     display: grid; grid-template-columns: minmax(0, 1fr) 9em; column-gap: 1.6em;
     > * { grid-column: span 2; }
     > :is(.facts, .prints) { grid-column: auto; align-content: start; }
@@ -249,13 +276,14 @@
   .foot [data-seen] { display: none; }                   /* "2 photos": both of them are on the card already */
 
   /* ---- the map: the same drawing, and a pole with a name over every place ---- */
-  .chart { --drawn: 1; position: absolute; inset: 0 1.75em calc(var(--strip) + var(--under)) auto; width: min(46em, 54vw, 104vh); height: fit-content; margin: auto; padding: 1em 1.25em .75em; overflow: hidden; background: var(--squares), var(--blue); font-size: min(1em, 4.7cqw); pointer-events: auto; }
+  .chart { --drawn: 1; position: absolute; inset: 0 1.75em calc(var(--strip) + var(--under)) auto; display: flex; flex-direction: column; width: min(46em, 54vw, 104vh); height: fit-content; max-height: calc(100cqh - var(--strip) - var(--under)); margin: auto; padding: 1em 1.25em .75em; overflow: hidden; background: var(--squares), var(--blue); font-size: min(1em, 4.7cqw); pointer-events: auto; }
   .chart::after { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
   &[data-map] :is(.slot, [data-hint]) { visibility: hidden; }
-  .island { --name: 1.7em; position: relative; display: grid; padding-top: calc(var(--rows, 4) * var(--name) + .4em); }
+  .island { --name: 1.7em; position: relative; display: grid; min-height: 0; padding-top: calc(var(--rows, 4) * var(--name) + .4em); }
+  .island[data-long] { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }          /* only in the lowest windows, see map.js */
   /* the drawing alone says how high the map is. The paint lies exactly on it, over the land and under the lines */
   .island > svg { grid-area: 1 / 1; position: relative; width: 100%; height: auto; }
-  .island > canvas { grid-area: 1 / 1; position: absolute; inset: 0; width: 100%; height: 100%; }
+  .island > canvas { grid-area: 1 / 1 / 2 / 2; position: absolute; inset: 0; width: 100%; height: 100%; }
   .area { display: none; }
   .island li { position: absolute; left: var(--x); top: calc((var(--rows) - var(--row) + 1) * var(--name)); height: calc(var(--y) + (var(--row) - 1) * var(--name) + .4em); border-left: 1px solid color-mix(in srgb, var(--chalk) 70%, var(--blue)); }
   .island li::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: .6em; height: .6em; margin: -.3em; border: var(--line) solid var(--chalk); border-radius: 50%; background: var(--blue); }
@@ -270,7 +298,7 @@
 
   /* ---- slips: hints and messages ---- */
   [role="status"] { position: absolute; }
-  .slip { position: absolute; bottom: calc(100% - var(--floor, 100% - var(--strip)) + 1.5em); left: var(--middle, 50%); translate: -50% 0; padding: .95em 1.5em; background: var(--blue); font: 400 1em/1.3 var(--font-display); white-space: nowrap; }
+  .slip { position: absolute; bottom: calc(100% - var(--floor, 100% - var(--strip)) + 1.5em); left: var(--middle, 50%); transform: translateX(-50%); padding: .95em 1.5em; background: var(--blue); font: 400 1em/1.3 var(--font-display); white-space: nowrap; }
   .tip { position: absolute; left: 0; top: 0; padding: .35em .75em; background: var(--blue); color: var(--paper); font: 400 .9375em/1.3 var(--font-display); white-space: nowrap; }
   .slip::before { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
   .hint { display: flex; align-items: center; gap: 1.4em; }
@@ -282,9 +310,10 @@
   .hint svg { width: 3.6em; height: 3.6em; }
   .thumb { fill: var(--accent); stroke: none; transform: translate(9px, -8px); animation: drag 3.6s ease-in-out infinite; }
   &:not([data-state="fly"]) .skip { display: none; }
+  .skip { animation: come .2s .3s both; }                /* first the button that stood here has to go */
   /* a message lies neither on a hint nor on "Skip" */
-  &:has([data-note]:not([hidden])) [data-hint] { visibility: hidden; }
-  &[data-state="fly"] [data-note] { translate: -50% -4em; }
+  &[data-told] [data-hint] { visibility: hidden; }
+  &[data-state="fly"] [data-note] { transform: translate(-50%, -4em); }
 
   /* ---- photos, large ---- */
   /* no pinching: the page would stay enlarged on the road, where two fingers look around */
@@ -292,9 +321,9 @@
   .photos { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--squares), var(--blue-deep); color: var(--chalk); user-select: text; -webkit-user-select: text; pointer-events: auto; }
   .photos::backdrop { background: #0f2352; }
   .strip { position: absolute; inset: 0 0 var(--under); display: flex; align-items: center; gap: 3em; overflow: auto hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
-  .strip::before, .strip::after { content: ""; flex: 0 0 50vw; }
+  .strip::before, .strip::after { content: ""; flex: 0 0 50vw; height: 1px; }
   .strip figure { flex: none; scroll-snap-align: center; transform-origin: 0 0; }
-  .strip img { width: auto; height: auto; max-width: min(92vw, 60em); max-height: calc(100svh - 9.5em - var(--under)); background-size: cover; }
+  .strip img { width: auto; height: auto; max-width: min(92vw, 60em); max-height: calc(100 * var(--svh) - 9.5em - var(--under)); background-size: cover; }
   .strip figcaption { padding: .9em 0 1em; font-style: italic; }
   /* below the photos, where no picture can be behind them */
   .place, .turn { position: absolute; bottom: calc(var(--under) + .2em); height: 2.9em; display: grid; place-items: center; }
@@ -310,8 +339,9 @@
   /* ---- what is under the mouse. Not for fingers: they are gone after the touch, and all this would stay ---- */
   @media (hover: hover) and (pointer: fine) {
     .plain:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+    .first:not(:active):hover::after { border-width: 2px; }
     .names button:hover { color: var(--paper); border-color: var(--accent); }
-    .track button:hover { &::before { scale: 1.35; } span { opacity: 1; } }
+    .track button:hover { &::before { transform: scale(1.35); } span { opacity: 1; } }
     .tools > :not([aria-expanded="true"], [data-tell="wheel"][aria-pressed="true"]):hover { color: var(--paper); }
     .print:hover img:not(.pencil) { filter: brightness(1.06); }
     .island button:hover { border-bottom: 2px solid var(--accent); }
@@ -328,6 +358,12 @@
     .page > p { grid-column: 1; max-width: 36em; }
     .go { grid-area: 1 / 2 / span 2; grid-auto-flow: row; grid-template: auto 2.05em / auto auto; justify-items: center; gap: .3em 1.4em; }
     .first, .go > .drive { order: 0; grid-area: auto / span 2; justify-self: stretch; }
+    .opening.go { grid-template-rows: auto auto 2.05em; margin-bottom: 0; }
+    .soon { position: relative; top: 0; order: 0; grid-area: auto / span 2; justify-self: stretch; li { justify-content: flex-start; } .answer { text-align: left; } }
+    .why { position: static; grid-area: 2 / 1 / 4 / 3; align-self: start; width: auto; text-align: center; }
+    [data-state="off"] > & .opening.go { margin-bottom: 0; }
+    [data-state="off"] > & .opening a.plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; }
+    @media (scripting: none) { .opening a.plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; } }
   }
 
   /* ---- low windows ---- */
@@ -341,9 +377,13 @@
     .page > p { margin: 0; max-width: 24em; }
     .go { margin: 0; grid-auto-flow: row; grid-template: auto 2.75em / 1fr 1fr; justify-items: center; gap: .3em; }
     .first, .go > .drive { order: 0; grid-area: auto / span 2; justify-self: stretch; }
+    .opening.go { grid-template-rows: auto auto 2.75em; margin-bottom: 0; }
+    .soon { position: relative; top: 0; order: 0; grid-area: auto / span 2; justify-self: stretch; margin: .3em 0 -.5em; font-size: min(.9375em, 4.4cqw); li { justify-content: flex-start; } .answer { text-align: left; } }
     .go .plain { padding: .75em; }
-    [data-state="off"] > & .opening .plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; }
-    @media (scripting: none) { .opening .plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; } }
+    .why { position: static; grid-area: 2 / 1 / 4 / 3; justify-self: start; align-self: start; width: auto; max-width: none; margin-top: .3em; text-align: left; }
+    [data-state="off"] > & .opening.go { margin-bottom: 0; }
+    [data-state="off"] > & .opening a.plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; }
+    @media (scripting: none) { .opening a.plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; } }
     .label { left: 1em; }
     .label .age { display: none; }
     .tools { right: 1em; }
@@ -352,9 +392,9 @@
     .slot { left: 0; width: auto; max-width: 40em; margin: auto; padding: 0; justify-content: flex-end; }
     .card { --side: 1.25em; --top: 1.1em; max-height: 45cqh; }
     /* above a card a hint is one low line, so that the car stays free */
-    &:has(> .slot) [data-hint] { bottom: calc(100% - var(--floor) + .75em); padding-block: .5em; > :not(p) { display: none; } }
+    &[data-card] [data-hint] { bottom: calc(100% - var(--floor) + .75em); padding-block: .5em; > :not(p) { display: none; } }
     .foot { padding-block: 0 .5em; }
-    .chart { inset: auto 0 calc(var(--strip) + var(--under)); width: auto; max-width: 40em; margin: 0 auto; padding: .6em 1em 2.6em; }
+    .chart { inset: auto 0 calc(var(--strip) + var(--under)); width: auto; max-width: 40em; max-height: calc(100cqh - var(--strip) - var(--under) - 3.4em); margin: 0 auto; padding: .6em 1em 2.6em; }
     .chart::after { border-width: var(--line) 0 0; }
     &[data-page]:not([data-state="fly"], [data-state="drive"]) .track { display: none; }
   }
@@ -370,13 +410,13 @@
     --edge: 1em; --strip: 2.5em; --pen: 2.6;
     --lens: max(1em, env(safe-area-inset-right, 0px) - .5em);          /* the camera looks through the middle of the short side: no words there */
     .track { --y: 1.45em; }
-    h1 { font-size: min(7vw, 12.5vh); }
+    h1 { font-size: min(6.4vw, 12.5vh); }
     .page { padding-top: .6em; padding-bottom: calc(.8em + var(--under)); }
     .page > p { font-size: .9375em; }
-    .slot { padding: 3em var(--lens) .8em 1em; width: calc(25em + var(--lens)); max-width: 50vw; }
+    .slot { padding: 3em var(--lens) .8em 1em; width: calc(27em + var(--lens)); max-width: 50vw; }
     .card { --side: 1.25em; }
     .chart { right: var(--lens); width: min(66vw, 120vh - 4em); padding: .6em 1em .5em; }
-    .island { --name: max(1.7em, 24px); font-size: min(1em, 3.9vh); }
+    .island { --name: max(1.7em, 24px); font-size: min(1em, 3.9vh); button { font-size: max(12px, .9375em); } }
     &[data-map] :is(.tools, .age) { visibility: hidden; }          /* the map lies on them */
     .text { font-size: .9375em; }
     .foot { padding-block: 0 .1em; }
@@ -431,7 +471,9 @@
     .years:not([data-photos]) + h2 { margin-right: 2.6em; }          /* the drawing */
     .prints { display: none; }
     .foot [data-seen] { display: block; }
-    .text { margin-top: .5em; font-size: .9375em; }
+    .text { margin-top: .35em; font-size: .9375em; line-height: 1.33; }
+    .facts { margin-top: .5em; span { line-height: 1.25; } }
+    .measure { margin-block: .1em; }
   }
   @container (min-width: 40rem) and (orientation: portrait) { .card.beside:not(.dense) { --tall: min(12.5cqh, 7em); } .text { max-width: 36em; } }
 }
@@ -443,10 +485,14 @@
 .island-lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
 .small-view * { vector-effect: non-scaling-stroke; }
 .small-view .on-paint { stroke: var(--inner, currentColor); }
+.small-view .fine { opacity: var(--fine, 1); }
 .car-glass { fill: var(--behind, var(--blue)); stroke: none; }
 
 @property --drawn { syntax: "<number>"; inherits: true; initial-value: 0; }
 /* The coast is drawn at once, while the page still loads the rest. After that ui/opening.js draws on. */
 @keyframes draw { to { --drawn: .3; } }
+@keyframes fill { to { transform: scaleX(.96); } }
+@keyframes come { from { opacity: 0; } }
+@keyframes answer { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
 /* the finger goes up, then to one side and to the other, as somebody steers */
 @keyframes drag { 0%, 12%, 100% { transform: none; } 30%, 36% { transform: translateY(-13px); } 52%, 60% { transform: translate(11px, -8px); } 78%, 86% { transform: translate(-11px, -8px); } }

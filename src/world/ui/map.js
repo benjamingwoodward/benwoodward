@@ -56,8 +56,7 @@ export function makeMap(hud, { story, driven, reduced }) {
     spot = [x, z, yaw, y];
     if (chart.hidden) return;
     const view = VIEWS[sheet.view], place = p => { const [a, b] = onPaper(p, view); return sheet.at(a * 10, b * 10); }, here = place([x, y, z]), ahead = place([x - Math.sin(yaw), y, z - Math.cos(yaw)]);
-    marker.style.translate = here.map(v => `${v.toFixed(1)}px`).join(' ');
-    marker.style.scale = `${ahead[0] < here[0] ? -1 : 1} 1`;
+    marker.style.transform = `translate(${here.map(v => `${v.toFixed(1)}px`)}) scaleX(${ahead[0] < here[0] ? -1 : 1})`;
   }
 
   // ---------------------------------------------------------------- the paint
@@ -88,6 +87,7 @@ export function makeMap(hud, { story, driven, reduced }) {
     if (chart.hidden) return;
     read();
     raise();
+    island.toggleAttribute('data-long', island.scrollHeight > island.clientHeight + 1);          // more than there is room for: then it scrolls
     if (spot) car(...spot);
     const ctx = fresh(canvas), road = sheet.area('road'), reached = stops.filter(stop => stop.classList.contains('reached')).map(({ dataset }) => dataset.stop), fresher = reached.filter(id => !known.has(id));
     paint(ctx, [...driven().flatMap(([a, b]) => roadStrokes(road, a, b)), ...reached.filter(id => known.has(id)).flatMap(houseStrokes)]);

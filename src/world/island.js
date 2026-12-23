@@ -24,12 +24,14 @@ const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(
 /**
  * Resolves when the first picture can be drawn.
  *   phone, calm: a small device, a visitor who prefers less motion
+ *   frugal: as little memory as possible, see main.js
+ *   lower: so many steps less than the device seems to be able to do, see quality.js
  *   spot: where the car was left last time, { x, y, z, yaw, s }
  *   play: lets a sound be heard, see sound.js
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, calm, spot, play, ...options }) {
-  const view = await openView(canvas, createLook, { phone, base: BASE, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
+export async function openIsland(canvas, { phone, frugal, lower, calm, spot, play, ...options }) {
+  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
   const road = makeRoad(ground.info), surface = await loadSurface(BASE, ground.info, road), places = stage.known.map(({ name, entry }) => ({ name, ...entry }));
   const drive = makeDrive({ ground, road, surface, ...collect(places) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm }), overview = makeOverview(camera, { calm }), auto = makeAuto({ road, drive, stops: STOPS });
@@ -39,7 +41,7 @@ export async function openIsland(canvas, { phone, calm, spot, play, ...options }
   if (spot) drive.put(spot.x, spot.z, spot.yaw, spot.y); else drive.place(HOME.s, HOME.side);
 
   const sees = ({ x, y, z }, radius) => chase.sees(x, y, z, radius);
-  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone });
+  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -61,7 +63,7 @@ export async function openIsland(canvas, { phone, calm, spot, play, ...options }
 
   let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, width = 0, height = 0;
   stage.carModel.pose(car);
-  const quality = makeQuality(stage.renderer.getContext(), phone, ({ level, scale }) => {
+  const quality = makeQuality(stage.renderer.getContext(), { phone, frugal, lower }, ({ level, scale }) => {
     view.quality(level);
     loose.quality(level);
     view.resize(Math.round(width * scale), Math.round(height * scale), scale);

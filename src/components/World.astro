@@ -16,13 +16,15 @@ import { poster } from "../data/poster";
   import "../scripts/start-world";
 </script>
 <style>
-  /* As tall as the window, but never more than its width allows: crawlers open pages in windows ten thousand pixels high. */
-  #world { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 320px; max-height: max(1000px, 140vw); overflow: hidden; background: var(--blue); }
+  /* As tall as the window, but never more than its width allows: crawlers open pages in windows ten thousand pixels high. A phone on its side has about 280 pixels. */
+  #world { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 270px; max-height: max(1000px, 140vw); overflow: hidden; background: var(--blue); }
   .poster, .poster img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .poster img { object-fit: cover; }
   canvas { visibility: hidden; }
   #world[data-state="live"] canvas { visibility: visible; }
   :global(html.driving) #world { height: 100dvh; max-height: none; touch-action: none; }
+  /* Chrome before 108: 100vh also counts what lies behind the address bar, 100% of the page does not. */
+  @supports not (height: 1dvh) { :global(html.driving), :global(html.driving :is(body, main)), :global(html.driving) #world { height: 100%; } }
 
   /* The picture is only downloaded where it is needed. */
   .poster { display: none; }

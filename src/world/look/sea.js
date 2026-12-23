@@ -1,15 +1,16 @@
 // The open sea: long level strokes on rings around the island. The farther out, the flatter and the closer in value, until the sea meets the sky.
 import * as T from 'three';
 import { DAB } from './brushes.js';
-import { PAINT_LAYER } from './crowd.js';
 import { BRUSH } from './materials.js';
 import { dice } from './painter.js';
+import { cut, showSectors } from './sectors.js';
 import { CORNER } from './shapes.js';
-import { PLACE, QUAD } from './strokes.js';
+import { PLACE } from './strokes.js';
 import { WATER } from './water.js';
 
 const FROM = 104, TO = 2600, GROW = 1.05;              // the first and the last ring in meters, and how much larger each one is
 const LONG = .15, OVERLAP = 1.7;                       // length of a stroke in radians, and how often a ring is covered
+const BEYOND = 1.2;                                    // how far out a stroke may have its middle. 1 is the edge of the picture
 
 const STROKE = /* glsl */`
 attribute vec4 aSpot, aDice;
@@ -17,7 +18,7 @@ void main() {
   gl_Position = vec4(2., 2., 2., 1.);
   vec3 P = vec3(aSpot.x, 0., aSpot.y), E = P - cameraPosition; float dist = length(E), len = aSpot.z;
   vec4 r = aDice, seen = projectionMatrix * viewMatrix * vec4(P, 1.);
-  if (seen.w < 0. || abs(seen.x) > seen.w * 1.2 + len) return;
+  if (seen.w < 0. || abs(seen.x) > seen.w * ${BEYOND} + len) return;
   float here = arrived(P, r.x); if (here <= r.y * .8) return;
 
   /* a ring is as thick as it looks from here, but never thinner than a fine brush. From high above single slender strokes lie on the dark water */
@@ -52,15 +53,16 @@ export function makeSea({ U, GLSL }) {
       numbers.push(random(), random(), random(), random());
     }
   }
-  const geometry = new T.InstancedBufferGeometry(), mesh = new T.Mesh(geometry, new T.ShaderMaterial({
+  const material = new T.ShaderMaterial({
     uniforms: U, vertexShader: `${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${WATER}${STROKE}`, fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true,
-  }));
-  geometry.index = QUAD.index;
-  geometry.setAttribute('position', QUAD.attributes.position);
-  geometry.setAttribute('aSpot', new T.InstancedBufferAttribute(new Float32Array(spots), 4));
-  geometry.setAttribute('aDice', new T.InstancedBufferAttribute(new Float32Array(numbers), 4));
-  mesh.name = 'sea strokes';
-  mesh.frustumCulled = false;
-  mesh.layers.set(PAINT_LAYER);
-  return { mesh, dispose() { geometry.dispose(); mesh.material.dispose(); } };
+  });
+  const strokes = cut(material, [['aSpot', new Float32Array(spots)], ['aDice', new Float32Array(numbers)]], i => Math.atan2(spots[i * 4 + 1], spots[i * 4]),
+    a => [FROM * .95, TO * 1.15].flatMap(out => [Math.cos(a) * out, 0, Math.sin(a) * out, 1]));       // the straight line between two corners is not as far out as the ring
+  strokes.name = 'sea strokes';
+  return {
+    strokes,
+    /** Call once per frame. */
+    update(camera) { showSectors(strokes, camera, BEYOND, Infinity, LONG * 1.6); },
+    dispose() { for (const { geometry } of strokes.children) geometry.dispose(); material.dispose(); },
+  };
 }

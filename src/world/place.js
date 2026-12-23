@@ -22,8 +22,18 @@ function restOf({ at, rot }) {
   return new T.Matrix4().makeTranslation(...at).multiply(turn).multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(x, y, z, 'ZYX'))).multiply(back);
 }
 
-/** Once the graphics card has the numbers, the browser does not need to keep them. */
-function letGo() { this.array = null; }
+/** For what stays where it is inside its parent: from now on nobody works that out again. Whoever moves it switches this back on, see makeMovable in places/index.js. */
+export function standStill(object) {
+  object.updateMatrix();
+  object.matrixAutoUpdate = false;
+}
+
+/** Once the graphics card has the numbers, the page does not need to keep them. Where the browser can do that, their memory is free at once. */
+function letGo() {
+  const { buffer, byteLength } = this.array;
+  this.array = null;
+  if (byteLength === buffer.byteLength) buffer.transfer?.(0);
+}
 
 /** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). whole: see afar.js. */
 export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length }, { lo, hi }) {
@@ -88,6 +98,7 @@ function windowsOf(list, matrixOf) {
   quad.setAttribute('pane', new T.InstancedBufferAttribute(pane, 4));
   mesh.name = 'windows';
   mesh.computeBoundingSphere();
+  standStill(mesh);
   return mesh;
 }
 
@@ -103,10 +114,12 @@ export function makePlace(name, entry, ground) {
     const node = nodes[id] = new T.Group(), parent = entry.nodes[id].parent;
     node.name = id;
     node.applyMatrix4(restOf(entry.nodes[id]));
+    standStill(node);
     (parent ? makeNode(parent) : group).add(node);
     return node;
   };
   Object.keys(entry.nodes).forEach(makeNode);
+  standStill(group);
   group.updateMatrixWorld(true);
   group.userData.nodes = nodes;
 
@@ -146,13 +159,14 @@ function drawIfSeen(renderer, scene, camera) {
  * Of its list it draws the stretch from the first to the last piece in the picture, but the car always as a whole.
  */
 function joinedMesh({ name, alone, box }, shape, pieces) {
-  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry);
+  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry), [whole, rough] = shape.starts;
   const boxes = pieces.map(({ geometry: { boundingBox }, matrixWorld }) => boundingBox.clone().applyMatrix4(matrixWorld).expandByScalar(SLACK));
   const outside = i => !alone && !picture.intersectsBox(boxes[i]);
   mesh.name = 'joined';
   mesh.userData = { place: name, node: 'static', afar: true, shadow: false, rough: false };                // its shadow would fall on its own pieces
+  standStill(mesh);
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    const starts = shape.starts[camera.userData.rough || mesh.userData.rough ? 1 : 0];
+    const starts = camera.userData.rough || mesh.userData.rough ? rough : whole;
     let first = 0, end = pieces.length;
     lookThrough(camera);
     while (first < end && outside(first)) first++;
@@ -174,6 +188,7 @@ export function addPieces(place, part, arrays) {
     mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), lines: arrays[k].lines };
     if (!place.alone) mesh.onBeforeRender = drawIfSeen;
     if (part === 'fine') mesh.layers.set(FINE_LAYER); else if (shape) mesh.layers.disableAll();
+    standStill(mesh);
     place.nodes[id].add(mesh);
     mesh.updateMatrixWorld(true);
   }

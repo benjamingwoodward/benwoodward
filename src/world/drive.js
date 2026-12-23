@@ -33,7 +33,9 @@ const HOP = 3.6;                                       // m/s upward
 const EASES = 1.8, PICKS_UP = 2.6;                     // m/s2: how calmly it slows down where there is something to see, and how it picks up again behind that
 const LEANS = 1;                                       // m/s: with the foot down the car goes about this much faster than the help would like
 const SETTLES = 4;                                     // m/s2: at most this hard it brakes by itself for somebody who lets go to read
+const SLIDE = 6;                                       // m/s: how fast it slides off something that it has come down on
 const LIFTED = 1.6, CLOSE_BY = 7;                      // meters: how high a rescue lifts the car, and how far it carries it over
+const MOUTH = 8;                                       // meters: so close to its end a side lane has reached the main road
 
 // Four springs carry a body that weighs 1. It sinks SAG into them when it stands still, and wobbles about 1.35 times per second.
 const SPRING = 18, SAG = GRAVITY / 4 / SPRING, DAMP_IN = .95, DAMP_OUT = 1.35;
@@ -53,6 +55,7 @@ const BELLY = [
   [-.8, .40, -2.05], [.8, .40, -2.05], [-.8, .42, 2.05], [.8, .42, 2.05],
   [0, .44, -1.2], [0, .44, 0], [0, .44, 1.2], [-.75, .38, 0], [.75, .38, 0],
 ];
+const EDGES = [[-.75, -1.8], [.75, -1.8], [-.75, 1.8], [.75, 1.8]];              // the corners that a steep bank stops, in the same way: to the right, and to the back
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -104,6 +107,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   const speed = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };                                          // how fast each of them changes, per second
   const nose = { x: 0, z: -1 }, right = { x: 1, z: 0 };                                                   // where the nose points, and where its right side is
   const under = { grip: 9, hold: 9, top: 12 }, feet = [0, 0, 0, 0], feetBefore = [0, 0, 0, 0];            // what the four wheels stand on
+  const passing = new Set();                           // what the car is just above or just below
   const box = { x: 0, z: 0, ux: 1, uz: 0, round: .34, half: [CAR.width / 2 - .34, CAR.length / 2 - .34], radius: 0, y: 0, vx: 0, vz: 0, turn: 0 }, contact = {};
   const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0, halt: 0 };       // what the driver wants, and the help they get
   let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
@@ -114,7 +118,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   function aim() {
     nose.x = -Math.sin(now.yaw); nose.z = -Math.cos(now.yaw);
     right.x = -nose.z; right.z = nose.x;
-    Object.assign(box, { x: now.x, z: now.z, ux: right.x, uz: right.z });
+    box.x = now.x; box.z = now.z; box.ux = right.x; box.uz = right.z;
   }
 
   // ---------- springs ----------
@@ -362,16 +366,20 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     return closing;
   }
 
-  /** Pushes the car out of everything it touches. It bounces softly off and slides along. */
+  /** Pushes the car out of everything it touches. It bounces softly off and slides along. If it comes down on top of a rock, it slides down from it. */
   function walls() {
     let hardest = 0, what = null, touched = true;
     for (let round = 0; touched && round < 4; round++) {
       touched = false;
       for (const solid of solids.near(now.x, now.z)) {
-        if (solid.off || now.y + CAR.height - .1 < solid.bottom || now.y + .22 > solid.top || !touching(box, solid, contact)) continue;
-        const { nx, nz, depth, x, z } = contact, hard = -(speed.x * nx + speed.z * nz);
-        touched = true;
-        box.x = now.x += nx * depth; box.z = now.z += nz * depth;
+        const apart = Math.max(now.y + .22 - solid.top, solid.bottom - now.y - CAR.height + .1);          // more than 0: it is below the car, or above it
+        if (solid.off || apart > .5 || !touching(box, solid, contact)) { passing.delete(solid); continue; }
+        if (apart > 0) { passing.add(solid); continue; }
+        const slides = passing.has(solid);
+        if (slides && round) continue;
+        const { nx, nz, depth, x, z } = contact, hard = -(speed.x * nx + speed.z * nz), out = slides ? Math.min(depth, SLIDE * STEP) : depth;
+        touched ||= !slides;
+        box.x = now.x += nx * out; box.z = now.z += nz * out;
         knock(x, z, nx, nz, hard > 1.5 ? 1.2 : 1);
         if (hard > hardest) { hardest = hard; what = solid; }
       }
@@ -382,7 +390,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   /** Ground that is too steep to drive on stops each corner of the car like a wall. */
   function banks() {
     const e = .35;
-    for (const [side, end] of [[-.75, -1.8], [.75, -1.8], [-.75, 1.8], [.75, 1.8]]) {
+    for (const [side, end] of EDGES) {
       const x = now.x + right.x * side - nose.x * end, z = now.z + right.z * side - nose.z * end;
       const gx = (ground.height(x + e, z) - ground.height(x - e, z)) / (2 * e), gz = (ground.height(x, z + e) - ground.height(x, z - e)) / (2 * e);
       const steep = Math.hypot(gx, gz);
@@ -420,7 +428,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     walls();
     whereabouts();
     trouble();
-    Object.assign(box, { y: now.y, vx: speed.x, vz: speed.z, turn: speed.yaw });
+    box.y = now.y; box.vx = speed.x; box.vz = speed.z; box.turn = speed.yaw;
     props.step(STEP, box, slower);
   }
 
@@ -483,6 +491,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (carry) return;
     let { line: way, s } = home, p = way.at(s);
     if (Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
+    // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again.
+    if (way !== road && Math.min(s, way.length - s) < MOUTH) { way = road; ({ s } = road.nearest(now.x, now.z)); }
     p = way.at(s = roomOn(way, s));
     const back = way !== road && Math.abs(wrap(now.yaw - p.yaw)) > 2, turn = wrap(p.yaw + (back ? Math.PI : 0) - now.yaw);
     carry = { t: 0, up: 0, time: calm ? STEP : 1.3, from: { ...now }, to: { ...p, yaw: now.yaw + turn } };

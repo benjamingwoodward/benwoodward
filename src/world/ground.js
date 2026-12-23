@@ -27,13 +27,14 @@ function partsOf(ground, count) {
 }
 
 /**
- * info: island.json. land: from the background worker, { heights, patches }, see patches.js.
- * Returns { info, heights, height(x, z), mesh, parts, choose }. The look gives the mesh its material. parts: see partsOf.
+ * info: island.json. land: from the background worker, { heights, patches, survey }, see patches.js and look/survey.js.
+ * Returns { info, heights, height(x, z), survey, mesh, parts, choose }. The look gives the mesh its material. parts: see partsOf.
  */
-export function makeGround(info, { heights, patches }) {
+export function makeGround(info, { heights, patches, survey }) {
   const count = patches.length, shapes = [...patches.map(({ fine }) => fine), ...patches.map(({ rough }) => rough)];
   const sum = name => shapes.reduce((n, shape) => n + shape[name].length, 0);
   const mesh = new T.BatchedMesh(shapes.length, sum('position') / 3, sum('index')), boxes = [];
+  mesh.colorTexture = null;                            // three.js asks for a field of this name, and as long as there is none it looks for the shader again in every picture
   for (const shape of shapes) {
     const geometry = geometryOf(shape);
     mesh.addInstance(mesh.addGeometry(geometry));
@@ -51,5 +52,5 @@ export function makeGround(info, { heights, patches }) {
     }
   };
   choose(new T.Vector3(), Infinity);
-  return { info, heights, height: heightReader(info, heights), mesh, parts: partsOf(mesh, count), choose };
+  return { info, heights, height: heightReader(info, heights), survey, mesh, parts: partsOf(mesh, count), choose };
 }

@@ -17,16 +17,17 @@ import { makeSight } from './sight.js';
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
 const CELLS = [.12, .4], PHONE_CELLS = [.2, .5], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
-const SHORT = { animals: .04, props: .05, way: .05, start: .05, finish: .05, shed: .05, shop: .05 };       // the same up close, for weak devices. Only where it saves much
+const SHORT = { animals: .04, props: .05, finish: .05, shed: .05 };      // the same up close, for weak devices. Only where it saves much, and never where there are letters: nobody could read them any more
 const HORIZON = 'isles';                               // small islands all around. They are in every picture, so they come first
 const SCATTERED = 90;                                  // meters: rocks and signposts stand all over the island, so some are always near. As one shape they would be of no use
 const SEEN = 250;                                      // a thing is drawn up to this many times its own size away. Beyond that it is a speck
 const AT_ONCE = 60000;                                 // new triangles per frame, so that sending them to the graphics card does not show
+const NEAR = 20;                                       // meters from the car to a place that must not be missing in the first picture
 const LATER = { big: 0, fine: 30, bigPaint: 25, finePaint: 35 };       // what loads first. A place this many meters closer to the car overtakes
 
 const json = url => download(url, answer => answer.json());
 
-/** A picture used as data: no color conversion. It covers the whole map, north up. */
+/** A picture used as data: no color conversion. It covers the whole map, north up. The page forgets it as soon as the graphics card has it. */
 async function picture(url) {
   const image = new Image();
   image.src = URL.createObjectURL(await download(url, answer => answer.blob()));
@@ -34,6 +35,7 @@ async function picture(url) {
   URL.revokeObjectURL(image.src);
   const texture = new T.Texture(image);
   texture.colorSpace = T.NoColorSpace; texture.minFilter = T.LinearMipmapLinearFilter; texture.anisotropy = 4; texture.needsUpdate = true;
+  texture.onUpdate = () => { texture.source.data = null; texture.onUpdate = null; };
   return texture;
 }
 
@@ -64,26 +66,30 @@ const isScattered = entry => { const boxes = stillBoxes(entry); return [0, 2].so
 const isCopied = ({ alone, name }) => alone && name !== CAR;
 
 /** Lets the browser draw a frame. A hidden tab draws none, so do not wait for long. */
-const breathe = () => new Promise(done => { const late = setTimeout(done, 60); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
+export const breathe = () => new Promise(done => { const late = setTimeout(done, 60); requestAnimationFrame(() => { clearTimeout(late); done(); }); });
 
 /**
  * Opens the stage on a canvas. Resolves when the ground is here, throws if the browser cannot do WebGL 2.
  *   strict: also throw if there is no graphics card, because then every picture would take ages
  *   phone: a small device
+ *   frugal: as little memory as possible. The look finds it here, for the pictures that it makes itself
  *   spot: where the car will stand, { x, z }. Without it, at the start of the road
  *   helpers: how many files may load at the same time
  *   fineFrom: small detail is drawn up to this many meters away
  *   progress(0..1): is told how much of the big shapes has arrived
+ *   wanted(): does anybody look at the island? If not, it leaves the connection to the rest of the page
  *   signal: ends everything as soon as it is aborted, also before the stage is open
  */
-export async function openStage(canvas, { base = '/world', strict = true, phone = false, spot, helpers = 3, fineFrom = 36, progress = () => {}, signal } = {}) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: strict });
+export async function openStage(canvas, { base = '/world', strict = true, phone = false, frugal = false, spot, helpers = 3, fineFrom = 36, progress = () => {}, wanted, signal } = {}) {
+  // The look draws into pictures of its own and puts only the last one on the canvas. So the canvas needs neither smooth edges nor depth.
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: strict });
   renderer.outputColorSpace = T.LinearSRGBColorSpace;  // the looks do their own color work
   renderer.toneMapping = T.NoToneMapping;
   renderer.info.autoReset = false;                     // count a whole picture, not only its last pass. view.js starts again with each
+  renderer.debug.checkShaderErrors = !strict;          // three.js would ask the graphics card four times for every shader and wait for each answer. Only tests need that
 
   // Everything for the first picture starts loading at once, the ground and the car before the rest.
-  const files = makeFiles(helpers), { on, tell } = makeEvents();
+  const files = makeFiles(helpers, wanted), { on, tell } = makeEvents();
   /** Nobody needs the island any more: the helpers go home, and the graphics card gets its memory back. */
   const stop = () => {
     files.stop();
@@ -111,7 +117,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const landing = files.load({ url: `${base}/${index.land.file}`, land: index.land, info, places: index.places, phone }, () => -3);
   const big = Object.fromEntries(names.map(name => [name, loadPart(name, 'big').then(arrays => { if (arrays.length) count(index.places[name].big); return arrays; })]));
   for (const promise of Object.values(big)) promise.catch(() => {});  // load() below deals with what is missing
-  const [[land], ...pictures] = await Promise.all([landing, ...Object.values(MAPS).map(file => picture(`${base}/${file}.webp`))]);
+  const [[{ island, ...land }], ...pictures] = await Promise.all([landing, ...Object.values(MAPS).map(file => picture(`${base}/${file}.webp`))]);
   count(index.land);
   loaded += index.land.bytes;
 
@@ -141,6 +147,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   let queue = Promise.resolve();
   const show = (part, dress) => queue = queue.catch(() => {}).then(async () => {
     if (!isCopied(part.place)) await dress(part);
+    if (!part.fine && !part.place.alone) world.add(part.place.group);     // not sooner: the shadow draws all that is in the world, and then the numbers that the look still needs would be gone, see letGo in place.js
     let load = 0;
     for (const mesh of part.models) {
       load += mesh.geometry.index.count / 3;
@@ -172,7 +179,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
 
   const addPlace = async (place, dress) => {
     const arrays = await big[place.name];
-    if (place.name === CAR) carModel.fill(place); else if (!place.alone) world.add(place.group);
+    big[place.name] = Promise.resolve();               // from now on it only tells that they are here, or it would keep all these numbers
+    if (place.name === CAR) carModel.fill(place);
     await addPart(place, 'big', arrays, dress);
   };
 
@@ -180,16 +188,16 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const paintPart = async (part, paint) => {
     const { name, entry } = part.place, kind = part.fine ? 'fine' : 'big', file = entry[kind];
     if (!file) return;
-    const strokes = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, kind, { phone }), island: land.island, paint: true }, urgencyOf(name, `${kind}Paint`));
+    const strokes = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, kind, { phone }), island, paint: true }, urgencyOf(name, `${kind}Paint`));
     for (const mesh of part.models) mesh.userData.strokes = strokes[mesh.userData.number];
     if (!isCopied(part.place)) await paint(part);
     tell('painted', part);
   };
 
-  let complete = null, mirrors = true;
+  let complete = null, near = null, mirrors = true;
   return {
     /** The address of the world's files. */
-    base,
+    base, frugal,
     renderer, U: makeUniforms(maps), maps, COMMON, VERTEX, VARYING, MAT,
     ground, groundMesh: ground.mesh, world, windows, car: carModel.group, carModel, camera, sight, ...lists,
     /** For more work in the background, see files.js and worker.js. */
@@ -214,16 +222,21 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     on, tell,
     /**
      * Builds the big shapes of all places. dress(part) comes from the look. Resolves when the car is there: that is enough for a first
-     * picture, the others join when they come. `complete` resolves when all of them are there.
+     * picture, the others join when they come. `near` resolves when all places around the car are there, `complete` when there are no more.
      */
     async load(dress) {
       const places = known.map(place => addPlace(place, dress));
-      places.forEach((place, i) => place.catch(() => tell('missing', names[i])));
+      places.forEach((place, i) => place.catch(error => {
+        if (!signal?.aborted) console.warn(`The island goes on without ${names[i]}:`, error);
+        tell('missing', names[i]);
+      }));
       complete = Promise.allSettled(places);
+      near = Promise.allSettled(places.filter((_, i) => urgencyOf(names[i], 'big')() < NEAR));
       await places[names.indexOf(HORIZON)]?.catch(() => {});
       await places[names.indexOf(CAR)];                // without a car there is nothing to drive, so this may fail
     },
     get complete() { return complete; },
+    get near() { return near; },
     /** Adds the small detail. Nobody misses it where it does not come. */
     loadFine(dress) {
       for (const place of known) if (place.files.fine) big[place.name].then(() => loadPart(place.name, 'fine')).then(arrays => addPart(place, 'fine', arrays, dress)).catch(() => {});

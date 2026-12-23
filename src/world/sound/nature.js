@@ -60,7 +60,7 @@ export const nature = {
       cracks(out, rate, roll, [700, 700, 2600, .002, .008, .10, 2.5], t => run(t));
       blow(out, rate, roll, .7, () => 90, t => .25 + .3 * fall(t), 'low');
     });
-  }),
+  }, true),
 
   /** Wind: slow gusts over a steady stream, and a tone in it that rises with the force. */
   wind: loop(16, QUARTER, 2, (sides, rate, roll) => {
@@ -72,7 +72,7 @@ export const nature = {
       blow(out, rate, roll, .6, () => 1300, t => .05 * force(t) ** 1.8);
       blow(out, rate, roll, .7, () => 105, t => .4 * force(t), 'low');
     });
-  }),
+  }, true),
 
   /** Leaves and needles in moving air. */
   leaves: loop(11, THIRD, 2, (sides, rate, roll) => {
@@ -82,7 +82,7 @@ export const nature = {
       blow(out, rate, roll, .7, t => 850 + 700 * force(t), t => .2 * force(t) ** 1.6);
       cracks(out, rate, roll, [700, 700, 2300, .003, .009, .20, 2.4], force);
     });
-  }),
+  }, true),
 
   /** A tree is shaken once: its leaves swish to and fro a few times, and come to rest. */
   rustle: hit(.8, HALF, .5, (out, rate, roll) => {

@@ -3,6 +3,8 @@
 //
 // This file puts the parts together. See ../view.js for what a look has to offer.
 import * as T from 'three';
+import { makePause } from '../breathe.js';
+import { standStill } from '../place.js';
 import { makeAir } from './air/index.js';
 import { DAB, makeBrushes, makeCoat } from './brushes.js';
 import { makeCrowd, PAINT_LAYER } from './crowd.js';
@@ -34,6 +36,9 @@ vec3 lit(vec3 color, vec3 P, vec3 N, vec3 sky, vec3 lamp, float glow) { return f
 void put(vec3 c, float alpha) { gl_FragColor = vec4(tone(c), alpha); }
 `;
 
+/** The hours whose light is seen at road meter s: one, or two where it changes. */
+const hoursAt = s => HOURS.flatMap(({ hour }, i) => (s > (HOURS[i - 1]?.at[1] ?? -1) && s < (HOURS[i + 1]?.at[0] ?? Infinity) ? [hour] : []));
+
 /** Glass shells: next to nothing face-on, a mirror of the painted sky at flat angles. */
 const clearMaterial = ({ stage, U, GLSL }) => new T.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
@@ -43,16 +48,21 @@ const clearMaterial = ({ stage, U, GLSL }) => new T.ShaderMaterial({
     gl_FragColor = vec4(tone(around(reflect(-V, N * sign(dot(N, V))), vP) + vLamp * vLamp * uLamp), .05 + .70 * edge); }`,
 });
 
-export function createLook(stage) {
-  const { renderer, U, world, car, windows, groundMesh } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
+/** Takes its time: between the parts the page may answer its visitor. If the graphics card is gone meanwhile, it does not go on. */
+export async function createLook(stage) {
+  const pause = makePause(() => stage.renderer.getContext().isContextLost());
+  await pause();
+  const { renderer, U, world, car, groundMesh, frugal } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
   // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
   firstCornerLeads(renderer, U);
-  const atlas = makeBrushes(renderer), coat = makeCoat(renderer, atlas), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
+  const atlas = makeBrushes(renderer, frugal ? 1024 : 2048), coat = makeCoat(renderer, atlas, frugal ? 512 : 1024), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
   Object.assign(U, uniforms(), { uAtlas: { value: atlas.texture }, uNoise: { value: noise }, uCoatA: { value: coat.textures[0] }, uCoatB: { value: coat.textures[1] } });
 
+  await pause();
   const kit = { stage, renderer, U, GLSL: { COMMON, MIX, ARRIVED, LIT, SHADE, PAPER, PLACE, DAB, COAT, CELL }, lampsNear: makeLamps(stage.known), quality: 3 };
   const drawing = kit.drawing = makeDrawing(kit), arrival = kit.arrival = drawing.arrival;
-  const flare = makeFlare(stage.known, U), crowd = kit.crowd = makeCrowd(kit), under = underMaterial(kit), clear = clearMaterial(kit), panes = makePanes(kit);
+  await pause();
+  const flare = makeFlare(stage.known, U), crowd = kit.crowd = makeCrowd(kit), [under, many] = [0, 1].map(() => underMaterial(kit)), clear = clearMaterial(kit), panes = makePanes(kit);
   const afar = underMaterial(kit, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 100 });
 
   /** Materials for things that others bring along. The fragment shader has two more words: lit() mixes a color for its place in the light, put() hands it over. */
@@ -60,18 +70,33 @@ export function createLook(stage) {
     uniforms: own ? Object.assign(Object.create(U), own) : U, vertexShader, fragmentShader: `${LIT}${WORDS}${fragmentShader}`,
   }), options);
 
-  const reflection = makeReflection(kit, scene), air = makeAir(kit), ground = makeGround(kit), water = makeWater(kit);
-  const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat), trees = makeTrees(kit), dawn = makeDawn(U);
-  scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, windows, panes.mesh, water.flat, sea.mesh,
+  await pause();
+  const reflection = makeReflection(kit, scene), air = makeAir(kit);
+  await pause();
+  const ground = makeGround(kit);
+  await pause();
+  const water = makeWater(kit);
+  await pause();
+  const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat, frugal ? 0 : 4);
+  await pause();
+  const trees = makeTrees(kit), dawn = makeDawn(U);
+  scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, panes.mesh, water.flat, sea.strokes,
     trees.group, crowd.group, ground.field.group, water.field.group, air.group);
-  for (const mesh of [sky.strokes, water.flat]) mesh.layers.set(PAINT_LAYER);                        // not in the mirror
+  water.flat.layers.set(PAINT_LAYER);                  // not in the mirror
+  for (const thing of [scene, ...scene.children]) if (thing !== car) standStill(thing);
+  stage.ground.survey = null;                          // all of it is in use now, or on the graphics card
   /* Strokes are drawn first, so the underpainting only has to fill the gaps between them. The sky comes last. */
   [crowd, ground.field, water.field].forEach(({ group }, i) => { group.renderOrder = i - 3; });
 
-  /** One small thing of every kind, so that all shaders can be translated before anything has loaded. */
+  /**
+   * One small thing of every kind that is not in the scene yet, so that all shaders can be translated before anything has loaded.
+   * For three.js shapes without normals, things that are there many times and batches are kinds of their own.
+   */
   const samples = () => {
-    const group = new T.Group();
-    group.add(...[under, clear, sky.paint].map(thing => new T.Mesh(QUAD, thing)), new T.InstancedMesh(QUAD, panes.mesh.material, 1));
+    const group = new T.Group(), bare = new T.BufferGeometry().setAttribute('position', QUAD.attributes.position), plants = new T.BatchedMesh(1, 4, 6, trees.solid);
+    plants.addGeometry(QUAD);
+    group.add(...[under, clear, ...finish.materials].map(thing => new T.Mesh(QUAD, thing)), new T.InstancedMesh(QUAD, many, 1), plants);
+    group.add(...[sky.paint, drawing.inside].map(thing => new T.Mesh(bare, thing)));
     return group;
   };
 
@@ -81,8 +106,9 @@ export function createLook(stage) {
     dress(part) {
       for (const mesh of part.models) {
         const { clear: glass, afar: joined } = mesh.userData;
-        // a whole place as one shape is less exact, so it lies a little behind its strokes
-        mesh.material = glass ? clear : joined ? afar : under;
+        // A whole place as one shape is less exact, so it lies a little behind its strokes. What is there many times has a copy of its own, because three.js
+        // looks for the shader again whenever a material changes between one and many
+        mesh.material = glass ? clear : joined ? afar : mesh.isInstancedMesh ? many : under;
         if (glass) mesh.renderOrder = 5;
       }
       if (part.windows) panes.take(part.windows);
@@ -94,7 +120,7 @@ export function createLook(stage) {
       for (const mesh of part.models) if (mesh.userData.strokes) { crowd.add(mesh.userData.strokes, mesh); mesh.userData.strokes = null; }
       if (part.windows) { const strokes = new Strokes(1024, FAR.models); paintWindows(part.windows, strokes); crowd.add(strokes); }
     },
-    warm: () => Promise.all([samples(), scene].map(thing => renderer.compileAsync(thing, stage.camera, scene))),
+    warm: () => Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(arrival.meterAt(car.position.x, car.position.z)))]),
 
     resize(w, h, dpr) { drawing.resize(w, h, dpr); finish.resize(w, h); air.resize(w, h); reflection.resize(w, h); },
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
@@ -107,7 +133,7 @@ export function createLook(stage) {
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(camera.position.y, ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);
-      flare(); dawn(dt, jumped); drawing.update(camera, dt); sky.update(dt, jumped);
+      flare(); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped); sea.update(camera);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
       trees.update(camera, time, dt); air.update(camera, time, dt);
 
@@ -118,6 +144,6 @@ export function createLook(stage) {
     },
     /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. */
     arrival, arrive: arrival.arrive, finish: drawing.finish,
-    dispose() { for (const thing of [drawing, atlas, coat, noise, under, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
+    dispose() { for (const thing of [drawing, atlas, coat, noise, under, many, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
   };
 }

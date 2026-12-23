@@ -15,7 +15,7 @@ export function makeSight(ground) {
 
   /** Is the ground in the way between the eye and this point? */
   const blocked = (x, y, z) => {
-    const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, n = Math.min(Math.ceil(Math.hypot(dx, dz) / STEP), STEPS);
+    const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, n = Math.min(Math.ceil(Math.sqrt(dx * dx + dz * dz) / STEP), STEPS);
     for (let i = 1; i < n; i++) { const t = i / n; if (ground.height(eye.x + dx * t, eye.z + dz * t) > eye.y + dy * t) return true; }
     return false;
   };

@@ -15,6 +15,11 @@ export function makeNames(hud) {
     const list = hud.querySelector(`.names.${view}`), number = (item, name) => +item.style.getPropertyValue(name);
     return [view, { view: VIEWS[view], list, names: [...list.children].map(item => ({ id: item.dataset.stop, item, x: number(item, '--x'), y: number(item, '--y'), foot: item.dataset.foot.split(' ').map(Number) })) }];
   }));
+  // Older browsers have no unit for the size of a container, so there the style sheet gets it from here, in hundredths.
+  if (!CSS.supports('width', '1cqw')) {
+    const sizes = new ResizeObserver(entries => entries.forEach(({ target: { style }, contentRect: { width, height } }) => { style.setProperty('--cqw', `${width / 100}px`); style.setProperty('--cqh', `${height / 100}px`); }));
+    for (const each of hud.querySelectorAll('.names, .track')) sizes.observe(each);
+  }
   /** The list for this shape of window, by the same rule as in ../overview.js. */
   const shown = () => views[hud.clientHeight >= hud.clientWidth ? 'tall' : 'wide'];
   let last, before = null;                             // from which side the lines are drawn now, and for which list

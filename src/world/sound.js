@@ -1,8 +1,10 @@
 // Everything you can hear on the island: music that grows with the story, the car, the places around it, and small sounds for what you touch.
-// Nothing is downloaded, every sound is worked out from numbers when it is needed. The parts are in sound/: make.js and its recipes make recordings,
-// song.js is the written music, and music.js, ride.js, around.js, spots.js and paint.js play them through one mixing desk.
+// There are no audio files, every sound is worked out from numbers when it is needed. The parts are in sound/: make.js and its recipes make recordings,
+// song.js is the written music, and music.js, ride.js, around.js, spots.js and paint.js play them through one mixing desk. device.js looks after the sound system.
+// As long as nobody wants to hear anything, there is no sound system, no recording and nothing that runs.
 import { Around, nightAt, winterAt } from './sound/around.js';
 import { Desk } from './sound/desk.js';
+import { Device, insist, isWeak } from './sound/device.js';
 import { recordings } from './sound/ensemble.js';
 import { Music } from './sound/music.js';
 import { Paint } from './sound/paint.js';
@@ -11,23 +13,27 @@ import { Shelf } from './sound/shelf.js';
 import { Spots } from './sound/spots.js';
 
 const MEMORY = 'island-sound';                         // where the browser remembers whether the visitor wants sound
-const FADE = .22;                                      // seconds
-const AWAY = 700;                                      // milliseconds without a picture, then the island is out of sight: scrolled away, hidden or stopped
-const PATIENCE = 800;                                  // milliseconds that a browser gets to wake its audio system up
-const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+const FADE = .22, HURRY = .025;                        // seconds. When the page is hidden there is no time to lose, a phone stops everything at once
+const AWAY = 1200;                                     // milliseconds without a picture, then the island is out of sight: scrolled away or stopped
+const PATIENCE = 800;                                  // milliseconds that a browser gets to wake its sound system up
+const RARELY = 15000;                                  // milliseconds between two sound systems, if the device does not give anything to hear. Each of them holds up the picture for a moment
+const LEAST = 2;                                       // how light it can get, see below
 const TOUCH = { button: .10, open: .13, close: .11, turn: .12, map: .15, stamp: .28 };                 // the sounds of the interface, and how loud
 
 const recall = () => { try { return { on: true, off: false }[localStorage.getItem(MEMORY)] ?? null; } catch { return null; } };
 const remember = on => { try { localStorage.setItem(MEMORY, on ? 'on' : 'off'); } catch { /* private windows forbid it, which is fine */ } };
 /** The picture calls the sound in every frame, and must go on whatever happens in here. The browser's console still hears about it. */
 const safely = (work, otherwise) => (...all) => { try { return work(...all); } catch (error) { globalThis.reportError?.(error); return otherwise; } };
+/** For tests: a sound system that needs no care. */
+const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close() {} });
 
 /**
- * context, shelf: your own, for tests.
+ * light: 0 everything, 1 for a phone or a slow computer: smaller recordings and fewer players in the crowd, 2 as little as possible. It gets lighter by
+ * itself if the device cannot keep up. context, shelf: your own, for tests.
  *
  *   info                island.json, so that sounds know where they come from. Set it as soon as it is there
- *   wanted              what the visitor chose on an earlier visit: true, false, or null if they never did. If true, sound begins with the first click or key
- *   playing             whether it can be heard now
+ *   wanted              what the visitor has chosen, also on an earlier visit: true, false, or null if they never did
+ *   playing             whether something can be heard now
  *   start()             begins. Has to be called from inside a click or a key press, otherwise the browser waits for the next one.
  *                       Resolves to false where there is no sound at all
  *   mute(yes)           fades out, or in again. The choice is remembered
@@ -40,22 +46,20 @@ const safely = (work, otherwise) => (...all) => { try { return work(...all); } c
  *   follow(drive)       lets landings, bumps, hops and splashes be heard
  *   dispose()
  */
-export function makeSound({ context: given, shelf: filled } = {}) {
+export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 : 0 } = {}) {
   const reached = new Set();
-  let info = null, context, desk, music, ride, around, spots, paint, shelf;
-  let on = false, heard, seen = -AWAY, woken = 0, watch, resting, energy = 0;
+  let info = null, device, desk, music, ride, around, spots, paint;
+  let choice = recall(), on = false, heard = null, seen = -AWAY, opened = -RARELY, woken = 0, resting, energy = 0;
 
-  /** The first recordings are made as soon as the island is there, so that already the first click can be heard. */
-  function prepare() {
-    shelf ??= filled ?? new Shelf();
-    shelf.ask('button', ...recordings('piano'), ...Ride.recordings.slice(0, 5), ...Around.recordings.slice(0, 2), ...Paint.recordings.slice(0, 6));
-  }
-  /** Builds everything. Only when it is wanted: until then there is no sound system that could use up a battery. */
+  /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings and the notes may take their time. */
   function open() {
-    prepare();
-    context = given ?? new AudioContext({ latencyHint: 'interactive' });
-    desk = new Desk(context, shelf);
-    shelf.ask(...Object.keys(TOUCH));
+    opened = performance.now();
+    device = given ? steady(given) : new Device({ light, tick: settle, wrong, lost });
+    device.wake();
+    shelf ??= new Shelf();
+    shelf.light = light > 0;
+    shelf.ask('button', ...recordings('piano', light), ...Ride.recordings.slice(0, 5), ...Around.recordings.slice(0, 2), ...Paint.recordings.slice(0, 6));
+    desk = new Desk(device.context, shelf, light);
     music = new Music();
     music.reach([...reached]);
     music.attach(desk);
@@ -63,34 +67,38 @@ export function makeSound({ context: given, shelf: filled } = {}) {
     ride = new Ride(desk);
     around = new Around(desk, music, info);
     spots = new Spots(desk, music, around);
-    shelf.ask(...Paint.recordings, ...Ride.recordings, ...Around.recordings, ...Spots.recordings);
-    if (given) return;
-    context.addEventListener('statechange', back);
-    watch = setInterval(settle, 250);
+    shelf.plan(...Object.keys(TOUCH), ...Paint.recordings, ...Ride.recordings, ...Around.recordings, ...Spots.recordings);
   }
+  function close() {
+    clearTimeout(resting);
+    device?.close();
+    device = heard = null;
+  }
+  /** Everything anew. The recordings are still there, and the music goes on with its next breath. */
+  function reopen() {
+    close();
+    try { open(); settle(); } catch { close(); }
+  }
+  /** The device does not give anything to hear any more. */
+  function lost() { if (performance.now() - opened > RARELY) reopen(); }
+  /** It cannot keep up, or plays at the wrong speed. */
+  function wrong() { if (light < LEAST) { light++; reopen(); } }
 
   // ---------------------------------------------------------------- on and off
 
-  /** Phones take the sound away for a call or a locked screen, and some only give it back after a touch. */
-  function wake() {
-    if (on && context && context.state !== 'running' && context.state !== 'closed') context.resume?.().catch(() => { /* then with the next touch */ });
-  }
-  /** Fades to where the volume should be now. Once nothing can be heard, the clockwork stops. */
+  /** Fades to where the volume should be now. Once nothing can be heard, everything stops: the clockwork, the sound system and the worker that makes recordings. */
   function settle() {
-    const audible = on && performance.now() - seen < AWAY && !globalThis.document?.hidden;
-    if (!context || audible === heard) return;
+    const hidden = !!globalThis.document?.hidden, audible = on && !hidden && performance.now() - seen < AWAY;
+    if (!device || audible === heard) return;
+    const seconds = hidden ? HURRY : FADE;
     heard = audible;
     clearTimeout(resting);
-    if (audible) { woken = performance.now(); wake(); }
-    desk.ease(desk.volume.gain, audible ? 1 : 0, FADE);
-    if (!audible && !given) resting = setTimeout(() => context.suspend(), FADE * 6000);
+    desk.ease(desk.volume.gain, audible ? 1 : 0, seconds);
+    if (audible) { woken = performance.now(); shelf.reopen(); device.wake(); }
+    else resting = setTimeout(() => { device.sleep(); shelf.close(); }, seconds * 6000);
   }
-  const back = () => { if (heard) wake(); };           // somebody else has stopped it
-  const gesture = () => { back(); if (!context && recall()) sound.start(); };
-  if (!given) {
-    for (const event of GESTURES) addEventListener(event, gesture, { passive: true, capture: true });
-    document.addEventListener('visibilitychange', settle);
-  }
+  /** Without a clock that runs, nothing may be written down for later: it would all come at once. */
+  const live = () => heard && device.runs;
 
   // ---------------------------------------------------------------- what play() knows, besides everything in the places
 
@@ -106,27 +114,29 @@ export function makeSound({ context: given, shelf: filled } = {}) {
   const sound = {
     sounds: [...Object.keys(sounds), ...Spots.names],
     get info() { return info; },
-    set info(value) { info = value; around?.settle(info); if (recall() !== false) prepare(); },
-    get wanted() { return recall(); },
-    get playing() { return on && !!context && (!heard || context.state === 'running' || performance.now() - woken < PATIENCE); },
+    set info(value) { info = value; around?.settle(info); },
+    get wanted() { return choice; },
+    get playing() { return on && !!device && (!heard || device.runs || performance.now() - woken < PATIENCE); },
     async start() {
-      try { if (!context) open(); } catch { return false; }
+      if (choice === false) insist(true);
+      try { if (device) device.wake(); else open(); } catch { close(); return false; }
       on = true;
-      remember(true);
-      wake();                                          // inside the click, even if there is no picture yet
+      remember(choice = true);
+      woken = performance.now();
       settle();
       return true;
     },
     mute(yes) {
       if (!yes) return void sound.start();
       on = false;
-      remember(false);
+      remember(choice = false);
+      insist(false);
       settle();
     },
     update: safely((dt, car, where = {}) => {
       seen = performance.now();
       if (on && !heard) settle();
-      if (!heard) return;
+      if (!live()) return;
       const s = where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind } = where, moving = Math.min(1, Math.abs(car.speed) / 3.5);
       const { x, y, z, yaw, speed, throttle = 0 } = car;
       if (!Number.isFinite(dt + x + y + z + yaw + speed + throttle + s + far + night + winter)) return;                // one broken number would stay in here for good
@@ -135,27 +145,21 @@ export function makeSound({ context: given, shelf: filled } = {}) {
       around.update(dt, car, { s, far, night, winter, wind });
       spots.update(dt);
       music.tick(s, energy, night);
-      desk.darken(night);
+      desk.furnish(night);
     }),
     play: safely((name, options = {}) => {
       const { at, volume = 1, pitch = 1, pan = 0, amount = 0, seconds = 0 } = options;
-      if (!heard || !Number.isFinite(volume + pitch + pan + amount + seconds)) return;
+      if (!live() || !Number.isFinite(volume + pitch + pan + amount + seconds)) return;
       if (sounds[name] && !at) sounds[name](options); else spots.play(name, options);
     }),
     music: {
-      reach: safely(ids => { for (const id of [ids].flat()) reached.add(id); const wait = music?.reach(ids) ?? 0; return heard ? wait : 0; }, 0),
+      reach: safely(ids => { for (const id of [ids].flat()) reached.add(id); const wait = music?.reach(ids) ?? 0; return live() ? wait : 0; }, 0),
     },
-    follow(drive) { for (const event of ['land', 'hit', 'prop', 'hop', 'splash', 'rescue']) drive.on(event, safely((...facts) => { if (heard) ride[event](...facts); })); },
+    follow(drive) { for (const event of ['land', 'hit', 'prop', 'hop', 'splash', 'rescue']) drive.on(event, safely((...facts) => { if (live()) ride[event](...facts); })); },
     dispose() {
-      clearInterval(watch);
-      clearTimeout(resting);
-      on = heard = false;
+      on = false;
+      close();
       shelf?.dispose();
-      if (given) return;
-      for (const event of GESTURES) removeEventListener(event, gesture, { capture: true });
-      document.removeEventListener('visibilitychange', settle);
-      context?.removeEventListener('statechange', back);
-      context?.close();
     },
   };
   return sound;

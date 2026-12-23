@@ -1,7 +1,7 @@
 // The underpainting: one closed coat of rich paint on every model.
 // It carries the picture, a few long strokes on top are the second touch. It is also what the water mirrors.
 import * as T from 'three';
-import { TILE } from './brushes.js';
+import { TILE } from './materials.js';
 import { GLASS, METAL, SIGN } from './materials.js';
 
 const ISLETS = 95;                                     // meters from the middle of the island. Out there are only the islets
@@ -71,7 +71,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
 void main() {
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
   float broad = dot(vP.xz, vP.xz) > ${(ISLETS * ISLETS).toFixed(1)} ? 4. : 1.;                       // nobody comes near the islets, so they are painted with a broad brush
-  Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
+  Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(vP, C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C, edge), here);
   gl_FragColor = vec4(c, 1.);

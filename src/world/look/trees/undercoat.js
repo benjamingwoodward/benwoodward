@@ -50,6 +50,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
   const batch = new T.BatchedMesh(room * 2, CORNERS, TRIANGLES * 3, material), group = new T.Group(), shapes = new Map(), casters = new Map(), standing = [], eye = new T.Vector3();
   let goal = FULL[3], rough = false;
   batch.name = 'trees';
+  batch.colorTexture = null;                           // see ../../ground.js
   batch.frustumCulled = false;
   batch.userData.shadow = false;
   batch.raycast = () => {};
@@ -86,7 +87,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
   };
 
   return {
-    group,
+    group, material,
     /** Adds a copy of a dark shape. sight: its `visible` says whether something can be seen of it. Returns its number: the row that motion.js has to fill for it. */
     put(solid, matrix, sight) {
       const shape = learn(solid), number = standing.length;
@@ -99,7 +100,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
     update(camera, dt) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       change.set(eye.x, eye.z, change.z ? change.z + Math.max(-EASE * dt, Math.min(EASE * dt, goal - change.z)) : goal);
-      for (const tree of standing) tree.away = Math.hypot(tree.x - eye.x, tree.z - eye.z);
+      for (const tree of standing) { const dx = tree.x - eye.x, dz = tree.z - eye.z; tree.away = Math.sqrt(dx * dx + dz * dz); }
       choose();
     },
     quality(level) { goal = FULL[level]; },

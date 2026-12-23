@@ -4,7 +4,7 @@ import Chapter from "./Chapter.astro";
 import IslandMap from "./IslandMap.astro";
 import WayBack from "./WayBack.astro";
 import { viewOf } from "../data/poster";
-import { now, portraits, story, type ChapterId } from "../data/story";
+import { name, now, portraits, story, type ChapterId } from "../data/story";
 
 const [portrait] = portraits;
 const chapters = story.filter(({ id }) => id !== "start");
@@ -13,7 +13,7 @@ const rows: Partial<Record<ChapterId, number[]>> = {
 };
 ---
 <article id="story" tabindex="-1" aria-labelledby="story-title">
-  <header class="intro">
+  <header class="intro" data-name={name}>
     <h2 id="story-title">How I got here</h2>
     <img class="portrait" src={portrait.src} srcset={portrait.srcset} sizes="(min-width: 1180px) 210px, (min-width: 761px) 17vw, 38vw" width={portrait.width} height={portrait.height} alt={portrait.alt} loading="lazy" decoding="async" />
     <p class="who">{now}</p>
@@ -38,7 +38,7 @@ const rows: Partial<Record<ChapterId, number[]>> = {
   import "../scripts/paint-story";
 </script>
 <style>
-  #story { --side: clamp(120px, 11.5vw, 148px); --gap: clamp(32px, 6.4vw, 92px); outline: 0; overflow-x: clip; }
+  #story { --side: max(7.4rem, clamp(120px, 11.5vw, 148px)); --gap: clamp(32px, 6.4vw, 92px); outline: 0; overflow-x: hidden; overflow-x: clip; }  /* Safari 15 does not know clip */
   #story > :global(*) { padding-inline: max(var(--gutter), (100% - 1180px) / 2); }
   #story :global(:is(h2, h3)) { font-family: var(--font-display); text-wrap: balance; }
 
@@ -67,7 +67,7 @@ const rows: Partial<Record<ChapterId, number[]>> = {
   #album ol { position: absolute; inset: 0; display: flex; align-items: center; gap: 40px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pinch-zoom; }
   #album ol::before, #album ol::after { content: ""; flex: 0 0 50vw; }
   #album :global(li) { flex: none; scroll-snap-align: center; }
-  #album :global(img) { width: auto; max-width: min(92vw, 1200px); height: auto; max-height: calc(100dvh - 180px); }
+  #album :global(img) { width: auto; max-width: min(92vw, 1200px); height: auto; max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }
   #album :global(li p) { max-width: 30em; padding-top: 12px; font-size: 1.0625rem; line-height: 1.35; }
   #album button { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 50%; min-width: 108px; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 1.125rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
   #album button[data-turn="-1"] { transform: translateX(-100%); }
@@ -81,5 +81,11 @@ const rows: Partial<Record<ChapterId, number[]>> = {
     .contents { grid-column: 1 / -1; grid-row: 4; font-size: 1.125rem; }
     .contents a { grid-template-columns: 4.9em 1fr; padding-block: 0.72em 0.66em; }
     .map { grid-column: 1 / -1; grid-row: 3; margin: 32px -3% 0; }
+  }
+
+  /* On paper there is no first screen, so the name stands above the title. */
+  @media print {
+    .intro { padding-block: 0 24px; }
+    .intro::before { content: attr(data-name); grid-column: 1; grid-row: 1; align-self: start; font: 700 1.5rem/1 var(--font-display); }
   }
 </style>

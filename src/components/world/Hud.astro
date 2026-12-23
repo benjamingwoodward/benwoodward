@@ -24,8 +24,14 @@ const turns: Record<string, [from: number, to: number, groups: number]> = {
   coast: [0, 0.3, 1], sea: [0.08, 0.38, 3], road: [0.12, 0.5, 6], middle: [0.3, 0.55, 4], tick: [0.4, 0.55, 1], lane: [0.45, 0.6, 1], grid: [0.2, 0.6, 12], heights: [0.3, 0.6, 4],
   cliffs: [0.45, 0.7, 6], outlines: [0.4, 0.85, 24], folds: [0.48, 0.9, 16], crowns: [0.62, 0.95, 12], note: [0.6, 0.8, 1], letters: [0.7, 1, 5], windows: [0.85, 1, 8],
 };
-/** What the small line of text says meanwhile, and from when on. */
-const steps: [from: number, text: string][] = [[0, "Drawing the coast"], [0.25, "Drawing the road"], [0.45, "Drawing the houses"], [0.65, "Drawing the trees"], [0.85, "Lighting the windows"], [1, "Mixing the paint"]];
+/**
+ * What stands below the button until the island is there: the story in one breath, one line after the other. It goes by the clock, and the last line stays.
+ * All of it is one animation, so it also rolls on while the scripts are busy with the island.
+ */
+const wait: { id?: string; stamp?: string; text: string }[] = [{ text: "Drawing the island" }, ...story.slice(1, -1).map(({ id, stamp, title }) => ({ id, stamp, text: title })), { text: "The road is almost drawn" }];
+const FIRST = 1.5, EACH = 2.2, ROLL = 0.3; // seconds: how long the first line stands, how long each of the others so that it can be read, and how long one takes to go
+const long = FIRST + (wait.length - 2) * EACH + ROLL;
+const roll = wait.slice(1).flatMap((_, i) => [0, 1].map(k => `${(((FIRST + i * EACH + k * ROLL) / long) * 100).toFixed(2)}%{transform:translateY(${(-100 * (i + k)) / wait.length}%)}`)).join("");
 
 /** How long a line is: relative steps after its first point. */
 const lengthOf = (line: string) => numbers(line.split("l")[1]).reduce((sum, _, i, moves) => i % 2 ? sum + Math.hypot(moves[i - 1], moves[i]) : sum, 0);
@@ -131,16 +137,61 @@ const summit = story[story.length - 1];
     </symbol>
   </svg>
 
-  {/* the drawing, on a whole sheet of paper. The island looks the same when it takes its place */}
-  <div class="drawing" aria-hidden="true">
-    {views.map(({ view, box, ground, lines, notes }) => (
-      <svg class={`draft ${view}`} viewBox={box}>
-        <path id={`land-${view}`} class="island-land" d={ground} />
-        <g id={`lines-${view}`} class="island-lines">{lines.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>
-        {notes.length > 0 && <g class="island-lines">{notes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>}
-      </svg>
-    ))}
-  </div>
+  <p class="sr-only" role="status" data-said></p>
+  <script is:inline>
+    // Visitors can say what they want from the first picture on. So this stands in the page itself, and listens before anything else is there.
+    // It is written the old way, because in very old browsers nothing else runs.
+    (function () {
+      var hud = document.currentScript.parentNode, world = hud.parentNode;
+      // Where the island cannot run there is no button for it. Browsers without findLast could not read the other scripts.
+      if (!window.WebGL2RenderingContext || ![].findLast) world.setAttribute("data-state", "off");
+
+      function waits() { return hud.getAttribute("data-state") === "loading" && world.getAttribute("data-state") !== "off"; }
+
+      /** Safari only gives sound to what happens inside of the tap itself. So the sound system is opened now, and sleeps until world/sound.js is there. */
+      function allowSound() {
+        try {
+          if (!/apple/i.test(navigator.vendor) || world.voice || localStorage.getItem("island-sound") === "off") return;
+          var voice = world.voice = new AudioContext({ latencyHint: "balanced" });
+          voice.resume().then(function () { return voice.suspend(); }).catch(function () {});
+        } catch (error) { /* no sound then, the drive goes on */ }
+      }
+
+      /** Remembers what is wanted, and asks the page to begin. As soon as the island is there, world/ui/hud.js does it. */
+      function wish(what, button) {
+        var before = hud.querySelector("[data-chosen]");
+        if (before) before.removeAttribute("data-chosen");
+        hud.removeAttribute("data-wish");
+        void hud.offsetWidth;                          // whoever asks twice is answered twice
+        button.setAttribute("data-chosen", "");
+        hud.setAttribute("data-wish", what);
+        var line = hud.querySelector(".soon ol"), story = line.getAnimations && line.getAnimations()[0];
+        if (story) story.currentTime = Math.max(0, story.currentTime - 2500);          // as long as the answer covers it, see hud.css. Then it goes on where it was
+        hud.querySelector("[data-said]").textContent = hud.querySelector(".answer").textContent;
+        if (world.getAttribute("data-state") === "ask") hud.setAttribute("data-asked", "");
+        allowSound();
+        world.dispatchEvent(new Event("start"));
+      }
+
+      // Whoever pressed a button, and then the island could not run after all, hears it. For the eye the style sheet shows the same line.
+      new MutationObserver(function () {
+        if (world.getAttribute("data-state") === "off" && hud.hasAttribute("data-wish")) hud.querySelector("[data-said]").textContent = hud.querySelector(".why").textContent;
+      }).observe(world, { attributes: true, attributeFilter: ["data-state"] });
+
+      hud.addEventListener("click", function (event) {
+        var button = event.target.closest(".opening button, .names button");
+        if (!button || !waits()) return;
+        wish(button.getAttribute("data-tell") || "jump " + button.getAttribute("data-jump"), button);
+        if (event.detail) button.blur();               // it was not the keyboard, so the keys belong to the road
+      });
+      // The down arrow and the space bar still scroll to the article.
+      addEventListener("keydown", function (event) {
+        var held = event.ctrlKey || event.metaKey || event.altKey, other = event.target.closest && event.target.closest("a, button, input");
+        if (scrollY < 10 && !held && !other && waits() && /^(Arrow(Up|Left|Right)|Key[WAD]|Enter)$/.test(event.code)) wish("drive", hud.querySelector(".opening .drive"));
+      });
+      hud.addEventListener("touchstart", function () {}, { passive: true });   // only then Safari shows what a finger is pressing
+    })();
+  </script>
 
   {/* below the picture: the name, and while somebody drives the road line. At the end, paper all around the painted island */}
   <div class="margin top" aria-hidden="true"><canvas></canvas></div>
@@ -154,8 +205,16 @@ const summit = story[story.length - 1];
       <div class="opening go">
         <div class="first">
           <button type="button" class="drive" data-tell="drive"><canvas aria-hidden="true"></canvas><span>Drive</span></button>
-          <p class="soon" aria-hidden="true">{steps.map(([from, text], i) => <span data-from={from} hidden={i > 0}>{text}</span>)}</p>
+          <i class="bar"></i>
         </div>
+        <div class="soon" aria-hidden="true">
+          <style is:inline set:html={`@keyframes roll{${roll}}`} />
+          <ol style={`animation-duration:${long}s`}>
+            {wait.map(({ id, stamp, text }) => <li>{id && <svg><use href={`#view-${id}`} /></svg>}{stamp && <b>{stamp}</b>}<span>{text}</span></li>)}
+          </ol>
+          <p class="answer">Drawing the road, then we go</p>
+        </div>
+        <p class="why">This device can’t draw the island. The whole story is below.</p>
         <button type="button" class="plain" data-tell="auto">Drive for me</button>
         <a class="plain" href="#story" data-tell="read">Read it instead</a>
       </div>
@@ -181,6 +240,17 @@ const summit = story[story.length - 1];
       </ol>
       <svg class="car"><use href="#car" /></svg>
     </div>
+  </div>
+
+  {/* the drawing, on a whole sheet of paper. The island looks the same when it takes its place. It weighs much more than the name, so it comes after it, and the one for phones comes first */}
+  <div class="drawing" aria-hidden="true">
+    {[...views].reverse().map(({ view, box, ground, lines, notes }) => (
+      <svg class={`draft ${view}`} viewBox={box}>
+        <path id={`land-${view}`} class="island-land" d={ground} />
+        <g id={`lines-${view}`} class="island-lines">{lines.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>
+        {notes.length > 0 && <g class="island-lines">{notes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>}
+      </svg>
+    ))}
   </div>
 
   {/* the names of the places on the water. Each is a way to begin right there. The one that is read first, at the top left, says that the numbers are ages.
@@ -243,7 +313,6 @@ const summit = story[story.length - 1];
     <p class="slip" data-note="sound" hidden>The sound did not load.</p>
     <p class="slip" data-note="lost" hidden>The picture stopped. It should be back in a moment.</p>
   </div>
-  <p class="sr-only" role="status" data-said></p>
 
   <dialog class="photos" aria-label="Photos">
     <div class="strip" tabindex="-1"></div>
@@ -260,7 +329,7 @@ const summit = story[story.length - 1];
       return (
         <div class="slot" data-id={chapter.id}>
           <article class="card" aria-label={`${chapter.age}. ${chapter.title}`}>
-            <div class="body">
+            <div class="body" data-lone={facts.length > 0 && chapter.photos.length === 1 ? "" : undefined}>
               <div class="years" data-photos={chapter.photos.length || undefined}>
                 <div class="figure" data-text={chapter.stamp.replaceAll(",", "")} aria-hidden="true"><svg></svg><canvas></canvas></div>
                 <div class="view" aria-hidden="true"><canvas></canvas><svg><use href={`#view-${chapter.id}`} /></svg></div>
@@ -295,20 +364,3 @@ const summit = story[story.length - 1];
     })}
   </template>
 </div>
-<script>
-  // Somebody may want to drive before the island has begun to load. Remember it, and ask the page to begin. hud.js does the rest.
-  const section = document.querySelector<HTMLElement>("#world")!;
-  const hud = section.querySelector<HTMLElement>(".hud")!;
-  const waits = () => hud.dataset.state === "loading" && section.dataset.state !== "off";
-  const wish = (what: string) => { hud.dataset.wish = what; section.dispatchEvent(new Event("start")); };
-
-  hud.addEventListener("click", ({ target }) => {
-    const button = (target as Element).closest<HTMLElement>(".opening button, .names button");
-    if (button && waits()) wish(button.dataset.tell ?? `jump ${button.dataset.jump}`);
-  });
-  // The down arrow and the space bar still scroll to the article.
-  addEventListener("keydown", ({ code, target, ctrlKey, metaKey, altKey }) => {
-    const free = scrollY < 10 && !ctrlKey && !metaKey && !altKey && !(target as Element).closest?.("a, button, input");
-    if (free && waits() && /^(Arrow(Up|Left|Right)|Key[WAD]|Enter)$/.test(code)) wish("drive");
-  });
-</script>

@@ -69,7 +69,12 @@ export function makeMotion({ U, stage }, room) {
   table.needsUpdate = dresses.needsUpdate = true;
   const plants = [], awake = new Set(), car = stage.car.matrixWorld.elements, last = { x: car[12], z: car[14] }, heading = [0, -1];
 
-  const write = (number, cell, values) => { const at = (number * CELLS + cell) * 4; data.set(values, at); table.addUpdateRange(at, 4); table.needsUpdate = true; };
+  const write = (number, cell, a, b, c, d = 0) => {
+    const at = (number * CELLS + cell) * 4;
+    data[at] = a; data[at + 1] = b; data[at + 2] = c; data[at + 3] = d;
+    table.addUpdateRange(at, 4);
+    table.needsUpdate = true;
+  };
 
   /** One step of a plant that swings. It wants to stand upright, and is pushed by fx, fz. */
   const swing = (plant, dt) => {
@@ -80,7 +85,7 @@ export function makeMotion({ U, stage }, room) {
     }
     plant.shiver *= Math.exp(-dt * 2.4);
     if (!plant.fx && !plant.fz && Math.abs(plant.x1) + Math.abs(plant.z1) + Math.abs(plant.vx) + Math.abs(plant.vz) + plant.shiver < .004) { plant.x1 = plant.z1 = plant.vx = plant.vz = plant.shiver = 0; awake.delete(plant); }
-    write(plant.number, 2, [plant.x1, plant.z1, plant.shiver, 0]);
+    write(plant.number, 2, plant.x1, plant.z1, plant.shiver);
   };
 
   return {
@@ -89,7 +94,7 @@ export function makeMotion({ U, stage }, room) {
     /** Writes down a new plant. number: its row. dress: see rowOf. high: in meters. soft: how much it gives way. lamp: three numbers, 0 to 1. */
     add({ number, x, y, z, high, dress: row, soft, luck, lamp, tree }) {
       plants.push({ number, x, z, high, luck, tree, give: .45 * high / (1 + .35 * high * high) * soft, snow: 1, shaken: -100, x1: 0, z1: 0, vx: 0, vz: 0, fx: 0, fz: 0, shiver: 0 });
-      write(number, 0, [x, y, z, high]); write(number, 1, [row, soft, luck, 0]); write(number, 2, [0, 0, 0, 0]); write(number, 3, [-100, 1, 1, 0]); write(number, 4, [...lamp, 0]);
+      write(number, 0, x, y, z, high); write(number, 1, row, soft, luck); write(number, 2, 0, 0, 0); write(number, 3, -100, 1, 1); write(number, 4, ...lamp);
     },
 
     /** Call once per frame. */
@@ -101,8 +106,9 @@ export function makeMotion({ U, stage }, room) {
       if (power > 0) {
         heading[0] = dx / way; heading[1] = dz / way;
         for (const plant of plants) {                  // aside, and along with the car
-          const u = plant.x - x, v = plant.z - z, far = Math.max(Math.hypot(u, v), .01), near = 1 - far / REACH;
-          if (near <= 0) continue;
+          const u = plant.x - x, v = plant.z - z;
+          if (u * u + v * v >= REACH * REACH) continue;
+          const far = Math.max(Math.hypot(u, v), .01), near = 1 - far / REACH;
           const push = plant.give * power * near * near * 3.4;
           plant.fx = (u / far * .8 + heading[0] * .7) * push; plant.fz = (v / far * .8 + heading[1] * .7) * push;
           plant.shiver = Math.max(plant.shiver, push * .6);
@@ -123,7 +129,7 @@ export function makeMotion({ U, stage }, room) {
       const now = U.uTime.value, before = hit.snow;
       if (strength < DROP || now - hit.shaken < FALL + LATE) return;     // what is still falling has to land first, or it would vanish in the air
       hit.snow *= 1 - .8 * strength; hit.shaken = now;
-      write(hit.number, 3, [now, before, hit.snow, 0]);
+      write(hit.number, 3, now, before, hit.snow);
     },
     dispose() { table.dispose(); dresses.dispose(); },
   };

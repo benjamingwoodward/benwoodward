@@ -4,6 +4,7 @@
 // nothing is drawn or read back for this. The nearest one is meant, unless the ground, a wall or a tree is in front of it. Fingers are thick, so if
 // the line meets nothing, what it passes closely counts too.
 import { Box3, Matrix4, Ray, Vector3 } from 'three';
+import { insideApp } from './apps.js';
 import { signFor } from './signs.js';
 import { crownAt } from './solids.js';
 
@@ -47,6 +48,18 @@ export function makeTouch({ island, hud, canvas, play }) {
     return { x: left + (box.min.x + 1) / 2 * width, y: top + (1 - box.max.y) / 2 * height, width: (box.max.x - box.min.x) / 2 * width };
   }
 
+  /**
+   * Opens a page in a new tab. A finger has to wait for the touchend or the click right after its tap, because older iPhones allow new tabs only there.
+   * While somebody drives there is no click, see input.js, and a pen has no touchend, so the first of them counts. Inside an app the page takes the
+   * place of the island, and the way back leads here again.
+   */
+  function openPage(href, finger) {
+    const waits = new AbortController(), go = () => { waits.abort(); if (insideApp) location.href = href; else open(href, '_blank', 'noopener'); };
+    if (!finger) { go(); return; }
+    for (const event of ['touchend', 'click']) canvas.addEventListener(event, go, { signal: waits.signal });
+    setTimeout(() => waits.abort(), 500);
+  }
+
   /** Everything that answers right now: a ball { at, r } or a box { matrix, box, r }, and what it does. label: what the mouse says. quiet: the mouse says nothing. */
   function things(state) {
     const parts = life.touchable(), list = [], doors = new Set();
@@ -55,7 +68,7 @@ export function makeTouch({ island, hud, canvas, play }) {
       if (href) {
         const door = parts.find(part => part.node === node && part.place.name === place);
         doors.add(door);
-        list.push({ matrix, box: LETTER_BOX, r: 1.2, label, act(at) { open(href, '_blank', 'noopener'); door?.touch(at); } });
+        list.push({ matrix, box: LETTER_BOX, r: 1.2, label, act(at, finger) { openPage(href, finger); door?.touch(at); } });
       }
       if ((honks || photo && !ink) && point.setFromMatrixColumn(matrix, 2).dot(ray.direction) < 0) {              // it is seen from the front
         const face = { matrix, box: new Box3(new Vector3(-w / 2, -h / 2, 0), new Vector3(w / 2, h / 2, .03)), r: Math.hypot(w, h) / 2 };
@@ -141,10 +154,10 @@ export function makeTouch({ island, hud, canvas, play }) {
 
   // ---------------------------------------------------------------- trees and water
 
-  /** The tree that the line goes through first. */
-  function findTree() {
-    const way = ray.direction, reach = ({ x, z }) => (x - eye.x) * way.x + (z - eye.z) * way.z;
-    return solids.all.filter(solid => solid.crown && !solid.off && reach(solid) > solid.crown && reach(solid) < FAR && inLeaves(solid, way, reach(solid) / (way.x ** 2 + way.z ** 2), 1))
+  /** The tree that the line goes through first, on its first `far` meters. */
+  function findTree(far) {
+    const way = ray.direction, level = way.x ** 2 + way.z ** 2, reach = ({ x, z }) => ((x - eye.x) * way.x + (z - eye.z) * way.z) / level;
+    return solids.all.filter(solid => solid.crown && !solid.off && reach(solid) > solid.crown && reach(solid) < far + solid.crown && inLeaves(solid, way, reach(solid), 1))
       .sort((a, b) => reach(a) - reach(b)).find(({ x, z, top, h }) => !hidden(new Vector3(x, top - h / 2, z)));
   }
 
@@ -173,10 +186,11 @@ export function makeTouch({ island, hud, canvas, play }) {
     press(x, y, finger, state) {
       if (state !== 'drive' && state !== 'end') return;
       const thing = find(x, y, finger ? FINGER : MOUSE, state);
-      if (thing) { thing.act?.(thing.mark); return thing.what ?? 'thing'; }
-      const tree = findTree();
+      if (thing) { thing.act?.(thing.mark, finger); return thing.what ?? 'thing'; }
+      const end = follow(ray.direction, FAR, .5), goal = point.clone();
+      const tree = findTree(end ? goal.distanceTo(eye) : FAR);                // whoever touches the road does not mean a tree far behind it
       if (tree) { shake(tree); return 'nature'; }
-      if (follow(ray.direction, FAR, .5) === 'water' && !hidden(point.clone())) { splash(point.clone()); return 'nature'; }
+      if (end === 'water' && !hidden(goal)) { splash(goal); return 'nature'; }
     },
     /** The mouse is here now. Without a place: it has left the picture, or it steers. */
     point(x, y) {

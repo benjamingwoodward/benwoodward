@@ -52,7 +52,7 @@ export function makeTrees(kit) {
   };
 
   return {
-    group,
+    group, solid: under.material,
     /** Plants everything that grows in a part. Nobody has to wait for it: the plants come when they are painted. */
     dress(part) { plant(plantsOf(part, stage.ground, sunkIn(stage.known))); },
     /** Call once per frame, before the picture. Returns the number of strokes. */

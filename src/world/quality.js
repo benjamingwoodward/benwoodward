@@ -57,11 +57,12 @@ function makeClock() {
 }
 
 /**
- * gl: the WebGL context. apply({ level, scale }): called when something has to change, for the first time by resize().
+ * gl: the WebGL context. phone: a small device. frugal: never more than the least. lower: so many steps below the guess. apply({ level, scale }): called when something has to change, for the
+ * first time by resize().
  * level: for the look, 0 to 3. scale: real pixels per pixel of the page.
  */
-export function makeQuality(gl, phone, apply) {
-  const card = cardOf(gl), [first, highest] = guess(gl, card, phone);
+export function makeQuality(gl, { phone, frugal, lower = 0 }, apply) {
+  const card = cardOf(gl), [first, highest] = frugal ? [0, 0] : guess(gl, card, phone).map(rung => Math.max(rung - lower, 0));
   const clock = makeClock(), fails = new Uint8Array(LADDER.length);
   let sharp = 1, rung = first, pace = FAST, slow = 0, smooth = 0, rest = 0, since = 0, tries = 0, before = 0, from = first;
   const setting = () => ({ level: LADDER[rung][0], scale: sharp * LADDER[rung][1] }), say = () => apply(setting());

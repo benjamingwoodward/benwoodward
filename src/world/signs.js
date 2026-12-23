@@ -113,7 +113,7 @@ const flaps = (cells, text) => ({
     [...shown].forEach((letter, i) => {
       const x = w * .02 + step * i + (step - wide) / 2;
       pen.fillStyle = '#2b2d35';
-      pen.beginPath(); pen.roundRect(x, top, wide, tall, wide * .1); pen.fill();
+      pen.beginPath(); (pen.roundRect ?? pen.rect).call(pen, x, top, wide, tall, wide * .1); pen.fill();
       write(pen, letter, x + wide / 2, h / 2, tall * .88, wide * .92, CREAM);
       pen.fillStyle = BOARD;
       pen.fillRect(x, h / 2 - h * .012, wide, h * .024);
@@ -233,7 +233,8 @@ const SIGNS = {
   pure: { pure: { photo: photoOf('pureflow') }, sold: words(['SOLD'], { ink: RED }), report },
   redo: { n1: flaps(6, () => figure('redo', 0)), n2: flaps(6, () => figure('redo', 1)), n3: flaps(6, () => figure('redo', 2)) },
   top: {
-    me: { photo: portraits[0] }, next: words(['Not built yet'], { size: .62 }),
+    me: { photo: portraits[0], glow: .12 },              // it hangs in the shade, and the face should be seen
+    next: words(['Not built yet'], { size: .62 }),
     link1: link('LinkedIn', .7), link2: link('X', .8), link3: link('GitHub', .7),
   },
   defender: { plate: { show: ({ age }) => `BEN ${age}`, draw(pen, w, h, shown) { background(pen, w, h, PAPER); write(pen, shown, w / 2, h / 2, h * .95, w * .86, INK); } } },

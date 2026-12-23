@@ -9,7 +9,7 @@ const PEN = 1.1, THINNEST = .85;                       // how wide a line is: in
 
 /** reduced: the visitor asked for less motion. clear(): called when nothing covers the island any more. Returns { loading(share), begin(), finish(), measure(), stop() }. */
 export function makeOpening(section, hud, { reduced, clear }) {
-  const drawing = hud.querySelector('.drawing'), name = hud.querySelector('h1'), steps = [...hud.querySelectorAll('.soon span')], places = [...hud.querySelectorAll('.names li')];
+  const drawing = hud.querySelector('.drawing'), bar = hud.querySelector('.bar'), name = hud.querySelector('h1'), places = [...hud.querySelectorAll('.names li')];
   let coat = null;                                     // the paint inside the name: the size it was made for, and the address of its image
   let drawn = reduced ? 1 : +getComputedStyle(drawing).getPropertyValue('--drawn'), aim = Math.max(drawn, .3), last = performance.now(), frame = 0, timer = 0, ready = false, over = false;
 
@@ -22,8 +22,6 @@ export function makeOpening(section, hud, { reduced, clear }) {
     drawn = Math.min(drawn + (now - last) / 1000 * (live ? HURRY : SLOWEST), live ? 1 : aim);
     last = now;
     drawing.style.setProperty('--drawn', drawn.toFixed(4));
-    const far = reduced && !live ? Math.min(aim, .99) : drawn, step = steps.findLast(({ dataset }) => far >= +dataset.from);          // with less motion the drawing is complete at once
-    for (const each of steps) each.hidden = each !== step;
     write(drawn);
     if (!live || drawn < 1) { frame = requestAnimationFrame(draw); return; }
     hud.dataset.live = '';
@@ -67,10 +65,10 @@ export function makeOpening(section, hud, { reduced, clear }) {
   }
 
   return {
-    /** How much of the island has arrived, from 0 to 1. */
-    loading(share) { aim = Math.max(aim, share); },
+    /** How much of the island has arrived, from 0 to 1. The bar on the button goes by the clock, see hud.css, and shows this only where nothing may move. */
+    loading(share) { aim = Math.max(aim, share); bar.style.transform = `scaleX(${share})`; },
     /** The island is there. It may take the place of the drawing as soon as that is complete. */
-    begin() { ready = true; },
+    begin() { ready = true; bar.animate({ transform: 'scaleX(1)' }, { duration: reduced ? 0 : 400, easing: 'ease-out', fill: 'forwards' }); },
     finish, stop,
     /** The window has another size. The lines stay as wide as those of the island. */
     measure() {

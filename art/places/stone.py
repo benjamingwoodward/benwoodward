@@ -17,7 +17,6 @@ STEP = SIZE / island.N                                 # the island's own grid
 AXIS = (np.arange(island.N) + .5) * STEP - SIZE / 2
 X, Y = np.meshgrid(AXIS, AXIS)
 G = island._load(); LAND = G['h'].astype(float); SPRING, SUMMER, AUTUMN, WINTER = G['season']
-_gy, _gx = np.gradient(ndimage.gaussian_filter(LAND, 1.2), STEP); STEEP = np.hypot(_gx, _gy)
 def land(x, y): return sample(LAND, x, y)
 def unit(v): v = np.asarray(v, float); return v / (np.linalg.norm(v) + 1e-12)
 def heading(a, lean=0): a, l = math.radians(a), math.radians(lean); return np.array([math.cos(a) * math.cos(l), math.sin(a) * math.cos(l), math.sin(l)])      # compass angle (0 east, 90 north) and how far it points up

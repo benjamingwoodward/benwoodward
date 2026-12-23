@@ -33,7 +33,8 @@ vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.), s = max(dot(d, uSun), 0.);
   vec3 c = mix(uHaze, uHorizon, exp(-h * 7.) * (.35 + .65 * pow(s * .5 + .5, 3.)));
   c = mix(c, uZenith, 1. - exp(-h * 3.4));
-  return c + uSunC * (pow(s, 24.) * .10 + pow(s, 300.) * .30) * exp(-h * 2.);
+  if (s > .5) c += uSunC * (pow(s, 24.) * .10 + pow(s, 300.) * .30) * exp(-h * 2.);        /* farther from the sun this is nothing */
+  return c;
 }
 /* Far things fade into the sky behind them, low ones sooner than high ones. The haze lies low, so from high above there is less of it in the way. */
 vec3 fogged(vec3 c, vec3 P) {
