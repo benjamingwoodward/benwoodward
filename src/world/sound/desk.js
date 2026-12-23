@@ -1,7 +1,12 @@
 // The mixing desk: four groups (music, car, world, touch), one hall, one limiter. Everything that is heard goes through here.
 import { makeHall } from './hall.js';
+import { mix } from './numbers.js';
 
 const EASE = .08;                                      // seconds a changed volume takes to settle, so that nothing clicks
+const GROUPS = { music: 1.2, car: 1.25, world: 1.2, touch: 1.1 };              // how loud each of them is
+const DEPTH = [.75, 1.05];                              // how loud the hall is, by day and at night
+/** The browser throws at a number that is none, and that would stop the picture too. So what has no proper numbers is not heard. */
+const sane = (...numbers) => numbers.every(Number.isFinite);
 
 export class Desk {
   constructor(context, shelf) {
@@ -10,16 +15,27 @@ export class Desk {
 
     // everything -> volume -> limiter -> ceiling -> the speakers
     this.volume = new GainNode(context, { gain: 0 });
-    const limiter = new DynamicsCompressorNode(context, { threshold: -9, knee: 6, ratio: 12, attack: .003, release: .22 });
-    const honest = new GainNode(context, { gain: .585 });                   // the browser's limiter makes everything louder on its own. This takes it back
+    const limiter = new DynamicsCompressorNode(context, { threshold: -7, knee: 5, ratio: 12, attack: .003, release: .22 });
+    // A browser's limiter also makes everything louder, by an amount that follows from the numbers above. This takes it back.
+    const honest = new GainNode(context, { gain: .716 });
     const ceiling = new WaveShaperNode(context, { curve: softCeiling() });
     this.volume.connect(limiter).connect(honest).connect(ceiling).connect(context.destination);
-    for (const group of ['music', 'car', 'world', 'touch']) this[group] = this.to(this.volume);
+    const air = new BiquadFilterNode(context, { type: 'highshelf', frequency: 2800, gain: 3.5 });               // opens the music a little at the top, the instruments are soft
+    air.connect(this.volume);
+    for (const group in GROUPS) this[group] = this.to(group === 'music' ? air : this.volume, GROUPS[group]);
 
     const hall = makeHall(context);
     this.hall = hall.in;
-    this.depth = this.to(this.volume);
+    this.depth = this.to(this.volume, DEPTH[0]);
+    this.night = 0;
     hall.out.connect(this.depth);
+  }
+
+  /** The darker it is, the larger the hall. night: 0 to 1. */
+  darken(night) {
+    if (Math.abs(night - this.night) < .02) return;
+    this.night = night;
+    this.ease(this.depth.gain, mix(...DEPTH, night), 2);
   }
 
   get now() { return this.context.currentTime; }
@@ -38,7 +54,7 @@ export class Desk {
    */
   play(name, { when = 0, volume = 1, pitch = 1, pan = 0, to = this.touch, hall = 0, dull, rise = 0, fall = .06, seconds } = {}) {
     const sound = this.shelf.get(name);
-    if (!sound || volume < .0005) return;
+    if (!sound || !sane(when, volume, pitch, pan) || volume < .0005) return;
     const { context } = this, start = Math.max(when, context.currentTime), gain = new GainNode(context, { gain: rise ? 0 : volume });
     const source = new AudioBufferSourceNode(context, { buffer: sound.buffer, playbackRate: pitch, loop: sound.loop });
     let end = source.connect(gain);
@@ -56,7 +72,7 @@ export class Desk {
   }
 
   /** Changes a volume or a pitch without a click. */
-  ease(param, value, seconds = EASE) { param.setTargetAtTime(value, this.context.currentTime, seconds); }
+  ease(param, value, seconds = EASE) { if (sane(value)) param.setTargetAtTime(value, this.context.currentTime, seconds); }
 }
 
 /** A straight line that bends gently near the top, so that even the loudest moment is never cut off hard. */
@@ -72,11 +88,14 @@ function softCeiling() {
 /** Something that goes on: an engine, a wind. It only runs while it can be heard. */
 export class Loop {
   /** from: tells the second of the recording to begin with, for loops that keep time. */
-  constructor(desk, name, to, { hall = 0, ease = EASE, from } = {}) { Object.assign(this, { desk, name, to, hall, from, slow: ease, volume: 0, pitch: 1, pan: 0, silent: 0 }); }
+  constructor(desk, name, to, { hall = 0, ease = EASE, from } = {}) {
+    Object.assign(this, { desk, name, to, hall, from, slow: ease, volume: 0, pitch: 1, pan: 0, silent: 0 });
+  }
 
   /** Call as often as you like. */
   set(volume, pitch = 1, pan = 0) {
     const { desk, slow } = this;
+    if (!sane(volume, pitch, pan)) [volume, pitch, pan] = [0, this.pitch, this.pan];              // it fades out, and comes back with the next good number
     if (volume < .0008) volume = 0;
     if (!this.source && !(volume && this.start(pitch, pan))) return;
     if (Math.abs(volume - this.volume) > .001 + volume * .02 || (!volume && this.volume)) { desk.ease(this.gain.gain, volume, slow); this.volume = volume; }

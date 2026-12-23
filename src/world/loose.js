@@ -22,6 +22,7 @@ function standIn({ size: [w, h, d], rims, ball }) {
 export function makeLoose({ props, lamplight, look }) {
   const group = new T.Group(), sky = new T.Vector3(), lamp = new T.Vector3(), matrix = new T.Matrix4(), at = new T.Vector3(), turn = new T.Quaternion(), scale = new T.Vector3();
   const part = { name: 'loose', place: null, fine: false, models: [], windows: null, lamps: [], spots: [], panels: [], trees: [] };
+  let painted = false;
   group.name = 'loose';
 
   const put = (mesh, { x, y, z, q, size }, i) => {
@@ -31,8 +32,16 @@ export function makeLoose({ props, lamplight, look }) {
     mesh.geometry.attributes.lampThere.setXYZ(i, lamp.x, lamp.y, lamp.z).needsUpdate = true;
   };
 
+  /** The same models again, now with their brush strokes. */
+  const paint = models => {
+    if (painted || !models.some(({ userData }) => userData.strokes)) return;
+    painted = true;
+    for (const mesh of part.models) mesh.userData.strokes = models.find(({ name }) => name === mesh.name)?.userData.strokes;
+    look.paint(part);
+  };
+
   return {
-    group,
+    group, paint,
     /** models: the meshes of the pack `props`, one per kind. Kinds without a model get a plain shape. */
     async show(models) {
       const kinds = {};
@@ -48,11 +57,7 @@ export function makeLoose({ props, lamplight, look }) {
       }
       await look.dress(part);
       if (part.models.length) group.add(...part.models);
-    },
-    /** The same models again, now with their brush strokes. */
-    paint(models) {
-      for (const mesh of part.models) mesh.userData.strokes = models.find(({ name }) => name === mesh.name)?.userData.strokes;
-      look.paint(part);
+      paint(models);                                   // their strokes may have come first
     },
     /** Call once per frame, after the car. */
     update({ position }) {

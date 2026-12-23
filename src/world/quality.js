@@ -9,7 +9,12 @@ const SLOW = 1.28, SMOOTH = 1.07;                      // times the pace of the 
 const FAR = 2;                                         // when it is this many times too slow, two steps at once
 const JUDGE = 1.2;                                     // seconds of slow frames before something changes
 const TRUST = 9;                                       // seconds of smooth frames before trying for more
+const BUSY = 2, HITCH = .1;                            // seconds after the start and after every pause, in which a frame slower than this says nothing: the graphics card is still fetching things
+const LONGEST = .25;                                   // seconds that a frame counts at most, so that a single one changes nothing
 const TRIES = 3, SAVING = 1 / 22;                      // when this many steps did not help, the screen itself is slow to save the battery. But it is never slower than this
+
+/** Phones with a fast graphics chip. Memory and processor cores say little about it: nearly every phone has six of them. */
+const GOOD = /apple|adreno\D*(640|6[5-9]\d|7[2-9]\d|8[2-9]\d)|mali-g(7[78]|7[12]\d)|immortalis|xclipse 9/i;
 
 /** The name of the graphics card, as far as the browser tells. */
 function cardOf(gl) {
@@ -24,12 +29,13 @@ export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min
  * Where on the ladder to begin, and how high a device may ever climb. Rather begin too low: a picture that gets richer is not noticed,
  * one that stutters is.
  */
-function guess(card, phone) {
-  const cores = navigator.hardwareConcurrency ?? 4, memory = navigator.deviceMemory ?? 8;
+function guess(gl, card, phone) {
   if (/swiftshader|llvmpipe|basic render|software/i.test(card)) return [1, 1];
-  if (phone) return [/apple/i.test(card) || cores >= 6 && memory >= 4 ? 3 : 1, 4];       // Apple does not tell how many cores there are
+  if (phone) return [GOOD.test(card) ? 3 : 1, 4];
+  if (matchMedia('(pointer: coarse)').matches) return [2, 5];                          // a tablet: often the chip of a phone, with three times as many pixels to fill
   const shares = /intel(?!.*arc)|mali|adreno|radeon(\(tm\))? (vega|graphics)|uhd|iris/i.test(card);         // a small card that shares its memory with the rest of the computer
-  return shares || memory < 8 ? [3, 5] : [5, 6];
+  const older = /apple gpu/i.test(card) && !gl.getSupportedExtensions()?.includes('WEBGL_compressed_texture_etc');          // Safari gives every card this name, but only chips by Apple know such textures
+  return shares || older || navigator.deviceMemory < 8 ? [3, 5] : [5, 6];
 }
 
 /**
@@ -37,8 +43,8 @@ function guess(card, phone) {
  * level: for the look, 0 to 3. scale: real pixels per pixel of the page.
  */
 export function makeQuality(gl, phone, apply) {
-  const sharp = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2), card = cardOf(gl), [first, top] = guess(card, phone);
-  let rung = first, pace = 1 / 60, time = pace, slow = 0, smooth = 0, wait = TRUST, rest = 0, tries = 0, before = 0;
+  const sharp = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2), card = cardOf(gl), [first, top] = guess(gl, card, phone);
+  let rung = first, pace = 1 / 60, time = pace, slow = 0, smooth = 0, wait = TRUST, rest = 0, tries = 0, before = 0, age = 0;
   const setting = () => ({ level: LADDER[rung][0], scale: sharp * LADDER[rung][1] }), say = () => apply(setting());
 
   const climb = steps => {
@@ -63,15 +69,19 @@ export function makeQuality(gl, phone, apply) {
     /** Another way to apply it, because the page has a new size. It is applied at once. */
     set apply(next) { apply = next; say(); },
     /** Call once per frame with the seconds since the last one. */
-    measure(dt) {
+    measure(seconds) {
+      const dt = Math.min(seconds, LONGEST);
+      age += dt;
       if (rest > 0) { rest -= dt; return; }
-      if (dt > .25) return;                            // the browser was busy with something else
+      if (seconds > HITCH && age < BUSY) return;
       time += (dt - time) * .06;
       slow = time > pace * SLOW ? slow + dt : Math.max(slow - dt, 0);
       smooth = time < pace * SMOOTH ? smooth + dt : 0;
       if (slow > JUDGE) { ease(); wait = Math.min(wait * 2, 120); slow = smooth = 0; time = pace; }
       else if (smooth > wait) { climb(1); smooth = tries = 0; }
     },
+    /** The page was hidden and can be seen again. */
+    wake() { age = slow = smooth = 0; },
     /** Asks for as little as possible, at once. */
     least() { rung = 0; wait = TRUST; say(); },
     card,

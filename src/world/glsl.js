@@ -35,9 +35,9 @@ vec3 skyColor(vec3 d) {
   c = mix(c, uZenith, 1. - exp(-h * 3.4));
   return c + uSunC * (pow(s, 24.) * .10 + pow(s, 300.) * .30) * exp(-h * 2.);
 }
-/* Far things fade into the sky behind them, low ones sooner than high ones. */
+/* Far things fade into the sky behind them, low ones sooner than high ones. The haze lies low, so from high above there is less of it in the way. */
 vec3 fogged(vec3 c, vec3 P) {
-  vec3 v = P - cameraPosition; float L = length(v), f = 1. - exp(-uFog * max(L - 8., 0.) * mix(1.2, .35, smoothstep(0., 22., P.y)));
+  vec3 v = P - cameraPosition; float L = length(v), much = mix(1.2, .35, smoothstep(0., 22., P.y)) / (1. + .03 * max(cameraPosition.y - 20., 0.)), f = 1. - exp(-uFog * max(L - 8., 0.) * much);
   return mix(c, skyColor(normalize(vec3(v.x, abs(v.y) * .3 + .02 * L, v.z))), f);
 }
 /* The car's two headlights: a wide low beam. q: the point seen from the car, N: the surface there, turned the same way. */

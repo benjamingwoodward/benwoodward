@@ -17,6 +17,7 @@ export const KINDS = {
 };
 
 const CAR_MASS = 2400, GRAVITY = 13, FRICTION = .55;
+const ROUNDS = 6;                                      // of pushing where things touch. More: stacks stand quieter, and it takes longer
 const TIDY = 14;                                       // seconds a thing lies around before it may go home
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
@@ -44,7 +45,8 @@ export function makeProps({ solids, floor, emit }) {
     const prop = {
       kind, size, x, y, z, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], asleep: true, high: h,       // what the picture needs
       mass: shape.mass * size ** 3, bounce: shape.bounce, half: [w / 2, h / 2, d / 2], middle, points, rims, ball: (shape.ball ?? 0) * size,
-      reach: Math.hypot(w, h, d) / 2 + Math.abs(h / 2 - middle), inertia: (w * w + h * h + d * d) / 18,  // the same in every direction: close enough, and never unstable
+      reach: Math.hypot(w, h, d) / 2 + Math.abs(h / 2 - middle),
+      inertia: (w * w + h * h + d * d) / 18,           // the same in every direction: close enough, and never unstable
       cx: x, cy: y + middle, cz: z, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, turn: new Float64Array(9), still: 0, away: 0, quiet: 0, firm: true, leans: false,
     };
     prop.home = { x, y, z, q: [...prop.q] };
@@ -86,52 +88,60 @@ export function makeProps({ solids, floor, emit }) {
   const rock = { cx: 0, cy: 0, cz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, inertia: 1 };             // the ground and the walls: nothing moves them
   const n = { x: 0, y: 0, z: 0 }, slide = { x: 0, y: 0, z: 0 }, one = { x: 0, y: 0, z: 0 }, two = { x: 0, y: 0, z: 0 };
 
-  /** How fast a's point moves, seen from b. */
+  /** How fast a's point moves, seen from b. Fills slide, and returns how fast it moves along n. */
   function between(a, b, at) {
     speedAt(a, at, one); speedAt(b, at, two);
     slide.x = one.x - two.x; slide.y = one.y - two.y; slide.z = one.z - two.z;
-    return slide;
+    return slide.x * n.x + slide.y * n.y + slide.z * n.z;
   }
 
-  /**
-   * At the point `at` a and b touch: n leads out of b. They stop getting closer, bounce if they were fast, and rub.
-   * forA is the part of a push that a gets. load is weight that already rests on this point, it only rubs. Returns the push.
-   */
-  function press(a, b, forA, at, bounce, load, rubs) {
-    const v = between(a, b, at), into = v.x * n.x + v.y * n.y + v.z * n.z, forB = 1 - forA;
-    let push = 0;
-    if (into < 0) {
-      push = -into * (into < -1 ? 1 + bounce : 1) / (weightAt(a, at, n) * forA + weightAt(b, at, n) * forB);
-      strike(a, at, n, push * forA);
-      strike(b, at, n, -push * forB);
-    }
-    if (!rubs || push + load <= 0) return push;
-    between(a, b, at);
-    const along = slide.x * n.x + slide.y * n.y + slide.z * n.z;
-    slide.x -= along * n.x; slide.y -= along * n.y; slide.z -= along * n.z;
-    const fast = Math.hypot(slide.x, slide.y, slide.z);
-    if (fast < 1e-5) return push;
-    slide.x /= -fast; slide.y /= -fast; slide.z /= -fast;
-    const hold = Math.min(fast / (weightAt(a, at, slide) * forA + weightAt(b, at, slide) * forB), (push + load) * FRICTION);
-    strike(a, at, slide, hold * forA);
-    strike(b, at, slide, -hold * forB);
-    return push;
-  }
-
-  // The points where two things touch.
-  const touch = Array.from({ length: 28 }, () => ({ x: 0, y: 0, z: 0 })), middle = { x: 0, y: 0, z: 0 };
+  // The points where two things touch. leave: how fast they shall part there. push: how hard they press, and x, y, z of rub: how hard they rub, so far.
+  const touch = Array.from({ length: 40 }, () => ({ x: 0, y: 0, z: 0, leave: 0, push: 0, rub: { x: 0, y: 0, z: 0 } }));
   let touches = 0;
   const note = (x, y, z) => { const at = touch[touches++]; at.x = x; at.y = y; at.z = z; };
 
-  /** Presses a and b apart at all these points. Their middle goes first: one corner after the other would turn a thing a little every time. */
+  /** At the point `at` a and b stop getting closer. */
+  function press(a, b, forA, at) {
+    const forB = 1 - forA, need = (at.leave - between(a, b, at)) / (weightAt(a, at, n) * forA + weightAt(b, at, n) * forB);
+    const push = Math.max(at.push + need, 0), more = push - at.push;
+    at.push = push;
+    strike(a, at, n, more * forA);
+    strike(b, at, n, -more * forB);
+  }
+
+  /** At the point `at` they stop sliding along each other, as far as they are pressed together there. */
+  function rub(a, b, forA, at) {
+    const forB = 1 - forA, along = between(a, b, at), { rub } = at;
+    slide.x -= along * n.x; slide.y -= along * n.y; slide.z -= along * n.z;
+    const fast = Math.hypot(slide.x, slide.y, slide.z);
+    if (fast < 1e-6) return;
+    slide.x /= fast; slide.y /= fast; slide.z /= fast;
+    const hold = fast / (weightAt(a, at, slide) * forA + weightAt(b, at, slide) * forB);
+    const x = rub.x - slide.x * hold, y = rub.y - slide.y * hold, z = rub.z - slide.z * hold;
+    const part = Math.min(at.push * FRICTION / Math.max(Math.hypot(x, y, z), 1e-9), 1);
+    slide.x = x * part - rub.x; slide.y = y * part - rub.y; slide.z = z * part - rub.z;
+    rub.x = x * part; rub.y = y * part; rub.z = z * part;
+    strike(a, at, slide, forA);
+    strike(b, at, slide, -forB);
+  }
+
+  /**
+   * Keeps a and b apart at all points where they touch. n leads out of b, forA is the part of every push that a gets. They bounce if they were fast.
+   * What one corner does changes what the others need. So this goes around a few times, back and forth, and a corner can also give back what was too much.
+   */
   function pressAll(a, b, forA, bounce) {
-    let load = 0;
-    if (touches > 1) {
-      middle.x = middle.y = middle.z = 0;
-      for (let i = 0; i < touches; i++) { middle.x += touch[i].x / touches; middle.y += touch[i].y / touches; middle.z += touch[i].z / touches; }
-      load = press(a, b, forA, middle, bounce, 0, false) / touches;
+    for (let i = 0; i < touches; i++) {
+      const at = touch[i], into = -between(a, b, at);
+      at.leave = into > 1 ? into * bounce : 0;
+      at.push = at.rub.x = at.rub.y = at.rub.z = 0;
     }
-    for (let i = 0; i < touches; i++) press(a, b, forA, touch[i], bounce, load, true);
+    for (let round = 0; round < ROUNDS; round++) {
+      for (let k = 0; k < touches; k++) {
+        const at = touch[round % 2 ? touches - 1 - k : k];
+        press(a, b, forA, at);
+        rub(a, b, forA, at);
+      }
+    }
   }
 
   /** Calls visit(x, y, z) for the points a thing can stand on, on ground that faces n. */
@@ -194,29 +204,36 @@ export function makeProps({ solids, floor, emit }) {
   }
 
   const face = { axis: 0, sign: 1 };
+  const ROOM = .06;                                    // the center of a cone is not in its middle, hence some room
 
-  /**
-   * Finds the side of b that faces a: the way with the least overlap. It is the way apart for all their points, so that things can stand on each other
-   * without slipping off. Sets n and returns true, or returns false if there is a gap between the two.
-   */
+  /** Finds the side of b that faces a: the way with the least overlap. Sets n and face, and returns the gap between the two. Less than 0: they overlap. */
   function facing(a, b) {
     const dx = a.cx - b.cx, dy = a.cy - b.cy, dz = a.cz - b.cz, t = b.turn, u = a.turn;
     if (b.ball) {
       const l = Math.hypot(dx, dy, dz) || 1e-6;
       n.x = dx / l; n.y = dy / l; n.z = dz / l;
-      return true;
+      return l - b.ball - a.reach;
     }
     let least = -Infinity;
     for (let i = 0; i < 9; i += 3) {
       const x = t[i], y = t[i + 1], z = t[i + 2], along = dx * x + dy * y + dz * z;
-      const reach = a.ball || Math.abs(u[0] * x + u[1] * y + u[2] * z) * a.half[0] + Math.abs(u[3] * x + u[4] * y + u[5] * z) * a.half[1] + Math.abs(u[6] * x + u[7] * y + u[8] * z) * a.half[2];
+      const reach = a.ball || Math.abs(u[0] * x + u[1] * y + u[2] * z) * a.half[0]
+        + Math.abs(u[3] * x + u[4] * y + u[5] * z) * a.half[1] + Math.abs(u[6] * x + u[7] * y + u[8] * z) * a.half[2];
       const gap = Math.abs(along) - b.half[i / 3] - reach;
-      if (gap > .06) return false;                     // the center of a cone is not in its middle, hence some room
       if (gap > least) { least = gap; face.axis = i; face.sign = along < 0 ? -1 : 1; }
     }
     const { axis, sign } = face;
     n.x = t[axis] * sign; n.y = t[axis + 1] * sign; n.z = t[axis + 2] * sign;
-    return true;
+    return least;
+  }
+
+  /** The same way apart, seen from a: its side that looks against n. */
+  function turnFace(a) {
+    let most = 0;
+    for (let i = 0; i < 9; i += 3) {
+      const along = a.turn[i] * n.x + a.turn[i + 1] * n.y + a.turn[i + 2] * n.z;
+      if (Math.abs(along) > most) { most = Math.abs(along); face.axis = i; face.sign = along < 0 ? 1 : -1; }
+    }
   }
 
   /** How deep a point is inside b, measured from the side that faces the other thing. Zero or less if it is outside. */
@@ -232,14 +249,26 @@ export function makeProps({ solids, floor, emit }) {
     return deep;
   }
 
-  /** Points of a that are inside b push the two apart. */
-  function meet(a, b) {
-    if (!facing(a, b)) return;
-    let deepest = 0;
-    touches = 0;
-    const look = (x, y, z) => { const deep = depthIn(b, x, y, z); if (deep > 0) { deepest = Math.max(deepest, deep); note(x, y, z); } };
-    if (a.ball) look(a.cx - n.x * a.ball, a.cy - n.y * a.ball, a.cz - n.z * a.ball);
-    else eachPoint(a, look);
+  let deepest = 0, host = null;
+  const probe = (x, y, z) => { const deep = depthIn(host, x, y, z); if (deep > 0) { deepest = Math.max(deepest, deep); note(x, y, z); } };
+
+  /**
+   * Two things that overlap push each other apart. All points of one inside the other count together and share one way apart: that of the side with
+   * the least overlap, if in doubt the lower one's. Point after point, each in its own direction, they would rock each other and never fall asleep.
+   */
+  function meet(low, high) {
+    const fromLow = facing(high, low), fromHigh = facing(low, high), lower = fromLow > fromHigh - .01, [a, b] = lower ? [high, low] : [low, high];
+    if (Math.max(fromLow, fromHigh) > ROOM) return;
+    if (lower) facing(a, b);
+    deepest = touches = 0;
+    host = b;
+    if (a.ball) probe(a.cx - n.x * a.ball, a.cy - n.y * a.ball, a.cz - n.z * a.ball);
+    else eachPoint(a, probe);
+    if (!a.ball && !b.ball) {
+      turnFace(a);
+      host = a;
+      eachPoint(b, probe);
+    }
     if (!deepest) return;
 
     const hard = (a.vx - b.vx) * n.x + (a.vy - b.vy) * n.y + (a.vz - b.vz) * n.z < -.3;
@@ -265,22 +294,28 @@ export function makeProps({ solids, floor, emit }) {
     }
     p.cx += p.vx * dt; p.cy += p.vy * dt; p.cz += p.vz * dt;
     const { q } = p, [x, y, z, w] = q, h = dt / 2;
-    q[0] += (p.wx * w + p.wy * z - p.wz * y) * h; q[1] += (p.wy * w + p.wz * x - p.wx * z) * h; q[2] += (p.wz * w + p.wx * y - p.wy * x) * h; q[3] -= (p.wx * x + p.wy * y + p.wz * z) * h;
+    q[0] += (p.wx * w + p.wy * z - p.wz * y) * h;
+    q[1] += (p.wy * w + p.wz * x - p.wx * z) * h;
+    q[2] += (p.wz * w + p.wx * y - p.wy * x) * h;
+    q[3] -= (p.wx * x + p.wy * y + p.wz * z) * h;
     const l = Math.hypot(...q);
     for (let i = 0; i < 4; i++) q[i] /= l;
     orient(p);
 
     // the ground
-    const from = p.cy, e = .2, gx = (floor.height(p.cx + e, p.cz, from) - floor.height(p.cx - e, p.cz, from)) / (2 * e), gz = (floor.height(p.cx, p.cz + e, from) - floor.height(p.cx, p.cz - e, from)) / (2 * e);
+    const from = p.cy, e = .2;
+    const gx = (floor.height(p.cx + e, p.cz, from) - floor.height(p.cx - e, p.cz, from)) / (2 * e);
+    const gz = (floor.height(p.cx, p.cz + e, from) - floor.height(p.cx, p.cz - e, from)) / (2 * e);
     const steep = clamp(1 / Math.hypot(gx, 1, gz), .4, 1);
     n.x = -gx * steep; n.y = steep; n.z = -gz * steep;
-    let deepest = 0;
-    touches = 0;
+    deepest = touches = 0;
     eachFoot(p, (fx, fy, fz) => { const deep = floor.height(fx, fz, from) - fy; if (deep > 0) { deepest = Math.max(deepest, deep); note(fx, fy, fz); } });
     if (deepest) {
       pressAll(p, rock, 1, p.bounce);
       p.cy += Math.min(deepest * .7, .08);
-      const slow = 1 - (p.ball ? .9 : 1.5 + .6 * Math.hypot(p.wx, p.wy, p.wz) * !p.rims.length) * dt;    // boxes lose their swing sooner than round things
+    }
+    if (deepest || p.leans) {                          // whatever lies on the ground or on something else loses its swing, boxes sooner than round things
+      const slow = 1 - (p.ball ? .9 : 1.5 + .6 * Math.hypot(p.wx, p.wy, p.wz) * !p.rims.length) * dt;
       p.wx *= slow; p.wy *= slow; p.wz *= slow;
     }
     p.firm = deepest > 0;
@@ -293,8 +328,9 @@ export function makeProps({ solids, floor, emit }) {
       if (deep <= 0) continue;
       n.x = way.nx; n.y = 0; n.z = way.nz;
       p.cx += n.x * Math.min(deep, .1); p.cz += n.z * Math.min(deep, .1);
-      spot.x = p.cx - n.x * reach; spot.y = p.cy; spot.z = p.cz - n.z * reach;
-      press(p, rock, 1, spot, p.bounce, 0, true);
+      touches = 0;
+      note(p.cx - n.x * reach, p.cy, p.cz - n.z * reach);
+      pressAll(p, rock, 1, p.bounce);
     }
 
     const fastest = 16, speed = Math.hypot(p.vx, p.vy, p.vz), spin = Math.hypot(p.wx, p.wy, p.wz);
@@ -306,7 +342,8 @@ export function makeProps({ solids, floor, emit }) {
   }
 
   function goHome(p) {
-    Object.assign(p, { cx: p.home.x, cy: p.home.y + p.middle, cz: p.home.z, q: [...p.home.q], vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, asleep: true, firm: true, away: 0 });
+    Object.assign(p, { cx: p.home.x, cy: p.home.y + p.middle, cz: p.home.z, q: [...p.home.q], asleep: true, firm: true, away: 0 });
+    p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0;
     orient(p);
   }
 
@@ -333,7 +370,6 @@ export function makeProps({ solids, floor, emit }) {
       const a = order[i], b = order[j], reach = a.reach + b.reach;
       if ((a.asleep && b.asleep) || Math.abs(a.cx - b.cx) > reach || Math.abs(a.cz - b.cz) > reach || b.cy - a.cy > reach) continue;
       meet(a, b);
-      meet(b, a);
     }
   }
 

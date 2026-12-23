@@ -76,20 +76,20 @@ function goalOf(U, key, value) {
 
 /**
  * U: the uniforms of the stage. lights: LIGHTS, or the list of a look.
+ * air: one more light, without `at`, for the island seen from the air. What it does not have stays as on the road.
  * Every light becomes one row of numbers, so that blending is one loop.
  */
-export function makeLight(U, lights = LIGHTS) {
-  const examples = Object.assign({}, ...lights), columns = Object.keys(examples).filter(key => !SPECIAL.includes(key));
+export function makeLight(U, lights = LIGHTS, air = null) {
+  const examples = Object.assign({}, ...lights, air), columns = Object.keys(examples).filter(key => !SPECIAL.includes(key));
   const empty = key => numbersOf(examples[key]).fill(0), goals = columns.map(key => ({ to: goalOf(U, key, examples[key]), length: empty(key).length }));
-  const keys = lights.map(light => ({
-    from: light.at[0], to: light.at[1], moon: !!light.moon, sun: toward(...light.sun),
-    row: new Float32Array(columns.flatMap(key => (light[key] === undefined ? empty(key) : numbersOf(light[key])))),
-  }));
+  const rowOf = (light, without) => new Float32Array(columns.flatMap(key => (light[key] === undefined ? without(key) : numbersOf(light[key]))));
+  const keys = lights.map(light => ({ from: light.at[0], to: light.at[1], moon: !!light.moon, sun: toward(...light.sun), row: rowOf(light, empty) }));
+  const above = air && { sun: toward(...air.sun), row: rowOf(air, key => empty(key).fill(NaN)) };
   const goal = new Float32Array(keys[0].row.length), now = new Float32Array(goal.length), goalSun = new T.Vector3(), sun = U.uSun.value;
   let clear = 1, goalClear = 1;                        // 1: the sun shines, 0: it is behind a cloud
 
-  /** Works out which light belongs to road meter s. */
-  const aim = s => {
+  /** Works out which light belongs to road meter s, seen from the road (high = 0) or from the air (1). */
+  const aim = (s, high) => {
     let i = keys.findIndex(key => s <= key.to);
     if (i < 0) i = keys.length - 1;
     const b = keys[i], a = keys[i - 1] ?? b, way = s >= b.from || a === b ? 1 : (s - a.to) / (b.from - a.to), t = smooth(clamp(way));
@@ -101,6 +101,10 @@ export function makeLight(U, lights = LIGHTS) {
       goalSun.copy(way < .5 ? a.sun : b.sun);
       goalClear = smooth(clamp(Math.abs(way * 2 - 1) * 1.25 - .25));
     }
+    if (!above || !high) return;
+    for (let k = 0; k < goal.length; k++) if (!Number.isNaN(above.row[k])) goal[k] += (above.row[k] - goal[k]) * high;
+    if (goalSun.angleTo(above.sun) < FAR) goalSun.lerp(above.sun, high).normalize(); else if (high > .5) goalSun.copy(above.sun);
+    goalClear += (1 - goalClear) * high;
   };
 
   /** Hands the light over to the shaders. */
@@ -111,9 +115,12 @@ export function makeLight(U, lights = LIGHTS) {
   };
 
   return {
-    /** Call once per frame. s: where the car is. shadowsFit: false while the shadows still belong to an old sun, which then waits behind its cloud. */
-    update(dt, s, shadowsFit = true) {
-      aim(s);
+    /**
+     * Call once per frame. s: where the car is. high: 0 on the road, 1 in the air.
+     * shadowsFit: false while the shadows still belong to an old sun, which then waits behind its cloud.
+     */
+    update(dt, s, shadowsFit = true, high = 0) {
+      aim(s, high);
       const k = 1 - Math.exp(-dt / SETTLE), away = sun.angleTo(goalSun), hide = away > FAR || !shadowsFit;
       for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * k;
       const want = hide ? 0 : goalClear, step = dt / CLOUD;
@@ -121,7 +128,7 @@ export function makeLight(U, lights = LIGHTS) {
       if (away < FAR) sun.lerp(goalSun, k).normalize(); else if (clear < .01) sun.copy(goalSun);
       show();
     },
-    /** The light of road meter s at once, for the first picture. */
-    cut(s) { aim(s); now.set(goal); sun.copy(goalSun); clear = goalClear; show(); },
+    /** This light at once, for the first picture. */
+    cut(s, high = 0) { aim(s, high); now.set(goal); sun.copy(goalSun); clear = goalClear; show(); },
   };
 }

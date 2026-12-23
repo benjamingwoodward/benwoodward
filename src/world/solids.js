@@ -6,6 +6,7 @@ const SQUARE = 8, REACH = 3;                           // every square lists all
 const FOOT = 3;                                        // walls go this far below their base, because the ground beside a house is not level
 const STAIR = .22, RAMP = .5;                          // a wheel climbs onto a solid this high, and onto a deck this high
 const FROZEN_WEST_OF = -16;                            // the stream runs through snow there
+const BOARD = 4;                                       // pictures wider than this stand on posts beside the road. The car fits below, the camera does not
 
 /** A map of squares. Things need x, z and size (how far they reach from there). */
 function makeSquares() {
@@ -33,8 +34,8 @@ export function makeSolids(list = [], ground) {
 
   const add = solid => {
     const [x, y, z] = solid.at, [ax, , az] = solid.ax ?? [1, 0, 0], l = Math.hypot(ax, az) || 1, low = ground ? ground.height(x, z) : y;
-    const half = solid.d ? [solid.w / 2, solid.d / 2] : [0, 0], radius = solid.d ? 0 : solid.w / 2;
-    Object.assign(solid, { x, z, ux: ax / l, uz: az / l, half, radius, size: Math.max(Math.hypot(...half), radius, solid.crown || 0), top: Math.max(y, low) + solid.h, off: solid.off ?? false });
+    const half = solid.d ? [solid.w / 2, solid.d / 2] : [0, 0], radius = solid.d ? 0 : solid.w / 2, size = Math.max(Math.hypot(...half), radius, solid.crown || 0);
+    Object.assign(solid, { x, z, ux: ax / l, uz: az / l, half, radius, size, top: Math.max(y, low) + solid.h, off: solid.off ?? false });
     solid.bottom = y > low + 1.5 ? y : Math.min(y, low) - FOOT;       // a beam high above the ground stays a beam: drive under it
     all.push(solid);
     squares.enter(solid);
@@ -94,8 +95,10 @@ export function makeFloor({ ground, solids, floors = [], frozen = true }) {
       floor.kind = null;
       if (isIce(x)) { const level = streamLevel(x, z); if (level > h) { h = level; floor.kind = 'ice'; } }
       for (const deck of decks.near(x, z)) {
-        const dx = x - deck.x, dz = z - deck.z, along = dx * deck.uz - dz * deck.ux, y = deck.y + deck.slope * along;
-        if (y > h - .02 && y < from + RAMP && Math.abs(along) < deck.half[1] && Math.abs(dx * deck.ux + dz * deck.uz) < deck.half[0]) { h = y; floor.kind = deck.kind; }
+        const dx = x - deck.x, dz = z - deck.z, along = dx * deck.uz - dz * deck.ux, across = dx * deck.ux + dz * deck.uz, y = deck.y + deck.slope * along;
+        if (y < h - .02 || y > from + RAMP || Math.abs(along) > deck.half[1] || Math.abs(across) > deck.half[0]) continue;
+        h = y;
+        floor.kind = deck.kind;
       }
       for (const { off, top, half, ux, uz, x: sx, z: sz } of solids.near(x, z)) {
         if (off || top <= h || top > from + STAIR || Math.min(half[0], half[1]) < .4) continue;
@@ -196,7 +199,8 @@ function toIsland(nodes, name, [x, y, z], isPoint) {
   return [x, y, z];
 }
 
-const CROWN = { spruce: .22, pine: .24, birch: .26, oak: .32, bare: .12 };                              // how far leaves and branches reach, as a share of the height
+/** How far leaves and branches reach, as a share of the height. */
+const CROWN = { spruce: .22, pine: .24, birch: .26, oak: .32, bare: .12 };
 
 /** A tree as a solid: { kind, x, y, z, h } from place.js. */
 export const trunk = ({ kind, x, y, z, h }) => ({ at: [x, y, z], w: .44, d: 0, h, crown: h * (CROWN[kind] ?? .26), cone: kind === 'spruce', m: 'tree' });
@@ -215,9 +219,18 @@ export function crownAt({ at, h, crown, cone }, y) {
  */
 export function collect(places) {
   const solids = [], floors = [], loose = [];
-  for (const { name, nodes, solids: walls = [], floors: decks = [], spots = [] } of places) {
-    for (const solid of walls) solids.push({ ...solid, place: name, at: toIsland(nodes, solid.node, solid.at, true), ax: toIsland(nodes, solid.node, solid.ax, false) });
-    for (const deck of decks) floors.push({ kind: name === 'forest' ? 'ice' : 'wood', ...deck, place: name });                 // the one in the forest is a frozen pond
+  for (const { name, nodes, solids: walls = [], floors: decks = [], spots = [], panels = [] } of places) {
+    for (const solid of walls) {
+      const at = toIsland(nodes, solid.node, solid.at, true), ax = toIsland(nodes, solid.node, solid.ax, false);
+      solids.push({ ...solid, place: name, at, ax });
+    }
+    for (const { node, at, r, w, h } of panels) {
+      if (w < BOARD) continue;
+      const [x, y, z] = toIsland(nodes, node, at, true);
+      solids.push({ m: 'board', place: name, at: [x, y - h / 2, z], ax: toIsland(nodes, node, r, false), w, d: .3, h });
+    }
+    const kind = name === 'forest' ? 'ice' : 'wood';                                                      // the floor in the forest is a frozen pond
+    for (const deck of decks) floors.push({ kind, ...deck, place: name });
     for (const { id, node, at, f = [0, 0, -1] } of spots) {
       const [what, kind] = id.split('_'), [x, y, z] = toIsland(nodes, node, at, true);
       if (what === 'tree') solids.push({ ...trunk({ kind, x, y, z, h: 6 }), place: name });

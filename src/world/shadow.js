@@ -9,6 +9,8 @@ const FADE = .6;                                       // seconds in which a new
 const REACH = 13;                                      // meters around the car that the small map covers
 const TALL = 14;                                       // hardly anything on the island is higher than this above its ground
 const LIFT = .05;                                      // shadows start this many meters behind what throws them, so that surfaces do not shade themselves
+const FRESH = 4;                                       // sending a shape to the graphics card for the first time takes about as long as drawing it this many times
+const RICH = { triangles: 250000, objects: 40 }, PLAIN = { triangles: 25000, objects: 8 };       // of the large map per frame
 const DIM = .015;                                      // light weaker than this throws no visible shadow
 
 const paint = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
@@ -22,7 +24,6 @@ function makeMap(size) {
   // every picture needs a color part too, so take the smallest there is
   const target = new T.WebGLRenderTarget(size, size, { format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture });
   const camera = new T.OrthographicCamera();
-  camera.userData.coarse = false;                      // coarse shapes would throw shadows on the complete ones
   return { target, camera, matrix: new T.Matrix4(), toward: new T.Vector3(0, 1, 0), size };
 }
 
@@ -41,20 +42,24 @@ function frame({ camera, matrix }, { min, max }) {
   matrix.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5 - LIFT / (max.z - min.z), 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 }
 
+/** Is an object to be seen, with everything it is part of? */
+const isShown = object => { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; };
+
 /** Copies of meshes that share shape and position with them, so that the light's camera can draw them without touching the scene. */
 function makeCopies(culled) {
-  const scene = new T.Scene(), copies = new Map();
+  const scene = new T.Scene(), copies = new Map(), pairs = [];
   scene.matrixWorldAutoUpdate = false;
   return {
-    scene, copies,
+    scene, pairs,
     of(mesh) {
       if (copies.has(mesh)) return copies.get(mesh);
       const copy = mesh.isInstancedMesh ? new T.InstancedMesh(mesh.geometry, paint, 0) : new T.Mesh(mesh.geometry, paint);
       if (mesh.isInstancedMesh) copy.instanceMatrix = mesh.instanceMatrix;
       copy.matrixWorld = mesh.matrixWorld;
-      copy.onBeforeRender = mesh.onBeforeRender;
+      if (!mesh.isBatchedMesh) copy.onBeforeRender = mesh.onBeforeRender;           // a batch leaves out what is not in the picture, a shadow needs all of it
       copy.frustumCulled = culled && !mesh.isInstancedMesh;
       copies.set(mesh, copy);
+      pairs.push({ mesh, copy });
       scene.add(copy);
       return copy;
     },
@@ -62,14 +67,19 @@ function makeCopies(culled) {
 }
 
 /**
- * size: pixels of the large map. budget: how many of its triangles may be drawn per frame.
+ * size: pixels of the large map.
  * casters: more objects that throw shadows, such as the trees of a look. They may grow over time.
  * Meshes with userData.moves go into the small map. Those with userData.shadow === false throw none.
  */
-export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { size = 4096, budget = 350000, casters = [] } = {}) {
-  let shown = makeMap(size), next = makeMap(size), job = null, fade = 1, stale = true;
+export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { size = 4096, casters = [] } = {}) {
+  let shown = makeMap(size), next = makeMap(size), job = null, fade = 1, stale = true, most = RICH;
   const small = makeMap(1024), still = makeCopies(false), moving = makeCopies(true);
   const box = new T.Box3(), point = new T.Vector3(), center = new T.Vector3(), sun = U.uSun.value;
+
+  // The browser refuses to draw anything that reads a map which does not exist yet. So all of them are there from the start, even if neither sun nor moon shines in the first picture.
+  for (const { target } of [shown, next, small]) renderer.initRenderTarget(target);
+  U.uShadow.value = U.uShadowOld.value = shown.target.depthTexture;
+  U.uShadowCar.value = small.target.depthTexture;
 
   // points on the ground and above it, to find out which part of the light's view the island fills
   const land = [];
@@ -89,9 +99,9 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     return list;
   };
 
-  const draw = (map, { scene, copies }, clear) => {
+  const draw = (map, { scene, pairs }, clear) => {
     const { autoClear } = renderer, before = renderer.getRenderTarget();
-    for (const [mesh, copy] of copies) if (mesh.isInstancedMesh) copy.count = mesh.count;
+    for (const { mesh, copy } of pairs) if (mesh.isInstancedMesh) copy.count = mesh.count;
     renderer.autoClear = false;
     renderer.setRenderTarget(map.target);
     if (clear) renderer.clear();
@@ -108,16 +118,20 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     box.max.z += 10;
     frame(next, box);
     const list = collect();
-    for (const copy of still.copies.values()) copy.visible = false;
+    for (const { copy } of still.pairs) copy.visible = false;
     job = { list, at: 0 };
     stale = false;
   };
 
   /** Draws the next few objects of the large map. */
-  const proceed = limit => {
+  const proceed = ({ triangles: limit, objects }) => {
     const { list, at } = job;
     let end = at;
-    for (let sum = 0; end < list.length && sum < limit; end++) { list[end].visible = true; sum += triangles(list[end]); }
+    for (let sum = 0; end < list.length && sum < limit && end - at < objects; end++) {
+      const copy = list[end], fresh = copy.geometry.index?.array;                      // place.js lets go of the numbers once they are there
+      copy.visible = true;
+      sum += triangles(copy) * (fresh ? FRESH : 1);
+    }
     draw(next, still, at === 0);
     for (let i = at; i < end; i++) list[i].visible = false;
     job.at = end;
@@ -137,6 +151,7 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     box.min.copy(center).subScalar(REACH);
     box.max.copy(center).addScalar(REACH);
     frame(small, box);
+    for (const { mesh, copy } of moving.pairs) copy.visible = isShown(mesh);
     draw(small, moving, true);
     U.uShadowCar.value = small.target.depthTexture;
     U.uShadowCarM.value.copy(small.matrix);
@@ -161,11 +176,13 @@ export function makeShadow({ renderer, U, ground, groundMesh, world, car }, { si
     /** Do the shadows belong to where the light comes from now? */
     fits: () => shown.toward.angleTo(sun) < .16,
     /** Everything at once, for the first picture. */
-    drawAll() { begin(); proceed(Infinity); fade = 1; publish(); },
+    drawAll() { begin(); proceed({ triangles: Infinity, objects: Infinity }); fade = 1; publish(); },
+    /** level: 0 to 3, how much the device can do. */
+    quality(level) { most = level > 1 ? RICH : PLAIN; small.camera.userData.rough = level < 2; },
     /** Call once per frame, after the light. */
     update(dt) {
       const { x, y, z } = U.uSunC.value, lit = Math.max(x, y, z) > DIM;
-      if (job) proceed(budget);
+      if (job) proceed(most);
       else if (fade < 1) fade = lit ? Math.min(fade + dt / FADE, 1) : 1;
       else if (stale || shown.toward.angleTo(sun) > patience()) begin();
       publish();

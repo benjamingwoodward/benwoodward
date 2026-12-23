@@ -13,14 +13,20 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
   const fresher = new Set();                           // reached for the first time: their age is still to be painted
   let slot = null, pulled = false, painting = [];
 
-  /** The card of a place. From the moment it is copied, its photos are loading. */
+  /** The card of a place, if it has one: the start and the summit do not. From the moment it is copied, its photos are loading. */
   function prepare(id) {
-    if (copies.has(id)) return copies.get(id);
-    const copy = document.importNode(originals.querySelector(`[data-id="${id}"]`), true), age = copy.querySelector('.figure'), { width, lines } = figure(age.dataset.text);
+    const original = originals.querySelector(`[data-id="${id}"]`);
+    if (copies.has(id) || !original) return copies.get(id);
+    const copy = document.importNode(original, true), age = copy.querySelector('.figure'), { width, lines } = figure(age.dataset.text);
     age.style.setProperty('--wide', width);
     age.firstElementChild.setAttribute('viewBox', `0 0 ${width} 100`);
     age.firstElementChild.innerHTML = lines;
-    copy.addEventListener('scroll', () => { if (slot === copy && upright.matches) follow(); }, { passive: true });
+    copy.addEventListener('scroll', () => {
+      if (slot !== copy || !upright.matches) return;
+      follow();
+      if (slot.scrollTop < 4) dismiss();
+    }, { passive: true });
+    copy.querySelector('.body').addEventListener('scroll', () => { if (slot === copy) fit(); }, { passive: true });
     copies.set(id, copy);
     return copy;
   }
@@ -41,10 +47,20 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
       for (const [side, dx, dy, w, h] of [['top', 0, 0, width, deep], ['bottom', 0, height - deep, width, deep], ['left', 0, 0, deep, height], ['right', width - deep, 0, deep, height]]) {
         ctx.save();
         ctx.translate(dx, dy);
-        paintEdge(ctx, side, w, h, style('--paper'), i * 4 + dx + dy + 1);
+        paintEdge(ctx, side, w, h, () => style('--paper'), i * 4 + dx + dy + 1);
         ctx.restore();
       }
     });
+  }
+  /** Is there more to read than the card can show? Then its foot says so. */
+  function fit() {
+    const card = slot.firstElementChild, [body] = card.children, more = body.scrollHeight - body.clientHeight;
+    if (more > 2) card.dataset.long = more - body.scrollTop > 8 ? 'more' : 'read'; else delete card.dataset.long;
+  }
+  /** Reads on: the text moves up by not quite the height of the card. */
+  function turn() {
+    const [body] = slot.firstElementChild.children;
+    body.scrollBy({ top: body.clientHeight - 40, behavior: reduced ? 'instant' : 'smooth' });
   }
   function dry() { painting.forEach(stop => stop()); painting = []; }
 
@@ -68,21 +84,22 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
   /** How much of the sheet shows when it comes in. */
   const peek = of => Math.min(hud.clientHeight * PEEK, of.firstElementChild.offsetHeight);
 
-  /** The visitor pulls the sheet up to read, or all the way down to put it away. */
+  /** Has the visitor pulled the sheet up to read? (All the way down puts it away.) */
   function follow() {
-    const up = slot.scrollTop > peek(slot) + 40;
+    const up = upright.matches && slot.scrollTop > peek(slot) + 40;
     if (up !== pulled) { pulled = up; tell('photo', up); }
-    if (slot.scrollTop < 4) dismiss();
   }
 
   function open(id) {
-    if (slot?.dataset.id === id) return;
+    if (slot?.dataset.id === id || !prepare(id)) return;
     close();
     slot = prepare(id);
     slot.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     hud.prepend(slot);                                 // first in the page, so that the first Tab leads into it
     const card = slot.firstElementChild;
     slot.scrollTop = upright.matches ? peek(slot) : 0;
+    slot.querySelector('.body').scrollTop = 0;
+    fit();
     const from = reduced ? { opacity: 0 } : upright.matches ? { transform: `translateY(${peek(slot)}px)` } : { opacity: 0, transform: 'translateX(2.5rem)' };
     card.animate([from, { opacity: 1, transform: 'none' }], { duration: 230 * pace, easing: ease });
     say(card.getAttribute('aria-label'));
@@ -116,9 +133,18 @@ export function makeCards(hud, { reduced, tell, say, moved }) {
     return upright.matches ? { x: 0, y: slot.offsetTop + slot.clientHeight - peek(slot) } : { x: slot.offsetLeft + card.offsetLeft, y: slot.offsetTop + card.offsetTop };
   }
   return {
-    open, close, dismiss, prepare, box,
+    open, close, dismiss, prepare, box, turn,
     /** The car is at this place for the first time, so its age is painted while the visitor looks on. */
     first: id => fresher.add(id),
-    repaint() { if (slot) { dry(); paintAge(0); paintPrints(); } },
+    /** The window has another size. */
+    repaint() {
+      if (!slot) return;
+      dry();
+      if (upright.matches && slot.scrollTop < 4) slot.scrollTop = peek(slot);          // a phone was turned upright: now the card is a sheet
+      follow();
+      fit();
+      paintAge(0);
+      paintPrints();
+    },
   };
 }

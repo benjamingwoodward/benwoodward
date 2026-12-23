@@ -1,0 +1,100 @@
+// From afar a place is one single shape instead of many pieces. The background worker puts it together: whatever can move is at rest, and
+// corners that lie close together, face the same way and have the same color become one. So a whole place costs one call to the
+// graphics card, and nobody can see from there that its boards have lost their rounded edges.
+// Plain arrays, no three.js.
+
+/** Which kind of number each list holds, and how many of them belong to a corner. */
+const LISTS = { position: [Float32Array, 3], normal: [Int8Array, 4], tint: [Uint8Array, 4], sky: [Uint8Array, 4], lamp: [Uint8Array, 4], way: [Int8Array, 4], coat: [Float32Array, 2] };
+const DIRECTIONS = ['normal', 'way'];
+
+/** All pieces in one list of corners and triangles, each where it rests. A piece can be there several times. facts: see factsOf in place.js. */
+function gather(pieces, facts) {
+  const chosen = pieces.flatMap((piece, i) => facts[i].rests.map(matrix => ({ piece, matrix, count: piece.position.length / 3 })));
+  const corners = chosen.reduce((n, { count }) => n + count, 0), all = {};
+  for (const [name, [List, size]] of Object.entries(LISTS)) if (chosen.every(({ piece }) => piece[name])) all[name] = new List(corners * size);
+  all.index = new Uint32Array(chosen.reduce((n, { piece }) => n + piece.index.length, 0));
+  let corner = 0, at = 0;
+  for (const { piece, matrix, count } of chosen) {
+    for (const name in all) if (name !== 'index') all[name].set(piece[name], corner * LISTS[name][1]);
+    move(all, corner, count, matrix);
+    for (let i = 0; i < piece.index.length; i++) all.index[at++] = piece.index[i] + corner;
+    corner += count;
+  }
+  return all;
+}
+
+/** Moves some of the corners from their own space to where they rest on the island. m: 16 numbers, column by column. */
+function move(all, from, count, m) {
+  const { position: p } = all, size = Math.hypot(m[0], m[1], m[2]) || 1;
+  for (let k = from * 3; k < (from + count) * 3; k += 3) {
+    const x = p[k], y = p[k + 1], z = p[k + 2];
+    for (let a = 0; a < 3; a++) p[k + a] = m[a] * x + m[4 + a] * y + m[8 + a] * z + m[12 + a];
+  }
+  for (const name of DIRECTIONS) if (all[name]) for (let d = all[name], k = from * 4; k < (from + count) * 4; k += 4) {
+    const x = d[k], y = d[k + 1], z = d[k + 2];
+    for (let a = 0; a < 3; a++) d[k + a] = Math.round((m[a] * x + m[4 + a] * y + m[8 + a] * z) / size);
+  }
+}
+
+/** For every corner the first one that is like it: in the same cell of space, facing the same way, with the same color and material. */
+function twinsOf({ position, normal, tint }, cell) {
+  const count = position.length / 3, low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < count * 3; i++) { low[i % 3] = Math.min(low[i % 3], position[i]); high[i % 3] = Math.max(high[i % 3], position[i]); }
+  const size = Math.max(cell, ...high.map((h, a) => (h - low[a]) / 1023));              // ten bits per axis have to be enough
+  const step = (i, a) => (position[i * 3 + a] - low[a]) / size | 0, side = v => Math.round(v / 127) + 1;
+  const cells = new Int32Array(count), kinds = new Int32Array(count), first = new Uint32Array(count);
+  for (let i = 0, k = 0; i < count; i++, k += 4) {
+    cells[i] = step(i, 0) | step(i, 1) << 10 | step(i, 2) << 20;
+    kinds[i] = side(normal[k]) | side(normal[k + 1]) << 2 | side(normal[k + 2]) << 4 | tint[k] >> 5 << 6 | tint[k + 1] >> 5 << 9 | tint[k + 2] >> 5 << 12 | tint[k + 3] << 15;
+  }
+  const bits = Math.ceil(Math.log2(count + 1)) + 1, slots = new Int32Array(1 << bits).fill(-1);
+  for (let i = 0; i < count; i++) {                    // a hash table
+    let at = Math.imul(Math.imul(cells[i], 0x9E3779B1) ^ kinds[i], 0x85EBCA6B) >>> 32 - bits;
+    while (slots[at] >= 0 && (cells[slots[at]] !== cells[i] || kinds[slots[at]] !== kinds[i])) at = at + 1 & slots.length - 1;
+    if (slots[at] < 0) slots[at] = i;
+    first[i] = slots[at];
+  }
+  return first;
+}
+
+/** The triangles that are left when twins become one. */
+function thin(index, first) {
+  const left = new Uint32Array(index.length);
+  let n = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = first[index[i]], b = first[index[i + 1]], c = first[index[i + 2]];
+    if (a !== b && b !== c && c !== a) { left[n++] = a; left[n++] = b; left[n++] = c; }
+  }
+  return left.subarray(0, n);
+}
+
+/** The same piece with a second, shorter list of triangles behind the first one, for weak devices. `whole` is how many numbers the first one has. */
+export function lighten(piece, cell) {
+  const { index } = piece, light = thin(index, twinsOf(piece, cell)), both = new index.constructor(index.length + light.length);
+  both.set(index);
+  both.set(light, index.length);
+  return { ...piece, index: both, whole: index.length };
+}
+
+/**
+ * pieces: from unpackPieces, with what drawPiece in painter.js adds. facts: see factsOf in place.js.
+ * cells: two sizes in meters. Corners this close become one, first for a place across the valley, then for the view from the air and for mirrors.
+ * Returns a shape like the pieces, in island coordinates. Its triangles for the first size come first; `whole` is how many numbers they have.
+ */
+export function joinPieces(pieces, facts, [near, far]) {
+  const all = gather(pieces, facts), fair = thin(all.index, twinsOf(all, near)), rough = thin(fair, twinsOf(all, far));
+
+  // keep only the corners that are still in use
+  const place = new Int32Array(all.position.length / 3).fill(-1), kept = [];
+  for (const i of fair) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
+  const extra = kept.length;
+  for (const i of rough) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
+  const joined = { whole: fair.length, index: new (kept.length > 65535 ? Uint32Array : Uint16Array)(fair.length + rough.length) };
+  [fair, rough].forEach((list, k) => { for (let i = 0; i < list.length; i++) joined.index[(k ? fair.length : 0) + i] = place[list[i]]; });
+  for (const name in all) {
+    if (name === 'index') continue;
+    const [List, size] = LISTS[name], from = all[name], to = joined[name] = new List(kept.length * size);
+    kept.forEach((i, n) => { for (let k = 0; k < size; k++) to[n * size + k] = from[i * size + k]; });
+  }
+  return joined;
+}

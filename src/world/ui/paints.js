@@ -20,7 +20,7 @@ const views = {
   shop: [['ochre', 12, 'M14 12V61M25 12V61M36 12V61M49 12V61'], ['slate', 12, 'M15 48H34'], ['ember', 9, 'M12 23L10 36M30 23V36M47 23L49 36'], ['cream', 9, 'M21 23L20 36M38 23L39 36']],
   hack: [['wood', 7, 'M32 38V61'], ['violet', 10, 'M5 15H59M5 23H59M5 31H59'], ['gold', 7, 'M14 23H22M28 23H36M42 23H50']],
   finland: [['snow', 7, 'M1 61H63'], ['slate', 13, 'M28 34V60M38 24V60M48 34V60'], ['ochre', 14, 'M12 42V60'], ['ember', 7, 'M20 34L38 5M38 5L56 34'], ['snow', 4, 'M2 46L12 35M12 35L22 46']],
-  run: [['blue', 9, 'M21 3L30 22M43 3L34 22'], ['gold', 17, 'M32 33a9 9 0 1 0 .1 0']],
+  run: [['blue', 9, 'M21 3L30 22M43 3L34 22'], ['gold', 17, 'M32 33a9 9 0 1 0 .1 0a9 9 0 0 0 -9 9']],
   pure: [['snow', 10, 'M32 7V26'], ['teal', 11, 'M18 45H46M13 55H51']],
   redo: [['slate', 9, 'M3 52H61'], ['ochre', 11, 'M17 19V48M28 19V48'], ['wood', 6, 'M12 17H43'], ['sand', 8, 'M43 31V48M50 31V48']],
   top: [['snow', 8, 'M5 60H59'], ['cream', 12, 'M32 24V57'], ['ember', 9, 'M26 34H38M25 49H39'], ['gold', 9, 'M32 14V24'], ['gold', 5, 'M24 19L4 14M40 19L60 14'], ['ember', 7, 'M25 13H39']],
@@ -43,7 +43,7 @@ export function paintButton(canvas, time = 0) {
 
 /**
  * The uneven edge where a picture ends and the paper begins, as flat paint in the color of the paper.
- * It fills the canvas from one side: 'left', 'right', 'top' or 'bottom'.
+ * It fills the canvas from one side: 'left', 'right', 'top' or 'bottom'. color(share): the paper may have another color farther along the edge.
  */
 export function paintEdge(ctx, side, width, height, color, seed = 1) {
   const upright = side === 'left' || side === 'right', long = upright ? height : width, deep = upright ? width : height, far = side === 'right' || side === 'bottom';
@@ -54,7 +54,7 @@ export function paintEdge(ctx, side, width, height, color, seed = 1) {
   // short pulls from the paper into the picture, side by side, and a long one now and then along the edge
   for (let along = 0; along < long; ) {
     const broad = deep * some(.8, 1.9), into = deep * some(.35, 1.05);
-    strokes.push(pull(`M${at(along + broad * .4, -deep)}L${at(along + broad * .4 + some(-.2, .2) * deep, into)}`, broad, [color], { seed: strokes.length + seed, dry: .5 }));
+    strokes.push(pull(`M${at(along + broad * .4, -deep)}L${at(along + broad * .4 + some(-.2, .2) * deep, into)}`, broad, [color(along / long)], { seed: strokes.length + seed, dry: .5 }));
     along += broad * .72;
   }
   paint(ctx, strokes);

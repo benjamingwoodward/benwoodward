@@ -1,17 +1,19 @@
-/* The interface is a sheet of ink blue drawing paper. First it carries a drawing of the island. Then the picture is painted on it, and what
-   the paint leaves free holds the name, later the road line. The map is blue as well; cards are warm paper, laid on the picture.
-   Colors, lettering and motion are in src/styles/base.css. Sizes are in em, so everything grows with --unit. */
+/* The interface is a sheet of ink blue drawing paper. First it carries a drawing of the island. The island itself takes its place and looks just
+   the same, until the drive begins: then paint runs over the page, and what is left of the sheet is the road line. The map is blue as well;
+   cards are warm paper, laid on the picture. Colors, lettering and motion are in src/styles/base.css. Sizes are in em, so everything grows with --unit. */
 .hud {
   --unit: clamp(1rem, .4vw + .6875rem, 1.375rem);
-  --edge: 1.75em;                         /* the paper left, right and above the picture, as long as nobody drives */
+  --edge: 1.75em;                         /* the space left, right and above the island. At the end it is a frame of paper around the picture */
   --rough: .9em;                          /* how far the edge of the paint is uneven */
   --strip: 3em;                           /* what is left of the sheet while driving */
-  --pen: 1.1;                             /* how thick the lines of the drawing are, in decimeters of the island */
+  --pen: 1.1;                             /* how wide a line of the drawing is, in decimeters of the island. ui/opening.js knows it exactly */
   --line-soft: color-mix(in srgb, var(--chalk) 45%, var(--blue));
-  --squares: linear-gradient(color-mix(in srgb, var(--chalk) 7%, transparent) 1px, transparent 1px) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, color-mix(in srgb, var(--chalk) 7%, transparent) 1px, transparent 1px) 0 0 / var(--grid) var(--grid);
+  --square: color-mix(in srgb, var(--chalk) 7%, transparent) 1px, transparent 1px;
+  --squares: linear-gradient(var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, var(--square)) 0 0 / var(--grid) var(--grid);
+  --sheet: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% 100cqh, var(--blue);        /* the island begins on the same sheet, see ../look/drawing/sheet.js */
   --slow: calc(.7s * var(--pace)); --quick: calc(.2s * var(--pace));
   --under: env(safe-area-inset-bottom, 0px);
-  position: absolute; inset: 0; z-index: 2; overflow: clip; container-type: size; pointer-events: none; user-select: none; -webkit-user-select: none;
+  position: absolute; inset: 0; z-index: 2; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); overflow: clip; container-type: size; pointer-events: none; user-select: none; -webkit-user-select: none;
   font: 400 var(--unit)/1.5 var(--font-text); color: var(--chalk); -webkit-font-smoothing: antialiased;
 
   :where(button, a) { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
@@ -21,7 +23,7 @@
   svg { display: block; max-width: none; fill: none; stroke: currentColor; stroke-width: var(--line); stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   .defs { position: absolute; width: 0; height: 0; }
   .defs * { vector-effect: non-scaling-stroke; }
-  .fine { stroke: var(--fine, currentColor); }
+  .inner { stroke: var(--inner, currentColor); }
   .glass { fill: var(--behind, var(--blue)); stroke: none; }
 
   /* words that can be pressed */
@@ -33,74 +35,111 @@
   .view { display: block; position: relative; }
   .view > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-  /* ---- the sheet ---- */
-  &::before { content: ""; position: absolute; inset: 0; }
-  &::before, .margin, .sheet { background: var(--squares), var(--blue); }
-  .margin { position: absolute; }
+  /* ---- the drawing of the island: one for wide and one for upright windows. --drawn runs from 0 to 1, and every group of lines knows when it is its turn ---- */
+  .drawing { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: minmax(0, 1fr) 8em / minmax(0, 1fr); grid-template: subgrid / minmax(0, 1fr); background: var(--sheet); }          /* the first is for browsers without subgrid */
+  .draft { grid-area: 1 / 1; width: calc(100% - 2 * var(--edge)); height: calc(100% - var(--edge)); margin: var(--edge) var(--edge) 0; }
+  @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */
+  @container (orientation: portrait) { .wide { display: none; } }
+  .land { fill: #2a62c8; stroke: none; opacity: calc(.24 * clamp(0, (var(--drawn) - .55) * 2.5, 1)); }
+  .lines path { stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-opacity: var(--strong); stroke-dasharray: var(--long) 9999; stroke-dashoffset: calc(var(--long) * (1 - clamp(0, (var(--drawn) - var(--from)) / var(--span), 1))); opacity: calc((var(--drawn) - var(--from)) * 9999); }
+  .lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
+  &[data-state="loading"] .drawing { animation: draw 3s ease-out both; }
+  [data-state="ask"] > & .drawing { animation: none; --drawn: 1; }
+  @media (prefers-reduced-motion: reduce) { .drawing { --drawn: 1; } }
+  /* the island itself is there */
+  &[data-live] .drawing { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+
+  /* ---- the names of the places, on the water around the island. All numbers are decimeters, as in the drawing (see Hud.astro) ---- */
+  .names { grid-area: 1 / 1; position: relative; margin: var(--edge) var(--edge) 0; container-type: size; transition: opacity .25s; }
+  .names li { --meter: min(1000cqw / var(--wide), 1000cqh / var(--high)); position: absolute; left: calc(50% + var(--x) / 10 * var(--meter)); top: calc(50% + var(--y) / 10 * var(--meter)); font: 400 min(1.9 * var(--meter), 1.25em)/1 var(--font-display); letter-spacing: .05em; }
+  /* the line down to the place, with a point at its end */
+  .names i { position: absolute; left: -.5px; top: 0; width: 1px; height: calc(hypot(var(--dx), var(--dy)) / 10 * var(--meter)); rotate: calc(atan2(var(--dy), var(--dx)) - 90deg); transform-origin: 50% 0; background: color-mix(in srgb, var(--chalk) 70%, var(--blue)); }
+  .names i::after { content: ""; position: absolute; left: -2px; bottom: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--chalk); }
+  .names button { position: absolute; left: 0; bottom: 0; padding: max(.45em, 23px - 1.3em) .1em .3em .4em; border-bottom: 1px solid color-mix(in srgb, var(--chalk) 70%, var(--blue)); text-transform: uppercase; white-space: nowrap; }
+  .names [data-side="-1"] button { left: auto; right: 0; padding-inline: .4em .1em; }
+  /* calm paper behind the letters, so that no line of the sea runs through them */
+  .names :is(span, small) { -webkit-text-stroke: .45em color-mix(in srgb, var(--blue-deep), var(--blue) 30%); paint-order: stroke fill; stroke-linejoin: round; }
+  .names small { margin-left: .55em; font-size: .8em; letter-spacing: .02em; color: var(--chalk-soft); }
+  .names .reached { color: var(--paper); }
+  .names button:hover { color: var(--paper); border-color: var(--accent); }
+  /* the first place says that it all begins here, until somebody has been on the road */
+  .names .new { font-weight: inherit; }
+  .names [data-stop="start"] :is(span, small) { -webkit-text-stroke-color: var(--blue); }
+  &[data-new] .names [data-stop="start"] { color: var(--paper); button { text-transform: none; letter-spacing: .03em; } small { display: none; } }
+  &:not([data-new]) .new { display: none; }
+  /* each is written when it is its turn: first the line, from the place up, then the name */
+  .names i { transition: clip-path .4s ease-out; }
+  .names button { clip-path: inset(-.5em); transition: clip-path .4s .3s ease-out; }
+  .names li:not([data-written]) { visibility: hidden; i { clip-path: inset(100% -3px -3px); } button { clip-path: inset(-.5em 100% -.5em -.5em); } }
+  [data-state="ask"] > & .names li { visibility: visible; i, button { clip-path: none; } }
+  /* on the road they are gone at once, and at the end the paint speaks for itself */
+  &:not([data-state="loading"], [data-state="island"]) .names, .names[data-away] { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+  @container (max-width: 64rem) or (max-height: 42rem) { .names.wide { display: none; } }
+  .names.tall li { font-size: 1em; }
+  &:not([data-new]) .names.tall { display: none; }
+
+  /* ---- the sheet below the picture ---- */
+  .sheet { --above: calc(100% - 100cqh + var(--grid)); grid-area: 2 / 1; position: relative; pointer-events: auto; }
+  .rim { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: var(--rough); }
+  .margin { position: absolute; background: var(--sheet); }
   .margin canvas { position: absolute; }
   .margin.top { left: 0; top: 0; right: 0; height: var(--edge); }
   .margin.top canvas { left: 0; top: calc(100% - 1px); width: 100%; height: var(--rough); }
   .margin.left, .margin.right { top: 0; bottom: 0; width: var(--edge); }
   .margin.left { left: 0; }
-  .margin.right { right: 0; background-position: calc(var(--edge) - 100cqw) 0; }
+  .margin.right { right: 0; background-position-x: calc(var(--edge) - 100cqw); }         /* the squares go on as if it were one sheet */
   .margin.left canvas, .margin.right canvas { top: 0; width: var(--rough); height: 100%; }
   .margin.left canvas { left: calc(100% - 1px); }
   .margin.right canvas { right: calc(100% - 1px); }
-  .sheet { position: absolute; inset: auto 0 0; pointer-events: auto; }
-  .rim { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: var(--rough); }
-  .margin, .sheet { transition: transform var(--slow) var(--ease); }
-
-  /* ---- the drawing of the island. --drawn runs from 0 to 1, and every group of lines knows when it is its turn ---- */
-  .draft { position: absolute; left: var(--edge); bottom: 100%; width: calc(100% - 2 * var(--edge)); height: calc(100cqh - 100% - var(--edge)); }
-  .draft path { stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-dasharray: var(--long) 9999; stroke-dashoffset: calc(var(--long) * (1 - clamp(0, (var(--drawn) - var(--from)) / var(--span), 1))); opacity: calc((var(--drawn) - var(--from)) * 9999); }
-  .draft .grid { stroke: var(--line-soft); }
-  .draft :is(.cliffs, .lanes, .stream) { stroke: color-mix(in srgb, var(--chalk) 65%, var(--blue)); }
-  .draft .trees { fill: var(--blue); }
-  .draft .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
-  &[data-state="loading"] { animation: begin 3s ease-out both; }
-  [data-state="ask"] > & { animation: none; --drawn: 1; }
-
-  /* the island itself is there: first the paper over it goes, then the lines */
-  &::before, .draft { transition: opacity .45s, visibility 0s; }
-  .draft { transition-duration: .7s; transition-delay: .15s; }
-  &[data-live], [data-state="off"] > & { &::before, .draft { opacity: 0; visibility: hidden; transition-delay: 0s, .9s; } }
-  @media (scripting: none) { &::before, .draft { display: none; } }
-  @media (prefers-reduced-motion: reduce) { --drawn: 1; }
+  .margin, .sheet { transition: transform var(--slow) var(--ease), visibility 0s; }
+  /* only at the end the picture has a frame of paper */
+  &:not([data-page]) .margin { visibility: hidden; }
+  &:is([data-page], [data-state="fly"], [data-state="drive"]):not([data-leaving="now"]) .sheet { background: var(--sheet); background-position-y: var(--above), var(--above), 100%; }
+  &:not([data-page]):is([data-leaving="now"], :not([data-state="fly"], [data-state="drive"])) .rim { visibility: hidden; }
 
   /* ---- the page on the sheet: the opening, and at the summit the ending in the same place ---- */
-  .page { position: relative; display: flex; align-items: flex-end; gap: 3em; padding: 1.5em var(--edge) calc(1.9em + var(--under)); }
+  .page { position: relative; z-index: 0; display: flex; align-items: flex-end; gap: 3em; padding: 1.5em var(--edge) calc(1.9em + var(--under)); }
+  /* the sea fades out above the name, so that all words stand on calm paper */
+  &:not([data-page]) .page::before { content: ""; position: absolute; z-index: -1; inset: -2em 0 0; background: linear-gradient(transparent, var(--blue) 2.5em); }
   &:not([data-page]) .ending, &[data-page] .opening { display: none; }
   h1 { flex: none; font: 400 min(7.1vw, 15vh, 9em)/1 var(--font-display); letter-spacing: -.035em; margin: -.17em 0 -.16em -.05em; white-space: nowrap; color: var(--paper); -webkit-text-stroke: 1.25px var(--chalk); }
   /* until the paint comes, the name is only drawn. Then its paint is slid under the outline */
-  &[data-state="loading"] h1, h1[data-coat] { -webkit-text-fill-color: transparent; }
+  &:not([data-ready]) h1, h1[data-coat] { -webkit-text-fill-color: transparent; }
   h1[data-coat] { background: var(--coat) no-repeat 0 0 / var(--reach) 100%; -webkit-background-clip: text; background-clip: text; }
-  @media (scripting: none) { &[data-state="loading"] h1 { -webkit-text-fill-color: currentColor; } }
-  @media (forced-colors: active) { h1 { -webkit-text-fill-color: currentColor !important; } }
   .page > p { flex: 0 1 17.5em; line-height: 1.45; text-wrap: balance; margin-bottom: -.35em; color: var(--paper); }
   .page .number { color: var(--paper); }
   .go { margin-left: auto; display: grid; grid-auto-flow: column; grid-template-rows: auto auto; align-items: center; justify-items: end; gap: .2em 1.9em; }
-  .go .plain { padding: .4em 0; }
+  .go .plain { padding: .4em 0; white-space: nowrap; }
   .first, .go > .drive { order: 1; grid-row: span 2; }
   .first { display: grid; }
   .first > * { grid-area: 1 / 1; }
-  .drive { position: relative; display: grid; place-items: center; min-width: 9em; min-height: max(48px, 2.4em); padding: 0 1.4em; color: var(--ink); font: 700 1.25em/1 var(--font-display); background: var(--accent); }
+  .drive { position: relative; display: grid; place-items: center; min-width: 9em; min-height: max(48px, 2.4em); padding: 0 1.4em; color: var(--ink); font: 700 1.25em/1 var(--font-display); white-space: nowrap; background: var(--accent); }
   .drive[data-painted] { background: none; }
   .drive canvas { position: absolute; left: -.35em; top: 0; width: calc(100% + .95em); height: 100%; }
   .drive span { position: relative; }
   .drive:active span { translate: 0 1px; }
   .drive:focus-visible { outline-color: var(--paper); }
   /* first the button is only a plan as well: a thin box, which says what is being drawn */
-  .soon { display: grid; place-items: center; border: 1px solid var(--line-soft); font: 400 1em/1 var(--font-display); }
-  &:not([data-state="loading"]) .soon { display: none; }
-  &[data-state="loading"] .opening button { visibility: hidden; }
+  .soon { display: grid; place-items: center; border: 1px solid var(--line-soft); font: 400 1em/1 var(--font-display); white-space: nowrap; }
+  &[data-ready] .soon { display: none; }
+  &:not([data-ready]) .opening button { visibility: hidden; }
   [data-state="ask"] > & { .opening button { visibility: visible !important; } .soon { display: none; } h1 { -webkit-text-fill-color: currentColor !important; } }
-  /* where the island cannot run, reading is the one thing to do */
-  &[data-state="still"], [data-state="off"] > & {
-    .first, .opening button { display: none; }
+  /* where the island cannot run, a picture of it stands here (see World.astro), and reading is the one thing to do */
+  [data-state="off"] > & {
+    .drawing, .names, .first, .opening button { display: none; }
     .opening .plain { grid-row: span 2; display: grid; place-items: center; min-height: max(48px, 2.4em); padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; }
     h1 { -webkit-text-fill-color: currentColor !important; }
   }
-  @media (scripting: none) { .first, .opening button { display: none; } }
+  @media (scripting: none) {
+    .drawing, .names, .first, .opening button { display: none; }
+    .opening .plain { grid-row: span 2; display: grid; place-items: center; min-height: max(48px, 2.4em); padding: 0 1.4em; color: var(--ink); background: var(--accent); font: 700 1.25em/1 var(--font-display); text-decoration: none; }
+    h1 { -webkit-text-fill-color: currentColor !important; }
+  }
+  @media (forced-colors: active) { h1 { -webkit-text-fill-color: currentColor !important; } .drive { border: 1px solid; } .drive canvas { display: none; } }
+
+  /* the strokes that take the page away */
+  .wash { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; }
+  &[data-leaving] :is(.sheet, .page) { pointer-events: none; transition: none !important; }
 
   /* ---- the road line ---- */
   .track { --y: 1.8em; position: absolute; top: 0; left: var(--edge); right: var(--edge); height: var(--strip); container-type: inline-size; visibility: hidden; }
@@ -118,7 +157,7 @@
   .track .view { display: none; }
 
   /* on the road, the margins and the page leave, and only the road line stays */
-  &:is([data-state="fly"], [data-state="drive"]) {
+  &:is([data-state="fly"], [data-state="drive"]):not([data-leaving="now"]) {
     .margin.top { transform: translateY(calc(-100% - var(--rough))); }
     .margin.left { transform: translateX(calc(-100% - var(--rough))); }
     .margin.right { transform: translateX(calc(100% + var(--rough))); }
@@ -126,12 +165,14 @@
     .page { visibility: hidden; transition: visibility 0s calc(var(--slow) * .6); }
     .track { visibility: visible; }
   }
-  /* at the end the whole road is painted, and every place stands on it */
+  /* at the end the whole road is painted, and every place stands on it, all equally far apart */
   &[data-page]:not([data-state="fly"], [data-state="drive"]) {
     .track { --y: 5.7em; position: relative; left: 0; right: 0; margin: 0 calc(var(--edge) + 1.5em); height: 7.4em; visibility: visible; }
     .sheet { display: flex; flex-direction: column-reverse; padding-top: 1em; }
     .track .car { display: none; }
     .track .view { display: block; position: absolute; left: -2.2em; bottom: .3em; width: 4.4em; height: 4.4em; }
+    .track li { left: calc(var(--turn) / 9 * 100%); }
+    .track .view { --inner: var(--ink); }
     .track button span { bottom: auto; top: 2em; padding: 0; opacity: 1; background: none; }
   }
 
@@ -142,20 +183,22 @@
   .label > :first-child { color: var(--paper); }
   .label b { display: inline-block; min-width: 1.3em; color: var(--paper); font-weight: 700; }
   .tools { right: 1.75em; }
-  .tools > * { display: flex; align-items: center; gap: .55em; padding: .4em 1em; min-width: 2.75em; min-height: 2.75em; }
+  .tools > * { display: flex; align-items: center; justify-content: center; gap: .55em; padding: .4em 1em; min-width: 2.75em; min-height: 2.75em; white-space: nowrap; }
   .tools > * + * { border-left: 1px solid color-mix(in srgb, var(--chalk) 25%, var(--blue)); }
   .tools > :hover { color: var(--paper); }
-  .tools svg { width: 1.6em; height: .74em; }
+  .tools svg { width: 1.4em; height: 1.05em; }
   .tools [aria-pressed="false"] .on, .tools [aria-pressed="true"] .off { display: none; }
   .tools [aria-expanded="true"] { background: var(--chalk); color: var(--blue); }
 
   /* ---- the card ---- */
-  .slot { position: absolute; inset: 0 0 calc(var(--strip) + var(--under)) auto; width: 27.5em; max-width: 46vw; padding: 4.4em 1.75em 1.75em; display: flex; flex-direction: column; justify-content: safe center; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
-  .card { --behind: var(--paper); position: relative; flex: none; padding: 1.4em 1.6em 1.2em; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; pointer-events: auto; }
-  .card::before { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--ink); pointer-events: none; }
+  .slot { position: absolute; inset: 0 0 calc(var(--strip) + var(--under)) auto; width: 27.5em; max-width: 46vw; padding: 4.4em 1.75em 1.75em; display: flex; flex-direction: column; justify-content: center; }
+  /* it is never higher than the picture. If there is more to read, the text scrolls, and the last line of the card stays where it is */
+  .card { --behind: var(--paper); --side: 1.6em; position: relative; min-height: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; pointer-events: auto; }
+  .card::before { content: ""; position: absolute; z-index: 1; inset: 0; border: var(--line) solid var(--ink); pointer-events: none; }
+  .body { min-height: 0; padding: 1.4em var(--side) .3em; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, var(--paper)) transparent; }
   /* the age stands between two guide lines like the lettering on a plan. First its center lines are drawn, then it is painted */
   .years { --tall: 5.2em; position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: var(--tall); margin-bottom: 1.1em; }
-  .years::before { content: ""; position: absolute; inset: 0 -1.6em; border: solid color-mix(in srgb, var(--ink) 30%, transparent); border-width: 1px 0; }
+  .years::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--side)); border: solid color-mix(in srgb, var(--ink) 30%, transparent); border-width: 1px 0; }
   .figure { position: relative; width: min(100% - 5.8em, var(--tall) * var(--wide, 100) / 100); aspect-ratio: var(--wide, 100) / 100; }
   .figure > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .figure > canvas { width: calc(100% + 1em); }
@@ -174,41 +217,51 @@
   .measure::before { content: ""; position: absolute; inset: calc(50% - var(--line) / 2) 0 auto; border-top: var(--line) solid var(--ink); }
   .measure::after { content: ""; position: absolute; inset: 0 -.375em; background: linear-gradient(135deg, transparent 46%, var(--ink) 46% 54%, transparent 54%) 0 0 / .75em 100% no-repeat, linear-gradient(135deg, transparent 46%, var(--ink) 46% 54%, transparent 54%) 100% 0 / .75em 100% no-repeat; }
 
+  /* photos side by side, all equally high, from one edge of the text to the other */
   .prints { display: flex; gap: .7em; margin-top: 1.2em; }
-  .print { position: relative; flex: 0 1 calc(var(--tallest, 11em) * var(--shape)); min-width: 0; }
-  .print:nth-child(n + 3) { display: none; }
+  .print { position: relative; flex: 0 1 calc(14em * var(--shape)); min-width: 0; }
+  .print[data-spare] { display: none; }
   .print img { width: 100%; height: auto; }
   .print canvas { position: absolute; inset: -.15em; width: calc(100% + .3em); height: calc(100% + .3em); }
   .print:hover img { filter: brightness(1.06); }
+  /* a single upright photo stands beside the numbers */
+  .body:has(.facts + .prints > :only-child) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 9em; column-gap: 1.6em;
+    > * { grid-column: span 2; }
+    > :is(.facts, .prints) { grid-column: auto; grid-template-columns: 1fr; align-content: start; }
+  }
 
-  .foot { display: flex; gap: 1.4em; margin: .45em 0 -.6em; }
+  .foot { flex: none; display: flex; gap: 1.4em; padding: .15em var(--side) .6em; }
   .foot .plain { padding: .75em 0; }
+  /* only if the text is longer than the card, and until its end can be seen */
+  .card:not([data-long]) .more { display: none; }
+  .card[data-long] .foot { border-top: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+  .card[data-long="read"] .more { visibility: hidden; }
   .foot .close { margin-left: auto; }
 
-  /* ---- the map ---- */
-  .chart { position: absolute; inset: 0 1.75em var(--strip) auto; width: min(46em, 54vw, 104vh); height: fit-content; margin: auto; padding: 1.25em; background: var(--squares), var(--blue); pointer-events: auto; }
-  .chart::before { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
+  /* ---- the map: the same drawing, and a pole with a name over every place ---- */
+  .chart { --drawn: 1; position: absolute; inset: 0 1.75em var(--strip) auto; width: min(46em, 54vw, 104vh); height: fit-content; margin: auto; padding: 1em 1.25em .75em; overflow: hidden; background: var(--squares), var(--blue); pointer-events: auto; }
+  .chart::after { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
   &[data-map] .slot { visibility: hidden; }
-  .island { position: relative; }
-  .island > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .wave { stroke: color-mix(in srgb, var(--chalk) 30%, var(--blue)); }
-  .sea { stroke: var(--blue); }
-  .coast { fill: var(--blue); stroke-width: .6; }
-  .height { stroke-width: .18; opacity: .45; }
-  .stream { stroke-width: .5; opacity: .8; }
-  .lane { stroke-width: .9; opacity: .3; }
-  .road { stroke-width: 3.1; }
-  .surface { stroke: var(--blue); stroke-width: 2.4; }
-  .island li { position: absolute; }
-  .island button { position: absolute; translate: -50% -50%; display: grid; justify-items: center; padding: .3em; font: 400 .9375em/1.15 var(--font-display); white-space: nowrap; }
-  .island button > span:not(.view, .sr-only) { -webkit-text-stroke: 4px var(--blue); paint-order: stroke fill; }
-  .island .view { --fine: none; width: 3.1em; height: 3.1em; }
-  .island .reached button { color: var(--paper); }
-  .island button:hover > span:not(.view) { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .25em; }
-  .island .marker { inset: auto; left: calc(var(--east, 50) * 1%); top: calc(var(--south, 50) * 1%); width: 1.5em; height: 1.9em; margin: -.95em -.75em; fill: var(--paper); stroke: var(--blue); stroke-width: .6; paint-order: stroke; rotate: var(--yaw, 0deg); pointer-events: none; }
-  .chart .close { position: absolute; right: 1.5em; bottom: .5em; padding: .75em 0; }
+  .island { --name: 1.7em; position: relative; display: grid; padding-top: calc(var(--rows, 4) * var(--name) + .4em); }
+  .island > svg { grid-area: 1 / 1; width: 100%; height: auto; }
+  /* the drawing alone says how high the map is. The paint lies exactly on it */
+  .island > :is(canvas, img) { grid-area: 1 / 1; position: absolute; inset: 0; width: 100%; height: 100%; }
+  .island > img { visibility: hidden; }
+  .island li { position: absolute; left: var(--x); top: calc((var(--rows) - var(--row) + 1) * var(--name)); height: calc(var(--y) + (var(--row) - 1) * var(--name) + .4em); border-left: 1px solid color-mix(in srgb, var(--chalk) 70%, var(--blue)); }
+  .island li::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: .6em; height: .6em; margin: -.3em; border: var(--line) solid var(--chalk); border-radius: 50%; background: var(--blue); }
+  .island .reached { border-color: var(--paper); }
+  .island .reached::after { background: var(--paper); border-color: var(--paper); }
+  .island button { position: absolute; right: 0; bottom: 100%; height: var(--name); padding: 0 .1em 0 .3em; border-bottom: 1px solid color-mix(in srgb, var(--chalk) 70%, var(--blue)); font: 400 .9375em/1 var(--font-display); white-space: nowrap; }
+  .island [data-right] button { right: auto; left: -1px; padding: 0 .3em 0 .1em; }
+  .island button > :first-child { position: relative; top: .1em; -webkit-text-stroke: 5px var(--blue); paint-order: stroke fill; }
+  .island .reached button { color: var(--paper); border-color: var(--paper); }
+  .island button:hover { border-bottom: 2px solid var(--accent); }
+  .island > .marker { grid-area: auto; position: absolute; left: 0; bottom: auto; top: calc(var(--rows) * var(--name) + .4em); width: 2.4em; height: 1.04em; margin: -.8em -1.2em; fill: var(--paper); stroke: var(--blue); stroke-width: 9; paint-order: stroke; pointer-events: none; }
+  .chart .close { position: absolute; right: 1.25em; bottom: .4em; padding: .75em 0; }
 
   /* ---- slips: hints and messages ---- */
+  [role="status"] { position: absolute; }
   .slip { position: absolute; bottom: calc(100% - var(--floor, 100% - var(--strip)) + 1.5em); left: var(--middle, 50%); translate: -50% 0; padding: .95em 1.5em; background: var(--blue); font: 400 1em/1.3 var(--font-display); white-space: nowrap; pointer-events: auto; }
   .slip::before { content: ""; position: absolute; inset: 0; border: var(--line) solid var(--chalk); pointer-events: none; }
   .hint { display: flex; align-items: center; gap: 1.4em; }
@@ -238,55 +291,78 @@
   .photos[data-single] :is(.turn, .place) { display: none; }
   .away { position: absolute; top: .6em; right: 1em; padding: .8em; }
 
-  /* ---- narrow windows that are wider than high: the line stands under the name ---- */
+  /* ---- narrow windows that are wider than high: the line stands under the name, and the button above the links ---- */
   @container (max-width: 72rem) and (orientation: landscape) {
     .page { gap: 2em; }
     .page > p { flex-basis: 13em; }
   }
+  @container ((max-width: 60rem) or (max-height: 30rem)) and (orientation: landscape) {
+    .page { display: grid; grid-template: 1fr auto / minmax(0, 1fr) auto; align-items: end; gap: .8em 2em; }
+    .page > p { grid-column: 1; max-width: 36em; }
+    .go { grid-area: 1 / 2 / span 2; grid-auto-flow: row; grid-template: auto 2.05em / auto auto; justify-items: center; gap: .3em 1.4em; }
+    .first, .go > .drive { order: 0; grid-area: auto / span 2; justify-self: stretch; }
+  }
+
+  /* ---- low windows: the card is denser, so that all of it can be seen at once ---- */
+  @container (max-height: 54rem) and (orientation: landscape) {
+    .slot { padding: 3.6em 1.75em 1em; }
+    .body { padding-top: 1.1em; }
+    .years { --tall: 4.4em; margin-bottom: .9em; }
+    .years .view { width: 4.3em; height: 4.3em; margin-bottom: -.27em; }
+    .card h2 { font-size: 1.45em; }
+    .facts, .prints { margin-top: .9em; }
+    .facts[data-scale="true"] { grid-template-columns: 1fr 1fr; }
+    .facts .number { font-size: 1.25em; }
+  }
 
   /* ---- upright phones and tablets: the card and the map are sheets at the bottom ---- */
   @media (orientation: portrait) and (max-width: 62rem) {
-    --unit: clamp(1rem, 1.4vw + .65rem, 1.25rem); --edge: 1em; --pen: 3.6;
+    --unit: clamp(1rem, 1.4vw + .65rem, 1.25rem); --edge: 1em; --pen: 3.4;
     .page { display: grid; gap: 1.1em; padding-top: 1.3em; padding-bottom: calc(.9em + var(--under)); }
     h1 { font-size: 15.2vw; }
     .page > p { margin: 0; max-width: 24em; }
-    .go { margin: 0; grid-auto-flow: row; grid-template: auto auto / 1fr 1fr; justify-items: center; gap: .3em; }
-    .first, .go > .drive, &[data-state="still"] .opening .plain, [data-state="off"] > & .opening .plain { order: 0; grid-area: auto / span 2; justify-self: stretch; }
+    .go { margin: 0; grid-auto-flow: row; grid-template: auto 2.75em / 1fr 1fr; justify-items: center; gap: .3em; }
+    .first, .go > .drive { order: 0; grid-area: auto / span 2; justify-self: stretch; }
     .go .plain { padding: .75em; }
+    [data-state="off"] > & .opening .plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; }
+    @media (scripting: none) { .opening .plain { grid-area: 1 / 1 / 2 / 3; justify-self: stretch; } }
     .label { left: 1em; }
     .label .age { display: none; }
     .tools { right: 1em; }
-    .tools span { display: none; }
+    .tools > * { padding: .4em .75em; }
+    .tools [data-tell="sound"] span, .tools i { display: none; }
     .slot { left: 0; width: auto; max-width: 40em; margin: auto; padding: 0; display: block; overflow: hidden scroll; scroll-snap-type: y mandatory; touch-action: pan-y; }
     .slot::before { content: ""; display: block; height: 100%; scroll-snap-align: start; }
-    .card { padding: 1.1em 1.25em 1.5em; scroll-snap-align: end; }
+    .card { --side: 1.25em; display: block; padding-bottom: .7em; scroll-snap-align: end; }
+    .body { padding-top: 1.1em; overflow: visible; }
     .card::after { content: ""; position: absolute; inset: 0 0 auto; height: min(100%, 45cqh); scroll-snap-align: end; pointer-events: none; }
     .years { --tall: 3.7em; margin-bottom: .9em; }
-    .years::before { inset-inline: -1.25em; }
     .years .view { width: 3.6em; height: 3.6em; margin-bottom: -.23em; }
-    .print { --tallest: 8em; }
-    .chart { inset: auto 0 calc(var(--strip) + var(--under)); width: auto; margin: 0; padding: 1em 1em 2.8em; }
-    .chart::before { border-width: var(--line) 0 0; }
+    .chart { inset: auto 0 calc(var(--strip) + var(--under)); width: auto; max-width: 40em; margin: 0 auto; padding: .6em 1em 2.6em; }
+    .chart::after { border-width: var(--line) 0 0; }
     &[data-page]:not([data-state="fly"], [data-state="drive"]) .track { display: none; }
   }
 
+  /* a sheet on a tablet is so wide that all photos stand on it */
+  @container (min-width: 40rem) and (orientation: portrait) { .print[data-spare] { display: block; } }
+
   /* ---- phones on their side ---- */
   @media (orientation: landscape) and (max-height: 30rem) {
-    --edge: 1em; --strip: 2.5em; --pen: 1.9;
+    --edge: 1em; --strip: 2.5em; --pen: 2.6;
     .track { --y: 1.45em; }
-    h1 { font-size: min(7vw, 14vh); }
-    .page { gap: 1.6em; padding-top: 1em; padding-bottom: calc(1em + var(--under)); }
+    h1 { font-size: min(7vw, 12.5vh); }
+    .page { padding-top: .6em; padding-bottom: calc(.8em + var(--under)); }
     .page > p { font-size: .9375em; }
-    .slot { padding: 3.4em 1em .75em; width: 24em; }
-    .card { padding: 1.1em 1.25em .9em; }
-    .years { --tall: 4em; }
-    .years .view { width: 4em; height: 4em; margin-bottom: -.25em; }
-    .print { --tallest: 7em; }
+    .slot { padding: 3.2em 1em 1.1em; width: 24em; }
+    .card { --side: 1.25em; }
+    .body { padding-top: .8em; }
+    .years { --tall: 3.7em; }
+    .years .view { width: 3.6em; height: 3.6em; margin-bottom: -.23em; }
     &[data-page]:not([data-state="fly"], [data-state="drive"]) .track { display: none; }
   }
 }
 
 @property --drawn { syntax: "<number>"; inherits: true; initial-value: 0; }
 /* The coast is drawn at once, while the page still loads the rest. After that hud.js knows how far the island has come. */
-@keyframes begin { to { --drawn: .3; } }
+@keyframes draw { to { --drawn: .3; } }
 @keyframes pull { 0%, 20% { transform: none; } 60%, 80% { transform: translateY(-14px); } }

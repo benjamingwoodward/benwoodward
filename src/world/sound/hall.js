@@ -1,7 +1,7 @@
 // The room everything is heard in: a warm hall of wood.
 // Every sound first gets a quick burst of answers from the nearest walls. Then it wanders through eight long echoes that feed each other until nobody can
 // tell them apart, and that is the cloud which fades behind it. One long recording of a hall would sound the same, but cost the processor more than twice as much.
-import { Filter, dice } from './tools.js';
+import { Filter, dice } from './numbers.js';
 
 const ECHOES = [.0570, .0629, .0731, .0829, .0858, .0943, .1053, .1139];     // seconds. No two of them have a common rhythm, so no tone rings on longer than the others
 const FADE = 2.4;                                      // seconds until the cloud is gone
@@ -10,8 +10,9 @@ const CLOUD = .62;                                     // how much of the first 
 /** Returns { in, out }: whatever is connected to `in` comes back from `out` as the hall. */
 export function makeHall(context) {
   const { sampleRate } = context, many = ECHOES.length, volume = gain => new GainNode(context, { gain });
-  const thin = new BiquadFilterNode(context, { type: 'highpass', frequency: 170, Q: .6 }), walls = new ConvolverNode(context, { disableNormalization: true, buffer: answers(sampleRate) });
-  const out = volume(.66), cloud = volume(CLOUD), ears = new ChannelSplitterNode(context, { numberOfOutputs: 2 }), both = new ChannelMergerNode(context, { numberOfInputs: 2 });
+  const thin = new BiquadFilterNode(context, { type: 'highpass', frequency: 170, Q: .6 }), out = volume(.66), cloud = volume(CLOUD);
+  const walls = new ConvolverNode(context, { disableNormalization: true, buffer: answers(sampleRate) });
+  const ears = new ChannelSplitterNode(context, { numberOfOutputs: 2 }), both = new ChannelMergerNode(context, { numberOfInputs: 2 });
   thin.connect(walls).connect(out);
   walls.connect(cloud).connect(ears);
   both.connect(out);
@@ -20,10 +21,14 @@ export function makeHall(context) {
   // It only holds if all of them are equally late. A browser has to cut a circle somewhere to work it out, so they all meet in one place: that is where it cuts.
   const meet = new ChannelMergerNode(context, { numberOfInputs: many }), part = new ChannelSplitterNode(context, { numberOfOutputs: many }), all = volume(-2 / many);
   const sides = [1, 1, -1, -1].map((sign, i) => { const side = volume(sign); side.connect(both, 0, i % 2); return side; });
-  const echoes = ECHOES.map(seconds => new DelayNode(context, { delayTime: Math.round(seconds * sampleRate) / sampleRate, maxDelayTime: .2, channelCount: 1, channelCountMode: 'explicit' }));
+  const echoes = ECHOES.map(seconds => {
+    const delayTime = Math.round(seconds * sampleRate) / sampleRate;                              // a whole number of samples: anything else would dull the sound with every round
+    return new DelayNode(context, { delayTime, maxDelayTime: .2, channelCount: 1, channelCountMode: 'explicit' });
+  });
   meet.connect(part);
   echoes.forEach((echo, i) => {
-    const wood = new BiquadFilterNode(context, { type: 'highshelf', frequency: 1800, gain: -3 }), loss = volume(10 ** (-3 * ECHOES[i] / FADE));       // wood swallows the high tones first
+    const wood = new BiquadFilterNode(context, { type: 'highshelf', frequency: 1800, gain: -3 });                                   // it swallows the high tones first
+    const loss = volume(10 ** (-3 * ECHOES[i] / FADE));
     ears.connect(echo, i % 2);
     all.connect(echo);
     echo.connect(wood).connect(loss).connect(meet, 0, i);

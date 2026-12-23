@@ -43,7 +43,8 @@ export function makeSurface(a, b, info, road) {
 /** Loads the two ground pictures and makes the map. */
 export async function loadSurface(base, info, road) {
   const [a, b] = await Promise.all(['a', 'b'].map(async name => {
-    const file = await (await fetch(`${base}/ground-mix-${name}.webp`)).blob(), image = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const file = await (await fetch(`${base}/ground-mix-${name}.webp`)).blob();
+    const image = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const canvas = Object.assign(document.createElement('canvas'), { width: CELLS, height: CELLS }), pen = canvas.getContext('2d', { willReadFrequently: true });
     pen.drawImage(image, 0, 0, CELLS, CELLS);
     image.close();

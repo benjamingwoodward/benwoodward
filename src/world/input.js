@@ -3,15 +3,27 @@
 // A finger or the mouse can go down anywhere on the picture and pull. The direction steers, the distance is the gas, and pulling back brakes
 // and then reverses. The point where it went down follows a finger that goes far, so turning around never takes a long way.
 
-const DRIVE = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };       // by place on the keyboard
-const ACTIONS = { ' ': 'hop', h: 'horn', r: 'rescue', m: 'map', n: 'sound', e: 'enter', enter: 'enter', escape: 'back' };                               // by letter
+// Keys for driving count by their place on the keyboard, the others by their letter.
+const DRIVE = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
+};
+const ACTIONS = { ' ': 'hop', h: 'horn', r: 'rescue', m: 'map', n: 'sound', e: 'enter', enter: 'enter', escape: 'back' };
 const PRESSES = ['hop', 'enter'];                      // the keys for these also press buttons
 
-const DEAD = 9, FULL = 68, LEASH = 84;                 // pixels a pull needs to count, to be full gas, and before the anchor follows
-const STRAIGHT = 9, SHARP = 62, BACK = 122, FORTH = 108;                                                  // degrees away from straight up: no steering yet, full steering, brakes from here, gas again from here
+// Pixels a pull needs to count, to be full gas, and before the anchor follows.
+const DEAD = 9, FULL = 68, LEASH = 84;
+// Degrees away from straight up: no steering yet, full steering, it brakes from here, and gas again from here.
+const STRAIGHT = 9, SHARP = 62, BACK = 122, FORTH = 108;
 const TAP_TIME = 260, DOUBLE_TIME = 320, TOGETHER = 140;                                                  // milliseconds
 const LOOK = .0052;                                    // radians per pixel
 const STICK_DEAD = .16;
+
+/** Where the keys belong to the page. */
+const READING = [
+  'textarea', 'select', 'dialog', '[contenteditable=""]', '[contenteditable="true"]',
+  '[role="dialog"]', '[role="slider"]', '[role="listbox"]', '[role="menu"]', '[role="tablist"]',
+].join();
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
 const beyond = (v, dead) => Math.sign(v) * clamp((Math.abs(v) - dead) / (1 - dead));
@@ -19,13 +31,14 @@ const beyond = (v, dead) => Math.sign(v) * clamp((Math.abs(v) - dead) / (1 - dea
 /** Is somebody typing, choosing or reading here? Then the keys are not ours. */
 function belongsToPage(target) {
   if (!target?.closest) return false;
-  if (target.closest('textarea, select, dialog, [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="slider"], [role="listbox"], [role="menu"], [role="tablist"]')) return true;
+  if (target.closest(READING)) return true;
   return target.matches('input') && !['button', 'submit', 'reset', 'checkbox', 'image'].includes(target.type);
 }
 
 /** What a pull of (dx, dy) pixels means. back: it was already braking. Fills and returns out: { steer, gas, brake, back }. */
 export function readPull(dx, dy, back, out) {
-  const far = clamp((Math.hypot(dx, dy) - DEAD) / (FULL - DEAD)), angle = Math.abs(Math.atan2(dx, -dy)) * 180 / Math.PI;                               // 0 is up, 180 is down
+  const far = clamp((Math.hypot(dx, dy) - DEAD) / (FULL - DEAD));
+  const angle = Math.abs(Math.atan2(dx, -dy)) * 180 / Math.PI;                                            // 0 is up, 180 is down
   out.back = angle > (back ? FORTH : BACK);
   const aside = out.back ? 180 - angle : angle;
   out.steer = far ? Math.sign(dx) * clamp((aside - STRAIGHT) / (SHARP - STRAIGHT)) : 0;
@@ -39,7 +52,8 @@ function makeRing() {
   const ring = document.createElement('div'), dot = ring.appendChild(document.createElement('div'));
   const round = size => `position:absolute;left:${-size / 2}px;top:${-size / 2}px;width:${size}px;height:${size}px;border-radius:50%;`;
   ring.setAttribute('aria-hidden', 'true');
-  ring.style.cssText = `${round(FULL * 2)}position:fixed;z-index:1;pointer-events:none;opacity:0;transition:opacity .18s;border:1.5px solid rgb(255 255 255/.5);background:rgb(20 24 40/.10);box-sizing:border-box;will-change:transform,opacity`;
+  ring.style.cssText = `${round(FULL * 2)}position:fixed;z-index:1;pointer-events:none;opacity:0;transition:opacity .18s;`
+    + 'border:1.5px solid rgb(255 255 255/.5);background:rgb(20 24 40/.10);box-sizing:border-box;will-change:transform,opacity';
   dot.style.cssText = `${round(44)}left:calc(50% - 22px);top:calc(50% - 22px);background:rgb(255 255 255/.55);will-change:transform`;
   document.body.append(ring);
   return {
@@ -62,11 +76,12 @@ function makeRing() {
  * look (yaw, up: radians to turn the camera), tap (x, y: a click or a short touch on the picture).
  */
 export function makeInput(element, { ring = true } = {}) {
-  const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, listeners = {}, ears = new AbortController(), listen = (where, event, fn) => where.addEventListener(event, fn, { signal: ears.signal, passive: false });
+  const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, listeners = {}, ears = new AbortController();
   const pressed = new Map(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
   let presses = 0, horn = false, hop = false, paused = false, busy = false, kind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
   let stick = null, circle = null, clicked = null, lastTap = -Infinity, hasPad = false, padButtons = 0, padTime = 0;
 
+  const listen = (where, event, fn) => where.addEventListener(event, fn, { signal: ears.signal, passive: false });
   const on = (action, fn) => { (listeners[action] ??= new Set()).add(fn); return () => listeners[action].delete(fn); };
   const tell = (action, ...facts) => listeners[action]?.forEach(fn => fn(...facts));
   const use = next => { if (next !== kind) { kind = next; tell('kind', kind); } };
@@ -97,7 +112,10 @@ export function makeInput(element, { ring = true } = {}) {
 
   listen(window, 'keydown', event => {
     const { code, key, target, repeat } = event;
-    if (event.metaKey || event.ctrlKey || event.altKey) { if (key === 'Meta') releaseAll(); return; }      // a shortcut of the browser. While this key is down, others are never reported as released
+    if (event.metaKey || event.ctrlKey || event.altKey) {                                                 // a shortcut of the browser
+      if (key === 'Meta') releaseAll();                // while this key is down, others are never reported as released
+      return;
+    }
     if (event.defaultPrevented || event.isComposing || belongsToPage(target) || !isInView()) return;
     const way = DRIVE[code];
     if (way) {
@@ -107,7 +125,8 @@ export function makeInput(element, { ring = true } = {}) {
       use('keys');
       return;
     }
-    const letter = key.length > 1 || key.charCodeAt(0) < 128 ? key.toLowerCase() : code.replace('Key', '').toLowerCase(), action = ACTIONS[letter];     // other alphabets: the key in the same place
+    const latin = key.length > 1 || key.charCodeAt(0) < 128;                                              // in other alphabets the key in the same place counts
+    const action = ACTIONS[(latin ? key : code.replace('Key', '')).toLowerCase()];
     if (!action || (PRESSES.includes(action) && pressesButton(target))) return;
     if (action === 'hop' && !paused) event.preventDefault();
     if (repeat) return;
@@ -156,7 +175,10 @@ export function makeInput(element, { ring = true } = {}) {
     const finger = { x, y, since: timeStamp, moved: false, looks: mouse && button === 2, drives: false, mouse };
     const other = [...fingers.values()][0];
     if (!finger.looks && !other) { finger.drives = true; stick = { x, y, dx: 0, dy: 0 }; } else finger.looks = true;
-    if (other?.drives && !other.moved && timeStamp - other.since < TOGETHER) { other.drives = false; other.looks = true; dropStick(); }                 // two fingers at once only want to look around
+    if (other?.drives && !other.moved && timeStamp - other.since < TOGETHER) {                            // two fingers at once only want to look around
+      other.drives = false; other.looks = true;
+      dropStick();
+    }
     fingers.set(pointerId, finger);
     use(mouse ? 'mouse' : 'touch');
   });
@@ -188,7 +210,11 @@ export function makeInput(element, { ring = true } = {}) {
   };
   listen(element, 'pointerup', lift);
   listen(element, 'pointercancel', lift);
-  listen(element, 'lostpointercapture', event => { const finger = fingers.get(event.pointerId); if (finger) { fingers.delete(event.pointerId); if (finger.drives) dropStick(); } });
+  listen(element, 'lostpointercapture', ({ pointerId }) => {
+    const finger = fingers.get(pointerId);
+    fingers.delete(pointerId);
+    if (finger?.drives) dropStick();
+  });
   listen(element, 'contextmenu', event => event.preventDefault());                                        // the right button looks around
   listen(window, 'pointerdown', event => { clicked = event.target; });
 
@@ -197,7 +223,9 @@ export function makeInput(element, { ring = true } = {}) {
   listen(document, 'visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   const before = element.style.cssText;
-  Object.assign(element.style, { touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none', webkitTapHighlightColor: 'transparent' });
+  Object.assign(element.style, {
+    touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none', webkitTapHighlightColor: 'transparent',
+  });
 
   // ---------- gamepad ----------
   listen(window, 'gamepadconnected', () => { hasPad = true; });
@@ -207,7 +235,8 @@ export function makeInput(element, { ring = true } = {}) {
   function readPad() {
     pad.steer = pad.gas = pad.brake = 0; pad.horn = false;
     if (!hasPad) return;
-    const found = [...navigator.getGamepads()].find(p => p?.connected && p.mapping === 'standard'), now = performance.now(), dt = clamp((now - padTime) / 1000, 0, .05);
+    const found = [...navigator.getGamepads()].find(p => p?.connected && p.mapping === 'standard');
+    const now = performance.now(), dt = clamp((now - padTime) / 1000, 0, .05);
     padTime = now;
     if (!found) return;
     const { axes: [x, y, lookX = 0, lookY = 0], buttons } = found, value = i => buttons[i]?.value ?? 0;
@@ -220,7 +249,7 @@ export function makeInput(element, { ring = true } = {}) {
     for (const i in PAD) if (down & ~padButtons & 1 << i) act(PAD[i]);
     padButtons = down;
     const turn = beyond(lookX, STICK_DEAD), up = beyond(lookY, STICK_DEAD);
-    if ((turn || up) && !paused) tell('look', turn * 2.4 * dt, up * 1.4 * dt);
+    if ((turn || up) && !paused) tell('look', -turn * 2.4 * dt, up * 1.4 * dt);
   }
 
   return {

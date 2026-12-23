@@ -2,7 +2,13 @@
 import * as T from 'three';
 
 const CORNERS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];      // the same order as in drive.js
-const LAMPS = ['head', 'brake', 'reverse', 'blink_l', 'blink_r'];      // glass that lies on the body, so it throws no shadow of its own
+const isLeft = id => id.endsWith('l');
+
+/** Where the four wheels rest. entry: the pack of the car, from places.json. */
+export function wheelsOf({ spots }) {
+  const wheels = spots.filter(({ id }) => CORNERS.includes(id)), turned = ({ id }) => new T.Matrix4().makeRotationY(isLeft(id) ? Math.PI : 0);      // the outside looks outward
+  return wheels.map(spot => turned(spot).setPosition(...spot.at));
+}
 
 export function makeCar() {
   const group = new T.Group();
@@ -13,11 +19,17 @@ export function makeCar() {
     hub.name = id;
     hub.add(axle);
     group.add(hub);
-    return { id, hub, axle, height: 0, left: id.endsWith('l'), front: id.startsWith('wheel_f') };
+    return { id, hub, axle, height: 0, left: isLeft(id), front: id.startsWith('wheel_f') };
   });
+
+  let geometries = [], light = false;
+  /** Every piece of the car has a second, shorter list of triangles, see lighten in afar.js. */
+  const choose = () => { for (const g of geometries) { const { whole } = g.userData; if (light) g.setDrawRange(whole, g.index.count - whole); else g.setDrawRange(0, whole); } };
 
   return {
     group,
+    /** level: 0 to 3, how much the device can do. */
+    quality(level) { light = level < 2; choose(); },
     /** place is the pack of the car, built by makePlace. */
     fill(place) {
       group.add(place.group);
@@ -29,8 +41,10 @@ export function makeCar() {
     },
     /** The pack has one wheel. Gives every corner its own copy, and returns all meshes that a look has to dress. */
     share(meshes) {
+      geometries = meshes.filter(({ userData }) => !userData.afar).map(({ geometry }) => geometry);
+      choose();
       return meshes.flatMap(mesh => {
-        if (LAMPS.includes(mesh.userData.node)) mesh.userData.shadow = false;
+        mesh.userData.shadow = !!mesh.userData.afar;   // for that its simple shape is enough
         if (mesh.userData.node !== 'wheel') return [mesh];
         mesh.removeFromParent();
         return corners.map(({ axle, left }) => {
@@ -38,7 +52,7 @@ export function makeCar() {
           copy.name = 'wheel';
           copy.userData = { ...mesh.userData };
           copy.layers.mask = mesh.layers.mask;
-          copy.rotation.y = left ? Math.PI : 0;        // the outside of the wheel looks outward
+          copy.rotation.y = left ? Math.PI : 0;
           axle.add(copy);
           return copy;
         });

@@ -4,7 +4,11 @@ import * as T from 'three';
 
 const ROOMS = ['home', 'shop', 'church', 'shed', 'office', 'dark'];
 const TREE_HEIGHT = { spruce: 6.2, pine: 6.4, birch: 5.6, bare: 5, oak: 5 };
-export const FINE_LAYER = 1;                           // small detail lives here, so that mirrors and other side pictures can leave it out
+
+/* Which camera sees what. Everything else is on layer 0, for all of them. Layer 2 belongs to the look, see crowd.js. */
+export const FINE_LAYER = 1;                           // small detail: not for mirrors and other side pictures
+export const CLOSE_LAYER = 3;                          // the single pieces of a place near the camera, and what is too far away for a mirror
+export const MIRROR_LAYER = 4;                         // the same place as one shape, see afar.js: up close only mirrors use that
 
 // Blender's x east, y north, z up becomes the browser's x east, y up, z south
 const turn = new T.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1), back = turn.clone().invert();
@@ -20,10 +24,7 @@ function restOf({ at, rot }) {
 /** Once the graphics card has the numbers, the browser does not need to keep them. */
 function letGo() { this.array = null; }
 
-/**
- * Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them).
- * whole: see coarse.js. Without it there is no coarse version.
- */
+/** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). whole: see afar.js. */
 export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length }, { lo, hi }) {
   const g = new T.BufferGeometry(), attribute = (array, size, whole) => new T.BufferAttribute(array, size, whole).onUpload(letGo);
   g.setAttribute('position', attribute(position, 3));
@@ -35,22 +36,34 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
   if (coat) g.setAttribute('coat', attribute(coat, 2));
   g.setIndex(attribute(index, 1));
   g.setDrawRange(0, whole);
-  g.userData = { whole, coarse: index.length - whole };
+  g.userData.whole = whole;
   g.boundingBox = new T.Box3(vector(lo), vector(hi));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
   return g;
 }
 
+/** Where every node of a place rests on the island. */
+function restsOf(nodes) {
+  const rests = {}, find = id => rests[id] ??= restOf(nodes[id]).premultiply(nodes[id].parent ? find(nodes[id].parent) : new T.Matrix4());
+  Object.keys(nodes).forEach(find);
+  return rests;
+}
+
 /**
- * What the painter should know about each piece in a file of a place, in the order of the file.
- *   entry      from places.json. part: 'big' or 'fine'
- *   matrixOf   (node) -> where it rests on the island. Only strokes need that, and only on what can move
+ * What the background worker should know about each piece in a file of a place, in the order of the file.
+ *   entry    from places.json. part: 'big' or 'fine'
+ *   copies   { node: [matrix, ...] } for a node that is there several times
+ * windows and panels: those on this node. The painter keeps its strokes off them.
+ * matrix: where the piece rests, for those that can move. rests: all places where it does. Glass has none, because from afar it cannot be seen.
  */
-export function factsOf(name, entry, part, { phone, matrixOf }) {
-  const facts = [];
+export function factsOf(name, entry, part, { phone, copies = {} }) {
+  const facts = [], rests = restsOf(entry.nodes);
   for (const [node, { [part]: numbers = [] }] of Object.entries(entry.nodes)) for (const number of numbers) {
-    const windows = entry.windows.filter(window => window.node === node), matrix = node === 'static' ? undefined : matrixOf?.(node).elements;
-    facts[number] = { place: name, node, number, fine: part === 'fine', phone, windows, matrix, alone: !!entry.alone };
+    const [windows, panels] = [entry.windows, entry.panels].map(list => list.filter(one => one.node === node)), rest = rests[node].elements;
+    facts[number] = {
+      place: name, node, number, fine: part === 'fine', phone, windows, panels, alone: !!entry.alone,
+      matrix: node === 'static' ? undefined : rest, rests: node.startsWith('clear') ? [] : copies[node]?.map(({ elements }) => elements) ?? [rest],
+    };
   }
   return facts;
 }
@@ -108,26 +121,33 @@ export function makePlace(name, entry, ground) {
   };
 }
 
-/**
- * Draws only the coarse version of a shape where nobody can tell: far away, and in mirrors.
- * A camera can also insist, with userData.coarse = true or false.
- */
-function saveTriangles(mesh) {
-  const { geometry } = mesh, { whole, coarse } = geometry.userData;
+/** A whole place as one mesh, see afar.js. A camera with userData.rough = true gets the fewest triangles, others only from far away, see sight.js. */
+function joinedMesh({ name, box }, shape) {
+  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry), { whole } = shape, rough = shape.index.length - whole;
+  mesh.name = 'joined';
+  mesh.userData = { place: name, node: 'static', afar: true, shadow: false, rough: false };                // its shadow would fall on its own pieces
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    if (camera.userData.coarse ?? mesh.userData.afar) geometry.setDrawRange(whole, coarse); else geometry.setDrawRange(0, whole);
+    if (camera.userData.rough || mesh.userData.rough) geometry.setDrawRange(whole, rough); else geometry.setDrawRange(0, whole);
   };
+  return mesh;
 }
 
-/** Adds the big shapes ('big') or the small detail ('fine') to a place. Returns the new meshes. They have no material yet. */
+/**
+ * Adds the big shapes ('big') or the small detail ('fine') to a place. Returns the new meshes. They have no material yet.
+ * If the worker has joined the pieces, that shape comes first, and no camera sees the pieces before sight.js says so.
+ */
 export function addPieces(place, part, arrays) {
-  const made = [];
+  const made = [], joined = arrays[place.files[part]?.pieces.length];
+  if (joined) {
+    made.push(joinedMesh(place, joined));
+    place.group.add(made[0]);
+    made[0].updateMatrixWorld(true);
+  }
   for (const [id, node] of Object.entries(place.entry.nodes)) for (const k of node[part] ?? []) {
     const mesh = new T.Mesh(geometryOf(arrays[k], place.files[part].pieces[k]));
     mesh.name = id;
     mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), lines: arrays[k].lines };
-    if (part === 'fine') mesh.layers.set(FINE_LAYER);
-    if (mesh.geometry.userData.coarse) saveTriangles(mesh);
+    if (part === 'fine') mesh.layers.set(FINE_LAYER); else if (joined) mesh.layers.disableAll();
     place.nodes[id].add(mesh);
     mesh.updateMatrixWorld(true);
     made.push(mesh);

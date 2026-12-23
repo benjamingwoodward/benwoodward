@@ -5,9 +5,11 @@
 const ruler = document.createElementNS('http://www.w3.org/2000/svg', 'path');      // measures lines, is never shown
 const LIGHT = [-.6, -.8];                              // it falls from the upper left, as on a desk by the window
 const SHADES = 9;                                      // steps from deep to light, and from shade to shine
+const SHARPEST = 3;                                    // more pixels per CSS pixel would not be seen
+const hands = new WeakMap();                           // for a canvas on which somebody is still painting: how to stop that
 
 /** Random numbers that are the same on every visit. */
-function dice(seed) {
+export function dice(seed) {
   let a = seed * 2654435769 | 0;
   return (low = 0, high = 1) => {
     a = a + 1831565813 | 0;
@@ -23,15 +25,16 @@ function wave(roll) {
 }
 const clamp = (v, low, high) => Math.min(Math.max(v, low), high);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), css = color => `rgb(${color.map(Math.round).join()})`;
+/** A color between two others, both written as #rrggbb. */
+export const mix = (a, b, share) => css(blend(rgb(a), rgb(b), share));
 
 /** All colors a pull can have: its pigments across, and how much light falls on a ridge down. */
 function shades(colors) {
-  if (colors.length === 1) return Array(SHADES * SHADES).fill(colors[0]);
-  const [deep, body, light] = colors.map(rgb), shine = mix(light, [255, 250, 235], .6), all = [];
+  const [deep, body, light] = colors.map(rgb), shine = blend(light, [255, 250, 235], .6), all = [];
   for (let tone = 0; tone < SHADES; tone++) for (let lit = 0; lit < SHADES; lit++) {
-    const t = tone / (SHADES - 1) * 2 - 1, l = lit / (SHADES - 1) * 2 - 1, pigment = t < 0 ? mix(body, deep, -t * .6) : mix(body, light, t * .65);
-    all.push(`rgb(${(l > 0 ? mix(pigment, shine, l * .8) : mix(pigment, deep, -l * .85)).map(Math.round).join()})`);
+    const t = tone / (SHADES - 1) * 2 - 1, l = lit / (SHADES - 1) * 2 - 1, pigment = t < 0 ? blend(body, deep, -t * .6) : blend(body, light, t * .65);
+    all.push(css(l > 0 ? blend(pigment, shine, l * .8) : blend(pigment, deep, -l * .85)));
   }
   return all;
 }
@@ -49,7 +52,7 @@ export function pull(line, width, colors, { seed = 1, dry = .5, scale = 1, shift
   width *= scale;
   const whole = ruler.getTotalLength(), start = part[0] * whole, reach = (part[1] - part[0]) * whole, length = reach * scale;
   const roll = dice(seed), pace = clamp(width / 9, 1.2, 2.5), steps = Math.max(Math.ceil(length / pace), 2), count = Math.max(5, Math.round(width / 1.1));
-  const palette = shades(colors), front = wave(roll), back = wave(roll), blend = wave(roll), swell = wave(roll), grain = wave(roll), sway = wave(roll);
+  const flat = colors.length === 1, palette = flat ? colors : shades(colors), front = wave(roll), back = wave(roll), load = wave(roll), swell = wave(roll), grain = wave(roll), sway = wave(roll);
 
   // where the brush is at every step, and which way is across
   const spine = Array.from({ length: steps + 1 }, (_, i) => { const { x, y } = ruler.getPointAtLength(start + i / steps * reach); return [x * scale + shift[0], y * scale + shift[1]]; });
@@ -66,7 +69,7 @@ export function pull(line, width, colors, { seed = 1, dry = .5, scale = 1, shift
     return {
       side: side + roll(-.3, .3) / count, thick: width / count * roll(1.2, 1.7),
       slope: ((height[i + 1] ?? -.4) - (height[i - 1] ?? -.4)) * .6 - Math.sign(side) * rim * .65,
-      tone: blend(side * 2.2 + 9) * .8 + roll(-.4, .4),
+      tone: load(side * 2.2 + 9) * .8 + roll(-.4, .4),
       from: (.12 + front(side * 1.6 + 9) * .1 + roll(0, .1) + rim * .14) * width / length,
       to: 1 - rim * .1 * width / length - dry * clamp(.3 + back(side * 2.6 + 9) * .34 + roll(-.12, .16), 0, 1) * .55,
     };
@@ -85,8 +88,8 @@ export function pull(line, width, colors, { seed = 1, dry = .5, scale = 1, shift
         for (let i = begin; i < end; i++) {
           // near its end a hair only touches the high grains of the paper
           const bare = dry && grain(i * pace * .22 + h * .45) * .5 + .5 > (hair.to * steps - i) / fading * 1.15 + .12;
-          const tone = clamp(Math.round((hair.tone + swell(i * pace / width * .6 + h) * .25 + 1) / 2 * (SHADES - 1)), 0, SHADES - 1);
-          const lit = clamp(Math.round((hair.slope * light[i] + 1) / 2 * (SHADES - 1)), 0, SHADES - 1), color = bare ? -1 : tone * SHADES + lit;
+          const tone = flat ? 0 : clamp(Math.round((hair.tone + swell(i * pace / width * .6 + h) * .25 + 1) / 2 * (SHADES - 1)), 0, SHADES - 1);
+          const lit = flat ? 0 : clamp(Math.round((hair.slope * light[i] + 1) / 2 * (SHADES - 1)), 0, SHADES - 1), color = bare ? -1 : tone * SHADES + lit;
           if (color !== now) {
             if (now >= 0) { point(i); ctx.stroke(); }
             if (color >= 0) { ctx.strokeStyle = palette[color]; ctx.beginPath(); point(Math.max(i - 1, 0)); }
@@ -100,13 +103,20 @@ export function pull(line, width, colors, { seed = 1, dry = .5, scale = 1, shift
   };
 }
 
-/** Makes a canvas as sharp as the screen, wipes it, and lets it count in CSS pixels. */
-export function fresh(canvas, width = canvas.clientWidth, height = canvas.clientHeight) {
-  const sharp = Math.min(devicePixelRatio, 3), ctx = canvas.getContext('2d');
+/** Makes a canvas as sharp as the screen, wipes it, and lets it count in CSS pixels. Whoever still paints on it stops. most: the sharpness that is enough, for what moves fast. */
+export function fresh(canvas, width = canvas.clientWidth, height = canvas.clientHeight, most = SHARPEST) {
+  const sharp = Math.min(devicePixelRatio, most), ctx = canvas.getContext('2d');
+  hands.get(canvas)?.();
   canvas.width = Math.round(width * sharp);
   canvas.height = Math.round(height * sharp);
   ctx.scale(sharp, sharp);
   return ctx;
+}
+
+/** Was the paint on this canvas made for the size that it has now? */
+export function fits(canvas) {
+  const sharp = Math.min(devicePixelRatio, SHARPEST);
+  return canvas.width === Math.round(canvas.clientWidth * sharp) && canvas.height === Math.round(canvas.clientHeight * sharp);
 }
 
 /** Paints strokes one after the other, as a hand does. time: how many milliseconds that takes, 0 for at once. Returns a function that stops it. */
@@ -127,6 +137,7 @@ export function paint(ctx, strokes, time = 0) {
     go(whole * (1 - (1 - t) ** 1.7));                  // the hand slows down toward the end
     if (t < 1) frame = requestAnimationFrame(step);
   };
-  if (time) frame = requestAnimationFrame(step); else go(whole);
-  return () => cancelAnimationFrame(frame);
+  const stop = () => cancelAnimationFrame(frame);
+  if (time) { frame = requestAnimationFrame(step); hands.set(ctx.canvas, stop); } else go(whole);
+  return stop;
 }

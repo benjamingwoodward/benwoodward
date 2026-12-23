@@ -49,10 +49,16 @@ export function makeAuto({ road, drive, stops = [] }) {
     }
 
     // Aim at a point on the right side of the road, further away the faster it goes. The arc that leads there gives the angle of the wheels.
-    const reach = 3.6 + .65 * Math.abs(car.speed), half = road.width(s + reach) / 2, aim = road.at(s + reach, Math.min(half / 2, half - CAR.width / 2 - .35));
-    const dx = aim.x - car.x, dz = aim.z - car.z, aside = dx * Math.cos(car.yaw) - dz * Math.sin(car.yaw), angle = Math.atan(2 * CAR.base * aside / (dx * dx + dz * dz));
+    const reach = 3.6 + .65 * Math.abs(car.speed), half = road.width(s + reach) / 2;
+    const aim = road.at(s + reach, Math.min(half / 2, half - CAR.width / 2 - .35)), dx = aim.x - car.x, dz = aim.z - car.z;
+    const aside = dx * Math.cos(car.yaw) - dz * Math.sin(car.yaw), angle = Math.atan(2 * CAR.base * aside / (dx * dx + dz * dz));
     const wanted = pace(end), more = wanted - car.speed;
-    return { steer: clamp(angle / car.lock, -1, 1), gas: more > -.4 ? clamp(wanted * .065 + more * .5, 0, 1) : 0, brake: more < -.5 ? clamp(-more * .16, 0, 1) : 0, exact: true, hop: false, horn };
+    return {
+      steer: clamp(angle / car.lock, -1, 1),
+      gas: more > -.4 ? clamp(wanted * .065 + more * .5, 0, 1) : 0,
+      brake: more < -.5 ? clamp(-more * .16, 0, 1) : 0,
+      exact: true, hop: false, horn,
+    };
   }
 
   return {

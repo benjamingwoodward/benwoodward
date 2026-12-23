@@ -1,15 +1,17 @@
-// Leaves out what nobody can see: small detail far away, and whatever stands behind the hill.
+// Leaves out what nobody can see: small detail far away, and whatever stands behind the hill. From afar a place is one mesh instead of many.
 // (What is outside the picture is left out by three.js itself.)
 import * as T from 'three';
+import { CLOSE_LAYER, MIRROR_LAYER } from './place.js';
 
 const ROUND = 8;                                       // everything is looked at once in this many frames
 const EARLY = 1.5;                                     // meters added to the top of things, so that they are there before they can be seen
 const STEP = 2.5, STEPS = 48;                          // how finely a line of sight is checked against the ground
+const RICH = [45, 110], PLAIN = [20, 40];              // meters: up to the first a place is drawn piece by piece, and from the second on with as few triangles as possible
+const MIRRORED = 80;                                   // meters: whatever is farther away is not worth a place in a mirror
 
-/** coarseFrom: from this many meters on, the coarse version of a shape is enough. */
-export function makeSight(ground, coarseFrom) {
-  const list = [], eye = new T.Vector3();
-  let turn = 0;
+export function makeSight(ground) {
+  const list = [], places = [], eye = new T.Vector3();
+  let turn = 0, [close, far] = RICH;
 
   /** Is the ground in the way between the eye and this point? */
   const blocked = (x, y, z) => {
@@ -24,19 +26,38 @@ export function makeSight(ground, coarseFrom) {
   const look = entry => {
     const { object, box, far } = entry, distance = box.distanceToPoint(eye);
     object.userData.distance = distance;               // for looks that draw less of what is far away
-    object.userData.afar = distance > (object.userData.afar ? coarseFrom * .9 : coarseFrom);
     object.visible = distance < (object.visible ? far * 1.12 : far) && (distance < 12 || !hidden(box));
   };
+
+  /** Shows a place as one mesh or as its pieces. */
+  const choose = place => {
+    const { joined, pieces, distance } = place, away = distance(eye), near = away < (place.near ? close * 1.1 : close);
+    joined.userData.rough = away > far;
+    joined.layers.set(near ? MIRROR_LAYER : away < MIRRORED ? 0 : CLOSE_LAYER);
+    if (near === place.near) return;
+    place.near = near;
+    for (const { layers } of pieces) if (near) layers.set(CLOSE_LAYER); else layers.disableAll();
+  };
+  const nearest = pieces => () => pieces.reduce((least, { userData }) => Math.min(least, userData.distance), Infinity);
 
   return {
     /** From now on `object` is shown and hidden from here. box: its size in island coordinates. far: not drawn beyond this many meters. */
     watch(object, box, far = Infinity) { const entry = { object, box, far }; list.push(entry); object.visible = true; look(entry); return entry; },
+    /**
+     * A place with all its pieces is here, and `joined` is the same as one mesh. distance(eye): how far away it is, without it the distance
+     * of the nearest piece. Returns { near }, which is true while the pieces are drawn.
+     */
+    join(joined, pieces, distance = nearest(pieces)) { const place = { joined, pieces, distance, near: null }; places.push(place); choose(place); return place; },
+    /** level: 0 to 3, how much the device can do. */
+    quality(level) { [close, far] = level > 1 ? RICH : PLAIN; },
     forget(object) { const i = list.findIndex(entry => entry.object === object); if (i >= 0) list.splice(i, 1); },
     /** Call once per frame. all: look at everything now, after the camera has jumped. */
     update(camera, all = false) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       turn = (turn + 1) % ROUND;
       for (let i = all ? 0 : turn; i < list.length; i += all ? 1 : ROUND) look(list[i]);
+      for (let i = all ? 0 : turn; i < places.length; i += all ? 1 : ROUND) choose(places[i]);
+      if (all || !turn) ground.choose(eye, close);
     },
   };
 }

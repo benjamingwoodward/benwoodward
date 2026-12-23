@@ -38,25 +38,27 @@ export async function start(section, { strict = true } = {}) {
   const canvas = section.querySelector('canvas'), wants = query => matchMedia(query).matches;
   const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
   const address = new URLSearchParams(location.search), plain = address.get('look') === 'plain';
+  const stats = address.has('stats') ? (await import('./stats.js')).makeStats(section) : null;
   const tale = makeStory(), sound = makeSound(), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
   const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), ears = new AbortController();
-  let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
+  let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, lost = false, stopped = false;
 
   /** Builds the island, with the car at a spot. Rejects when the browser takes the graphics card away meanwhile. */
   async function open(spot) {
-    const lost = new Promise((_, reject) => canvas.addEventListener('webglcontextlost', () => reject(new Error('The graphics card is gone.')), { once: true, signal: ears.signal }));
-    const next = await Promise.race([openIsland(canvas, { strict, phone, calm, spot, plain, progress: hud.loading, play: sound.play }), lost]);
+    const gone = new Promise((_, reject) => canvas.addEventListener('webglcontextlost', () => reject(new Error('The graphics card is gone.')), { once: true, signal: ears.signal }));
+    const next = await Promise.race([openIsland(canvas, { strict, phone, calm, spot, plain, progress: hud.loading, play: sound.play }), gone]);
     if (stopped) return next.stop();
     island = next;
     island.resize(screen.width, screen.height);
     visit.enter(island);
   }
 
-  let draw = dt => {
+  const picture = dt => {
     time += dt;
     visit.update(dt);
     island.draw(time, dt);
   };
+  const draw = stats?.watch(picture, () => island) ?? picture;
 
   // ---------------------------------------------------------------- one picture after the other
 
@@ -70,7 +72,7 @@ export async function start(section, { strict = true } = {}) {
       failures = 0;
     } catch (error) {
       if (!failures) console.error(error);
-      if (++failures === FAILURES) giveUp();
+      if (++failures === FAILURES) giveUp(error);
     }
   }
 
@@ -81,10 +83,12 @@ export async function start(section, { strict = true } = {}) {
     cancelAnimationFrame(frame);
     frame = on ? requestAnimationFrame(loop) : 0;
     last = performance.now();
+    if (on) island.quality.wake();
   }
 
   /** The page has another size, or it was hidden or shown. */
   function change() {
+    wait();
     if (!island) return;
     if (!screen.visible) park();
     if (!screen.inView) visit.away();
@@ -98,6 +102,12 @@ export async function start(section, { strict = true } = {}) {
 
   // ---------------------------------------------------------------- when the browser takes the graphics card away
 
+  /** Some browsers keep the card for as long as nobody sees the page. So only the time counts in which somebody does. */
+  function wait() {
+    clearTimeout(waiting);
+    if (lost && screen.visible) waiting = setTimeout(giveUp, RETURN, 'The graphics card did not come back.');
+  }
+
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();                            // otherwise it never comes back
     if (!island) return;
@@ -106,14 +116,15 @@ export async function start(section, { strict = true } = {}) {
     island = null;
     run();
     hud.note('lost');
-    waiting = setTimeout(giveUp, RETURN);
+    lost = true;
+    wait();
   }, { signal: ears.signal });
 
   canvas.addEventListener('webglcontextrestored', async () => {
-    if (!waiting) return;
-    clearTimeout(waiting);
-    waiting = 0;
-    try { await open(parked.recall()); hud.note('back'); run(); } catch { giveUp(); }
+    if (!lost) return;
+    lost = false;
+    wait();
+    try { await open(parked.recall()); hud.note('back'); run(); } catch (error) { giveUp(error); }
   }, { signal: ears.signal });
 
   function stop() {
@@ -127,7 +138,8 @@ export async function start(section, { strict = true } = {}) {
   }
 
   /** The island ends here. The page shows the poster again. */
-  function giveUp() {
+  function giveUp(why) {
+    stats?.fail(why);
     stop();
     section.dataset.state = 'off';
     hud.show('still');
@@ -137,13 +149,13 @@ export async function start(section, { strict = true } = {}) {
 
   try {
     await open(parked.recall());
-    if (address.has('stats')) draw = (await import('./stats.js')).withStats(draw, section, () => island);
-    const picture = () => draw(1 / 60);
-    if (!await rehearse(picture) && strict) {
+    const trial = () => draw(1 / 60);
+    if (!await rehearse(trial) && strict) {
       island.quality.least();
-      if (!await rehearse(picture)) throw new Error('This device is too slow for the island.');
+      if (!await rehearse(trial)) throw new Error('This device is too slow for the island.');
     }
   } catch (error) {
+    stats?.fail(error);
     stop();
     hud.show('still');
     throw error;

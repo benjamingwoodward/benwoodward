@@ -35,7 +35,7 @@ const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: restAt(id) }
  *   Everything else goes to openStage.
  */
 export async function openIsland(canvas, { phone, calm, spot, play, plain, ...options }) {
-  const view = await openView(canvas, plain ? createPlainLook : createLook, { phone, base: BASE, s: spot?.s ?? HOME.s, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
+  const view = await openView(canvas, plain ? createPlainLook : createLook, { phone, base: BASE, spot, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
   const road = makeRoad(ground.info), surface = await loadSurface(BASE, ground.info, road), places = stage.known.map(({ name, entry }) => ({ name, ...entry }));
   const drive = makeDrive({ ground, road, surface, ...collect(places) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm }), overview = makeOverview(camera, { calm }), auto = makeAuto({ road, drive, stops: STOPS });
@@ -44,7 +44,8 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
   look.follow?.({ drive, road });
   if (spot) drive.put(spot.x, spot.z, spot.yaw, spot.y); else drive.place(HOME.s, HOME.side);
 
-  const life = makeLife(stage, { car, play, add: view.add }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone });
+  const sees = ({ x, y, z }, radius) => chase.sees(x, y, z, radius);
+  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -64,11 +65,11 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
   });
   stage.loadFine(look.dress);
 
-  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, quality = null, size = '';
+  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, quality = null, size = '';
   stage.carModel.pose(car);
 
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, life,
     /** Where the car is along the main road, also when it has taken a side lane: { s, side, distance }. */
     get at() { return at; },
     /** Where the car stands, to put it there again later. */
@@ -77,7 +78,7 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
     /** width, height: the size on the page. How sharp the picture can be is found out here. */
     resize(width, height) {
       if (size === (size = `${width} ${height}`)) return;
-      const fit = ({ level, scale }) => { look.quality(level); view.resize(Math.round(width * scale), Math.round(height * scale), scale); };
+      const fit = ({ level, scale }) => { view.quality(level); view.resize(Math.round(width * scale), Math.round(height * scale), scale); };
       if (quality) quality.apply = fit; else quality = makeQuality(stage.renderer.getContext(), phone, fit);
     },
     /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
@@ -86,7 +87,8 @@ export async function openIsland(canvas, { phone, calm, spot, play, plain, ...op
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; }
       at = road.nearest(car.x, car.z, jumped ? undefined : at.s);
       stage.carModel.pose(car);
-      if (hands.horn) life.honk();
+      if (hands.horn && !honking) life.honk();
+      honking = hands.horn;
       life.tick(dt);
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));

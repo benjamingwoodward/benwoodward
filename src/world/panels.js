@@ -61,7 +61,7 @@ async function loadPhoto({ srcset }, pixels) {
 
 /** stage, look: see stage.js and look/plain.js. */
 export function makePanels({ stage, look, phone }) {
-  const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0 }, density = phone ? PLAIN : SHARP, point = new T.Vector3();
+  const list = [], now = { time: 0, since: 0, s: 0, age: 0, shaking: 0, touch: matchMedia('(pointer: coarse)').matches }, density = phone ? PLAIN : SHARP, point = new T.Vector3();
   let next = 0;
 
   const add = ({ place, panels }) => {

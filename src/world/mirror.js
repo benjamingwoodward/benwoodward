@@ -1,17 +1,19 @@
 // What still water shows: the same scene seen by a camera under the surface.
 import * as T from 'three';
+import { MIRROR_LAYER } from './place.js';
 
 const HALF = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);          // from -1..1 to 0..1
 
 /**
  * mirrored(camera) -> { camera, matrix }. Draw the scene with that camera into a texture. In the water shader:
  *   vec4 m = uMirrorM * vec4(P, 1.); vec3 c = texture2D(uMirror, m.xy / m.w).rgb;      add ripples to m.xy / m.w
- * Everything below the water is cut off. Small detail is left out.
+ * Everything below the water is cut off. Small detail is left out, and every place is one simple shape.
  */
 export function makeMirror() {
   const twin = new T.PerspectiveCamera(), matrix = new T.Matrix4(), answer = { camera: twin, matrix };
   const target = new T.Vector3(), up = new T.Vector3(), water = new T.Plane(), cut = new T.Vector4(), corner = new T.Vector4();
-  twin.userData.coarse = true;
+  twin.userData.rough = true;
+  twin.layers.enable(MIRROR_LAYER);
   return camera => {
     camera.updateMatrixWorld();
     const { x, y, z } = camera.position;

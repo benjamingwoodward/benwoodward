@@ -49,7 +49,7 @@ export function makeStory() {
     /** Call once per frame while the car drives. car: { s, side }, its place along the road. */
     update(car) {
       if (current && inside(car, current)) return;
-      const next = story.find(chapter => inside(car, chapter)) ?? null;
+      const [next = null] = story.filter(chapter => inside(car, chapter)).sort((a, b) => Math.abs(a.s - car.s) - Math.abs(b.s - car.s));       // some lie close together
       if (next === current) return;
       leave();
       current = next;
