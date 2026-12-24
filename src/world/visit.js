@@ -476,10 +476,12 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       if (now !== age) hud.age(age = now);
 
       if (width !== wide || height !== tall) { wide = width; tall = height; fits = FIT; }
-      if ((fits -= dt) > 0) { if (inAir()) chase.cut(); else chase.fit(); }
+      const fitting = (fits -= dt) > 0;
+      if (fitting && inAir()) chase.cut();
+      if (fitting || inAir() && !clear) chase.fit();     // under the drawing the island lies exactly where that shows it
       wave -= dt;
       if ((bloom -= dt) <= 0) paint(true);
-      chase.update(dt, car, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active }));
+      chase.update(dt, car, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active, air: inAir() }));
       if (inAir()) overview.update(dt, screen, free, clear);
       if (!finished && !inAir()) {
         const filming = !!chase.flying?.key, early = filming && film.inTown(chase.flying.t);

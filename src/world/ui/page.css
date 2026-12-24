@@ -3,6 +3,8 @@
   .page { grid-area: 2 / 1; position: relative; z-index: 0; display: grid; padding: 0 var(--edge); transition: opacity .3s, visibility 0s; }
   .opening, .ending { display: contents; }
   &:not([data-page]) .ending, &[data-page] .opening { display: none; }
+  /* at the summit the light goes down first, and the picture makes room. Then the words come */
+  &[data-state="end"] .page { transition: opacity .6s .3s, visibility 0s; }
   /* on the road it is gone */
   &:is([data-state="fly"], [data-state="drive"]) .page { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; * { pointer-events: none; } }
 

@@ -61,7 +61,7 @@ const CHECKS = 60;                                     // so many points of a fl
 const FINDS = .45;                                     // the part of a flight that it takes to turn to where it goes
 const HURRY = .6;                                      // seconds that are left of a flight when nobody wants to wait for it
 const LANDS = 1;                                       // seconds before its end, from which on a film is not cut short any more. Then it hurries too
-const UNCOVERS = 1.6;                                  // seconds in which a film takes over the parts of the picture that the opening has covered
+const UNCOVERS = 1.6;                                  // seconds in which a flight takes over the parts of the picture that words have covered, and in which the ending makes room for its own
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -260,9 +260,10 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     takePostcard(car, here);
 
     // The view is composed for the part of the picture that nothing covers. Narrow pictures see more, and so do fast drivers.
-    const uncovers = calm ? .05 : flight?.pose ? UNCOVERS : .6;
-    glide(right, wish?.right ?? 0, uncovers, jump || fits);
-    glide(bottom, wish?.bottom ?? 0, uncovers, jump || fits);
+    // That it is suddenly behind another place of the road is no reason to move the picture at once too: a flight still shows what was there before.
+    const uncovers = calm ? .05 : flight || wish?.air ? UNCOVERS : .6, atOnce = leaps || fits || calm && jump;
+    glide(right, wish?.right ?? 0, uncovers, atOnce);
+    glide(bottom, wish?.bottom ?? 0, uncovers, atOnce);
     shape = camera.aspect * (1 - right.value) / (1 - bottom.value);
     const tall = smooth(1, .55, shape);
     const opening = Math.atan(LENS * (WIDE / shape) ** .3) + (3 * smooth(4, 13, speed) + moves.lens.value / 2) * DEGREE;
@@ -419,7 +420,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     view,
     /**
      * Call it once per frame, after the car has moved.
-     * wish.right, wish.bottom: how much of the picture something else covers there, 0 to 1. wish.auto: true while the car drives itself.
+     * wish.right, wish.bottom: how much of the picture something else covers there, 0 to 1. wish.auto: true while the car drives itself. wish.air: true while the picture
+     * is taken from the air, see overview.js. What covers it counts there too.
      */
     update(seconds, car, wish) {
       dt = seconds;

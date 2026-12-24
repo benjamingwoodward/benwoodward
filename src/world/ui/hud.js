@@ -226,10 +226,20 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   const settle = () => hud.getAnimations({ subtree: true }).forEach(move => {
     if (move instanceof CSSTransition || !move.effect.target.closest('.page, .drawing') && move.effect.getComputedTiming().endTime < Infinity) move.finish();
   });
-  let resizing = 0, resized = -Infinity;
+  let resizing = 0, resized = -Infinity, anew = false;
   const resize = () => { resized = performance.now(); settle(); };
   addEventListener('resize', resize);
-  const watcher = new ResizeObserver(() => { if (!seen()) return; cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { measure(); moved(true); if (performance.now() - resized < 500) settle(); }); });
+  const watcher = new ResizeObserver(entries => {
+    if (!seen()) return;
+    anew ||= state !== 'end' || entries.some(({ target }) => target !== page);          // when the ending comes, only the page changes, because it has other words. The light still goes down softly for them
+    cancelAnimationFrame(resizing);
+    resizing = requestAnimationFrame(() => {
+      measure();
+      moved(anew);
+      anew = false;
+      if (performance.now() - resized < 500) settle();
+    });
+  });
   for (const each of [hud, track, page]) watcher.observe(each);          // the line and the page also change when somebody only enlarges the text
 
   hud.dataset.state = state;
