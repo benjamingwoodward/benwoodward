@@ -37,6 +37,7 @@ const TOYS = { arm, bike, views };
 const SHORTEST = 1e-4;                                 // seconds, as in ../places/index.js
 const PASSED = 2;                                      // meters behind a spot that has tempted the car, see tempt in ../auto.js
 const LINE = 4.4;                                      // seconds that a line of words stands there, see note in ../ui/hud.js, and a breath
+const NEARBY = 70;                                     // meters between the car and a toy: from here on its models are loaded, one pack after the other. A phone could not build all of them at once
 const QUIET = 1.5, CALM = 4;                           // seconds between two of them, and while the car drives by itself: whoever only watches needs a breath. Never two jokes at once
 
 /**
@@ -47,7 +48,7 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
  *   hush(yes)                the music is silent, or comes back
  *   look, stage, lamplight, sees, add           as for the places, see ../places/index.js
  *   place(name)              what the module of a place has got and given: { part, parts, spot, life, … }, or undefined as long as it is not there
- *   bring(pack, counts)      copies of small models, see copies.js
+ *   bring(pack, counts)      copies of small models, see copies.js. They come when the car is near enough
  *   glass                    what is added to this group sticks to the glass that the visitor looks through, see copies.js
  *   put(object)              something of one's own in the picture, a three.js object with materials from look.material. Returns what takes it away again
  *   twin()                   a second car that looks the same, see car.js. It is there at once
@@ -81,12 +82,12 @@ export function makeToys(world) {
   const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), path = makePath({ car, ground: stage.ground }), rhythms = makeRhythms();
   const finds = makeFinds(Object.assign({}, FINDS, ...Object.values(TOYS).map(({ finds }) => finds)), words => { lines.push(words); });
   const hints = makeHints({ touchable, sees: world.sees, behind: world.behind, circle: (at, r) => { stage.tell('stirs', world.look.circle(at, r)); play('pencil', { at, volume: .7 }); }, camera: stage.camera, car });
-  const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], spot = new T.Vector3();
-  let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false;            // plays: nobody is reading, nor on the way to somewhere else
+  const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], asked = [], spot = new T.Vector3();
+  let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false, loads = false;            // plays: nobody is reading, nor on the way to somewhere else
 
   const words = Object.defineProperties({
     car, road: world.road, ground: stage.ground, solids: drive.solids, floor: drive.floor, props: drive.props, drive, play, look: world.look, stage, lamplight: world.lamplight, sees: world.sees,
-    hush: world.hush, add: world.add, place: life.of, bring: copies.bring, put: copies.put, glass: copies.glass, twin, board: boards.board, panel: world.panel, wear: rack.wear, behind: path.behind, follow: path.follow, headlights: world.headlights, watch: chase.watch, shake: chase.shake, hour: world.hour, calm, say, found: finds.found,
+    hush: world.hush, add: world.add, place: life.of, put: copies.put, glass: copies.glass, twin, board: boards.board, panel: world.panel, wear: rack.wear, behind: path.behind, follow: path.follow, headlights: world.headlights, watch: chase.watch, shake: chase.shake, hour: world.hour, calm, say, found: finds.found,
   }, {
     weak: { get: world.weak },
     here: { get: world.here },
@@ -120,6 +121,14 @@ export function makeToys(world) {
     auto.tempt(next);
   }
 
+  /** Loads the next models that a toy near the car has asked for. */
+  function load() {
+    const next = loads ? -1 : asked.findIndex(({ toy }) => toy.distance < NEARBY);
+    if (next < 0) return;
+    loads = true;
+    asked.splice(next, 1)[0].start().finally(() => { loads = false; });
+  }
+
   function say(words) {
     said = time;
     world.say(words);
@@ -142,7 +151,8 @@ export function makeToys(world) {
     const bare = (circles = []) => { bared.set(toy, circles); world.look.arrive('bare', [...bared.values()].flat()); };
     const tempt = where => { if (where) lures.set(toy, where); else lures.delete(toy); };
     const picture = fn => { wanted.push({ toy, fn }); };
-    try { toy.life = create(Object.assign(Object.create(words), { begin, later, bare, tempt, picture })) ?? {}; } catch (error) { drop(toy, error); }
+    const bring = (...all) => new Promise((come, fail) => { asked.push({ toy, start: () => copies.bring(...all).then(come, fail) }); });
+    try { toy.life = create(Object.assign(Object.create(words), { begin, later, bare, tempt, picture, bring })) ?? {}; } catch (error) { drop(toy, error); }
     toys.push(toy);
   }
   const typed = makeWords(toys.flatMap(({ life }) => life.words ?? []), word => { for (const toy of toys) if (toy.life.words?.includes(word)) ask(toy, 'typed', word); });
@@ -185,6 +195,7 @@ export function makeToys(world) {
         if (hopping && there) ask(toy, 'hop', toy.distance);
         if (there || on?.toy === toy) ask(toy, 'tick', dt, toy.distance);
       }
+      if (asked.length) load();
       if (lures.size) lead();
       hints.update(dt, on ? null : views ? 'view' : may ? 'road' : null);
       if (lines.length && plays && !on && time - said > LINE) { say(lines.shift()); play('twinkle'); }
