@@ -54,18 +54,28 @@ function renew() {
 /** Resolves after a while, or as soon as the device is online again. */
 const rest = (ms: number) => new Promise(done => navigator.onLine ? setTimeout(done, ms) : addEventListener("online", done, { once: true }));
 /**
+ * Is this page older than the site? On Vercel the addresses of its scripts name its version, and so the server still has them. But the files of the
+ * island would be the new ones. So this asks for main.js without the version, and only whether it is there. An outdated page makes room for the new one.
+ */
+async function outdated() {
+  const [address, version] = (WORLD_SCRIPTS[0] ?? "").split("?");
+  if (!version) return;                                // then the scripts themselves are gone
+  const answer = await fetch(address, { method: "HEAD", cache: "no-store" }).catch(() => null);
+  if (answer?.status === 404 && renew()) await new Promise(() => {});
+}
+/**
  * Gets the scripts of the island. On a bad connection they have a second and a third chance, like everything else that the island downloads.
  * fetch() asks for them, because Safari never forgets that an import has failed. The import then finds them in the cache of the browser.
  */
 async function fetchWorld() {
   for (const wait of [1000, 4000, 0]) {
     try {
-      await Promise.all(WORLD_SCRIPTS.map(async address => {
+      await Promise.all([outdated(), ...WORLD_SCRIPTS.map(async address => {
         const answer = await fetch(address);
         if (answer.status === 404 && renew()) await new Promise(() => {});          // the new page takes over
         if (!answer.ok) throw new Error(`${address} answered ${answer.status}`);
         await answer.arrayBuffer();
-      }));
+      })]);
       try { sessionStorage.removeItem(RENEWED); } catch { /* then there is nothing to forget either */ }
       break;
     } catch (error) {

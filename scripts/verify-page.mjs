@@ -31,11 +31,15 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 
 /** Scripts of the island, as the build names them. */
 const scripts = /\/_astro\/(main|three)[^/]*\.js$/;
-/** Opens the homepage in a fresh browser. Most checks ask for less motion, so that the island waits until somebody starts it. `loads`: its scripts never arrive, so it goes on loading. */
-async function open({ path = "/", prepare, loads, ...options } = {}) {
+/**
+ * Opens the homepage in a fresh browser. Most checks ask for less motion, so that the island waits until somebody starts it.
+ * `loads`: its scripts never arrive, so it goes on loading. `before` gets the empty browser.
+ */
+async function open({ path = "/", prepare, loads, before, ...options } = {}) {
   const context = await openWindow(browser, { viewport: { width: 1280, height: 900 }, reducedMotion: loads ? "no-preference" : "reduce", ...options });
   if (prepare) await context.addInitScript(prepare);
   if (loads) await context.route(scripts, () => {});
+  if (before) await before(context);
   const page = await context.newPage(), problems = [], requests = [];
   page.on("pageerror", error => problems.push(error.message));
   page.on("console", message => { if (message.type() === "error") problems.push(message.text()); });
@@ -700,6 +704,29 @@ await check("What did not arrive is asked for again: photos when the connection 
   assert.ok(tries.length, "the scripts of the island were asked for");
   for (const each of tries) assert.deepEqual(each, ["fetch", "fetch", "script"]);
   await close();
+});
+
+await check("A page that is older than the site makes room for the new one, but only once", async () => {
+  // On Vercel the address of a script names the version of its page. With it the server still has the old scripts, without it they are gone.
+  for (const version of ["", "?dpl=old"]) {
+    const asked = [];
+    const { page, requests, close } = await open({ reducedMotion: "no-preference", before: async context => {
+      await context.route(/\/_astro\/World[^/]*\.js$/, async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace(/\/main\.[\w-]+\.js/g, `$&${version}`) });
+      });
+      await context.route(address => scripts.test(address.pathname), route => {
+        const request = route.request(), { search } = new URL(request.url());
+        asked.push(`${request.resourceType()} ${request.method()}${search}`);
+        return search ? route.continue() : route.fulfill({ status: 404 });
+      });
+    } });
+    const last = version ? `script GET${version}` : "fetch GET";       // it goes on with the old scripts if it can, and otherwise tries again after a second
+    while (asked.length < 3 || asked.at(-1) !== last) await page.waitForTimeout(100);
+    await page.waitForTimeout(500);
+    assert.equal(requests.filter(path => path === "/").length, 2, `the page was loaded again once: ${asked}`);
+    await close();
+  }
 });
 
 await check("Whoever comes for the story does not download the island", async () => {

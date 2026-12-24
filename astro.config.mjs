@@ -7,16 +7,22 @@ const OLDEST = ["safari15.4", "chrome99", "firefox115"];
 
 /**
  * Writes the addresses of the island's scripts into src/scripts/start-world.ts: main.js and everything that it imports.
- * Only the build knows them, because it gives every file a name that changes with its content.
+ * Only the build knows them, because it gives every file a name that changes with its content. On Vercel, Astro also adds the version of the site to
+ * every import, as in main.js?dpl=... A script that was fetched without that would be downloaded once more by the import. So this comes after that step
+ * of Astro, and takes the end of the address from the import itself.
  */
 const worldScripts = {
   name: "world-scripts",
   config: (_, { command }) => command === "serve" ? { define: { WORLD_SCRIPTS: "[]" } } : undefined,
-  generateBundle(_, bundle) {
-    const chunks = Object.values(bundle).filter(({ type }) => type === "chunk"), main = chunks.find(({ moduleIds }) => moduleIds.some(id => id.endsWith("/src/world/main.js")));
-    if (!main) return;                                 // the build for the server
-    const start = chunks.find(({ code }) => code.includes("WORLD_SCRIPTS")), files = [main.fileName, ...main.imports].filter(file => file !== start.fileName);
-    start.code = start.code.replace("WORLD_SCRIPTS", JSON.stringify(files.map(file => `/${file}`)));
+  generateBundle: {
+    order: "post",
+    handler(_, bundle) {
+      const chunks = Object.values(bundle).filter(({ type }) => type === "chunk"), main = chunks.find(({ moduleIds }) => moduleIds.some(id => id.endsWith("/src/world/main.js")));
+      if (!main) return;                               // the build for the server
+      const start = chunks.find(({ code }) => code.includes("WORLD_SCRIPTS")), files = [main.fileName, ...main.imports].filter(file => file !== start.fileName);
+      const version = start.code.split(`/${main.fileName.split("/").pop()}`)[1].match(/^[^"'`]*/)[0];
+      start.code = start.code.replaceAll("WORLD_SCRIPTS", JSON.stringify(files.map(file => `/${file}${version}`)));
+    },
   },
 };
 
