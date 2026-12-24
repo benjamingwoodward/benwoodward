@@ -105,6 +105,8 @@ python split.py               # packs everything into public/world/
 
 Then `npm run drawing`, so that the line drawing on the first screen shows the same island. `art/build/` holds what is only needed in between and is not in the repository. So the first time, build every place once and run `python bake.py all` before `split.py`: what is not baked is missing on the island.
 
+`places/defender.py` draws the car, and `lighter.py` takes away what nobody would miss: it looks at the car from many thousand places and keeps about half of the triangles. That takes a quarter of an hour.
+
 ## Visitors
 
 `/visitors` is a private page that shows who came by and what they did on the island: everybody's drives as white lines on the drawing of the first window, the day in a few sentences, the road with its ten places, every visit as a small story, a globe, the hours of the week, and how well the island runs in each browser. Everything on it can be pressed to see only those visits, and a visit that is opened drives once more. While the page is in front it asks `/api/visitors` for news every 15 seconds.
