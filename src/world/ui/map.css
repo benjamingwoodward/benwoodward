@@ -5,6 +5,10 @@
     --column: min(26.75 * var(--unit), 34vw);
     background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%); pointer-events: auto; touch-action: none; animation: come .3s backwards; }
   .chart:focus { outline: none; }
+  /* behind the bars of the browser it goes on, see Hud.astro */
+  [data-beyond] & .chart { background: none;
+    &::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--beyond-top)) 0 calc(-1 * var(--beyond-end)); background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%); }
+    &::after { box-shadow: 0 var(--beyond-end) var(--plan); } }
   .chart[data-leaves] { opacity: 0; transition: opacity .3s; pointer-events: none; a, button { pointer-events: none; } }
   /* under the words the drawing gives way to the plain color of the plan. In a low window the island begins right above them, so the last part (--dusk) is shorter there */
   .chart::after { content: ""; grid-area: 2 / 1 / 3 / 3; z-index: 1; margin: calc(-1 * var(--dusk)) calc(-1 * var(--edge)) calc(-1 * var(--foot)); pointer-events: none;

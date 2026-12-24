@@ -50,7 +50,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
   const stats = new URLSearchParams(location.search).has('stats') ? (await import('./stats.js')).makeStats(section) : null;
   const tale = makeStory(), sound = makeSound({ light: frugal ? 2 : undefined }), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
-  const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
+  const screen = watchScreen(canvas, section.querySelector('.hud'), change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
   let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
   let lost = null;                                     // the graphics card is gone: this is what happens if it does not come back in time
   let since = 0;                                       // when the island began to move, or went on after a break
@@ -85,7 +85,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     }
     island = next;
     island.stage.on('stirs', pace.stir);
-    island.resize(screen.width, screen.height);
+    island.resize(screen);
     visit.enter(island);
   }
 
@@ -135,7 +135,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     wait();
     if (!island) return;
     if (!screen.visible) park();
-    island.resize(screen.width, screen.height);
+    island.resize(screen);
     run();
     if (frame) draw(0);                                // a new size empties the canvas, and so does the way back from the story. So fill it at once
   }

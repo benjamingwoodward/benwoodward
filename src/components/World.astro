@@ -24,7 +24,8 @@ import { poster } from "../data/poster";
   #world[data-state="live"] canvas { visibility: visible; }
   /* It fills the window, and nothing scrolls, see styles/home.css. */
   @media screen and (max-height: 4000px) {
-    :global([data-view]) #world { height: 100dvh; min-height: 0; max-height: none; touch-action: none; }
+    :global([data-view]) #world { height: calc(100dvh + var(--beyond-top) + var(--beyond-end)); min-height: 0; max-height: none; touch-action: none; scroll-margin-top: calc(-1 * var(--beyond-top)); }
+    :global([data-beyond]) #world { overflow: clip; }          /* the drawing is larger, but nobody can scroll to the rest of it */
     @supports not (height: 1dvh) { :global([data-view]) #world { height: 100%; } }
   }
 

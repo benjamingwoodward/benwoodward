@@ -83,7 +83,7 @@ export function makeStats(section) {
         stood.length ? `stood still ${stood.length} times: ${stood.map(ms => `${(ms / 1000).toFixed(1)} s`).join(', ')}` : 'never stood still',
         `road ${whole(at.s)} m. Pictures/s, slowest ms and level so far:`,
         [...stretches].sort(([a], [b]) => a - b).map(([k, { n, ms, slowest, level }]) => `${k * STRETCH}m ${whole(1000 * n / ms)}/${whole(slowest)}/${level}`).join('  '),
-        `window ${innerWidth} x ${innerHeight}, ${devicePixelRatio.toFixed(2)} dots, ${navigator.userAgent}`,
+        `window ${innerWidth} x ${innerHeight} at ${whole(scrollY)}, screen ${screen.width} x ${screen.height}, picture ${canvas.clientHeight} high, ${devicePixelRatio.toFixed(2)} dots, ${navigator.userAgent}`,
         copied ? 'Copied. Paste it into a message.' : '',
       ] : [],
       end,

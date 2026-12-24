@@ -136,7 +136,7 @@ export async function createLook(stage) {
       return Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(arrival.meterAt(car.position.x, car.position.z)))]);
     },
 
-    resize(w, h, dpr) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr); air.resize(w, h); reflection.resize(w, h); },
+    resize(w, h, dpr, beyond) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr, beyond); air.resize(w, h); reflection.resize(w, h); },
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
     follow: air.follow,
     burst: air.burst,
@@ -144,7 +144,7 @@ export async function createLook(stage) {
     shade: finish.shade,
 
     render(camera, time, dt, jumped, haste) {
-      const px = 500 / Math.tan(camera.fov * Math.PI / 360), e = camera.matrixWorld.elements;
+      const px = 500 * camera.projectionMatrix.elements[5], e = camera.matrixWorld.elements;          // the lens may be that of a window which shows only a part of the picture
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(camera.position.y, ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);

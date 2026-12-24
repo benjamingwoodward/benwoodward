@@ -2,7 +2,7 @@
 .hud {
   /* It lies in the part of the window that the words leave free, and so will the island, see free() in hud.js */
   .drawing { grid-area: 1 / 1; position: relative; --drawn: 0; --pen: 1.1; z-index: -1; }          /* --drawn runs from 0 to 1, and every group of lines knows when it is its turn. --pen: how wide a line is, in decimeters of the island. ui/opening.js knows it exactly */
-  .drawing::before { content: ""; position: absolute; inset: 0 0 -100cqh; background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% 100cqh no-repeat, var(--blue); }          /* the paper fills the window, also under the words */
+  .drawing::before { content: ""; position: absolute; inset: calc(-1 * var(--beyond-top)) 0 calc(-100cqh - var(--beyond-end)); background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% calc(100cqh + var(--beyond-top) + var(--beyond-end)) no-repeat, var(--blue); }          /* the paper fills the window, also under the words */
   @media (forced-colors: active) { .drawing { forced-color-adjust: none; } }          /* the island that takes its place keeps its colors as well */
   .draft, .routes { position: absolute; inset: 0; width: 100%; height: 100%; }
   @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */

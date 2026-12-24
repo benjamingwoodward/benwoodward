@@ -7,7 +7,7 @@
   &:is([data-state="fly"], [data-state="drive"]) .page { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; * { pointer-events: none; } }
 
   /* the shade under the words. How high it is and its curve are in the markup */
-  .page .shade { position: absolute; z-index: -1; inset: 0; top: calc(var(--over) * -1); --soft: var(--wide); }
+  .page .shade { position: absolute; z-index: -1; inset: 0; top: calc(var(--over) * -1); bottom: calc(-1 * var(--beyond-end)); --soft: var(--wide); }
   &[data-live] .shade { opacity: 0; visibility: hidden; transition: opacity .6s ease-in-out, visibility 0s .6s; }          /* it lags a little behind the drawing. So at any moment both together are as dark as the island below them */
 
   h1 { grid-area: name; font: var(--name); letter-spacing: -.02em; white-space: nowrap; }

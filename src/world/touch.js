@@ -26,7 +26,7 @@ export function makeTouch({ island, hud, canvas, play }) {
     const { left, top, width, height } = canvas.getBoundingClientRect();
     eye.setFromMatrixPosition(camera.matrixWorld);
     ray.direction.set((x - left) / width * 2 - 1, 1 - (y - top) / height * 2, .5).unproject(camera).sub(eye).normalize();
-    pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
+    pixel = 2 / camera.projectionMatrix.elements[5] / height;
   }
 
   // ---------------------------------------------------------------- what is there

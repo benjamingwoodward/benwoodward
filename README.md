@@ -64,6 +64,8 @@ For visitors who prefer less motion, the camera cuts instead of moving.
 
 The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#finland`, is the story. So the back button and links from outside work by themselves. A link to a single sentence, as Google makes them (`/#:~:text=…`), leads to the story in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there it leads to the island. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
 
+Safari 26 on the iPhone lets the page show through behind the clock and behind the address, but only where the page goes on. So there the island is higher than the window, by `--beyond-top` and `--beyond-end`, and the window always looks at the same part of it (`data-beyond` on `<html>`). The interface and the camera only know the window, see `src/world/screen.js`. All other browsers color their bars themselves, with the blue of the drawing.
+
 Without scripts, without WebGL 2, and as soon as the island has failed, there is no `data-view`, and both sides stand one below the other. They also do in windows higher than 4000 pixels, which only crawlers have. On paper there is only the story.
 
 `vercel.json` says how long browsers may keep a file. Scripts, fonts, the ground and the places carry a version in their address and are kept for a year. The lists in `public/world/` name those versions, so every visit asks whether they are still the same.

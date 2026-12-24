@@ -22,9 +22,10 @@
   /* the plan: blue paper with squares. The island begins on the same sheet, see ../look/drawing/sheet.js */
   --square: color-mix(in srgb, var(--chalk) 7%, transparent) 1px, transparent 1px;
   --squares: linear-gradient(var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, var(--square)) 0 0 / var(--grid) var(--grid);
-  position: absolute; inset: 0; z-index: 2; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); overflow: clip; container-type: size; pointer-events: none; user-select: none; -webkit-user-select: none;
+  position: absolute; inset: var(--beyond-top) 0 var(--beyond-end); z-index: 2; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); overflow: clip; container-type: size; pointer-events: none; user-select: none; -webkit-user-select: none;
   font: var(--control); color: var(--white); font-variant-numeric: lining-nums;
   @supports not (overflow: clip) { overflow: hidden; }
+  [data-beyond] & { overflow: clip visible; }          /* the paper goes on behind the bars of the browser, see Hud.astro. The words stay in the window */
 
   svg { max-width: none; overflow: visible; }
   ::-webkit-scrollbar { display: none; }          /* for browsers that do not know scrollbar-width yet */

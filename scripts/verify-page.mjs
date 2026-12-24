@@ -571,6 +571,45 @@ await check("Nothing of the side that is not up can be seen, scrolled to or reac
   await close();
 });
 
+await check("On an iPhone the island goes on behind the clock and the address of the browser", async () => {
+  /** Such a phone tells the size of its screen as if it always stood upright. */
+  const prepare = () => { for (const [side, pixels] of [["width", 393], ["height", 852]]) Object.defineProperty(screen, side, { get: () => pixels }); };
+  const phone = { viewport: { width: 393, height: 708 }, isMobile: true, hasTouch: true, loads: true, prepare };
+  const agent = browser => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser} Safari/604.1`;
+  /** Where the island and its interface begin and end in the window. */
+  const edges = page => page.evaluate(() => ["#world", "#world .hud"].map(part => { const { top, bottom } = document.querySelector(part).getBoundingClientRect(); return [Math.round(top), Math.round(bottom)]; }));
+  const { page, close } = await open({ ...phone, userAgent: agent("Version/26.1 Mobile/15E148") });
+  const shines = async (when, height = 708, above = 54, below = 90) => {
+    await page.waitForTimeout(300);
+    const [[top, bottom], hud] = await edges(page);
+    assert.ok(top <= -above && bottom >= height + below, `${when}: the island goes from ${top} to ${bottom}`);
+    assert.deepEqual(hud, [0, height], `${when}: the interface fills the window`);
+  };
+  await shines("at first");
+  await page.evaluate(() => scrollTo(0, 0));          // as after a tap on the clock
+  await shines("after a scroll to the top");
+  await readIt(page).tap();
+  await turned(page, "story", "#story");
+  assert.equal(await page.evaluate(() => scrollY), 0, "the story begins at its beginning");
+  await page.getByRole("link", { name: "Back to the island", exact: true }).tap();
+  await turned(page, "island", "#world");
+  await shines("after the story");
+  await page.setViewportSize({ width: 852, height: 343 });
+  await shines("on its side", 343, 50, 0);
+  await page.setViewportSize(phone.viewport);
+  await shines("upright again");
+  await start(page).tap();
+  await page.waitForFunction(() => document.querySelector("#world .hud").hasAttribute("data-wish"));
+  await close();
+
+  for (const other of ["Version/18.6 Mobile/15E148", "Version/26.0 EdgiOS/143.0.3650.96 Mobile/15E148", "CriOS/143.0.7499.108 Mobile/15E148"]) {
+    const { page, close } = await open({ ...phone, userAgent: agent(other) });
+    assert.deepEqual(await edges(page), [[0, 708], [0, 708]], `${other}: the island fills the window`);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(15, 35, 82)", `${other}: the bars take the color of the drawing, not of the paper`);
+    await close();
+  }
+});
+
 await check("Pressing twice does not press what comes up under the finger", async () => {
   const { page, close } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, loads: true });
   await readIt(page).dblclick();

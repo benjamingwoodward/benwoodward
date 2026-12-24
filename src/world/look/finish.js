@@ -76,14 +76,14 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
     materials: [bright, blur, last],
     /** Less light where words stand, see shade.js. */
     shade: shade.set,
-    /** w, h: in real pixels. dpr: real pixels per pixel of the page. */
-    resize(w, h, dpr) {
+    /** w, h: in real pixels. dpr: real pixels per pixel of the page. beyond: { above, below }, what of the picture lies outside of the window, in pixels of the page. */
+    resize(w, h, dpr, beyond) {
       picture.setSize(w, h);
       lighten();
       for (const small of [a, b]) small.setSize(Math.max(w >> 2, 1), Math.max(h >> 2, 1));
       pixel.value.set(1 / w, 1 / h);
       size.value.set(w, h);
-      shade.resize(w / dpr, h / dpr);
+      shade.resize(w / dpr, h / dpr, beyond);
     },
     /** dt: seconds since the last picture. */
     show(dt) {

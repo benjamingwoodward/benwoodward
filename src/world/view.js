@@ -85,13 +85,15 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
     add(group) { look.scene.add(group); restForGood(group); casters.push(group); shadow.refresh(); },
     /** level: 0 to 3, how much the device can do, see quality.js. */
     quality(level) { for (const part of [stage, shadow, look]) part.quality(level); },
-    /** w, h: size in real pixels. dpr: real pixels per pixel of the page. */
-    resize(w, h, dpr) {
+    /** The size on the page, see screen.js. dpr: real pixels per pixel of the page. The camera is that of the window, and what lies beyond it is added to its picture, see aim() in chase.js. */
+    resize({ width, height, above, below }, dpr) {
+      const w = Math.round(width * dpr), h = Math.round((above + height + below) * dpr);
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false);
-      camera.aspect = w / h;
+      camera.aspect = width / height;
+      camera.userData.beyond = { above: above / height, below: below / height };
       camera.updateProjectionMatrix();
-      look.resize(w, h, dpr);
+      look.resize(w, h, dpr, { above, below });
     },
     /**
      * One picture. s: the road meter whose light it is. jumped: the camera is somewhere else than a moment ago. lands: it is on its way down to the road. ended: the drive is over.

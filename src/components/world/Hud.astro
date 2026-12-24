@@ -53,6 +53,38 @@ import "../../world/ui/photos.css";
       if (!lacks) page.setAttribute("data-view", sideOf(location.hash));
       else { world.setAttribute("data-why", lacks); world.setAttribute("data-state", "off"); }
 
+      // Safari 26 on the iPhone lets the page shine through its bars: behind the clock, and behind the address. But only where there is a page. So the island goes on above and
+      // below the window. The page is higher than the window then, and the window always looks at the same part of it. See home.css and world/screen.js.
+      var above = 0, fails = false, began = 0, last = 0;
+
+      /** The phone tells how high it is, but not how much of that stands above the window. So each side gets the most that it may need. With the address at the bottom both sides are 134 to 158 pixels together, and there is only the clock above. */
+      function reach() {
+        var least = Math.min(screen.width, screen.height), most = Math.max(screen.width, screen.height), upright = innerHeight > innerWidth, pixel = innerWidth / (upright ? least : most);
+        var shines = !fails && page.hasAttribute("data-view") && /iPhone.* Version\/(2[6-9]|[3-9]\d)[\d.]* Mobile\/\w+ Safari/.test(navigator.userAgent);
+        var bars = shines ? Math.min(Math.max((upright ? most : least) * pixel - innerHeight, 0), 240 * pixel) : 0, clock = upright ? (most < 800 ? 20 : 44) * pixel : 0;
+        above = Math.ceil(Math.min(bars, (bars > 130 * pixel && bars < 166 * pixel ? 70 : 120) * pixel));
+        page.style.setProperty("--beyond-top", above + "px");
+        page.style.setProperty("--beyond-end", Math.ceil(Math.max(bars - clock, 0)) + "px");
+        if (above) page.setAttribute("data-beyond", ""); else page.removeAttribute("data-beyond");
+      }
+      /** Keeps the window where it belongs. A tap on the clock, for example, scrolls to the very top. If that does not work, or never comes to an end, the island ends where the window does. */
+      function hold() {
+        if (!above || page.getAttribute("data-view") !== "island" || Math.abs(scrollY - above) < 1) return;
+        var now = Date.now();
+        if (now - last > 400) began = now;
+        last = now;
+        scrollTo(0, above);
+        if (now - began < 1500 && Math.abs(scrollY - above) < 1) return;
+        fails = true;
+        reach();
+        scrollTo(0, 0);
+      }
+      reach();
+      hold();
+      addEventListener("scroll", hold);
+      addEventListener("resize", function () { reach(); hold(); });
+      ["load", "pageshow"].forEach(function (moment) { addEventListener(moment, hold); });
+
       /** An address that leads nowhere is the island as well. That can only be known when all of the page is there. */
       function sideOf(hash) { return /^(#world)?$/.test(hash) || document.readyState !== "loading" && !document.getElementById(hash.slice(1)) ? "island" : "story"; }
 
@@ -65,7 +97,8 @@ import "../../world/ui/photos.css";
         if (side === "island" && world.getAttribute("data-state") === "off") page.removeAttribute("data-view"); else page.setAttribute("data-view", side);
         page.setAttribute("data-turned", side);
         page.style.overflowAnchor = "none";            // it would also scroll after what it has seen on the other side
-        scrollTo(0, 0);
+        reach();
+        scrollTo(0, page.getAttribute("data-view") === "island" ? above : 0);
         document.body.scrollTop = 0;                   // Safari has already looked for the goal behind the island, and would remember that
         world.ignore();
         return true;
@@ -105,7 +138,7 @@ import "../../world/ui/photos.css";
       });
       new MutationObserver(function () {
         if (world.getAttribute("data-state") !== "off") return;
-        if (page.getAttribute("data-view") === "island") page.removeAttribute("data-view");          // the story is read on as it is
+        if (page.getAttribute("data-view") === "island") { page.removeAttribute("data-view"); if (above) scrollTo(0, 0); reach(); }          // the story is read on as it is
         if (hud.hasAttribute("data-wish")) hud.querySelector("[data-said]").textContent = hud.querySelector(".why").textContent;          // whoever pressed the button hears it. For the eye the style sheet shows the same line
       }).observe(world, { attributes: true, attributeFilter: ["data-state"] });
 

@@ -34,6 +34,7 @@ const OPEN = { right: .15, bottom: .25 };              // more than this is cove
 const FAST = 18, SLOW = 35;                            // from about 30 km/h, and below 10
 const STANDING = 60;                                   // while a card is open or the car drives itself
 
+const ALL = { above: 0, below: 0 };                    // the window shows all of the picture
 const MOVES = ['tilt', 'back', 'far', 'up', 'lens'];   // what a postcard changes besides the turn
 const DIRECTIONS = [0, .14, -.14, .28, -.28, .45, -.45, .68, -.68, .95, -.95];       // where to look for a free view, in radians from the best one
 const SOON = [[0, .4], [.5, .35], [1, .25]];           // what hides the car now, in half a second and in a second, and how much each counts
@@ -344,9 +345,9 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       tremble *= Math.exp(-7 * dt);
     }
     camera.fov = lens;
-    // The middle of the view goes to the middle of the part that nothing covers. The picture moves, not the camera, so nothing looks tilted.
-    const width = camera.aspect * 1000;
-    if (right.value + bottom.value > .001) camera.setViewOffset(width, 1000, right.value * width / 2, bottom.value * 500, width, 1000);
+    // The middle of the view goes to the middle of the part that nothing covers. The picture moves, not the camera, so nothing looks tilted. Above and below the window there may be more of it.
+    const width = camera.aspect * 1000, { above, below } = camera.userData.beyond ?? ALL;
+    if (right.value + bottom.value + above + below > .001) camera.setViewOffset(width, 1000, right.value * width / 2, bottom.value * 500 - above * 1000, width, 1000 * (above + 1 + below));
     else if (camera.view) camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();

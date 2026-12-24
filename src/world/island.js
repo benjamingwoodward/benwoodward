@@ -65,12 +65,12 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
   stage.loadFine(look.dress);
   const film = makeFilm({ stage, look, road, car, chase, panels });
 
-  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, width = 0, height = 0;
+  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
   stage.carModel.pose(car);
   const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => {
     view.quality(level);
     loose.quality(level);
-    view.resize(Math.round(width * scale), Math.round(height * scale), scale);
+    view.resize(size, scale);
   });
 
   return {
@@ -79,11 +79,11 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
     get at() { return at; },
     /** Where the car stands, to put it there again later. */
     get spot() { return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, s: at.s }; },
-    /** The size on the page. */
-    resize(w, h) {
-      if (w === width && h === height) return;
-      width = w; height = h;
-      quality.resize(width, height);
+    /** The size on the page: { width, height, above, below }, see screen.js. */
+    resize({ width, height, above, below }) {
+      if (width === size.width && height === size.height && above === size.above && below === size.below) return;
+      size = { width, height, above, below };
+      quality.resize(width, above + height + below);
     },
     /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
     move(dt, hands, waits = false) {

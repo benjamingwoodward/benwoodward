@@ -44,7 +44,7 @@ export function makeShade() {
   // of both: the shape, the dark color, how much shorter the way from there to the light one is than from black to white, and at the end how much of all this there is, 0 to 1
   const band = makeWay(0, 1, 0, 0, 0, 0, 0, 0, 0), box = makeWay(0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0);
   const uniforms = Object.fromEntries(['uBoxAt', 'uBox', 'uBoxDark', 'uBoxLess', 'uBand', 'uBandDark', 'uBandLess'].map(name => [name, { value: [] }]));
-  let width = 1, height = 1;
+  let width = 1, height = 1, beyond = { above: 0, below: 0 };
 
   /** The two colors as the shader wants them. */
   const colors = ({ light, dark }) => { const from = parts(dark); return [...from.map(x => x / 255), ...parts(light).map((x, i) => 1 - (x - from[i]) / 255)]; };
@@ -53,10 +53,10 @@ export function makeShade() {
   function tell() {
     const send = (name, ...values) => { uniforms[name].value = values; };
     const [high, above] = band.now, [x, y, w, h, beside, over] = box.now;
-    send('uBand', height / above, high / above, band.now[8]);
+    send('uBand', height / above, (high + beyond.below) / above, band.now[8]);
     send('uBandDark', ...band.now.slice(2, 5));
     send('uBandLess', ...band.now.slice(5, 8));
-    send('uBoxAt', (x + w / 2) / width, 1 - (y + h / 2) / height, width / beside, height / over);
+    send('uBoxAt', (x + w / 2) / width, 1 - (beyond.above + y + h / 2) / height, width / beside, height / over);
     send('uBox', w / 2 / beside, h / 2 / over, box.now[12]);
     send('uBoxDark', ...box.now.slice(6, 9));
     send('uBoxLess', ...box.now.slice(9, 12));
@@ -76,7 +76,7 @@ export function makeShade() {
      *   band    { height, soft, light, dark }, along the lower edge of the window
      *   box     { x, y, w, h, soft, light, dark }, under the band
      * light, dark: '#rrggbb', what white and black become. soft: over so many pixels around it the light comes back, for a box also [sideways, up and down].
-     * Lengths are pixels of the page, and y counts from the top.
+     * Lengths are pixels of the page, and y counts from the top of the window. The band goes on below it, where there is more of the picture.
      * atOnce: without the time it takes, for visitors who want less motion, for a new size of the window and for the first picture.
      */
     set({ band: low, box: words } = {}, atOnce = false) {
@@ -85,8 +85,8 @@ export function makeShade() {
       put(box, words && [words.x, words.y, words.w, words.h, Math.max(beside, 1), Math.max(over, 1), ...colors(words)], atOnce);
       tell();
     },
-    /** Size of the picture in pixels of the page. */
-    resize(w, h) { [width, height] = [w, h]; tell(); },
+    /** Size of the picture in pixels of the page. outside: { above, below }, what of it lies outside of the window. */
+    resize(w, h, outside) { [width, height, beyond] = [w, h, outside]; tell(); },
     /** Call once per picture. */
     step(dt) {
       let moved = false;
