@@ -157,7 +157,7 @@ export function create(world) {
       const { s: from, distance } = world.here;
       if (phase === 'leans') {
         lean.step(dt, LEANS.tip); steer.step(dt, .4);
-        const calls = from > CALLS[0] && from < CALLS[1] && distance < 5 && car.speed > .8;
+        const calls = from > CALLS[0] && from < CALLS[1] && distance < 5 && car.speed > .8 && Math.cos(car.yaw - road.at(from, 0).yaw) > 0;          // not for a car on its way down
         if (!calls) return void place(dt);
         go('starts'); ring(2);
       }

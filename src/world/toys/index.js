@@ -152,11 +152,12 @@ export function makeToys(world) {
 
   /** What answers a touch right now. */
   function touchable() {
-    return toys.filter(isNear).flatMap(toy => (toy.life.things ?? []).map(({ at, r, touch, stays, first, name = toy.name }) => ({ at, r, stays, first, name, touch(point) {
+    const thingsOf = toy => (toy.life.things ?? []).map(({ at: { x, y, z }, r, touch, stays, first, name = toy.name }) => ({ at: new T.Vector3(x, y, z), r, stays, first, name, touch(point) {
       hints.knows(name);
       touched = true;
       try { touch(point); } catch (error) { drop(toy, error); } finally { touched = false; }
-    } })));
+    } }));
+    return toys.filter(isNear).flatMap(toy => { try { return thingsOf(toy); } catch (error) { drop(toy, error); return []; } });
   }
 
   return {
