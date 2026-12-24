@@ -327,11 +327,11 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   /**
    * Left means left in the picture. While the camera looks at the face of a car that drives backward, the front wheels have to turn the other way for that. But
    * what somebody holds down when the camera swings around keeps its meaning until they let go or change sides, or the car would drive a snake. Only when it sets
-   * off forward again, everything is as usual at once.
+   * off forward again, everything is as usual at once. A car that bumps into something and bounces off has not set off.
    */
   function toWheels(hands) {
     const { car: { speed }, chase } = island, gas = hands.gas > .1;
-    if (speed > CHANGES || gas && speed > -CHANGES) sense = 1; else if (hands.steer * turned <= 0) sense = chase.faces && !gas ? -1 : 1;
+    if (speed > CHANGES && !chase.backs || gas && speed > -CHANGES) sense = 1; else if (hands.steer * turned <= 0) sense = chase.faces && !gas ? -1 : 1;
     turned = hands.steer;
     hands.steer *= sense;
     return hands;

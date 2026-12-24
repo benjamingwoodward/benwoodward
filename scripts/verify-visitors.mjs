@@ -160,10 +160,11 @@ await check("Whoever is here stands on the road, drives on by themselves and com
   await picture("live");
 });
 
-/** The first visit of the diary with a drive, and what is known about it. */
+/** The first visit of the diary with a drive, and what is known about it. Whoever read the story has a small drawing there too. */
 async function oneDrive() {
-  const visit = page.locator(".visit:not([data-here])").filter({ has: page.locator("path.way") }).first(), key = await visit.getAttribute("data-key");
-  return { visit, row: visits.find(({ id }) => id === key) };
+  const keys = await page.locator(".visit:not([data-here])").evaluateAll(list => list.map(visit => visit.dataset.key));
+  const row = keys.map(key => visits.find(({ id }) => id === key)).find(({ trip }) => trip?.way);
+  return { visit: page.locator(`.visit[data-key="${row.id}"]`), row };
 }
 await check("A visit opens with all that is known about it, and closes again, with the keyboard alone", async () => {
   await open();

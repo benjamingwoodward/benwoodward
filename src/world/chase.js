@@ -45,7 +45,7 @@ const SWINGS = 1.6;                                    // radians per second: fa
 
 // When the car drives backward.
 const ROLLS = .6, SURELY = 1.4;                        // meters: after so many the camera swings around, and for visitors who prefer less motion it is there at once after so many
-const GAS = .1, FORWARD = .3;                          // who gives so much gas wants to drive forward again, and who is this fast (m/s) does
+const GAS = .1, FORWARD = .3, BOUNCES = .6;            // who gives so much gas wants to drive forward again, and who is this fast (m/s) for so many meters does. A car that bumps into something comes back by less
 const SETS_OFF = 1.1, ARRIVES = .4, GAINS = .35;       // seconds: how lazily the swing begins, how quickly it ends, see makeSoft, and how long it takes to get from one to the other
 const PASSES = 1.2, LASTS = 2;                         // seconds: as long as it swings, a corner may be in the way for a moment on the road too. After the second time the swing is over for sure
 const SOONER = [.06, .1, .14, .18, .22, .26, .3, .35, .4];                             // seconds: so far it looks ahead for things in the way while it swings
@@ -89,7 +89,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   let leaps = false, jumped = false;                   // the next picture, and this one, comes from quite another place than the one before
   let next = 0, wanted = 0, stands = 0, hidden = 0, tremble = 0, backBefore = 0, flight = null;            // flight: see fly
   let shape = 1;                                       // width by height of the part of the picture that nothing covers
-  let backs = false, rolled = 0, swung = 9;            // the car drives backward, for how many meters it has rolled back, and how many seconds ago the camera has set off to its other end
+  let backs = false, rolled = 0, went = 0, swung = 9;  // the car drives backward, for how many meters it has rolled back, or forward, and how many seconds ago the camera has set off to its other end
   let faces = false;                                   // the camera is in front of the car
 
   /** Moves a soft value on and returns it. */
@@ -231,7 +231,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
   /** Finds out whether the car drives backward. Returns true when that has just changed. */
   function takeWay(car) {
-    const forward = car.speed > FORWARD || car.throttle > GAS;
+    went = car.speed > FORWARD && !(car.brake > GAS) ? went + car.speed * dt : 0;
+    const forward = went > BOUNCES || car.throttle > GAS;
     rolled = car.speed < 0 && !forward ? rolled - car.speed * dt : 0;
     const now = !jump && (car.carried ? backs : backs ? !forward : rolled > (calm ? SURELY : ROLLS)), turns = now !== backs;
     backs = now;
@@ -451,6 +452,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     get share() { return scenic.share; },
     /** The camera is on its way to the view of a place or back. */
     get swings() { return scenic.swings; },
+    /** The car drives backward. It still does when it bumps into something and bounces off. */
+    get backs() { return backs; },
     /** The camera behind the car is in front of it, because it drives backward or because somebody has turned the view: it looks at the car's face. */
     get faces() { return faces; },
     /** Looks around: turns the camera around the car, or around the place that it shows, in radians. It returns by itself after a while. */
