@@ -62,7 +62,7 @@ export function makeTouch({ island, hud, canvas, play }) {
 
   /** Everything that answers right now: a ball { at, r } or a box { matrix, box, r }, and what it does. label: what the mouse says. quiet: the mouse says nothing. */
   function things(state) {
-    const parts = life.touchable(), list = [], doors = new Set();
+    const parts = [...life.touchable(), ...island.toys?.touchable() ?? []], list = [], doors = new Set();
     for (const panel of stage.panels) {
       const { place, node, id, w, h, matrix } = panel, { href, label, photo, ink, honks } = signFor(place, id) ?? {};
       if (href) {
@@ -76,8 +76,8 @@ export function makeTouch({ island, hud, canvas, play }) {
       }
     }
     for (const part of parts) {
-      const { place, node, at, r, touch: act } = part;
-      if (at) list.push({ at, r, act });
+      const { place, node, at, r, touch: act, stays } = part;
+      if (at) list.push({ at, r, act, what: stays ? 'toy' : undefined });
       else if (place.nodes[node].visible && !doors.has(part)) { const box = boxOf(place, node); list.push({ matrix: place.nodes[node].matrixWorld, box, r: box.getSize(point).length() / 2, act }); }
     }
     for (const prop of props.list) {
@@ -147,7 +147,7 @@ export function makeTouch({ island, hud, canvas, play }) {
     aim(x, y);
     const all = things(state), least = slacks.at(-1) / 2 * pixel;                 // what is smaller than this on the screen has not been meant
     for (const slack of slacks) {
-      const found = all.filter(thing => meets(thing, slack)).sort((a, b) => a.far - b.far).find(({ r, far, mark }) => 2 * r > least * far && !hidden(mark));
+      const found = all.filter(thing => meets(thing, slack)).sort((a, b) => (b.what === 'toy') - (a.what === 'toy') || a.far - b.far).find(({ r, far, mark }) => 2 * r > least * far && !hidden(mark));
       if (found) return found;
     }
   }
@@ -182,7 +182,7 @@ export function makeTouch({ island, hud, canvas, play }) {
   }
 
   return {
-    /** Somebody has touched the picture at x, y. finger: not the mouse. state: see visit.js. Returns what it was: 'thing', 'page' (it has opened something), 'car', 'nature', or nothing. */
+    /** Somebody has touched the picture at x, y. finger: not the mouse. state: see visit.js. Returns what it was: 'thing', 'page' (it has opened something), 'toy' (it plays, and the car stays where it is), 'car', 'nature', or nothing. */
     press(x, y, finger, state) {
       if (state !== 'drive' && state !== 'end') return;
       const thing = find(x, y, finger ? FINGER : MOUSE, state);

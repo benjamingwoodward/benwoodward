@@ -2,6 +2,7 @@
 // and then it looks at the car. Later it takes the crate back.
 //
 // Nobody has to say how far its joints turn. We say where the claw should be, and a triangle of two bones and a gap tells the rest.
+// ../toys/arm.js borrows it to do something with the car.
 import * as T from 'three';
 import { awake, headingOf, isFar, makeSpring, makeSwing, smooth, within, wrap } from './motion.js';
 
@@ -42,10 +43,12 @@ export function makeArm({ part, car, play, calm }) {
   const seen = ({ x, y, z }, up = 0, loose = 1) => (
     { side: Math.atan2(foot.z - z, x - foot.x), out: Math.hypot(x - foot.x, z - foot.z), up: y - foot.y + up, tilt: 0, loose });
   const { position: stack } = below.object;
+  const beside = upper.object.position.x + wrist.object.position.x;                                                                // and how far beside that plane its wrist is
   const goals = { home: seen(crate.object.position), stack: seen(stack, CRATE, 0), above: seen(stack, CRATE + CLEAR), car: { ...LOOK, side: 0, loose: 1 } };
   const pose = { ...goals.home }, start = { ...goals.home };
   const hand = makeSwing({ period: 1.7, calm: .9 }), side = makeSpring({ period: 1.1, calm: .8, at: pose.side });
-  let step = -1, time = 0, idle = 0, pace = 0, holds = true, fingers = 0, asked = 0, snapping = Infinity;
+  const at = new T.Vector3(), plumb = new T.Quaternion(), turned = new T.Quaternion(), still = new T.Quaternion();             // for bring and back
+  let step = -1, time = 0, idle = 0, pace = 0, holds = true, fingers = 0, asked = 0, snapping = Infinity, lent = false, expects = 0, untwists = 0;
 
   /** Where the car is, as far as the arm may turn. */
   const watch = () => { goals.car.side = MIDDLE + within(wrap(Math.atan2(foot.z - car.z, car.x - foot.x) - MIDDLE), MOST); };
@@ -68,17 +71,25 @@ export function makeArm({ part, car, play, calm }) {
     else fingers = mix(SNAPS[i - 1][1], SNAPS[i][1], (snapping - SNAPS[i - 1][0]) / (SNAPS[i][0] - SNAPS[i - 1][0])) * DEGREE;
   }
 
-  /** Bends all joints, so that the claw is where `pose` says. */
-  function bend() {
-    const [one, two] = bones, cos = Math.cos(pose.tilt), sin = Math.sin(pose.tilt);
-    const ahead = Math.sqrt(Math.max(pose.out ** 2 - aside ** 2, 0));
-    const z = ahead - grip.z * cos - grip.y * sin, y = pose.up - lower.object.position.y - grip.y * cos + grip.z * sin;        // from the shoulder to the wrist
-    const gap = Math.min(Math.hypot(y, z), (one.long + two.long) * .999), way = Math.atan2(z, y);
+  /** Bends the two bones, so that the wrist is y meters above the foot and z meters ahead. Returns how far the second one leans forward then. */
+  function reach(y, z) {
+    const [one, two] = bones, up = y - lower.object.position.y;
+    const gap = Math.min(Math.hypot(up, z), (one.long + two.long) * .999), way = Math.atan2(z, up);
     const first = way - corner(gap, one.long, two.long) - one.bent, both = way + corner(gap, two.long, one.long) - two.bent;
-    base.turn('z', wrap(pose.side - Math.atan2(-ahead, aside) - heading + Math.PI));
     lower.turn('x', first - rests[0]);
     upper.turn('x', both - first - rests[1]);
+    return both;
+  }
+  /** Turns the foot, so that something `ahead` meters before it and `right` meters to its right is in this direction. */
+  const face = (direction, ahead, right) => base.turn('z', wrap(direction - Math.atan2(-ahead, right) - heading + Math.PI));
+
+  /** Bends all joints, so that the claw is where `pose` says. */
+  function bend() {
+    const cos = Math.cos(pose.tilt), sin = Math.sin(pose.tilt), ahead = Math.sqrt(Math.max(pose.out ** 2 - aside ** 2, 0));
+    const both = reach(pose.up - grip.y * cos + grip.z * sin, ahead - grip.z * cos - grip.y * sin);
+    face(pose.side, ahead, aside);
     wrist.turn('x', pose.tilt + pose.loose * hand.angle - both - rests[2]);
+    if (untwists) wrist.object.quaternion.multiply(still.identity().slerp(turned, smooth(0, 1, untwists)));
     left.turn('y', fingers);
     right.turn('y', -fingers);
     if (!holds) return;
@@ -90,7 +101,8 @@ export function makeArm({ part, car, play, calm }) {
   function reset() {
     step = -1;
     holds = true;
-    fingers = asked = pace = 0;
+    lent = false;
+    fingers = asked = pace = untwists = 0;
     snapping = Infinity;
     side.set(goals.home.side);
     Object.assign(pose, goals.home);
@@ -99,11 +111,53 @@ export function makeArm({ part, car, play, calm }) {
   }
 
   return {
+    // ---------- for ../toys/arm.js ----------
+    foot, grip,
+    /** The car may be picked up soon: it puts down its crate and waits. Call it as long as this is so. Returns true as soon as the claw is free. */
+    expect() {
+      expects = .3;
+      if (step > 3) { step = holds ? -1 : 2; next(); }
+      return !holds && step !== 1;
+    },
+    /** From now on it does nothing by itself. Returns where its wrist is, how that is turned, and how far the fingers are open. */
+    lend() {
+      lent = true;
+      untwists = 0;
+      wrist.object.updateWorldMatrix(true, false);
+      return { at: wrist.object.getWorldPosition(new T.Vector3()), turned: wrist.object.getWorldQuaternion(new T.Quaternion()), fingers };
+    },
+    /** While it is lent: moves the wrist there, as far as it can reach, and turns it like that. */
+    bring(goal, turn, open) {
+      const x = goal.x - foot.x, z = goal.z - foot.z, ahead = Math.sqrt(Math.max(x * x + z * z - beside ** 2, .04));
+      reach(goal.y - foot.y, ahead);
+      face(Math.atan2(-z, x), ahead, beside);
+      wrist.object.quaternion.copy(upper.object.getWorldQuaternion(plumb).invert()).multiply(turn);
+      fingers = open;
+      left.turn('y', fingers);
+      right.turn('y', -fingers);
+      at.copy(goal);
+    },
+    /** It goes on with its own work, from where it is. */
+    back() {
+      if (!lent) return;
+      lent = false;
+      Object.assign(pose, seen(new T.Vector3().copy(grip).applyQuaternion(base.object.getWorldQuaternion(plumb)).add(at)));
+      side.set(pose.side);
+      turned.copy(wrist.object.quaternion);
+      untwists = 0;
+      bend();
+      turned.premultiply(plumb.copy(wrist.object.quaternion).invert());          // how much further than usual its hand is turned
+      untwists = 1;
+      bend();
+      step = 2;
+      next();
+    },
     honk() { asked = 5; hand.push(holds ? .7 : .4); },
     /** A finger on it: the hand swings, and the fingers snap as soon as they are free. */
     poke() { asked = 5; hand.push(1.6); },
     tick(dt, near) {
       const wanted = awake(near) > .3;
+      if (lent) return;
       if (step < 0) { if (!wanted) return; next(); }
       if (isFar(near)) return reset();
       watch();
@@ -111,7 +165,10 @@ export function makeArm({ part, car, play, calm }) {
       const { to, seconds, stays = 0, then } = ROUND[step], goal = goals[to], t = smooth(0, seconds, time), before = pose.out;
       for (const key of ['out', 'up', 'tilt', 'loose']) pose[key] = mix(start[key], goal[key], t);
       pose.side = side.step(dt, mix(start.side, goal.side, t));
-      if (to === 'car' && !calm) pose.up += t * .07 * Math.sin((idle += dt) * 1.3);                                              // it breathes
+      if (to === 'car' && !calm) {
+        pose.up += t * .07 * Math.sin((idle += dt) * 1.3);                                                                        // it breathes
+        if (expects && idle % 3.4 < 1.7) pose.tilt -= t * .34 * Math.max(Math.sin(idle % 3.4 * Math.PI / .85), 0) ** .7;           // and it beckons: come closer
+      }
 
       // What hangs in the claw lags behind when the arm sets off, and swings on when it stops.
       const speed = (pose.out - before) / dt;
@@ -125,7 +182,9 @@ export function makeArm({ part, car, play, calm }) {
       }
       moveFingers(dt, to === 'car' && time > .4);
       bend();
-      if (time > seconds + (wanted ? stays : Math.min(stays, .4)) && !(calm && wanted && to === 'car')) next();
+      expects = Math.max(expects - dt, 0);
+      untwists = Math.max(untwists - dt / .9, 0);
+      if (time > seconds + (wanted ? stays : Math.min(stays, .4)) && !(calm && wanted && to === 'car') && !(expects && !holds && to === 'car')) next();
     },
   };
 }

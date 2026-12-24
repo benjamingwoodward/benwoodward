@@ -73,7 +73,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     const attempt = new AbortController(), gone = new Promise(done => canvas.addEventListener('webglcontextlost', () => done(null), { once: true, signal: ears.signal }));
     let next = null;
     try {
-      next = await Promise.race([openIsland(canvas, { strict, ...needs(), calm, spot, wanted: () => screen.inView, progress: hud.loading, play: sound.play, signal: attempt.signal }), gone]);
+      next = await Promise.race([openIsland(canvas, { strict, ...needs(), calm, spot, wanted: () => screen.inView, progress: hud.loading, play: sound.play, hush: sound.hush, signal: attempt.signal }), gone]);
     } finally {
       if (!next) attempt.abort();                      // nothing goes on in the background
     }

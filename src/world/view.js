@@ -55,6 +55,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
   const shadow = makeShadow(stage, { size: frugal ? 1024 : phone ? 2048 : 4096, casters });
   const sky = new T.Vector3(), lamp = new T.Vector3();
   let first = true;
+  let beams = null;                                    // how bright the headlights are, or null: as the light of the place wants them
   stage.on('place', part => { if (!part.fine) shadow.refresh(); });
   stage.on('planted', shadow.refresh);
   const warm = look.warm?.();                          // shaders are translated in the background while the shapes are on their way
@@ -83,6 +84,10 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
     stage, look, light, shadow, lamplight, cut,
     /** Adds a group to the picture. It throws shadows. It stays where it is, and so do its meshes: only their copies move, see loose.js. */
     add(group) { look.scene.add(group); restForGood(group); casters.push(group); shadow.refresh(); },
+    /** Something has come into a group that is already there: it throws a shadow as well. */
+    renew() { shadow.refresh(); },
+    /** The headlights: 0 to 1, or null, then they come on in the dark by themselves. */
+    headlights(strength = null) { beams = strength; },
     /** level: 0 to 3, how much the device can do, see quality.js. */
     quality(level) { for (const part of [stage, shadow, look]) part.quality(level); },
     /** The size on the page, see screen.js. dpr: real pixels per pixel of the page. The camera is that of the window, and what lies beyond it is added to its picture, see aim() in chase.js. */
@@ -107,6 +112,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
       U.uTime.value = time;
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
       light.update(dt * haste, s, shadow, high(lands), ended, soon);
+      if (beams !== null) U.uBeams.value = beams;
       shadow.update(dt, light.next);
       stage.sight.update(camera, jumped || leaps);
       look.render(camera, time, dt, jumped, haste);

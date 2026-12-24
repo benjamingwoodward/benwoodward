@@ -61,6 +61,7 @@ const CHECKS = 60;                                     // so many points of a fl
 const FINDS = .45;                                     // the part of a flight that it takes to turn to where it goes
 const HURRY = .6;                                      // seconds that are left of a flight when nobody wants to wait for it
 const LANDS = 1;                                       // seconds before its end, from which on a film is not cut short any more. Then it hurries too
+const ONLOOKER = 9, OUT_OF_SIGHT = 26;                 // seconds that the camera watches from aside at most, see watch, and meters from what it looks at to the car, from which on it follows the car again
 const UNCOVERS = 1.6;                                  // seconds in which a flight takes over the parts of the picture that words have covered, and in which the ending makes room for its own
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
@@ -70,7 +71,7 @@ const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
 
 /** camera: a three.js PerspectiveCamera. calm: for visitors who prefer less motion. postcards: another list of views. */
 export function makeChase(camera, { ground, solids, road, calm = false, postcards = POSTCARDS }) {
-  const { between, foreground, hill, inWall, blocked, toll } = makeObstacles({ ground, solids }), scenic = makeScenic({ toll, height: ground.height });
+  const { between, foreground, hill, inWall, blocked, toll } = makeObstacles({ ground, solids }), scenic = makeScenic({ toll, height: ground.height }), aside = makeAside({ height: ground.height });
 
   // Everything that moves softly.
   const right = makeSoft(), bottom = makeSoft();       // the covered parts of the picture
@@ -271,7 +272,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
     // The direction from the car to the camera, before anything turns it. As long as nobody knows whether the car only rolls back a little, it stays where it is.
     if (turns) trail.shift(Math.PI);
-    if (jump || backs || car.speed > -.3 || car.carried) glide(trail, trail.value + wrap(headingOf(car) - trail.value), mix(.9, .42, smooth(.5, 5, speed)));
+    if (jump || backs || car.speed > -.3 || car.carried) glide(trail, trail.value + wrap(headingOf(car) - trail.value), car.held ? 1.4 : mix(.9, .42, smooth(.5, 5, speed)));
     const trust = glide(onRoad, here?.trust ?? 0, .7), back = trail.value + (here ? wrap(here.back - trail.value) * trust : 0);
 
     // Where the car turns round or takes a side lane, the road behind it is another one all at once. Then the view swings over calmly. When the car drives
@@ -294,8 +295,9 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
     // How far away it hangs, and whether another direction is better.
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
-    const length = (BOOM + .07 * speed + moves.back.value + moves.far.value * smooth(1, .8, camera.aspect)) * mix(1, 1.12, tall);
-    const high = HEIGHT * mix(1, 1.2, tall) - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
+    const near = car.size === 1 ? 1 : mix(.45, 1, car.size);                                             // a small car is seen from nearer by, but it still looks small
+    const length = (BOOM + .07 * speed + moves.back.value + moves.far.value * smooth(1, .8, camera.aspect)) * mix(1, 1.12, tall) * near;
+    const high = HEIGHT * mix(1, 1.2, tall) * near - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
     const above = high - duck(car, here, length, y + high) * trust;
     wanted = choose(car, here, { base: ends, yaw: ends + swing, to: ends + turn, length, above, sees: wide });           // while it swings around the car, the view at the end of that counts
     const yaw = base + swing + glide(dodge, wanted, hidden ? .3 : mix(.55, .8, smooth(2, 8, speed))) + orbit.yaw.value;
@@ -430,7 +432,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       follow(car, wish);
       restOrbit(car);
       const heading = headingOf(car), home = scenic.update(dt, view, [-Math.sin(heading) * SOON_BY, -Math.cos(heading) * SOON_BY], { shape, bottom: bottom.value, still: calm, landing: flight?.part ?? 1, fits });
-      aim(flight ? flying(home) : home);
+      if (flight || scenic.on || jump && aside.on) aside.end(!!flight || jump);
+      aim(flight ? flying(home) : aside.update(dt, home, car, shape, bottom.value));
       camera.userData.mirrors = scenic.mirrors;        // see reflections in stage.js
       jumped = leaps;
       jump = leaps = fits = false;
@@ -442,8 +445,20 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       flight?.done(false);
       flight = null;
       scenic.show(null, true);
+      aside.end(true);
       jump = true;
     },
+    /**
+     * For a moment the camera leaves its place behind the car and watches something from aside, for toys. Afterwards it comes back softly.
+     *   at, look      where it stands and what it looks at: [x, y, z], or functions that return that, for what moves
+     *   lens          degrees that the free part of the picture shows, also on a phone that is held upright
+     *   comes, goes   seconds until it is there, and until it is back
+     *   seconds       how long it stays at most
+     * Returns a function that ends it, or null if nothing comes of it: in a flight, at the view of a place, and for visitors who prefer less motion.
+     */
+    watch(shot) { return calm || flight || scenic.on || scenic.share > .02 ? null : aside.begin(shot); },
+    /** The camera watches something from aside, or is on its way there or back. */
+    get watches() { return aside.on; },
     /** Goes to the view of a place, one of VISTAS in vistas.js, and stays there, or comes back behind the car: null. atOnce: without a move, for a flight that ends there. */
     show(vista, atOnce = false) {
       if (calm && !atOnce && scenic.on !== !!vista) leaps = true;
@@ -461,6 +476,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     get faces() { return faces; },
     /** Looks around: turns the camera around the car, or around the place that it shows, in radians. It returns by itself after a while. */
     look(yaw, up = 0) {
+      aside.end();
       if (scenic.on) { scenic.turn(yaw, up); return; }
       orbit.yaw.set(clamp(orbit.yaw.value + yaw, -Math.PI, Math.PI));
       orbit.up.set(clamp(orbit.up.value + up, -.35, .9));
@@ -496,6 +512,57 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       if (depth < -r) return false;
       const tall = Math.tan(camera.fov * Math.PI / 360) * 1.6, px = e[0] * x + e[4] * y + e[8] * z + e[12], py = e[1] * x + e[5] * y + e[9] * z + e[13];
       return Math.abs(px) < Math.max(depth, 0) * tall * camera.aspect + r && Math.abs(py) < Math.max(depth, 0) * tall + r && depth < 90;
+    },
+  };
+}
+
+/** The camera that watches something from aside for a moment, see watch. It gets there on a bow around the car, and never through it. height(x, z): of the ground. */
+function makeAside({ height }) {
+  const goal = makeSoft(), share = makeSoft();         // two of them one after the other begin as softly as they end
+  let shot = null, wanted = false, age = 0, around = null;
+  const point = (p, t) => (typeof p === 'function' ? p(t) : p);
+  const seenFrom = ([x, y, z], [a, b, c]) => ({ yaw: Math.atan2(x - a, z - c), up: Math.atan2(y - b, Math.hypot(x - a, z - c)), far: Math.hypot(x - a, y - b, z - c) });
+  /** The same angle as before, but counted so that it is next to the other one. */
+  const next = (angle, to) => to + wrap(angle - to);
+
+  function end(atOnce = false) {
+    wanted = false;
+    if (atOnce) { shot = null; goal.set(0); share.set(0); }
+  }
+
+  return {
+    get on() { return !!shot; },
+    begin(next) {
+      const mine = shot = { lens: 40, comes: 1.1, goes: .9, seconds: ONLOOKER, ...next };
+      wanted = true;
+      age = 0;
+      if (share.value < .01) around = null;
+      return () => { if (shot === mine) end(); };
+    },
+    end,
+    /** home: what the camera would see behind the car. Returns what it sees. shape: width by height of the free part of the picture, bottom: how much of the picture is covered below. */
+    update(dt, home, car, shape, bottom) {
+      if (!shot) return home;
+      age += dt;
+      const look = point(shot.look, age), at = point(shot.at, age);
+      if (age > shot.seconds || Math.hypot(car.x - look[0], car.z - look[2]) > OUT_OF_SIGHT) wanted = false;
+      const time = wanted ? shot.comes / 4 : shot.goes / 4;
+      goal.follow(wanted ? 1 : 0, time, dt);
+      const part = clamp(share.follow(goal.value, time, dt));
+      if (!wanted && part < .002) { shot = null; goal.set(0); share.set(0); return home; }
+      const chest = [car.x, car.y + CHEST, car.z], a = seenFrom(home.at, chest), b = seenFrom(at, look);
+      around = next(b.yaw - a.yaw, around ?? wrap(b.yaw - a.yaw));                                        // it keeps to its way around the car
+      const turned = (from, to, middle) => { const eye = seenFrom(from, to); return { yaw: wrap(eye.yaw - middle.yaw), up: eye.up - middle.up }; };                       // how far it looks past its middle
+      const offA = turned(home.at, home.look, a), offB = turned(at, look, b);
+      const yaw = a.yaw + around * part, up = mix(a.up, b.up, part), far = mix(a.far, b.far, part), pivot = chest.map((v, k) => mix(v, look[k], part));
+      const eye = [pivot[0] + Math.sin(yaw) * Math.cos(up) * far, pivot[1] + Math.sin(up) * far, pivot[2] + Math.cos(yaw) * Math.cos(up) * far];
+      eye[1] = Math.max(eye[1], height(eye[0], eye[2]) + .7);
+      const toYaw = yaw + mix(offA.yaw, offB.yaw, part), toUp = up + mix(offA.up, offB.up, part), long = 13;
+      const lens = Math.atan(Math.tan(shot.lens * DEGREE / 2) / Math.min(shape, 1) / (1 - bottom)) * 2 / DEGREE;
+      return {
+        at: eye, look: [eye[0] - Math.sin(toYaw) * Math.cos(toUp) * long, eye[1] - Math.sin(toUp) * long, eye[2] - Math.cos(toYaw) * Math.cos(toUp) * long],
+        lens: mix(home.lens, Math.min(lens, 100), part), roll: home.roll * (1 - part),
+      };
     },
   };
 }

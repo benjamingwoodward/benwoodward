@@ -193,13 +193,13 @@ export function makeProps({ solids, floor, emit }) {
     if (p.asleep) wake(p);
     if (closing <= 0) return;
     n.x = nx; n.y = 0; n.z = nz;
-    const push = closing * CAR_MASS / (CAR_MASS + p.mass) * (closing > 1 ? 1.3 : 1.02) / Math.min(weightAt(p, spot, n), 1.6);
+    const heavy = CAR_MASS * (car.heavy ?? 1), push = closing * heavy / (heavy + p.mass) * (closing > 1 ? 1.3 : 1.02) / Math.min(weightAt(p, spot, n), 1.6);
     strike(p, spot, n, push);
     if (closing > 1.2) {                               // a hard hit also throws it up a bit, each time a little differently
       p.vy += Math.min(closing * (.16 + .14 * chance()), 3.4);
       p.wx += (chance() - .5) * closing * .7; p.wy += (chance() - .5) * closing * .9; p.wz += (chance() - .5) * closing * .7;
     }
-    slowDown(1 - Math.min(2 * push * p.mass / CAR_MASS / Math.max(Math.hypot(car.vx, car.vz), 1), .1));   // twice of what is true, or nobody would feel it
+    slowDown(1 - Math.min(2 * push * p.mass / heavy / Math.max(Math.hypot(car.vx, car.vz), 1), .1));   // twice of what is true, or nobody would feel it
     if (closing > .7 && p.quiet <= 0) { p.quiet = .15; emit('prop', p, closing); }
   }
 

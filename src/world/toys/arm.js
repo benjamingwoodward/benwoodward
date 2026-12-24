@@ -1,0 +1,212 @@
+// Whoever comes too close to the robot arm at the workshop is picked up like a toy in a claw machine. The arm shakes the car like a present, takes it for a ride or twirls it,
+// and then it throws it on along the road, or puts it down and pats its roof. Who is too fast for it only gets the pat, and so does who prefers less motion.
+// Visitors who let the car drive by itself would never come close enough. So the arm beckons, and once in every visit the car cannot resist.
+import * as T from 'three';
+import { smooth, wrap } from '../places/motion.js';
+import { makeSoft } from '../soft.js';
+import { clamp, makeWay, mix } from './moves.js';
+
+const DEGREE = Math.PI / 180;
+const REACH = 5.05, NEAREST = 2.1;                     // meters from its foot to a car that it can take
+const CALLS = 17;                                      // meters: from here on it waits for the car with an empty claw, and beckons
+const GRABS = .62;                                     // seconds until the claw is around the car
+const SLOW = 5.5;                                      // m/s. Faster ones get away with a pat on the roof
+const TEMPTS = { s: 92.5, side: -3.8, slow: 1.5 };      // where a car that drives by itself comes close to it, see tempt in ../auto.js
+const ABOVE = .28, BEHIND = .35;                       // meters: where the claw holds the car, above its wheels and behind its middle
+const WIDE = 40 * DEGREE, HALF = .95;                  // how wide the claw opens, and half the width of the car
+const OUT = 3.25, HIGH = 5.12;                         // meters from its foot and above it: the wrist, when the car hangs as high as it gets
+const LANDS = 104.5, FLIES = 1.25;                     // the road meter where it throws the car, and the seconds in the air
+const TIRED = 7, WINKS = 2.5;                          // seconds until it plays again, after a throw and after a pat
+const ROOF = [0, 1.9, .1], HAND = 3.72, STRETCH = 7.6, WRIST = 3.2;                          // meters: where it pats the car, how long its closed claw is, how far it reaches when it stretches that out, and how far away its wrist is then
+const PATS = [[0, 1.5], [.26, .5], [.36, 0], [.5, .55], [.62, 0], [.95, 1.7]];         // seconds, and meters between its claw and the roof
+const SIGN = { x: 55.7, z: 2.2 };                      // a board beside the road, before the car gets there
+
+/** How far the fingers are open when they touch the sides of something so wide: half its width in meters. */
+const around = half => Math.asin((half - .16) / 2.02) - .144;
+
+/**
+ * What it does with the car, one after the other for whoever comes back. The numbers say where its wrist is, seen from its foot: side in radians (0 is east, where the road is, and
+ * π/2 north), out and up in meters, and how the car is turned: turn (around itself, 0 is across the arm with its nose to the north), pitch, roll. The first moment is the lift.
+ */
+const ACTS = [
+  // It shakes the car like a present, and wonders what is inside.
+  { ways: [{ t: 1.05, side: -.1, up: HIGH }, { t: 1.17, up: HIGH - .5, roll: .16 }, { t: 1.32, up: HIGH, roll: -.18 }, { t: 1.47, up: HIGH - .5, roll: .2 }, { t: 1.62, up: HIGH, roll: -.2 }, { t: 1.77, up: HIGH - .5, roll: .16 },
+    { t: 1.95, up: HIGH, roll: 0 }, { t: 2.2, turn: .5, roll: .22 }, { t: 2.5, turn: .5, roll: .22 }], rattles: [1.1, 1.85], throws: { flip: { roll: -1 } } },
+  // Once around the yard and back.
+  { ways: [{ t: 1.05, side: 0, up: HIGH }, { t: 1.95, side: -2.2, up: HIGH - .3, roll: -.42 }, { t: 2.15, side: -2.25, roll: 0 }, { t: 3.05, side: 1, up: HIGH - .3, roll: -.45 }, { t: 3.3, side: 1.1, roll: 0 }], throws: { flip: { pitch: 1 } } },
+  // It twirls the car on its wrist, and then it is very kind.
+  { ways: [{ t: 1.05, side: .1, up: HIGH }, { t: 1.2, turn: -.4 }, { t: 2.7, turn: 6 * Math.PI, roll: .05 }, { t: 3.1, turn: 6 * Math.PI, roll: 0 }], pats: true },
+];
+
+export const finds = { arm: 'Then you came too close', pat: 'Then a robot patted you on the roof' };
+
+export function create(world) {
+  const { car, road, ground, solids, place, drive, watch, play, look, shake, begin, found, calm } = world;
+  const at = new T.Vector3(), turned = new T.Quaternion(), goal = new T.Vector3(), other = new T.Quaternion(), about = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ');
+  const UP = new T.Vector3(0, 1, 0), eye = [makeSoft(), makeSoft(), makeSoft()];
+  let arm = null, from = null, phase = null, time = 0, over = null, back = null, flipped = false, count = 0, tired = 0, act = null, way = null, rattled = 0, pats = 0, passes = false, faces = 0;                    // faces: how its claw is turned, seen along the arm
+
+  const { x: footX, z: footZ } = { x: 52.7, z: -3.45 };
+  const go = next => { phase = next; time = 0; };
+  /** How the claw is turned when it holds the car. flipped: the other way around, because that was closer. */
+  const onCar = to => to.setFromEuler(euler.set(car.pitch, car.yaw, car.roll)).multiply(about.setFromAxisAngle(UP, flipped ? Math.PI : 0));
+  /** Where its wrist is then, seen from the middle of the car. */
+  const wrist = () => { const { grip } = arm, s = flipped ? -1 : 1; return [-grip.x * s, ABOVE - grip.y, BEHIND - grip.z * s]; };
+  const sideOf = ({ x, z }) => Math.atan2(footZ - z, x - footX);
+
+  // A board beside the road warns everybody, and invites them.
+  world.bring('toys_arm', { sign: 1 }).then(({ sign: [sign] }) => {
+    const { x, z } = SIGN, y = ground.height(x, z);
+    sign.position.set(x, y - .05, z);
+    sign.rotation.y = .22;
+    sign.visible = true;
+    solids.add({ at: [x, y, z], w: .9, d: 0, h: 1.9 });
+  });
+
+  /** It is over: the arm goes back to its crates. */
+  function end() {
+    back?.();
+    over?.();
+    arm?.back();
+    back = over = phase = null;
+    tired = TIRED;
+  }
+
+  /** It takes the car, or at least it tries to. */
+  function grab() {
+    over = begin(end, true);
+    if (!over) return;
+    from = arm.lend();
+    flipped = Math.abs(wrap(car.yaw - euler.setFromQuaternion(from.turned).y)) > Math.PI / 2;
+    go('comes');
+    play('servo', { at: goal.set(footX, arm.foot.y + 3, footZ), pitch: .5, volume: 1 });
+  }
+
+  /** The claw is around the car, and closes. From here on the arm goes its way, and the car with it. */
+  function take() {
+    const by = wrist(), p = drive.point(by), side = sideOf(p), out = Math.hypot(p.x - footX, p.z - footZ), up = p.y - arm.foot.y, vx = car.vx ?? 0, vz = car.vz ?? 0;
+    act = ACTS[count % ACTS.length];
+    count++;
+    const first = act.ways[0], along = side + (Math.abs(wrap(car.yaw - side)) > Math.PI / 2 ? Math.PI : 0);                       // across the arm, whichever way around is closer
+    const starts = { t: 0, side, out, up, turn: wrap(car.yaw - side), pitch: 0, roll: 0 }, lies = wrap(along - side);
+    const before = { t: .22, side, out, up: up - .02 }, moments = [starts, before, { out: OUT, turn: lies, ...first }, ...act.ways.slice(1)];
+    if (act.throws) {
+      const { t } = act.ways.at(-1);
+      moments.push({ t: t + .55, side: -1.15, out: OUT, up: HIGH - .35, turn: 0, pitch: -.5, roll: 0 }, { t: t + 1.3, side: .02, up: HIGH - .1, turn: 0, pitch: .55, goes: true });
+    } else {
+      const { t } = act.ways.at(-1), p = road.at(94, -2.75);
+      moments.push({ t: t + 1.3, side: sideOf(p), out: Math.hypot(p.x - footX, p.z - footZ), up: p.y + by[1] - arm.foot.y + .03, turn: 6 * Math.PI + p.yaw - sideOf(p) });
+    }
+    way = makeWay(moments);
+    const ends = moments.at(-1).t, { x, z } = p;
+    drive.hold(t => {
+      if (t > ends) return null;
+      const now = way(t), slides = .14 * (1 - Math.exp(-t / .14)) * (1 - smooth(.25, .9, t));                               // it does not stop dead
+      return { x: footX + Math.cos(now.side) * now.out + vx * slides, y: arm.foot.y + now.up, z: footZ - Math.sin(now.side) * now.out + vz * slides, yaw: now.side + now.turn, pitch: now.pitch, roll: now.roll };
+    }, { by, loose: .25, ends: how => (how === 'dropped' ? letGo() : end()) });
+    play('claw', { at: goal, pitch: .7 });
+    play('parcel', { at: goal, pitch: .6 });
+    shake(.35);
+    look.burst?.('dust', 10, { x: car.x, y: car.y + .2, z: car.z }, { wide: 1.4, out: 2, up: 1 });
+    // The camera stands on the other side of the road, and sees everything: the arm, and where the car flies.
+    eye.forEach((one, i) => one.set([car.x, car.y + 1.6, car.z][i]));
+    let then = 0;
+    back = watch({ at: [66.5, 5, -9.5], look: t => { const dt = Math.min(t - then, .1); then = t; const middle = phase === 'holds' ? .55 : .9; return eye.map((one, i) => one.follow(mix([54, 4.6, -4][i], [car.x, car.y + 1, car.z][i], middle), .35, dt)); }, lens: 38, comes: 1, seconds: 12 });
+    go('holds');
+  }
+
+  function letGo() {
+    const by = wrist();
+    if (act.throws) {
+      const { x, y, z, yaw } = road.at(LANDS);
+      drive.send({ x, y: y + .1, z, yaw }, FLIES);
+      drive.flip({ ...act.throws.flip, seconds: FLIES * .86 });
+      play('claw', { at: goal, pitch: .9 });
+      play('whoosh', { at: goal });
+    }
+    from = { at: at.clone(), turned: turned.clone(), fingers: around(HALF) };
+    go('lets go');
+  }
+
+  /** It pats the roof of the car. fast: only once, because the car is gone in a moment. */
+  function pat(fast) {
+    from = arm.lend();
+    faces = euler.setFromQuaternion(from.turned).y - sideOf(from.at);
+    passes = fast;
+    pats = 0;
+    go('pats');
+    play('servo', { at: goal.set(footX, arm.foot.y + 3, footZ), pitch: .8, volume: .7 });
+  }
+
+  /** Its claw is so many meters above the roof, `t` seconds after the pat has begun. */
+  const above = t => { const i = Math.max(PATS.findIndex(([when]) => when > t), 1), [[t0, y0], [t1, y1]] = [PATS[i - 1], PATS[i]]; return mix(y0, y1, smooth(t0, t1, t)); };
+
+  /** Is there something to do for it? distance: meters between its foot and the car. */
+  function lookAround(distance) {
+    if (!arm.expect() || tired || distance < NEAREST) return;
+    const { rides, free, here } = world, fast = Math.abs(car.speed) > SLOW, gentle = calm || car.size > 1.1, near = distance < REACH;
+    if (rides && !count && !gentle) {
+      world.tempt(TEMPTS);
+      if (near && here.s > TEMPTS.s - 1) grab();
+    } else if (free && near && !fast && !gentle) grab();
+    else if ((rides || free) && distance < STRETCH && (fast || gentle || rides)) pat(fast);
+  }
+
+  return {
+    at: { x: footX, z: footZ }, r: 26,
+    tick(dt, distance) {
+      arm ??= place('shed')?.life.arm;
+      if (!arm) return;
+      time += dt;
+      tired = Math.max(tired - dt, 0);
+      if (!phase) {
+        if (distance < CALLS) lookAround(distance);
+      } else if (phase === 'pats') {
+        // The claw is stretched out like a hand, and comes down on the roof. The further away the car is, the flatter it lies.
+        const t = time - (passes ? -.1 : .35), p = drive.point(ROOF), side = sideOf(p), leans = Math.asin(clamp((Math.hypot(p.x - footX, p.z - footZ) - WRIST) / HAND, .1, .96));
+        other.setFromAxisAngle(UP, side + faces);
+        turned.copy(from.turned).slerp(other.premultiply(about.setFromAxisAngle(goal.set(Math.sin(side), 0, Math.cos(side)), leans)), smooth(0, passes ? .3 : .5, time));
+        goal.set(arm.grip.x, -HAND, arm.grip.z).applyQuaternion(turned).negate().add(p);
+        goal.y += above(t);
+        at.lerpVectors(from.at, goal, smooth(0, passes ? .26 : .6, time));
+        arm.bring(at, turned, mix(from.fingers, 0, smooth(0, .25, time)));
+        if (pats < (passes ? 1 : 2) && t > PATS[pats ? 4 : 2][0]) {
+          pats++;
+          if (Math.hypot(p.x - footX, p.z - footZ) < STRETCH + .4) {
+            drive.push({ y: 1.3 });
+            play('parcel', { at: p, pitch: .75 });
+            shake(.2);
+          }
+        }
+        if (t < PATS.at(-1)[0] && Math.hypot(p.x - footX, p.z - footZ) < STRETCH + 1) return;
+        const holds = !!over;                          // it has put the car down before
+        end();
+        if (!holds) tired = WINKS;
+        found('pat');
+      } else if (phase === 'comes') {
+        const p = drive.point(wrist()), t = smooth(0, GRABS * .9, time);
+        goal.set(p.x, p.y + 1.7 * (1 - smooth(GRABS * .45, GRABS, time)), p.z);
+        at.lerpVectors(from.at, goal, t);
+        turned.copy(from.turned).slerp(onCar(other), t);
+        arm.bring(at, turned, mix(from.fingers, WIDE, smooth(0, GRABS / 2, time)));
+        if (time < GRABS) return;
+        if (Math.hypot(p.x - footX, p.z - footZ) < REACH + .5) take(); else { play('claw', { at: goal }); end(); }
+      } else if (phase === 'holds') {
+        const p = drive.point(wrist()), [begins, stops] = act.rattles ?? [0, 0], rattles = time > begins && time < stops;
+        arm.bring(at.set(p.x, p.y, p.z), onCar(turned), mix(WIDE, around(HALF * car.size), smooth(0, .16, time)));
+        if (rattles) {
+          if ((rattled -= dt) < 0) { rattled = .15; play('parcel', { at: p, pitch: 1.2, volume: .7 }); look.burst?.('leaf', 5, { x: car.x, y: car.y + .4, z: car.z }, { wide: 1, out: 1.5, up: .5 }); }
+        }
+      } else if (phase === 'lets go') {
+        // The claw opens, swings on a little, and looks after the car.
+        const t = clamp(time / .9), swings = smooth(0, .5, time), side = sideOf(from.at) + .5 * swings * (act.throws ? 1 : 0), out = Math.hypot(from.at.x - footX, from.at.z - footZ);
+        at.set(footX + Math.cos(side) * mix(out, 3, swings), from.at.y + (act.throws ? .1 : 1.3) * swings, footZ - Math.sin(side) * mix(out, 3, swings));
+        turned.copy(from.turned).slerp(other.setFromAxisAngle(UP, euler.setFromQuaternion(from.turned).y), smooth(.1, .7, time));
+        arm.bring(at, turned, mix(from.fingers, WIDE, smooth(0, .1, time)) * (1 - smooth(.6, .9, time)));
+        if (act.pats) { if (time > .7) pat(false); return; }
+        if (time > .5 && !car.air || time > 2.4) { end(); found('arm'); }
+      }
+    },
+    rest() { if (phase) end(); tired = 0; },
+  };
+}

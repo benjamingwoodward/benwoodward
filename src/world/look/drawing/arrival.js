@@ -8,6 +8,7 @@ import { around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, SEA, STEP, xOf, 
 
 const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
+const DRIES = 1.6, PEELS = 4;                         // how much faster the paint goes than it comes: when the car is far away, and where somebody rubs it out
 const WAVE = 1.05, TIDE = 2.4;                         // seconds that the wave at the end needs to the edge of the map, and from there until all of the open sea is dry. After half of those it is at the horizon
 const EVERYWHERE = HALF * 4, FARTHEST = 170;           // meters: further than anything on the map, and than anything on land from any other place on it
 const SPACING = .5;                                    // meters between two points of the road
@@ -130,7 +131,7 @@ export function cellsOf(height, roads, houses = []) {
 
 /** cells: from cellsOf. road: the one that the visitor follows. calm: no waves of paint, every change is there at once. */
 export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false) {
-  const { way, measure, wave } = makeSpread(kind), meterAt = meterOn(road), since = new Float32Array(COUNT), painted = new Uint8Array(COUNT), kept = new Uint8Array(COUNT);
+  const { way, measure, wave } = makeSpread(kind), meterAt = meterOn(road), since = new Float32Array(COUNT), painted = new Uint8Array(COUNT), kept = new Uint8Array(COUNT), bared = new Uint8Array(COUNT);
   const data = new Uint8Array(COUNT * 2), texture = new T.DataTexture(data, CELLS, CELLS, T.RGFormat), uniforms = { uArrival: { value: texture }, uHeaven: { value: 0 }, uBeyond: { value: 0 } };
   texture.minFilter = texture.magFilter = T.LinearFilter;
   for (let i = 0; i < COUNT; i++) data[i * 2 + 1] = low[i];
@@ -199,6 +200,12 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   /** How many meters the wave has come. For somebody who stands on the hill it moves evenly: that is slowly through the town, and then faster and faster over the water. */
   const waveAt = ({ time, from, goal }) => (time < WAVE ? from * HALF / T.MathUtils.lerp(HALF, from, time / WAVE) : goal);
 
+  const bare = circles => {
+    bared.fill(0);
+    for (const { x, z, r } of circles) around(x, z, r, i => { if (Math.hypot(xOf(i) - x, zOf(i) - z) < r) bared[i] = 1; });
+    busy = true;
+  };
+
   const update = dt => {
     if (calm) dt = 1e3;
     const { uHeaven, uBeyond } = uniforms, wants = front?.goal > PATCH || second?.wanted, wide = front?.wide;
@@ -223,8 +230,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     for (let i = 0, row = 0; row < CELLS; row++) {
       let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
       for (const end = i + CELLS; i < end; i++) {
-        const washed = tide > shore[i], t = since[i] = painted[i] || washed ? Math.min(since[i] + (washed ? fast : dries), LAST) : Math.max(since[i] - dt * 1.6, 0);
-        if (t !== (painted[i] || washed ? LAST : 0)) busy = true;
+        const washed = tide > shore[i], wants = !bared[i] && (painted[i] || washed);
+        const t = since[i] = wants ? Math.min(since[i] + (washed ? fast : dries), LAST) : Math.max(since[i] - dt * (bared[i] ? PEELS : DRIES), 0);
+        if (t !== (wants ? LAST : 0)) busy = true;
         data[i * 2] = t < LAST ? t / LAST * 255 : 254;
         if (since[i] > 0) wetHere++;
         if (since[i] >= LAST) dryHere++;
@@ -239,7 +247,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     texture.needsUpdate = true;
   };
   const done = () => update(LAST + 1);
-  const orders = { all, none, here, also, done };
+  const orders = { all, none, here, also, bare, done };
 
   return {
     uniforms, meterAt,
@@ -249,6 +257,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('here', x, z, radius)   exactly this circle is painted from now on, and those that arrive(x, z, radius) adds before the next frame.
      *                        Elsewhere the paint leaves, and what is still a drawing stays one
      * arrive('also', x, z, radius)   paints this circle too, wherever the car is. As long as somebody calls it in every frame, the open sea has paint as well
+     * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins
      */

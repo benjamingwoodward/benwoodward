@@ -57,10 +57,11 @@ class Node:
 
 
 class Kit:
-    def __init__(self, name, alone=False):
-        """alone=True: something that moves or is repeated (a car, a tree). It is modelled around the origin on a floor at z = 0, and light is baked without the island around it."""
+    def __init__(self, name, alone=False, later=False):
+        """alone=True: something that moves or is repeated (a car, a tree). It is modelled around the origin on a floor at z = 0, and light is baked without the island around it.
+        later=True: the page loads it only when something asks for it, see src/world/toys."""
         self.name, self.nodes = name, {}
-        self.meta = dict(alone=alone, lamps=[], windows=[], panels=[], solids=[], spots=[], floors=[])
+        self.meta = dict(alone=alone, later=later, lamps=[], windows=[], panels=[], solids=[], spots=[], floors=[])
         self.stack, self.is_small = [Matrix()], False
         self.cur = self.nodes.setdefault('static', Node('static'))
 

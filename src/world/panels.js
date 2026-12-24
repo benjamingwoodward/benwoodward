@@ -26,6 +26,9 @@ void main() {
   put(lit(toLinear(c), vP, normalize(vN), vec3(.9), uLampHere, uGlow), 1.);
 }`;
 
+/** How the picture of a sign is drawn, also for toys/boards.js. */
+export const boardShader = [vertexShader, fragmentShader];
+
 /** The matrix that turns places on a face (0 to 1) into places in a picture, so that its corners land on the given four: upper left, upper right, lower right, lower left. */
 function cutOut([[ax, ay], [bx, by], [cx, cy], [dx, dy]]) {
   const ex = bx - cx, fx = dx - cx, gx = ax - bx + cx - dx, ey = by - cy, fy = dy - cy, gy = ay - by + cy - dy;
@@ -111,7 +114,7 @@ export function makePanels({ stage, look, phone, frugal }) {
   }
 
   function redraw(one) {
-    const { sign, pen } = one, shown = sign.show(now);
+    const { pen, guest } = one, sign = guest ? { ...one.sign, ...guest } : one.sign, shown = sign.show(now);
     if (shown === one.shown) return;
     one.shown = shown;
     sign.draw(pen, pen.canvas.width, pen.canvas.height, shown);
@@ -121,6 +124,8 @@ export function makePanels({ stage, look, phone, frugal }) {
   return {
     /** The signs up to `reach` meters around this place load as well, because somebody will see them before the car is there. */
     expect({ x, z }, reach) { soon = { x, z, reach }; },
+    /** For toys: a board with words shows something else for a while. guest: { show(now), draw(pen, w, h, shown) } as in signs.js, what is missing there stays as it is. Null: everything as usual. */
+    borrow(place, id, guest) { for (const one of list) if (one.place.name === place && one.panel.id === id) Object.assign(one, { guest, shown: null }); },
     /** Call once per frame. car: see drive.js. s: its road meter. */
     update(dt, car, s, age) {
       Object.assign(now, { s, age, time: now.time + dt, shaking: Math.min(Math.abs(car.speed) / 9, 1) });
@@ -131,7 +136,7 @@ export function makePanels({ stage, look, phone, frugal }) {
         const early = !!soon && !one.moves && Math.hypot(point.x - soon.x, point.z - soon.z) < soon.reach;
         // it goes to the graphics card now, and not in the middle of a flight. If a file does not come, the board stays empty
         if ((far < NEAR || early) && !one.asked) open(one).then(texture => stage.renderer.initTexture(texture)).catch(() => {});
-        const lively = far < (one.sign.reach ?? LIVELY);
+        const lively = !!one.guest || far < (one.sign.reach ?? LIVELY);
         one.since = lively ? one.since + OFTEN : 0;
         now.since = one.since;
         if (one.pen && lively) redraw(one);

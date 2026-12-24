@@ -29,10 +29,10 @@ const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(
  *   frugal: as little memory as possible, see main.js
  *   lower: so many steps less than the device seems to be able to do, see quality.js
  *   spot: where the car was left last time, { x, y, z, yaw, s }
- *   play: lets a sound be heard, see sound.js
+ *   play, hush: lets a sound be heard, lets the music be silent, see sound.js
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, frugal, lower, calm, spot, play, ...options }) {
+export async function openIsland(canvas, { phone, frugal, lower, calm, spot, play, hush = () => {}, ...options }) {
   const tour = calm || frugal || spot?.s > START ? null : TOUR;                          // no film for those who prefer less motion, where memory is short, and for a car that stands somewhere else
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
   const road = makeRoad(ground.info), surface = await loadSurface(BASE, ground.info, road), places = stage.known.map(({ name, entry }) => ({ name, ...entry }));
@@ -60,21 +60,38 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
     chase.shake(speed / 12);
     if (!solid) return;
     life.bump(solid, speed);
+    toys?.bump(solid, speed);
     if (solid.crown) look.shake?.(solid.at, Math.min(speed / 8, 1));
   });
   stage.loadFine(look.dress);
   const film = makeFilm({ stage, look, road, car, chase, panels });
 
   let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
+  let toys = null, wakes = null, hour = null, stopped = false, weak = false;           // hour: the road meter whose light toys have borrowed
   stage.carModel.pose(car);
   const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => {
+    weak = level < 1;
     view.quality(level);
     loose.quality(level);
     view.resize(size, scale);
   });
 
+  /** Loads what plays with the visitor, see toys/index.js. say(words): shows a line of words. */
+  const wake = say => wakes ??= import('./toys/index.js').then(({ makeToys }) => {
+    if (stopped) return;
+    toys = makeToys({
+      stage, look, lamplight, sees, add: view.add, renew: view.renew, headlights: view.headlights, panel: panels.borrow, car, road, drive, auto, play, hush, chase, life, calm, say,
+      hour(s) { if (s !== null) look.foresee?.([s]); hour = s; }, weak: () => weak, here: () => at,
+    });
+  }).catch(error => console.warn('The island does not play today:', error));                   // it is as beautiful without
+  drive.on('hop', () => toys?.hop());
+
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, life, quality, film,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, life, quality, film, wake,
+    /** What plays with the visitor. Null until it is there, see wake. */
+    get toys() { return toys; },
+    /** The road meter whose light and weather count now: that of the car, unless a toy has borrowed another one. */
+    get hour() { return hour ?? at.s; },
     /** Where the car is along the main road, also when it has taken a side lane: { s, side, distance }. */
     get at() { return at; },
     /** Where the car stands, to put it there again later. */
@@ -85,15 +102,17 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
       size = { width, height, above, below };
       quality.resize(width, above + height + below);
     },
-    /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
-    move(dt, hands, waits = false) {
+    /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. plays: toys may begin something with the car. */
+    move(dt, hands, waits = false, plays = false) {
       drive.step(dt, auto.read(waits ? 0 : dt, hands));
+      if (dt > 0) solids.rest();
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; }
-      at = road.nearest(car.x, car.z, jumped ? undefined : at.s);
+      at = road.nearest(car.x, car.z, jumped || car.held ? undefined : at.s);
       stage.carModel.pose(car);
-      if (hands.horn && !honking) life.honk();
+      if (hands.horn && !honking) { life.honk(); toys?.honk(); }
       honking = hands.horn;
       life.tick(dt);
+      toys?.tick(dt, plays, hands);
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
     },
@@ -103,7 +122,12 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
      * One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning.
      * scene: where the light comes from if not from the place of the car, { s, soon, haste }, see film.js.
      */
-    draw(time, dt, lands, ended, { s = at.s, soon, haste } = {}) { view.draw(time, dt, s, jumped, lands, ended, { soon, haste, leaps: chase.jumped }); jumped = false; },
-    stop() { view.stop(); },
+    draw(time, dt, lands, ended, { s = hour ?? at.s, soon, haste } = {}) {
+      toys?.settle(camera);
+      view.draw(time, dt, s, jumped, lands, ended, { soon, haste, leaps: chase.jumped });
+      jumped = false;
+      toys?.pictured(stage.renderer.domElement, camera);
+    },
+    stop() { stopped = true; toys?.stop(); view.stop(); },
   };
 }

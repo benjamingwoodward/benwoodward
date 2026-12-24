@@ -63,10 +63,11 @@ export function makeLife(stage, world) {
   const { car } = world, lives = [], point = new T.Vector3();
   const report = (place, error) => console.error(`Nothing moves in "${place.name}" from now on.`, error);
 
+  const known = {};
   function awaken(place) {
     const module = MODULES[place.name];
     if (!module) return;
-    const words = {
+    const words = known[place.name] = {
       ...world, stage, place,
       /** The part with this name, or undefined if the model has none. */
       part: name => place.nodes[name] && makeMovable(place.nodes[name]),
@@ -77,7 +78,7 @@ export function makeLife(stage, world) {
       /** Are the parts drawn one by one right now? From further away the whole place is one mesh, and nothing in it moves. */
       apart: () => place.view?.near ?? true,
     };
-    try { lives.push({ place, life: module.create(words), there: false, distance: Infinity }); } catch (error) { report(place, error); }
+    try { lives.push({ place, life: words.life = module.create(words), there: false, distance: Infinity }); } catch (error) { report(place, error); }
     place.stirred = true;
   }
 
@@ -93,6 +94,8 @@ export function makeLife(stage, world) {
   stage.on('place', ({ place, fine }) => { if (!fine) awaken(place); });
 
   return {
+    /** For toys: what the module of a place has got, and `life`, what it has given. Undefined as long as the place is not there. */
+    of: name => known[name],
     /** Call once per frame. */
     tick(dt) {
       if (dt < SHORTEST) return;

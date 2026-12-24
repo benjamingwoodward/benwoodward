@@ -50,6 +50,7 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
 export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let island = null, film = null, touch = null, state = 'loading', free = hud.free(), shade = {}, age = -1, reading = false, charted = false, acts = false;
   let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
+  let toyed = false;                                   // a toy has the car, see toys/index.js
   let refused = false, asks = false;                   // somebody has switched off that the car drives by itself; it does so from one place to the next, and there it waits for the words "Drive on"
   let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
   let hurried = false;                                 // somebody up there has seen enough
@@ -126,6 +127,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   /** The camera flies to the car, see chase.js. Then the visitor drives, or if they would rather watch, the car does it by itself. asked: they have picked this place on the map. */
   function fly(flight, itself, asked = false) {
     const leaves = inAir();
+    island.toys?.rest();
     urged = 0;
     tell(null);
     tale.leave();
@@ -145,9 +147,13 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       const hidden = dark();
       brighten();
       if (hidden) { clearAway(); island.look.shade(shade, true); island.cut(); }
+      island.wake(say);
       if (alone) island.auto.start(true, asks);
     });
   }
+
+  /** The island has something to say, see toys/index.js. */
+  function say(words) { if (!over) hud.remark(words); }
 
   /** Down from the air. The first time it is a film of the island, as long as nothing that it shows is still missing. */
   function descend() {
@@ -178,11 +184,11 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
 
   /**
    * The summit is the end of the road. Whoever comes down again to drive on finds the car turned round on the spot, which nobody sees from the air.
-   * So the key that brought it up here leads back through the places, and not past the barrier. The next ending has to be driven to again.
+   * So the key that brought it up here leads back through the places, and not past the barrier, unless something waits there. The next ending has to be driven to again.
    */
   function turnRound() {
     const { drive, road, at: { s, side } } = island;
-    drive.place(s, Math.max(-LANE, Math.min(side, LANE)), road.at(s).yaw + Math.PI);
+    drive.place(s, Math.max(-LANE, Math.min(side, LANE)), road.at(s).yaw + (island.toys?.beyond ? 0 : Math.PI));
     climbs = false;
   }
 
@@ -204,6 +210,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   function jump(id, itself = alone) {
     if (state === 'loading') return;
     const { s } = story.find(chapter => chapter.id === id), { auto, camera, car, drive, overview } = island;
+    island.toys?.rest();
     auto.stop();
     drive.place(LANDS[id] ?? s, LANE);
     const end = VISTAS[id] ? endOf(VISTAS[id]) : car;
@@ -247,8 +254,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     const { auto, car } = island, speed = Math.abs(car.speed);
     toldFor += dt;
     if (told === 'auto' && (!auto.active || toldFor > TOLD)) tell(null, 'auto');
-    still = speed < .3 && !auto.active && !covered() ? still + dt : 0;
-    if (auto.active) return;
+    still = speed < .3 && !auto.active && !covered() && !toyed ? still + dt : 0;
+    if (auto.active || toyed) return;
     driven += speed * dt;
     if (knows) return;
     if (driven > KNOWS) { knows = true; tell(null, 'drive'); return; }
@@ -290,7 +297,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     if (hud.deaf) return 'thing';
     if (state === 'fly') return urge();
     const hit = touch?.press(x, y, input.kind === 'touch', state);
-    if (hit === 'page') return 'thing';
+    if (hit === 'page' || hit === 'toy') return 'thing';
     if (goOn()) return hit === 'car' ? hit : 'thing';
     return hit || hurry() || begin();
   }
@@ -312,6 +319,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
 
   /** The drive is over. If there is still a card, it goes, so that nothing hides the summit. */
   function finish() {
+    island.toys?.rest();
     over = true;
     hurried = false;
     rest = 0;
@@ -421,7 +429,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     /** The car rolls and nothing lies over the road. */
     get drives() { return state === 'drive' && !covered() && Math.abs(island.car.speed) > CRAWL; },
     /** Neither the car nor the camera moves, or so slowly that nobody sees it. When the paint runs over the whole island, there is a lot to see even so. */
-    get stands() { return state === 'drive' ? Math.abs(island.car.speed) < CRAWL && wave <= 0 && !island.chase.swings : inAir() && island.overview.angle !== undefined; },
+    get stands() { return state === 'drive' ? Math.abs(island.car.speed) < CRAWL && !island.toys?.on && wave <= 0 && !island.chase.swings : inAir() && island.overview.angle !== undefined; },
 
     /** A new island is there: the first one, or another one after the graphics card was taken away. */
     enter(next) {
@@ -460,12 +468,15 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       if (inAir() && stick && pulls(stick)) begin();
       const hands = readHands(), moves = !over && (hands.gas > .1 || hands.brake > .1);        // once the drive is over, somebody else brakes
       acts = moves || Math.abs(hands.steer) > .1;
-      island.move(dt, hands, reading);
-      const { at } = island, now = ageAt(at.s);
+      island.move(dt, hands, reading || arrival.holds && !!island.toys?.on, state === 'drive' && !over && !covered() && !arrival.holds);
+      const { at } = island, now = ageAt(at.s), taken = !!island.toys?.on;
+      if (taken && !toyed) { hud.card(null); tell(null); }                     // the words make room for what is going on, and at a view they come back
+      if (!taken && toyed && arrival.holds) hud.card(tale.current?.id ?? null);
+      toyed = taken;
 
       if (state === 'drive') {
-        tale.update(at);
-        arrival.update(dt, reading, auto.active ? 'auto' : hands.gas > .1 || hands.brake > .1 && car.speed < -.3 ? input.kind : null);
+        if (!car.held) tale.update(at);                // whoever flies over a place in the claw of a robot has not come there
+        arrival.update(dt, reading || taken, auto.active ? 'auto' : hands.gas > .1 || hands.brake > .1 && car.speed < -.3 ? input.kind : null);
         giveHints(dt, moves);
         if (!over && !auto.active && arrived()) finish();
         rest = covered() ? 0 : rest + dt;
@@ -473,7 +484,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       }
       hud.where(at.s);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
-      if (now !== age) hud.age(age = now);
+      if (now !== age && !island.car.held) hud.age(age = now);              // somebody who carries the car around does not make it older
 
       if (width !== wide || height !== tall) { wide = width; tall = height; fits = FIT; }
       const fitting = (fits -= dt) > 0;
@@ -494,7 +505,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
 
       touch.update(dt, reading ? null : state);
       if (chase.flying?.key && !dark()) sound.film(chase.flying.t, camera);
-      sound.update(dt, car, Object.assign(where, { s: this.scene?.s ?? at.s, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
+      sound.update(dt, car, Object.assign(where, { s: this.scene?.s ?? island.hour, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },
 

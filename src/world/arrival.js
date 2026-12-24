@@ -143,7 +143,7 @@ export function makeArrival({ hud, tale }) {
   function look(dt, busy) {
     const { auto, car, chase } = island, stands = Math.abs(car.speed) < STANDS;
     if (!shown && (!chase.calm || stands)) show(false);                                          // who prefers less motion sees the picture change once, when the car stands
-    if (auto.active) { if (stands && shown && !auto.waits) driveOn(); return; }
+    if (auto.active) { if (!busy && stands && shown && !auto.waits) driveOn(); return; }
     if (!drives()) insists = null;
     if (busy || !drives()) return;
     if (insists !== null && time - insists > INSISTS || looked()) driveOn();
@@ -187,7 +187,7 @@ export function makeArrival({ hud, tale }) {
     /** And there was time to look at the view. */
     get looked() { return !!at && looked(); },
     /**
-     * Call once per frame. busy: a photo is open. driver: who gives gas, forward or backward: 'auto', or what the visitor does it with, see input.kind.
+     * Call once per frame. busy: a photo is open, or something plays with the car. driver: who gives gas, forward or backward: 'auto', or what the visitor does it with, see input.kind.
      * Null while the car rolls or stands: then somebody may be reading, and the card stays. It goes when the car is driven on and has left the place, but not
      * before there was time to read it. Only for a thumb it goes earlier, because it lies just where a thumb wants to be.
      */

@@ -88,6 +88,10 @@ def alone(name):
     """Is this something that is moved or repeated (the car, animals, parcels), and not a place on the island?"""
     f = os.path.join(BUILD, name + '.json'); return os.path.exists(f) and bool(json.load(open(f)).get('alone'))
 
+def later(name):
+    """Does the page load this only when something asks for it?"""
+    f = os.path.join(BUILD, name + '.json'); return os.path.exists(f) and bool(json.load(open(f)).get('later'))
+
 def place(name):
     J = json.load(open(os.path.join(WEB, 'models', name + '.json'))); u = np.frombuffer(gzip.decompress(open(os.path.join(WEB, 'models', name + '.bin'), 'rb').read()), np.uint8)
     step = CLOSE_STEP if name == 'defender' else STEP; nodes = {}; found = dict(big=[], fine=[])
@@ -100,7 +104,7 @@ def place(name):
             if not on.any(): continue
             T = F[on]; nodes[id][part] = []; whole = id != 'static' or alone(name)                        # what moves stays in one piece
             for t in pieces(P[T].mean(1) if whole else middles(P, T, REACH), 1e9 if whole else REACH): cols, head = columns(P, X, T[t], step); nodes[id][part].append(len(found[part])); found[part].append((cols, head))
-    out = dict(step=step, nodes=nodes, **(dict(alone=True) if alone(name) else {}))
+    out = dict(step=step, nodes=nodes, **(dict(alone=True) if alone(name) else {}), **(dict(later=True) if later(name) else {}))
     for part, list_ in found.items():
         if list_: out[part] = dict(save(f'places/{name}.{part}.bin', [b''.join(c) for c in zip(*(cols for cols, _ in list_))]), pieces=[head for _, head in list_])
     say = lambda part: f"{part} {sum(p['ni'] for p in out[part]['pieces']) // 3:7d} triangles in {len(out[part]['pieces']):2d} pieces, {out[part]['bytes'] // 1024:4d} KB" if part in out else f'no {part}'

@@ -145,7 +145,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     setTimeout(ask, 10);
   });
   const [info, index] = await Promise.all([json(`${base}/island.json`), json(`${base}/places.json`)]);
-  const names = Object.keys(index.places), carModel = makeCar(), [x, z] = spot ? [spot.x, spot.z] : info.road[0];
+  const names = Object.keys(index.places).filter(name => !index.places[name].later), carModel = makeCar(), [x, z] = spot ? [spot.x, spot.z] : info.road[0];
   carModel.group.position.set(x, 0, z);
   const total = names.reduce((sum, name) => sum + (index.places[name].big?.bytes ?? 0), index.land.bytes);
   let arrived = 0, loaded = 0;
@@ -297,6 +297,12 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     /** Adds the small detail. Nobody misses it where it does not come. */
     loadFine(dress) {
       for (const place of known) if (place.files.fine) big[place.name].then(() => loadPart(place.name, 'fine')).then(arrays => addPart(place, 'fine', arrays, dress)).catch(() => {});
+    },
+    /** Loads a pack that nobody needs in the beginning: in places.json it says `later`. Such packs hold only models that others copy, see toys/copies.js. Resolves to what makePlace returns. */
+    async bring(name) {
+      const place = makePlace(name, index.places[name], ground);
+      await addPart(place, 'big', await loadPart(name, 'big'));
+      return place;
     },
     /** Has the strokes for everything found, now and for all that is still to come. paint(part) comes from the look. */
     paint(paint) {

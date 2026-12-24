@@ -39,22 +39,33 @@ export function makeSolids(list = [], ground) {
     const solid = {
       m, place, at, ax, w, d, h, crown, cone, off, x, z, ux: ax[0] / l, uz: ax[2] / l, half, radius, size, top: Math.max(y, low) + h,
       bottom: y > low + 1.5 ? y : Math.min(y, low) - FOOT,             // a beam high above the ground stays a beam: drive under it
+      vx: 0, vz: 0,                                    // how fast it moves, see move
     };
     all.push(solid);
     squares.enter(solid);
     return solid;
   };
 
-  /** For things that move by themselves, like a gate or a truck. */
-  const move = (solid, x, z, yaw) => {
+  const moving = new Set();
+  /**
+   * For things that move by themselves, like a gate or a truck. dt: the seconds since it was moved last. With that it does not only stand in the way, but pushes the car along, until
+   * the next picture. y: where it ends below, if it goes up or down.
+   */
+  const move = (solid, x, z, yaw, dt = 0, y) => {
+    if (dt > 0) { solid.vx = (x - solid.x) / dt; solid.vz = (z - solid.z) / dt; moving.add(solid); }
     squares.leave(solid);
     solid.x = x; solid.z = z;
+    if (y !== undefined) { solid.bottom = y; solid.top = y + solid.h; }
     if (yaw !== undefined) { solid.ux = Math.cos(yaw); solid.uz = -Math.sin(yaw); }
     squares.enter(solid);
   };
+  /** The car has felt them. Whatever goes on moving says so again. */
+  const rest = () => { for (const solid of moving) solid.vx = solid.vz = 0; moving.clear(); };
+  /** Takes something away for good. */
+  const remove = solid => { squares.leave(solid); moving.delete(solid); const i = all.indexOf(solid); if (i >= 0) all.splice(i, 1); };
 
   list.forEach(add);
-  return { all, add, move, /** All solids within reach of a point. Do not change the list. */ near: squares.near };
+  return { all, add, move, rest, remove, /** All solids within reach of a point. Do not change the list. */ near: squares.near };
 }
 
 /**
@@ -82,14 +93,22 @@ export function makeFloor({ ground, solids, floors = [], frozen = true }) {
   };
   const isIce = x => frozen && x < FROZEN_WEST_OF;
 
-  const add = ({ at: [x, y, z], ax: [ax, , az], w, d, slope = 0, kind = 'wood' }) => {
-    const l = Math.hypot(ax, az) || 1;
-    decks.enter({ x, y, z, ux: ax / l, uz: az / l, half: [w / 2, d / 2], slope, kind, size: Math.hypot(w, d) / 2 });
+  const add = ({ at: [x, y, z], ax: [ax, , az] = [1, 0, 0], w, d, slope = 0, kind = 'wood' }) => {
+    const l = Math.hypot(ax, az) || 1, deck = { x, y, z, ux: ax / l, uz: az / l, half: [w / 2, d / 2], slope, kind, size: Math.hypot(w, d) / 2 };
+    decks.enter(deck);
+    return deck;
   };
   floors.forEach(add);
+  /** For decks that go up and down, turn or travel: what `add` has returned, and where its middle is now. slope: rise per meter, to its back. */
+  const move = (deck, { x = deck.x, y = deck.y, z = deck.z, yaw, slope = deck.slope }) => {
+    decks.leave(deck);
+    Object.assign(deck, { x, y, z, slope });
+    if (yaw !== undefined) { deck.ux = Math.cos(yaw); deck.uz = -Math.sin(yaw); }
+    decks.enter(deck);
+  };
 
   const floor = {
-    add,
+    add, move, remove: decks.leave,
     /** What the last height was: the surface of a deck or of ice, or null for the ground itself. */
     kind: null,
     /** The height that carries something here. `from` is how high it is now: what is much higher than that is a wall or a ceiling, not a floor. */

@@ -47,6 +47,7 @@ export function create(ctx) {
   let time = 0;
 
   return {
+    arm,                                               // for ../toys/arm.js
     honk(distance) {
       for (const one of [arm, cart, seismometer]) one?.honk();
       if (distance < 14) for (const hen of hens) hen.flee();

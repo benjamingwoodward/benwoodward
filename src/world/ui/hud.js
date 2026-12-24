@@ -61,6 +61,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     const rect = free();
     for (const { style } of slips) {                   // only on these: with the whole interface the browser would go through every line of the drawing again
       style.setProperty('--middle', `${rect.x + rect.w / 2}px`);
+      style.setProperty('--room', `${rect.w}px`);
       style.setProperty('--floor', `${rect.y + rect.h}px`);
     }
     tell('free', rect);
@@ -151,6 +152,13 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (find('[data-note]:not([hidden])')) hud.dataset.told = kind; else delete hud.dataset.told;
     if (kind && kind !== 'lost') noteTimer = setTimeout(note, 4000);
     shade.update(state, line.at, reduced);
+  }
+  /** One line of words from the island itself. */
+  function remark(words) {
+    if (hud.dataset.told === 'lost') return;
+    find('[data-note="remark"]').textContent = words;
+    note('remark');
+    say(words);
   }
 
   /** A small label beside the mouse: where a click on a letter box leads. Without text it goes. x, y: the mouse, in CSS pixels. */
@@ -248,7 +256,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   for (const id of reached) line.reach(id);
   if (reached.length) delete hud.dataset.new;          // who has been on the road before knows where it starts
   return {
-    on, show, where, sound, hint, note, label, free, loading: opening.loading, car: chart.car,
+    on, show, where, sound, hint, note, remark, label, free, loading: opening.loading, car: chart.car,
     /** The car was at this place, now or on an earlier visit. */
     stamp: line.reach,
     /** Does the car drive by itself? Then the switch for it is on. */

@@ -179,11 +179,14 @@ def ahead(u, side=0):
 def building_site():
     """A barrier with the word for what comes next, and the survey for it."""
     a = math.degrees(AHEAD)
-    with on(*ahead(3.6), a - 90):
+    with on(*ahead(3.6), a - 90), piece('barrier'):    # it can step aside
         for z, h in ((.42, .22), (.86, .22)):
             n = 9; W = 3.1; q = [[(-W / 2 + W * i / n + (.10 if i else 0), -.05, z), (-W / 2 + W * (i + 1) / n + (.10 if i < n - 1 else 0), -.05, z), (-W / 2 + W * (i + 1) / n - (.10 if i < n - 1 else 0), -.05, z + h), (-W / 2 + W * i / n - (.10 if i else 0), -.05, z + h)] for i in range(n)]; faces(q[::2], 'orange', 'boards'); faces(q[1::2], 'white', 'boards'); k.box(W, .05, h, (0, -.02, z), col='white', m='boards', b=0)
-        for s in (-1, 1): k.box(.10, .10, 1.95, (s * 1.12, .03, 0), col='pine', m='wood', b=0); k.tube([(s * 1.12, .0, .9), (s * 1.12, .75, 0)], .045, col='pine', m='wood', n=4, round=False); k.cyl(.11, .20, (s * 1.42, 0, 1.08), col='lamp', m='led', n=8, b=0, glow=1); k.lamp(s * 1.42, -.1, 1.2, 3.5, 'lamp', .5, .09, 1)
-        k.box(2.86, .07, .86, (0, -.03, 1.30), col='pine', m='boards', b=.015, seg=1); k.panel('next', 2.6, .64, (0, -.075, 1.73)); k.solid(0, 0, 3.2, .4, h=1.6)
+        for s in (-1, 1): k.box(.10, .10, 1.95, (s * 1.12, .03, 0), col='pine', m='wood', b=0); k.tube([(s * 1.12, .0, .9), (s * 1.12, .75, 0)], .045, col='pine', m='wood', n=4, round=False); k.cyl(.11, .20, (s * 1.42, 0, 1.08), col='lamp', m='led', n=8, b=0, glow=1)
+        k.box(2.86, .07, .86, (0, -.03, 1.30), col='pine', m='boards', b=.015, seg=1); k.panel('next', 2.6, .64, (0, -.075, 1.73))
+    with on(*ahead(3.6), a - 90):
+        k.solid(0, 0, 3.2, .4, h=1.6)
+        for s in (-1, 1): k.lamp(s * 1.42, -.1, 1.2, 3.5, 'lamp', .5, .09, 1)
     for s in (-1, 1): k.spot('prop_cone', *ahead(2.7, s * 2.15), ground(*ahead(2.7, s * 2.15)))
     k.spot('prop_cone', *ahead(1.5, -2.5), ground(*ahead(1.5, -2.5)))
     for side in (3.2, -3.2):                           # stakes with orange heads and a string between them, as far as there is ground

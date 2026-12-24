@@ -3,6 +3,8 @@ import * as T from 'three';
 
 const CORNERS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];      // the same order as in drive.js
 const isLeft = id => id.endsWith('l');
+const MIDDLE = .95;                                    // meters above the ground: around this point it turns over in the air
+const OPEN = 1.9;                                      // the door at the back opens so far, in radians
 
 /** Where the four wheels rest. entry: the pack of the car, from places.json. */
 export function wheelsOf({ spots }) {
@@ -22,11 +24,15 @@ export function makeCar() {
     return { id, hub, axle, height: 0, left: isLeft(id), front: id.startsWith('wheel_f') };
   });
 
+  const middle = new T.Vector3(), whole = new T.Quaternion(), over = new T.Quaternion(), turn = new T.Euler(), form = new T.Vector3(1, 1, 1);
+  let door = null, open = 0, raised = 0;               // raised: meters, see lift
+
   return {
     group,
     /** place is the pack of the car, built by makePlace. */
     fill(place) {
       group.add(place.group);
+      door = place.nodes.tailgate ?? null;
       for (const corner of corners) {
         const spot = place.spots.find(({ id }) => id === corner.id);
         if (spot) corner.hub.position.copy(spot.p);
@@ -52,15 +58,52 @@ export function makeCar() {
       });
     },
     /** Puts the car where drive.js says it is. */
-    pose({ x, y, z, yaw, pitch, roll, steer, wheels }) {
-      group.position.set(x, y, z);
+    pose({ x, y, z, yaw, pitch, roll, steer, wheels, size = 1, flips }) {
+      group.position.set(x, y + raised, z);
       group.rotation.set(pitch, yaw, roll);
+      group.scale.copy(form).multiplyScalar(size);
+      if (flips?.pitch || flips?.roll) {
+        whole.copy(group.quaternion);
+        group.position.add(middle.set(0, MIDDLE * size, 0).applyQuaternion(whole));
+        group.quaternion.multiply(over.setFromEuler(turn.set(flips.pitch, 0, flips.roll)));
+        group.position.sub(middle.set(0, MIDDLE * size, 0).applyQuaternion(group.quaternion));
+      }
       corners.forEach(({ hub, axle, height, front }, i) => {
         hub.position.y = height + wheels[i].y;
         hub.rotation.y = front ? -steer : 0;            // steer counts to the right, turns count to the left
         axle.rotation.x = -wheels[i].spin;
       });
       group.updateMatrixWorld(true);
+    },
+    /** Squeezes the car like rubber, only to be seen: so many times as wide, as high and as long. Its wheels stay on the ground. */
+    shape(wide = 1, high = 1, long = 1) { form.set(wide, high, long); },
+    /** Lifts the car by so many meters, only to be seen: there is something under its wheels, like a skateboard. */
+    lift(meters = 0) { raised = meters; },
+    /** Opens the door at the back, 0 to 1. The spare wheel hangs on it. */
+    gate(part) {
+      if (part === open || !door) return;
+      open = part;
+      door.matrixAutoUpdate = true;                    // see standStill in place.js
+      door.rotation.y = open * OPEN;
+    },
+    /** A second car that looks the same, for toys: { group, follow() }. Where it stands and how big it is depends only on its group. follow(): its wheels and its door do what those of the first car do. */
+    twin() {
+      const pairs = [], double = new T.Group(), copy = (from, to) => {
+        for (const child of from.children) {
+          const mine = child.isMesh ? new T.Mesh(child.geometry, child.material) : new T.Group();
+          Object.assign(mine, { name: child.name, matrixAutoUpdate: false, renderOrder: child.renderOrder, frustumCulled: child.frustumCulled, onBeforeRender: child.onBeforeRender });
+          mine.layers.mask = child.layers.mask;
+          mine.userData = { shadow: child.userData.shadow, moves: true };
+          to.add(mine);
+          pairs.push([child, mine]);
+          copy(child, mine);
+        }
+      };
+      copy(group, double);
+      return {
+        group: double,
+        follow() { for (const [{ matrix, visible }, mine] of pairs) { mine.matrix.copy(matrix); mine.visible = visible; } },
+      };
     },
   };
 }
