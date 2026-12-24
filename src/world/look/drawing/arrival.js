@@ -41,7 +41,7 @@ float arrived(vec3 P, float rnd) {
   return clamp((here.r * ${LAST} - .60 - climbing(P, here.g) - rnd * rnd * .75) / .70, 0., 1.);
 }
 /* Is all paint around P dry? Then no stroke there has to look for itself. */
-bool settled(vec3 P) { return uBeyond >= 1. || max(abs(P.x), abs(P.z)) < ${HALF - 7}. && textureLod(uArrival, P.xz / ${HALF * 2}. + .5, 0.).r > .9985; }
+bool settled(vec3 P) { return max(abs(P.x), abs(P.z)) < ${HALF - 7}. ? textureLod(uArrival, P.xz / ${HALF * 2}. + .5, 0.).r > .9985 : uBeyond >= 1.; }
 float skyArrived(vec3 d, float rnd) { return clamp((uHeaven * 1.7 - max(d.y, 0.) - rnd * .35) / .35, 0., 1.); }
 vec2 inkAt(vec3 P) {
   float t = beyond(P, texture2D(uArrival, clamp(P.xz / ${HALF * 2}. + .5, .004, .996)).r) * ${LAST};

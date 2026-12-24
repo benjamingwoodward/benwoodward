@@ -75,7 +75,10 @@ export async function createLook(stage) {
   const flare = makeFlare(stage.known, U), crowd = kit.crowd = makeCrowd(kit), [under, many] = [0, 1].map(() => underMaterial(kit)), clear = clearMaterial(kit), panes = makePanes(kit);
   const afar = underMaterial(kit, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 100 });
 
-  /** Materials for things that others bring along. The fragment shader has two more words: lit() mixes a color for its place in the light, put() hands it over. */
+  /**
+   * Materials for things that others bring along. The fragment shader has two more words: lit() mixes a color for its place in the light, put() hands it over.
+   * A shader that wants to know one of the shared values, such as uLine, uPaper or uGlow, declares it itself.
+   */
   const material = (vertexShader, fragmentShader, { uniforms: own, ...options } = {}) => Object.assign(new T.ShaderMaterial({
     uniforms: own ? Object.assign(Object.create(U), own) : U, vertexShader, fragmentShader: `${LIT}${WORDS}${fragmentShader}`,
   }), options);
