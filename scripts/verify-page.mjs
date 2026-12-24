@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import sharp from "sharp";
 import { share, views } from "../src/data/poster.ts";
 import { name, onPage, photos, portraits, story } from "../src/data/story.ts";
+import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within, wordsInSight } from "./testing.mjs";
 
 const site = "https://www.benwoodward.bio";
@@ -282,7 +283,7 @@ await check("The styles also work in browsers that do not know nested rules", as
 });
 
 await check("Old addresses of photos lead to the new ones", async () => {
-  for (const { source, destination } of redirects) {
+  for (const { source, destination } of redirects.filter(({ destination }) => !destination.includes("#"))) {
     const answer = await get(base + source.replace("(.*)", "B2kQ-x9_Z1abc2.webp"));
     assert.ok(answer.redirected && answer.status === 200 && answer.headers.get("content-type").startsWith(destination === "/" ? "text/html" : "image/"), source);
   }
@@ -547,6 +548,16 @@ await check("A link to a single sentence, as Google makes them, opens the story 
   const { y } = await page.locator(`#${id}`).getByText(sentence).boundingBox();
   assert.ok(y > 0 && y < page.viewportSize().height, `"${sentence}" stands at ${y}`);
   await close();
+});
+
+await check("A short address leads to the island, and says which surprise it is for", async () => {
+  const short = redirects.filter(({ destination }) => destination.startsWith("/#world/"));
+  assert.deepEqual(short.map(({ source, destination }) => [source.slice(1), destination.split("/").at(-1)]), Object.keys(SHORTCUTS).map(name => [name, name]));
+  for (const { source, destination } of short) {
+    const { page, close } = await open({ path: source });
+    await turned(page, "island", destination.slice(1));
+    await close();
+  }
 });
 
 await check("Nothing of the side that is not up can be seen, scrolled to or reached with the keyboard", async () => {

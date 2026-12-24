@@ -28,7 +28,7 @@ const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(
  *   phone, calm: a small device, a visitor who prefers less motion
  *   frugal: as little memory as possible, see main.js
  *   lower: so many steps less than the device seems to be able to do, see quality.js
- *   spot: where the car was left last time, { x, y, z, yaw, s }
+ *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side }, see shortcuts.js
  *   play, hush: lets a sound be heard, lets the music be silent, see sound.js
  *   Everything else goes to openStage.
  */
@@ -41,7 +41,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
   drive.calm = calm;
   props.seen = chase.sees;
   look.follow?.({ drive, road });
-  if (spot) drive.put(spot.x, spot.z, spot.yaw, spot.y); else drive.place(HOME.s, HOME.side);
+  if (spot?.x === undefined) drive.place((spot ?? HOME).s, (spot ?? HOME).side); else drive.put(spot.x, spot.z, spot.yaw, spot.y);
 
   const sees = ({ x, y, z }, radius) => chase.sees(x, y, z, radius);
   const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });

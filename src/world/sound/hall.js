@@ -9,8 +9,12 @@ const ECHOES = [.0602, .0655, .0688, .0804, .0914, .0943, .1046, .1123];
 const BLOCK = 128, USUAL = 48000;                      // a browser works in blocks of so many samples, and a circle takes one block longer. They were searched for at this rate
 const FADE = 2.4;                                      // seconds until the cloud is gone
 const CLOUD = .62;                                     // how much of the first answers goes into it
+const EMPTY = .3;                                      // seconds until everything old has left the walls and the longest echo
 
-/** Returns { in, out, walls }: whatever is connected to `in` comes back from `out` as the hall, as soon as `walls.buffer` has got the recording of the walls. */
+/**
+ * Returns { in, out, walls, empty }: whatever is connected to `in` comes back from `out` as the hall, as soon as `walls.buffer` has got the recording of the walls.
+ * empty() lets the cloud disappear at once. Whatever sounds from then on makes a new one.
+ */
 export function makeHall(context) {
   const { sampleRate } = context, many = ECHOES.length, volume = gain => new GainNode(context, { gain });
   const thin = new BiquadFilterNode(context, { type: 'highpass', frequency: 170, Q: .6 }), out = volume(.66), cloud = volume(CLOUD);
@@ -24,6 +28,7 @@ export function makeHall(context) {
   // It only holds if all of them are equally late. A browser has to cut a circle somewhere to work it out, so they all meet in one place: that is where it cuts.
   const meet = new ChannelMergerNode(context, { numberOfInputs: many }), part = new ChannelSplitterNode(context, { numberOfOutputs: many }), all = volume(-2 / many);
   const sides = [1, 1, -1, -1].map((sign, i) => { const side = volume(sign); side.connect(both, 0, i % 2); return side; });
+  const losses = ECHOES.map(seconds => 10 ** (-3 * seconds / FADE)), lets = losses.map(volume);
   const echoes = ECHOES.map(seconds => {
     const delayTime = Math.round((seconds + BLOCK / USUAL) * sampleRate - BLOCK) / sampleRate;     // a whole number of samples: anything else would dull the sound with every round
     return new DelayNode(context, { delayTime, maxDelayTime: .2, channelCount: 1, channelCountMode: 'explicit' });
@@ -31,15 +36,15 @@ export function makeHall(context) {
   meet.connect(part);
   echoes.forEach((echo, i) => {
     const wood = new BiquadFilterNode(context, { type: 'highshelf', frequency: 1800, gain: -3 });                                   // it swallows the high tones first
-    const loss = volume(10 ** (-3 * ECHOES[i] / FADE));
     ears.connect(echo, i % 2);
     all.connect(echo);
-    echo.connect(wood).connect(loss).connect(meet, 0, i);
+    echo.connect(wood).connect(lets[i]).connect(meet, 0, i);
     part.connect(echoes[(i + 1) % many], i);
     part.connect(all, i);
     part.connect(sides[i % 4], i);
   });
-  return { in: thin, out, walls };
+  const empty = (now = context.currentTime) => lets.forEach(({ gain }, i) => { gain.setTargetAtTime(0, now, .01); gain.setTargetAtTime(losses[i], now + EMPTY, .01); });
+  return { in: thin, out, walls, empty };
 }
 
 /**

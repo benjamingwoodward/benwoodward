@@ -9,7 +9,7 @@ import { blow, burst, ring, slide } from './tools.js';
  * Something that is pushed again and again, and a body that answers: a motor in its case, a board under load, a throat.
  * hz(t): how often in a second. loud(t). t runs from 0 to 1. rough: how irregular. soft: hertz above which a push has little left. body: [hertz, how sharp, how loud].
  */
-function push(out, rate, roll, { at = 0, seconds, hz, loud, rough, soft = 1500, body }) {
+export function push(out, rate, roll, { at = 0, seconds, hz, loud, rough, soft = 1500, body }) {
   const hand = new Filter(rate, soft, .6), parts = body.map(([f, sharp, much]) => [new Filter(rate, f, sharp), much]);
   const start = Math.round(at * rate), n = Math.min(Math.round(seconds * rate), out.length - start);
   for (let i = 0, next = 0; i < n; i++) {

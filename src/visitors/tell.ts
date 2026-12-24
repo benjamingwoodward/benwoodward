@@ -1,4 +1,5 @@
 // Everything that the page says about visits. Each sentence is put together from what was recorded, and says nothing where nothing was.
+import { FINDS } from "../world/toys/words.js";
 import { between, type Drive } from "./drive";
 import { DIRECT, isRecorded, median, people, READ, SPANS, stops, TOP, type Pick, type Visit } from "./visit";
 
@@ -8,6 +9,9 @@ export type Part = string | { text: string; pick?: Partial<Pick>; open?: string;
 const NAMES: Record<string, string> = { start: "the start", child: "the graph paper", shed: "the workshop", shop: "the first shop", hack: "the hackathons", finland: "Finland", run: "the marathon", pure: "Pureflow", redo: "Redo", top: "the top" };
 export const at = (stop: number) => { const { id } = stops[Math.max(stop, 0)]; return `${id === "finland" ? "in" : "at"} ${NAMES[id]}`; };
 export const asFar = (stop: number) => stop < 1 ? "a few meters" : stop === TOP ? "all the way to the top" : `as far as ${NAMES[stops[stop].id]}`;
+
+/** A surprise, in the words that the visitor has read: “Then you came too close”. */
+export const wordsOf = (find: string) => `“${(FINDS as Record<string, string>)[find] ?? find}”`;
 
 // ---------------------------------------------------------------- numbers, times and places
 
@@ -171,10 +175,10 @@ export function storyOf(visit: Visit): string {
   const { trip, kind, source, duration, got } = visit, device = deviceOf(visit), did = [source === DIRECT ? `Came without a link${device ? `, on ${device}` : ""}` : `Came from ${source}${device ? ` on ${device}` : ""}`];
   if (kind === "looked") did.push(trip?.state === "loading" ? "left before the island was there" : "looked at the first screen");
   if (kind === "drove" && !visit.here) did.push(`${(trip!.self ?? 0) > (trip!.driven ?? 0) ? "let the car drive" : "drove"} ${asFar(got)}`);
-  const [place, seconds] = stands(visit), stop = stops.findIndex(({ id }) => id === place), { photos = [], splashes = 0, horns = 0, read = 0 } = trip ?? {};
+  const [place, seconds] = stands(visit), stop = stops.findIndex(({ id }) => id === place), { photos = [], finds = [], splashes = 0, horns = 0, read = 0 } = trip ?? {};
   // in the order in which one would tell it. The second number says how remarkable it is
   const more = ([
-    [kind === "drove" && !visit.here && seconds >= STOOD && `stood ${stop === got ? "there" : at(stop)} for ${long(seconds * 1e3)}`, 3], [photos.length > 0 && `opened ${many(photos.length, "photo")}`, 5],
+    [kind === "drove" && !visit.here && seconds >= STOOD && `stood ${stop === got ? "there" : at(stop)} for ${long(seconds * 1e3)}`, 3], [finds.length > 0 && `met ${many(finds.length, "surprise")}`, 5], [photos.length > 0 && `opened ${many(photos.length, "photo")}`, 5],
     [splashes > 0 && (splashes === 1 ? "drove into the water" : `drove into the water ${times(splashes)}`), 4], [horns > 0 && `honked ${times(horns)}`, 1], [read > READ && readSo(read), kind === "read" ? 6 : 2],
   ] as [string | false, number][]).filter(([words]) => words), least = more.map(([, weight]) => weight).sort((a, b) => b - a)[NOTABLE - 1] ?? 0;
   did.push(...more.filter(([, weight]) => weight >= least).map(([words]) => words as string));
@@ -194,6 +198,7 @@ export function factsOf(visit: Visit): [string, Part[]][] {
   if (trip?.ready != null || trip?.press != null) add("Island", trip.ready != null && `drivable after ${tenths(trip.ready)}`, trip.press != null && `Start pressed after ${tenths(trip.press)}`);
   add("Picture", trip?.fps != null && `${number(trip.fps)} per second`, trip?.level != null && `quality ${trip.level} of 3`, trip?.sound != null && `sound ${trip.sound ? "on" : "off"}`);
   if (trip && visit.kind === "drove") add("Drive", trip.driven ? `${number(trip.driven)} m by hand` : "", trip.self ? `${number(trip.self)} m by itself` : "", trip.horns ? count(trip.horns, "horn") : "", trip.hops ? count(trip.hops, "jump") : "", trip.splashes ? count(trip.splashes, "splash", "splashes") : "", trip.hits ? count(trip.hits, "bump") : "", trip.end != null && "saw the end");
+  if (trip?.finds) add("Surprises", ...trip.finds.map(wordsOf));
   if (trip?.state === "off") add("Stopped", trip.why ?? "no reason given");
   add("Link", referrer ?? (app ? `none, opened in the ${app} app` : "none"));
   facts.push(["Address", [ip, ", ", of > 1 ? { text: `${nth(visit.nth)} of ${number(of)} visits`, pick: { who: ip } } : "their only visit", ...(visit.mine ? [". It is yours: ", { text: "leave out mine", pick: { others: true } }] : [])]]);

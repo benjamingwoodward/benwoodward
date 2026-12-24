@@ -2,11 +2,12 @@
 import type { Known, Row } from "../lib/known";
 import { drawDiary, MORE } from "./diary";
 import { el, fill, find, phrase } from "./dom";
+import { drawFinds } from "./finds";
 import { makeFirst } from "./first";
 import { makePlaces } from "./places";
 import { drawRoad, type Photo } from "./road";
 import { drawRuns } from "./runs";
-import { at, count as counted, date, list, many, number, placeOf, times, upper, weekday, type Part } from "./tell";
+import { at, count as counted, date, list, many, number, placeOf, times, upper, weekday, wordsOf, type Part } from "./tell";
 import { drawTimes } from "./times";
 import { reachOf } from "./timeline";
 import { DAY, DIRECT, fits, inflate, inTime, SPANS, TOP, type Pick, type Span, type Visit } from "./visit";
@@ -34,7 +35,7 @@ let pick: Pick = history.state?.pick ?? { span: spans.find(span => visits.some(i
 const SIZES = { phone: "On a phone", tablet: "On a tablet", computer: "On a computer" }, KINDS = { drove: "Drove", read: "Read the story", looked: "Only looked", failed: "Could not run it", unknown: "Not recorded" };
 /** Each thing that was picked, in words, and its name. */
 function picked(): [words: string, name: keyof Pick][] {
-  const { from, to, country, city, source, on, size, reached, turned, kind, photo, who, again, others } = pick, found: [string, keyof Pick][] = [];
+  const { from, to, country, city, source, on, size, reached, turned, kind, photo, find, who, again, others } = pick, found: [string, keyof Pick][] = [];
   if (from != null) found.push([(to! - from) / DAY < 1.5 ? `${weekday(from).slice(0, 3)}, ${date(from)}` : `${date(from)} to ${date(to! - 1)}`, "from"]);
   if (country != null) found.push([country || "Somewhere unknown", "country"]);
   if (city) found.push([city, "city"]);
@@ -45,6 +46,7 @@ function picked(): [words: string, name: keyof Pick][] {
   if (reached != null) found.push([reached === TOP ? "To the top" : `Got to ${places[reached]}`, "reached"]);
   if (turned != null) found.push([`Turned back ${at(turned)}`, "turned"]);
   if (photo) found.push([`“${caption(photo)}”`, "photo"]);
+  if (find) found.push([wordsOf(find), "find"]);
   if (who) found.push([who, "who"]);
   if (again != null) found.push([again ? "Came back" : "First time", "again"]);
   if (others) found.push(["Without you", "others"]);
@@ -79,8 +81,8 @@ function drawBar() {
 
 /** Everything since counting began, and what this page leaves out. */
 function drawAll(box: HTMLElement) {
-  const { drives, meters, horns, hops, splashes, endings } = totals, miles = meters / 1609.344, bots = rows.size - visits.length, mine = visits.filter(({ mine }) => mine).length;
-  const did = [horns && `honked ${times(horns)}`, hops && `jumped ${times(hops)}`, splashes && `drove into the water ${times(splashes)}`].filter(Boolean) as string[];
+  const { drives, meters, horns, hops, splashes, finds, endings } = totals, miles = meters / 1609.344, bots = rows.size - visits.length, mine = visits.filter(({ mine }) => mine).length;
+  const did = [horns && `honked ${times(horns)}`, hops && `jumped ${times(hops)}`, splashes && `drove into the water ${times(splashes)}`, finds && `met ${many(finds, "surprise")}`].filter(Boolean) as string[];
   const words = [`All together ${list([many(Math.max(totals.visits, visits.length), "visit"), ...(drives ? [many(drives, "drive"), miles < .2 ? counted(meters, "meter") : `${miles < 10 ? miles.toFixed(1) : number(miles)}\u00a0miles`] : [])])}.`, did.length ? `They ${list(did)}.` : "", endings ? `${endings === 1 ? "One saw" : `${number(endings)}\u00a0saw`} the end.` : ""].filter(Boolean).join(" ");
   const notes = [rows.size >= KEEP ? `This page shows the newest ${number(KEEP)} visits, and the numbers above count all.` : "", bots ? `${upper(many(bots, "visit"))} by bots ${bots === 1 ? "is" : "are"} left out.` : "", mine && !pick.others ? `${upper(many(mine, "visit"))} came from the address that you have now.` : ""].filter(Boolean).join(" ");
   box.hidden = !visits.length;
@@ -102,6 +104,7 @@ function render() {
   greet(live);
   drawBar();
   drawRoad(part("road"), shown, pick, { choose, open, places, photos });
+  drawFinds(part("finds"), shown, pick, choose);
   const drawVisits = () => drawDiary(part("diary"), shown, count, now, { open, where: first.where, headOf: first.headOf, more: () => { count += MORE; drawVisits(); } });
   drawVisits();
   drawPlaces(shown, pick, now);

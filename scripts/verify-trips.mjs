@@ -85,10 +85,10 @@ await check("A visit is stored once, with the place, the clock and the app", asy
 await check("The latest report counts, and however often it comes nothing counts twice", async () => {
   forget();
   await arrive("visit-one"); await arrive("visit-two");
-  const drives = [{ driven: 120, horns: 2 }, { driven: 300, self: 40, horns: 7, hops: 3, splashes: 1 }, { driven: 480, self: 40, horns: 7, hops: 4, splashes: 1, end: 200_000 }];
+  const drives = [{ driven: 120, horns: 2 }, { driven: 300, self: 40, horns: 7, hops: 3, splashes: 1 }, { driven: 480, self: 40, horns: 7, hops: 4, splashes: 1, finds: ["arm", "pat"], end: 200_000 }];
   for (const [i, trip] of drives.entries()) for (let again = 0; again < 3; again++) await report("visit-one", 20_000 * (i + 1), trip);
   await report("visit-two", 5000, { state: "ask" });
-  const day = new Date().toISOString().slice(0, 10), after = { visits: 2, drives: 1, meters: 520, horns: 7, hops: 4, splashes: 1, endings: 1, days: { [day]: 2 } };
+  const day = new Date().toISOString().slice(0, 10), after = { visits: 2, drives: 1, meters: 520, horns: 7, hops: 4, splashes: 1, finds: 2, endings: 1, days: { [day]: 2 } };
   assert.deepEqual(await readTotals(), after);
   await Promise.all([drives[0], drives[2], drives[1], drives[2]].map(trip => report("visit-one", 60_000, trip)));          // they overtake one another on the way
   await report("visit-one", 61_000, drives[2]);
@@ -104,7 +104,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   const way = line([1, 2, 0], [4, 2, .5], [-7.5, 100.25, 409.5]);
   await report("visit-one", 1234.5, {
     at: 5, ms: 9, away: true, side: "moon", state: "off", why: `<img src=x onerror=alert(1)>\u0000\n${"very ".repeat(100)}long`, ready: 4200.4, press: -5, end: 1e12, screen: [390, 844, 3], touch: "yes", level: 9, fps: 59.6, s: "12", far: 1e9,
-    driven: null, self: Infinity, reached: [["child", 12.4], ["child", 13], ["moon", 3], "shop", ["top"], ["run", -3]], photos: [photos[0].src, photos[0].src, "/etc/passwd", { a: 1 }, portraits[1].src], horns: 1e7, hops: "3", splashes: 2, hits: [], sound: false, read: 7, way, more: "x", __proto__: { a: 1 },
+    driven: null, self: Infinity, reached: [["child", 12.4], ["child", 13], ["moon", 3], "shop", ["top"], ["run", -3]], photos: [photos[0].src, photos[0].src, "/etc/passwd", { a: 1 }, portraits[1].src], horns: 1e7, hops: "3", splashes: 2, hits: [], finds: ["arm", "toString", "arm", 7], sound: false, read: 7, way, more: "x", __proto__: { a: 1 },
   });
   const [{ duration, trip: { at, why, ...trip } }] = await readVisits(10);
   assert.ok(Math.abs(Date.now() - at) < 5000);
@@ -112,7 +112,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   assert.match(why, /^<img src=x onerror=alert\(1\)> very [ -~]*$/);
   assert.equal(why.length, 80);
   assert.deepEqual(trip, {
-    v: 1, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 999, reached: [["child", 13], ["top", 0], ["run", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, sound: false, read: 1, way,
+    v: 1, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 999, reached: [["child", 13], ["top", 0], ["run", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, finds: ["arm"], sound: false, read: 1, way,
   });
   assert.deepEqual(pointsOf(trip.way), [{ x: 1, z: 2, t: 0 }, { x: 4, z: 2, t: .5 }, { x: -7.5, z: 100.25, t: 409.5 }]);
   for (const wrong of ["short", "<script>", `${way}\n`, line([0, 0, 0]).repeat(1201), 12]) {

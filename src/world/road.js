@@ -3,7 +3,7 @@
 // Directions are the same everywhere on this site: x east, y up, z south. Something turned by `yaw` looks along (-sin yaw, 0, -cos yaw).
 // s is the distance from the start of the line in meters. side is the distance from its middle, positive to the driver's right.
 
-const GAP = .5;                                        // the points in island.json are half a meter apart
+export const GAP = .5;                                 // the points in island.json are half a meter apart
 const LOST = 6;                                        // this far from the line, look at the whole line again instead of only nearby
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);

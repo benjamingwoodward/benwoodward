@@ -1,14 +1,17 @@
-// What happens in the places, heard from where it happens. The modules in ../places play these by name: play('ding', { at, volume, pitch }).
+// What happens in the places, heard from where it happens. The modules in ../places and ../toys play these by name: play('ding', { at, volume, pitch }).
 import { Loop } from './desk.js';
+import { recorded } from './ensemble.js';
 import { clamp, hertz, mix } from './numbers.js';
-import { ANYWHERE } from './song.js';
+import { ANYWHERE, STEP } from './song.js';
+import { VOICES } from './voices.js';
 
 /**
  * loud: how loud it is right here. far: after how many meters half of that is left. hall: how much the hall answers.
  * kinds: how many recordings there are of it, one of them is picked. loose: a little higher or lower every time. The others are in tune with the music.
  * timed: it is a note of the music, and waits for the next sixteenth.
+ * box: it has no recording of its own, it is played on the music box: a list of [note, how many sixteenths later].
  */
-const THINGS = {
+const PLACES = {
   bell: { loud: .30, far: 14, hall: .8, recording: 'bell:59' },
   ship: { loud: .26, far: 25, hall: .8, timed: true },
   hooves: { loud: .46, far: 8, hall: .15, loose: true, kinds: 2 },
@@ -33,6 +36,55 @@ const THINGS = {
   ding: { loud: .105, far: 9, hall: .4, timed: true },
   check: { loud: .065, far: 8, hall: .6, recording: 'ding', timed: true },
 };
+/** The same for everything to play with. Nobody meets it before the camera has landed behind the car, so it is recorded after all the rest. */
+const TOYS = {
+  boing: { loud: .39, far: 10, hall: .2, loose: true, kinds: 2 },
+  whoosh: { loud: .26, far: 14, hall: .25, loose: true, kinds: 2 },
+  squeak: { loud: .105, far: 8, hall: .2, loose: true, kinds: 3 },
+  ratchet: { loud: .37, far: 10, hall: .2, recording: 'winch' },
+  toot: { loud: .11, far: 10, hall: .3 },
+  thud: { loud: .41, far: 14, hall: .3, loose: true, kinds: 2 },
+  slideup: { loud: .075, far: 8, hall: .3 },
+  slidedown: { loud: .07, far: 8, hall: .3 },
+  note: { loud: .17, far: 10, hall: .35, box: [[74, 0]] },
+  claps: { loud: .31, far: 12, hall: .35, loose: true },
+  splat: { loud: .40, far: 8, hall: .15, loose: true, kinds: 2 },
+  zip: { loud: .30, far: 8, hall: .15, loose: true },
+  bubble: { loud: .23, far: 8, hall: .3, loose: true, kinds: 3 },
+  whirr: { loud: .145, far: 8, hall: .15 },
+  crunch: { loud: .30, far: 10, hall: .15, loose: true, kinds: 3 },
+  quack: { loud: .16, far: 8, hall: .25, loose: true, kinds: 2 },
+  gust: { loud: .21, far: 14, hall: .2, loose: true },
+  clack: { loud: .46, far: 8, hall: .15, loose: true, kinds: 3 },
+  plink: { loud: .45, far: 8, hall: .25, loose: true },
+  tape: { loud: .41, far: 8, hall: .15, loose: true, kinds: 2 },
+  fold: { loud: .22, far: 10, hall: .2, loose: true },
+  rip: { loud: .30, far: 8, hall: .15, loose: true, kinds: 2 },
+  fump: { loud: .39, far: 12, hall: .2, loose: true },
+  rub: { loud: .165, far: 8, hall: .12, kinds: 2 },
+  pencil: { loud: .14, far: 8, hall: .12, loose: true, kinds: 3 },
+  hammer: { loud: .50, far: 10, hall: .25, loose: true, kinds: 3 },
+  tick: { loud: .32, far: 8, hall: .3, recording: 'clock' },
+  rumble: { loud: .36, far: 14, hall: .25, loose: true },
+  step: { loud: .23, far: 6, hall: .1, loose: true, kinds: 3 },
+  bicycle: { loud: .14, far: 10, hall: .35 },
+  purr: { loud: .18, far: 5, hall: .08 },
+  snore: { loud: .24, far: 7, hall: .15 },
+  sneeze: { loud: .37, far: 8, hall: .2, loose: true },
+  grunt: { loud: .20, far: 8, hall: .15, loose: true, kinds: 3 },
+  splash: { loud: .33, far: 14, hall: .3, loose: true, recording: 'plunge', kinds: 2 },
+  rewind: { loud: .165, far: 14, hall: .15 },
+  powerdown: { loud: .175, far: 16, hall: .3 },
+  powerup: { loud: .20, far: 16, hall: .3 },
+  ice: { loud: .10, far: 25, hall: .9, loose: true, recording: 'pond' },
+  twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]], timed: true },
+};
+const THINGS = { ...PLACES, ...TOYS };
+/** The names of all recordings in a table. */
+const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
+  if (box) return [];
+  return kinds ? Array.from({ length: kinds }, (_, i) => `${recording}:${i}`) : recording;
+});
 const MORE = ['pop', 'finish', 'roll'];                // these are more than one recording, each has its own method below
 const BLINK = .08;                                     // seconds. The same thing twice in a blink is one thing
 
@@ -43,22 +95,27 @@ export class Spots {
   }
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
-  static get recordings() {
-    const names = Object.entries(THINGS).flatMap(([name, { recording = name, kinds }]) => kinds ? Array.from({ length: kinds }, (_, i) => `${name}:${i}`) : recording);
-    return [...names, 'track'];
-  }
+  static get recordings() { return [...needed(PLACES), 'track', ...needed(TOYS)]; }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {
-    const { desk, last, music } = this, { now } = desk;
-    if (now - last[name] < BLINK) return;
-    last[name] = now;
+    const { desk, last, music } = this, { now } = desk, thing = name === 'note' ? name + Math.round(12 * Math.log2(pitch)) : name;             // different notes are a chord
+    if (now - last[thing] < BLINK) return;
+    last[thing] = now;
     if (MORE.includes(name)) this[name](at, volume, seconds);
     if (!THINGS[name]) return;
-    const { loud, far, hall, recording = name, kinds, loose, timed } = THINGS[name];
+    const { loud, far, hall, recording = name, kinds, loose, timed, box } = THINGS[name];
     if (loose) pitch *= mix(.94, 1.07, Math.random());
     if (name === 'check') pitch *= hertz(ANYWHERE[Math.floor(Math.random() * ANYWHERE.length)]) / 1760;                        // the bell is an A
-    desk.play(kinds ? `${name}:${Math.floor(Math.random() * kinds)}` : recording, { ...this.heard(at, far, volume * loud, pan), pitch, hall, when: timed ? music.soon : now });
+    const how = { ...this.heard(at, far, volume * loud, pan), pitch, hall, when: timed ? music.soon : now };
+    if (box) for (const [note, late] of box) this.pluck(note, { ...how, when: how.when + late * STEP });
+    else desk.play(kinds ? `${recording}:${Math.floor(Math.random() * kinds)}` : recording, how);
+  }
+
+  /** One note of the music box, from the recordings that the music has of it. What is higher or lower than those is played faster or slower. */
+  pluck(note, how) {
+    const { desk } = this, own = note + 12 * Math.log2(clamp(how.pitch, .25, 4)), from = recorded(clamp(Math.round(own), ...VOICES.toy.range), desk.light);
+    desk.play(`toy:${from}`, { ...how, pitch: 2 ** ((own - from) / 12) });
   }
 
   /** Further away means quieter and duller. */

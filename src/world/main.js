@@ -6,6 +6,7 @@ import { openIsland } from './island.js';
 import { makeMemory } from './memory.js';
 import { makePace } from './pace.js';
 import { watchScreen } from './screen.js';
+import { shortcut } from './shortcuts.js';
 import { makeSound } from './sound.js';
 import { makeStory, story } from './story.js';
 import { makeTrip } from './trip.js';
@@ -193,7 +194,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   // ---------------------------------------------------------------- the beginning
 
   try {
-    await open(parked.recall());
+    await open(shortcut() ?? parked.recall());
     const trial = () => { if (island) draw(1 / 60); }; // the graphics card may go away at any moment
     if (await rehearse(trial) > SLUGGISH && strict) {
       island?.quality.least();

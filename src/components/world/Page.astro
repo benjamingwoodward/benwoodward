@@ -17,6 +17,9 @@ const told = shares(0, 1, 40).map(share => frame(share, `translateX(${+(-100 * s
 /** The ticks: two halves turn into their place, and what is in them turns back by the same angle. So nothing seems to turn. */
 const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}100%{transform:none}}`).join("");
 
+/** The last chapter has two sentences. Between them there is room for one about the visitor, see world/ui/yours.js. */
+const [today, unbuilt] = tale[tale.length - 1].text.split(/(?<=\.) /);
+
 const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
 ---
 <div class="page">
@@ -45,7 +48,8 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
   <div class="ending">
     {/* the story once more. Each sentence leads to its chapter on the page */}
     <p class="tale">
-      {tale.map(({ id, text, stamp, age }) => <Fragment><a href={`#${id}`}>{text}{stamp ? <Fragment><sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></Fragment> : <i class="mark"></i>}</a>{" "}</Fragment>)}
+      {tale.slice(0, -1).map(({ id, text, stamp, age }) => <Fragment><a href={`#${id}`}>{text}<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}
+      <a href="#top">{today}</a> <span class="yours" hidden></span> <a href="#top">{unbuilt}<i class="mark"></i></a>
     </p>
     <div class="ways">
       <a class="word contact" href={links[0].href} {...elsewhere}><span>Message me</span></a>

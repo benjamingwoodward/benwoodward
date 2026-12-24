@@ -202,6 +202,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     island.chase.cut();
     ended = true;
     sound.play('dawn');
+    hud.yours(most => island.toys?.told(most) ?? []);
     go('end');
     paint();
   }
@@ -374,6 +375,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   hud.on('grab', finger => input.grab(finger));
   hud.on('photo', open => { reading = open; shareHands(); sound.play(open ? 'open' : 'close'); });
   for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
+  hud.on('writes', () => sound.play('pencil', { volume: .5 }));
 
   tale.on('enter', id => {
     const until = sound.music.reach(id);               // at the summit the whole island gets painted, together with the music

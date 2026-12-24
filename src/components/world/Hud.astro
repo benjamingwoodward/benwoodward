@@ -85,8 +85,8 @@ import "../../world/ui/photos.css";
       addEventListener("resize", function () { reach(); hold(); });
       ["load", "pageshow"].forEach(function (moment) { addEventListener(moment, hold); });
 
-      /** An address that leads nowhere is the island as well. That can only be known when all of the page is there. */
-      function sideOf(hash) { return /^(#world)?$/.test(hash) || document.readyState !== "loading" && !document.getElementById(hash.slice(1)) ? "island" : "story"; }
+      /** An address that leads nowhere is the island as well. That can only be known when all of the page is there. /#world/arm and others: see world/shortcuts.js. */
+      function sideOf(hash) { return /^(#world(\/.*)?)?$/.test(hash) || document.readyState !== "loading" && !document.getElementById(hash.slice(1)) ? "island" : "story"; }
 
       /** Turns the page over. Returns whether there was anything to turn. */
       function turn(side) {

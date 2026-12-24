@@ -58,6 +58,9 @@ export class Music {
     this.gather();
   }
 
+  /** yes: the piece goes on, but nobody hears it. */
+  hush(yes) { this.band.hush(yes); }
+
   /** The film of the first flight lasts four bars, and so does the second half of the clearing. So the tune arrives together with the car. */
   score() { Object.assign(this, { part: 0, beat: 16, notes: null, scene: null, star: null, greeting: null, guest: 0 }); }
 

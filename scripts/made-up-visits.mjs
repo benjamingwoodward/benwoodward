@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { pointsOf, toText } from "../src/lib/way.ts";
 import { makeRoad } from "../src/world/road.js";
 import { story } from "../src/world/story.js";
+import { FINDS } from "../src/world/toys/words.js";
 
 const island = JSON.parse(readFileSync(new URL("../public/world/island.json", import.meta.url), "utf8")), road = makeRoad(island);
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -112,8 +113,8 @@ export function madeUpVisits({ count = 40, old = "mix", live = 0, days = 30, see
     const { points, reached, driven } = drive(random, far, { roams: self ? 0 : random() < .4 ? 1.6 : .25, back: !self && random() < .16, self });
     const long = points.reduce((sum, [, , s]) => sum + s, 0), end = far > 450 ? Math.round(press + long * 1e3) : undefined;
     const photos = reached.flatMap(([id]) => (PHOTOS[id] ?? []).filter((_, k) => random() < .34 / (k + 1)));
-    const fun = () => (random() < .55 ? 0 : 1 + Math.floor(random() ** 3 * 14));
-    return finish({ ...trip, side: "island", state: "live", ready, press, level: frames > 50 ? 3 : 2, fps: Math.round(Math.min(frames * (.8 + random() * .25), 60)), s: Math.round(far), far: Math.round(far), driven: self ? 0 : driven, self: self ? driven : 0, reached, photos, horns: fun(), hops: fun(), splashes: random() < .15 ? 1 + Math.floor(random() * 3) : 0, hits: fun(), sound: random() < .4, way: written(points), ...(end && { end }) }, (press + long * 1e3) / 1e3 + random() * 30);
+    const fun = () => (random() < .55 ? 0 : 1 + Math.floor(random() ** 3 * 14)), finds = far < 80 ? [] : Object.keys(FINDS).filter((_, k) => random() < .12 + .3 * (k + 1) / Object.keys(FINDS).length);
+    return finish({ ...trip, side: "island", state: "live", ready, press, level: frames > 50 ? 3 : 2, fps: Math.round(Math.min(frames * (.8 + random() * .25), 60)), s: Math.round(far), far: Math.round(far), driven: self ? 0 : driven, self: self ? driven : 0, reached, photos, horns: fun(), hops: fun(), splashes: random() < .15 ? 1 + Math.floor(random() * 3) : 0, hits: fun(), ...(finds.length && { finds }), sound: random() < .4, way: written(points), ...(end && { end }) }, (press + long * 1e3) / 1e3 + random() * 30);
 
     function finish(trip, seconds) {
       if (here) return { ...visit, duration: now - ts, trip };
@@ -136,7 +137,7 @@ export function madeUpProgress(visit, now = Date.now()) {
 
 /** What readTotals() would have added up. */
 export function madeUpTotals(visits) {
-  const sum = of => visits.reduce((all, visit) => all + (of(visit) || 0), 0), totals = { drives: sum(({ trip }) => trip?.way && 1), meters: sum(({ trip }) => (trip?.driven ?? 0) + (trip?.self ?? 0)), horns: sum(({ trip }) => trip?.horns), hops: sum(({ trip }) => trip?.hops), splashes: sum(({ trip }) => trip?.splashes), endings: sum(({ trip }) => trip?.end && 1) };
+  const sum = of => visits.reduce((all, visit) => all + (of(visit) || 0), 0), totals = { drives: sum(({ trip }) => trip?.way && 1), meters: sum(({ trip }) => (trip?.driven ?? 0) + (trip?.self ?? 0)), horns: sum(({ trip }) => trip?.horns), hops: sum(({ trip }) => trip?.hops), splashes: sum(({ trip }) => trip?.splashes), finds: sum(({ trip }) => trip?.finds?.length), endings: sum(({ trip }) => trip?.end && 1) };
   for (const { ts } of visits) { const day = `day:${new Date(ts).toISOString().slice(0, 10)}`; totals[day] = (totals[day] ?? 0) + 1; }
   return totals;
 }

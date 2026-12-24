@@ -9,6 +9,7 @@
     { "source": "/world/:file.webp", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] }
   ],
   "redirects": [
+    { "source": "/arm", "destination": "/#world/arm", "permanent": false },
     { "source": "/ben-child-diagram.jpg", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
     { "source": "/_astro/ben-child-diagram.(.*)", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
     { "source": "/ben-child-car.jpg", "destination": "/photos/ben-woodward-wooden-car.webp", "permanent": true },

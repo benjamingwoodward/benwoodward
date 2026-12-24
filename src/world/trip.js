@@ -16,7 +16,7 @@ const FASTEST = 240;                                   // pictures per second
  * watch(passed, island): call once per picture. passed: seconds since the last one.
  */
 export function makeTrip(section, { input, sound, tale, visit }) {
-  const facts = {}, stays = {}, rates = new Uint32Array(FASTEST + 1);                // stays: the seconds at every place. rates: how many pictures came at each pace
+  const facts = {}, stays = {}, finds = new Set(), rates = new Uint32Array(FASTEST + 1);               // stays: the seconds at every place. finds: see toys/words.js. rates: how many pictures came at each pace
   const way = new Float32Array(3 * MOST);              // x, z and when the car came there
   let points = 0, step = STEP, x = 0, z = 0;           // how many there are, and where the car was at the last one
   let clock = 0, still = 0;                            // seconds in which the island could be seen, and since the car has come to rest
@@ -61,7 +61,7 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     way.set([x, z, points ? clock - still : clock], 3 * points++);
   }
 
-  function look(passed, { at, auto, drive, quality }) {
+  function look(passed, { at, auto, drive, quality, toys }) {
     const { state } = visit, now = performance.now();
     if (drive.car !== car) follow(drive);
     if (place) stays[place] += passed;
@@ -70,6 +70,7 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     if (state === 'fly') facts.press ??= now;
     if (visit.ended) facts.end ??= now;
     facts.level = quality.level;
+    for (const id of toys?.finds ?? []) finds.add(id);
     if (state !== 'drive') return;
     facts.sound ||= sound.playing;
     facts.s = at.s;
@@ -95,7 +96,7 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     return text || undefined;
   }
 
-  section.trip = () => ({ ...facts, fps: median(), reached: Object.entries(stays), way: written() });
+  section.trip = () => ({ ...facts, fps: median(), reached: Object.entries(stays), finds: [...finds], way: written() });
 
   return {
     watch(passed, island) {

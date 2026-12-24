@@ -30,6 +30,7 @@ export class Desk {
       const hall = makeHall(context);
       this.hall = hall.in;
       this.walls = hall.walls;
+      this.empty = hall.empty;
       hall.out.connect(this.depth);
     }
   }
@@ -52,7 +53,7 @@ export class Desk {
   }
 
   /** How much of a sound is heard from the hall, if there is one. */
-  echo(sound, much) { if (much && this.hall) sound.connect(this.to(this.hall, much)); }
+  echo(sound, much, hall = this.hall) { if (much && hall) sound.connect(this.to(hall, much)); }
   /** A filter that moves. It looks for its new pitch a few hundred times a second. For every single sample it would cost ten times as much and sound the same. */
   filter(options) {
     const filter = new BiquadFilterNode(this.context, options);

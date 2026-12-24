@@ -81,14 +81,14 @@ export const placeOfReader = (share: number) => { const at = Math.min(Math.max(s
 // ---------------------------------------------------------------- what to look at
 
 export type Span = "day" | "week" | "month" | "all";
-export type Pick = { span: Span; from?: number; to?: number; country?: string; city?: string; source?: string; on?: string; size?: string; reached?: number; turned?: number; kind?: Kind; photo?: string; who?: string; again?: boolean; others?: boolean };
+export type Pick = { span: Span; from?: number; to?: number; country?: string; city?: string; source?: string; on?: string; size?: string; reached?: number; turned?: number; kind?: Kind; photo?: string; find?: string; who?: string; again?: boolean; others?: boolean };
 export const DAY = 864e5;
 export const SPANS: Record<Span, { word: string; long: number }> = { day: { word: "24 hours", long: DAY }, week: { word: "7 days", long: 7 * DAY }, month: { word: "30 days", long: 30 * DAY }, all: { word: "All", long: Infinity } };
 
 export const inTime = ({ span, from, to }: Pick, now: number) => ({ ts }: Row) => from != null ? ts >= from && ts < to! : now - ts <= SPANS[span].long;
-export const fits = ({ country, city, source, on, size, reached, turned, kind, photo, who, again, others }: Pick) => (visit: Visit) =>
+export const fits = ({ country, city, source, on, size, reached, turned, kind, photo, find, who, again, others }: Pick) => (visit: Visit) =>
   (country == null || (visit.country ?? "") === country) && (city == null || (visit.city ?? "") === city) && (source == null || visit.source === source) && (on == null || visit.on === on) && (size == null || visit.size === size) &&
-  (reached == null || visit.got >= reached) && (turned == null || visit.got === turned) && (kind == null || visit.kind === kind) && (photo == null || !!visit.trip?.photos?.includes(photo as never)) &&
+  (reached == null || visit.got >= reached) && (turned == null || visit.got === turned) && (kind == null || visit.kind === kind) && (photo == null || !!visit.trip?.photos?.includes(photo as never)) && (find == null || !!visit.trip?.finds?.includes(find)) &&
   (who == null || visit.ip === who) && (again == null || visit.nth > 1 === again) && (!others || !visit.mine);
 
 // ---------------------------------------------------------------- counting

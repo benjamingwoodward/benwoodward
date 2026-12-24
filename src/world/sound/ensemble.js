@@ -22,8 +22,21 @@ export function recordings(name, light) {
 
 export class Ensemble {
   channels = {};
+  hushed = false;
   roll = dice(11);
-  constructor(desk) { this.desk = desk; }
+  constructor(desk) {
+    this.desk = desk;
+    this.near = desk.to(desk.music);                   // everybody together, once as they are heard from the stage
+    this.hall = desk.hall && desk.to(desk.hall);       // and once from the hall
+  }
+
+  /** yes: they play on, but nobody hears them any more, not even from the hall. no: a second later they are back. */
+  hush(yes) {
+    if (yes === this.hushed) return;
+    this.hushed = yes;
+    for (const all of [this.near, this.hall]) if (all) this.desk.ease(all.gain, yes ? 0 : 1, yes ? .02 : .25);
+    if (yes) this.desk.empty?.();
+  }
 
   /** One note by one player, never quite the same twice. note: a number, or a letter's worth of a kit. long: in steps. at: the time of the audio clock. */
   perform({ voice, note, long = 0, loud, at }) {
@@ -44,8 +57,8 @@ export class Ensemble {
     const { desk } = this, { context } = desk, { pan, room, sweep } = VOICES[voice], volume = new GainNode(context, { gain: 0 }), place = new StereoPannerNode(context, { pan });
     const filter = sweep && desk.filter({ type: 'lowpass', frequency: sweep[0], Q: .8 });
     if (filter) volume.connect(filter).connect(place); else volume.connect(place);
-    place.connect(desk.music);
-    desk.echo(place, room);
+    place.connect(this.near);
+    desk.echo(place, room, this.hall);
     return { in: volume, share: 0, filter };
   }
 

@@ -9,9 +9,11 @@ import { life } from './life.js';
 import { nature } from './nature.js';
 import { people } from './people.js';
 import { dice, hertz } from './numbers.js';
+import { toys } from './toys.js';
 import { wheels } from './wheels.js';
+import { wild } from './wild.js';
 
-export const recipes = { ...instruments, ...beats, ...hands, ...wheels, ...knocks, ...nature, ...people, ...life, walls };
+export const recipes = { ...instruments, ...beats, ...hands, ...wheels, ...knocks, ...nature, ...people, ...life, ...toys, ...wild, walls };
 
 /** One recording by name. What follows the colon is a note, a variant or a rate: 'kantele:62', 'line:2', 'walls:48000'. light: a smaller one, for a weak device. */
 export function make(name, light = false) {

@@ -26,6 +26,7 @@ import { makeRhythms } from './horn.js';
 import { makePath } from './path.js';
 import { makeRack } from './rack.js';
 import { makeWords } from './typed.js';
+import { FINDS } from './words.js';
 import * as arm from './arm.js';
 
 const TOYS = { arm };
@@ -74,7 +75,7 @@ const QUIET = 1.5;                                     // seconds between two of
  */
 export function makeToys(world) {
   const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), path = makePath({ car, ground: stage.ground }), rhythms = makeRhythms();
-  const finds = makeFinds(Object.assign({}, ...Object.values(TOYS).map(({ finds }) => finds)), words => { lines.push(words); });
+  const finds = makeFinds(Object.assign({}, FINDS, ...Object.values(TOYS).map(({ finds }) => finds)), words => { lines.push(words); });
   const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], spot = new T.Vector3();
   let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false;            // plays: nobody is reading, nor on the way to somewhere else
 
@@ -147,8 +148,9 @@ export function makeToys(world) {
     /** Something is going on with the car, or with the camera. */
     get on() { return !!on; },
     get beyond() { return toys.some(({ life }) => life.beyond); },
-    /** What the visitor has found, as a list of lines. */
-    get told() { return finds.told; },
+    /** What the visitor has found: in at most so many lines, and the names of those that have come in this visit, see finds.js. */
+    told: finds.told,
+    finds: finds.today,
     /** Call once per frame, after the car has moved. may: nobody is reading, nor on the way to somewhere else. */
     tick(dt, may, wishes) {
       plays = typed.on = may;

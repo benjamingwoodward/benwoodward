@@ -8,6 +8,7 @@ import { makeMap } from './map.js';
 import { makeOpening } from './opening.js';
 import { makePhotos } from './photos.js';
 import { groundOf, makeShade } from './shade.js';
+import { makeYours } from './yours.js';
 
 const DRIVING = ['fly', 'drive'];                      // somebody is on the road
 const MEMORY = 'island-hints';
@@ -21,7 +22,7 @@ const BESIDE = .05;                                    // of the width of an upr
  *
  * Events: clear when the drawing has given way to the island, drive, auto, skip, read, jump(id), map(open), sound(on),
  * card(null) when the visitor sends the words of a place away, photo(open) while somebody looks at a photo,
- * free(rect): the part of the picture where no words stand, shade(…): where it has to be darker, see shade.js,
+ * free(rect): the part of the picture where no words stand, shade(…): where it has to be darker, see shade.js, writes with every word that is written at the ending,
  * grab({ pointerId, x, y, on, mouse }) when a finger, or the mouse, that went down on something here (on) at x, y wants to drive.
  * Keys that drive are only watched here, never taken away.
  */
@@ -42,6 +43,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
   const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
   const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, early });
+  const yours = makeYours(hud, { reduced, writes: () => tell('writes') });
   const shade = makeShade(hud, { page, words: cards.box, hinted: () => !!shown, noted: () => !!hud.dataset.told, tell });
 
   // ---------------------------------------------------------------- where the words stand
@@ -81,7 +83,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     const { wish } = hud.dataset;                      // somebody wanted to drive, or go to a place, while the island was still loading
     if (next === 'island' && before === 'loading') { opening.begin(); if (!wish) say(`The island is ready.${touch ? '' : ' Press Enter to start.'}`); }
     if (before === 'island' && isOpen()) opening.finish();
-    if (next === 'end') hud.dataset.page = 'ending';
+    if (next === 'end') hud.dataset.page = 'ending'; else yours.finish();
     if (next === 'still') { delete hud.dataset.page; note(null); }             // the island is gone for good, and what belongs to it goes as well
     if (next === 'drive') release();
     if (next === 'island' && wish) {
@@ -257,6 +259,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   if (reached.length) delete hud.dataset.new;          // who has been on the road before knows where it starts
   return {
     on, show, where, sound, hint, note, remark, label, free, loading: opening.loading, car: chart.car,
+    /** What the visitor has found stands in the ending, see yours.js. */
+    yours: yours.tell,
     /** The car was at this place, now or on an earlier visit. */
     stamp: line.reach,
     /** Does the car drive by itself? Then the switch for it is on. */

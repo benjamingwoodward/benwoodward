@@ -12,6 +12,7 @@ import { COMMON, MAT, VARYING, VERTEX } from './glsl.js';
 import { makeGround } from './ground.js';
 import { makeMirror, makeReflectionMeter } from './mirror.js';
 import { addPieces, chooseList, CLOSE_LAYER, factsOf, FINE_LAYER, makePlace } from './place.js';
+import { GAP } from './road.js';
 import { makeSight } from './sight.js';
 
 const CAR = 'defender';
@@ -97,7 +98,7 @@ const tellWhenReady = gl => {
  *   strict: also throw if there is no graphics card, because then every picture would take ages
  *   phone: a small device
  *   frugal: as little memory as possible. The look finds it here, for the pictures that it makes itself
- *   spot: where the car will stand, { x, z }. Without it, at the start of the road
+ *   spot: where the car will stand, { x, z }, or only { s }, so many meters along the road. Without it, at the start of the road
  *   tour: where the camera flies before it comes to the car, { x, z, reach }, see film.js. The places up to `reach` meters around it load early
  *   helpers: how many files may load at the same time
  *   fineFrom: small detail is drawn up to this many meters away
@@ -145,7 +146,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     setTimeout(ask, 10);
   });
   const [info, index] = await Promise.all([json(`${base}/island.json`), json(`${base}/places.json`)]);
-  const names = Object.keys(index.places).filter(name => !index.places[name].later), carModel = makeCar(), [x, z] = spot ? [spot.x, spot.z] : info.road[0];
+  const names = Object.keys(index.places).filter(name => !index.places[name].later), carModel = makeCar(), [x, z] = spot?.x === undefined ? info.road[Math.round((spot?.s ?? 0) / GAP)] : [spot.x, spot.z];
   carModel.group.position.set(x, 0, z);
   const total = names.reduce((sum, name) => sum + (index.places[name].big?.bytes ?? 0), index.land.bytes);
   let arrived = 0, loaded = 0;

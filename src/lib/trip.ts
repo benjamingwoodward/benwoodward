@@ -3,6 +3,7 @@
  * Anybody can send anything, so checkTrip lets through only what is named here, with the right type and no larger than it can be.
  */
 import { photos, portraits, story, type ChapterId, type PhotoId } from "../data/story.ts";
+import { FINDS } from "../world/toys/words.js";
 import { POINT } from "./way.ts";
 
 export type Trip = {
@@ -37,6 +38,8 @@ export type Trip = {
   reached?: [ChapterId, number][];
   /** The photos that they saw large, by their names in data/story.ts. The page tells their addresses. */
   photos?: PhotoId[];
+  /** The surprises that they met, by their names in world/toys/words.js. */
+  finds?: string[];
   horns?: number;
   hops?: number;
   splashes?: number;
@@ -83,6 +86,7 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
     return stays.size ? [...stays] : undefined;
   },
   photos: value => { const seen = new Set(listOf(value, photoAt, 24)); return seen.size ? [...seen] : undefined; },
+  finds: value => { const met = new Set(listOf(value, oneOf(...Object.keys(FINDS)), 99)); return met.size ? [...met] : undefined; },
   horns: count,
   hops: count,
   splashes: count,
