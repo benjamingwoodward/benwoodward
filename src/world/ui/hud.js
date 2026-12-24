@@ -155,9 +155,14 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (kind && kind !== 'lost') noteTimer = setTimeout(note, 4000);
     shade.update(state, line.at, reduced);
   }
-  /** One line of words from the island itself. */
+  /** One line of words from the island itself. null: it goes. */
   function remark(words) {
-    if (hud.dataset.told === 'lost') return;
+    const { told } = hud.dataset;
+    if (told === 'lost') return;
+    if (!words) {
+      if (told === 'remark') note(null);
+      return;
+    }
     find('[data-note="remark"]').textContent = words;
     note('remark');
     say(words);

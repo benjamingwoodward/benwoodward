@@ -130,6 +130,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     island.toys?.rest();
     urged = 0;
     tell(null);
+    hud.remark(null);
     tale.leave();
     arrival.leave();
     go('fly');
@@ -484,7 +485,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
         rest = covered() ? 0 : rest + dt;
         if (over && (hurried || wave <= 0 && (still > VIEW || rest > LONGEST))) rise();
       }
-      hud.where(at.s);
+      if (!car.held) hud.where(at.s);                  // whoever hangs in the air is on no meter of the road
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
       if (now !== age && !island.car.held) hud.age(age = now);              // somebody who carries the car around does not make it older
 

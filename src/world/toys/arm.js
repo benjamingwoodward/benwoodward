@@ -7,7 +7,7 @@ import { makeSoft } from '../soft.js';
 import { clamp, makeWay, mix } from './moves.js';
 
 const DEGREE = Math.PI / 180;
-const REACH = 5.05, NEAREST = 2.1;                     // meters from its foot to a car that it can take
+const REACH = 5.35, NEAREST = 2.1, SLIPS = .7;         // meters from its foot to a car that it can take, and how much further that may have rolled until the claw is there
 const CALLS = 17;                                      // meters: from here on it waits for the car with an empty claw, and beckons
 const GRABS = .62;                                     // seconds until the claw is around the car
 const SLOW = 5.5;                                      // m/s. Faster ones get away with a pat on the roof
@@ -166,7 +166,8 @@ export function create(world) {
   /** Is there something to do for it? distance: meters between its foot and the car. */
   function lookAround(distance) {
     if (!arm.expect() || tired || distance < NEAREST) return;
-    const { rides, free, here } = world, fast = Math.abs(car.speed) > SLOW, gentle = calm || car.size > 1.1, near = distance < REACH;
+    const { rides, free, here } = world, fast = Math.abs(car.speed) > SLOW, gentle = calm || car.size > 1.1;
+    const near = Math.hypot(car.x + (car.vx ?? 0) * GRABS - footX, car.z + (car.vz ?? 0) * GRABS - footZ) < REACH;                // when the claw is there, the car will be further along
     if (rides && (!count || wants) && !gentle) {
       world.tempt(TEMPTS);
       if (near && here.s > TEMPTS.s - 1) grab();
@@ -221,7 +222,7 @@ export function create(world) {
         turned.copy(from.turned).slerp(onCar(other), t);
         arm.bring(at, turned, mix(from.fingers, WIDE, smooth(0, GRABS / 2, time)));
         if (time < GRABS) return;
-        if (Math.hypot(p.x - footX, p.z - footZ) < REACH + .5) take(); else { play('claw', { at: goal }); end(); }
+        if (Math.hypot(p.x - footX, p.z - footZ) < REACH + SLIPS) take(); else { play('claw', { at: goal }); end(); }
       } else if (phase === 'holds') {
         const p = drive.point(wrist()), [begins, stops] = act.rattles ?? [0, 0], rattles = time > begins && time < stops;
         arm.bring(at.set(p.x, p.y, p.z), onCar(turned), mix(WIDE, around(HALF * car.size), smooth(0, .16, time)));
