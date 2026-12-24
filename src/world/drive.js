@@ -37,7 +37,7 @@ const SETTLES = 4;                                     // m/s2: at most this har
 const SLIDE = 6;                                       // m/s: how fast it slides off something that it has come down on
 const LIFTED = 1.6, CLOSE_BY = 7;                      // meters: how high a rescue lifts the car, and how far it carries it over
 const MOUTH = 8;                                       // meters: so close to its end a side lane has reached the main road
-const WANTS = .7, TOO_HIGH = 3.2;                      // seconds of a pressed pedal after which whoever holds the car gives it back, and from this many meters above the ground not just by letting go
+const WANTS = .7, STILL = 6, TOO_HIGH = 3.2;           // seconds of a pressed pedal after which whoever holds the car gives it back, so many times longer if it was pressed before that, and from this many meters above the ground not just by letting go
 const PLAIN = { grip: 1, gravity: 1, power: 1, bounce: 1, size: 1 }, MOODS = Object.keys(PLAIN);           // how the car and its world are as long as nothing else is said, see mood
 
 // Four springs carry a body that weighs 1. It sinks SAG into them when it stands still, and wobbles about 1.35 times per second.
@@ -154,7 +154,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
   let air = 0, wet = 0, kind = 'dirt', hopWanted = 0, hopAgain = 0, hitAgain = 0, held = 0, heldTo = 0, outward = 0, leaves = 0, owed = 0, help = .8, calm = false;
   let rings = [], places = [], stop = null, line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, thrown = false, soaked = 0, stuck = 0;
-  let flip = null, wants = 0;                          // the car turns over in the air; for how long somebody has pressed a pedal although a toy holds the car
+  let flip = null, wants = 0, anew = false;            // the car turns over in the air; for how long somebody has pressed a pedal although a toy holds the car; and have they let go of it since then
   const tail = { x: 0, z: 0 }, circle = { x: 0, z: 0, time: 0 };
 
   function aim() {
@@ -594,7 +594,9 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   /** One step in the claw, on the hook or on the belt of a toy, see hold. Returns false as soon as the car is free. */
   function follow() {
     const { by, loose } = carry, at = carry.where(carry.t += STEP, STEP);
-    wants = input.gas > .3 || input.brake > .3 ? wants + STEP : 0;
+    const pressed = input.gas > .3 || input.brake > .3;
+    anew ||= !pressed;
+    wants = pressed ? wants + STEP / (anew ? 1 : STILL) : 0;
     if (!at || wants > carry.keeps) { letGo(at ? 'freed' : 'dropped'); return !!carry; }
     const { pitch = 0, roll = 0, yaw = now.yaw } = at, { x, y, z } = now, starts = carry.t < STEP * 1.5, stiff = 26 + 340 * (1 - loose) ** 2, calms = 4 + 32 * (1 - loose);
     if (starts) Object.assign(hand, { x: at.x, z: at.z, vx: 0, vz: 0 });
@@ -718,7 +720,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
      *   by            that point, in meters from its middle at ground level: to the right, up, to the back. Its roof is [0, 1.86, .3]
      *   loose         1 swings like a toy on a string, 0 is held firmly
      *   stands        it stands on something instead of hanging in the air
-     *   keeps         seconds that somebody has to press a pedal until they have the car back
+     *   keeps         seconds that somebody has to press a pedal until they have the car back. Whoever comes with a pressed pedal has not seen yet what holds them, so that takes longer
      *   ends(how)     it is over: 'dropped' it has let go, 'freed' the visitor wants to drive, 'taken' the car is somewhere else now
      * Returns false if somebody holds it already.
      */
@@ -726,6 +728,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
       if (carry) return false;
       carry = { where, by, loose, stands, keeps, ends, t: 0, up: 0 };
       wants = held = 0;
+      anew = false;
       return true;
     },
     /** Where a point of the car is now, given as for hold: { x, y, z }. */

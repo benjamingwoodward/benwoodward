@@ -61,8 +61,8 @@ function frame({ camera, matrix }, { min, max }) {
   matrix.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5 - LIFT / (max.z - min.z), 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 }
 
-/** Is an object to be seen, with everything it is part of? */
-const isShown = object => { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; };
+/** Is an object to be seen, with everything it is part of? What has been taken out of the scene is not. */
+const isShown = object => { let top = object; while (top.visible && top.parent) top = top.parent; return top.visible && !!top.isScene; };
 
 /** Copies of meshes that share shape and position with them, so that the light's camera can draw them without touching the scene. */
 function makeCopies(culled) {

@@ -1,5 +1,6 @@
 // The car that can be seen: a body on four wheels that follows the numbers from drive.js.
 import * as T from 'three';
+import { CLOSE_LAYER, MIRROR_LAYER } from './place.js';
 
 const CORNERS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];      // the same order as in drive.js
 const isLeft = id => id.endsWith('l');
@@ -92,7 +93,8 @@ export function makeCar() {
         for (const child of from.children) {
           const mine = child.isMesh ? new T.Mesh(child.geometry, child.material) : new T.Group();
           Object.assign(mine, { name: child.name, matrixAutoUpdate: false, renderOrder: child.renderOrder, frustumCulled: child.frustumCulled, onBeforeRender: child.onBeforeRender });
-          mine.layers.mask = child.layers.mask;
+          // The first car may be far from the camera just now, and then it is drawn as one shape, see sight.js. This one can be anywhere, so it always consists of its pieces.
+          if (child.userData.afar) mine.layers.set(MIRROR_LAYER); else mine.layers.mask = child.layers.mask || 1 << CLOSE_LAYER;
           mine.userData = { shadow: child.userData.shadow, moves: true };
           to.add(mine);
           pairs.push([child, mine]);
