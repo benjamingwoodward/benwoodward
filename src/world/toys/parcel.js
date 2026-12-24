@@ -11,15 +11,17 @@ const RUN = [[110, 3.2], [111.6, 4.9], [113.4, 2.9]], RUNS = 6, STOPS = 101;    
 const NEAR = 45, SEES = 24, STAYS = 9;                 // meters: from here on it is awake, from here on it hops, and whoever was as close as this has met it
 const SIZE = 1.25, LARGE = 1.8, MOST = 3;              // how much larger it is than its model, and at the machine, which is seen from further away. And how many there are at most
 const FRONT = 2.2, REACH = 6.8;                        // meters: from the middle of the car to its ends, and how far it leaps to the side
+const HOP = { beat: 1, from: .3, long: .54, falls: 13 }, STEP = { beat: .36, from: .08, long: .26, falls: 26 };           // seconds and m/s²: one hop at the roadside, and one step when they run
 const LEAPS = .38, UP = 17, FALLS = 13;                // seconds of the leap, then m/s and m/s²: how it flies when the car hits it
-const LEAVES = .62, NOTHING = .62, DOWN = .36, SKY = 9;                                      // seconds until it may have left the picture, until it comes back, and until it is on the roof. And from how many meters it falls
+const HARD = 5, SHOCK = 12;                            // m/s: when the car comes down so hard, because a robot has thrown it for example, everything so many meters around it jumps
+const FLIES = .62, NOTHING = .62, DOWN = .36, SKY = 9; // seconds until it may have left the picture, until it comes back, and until it is on the roof. And from how many meters it falls
 const SEATS = [['roof', [0, 1.86, .25]], ['back', [-.42, 1.86, 1.35]]], ROOM = .8;                 // where it sits, and where when somebody else sits there. And how many meters away from others
 const PATIENT = 20;                                    // seconds of driving that it waits until the car takes its costume off
 const SNOW = [195, 345], GREEN = 372;                  // road meters: here it snows on the parcel, and there it shakes that off
 const RESTLESS = [378, 432], CLOSE = 26;               // road meters where it knows that the machine is near, and meters from the ring where it leaps
 const AIMS = .16, NEXT = .45;                          // seconds that it ducks before that, and how long the next one waits after it
 const HOLDS = .3, LETS = .55;                          // seconds in the ring: until it knows, and until the parcel may go
-const ONWARD = 407.5;                                  // road meter where the car drives on again after the view of the machine. The words wait for that
+const VIEW = 407;                                      // road meter from where one looks at the machine. The words wait until the car drives on from there
 const BACK = .8;                                       // meters: how high the back of the robot is
 const GONE = 60;                                       // meters: so far away nobody sees that the parcels are at the shop again
 const LINES = ['Ordered at 15. Delivered at 22.', 'Seven years, door to door.', 'Some parcels just like the ride.'];
@@ -30,11 +32,13 @@ export const finds = { parcel: 'Then you delivered a parcel' };
 const bow = (out, a, b, c, d, f) => out.set(0, 0, 0).addScaledVector(a, (1 - f) ** 3).addScaledVector(b, 3 * (1 - f) ** 2 * f).addScaledVector(c, 3 * (1 - f) * f * f).addScaledVector(d, f ** 3);
 
 export function create(world) {
-  const { car, drive, road, ground, floor, stage, place, play, look, sees, shake, wear, say, found, calm } = world, { group } = stage.carModel;
+  const { car, drive, road, ground, floor, stage, place, play, look, shake, wear, say, found, calm } = world, { group } = stage.carModel;
   const load = new T.Object3D(), tray = new T.Object3D();                                    // what they sit on: on the car, and on the robot
   const here = new T.Vector3(), there = new T.Vector3(), low = new T.Vector3(), way = [new T.Vector3(), new T.Vector3(), new T.Vector3()], turned = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ');
   const home = road.at(WAITS.s, WAITS.side), own = new Set(group.children), parcels = [];
-  let cap = null, white = 0, round = 0, off = null, seat = SEATS[0], before = own, machine = null, through = 0, quiet = 0, told = false;           // before: what was on the car when they left it. through: how many are through the ring. quiet: seconds since then in which nobody has read
+  let cap = null, white = 0, round = 0, machine = null;
+  let off = null, seat = SEATS[0], wore = own;           // off: takes them off the car. wore: what the car had on when they left it
+  let through = 0, onward = 0, told = false;             // how many are through the ring, and for how many seconds the car has been driving on since then
 
   world.bring('toys_parcel', { parcel: MOST, snow: 1, check: MOST }).then(({ parcel, snow, check }) => {
     [cap] = snow;
@@ -51,6 +55,8 @@ export function create(world) {
   /** The one that sits on top of the others, or -1. */
   const top = () => Math.max(-1, ...all('rides').map(({ i }) => i));
   const hide = one => { one.box.visible = false; go(one, 'gone'); };
+  /** Can the visitor see something at this point? */
+  const seen = point => { low.copy(point).project(stage.camera); return Math.max(Math.abs(low.x), Math.abs(low.y)) < 1.15 && low.z < 1; };
   const roofOf = i => { const [, [x, y, z]] = seat; return drive.point([x, y + i * SIZE / 2, z]); };
 
   /** How the car comes to a point: how many meters it is away, ahead on its way, and beside that. */
@@ -68,7 +74,7 @@ export function create(world) {
 
   /** The parcels of this round stand at the roadside, two of them one on top of the other. Three have a way to go. */
   function lay() {
-    through = quiet = white = 0;
+    through = onward = white = 0;
     told = cap.visible = false;
     for (const one of parcels) {
       const { box, i } = one, { x, y, z, yaw } = round > 1 ? road.at(...RUN[i]) : home;
@@ -77,7 +83,7 @@ export function create(world) {
       one.check.visible = one.met = false;
       one.fresh = true;
       one.s = RUN[i][0];
-      one.size = SIZE;
+      box.scale.setScalar(one.size = SIZE);
       one.soft.set(1);
       one.up = one.rises = one.spin = one.still = one.waits = one.aims = 0;
       one.at.set(x, Math.max(y, ground.height(x, z)) + (round === 1 ? i * SIZE / 2 : 0), z);
@@ -87,7 +93,7 @@ export function create(world) {
     }
   }
   const delivered = () => through > round;
-  function next() {
+  function nextRound() {
     if (!cap) return;
     if (delivered()) { if (!told) found('parcel'); round = Math.min(round + 1, MOST - 1); }
     lay();
@@ -95,7 +101,7 @@ export function create(world) {
 
   // Where it sits. Other toys put things on the car too: a bear on the roof, or a costume over all of it.
   const others = () => group.children.filter(one => one.visible && one !== load && !own.has(one)).map(({ position }) => position);
-  const covered = () => group.children.some(one => one.visible && !before.has(one) && one.position.length() < .1);
+  const covered = () => group.children.some(one => one.visible && !wore.has(one) && one.position.length() < .1);
   function sit() {
     const taken = others(), free = SEATS.find(([, [x, y, z]]) => !taken.some(at => Math.hypot(at.x - x, at.y - y, at.z - z) < ROOM));
     if (!free) return false;
@@ -109,7 +115,8 @@ export function create(world) {
     one.yaw = [.12, -.22, .16][one.i];
     one.up = one.rises = 0;
     one.next = 5 + one.i;
-    if (!calm) { one.soft.set(.5); one.soft.push(-5); drive.push({ y: -2.4 }); shake(.35); }
+    one.soft.set(.5);
+    if (!calm) { one.soft.push(-5); drive.push({ y: -2.4 }); shake(.35); }
     play('thud', { at: car, pitch: 1.1 });
     play('parcel', { at: car, pitch: .8 });
     look.burst?.('dust', 8, roofOf(one.i), { wide: .6, out: 2.4, up: .7 });
@@ -118,19 +125,21 @@ export function create(world) {
     go(one, 'rides');
   }
 
-  /** Up it goes, and out of the picture. */
+  /** Up it goes, and out of the picture. Whoever prefers less motion does not see it fly: it ducks, and then it is on the roof. */
   function fling(one, vx, vz) {
-    one.from.copy(one.box.position);
-    one.fast.set(vx, UP + one.i, vz);
-    play('boing', { at: one.from, pitch: 1.15 + one.i * .15 });
-    play('parcel', { at: one.from, pitch: 1.2 });
+    const { box, from, fast, i } = one;
+    play('parcel', { at: box.position, pitch: 1.2 });
+    if (calm) { hide(one); return; }
+    from.copy(box.position);
+    fast.set(vx, UP + i, vz);
+    play('boing', { at: from, pitch: 1.15 + i * .15 });
     go(one, 'flies');
   }
 
   /** Takes it off the car. From here on its place counts in the world. */
   function takeOff(one) {
     const { box } = one;
-    before = new Set(group.children);
+    wore = new Set(group.children);
     box.updateWorldMatrix(true, false);
     box.matrixWorld.decompose(box.position, turned, there);
     box.quaternion.copy(turned);
@@ -145,7 +154,7 @@ export function create(world) {
   function throwOff(one) {
     takeOff(one);
     one.tilt = 0;
-    if (calm) hide(one); else fling(one, car.vx * .9, car.vz * .9);
+    fling(one, car.vx * .9, car.vz * .9);
   }
 
   function jump(one, fast) { if (!calm && !one.up && (one.does === 'rides' || one.does === 'stays')) { one.rises = fast; one.soft.push(2); } }
@@ -153,25 +162,37 @@ export function create(world) {
   /** Nothing less than a somersault throws it off. */
   const thrown = () => !!(car.flips.pitch || car.flips.roll) || Math.cos(car.pitch) * Math.cos(car.roll) < .35 || car.held && car.y > ground.height(car.x, car.z) + 1;
 
-  /** Hop after hop, with its label to whoever comes. In a pile the upper one leaves first and comes down last. Three of them hop faster, and run along the road. */
+  /** Hop after hop, with its label to whoever comes. In a pile the upper one leaves first and comes down last. Three of them run along the road. */
   function hops(one, dt, away, yaw) {
-    const { box, at, i } = one, runs = round > 1, lead = runs ? 0 : i * .08, beat = runs ? .36 : 1, from = runs ? .08 : .3 - lead, long = runs ? .26 : .54 + 2 * lead;
-    const now = (one.t + (runs ? i * .13 : 0)) % beat, before = now - dt, f = clamp((now - from) / long);
-    if (before < 0) one.soft.push(-3);
-    if (before < from + long && now >= from + long) { one.soft.push(-3); play('parcel', { at, pitch: 1.5, volume: .3 }); }
+    const { box, at, i } = one, runs = round > 1, { beat, from, long, falls } = runs ? STEP : HOP, lead = runs ? 0 : i * .08, up = from - lead, down = from + long + lead;
+    const now = (one.t + (runs ? i * .13 : 0)) % beat, f = clamp((now - up) / (down - up));
+    if (now < dt) one.soft.push(-3);
+    if (now >= down && now - dt < down) { one.soft.push(-3); play('parcel', { at, pitch: 1.5, volume: .3 }); }
     if (f > 0 && f < 1) {
       one.yaw += wrap(yaw - one.yaw) * (1 - Math.exp(-9 * dt));
       if (runs && away > 5 && one.s > STOPS) { const { x, y, z } = road.at(one.s -= RUNS * dt, RUN[i][1]); at.set(x, floor.height(x, z, y + 1), z); }
     }
-    box.position.copy(at).y += (runs ? 26 : 13) / 2 * long * long * f * (1 - f);
+    box.position.copy(at).y += falls / 2 * (down - up) ** 2 * f * (1 - f);
     box.rotation.set(0, one.yaw, 0);
   }
 
-  /** The car does not come to it, so it comes by itself. */
+  /** The car does not come to it, so it comes by itself. If nobody sees it, it is on its way already. */
   function comes(one) {
-    if (calm) { look.burst?.('dust', 10, one.at, { wide: .5, out: 1.5, up: 1 }); play('parcel', { at: one.at }); hide(one); return; }
+    if (!seen(one.at)) { hide(one); return; }
     one.soft.push(-7);
     go(one, 'springs');
+  }
+
+  function springUp(one) {
+    one.tilt = 0;
+    fling(one, 0, 0);
+  }
+  drive.on('land', fast => { if (fast > HARD) all('waits').filter(({ at }) => meets(at).away < SHOCK).forEach(springUp); });
+
+  /** Does the car drive away from the view of the machine, no matter to which side? */
+  function drivesOn() {
+    const { s } = world.here, { yaw } = road.at(s);
+    return (VIEW - s) * (car.vx * Math.sin(yaw) + car.vz * Math.cos(yaw)) > .5;
   }
 
   /** The ring, the way through it, and the small robot in front of it. */
@@ -202,17 +223,18 @@ export function create(world) {
       fling(one, car.vx * .95, car.vz * .95);
     },
     /** Somebody stands there and looks at it, or has gone by. Then it comes by itself. */
-    springs(one) { if (one.t > .24 - one.i * .08) { one.tilt = 0; fling(one, 0, 0); } },
+    springs(one) { if (one.t > .24 - one.i * .08) springUp(one); },
     flies(one) {
       const { from, fast, t, tilt, yaw } = one;
       tumble(one, there.copy(from).addScaledVector(fast, t).setY(from.y + fast.y * t - FALLS / 2 * t * t), tilt - 9 * t, yaw + 5 * t);
-      if (t > LEAVES && !sees(there, SIZE) || t > 2 * LEAVES) hide(one);
+      if (t > FLIES && !seen(there) || t > 2 * FLIES) hide(one);
     },
-    /** The pause. It lasts until the car stands on its wheels again, and nothing covers it. */
+    /** The pause. It lasts until nobody holds the car any more, it stands on its wheels again, and nothing covers it. They come back one after the other. */
     gone(one, dt) {
       const below = parcels[one.i - 1];
-      if (thrown()) one.t = 0;
-      if (one.t < NOTHING || below?.does === 'gone' || below?.does === 'falls' && below.t < .2 || covered() && (one.waits += may() ? dt : 0) < PATIENT || !off && !sit()) return;
+      if (car.held || thrown()) one.t = 0;
+      if (covered() && may()) one.waits += dt;
+      if (one.t < NOTHING || covered() && one.waits < PATIENT || below?.does === 'gone' || below?.does === 'falls' && below.t < .2 || !off && !sit()) return;
       one.waits = 0;
       one.box.visible = true;
       if (calm) land(one); else go(one, 'falls');
@@ -231,7 +253,7 @@ export function create(world) {
       machine ??= findMachine();
       if (!machine || !may() && !one.aims) return;
       const { away, speed, ahead } = meets(machine.ring);
-      if (one.aims) { if ((one.aims -= dt) <= 0) leave(one); } else if (away < CLOSE || ahead > 0 && away < speed * 2.4) { one.aims = AIMS; one.soft.push(-8); }
+      if (one.aims) { if ((one.aims -= dt) <= 0) dive(one); } else if (away < CLOSE || ahead > 0 && away < speed * 2.4) { one.aims = AIMS; one.soft.push(-8); }
     },
     /** Through the ring, like a lion in the circus. */
     dives(one, dt) {
@@ -269,7 +291,7 @@ export function create(world) {
       const { away, yaw } = meets(machine.bot);
       if (calm && one.t < .1) one.yaw = yaw;
       one.yaw += wrap(yaw + [0, .2, -.15][one.order] - one.yaw) * (1 - Math.exp(-5 * dt));
-      if (away > GONE && delivered()) next();
+      if (away > GONE && delivered()) nextRound();
     },
   };
 
@@ -280,9 +302,9 @@ export function create(world) {
     check.scale.setScalar(mix(2.2, .62, f));
   }
 
-  function leave(one) {
+  function dive(one) {
     takeOff(one);
-    if (calm) { look.burst?.('dust', 10, one.from, { wide: .5, out: 1.5, up: 1 }); one.size = LARGE; machine.touch.ring(); arrive(one); tray.add(one.box); go(one, 'stays'); return; }
+    if (calm) { one.size = LARGE; machine.touch.ring(); arrive(one); tray.add(one.box); go(one, 'stays'); return; }
     const far = one.from.distanceTo(machine.ring);
     one.long = .55 + .026 * far;
     one.high = 2 + .3 * far - one.i * 1.6;
@@ -349,7 +371,7 @@ export function create(world) {
       tray.position.copy(bot).y += BACK;
       pile(dt, all('stays').sort((a, b) => a.order - b.order), 0);
       // The words wait until nobody reads any more. Then the robot and its load say goodbye.
-      if (told || !delivered() || !may() || world.here.s < ONWARD || (quiet += dt) < .5) return;
+      if (told || !delivered() || !may() || !drivesOn() || (onward += dt) < .2) return;
       told = true;
       say(LINES[round]);
       found('parcel');
@@ -361,13 +383,13 @@ export function create(world) {
       if (distance < SEES && may()) all('waits').forEach(comes);
       for (const one of parcels) world.later(.05 + one.i * .08, () => jump(one, 2.6));
     },
-    /** A finger calls it, or lets it turn on the roof. */
+    /** A finger calls it, or lets it turn on the roof. No chalk around that one (first: false): it is always in the middle of the picture, and nothing beside the road would ever be circled. */
     get things() {
       return [
         ...all('waits').map(({ box }) => ({ at: box.position, r: .6, touch() { if (may()) all('waits').forEach(comes); } })),
-        ...all('rides').map(one => ({ at: roofOf(one.i + .5), r: .5, touch(at) { play('parcel', { at, pitch: 1.3 }); if (!one.up) one.spin = calm ? 0 : 2 * Math.PI; jump(one, 3.6); } })),
+        ...all('rides').map(one => ({ at: roofOf(one.i + .5), r: .5, first: false, touch(at) { play('parcel', { at, pitch: 1.3 }); if (!one.up) one.spin = calm ? 0 : 2 * Math.PI; jump(one, 3.6); } })),
       ];
     },
-    rest() { off?.(); off = null; next(); },
+    rest() { off?.(); off = null; nextRound(); },
   };
 }

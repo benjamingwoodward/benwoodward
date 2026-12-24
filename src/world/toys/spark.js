@@ -1,5 +1,5 @@
-// "Could cause severe damage … if high enough voltage, prob not." That stands beside the machine in the drawing of my childhood, and here the car can find out. Whoever honks near
-// the machine or drives under it is struck by its spark. In a cartoon one would see the skeleton now. Here one sees the plan: the car and the ground lose their paint and are
+// "Could cause severe damage … if high enough voltage, prob not." That stands beside the machine on Ben's drawing from his childhood, and here the car can find out. Whoever honks near
+// the machine, touches it or drives under it is struck by its spark. In a cartoon one would see the skeleton now. Here one sees the plan: the car and the ground lose their paint and are
 // their own construction drawing for a moment. Then the pad behind the machine turns to its second page, and somebody keeps count.
 // Each time more of the island is a drawing. A car that drives by itself is struck as well, once in every visit, and nothing slows it down.
 import * as T from 'three';
@@ -8,9 +8,9 @@ import { makeSoft } from '../soft.js';
 import { clamp, mix } from './moves.js';
 import { makeBare } from './rub.js';
 
-const HEARS = 14, UNDER = 4.9;                         // meters between the car and the coils: honking counts from here on, and driving under them
+const HEARS = 14, UNDER = 4.9, LEFT = 6.5;             // meters between the car and the coils: honking counts from here on, and driving under them. From here on it has left again
 const LEANS = 17, NEAREST = 6;                         // meters: from here on the sparks lean toward the car, and from here on they lean as far as they can
-const TIRED = 7;                                       // seconds until it strikes again. Then the first page of the pad is back too
+const TIRED = 7;                                       // seconds until it strikes again. Until then no spark hangs in front of the words, and then the first page of the pad is back
 const PASSES = { from: 49.5, to: 54, takes: .5 };      // the road meters where a car that drives by itself is struck, and the seconds that the spark follows it
 
 const ROOF = [0, 1.9, .1], EXHAUST = [1.4, .8, 2.3];   // meters from the middle of the car. The cloud comes out beside it, because nobody would see it in front of its back, see spray.js
@@ -78,7 +78,7 @@ function makeSparks({ look, put, calm }) {
 export function create(world) {
   const { car, road, ground, solids, stage, place, drive, watch, play, look, shake, begin, found, headlights, calm } = world, bare = makeBare(world);
   const home = road.at(57, -5), from = new T.Vector3(), to = new T.Vector3(), sparks = makeSparks(world), tall = makeSpring({ period: .34, calm: .22, at: 1 });
-  let coils = null, moments = null, next = 0, time = 0, strikes = 0, tired = 0, count = 0, over = null, back = null, passed = false;                    // strikes: seconds that the spark still stands
+  let coils = null, moments = null, next = 0, time = 0, strikes = 0, tired = 0, count = 0, over = null, back = null, passed = false, struck = false;     // strikes: seconds that the spark still stands. struck: whoever only stands there afterwards is left alone
   let patches = [], heals = null, healed = 0, idle = 0, leaning = false;                         // patches: circles without paint. heals: how many seconds ago the paint began to come back
   let pad = null, pages = [], marks = [], turned = false, since = 0, stir = 0, wind = 0;         // since: how many seconds ago a page was turned. stir: how much the pages flap
   const closer = makeSoft();                           // where the camera is between its two seats
@@ -168,7 +168,8 @@ export function create(world) {
     const a = road.at(clamp(s - 6.6, 36, 53), 4.2), p = pad?.position ?? home, yaw = pad?.rotation.y ?? 0;
     const first = { at: [a.x, a.y + 2.6, a.z], look: [mix(coils.x, x, .55), mix(coils.y - 1.4, car.y + 1.2, .45), mix(coils.z, z, .55)] };
     const far = Math.hypot(x - p.x, z - p.z), aside = wrap(Math.atan2(x - p.x, z - p.z) - yaw), before = Math.abs(aside) < .9 && far > 3.4;
-    const way = before ? aside + yaw : yaw, u = Math.sin(way), w = Math.cos(way), away = before ? Math.min(far + 2.6, 10.5) : 9.4, left = before ? 2 * smooth(14, 10.5, far) : 0;              // the way from the pad to the camera. From far away it goes past the car, or the coils would hang in front of the words
+    const way = before ? aside + yaw : yaw, u = Math.sin(way), w = Math.cos(way);                // from the pad to the camera
+    const away = before ? Math.min(far + 2.6, 10.5) : 9.4, left = before ? 2 * smooth(14, 10.5, far) : 0;                    // if the car is far away it goes past it, or the coils would hang in front of the words
     const second = { at: [p.x + u * away - w * left, 0, p.z + w * away + u * left], look: [mix(p.x, x, before ? .06 : 0), p.y + 1.9, mix(p.z, z, before ? .06 : 0)] };
     second.at[1] = Math.max(ground.height(second.at[0], second.at[2]), car.y) + (before ? 2.7 : 2);
     const go = what => () => first[what].map((v, i) => mix(v, second[what][i], closer.value));
@@ -248,7 +249,15 @@ export function create(world) {
   function strike() {
     if (moments || tired) return;
     over = begin(end);
-    if (over) run(calm && Math.abs(car.speed) > 3 ? PASS : SHOW);
+    if (!over) return;
+    struck = true;
+    run(calm && Math.abs(car.speed) > 3 ? PASS : SHOW);
+  }
+
+  /** Somebody provokes the machine. */
+  function provoke() {
+    if (!coils || Math.hypot(car.x - coils.x, car.z - coils.z) > HEARS) return;
+    if (world.free) strike(); else if (world.rides && !moments && !tired) run(PASS);
   }
 
   /** Whoever drives on right away gets the answer sooner, while the pad is still in the picture. What has happened already is not repeated. */
@@ -331,22 +340,23 @@ export function create(world) {
         if (time > DROPS && (world.hands.gas || world.hands.brake) && Math.abs(car.speed) > 2.5) hurry();
         return;
       }
-      if (apart < LEANS) lean(dt, apart); else if (leaning) { leaning = false; sparks.hide(); }
+      if (apart > LEFT) struck = false;
       if (tired) return;
+      if (apart < LEANS) lean(dt, apart); else if (leaning) { leaning = false; sparks.hide(); }
       if (turned && !since) turn(false);
-      if (free && apart < UNDER) strike();
+      if (free && apart < UNDER && !struck) strike();
       if (rides && !passed && here.s > PASSES.from && here.s < PASSES.to) { passed = true; run(PASS); }
     },
-    honk() {
-      if (!coils || Math.hypot(car.x - coils.x, car.z - coils.z) > HEARS) return;
-      if (world.free) strike(); else if (world.rides && !moments && !tired) run(PASS);
-    },
+    honk: provoke,
+    /** A finger on the coils does what the horn does. When they cannot reach the car, they crackle as they always do. */
+    get things() { return coils ? [{ at: coils, r: 1.2, stays: true, touch() { provoke(); if (!moments) place('child').life.touch.arc(); } }] : []; },
     rest() {
       if (moments) end();
       patches = [];
+      bare(patches);
       heals = null;
       tired = since = stir = 0;
-      turned = leaning = false;
+      turned = leaning = struck = false;
       sparks.hide();
       lay();
     },

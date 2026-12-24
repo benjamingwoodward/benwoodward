@@ -8,7 +8,7 @@ import { makeSoft } from '../soft.js';
 import { touching } from '../solids.js';
 import { clamp, mix } from './moves.js';
 
-const WIDE = 2.3, DEEP = 1.16;                         // meters, see art/places/toys_drawing.py. Its wide side is as wide as the bumper
+const WIDE = 2.3, DEEP = 1.16, HIGH = .6;              // meters, see art/places/toys_drawing.py. Its wide side is as wide as the bumper
 const HOME = { s: 48.2, side: 2.9 }, RUBBED = [{ s: 45.9, side: 4.5, r: 1.8 }, { s: 47.2, side: 4.1, r: 2 }];               // where it lies, and what it has rubbed out before anybody came: a stripe that leads from the ring to it
 const FROM = 46.8, TO = 58.2, LEFT = -6, RIGHT = 5.2;  // the stretch of the road that it stays on, in road meters and in meters to the right of the middle
 const WAKES = 40, SEEN = 22;                           // meters from the car: it is awake, and it shows what it can do
@@ -85,7 +85,8 @@ function eased(points) {
 
 /** The sketches, one at a time, flat on the ground. show(which, x, z, yaw): there, with its upper end in the direction of yaw. */
 function makeSketch({ look, put, ground }) {
-  const shape = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([], 3)), mesh = new T.Mesh(shape, look.material(VERTEX, FRAGMENT, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+  const shape = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([], 3));
+  const mesh = new T.Mesh(shape, look.material(VERTEX, FRAGMENT, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
   mesh.frustumCulled = mesh.visible = false;
   put(mesh);
   return {
@@ -115,9 +116,9 @@ export function create(world) {
   const start = road.at(HOME.s, HOME.side), spared = SPARED.map(({ s, side, r }) => ({ ...road.at(s, side), r })), patch = RUBBED.map(({ s, side, r }) => ({ ...road.at(s, side), r }));
   const body = { x: 0, y: 0, z: 0, yaw: 0, ux: 1, uz: 0, vx: 0, vz: 0, turn: 0, half: [WIDE / 2, DEEP / 2], radius: 0, size: Math.hypot(WIDE, DEEP) / 2, m: 'rubber' };
   const core = { half: [WIDE / 2 - .15, DEEP / 2 - .15], round: .15 }, box = { half: [.6, 1.835], round: .34 }, before = { x: 0, z: 0, yaw: 0, cuts: -1 }, hit = {};             // the car, as in ../drive.js
-  const squeezed = makeSpring({ period: .32, calm: .3 }), heading = makeSoft(), rises = makeSoft(), sketch = makeSketch(world);
+  const squeezed = makeSpring({ period: .32, calm: .3 }), heading = makeSoft(), rises = makeSoft(), sketch = makeSketch(world), middle = new T.Vector3();
   let eraser = null, time = 0, near = null;
-  let last = -Infinity, touched = false, meets = false, atHome = true, depth = 0, nx = 0, nz = 1, slips = 0;       // last: when it was pushed. depth: how far it is squeezed, and (nx, nz): in which direction
+  let last = -Infinity, touched = false, meets = false, atHome = true, depth = 0, nx = 0, nz = 1, slips = 0;       // last: when it was pushed or touched. depth: how far it is squeezed, and (nx, nz): in which direction
   let itches = 0, scrub = 0;                                                                      // seconds until it rubs by itself, and how long it still does
   let spots = [], fresh = true, way = 0, rubbed = 0, sound = 0, gone = 0, turns = 0;              // way: meters since the last circle. turns: how often somebody has begun to push it
   let hidden = null;                                                                              // where a sketch lies that nobody has seen yet
@@ -186,7 +187,7 @@ export function create(world) {
       const back = (hard * WEIGHT + Math.max(car.vx * nx + car.vz * nz, 0) * HEAVY) * h;
       drive.push({ x: -nx * back, z: -nz * back });
     }
-    touched = true;
+    if (Math.abs(car.speed) > .2) touched = true;                                               // and not when it only leans on a car that stands
     if (Math.abs(nz * box.ux - nx * box.uz) < .8) return;                                       // not at one of its bumpers
     const aside = car.vx * box.ux + car.vz * box.uz + spin * behind;
     drift(slips ? aside + slips * SLIPS : clamp(aside - off * CENTERS, -ALONG, ALONG), HOLDS * (slips ? 2 : 1) * h);
@@ -252,14 +253,15 @@ export function create(world) {
     return Math.hypot(body.x - x, body.z - z);
   }
 
-  /** Puts the model where the body is: it follows the ground, and gives way like rubber. When it itches, it rubs a little to and fro. */
+  /** Puts the model where the body is: it follows the ground, and gives way like rubber. When it itches, it rubs a little to and fro and leans on its worn end. */
   function pose(dt) {
-    const { ux, uz } = body, t = SCRUBS - scrub, itch = scrub ? STROKE * Math.sin(t * 16.4) * smooth(0, .12, t) * smooth(0, .3, scrub) : 0, x = body.x + ux * itch, z = body.z + uz * itch;
+    const { ux, uz } = body, t = SCRUBS - scrub, far = scrub ? STROKE * smooth(0, .12, t) * smooth(0, .3, scrub) : 0, itch = far * Math.sin(t * 16.4), x = body.x + ux * itch, z = body.z + uz * itch;
     const height = (a, b) => ground.height(x + ux * a - uz * b, z + uz * a + ux * b), left = height(-.9, 0), right = height(.9, 0), front = height(0, .45), rear = height(0, -.45);
     const soft = squeezed.step(dt, depth), wide = Math.abs(nx * ux + nz * uz), deep = Math.abs(nz * ux - nx * uz);
     body.y = (left + right + front + rear) / 4;
     eraser.position.set(x + nx * soft / 2, body.y, z + nz * soft / 2);
-    eraser.rotation.set(-Math.atan2(front - rear, .9), body.yaw, Math.atan2(right - left, 1.8) - itch * .35);
+    middle.copy(eraser.position).y += HIGH / 2;
+    eraser.rotation.set(-Math.atan2(front - rear, .9), body.yaw, Math.atan2(right - left, 1.8) - (far + itch) * .2);
     eraser.scale.set(1 - soft * wide / WIDE, 1 + soft * .4, 1 - soft * deep / DEEP);
   }
 
@@ -277,6 +279,15 @@ export function create(world) {
     Object.assign(one, { spot, size: .8 + Math.random() * .7, visible: true });
   }
 
+  /** The paint comes off here, but not from what is spared. Returns the new circle, if there is one. */
+  function wipe(x, z) {
+    const r = Math.min(SPOT, ...spared.map(one => Math.hypot(one.x - x, one.z - z) - one.r)), spot = { x, z, r };
+    if (r < 1.5 || near.side > DRY) return null;
+    spots.push(spot);
+    fresh = true;
+    return spot;
+  }
+
   /** It has moved so many meters, and the paint comes off behind it. */
   function rub(meters, dt) {
     const fast = Math.hypot(body.vx, body.vz);
@@ -285,12 +296,10 @@ export function create(world) {
     if (fast > .8 && sound < 0) { sound = .42; play('rub', { at: body, pitch: .8 + fast * .05, volume: Math.min(.4 + fast * .12, 1) }); }
     if (way < EVERY || fast < .1) return;
     way = 0;
-    const x = body.x - body.vx / fast * BEHIND, z = body.z - body.vz / fast * BEHIND, r = Math.min(SPOT, ...spared.map(one => Math.hypot(one.x - x, one.z - z) - one.r)), spot = { x, z, r };
+    const x = body.x - body.vx / fast * BEHIND, z = body.z - body.vz / fast * BEHIND, spot = wipe(x, z);
     flakes(9, x, z);
-    if (r < 1.5 || near.side > DRY) return;
+    if (!spot) return;
     if (hidden && Math.hypot(hidden.x - x, hidden.z - z) < 1.2) { Object.assign(spot, hidden, { r: AROUND }); hidden = null; }
-    spots.push(spot);
-    fresh = true;
     if (!calm) for (let i = turns > 1 ? 2 : 1; i > 0; i--) crumble(spot);
   }
 
@@ -301,6 +310,7 @@ export function create(world) {
     const [spot] = spots.splice(0, 1);
     for (const one of crumbs) if (one.spot === spot) one.size = 0;
     fresh = true;
+    stage.tell('stirs', DRIES);
     if (!spots.length) world.later(DRIES, () => { if (!spots.length) sketch.hide(); });
   }
 
@@ -341,16 +351,24 @@ export function create(world) {
 
   /** It rubs a little by itself, so that everybody sees what it is. */
   function scratch() {
-    if (scrub || touched) return;
+    if (scrub || touched) return false;
     scrub = SCRUBS;
     itches = ITCHES;
     play('rub', { at: body, volume: .6 });
     for (const side of calm ? [] : [-1, 1]) flakes(7, body.x + body.ux * side, body.z + body.uz * side, { wide: .3, up: 2.6 });
+    return true;
+  }
+
+  /** A finger makes it rub too, and then the paint comes off all around it. */
+  function touch() {
+    if (!scratch()) return;
+    last = time;
+    wipe(body.x, body.z);
   }
 
   return {
     at: { x: start.x, z: start.z }, r: WAKES,
-    things: [{ at: body, r: 1.3, stays: true, touch: scratch }],
+    get things() { return eraser ? [{ at: middle, r: 1.3, stays: true, touch }] : []; },
     enter() { fresh = true; },
     leave() { this.rest(); bare([]); },
     tick(dt, distance) {

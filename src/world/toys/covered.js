@@ -13,29 +13,37 @@ const LONG = 6.6;                                      // meters: the pencil
 const SLEEPS = .62, LIES = .06, FOOT = [.8, -3.1, .3]; // it leans on the barrier from behind, so steep in radians, or lies there. And where its other end stands
 const HANGS = 3.4, SHUT = [.22, 1.9];                  // meters from the roof of the car up to the top of the umbrella, and how wide and tall the umbrella is when it is closed, see ../places/top.js
 const ROOF = [0, 1.86, .1], AXLE = 1.275;              // meters: where the umbrella takes the car, and half the way between its axles
-const BEGINS = -1.7, ENDS = 18.6, SHADE = 6, BACK = -4.4;                    // meters from the barrier along the drawn road: where it takes the car, where the car notices that there is no road any more, how far it goes for less motion, and where it is free again if the visitor changes their mind
+/** Meters from the barrier along the drawn road: where it takes the car, where the car notices that there is no road any more, how far it goes for less motion, and where it is free again if the visitor changes their mind. */
+const BEGINS = -1.7, ENDS = 18.6, SHADE = 6, BACK = -4.4;
 const FAST = 7, CRAWLS = 2.6;                          // m/s on the drawing, with and without gas
-const LEAD = 8, CLOSE = 3.6;                           // meters: so far ahead of the car the pencil would like to be, and so close the car may come
+const LEAD = 7, CLOSE = 3.6;                           // meters: so far ahead of the car the pencil would like to be, and so close the car may come
 const ASIDE = 3.8;                                     // meters that the barrier goes to the side
 const LEAVES = .35, RETURNS = 1.2;                     // seconds in which the road that was drawn there before runs away, and in which it comes back
 const FALLS = 1.1;                                     // seconds that the pencil needs to fall down and to understand
 const STARES = 1.05, LOOKS = .6;                       // seconds that the car stands in the empty air, and how long before the end of them it looks down
-const LANDS = 454.4;                                   // the road meter where the umbrella puts it down
+const LANDS = 452;                                     // the road meter where the umbrella puts it down: in the middle of the ring
 const LEAVE = 1.7;                                     // seconds that the gulls stay
 
 /**
- * Where the camera stands, what it looks at (or else at the car), and in how many seconds it goes there: to the side, up and back. First it keeps beside the car while that drives out, until it waits
- * beyond the end of the drawing and a little below it: from there it sees the face of the car, behind it the pencil, and far behind both the lighthouse with its umbrella. Then it rises, and flies over
- * the pencil until it is in front of the barrier, and the car hangs in front of the rising sun, above the words. And at last it goes down the road, when everybody comes home.
+ * Where the camera stands (at), what it looks at (look, or else the car), and in how many seconds it goes there (slow): to the side, up and back. above: at first it looks so many meters higher,
+ * because the umbrella needs room. car: where the car hangs by then.
+ *   out       it keeps beside the car while that drives out, until it waits beyond the end of the drawing and a little below it. From there it sees the face of the car, behind it the pencil,
+ *             and far behind both the lighthouse with its umbrella
+ *   poster    it rises and flies over the pencil until it is in front of the barrier, and the car hangs in front of the rising sun, above the words
+ *   home      it goes down the road, when everybody comes home
  */
 const SHOTS = {
   lens: 38,
   out: { from: { at: [-11, 17.8, -11.5], look: [.5, 17.2, -8.8] }, at: [-1, 12.5, -29], look: [9.2, 16.8, -20], slow: [.5, .5, .5] },
-  poster: { at: [-5.6, 18.5, -2.5], slow: [1, .45, 1.05], car: { x: 6.3, y: 18.65, z: -13.85, yaw: 1.2 } },
-  home: { at: [-15.4, 19, 4.6], look: [-5, 17.6, -4.4], slow: [1.1, 1.1, 1.1] },
+  poster: { at: [-5.6, 18.5, -2.5], slow: [1, .45, 1.05], above: 1.7, car: { x: 6.3, y: 18.65, z: -13.85, yaw: 1.2 } },
+  home: { at: [-17, 20.8, 6.5], look: [-6.4, 17.4, -2.7], slow: [1.1, 1.1, 1.1] },
 };
 /** The same for a phone that is held upright: its picture is narrow. */
-const UPRIGHT = { ...SHOTS, lens: 46, out: { ...SHOTS.out, look: [9.6, 16.8, -20.6] }, poster: { ...SHOTS.poster, car: { x: 4.2, y: 18.65, z: -11.8, yaw: 1.2 } } };
+const UPRIGHT = {
+  ...SHOTS, lens: 46,
+  out: { ...SHOTS.out, from: { ...SHOTS.out.from, look: [1.3, 17.2, -9.9] }, look: [9.6, 16.8, -20.6] },
+  poster: { ...SHOTS.poster, car: { x: 4.2, y: 18.65, z: -11.8, yaw: 1.2 } },
+};
 
 /** What is different for whoever comes back. deep: how many meters the car falls. late: the umbrella had to hurry. oops: the pencil has a word to say, and then the wind turns the umbrella inside out. */
 const ROUNDS = [
@@ -457,7 +465,7 @@ export function create(world) {
       at.roll = down * .012 * Math.sin(time * 38);                                                // it holds its breath
       at.rolls = ride.speed;
       return at;
-    }, { stands: true, loose: .3, keeps: Infinity, ends: how => { if (how === 'dropped') { if (phase === 'nothing') drops(); else closes(); } else if (over) end(); } });
+    }, { stands: true, loose: .3, keeps: Infinity, ends: how => { if (how !== 'dropped') gives(how); else if (phase === 'nothing') drops(); else closes(); } });
     go('rides');
   }
 
@@ -481,7 +489,7 @@ export function create(world) {
       Object.assign(air, air.way(t - air.begins));
       const swings = GRAVITY * caught / n * Math.exp(-3 * since) * Math.sin(n * since), puffs = late ? .3 * pants(since) : 0, sinks = oops ? 1.1 * smooth(.95, 1.4, since) * (1 - smooth(1.8, 3, since)) : 0;
       return { x: air.x, y: air.y - swings - puffs - sinks, z: air.z, yaw: air.yaw + air.turn.follow(phase === 'hangs' ? -.5 * clamp(steer, -1, 1) : 0, .8, dt), rolls: gas * 9 };                       // the wheels still turn
-    }, { by: ROOF, loose: .8, keeps: Infinity, ends: how => { if (how === 'dropped') lands(); else if (over) end(); } });
+    }, { by: ROOF, loose: .8, keeps: Infinity, ends: how => { if (how !== 'dropped') gives(how); else lands(); } });
     go('falls');
     play('slidedown', { at: car, pitch: late ? .8 : 1 });
   }
@@ -491,7 +499,7 @@ export function create(world) {
   function comesHome() {
     const { home } = things.sign, { x, y, z, yaw } = road.at(LANDS);
     go('returns');
-    fly([{ t: 1.3, x: home.x + .3, y: home.y + 2.95 + ROOF[1], z: home.z - .2, yaw: 1.8 }, { t: 2.7, x, y: y + ROOF[1], z, yaw: yaw + Math.PI }, { t: 2.8 }], true);
+    fly([{ t: 1.3, x: home.x + .3, y: home.y + 2.95 + ROOF[1], z: home.z - .2, yaw: 1.8 }, { t: 2.9, x, y: y + ROOF[1], z, yaw: yaw + Math.PI }, { t: 3 }], true);
     birds = Math.max(birds, LEAVE);
     frame('home');
     play('gust', { at: car, pitch: 1.2 });
@@ -515,6 +523,12 @@ export function create(world) {
     done?.();
   }
 
+  /** Somebody else needs the car. Far out in the air it is above another part of the road, and that would begin to tell its story. So the car is back on the summit at once. */
+  function gives(how) {
+    if (how === 'freed' && ride.s > SHADE) drive.place(LANDS);
+    if (over) end();
+  }
+
   /** It is over right now, and everything is as it was. */
   function end() {
     closes();
@@ -532,10 +546,11 @@ export function create(world) {
   // ---------------------------------------------------------------- the camera
 
   const eye = [0, 1, 2].map(() => makeSoft()), aim = [0, 1, 2].map(() => makeSoft());
-  let shot = null;
+  let shot = null, age = 0;                             // age: for how many seconds it has been this shot
   /** The camera goes to one of SHOTS, or stays there. What it looks at is never far below or above the car. */
   function frame(name) {
     const shots = world.stage.camera.aspect < 1 ? UPRIGHT : SHOTS;
+    if (shot !== shots[name]) age = 0;
     shot = shots[name];
     if (back || calm) return;
     const goal = (a, b) => a.map((one, k) => mix(one, b[k], smooth(0, ENDS - 3, ride.s + ride.speed * SHOTS.out.slow[k])));                               // a soft value is late by this much
@@ -545,9 +560,9 @@ export function create(world) {
     let then = 0;
     back = watch({
       at(t) {
-        const dt = Math.min(t - then, .1), to = looks();
+        const dt = Math.min(t - then, .1), to = looks(), above = (shot.above ?? 0) * (1 - smooth(1, 2.4, age += dt));
         then = t;
-        to[1] = clamp(to[1], car.y + 1.25, car.y + 3.2);
+        to[1] = clamp(to[1], car.y + 1.25 + above, car.y + 3.2) + (phase === 'falls' && now.oops ? 1.3 : 0);         // an umbrella that is inside out is taller
         aim.forEach((one, k) => one.follow(to[k], phase === 'falls' ? .25 : shot.look ? shot.slow[k] : .4, dt));
         return from().map((one, k) => eye[k].follow(one, shot.slow[k], dt));
       },
@@ -567,11 +582,12 @@ export function create(world) {
     /** The barrier has noticed the car, and steps aside. The pencil falls down, and gets to work. */
     opens(dt) {
       const { s, side, yaw } = placed(), { gas, steer } = world.hands, turned = wrap(car.yaw - yaw), startled = time < .32, hurry = clamp(-s / Math.max(car.speed, 3) * .8, .35, 1);
+      const comes = Math.abs(side) < 3 && Math.abs(turned) < .6 && (Math.abs(steer) < .6 || steer * turned > -.2);         // or else the visitor steers away, and nobody holds them back
       moveSign(dt, startled ? 0 : clamp(side + 2.9, ASIDE, 6), { seconds: hurry, nods: startled ? .3 : 0, jumps: startled && !calm ? .3 * Math.sin(time * Math.PI / .32) : 0 });
       if (pen.does === 'sleeps' && time < .5) leans(dt, SLEEPS); else works(dt, s);
       Object.assign(ride, { s, speed: car.speed });
-      if (s > -5 && gas > .1) frame('out'); else if (s < -6 || car.speed < .5) follows();
-      if (s > BEGINS && s < 6 && Math.abs(side) < 3 && Math.abs(turned) < .6 && (Math.abs(steer) < .6 || steer * turned > -.2)) rides();
+      if (comes && s > -5 && gas > .1) frame('out'); else if (!comes || s < -6 || car.speed < .5) follows();
+      if (comes && s > BEGINS && s < 6) rides();
       else if (time > 7 || !world.free || s < -18) closes();
     },
     rides(dt) {
@@ -607,7 +623,7 @@ export function create(world) {
     },
     rises(dt) {
       floats(dt);
-      if (time > 1.7) { go('hangs'); world.say(now.words); }
+      if (time > 2) { go('hangs'); world.say(now.words); }
       else if (world.hands.brake > .3) comesHome();
     },
     /** The picture to remember. */
@@ -662,7 +678,7 @@ export function create(world) {
       rests = 0;
       fresh ||= world.hands.gas < .1;
       if (free && here.s > 455.2) seen = 2;                                                       // nobody gets there before the ending
-      if (!phase && (here.s < HOME || Math.abs(here.side) > 13)) seen = 0;
+      if (!over && (here.s < HOME || Math.abs(here.side) > 13)) seen = 0;
       if (seen && !things) fetch();
       if (!things) return;
       const { pencil, snores } = things;
@@ -688,6 +704,7 @@ export function create(world) {
     rest() {
       if (phase) end();
       seen = rests++ || world.here.s < SUMMIT ? 0 : seen + 1;
+      if (seen < 2 && things) shows(false);                                                       // the ending is as quiet as the first time
     },
   };
 }

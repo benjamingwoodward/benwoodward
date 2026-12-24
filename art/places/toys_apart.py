@@ -1,5 +1,5 @@
 """What the notebook needs to take the car apart: what is under its skin (all in the car's own place, so nothing has to be fitted), the paper car that waits on the page,
-a ruler as a ramp, a pencil, and the one screw that is left over.
+a ruler as a ramp, a pencil, the one screw that is left over, and the exhaust that this screw should have held.
 
     python places/toys_apart.py       writes build/toys_apart.npz
 """
@@ -35,7 +35,7 @@ with k.node('engine'):
     for y in (1.02, 1.22, 1.42):
         k.tube([(-.18, y, 1.00), (-.38, y, 1.02), (-.42, y, .80)], .042, col=COPPER, n=5, round=False, m='metal')
         k.tube([(.18, y, .96), (.34, y, .90), (.36, y - .05, .66)], .040, col=PIPE, n=5, round=False, m='metal')
-    k.cyl(.13, .15, (-.05, .92, 1.10), col=AMBER, b=0, n=10)                                                             # the air filter
+    k.cyl(.13, .13, (-.05, .92, 1.00), col=AMBER, b=0, n=10)                                                             # the air filter, just below the hood
     with k.at(0, 1.62, .78, rx=90):
         k.cyl(.10, .07, col=DARK, b=0, n=10, mid=True)
         for i in range(6):
@@ -63,6 +63,12 @@ with k.node('lining'):                                  # the inside of the tail
     with k.at(-.604, .065, 0): block(k, 1.12, .05, .44, (0, 0, .78), col=TAN, skip='f'); block(k, .62, .02, .22, (0, .03, .88), col=SEAM, skip='f'); block(k, 1.06, .04, .46, (0, 0, 1.24), col=DARK, skip='fb', top=(.9, 1))
 with k.node('hub'):                                     # the inside of the spare wheel, from the middle of its back. On the car the tailgate hides it
     k.cyl(.20, .05, (0, -.055, 0), (90, 0, 0), STEEL, b=0, n=12, mid=True, m='metal'); k.cyl(.08, .10, (0, -.055, 0), (90, 0, 0), DARK, b=0, n=8, mid=True)
+
+with k.node('exhaust'):                                 # it lies along -y, and its front end is at the origin
+    k.tube([(0, 0, .02), (0, -.30, .02), (0, -.46, 0)], .062, col=STEEL, n=8, round=False, m='metal')
+    with k.at(0, -.42, 0, rx=90): k.lathe([(0, 0), (.08, 0), (.17, .05), (.19, .10), (.19, .52), (.17, .57), (.08, .62), (0, .62)], col=COPPER, n=14, m='metal', smooth=34)
+    for y in (-.56, -.90): k.cyl(.205, .05, (0, y, 0), (90, 0, 0), DARK, b=0, n=14, mid=True, m='metal')                 # the straps
+    k.tube([(0, -1.00, 0), (0, -1.32, .03)], .078, col=STEEL, n=10, round=False, m='metal'); k.cyl(.056, .01, (0, -1.318, .03), (90, 0, 0), DARK, b=0, n=10)
 
 
 # ---------- the drawing of the car ----------

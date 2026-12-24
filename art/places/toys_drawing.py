@@ -89,4 +89,32 @@ for i, (a, b) in enumerate(zip(CUTS, CUTS[1:])):         # the page on top of it
 
 with k.node('mark'), k.at(k=BIG): ribbon(k, upright(0), [(.02, 0), (-.02, -.19), (.012, -.43)], .08, INK, 9, .012)          # one more try. It is counted at the bottom of the page
 
+
+# ---------- what drives the car ----------
+FUR, CREAM, ROSE = '#eb9a3c', '#fff0d8', '#f2919c'
+BIGGER, HAIRS = 1.5, 78                                  # it fills its wheel: .93 long
+MIDDLE, HALF = np.array((0, -.03, .205)), np.array((.135, .250, .150))         # of the body that its hair stands on
+
+def belly(P, C):
+    """Cream below and golden above, without a line between them."""
+    t = np.clip((.150 + .22 * np.maximum(-.05 - P[:, 1] / BIGGER, 0) - P[:, 2] / BIGGER) / .05 + .5, 0, 1)[:, None]; return C * (1 - t) + lin(CREAM) * t
+
+with k.node('hamster'), k.at(k=BIGGER):                 # it stands on the ground
+    lit = dict(m='sign', glow=.55)                       # it is dark in there
+    k.ball(.155, (0, .045, .178), k=(.96, 1.36, 1), col=FUR, n=3, grad=belly, **lit); k.ball(.124, (0, -.17, .235), k=(1.04, 1.04, .96), col=FUR, n=3, grad=belly, **lit); k.ball(.034, (0, .262, .150), col=ROSE, n=1, **lit); k.ball(.021, (0, -.301, .226), col=ROSE, n=1, **lit)
+    for s in (-1, 1):
+        k.ball(.066, (s * .058, -.222, .196), col=CREAM, n=2, **lit); k.ball(.027, (s * .092, -.250, .268), col=INK, n=1, m='sign')
+        k.ball(.054, (s * .086, -.125, .338), k=(1, .45, 1), col=FUR, n=2, **lit); k.ball(.036, (s * .087, -.146, .340), k=(1, .35, 1), col=ROSE, n=1, **lit)
+
+with k.node('paw'), k.at(k=BIGGER):                     # hangs from its hip
+    k.tube([(0, 0, .02), (0, .006, -.075)], [.040, .026], col=FUR, n=5, round=False, **lit); k.ball(.034, (0, -.016, -.084), k=(.9, 1.5, .62), col=ROSE, n=1, **lit)
+
+with k.node('fright'), k.at(k=BIGGER):                  # its hair stands on end, and it cannot believe its eyes
+    for i in range(HAIRS):
+        z = 1 - 1.45 * (i + .5) / HAIRS; a = i * 2.39996; d = np.array((math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)); out = d / HALF; out /= np.linalg.norm(out)
+        if d[1] < -.72: continue                        # its face stays free
+        u = np.cross(out, (0, .3, 1)); u /= np.linalg.norm(u); v = np.cross(out, u); foot = MIDDLE + d * HALF * .93; tip = foot + out * (.165 + .045 * math.sin(i * 5.1))
+        k.mesh([*(foot + .031 * (math.cos(b) * u + math.sin(b) * v) for b in (0, math.tau / 3, 2 * math.tau / 3)), tip], [(0, 1, 3), (1, 2, 3), (2, 0, 3)], col=FUR, smooth=0, **lit)
+    for s in (-1, 1): k.ball(.058, (s * .086, -.252, .282), col='#ffffff', n=2, **lit); k.ball(.020, (s * .106, -.303, .284), col=INK, n=1, m='sign')
+
 if __name__ == '__main__': k.save()

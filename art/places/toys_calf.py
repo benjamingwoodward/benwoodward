@@ -9,20 +9,28 @@ from sculpt import *
 import animals
 
 k = animals.k = Kit('toys_calf', alone=True, later=True)
-COAT, BACK, CREAM, WHITE, LEG, HOOF, NOSE, VELVET = '#e3b583', '#bd8452', '#fdebd0', '#fff8ec', '#a06b44', '#3a2821', '#38231f', '#7d4f36'
-RED, CARD, INK, HAY = '#d8362a', '#dcb882', '#1d1a1c', '#e8bd5a'
-FUR = dict(glow=.07)                                                                       # they stand in the shade most of the time, and shall be seen in the dusk too
+COAT, BACK, CREAM, WHITE, LEG, HOOF, NOSE, VELVET = '#bd8350', '#7f5030', '#fbe6c6', '#fff8ec', '#75482d', '#2f211c', '#2c1b18', '#63402b'
+RED, CARD, INK, HAY = '#d8362a', '#ecd3a2', '#1d1a1c', '#e8bd5a'
+FUR = dict(glow=.06)                                                                       # they stand in the shade most of the time, and shall be seen in the dusk too
 
 with k.node('body'):
-    c = Clay().limb([(0, -.36, .015, .175, .165), (0, -.16, -.005, .195, .185), (0, .08, -.010, .200, .185), (0, .28, .020, .185, .160), (0, .36, .050, .150, .130)], 0)
-    c.egg((.095, -.30, -.040), (.090, .150, .150), melt=.06, both=True).egg((.095, .24, -.030), (.075, .110, .150), melt=.06, both=True).egg((0, -.04, -.090), (.150, .260, .120))
-    c.limb([(0, .34, .080, .120), (0, .42, -.020, .115, .110), (0, .38, -.150, .070)], .06).limb([(0, -.48, .080, .042), (0, -.56, .160, .056, .050), (0, -.57, .260, .030)], .03)
-    flesh(k, c, *c.mesh(620, .016), COAT, [(BACK, lambda P: .150 - P[:, 2] + .6 * np.abs(P[:, 0]), .10), (CREAM, lambda P: P[:, 2] + .130, .06), (WHITE, near((0, .47, -.06), (.120, .130, .190)), .05), (WHITE, near((0, -.55, .06), (.125, .120, .230)), 0)], **FUR)
+    c = Clay().limb([(0, -.30, .010, .185, .176), (0, -.10, -.015, .215, .206), (0, .10, -.015, .218, .204), (0, .27, .015, .195, .168), (0, .34, .050, .150, .130)], 0)
+    c.egg((.102, -.265, -.045), (.100, .165, .172), melt=.06, both=True).egg((.100, .235, -.040), (.080, .120, .160), melt=.06, both=True).egg((0, -.02, -.110), (.150, .230, .110))
+    c.limb([(0, .33, .080, .120), (0, .42, -.020, .118, .112), (0, .38, -.150, .070)], .06)
+    flesh(k, c, *c.mesh(620, .016), COAT, [(BACK, lambda P: .160 - P[:, 2] + .7 * np.abs(P[:, 0]), .10), (CREAM, lambda P: P[:, 2] + .135, .06), (WHITE, near((0, .47, -.06), (.120, .130, .190)), .05), (WHITE, near((0, -.50, -.02), (.150, .110, .190)), 0)], m='leaf', **FUR)
+
+with k.node('tail'):                                                                       # it points away from the body
+    c = Clay().limb([(0, .030, 0, .040), (0, -.060, .040, .062, .056), (0, -.120, .120, .034)], 0); flesh(k, c, *c.mesh(90, .014), WHITE, **FUR)
 
 with k.node('neck'):
     c = Clay().limb([(0, -.020, -.020, .135, .125), (0, .070, .120, .118, .106), (0, .120, .240, .108, .098)], 0)
-    flesh(k, c, *c.mesh(170, .016), COAT, [(CREAM, lambda P: .5 * P[:, 2] - P[:, 1] + .100, .05)], **FUR)
-    with k.at(0, .055, .100, rx=-28): k.tube([(.126 * math.cos(a), .140 * math.sin(a), 0) for a in (i * math.tau / 10 for i in range(10))], .030, col=RED, n=5, round=False, closed=True, m='cloth', glow=.10)
+    flesh(k, c, *c.mesh(170, .016), COAT, [(CREAM, lambda P: .5 * P[:, 2] - P[:, 1] + .100, .05)], m='leaf', **FUR)
+    with k.at(0, .055, .095, rx=-26): k.tube([(.128 * math.cos(a), .142 * math.sin(a), .012 * math.cos(a * 2)) for a in (i * math.tau / 12 for i in range(12))], .056, col=RED, n=6, round=False, closed=True, m='cloth', glow=.12)
+    k.ball(.062, (.150, .070, .040), col=RED, n=1, m='cloth', glow=.12)
+
+with k.node('end'):                                                                        # one half of the end of the scarf. Two of them hang one from the other
+    k.slab([(-.056, .020), (.056, .020), (.066, -.170), (-.066, -.170)], .036, col=RED, b=.010, seg=1, m='cloth', glow=.12)
+    k.slab([(-.070, -.095), (.070, -.095), (.072, -.140), (-.072, -.140)], .044, col=CREAM, b=0, m='cloth', glow=.10)
 
 with k.node('head'):
     c = Clay().egg((0, .060, .090), (.158, .152, .142)).egg((.070, .125, .025), (.082, .088, .078), melt=.05, both=True)
@@ -30,7 +38,7 @@ with k.node('head'):
     c.limb([(.070, .010, .195, .034), (.092, -.010, .285, .032)], .02, both=True).limb([(0, .030, .210, .036), (.012, .092, .275, .028), (.030, .152, .276, .012)], .02)
     flesh(k, c, *c.mesh(1050, .010), COAT, [(BACK, lambda P: .185 - P[:, 2], .07), (CREAM, lambda P: .205 - P[:, 1] - .6 * np.maximum(.03 - P[:, 2], 0), .03), (CREAM, near((.096, .180, .095), (.076, .080, .074)), .02), (CREAM, near((-.096, .180, .095), (.076, .080, .074)), .02),
         (VELVET, near((.090, -.010, .285), (.062, .062, .072)), .02), (VELVET, near((-.090, -.010, .285), (.062, .062, .072)), .02)], **FUR)
-    k.ball(1, (0, .322, .028), k=(.058, .036, .042), col=NOSE, n=2, gloss=.6)
+    k.ball(1, (0, .322, .028), k=(.062, .040, .046), col=NOSE, n=2, gloss=.6)
     k.tube([(-.050, .285, -.030), (-.022, .325, -.036), (.022, .325, -.036), (.050, .285, -.030)], .009, col=NOSE, n=4)
 
 with k.node('eyes'):                                                                       # squeezed from above they are closed
@@ -41,10 +49,10 @@ with k.node('eyes'):                                                            
 with k.node('ear'): animals.ear(.280, .076, COAT, '#f6c3a8', faces=150)
 
 with k.node('thigh'):
-    c = Clay().limb([(0, 0, .010, .090, .070), (0, .004, -.130, .070, .058), (0, 0, -.270, .050, .046)], 0); flesh(k, c, *c.mesh(130, .012), COAT, [(LEG, lambda P: P[:, 2] + .17, .12)], **FUR)
+    c = Clay().limb([(0, 0, .010, .092, .072), (0, .004, -.130, .074, .062), (0, 0, -.270, .054, .050)], 0); flesh(k, c, *c.mesh(130, .012), COAT, [(LEG, lambda P: P[:, 2] + .17, .12)], **FUR)
 with k.node('shin'):
-    c = Clay().limb([(0, 0, 0, .054, .048), (0, 0, -.130, .042, .040), (0, .004, -.220, .046, .044)], 0); flesh(k, c, *c.mesh(110, .012), LEG, [(CREAM, lambda P: P[:, 2] + .175, .04)], **FUR)
-    k.cyl(.060, .090, (0, .016, -.310), col=HOOF, b=0, n=8, r2=.044)
+    c = Clay().limb([(0, 0, 0, .058, .052), (0, 0, -.130, .047, .045), (0, .004, -.220, .052, .050)], 0); flesh(k, c, *c.mesh(110, .012), LEG, [(CREAM, lambda P: P[:, 2] + .185, .03)], **FUR)
+    k.cyl(.070, .090, (0, .018, -.310), col=HOOF, b=0, n=8, r2=.050)
 
 
 # ---------- the words on the cards ----------
@@ -63,11 +71,11 @@ def write(k, word):
                     with k.at((x0 + x1) / 2, 0, (z0 + z1) / 2, ry=math.degrees(math.atan2(x1 - x0, z1 - z0))): k.slab([(-.022, -long / 2), (.022, -long / 2), (.022, long / 2), (-.022, long / 2)], .012, col=INK, b=0, m='sign', glow=.04)
 
 def card(name, word):
-    """A piece of cardboard that hangs from the red ribbon around the neck."""
+    """A piece of cardboard with two loops of red wool, by which it hangs from the scarf."""
     with k.node(name), k.at(rz=180):
         k.box(.66, .030, .36, (0, 0, -.40), col=CARD, b=0, m='sign', glow=.10)
         write(k, word)
-        for s in (1, -1): k.tube([(s * .27, 0, -.08), (s * .11, 0, .10)], .014, col=RED, n=4, round=False, glow=.10)
+        for s in (1, -1): k.tube([(s * .23, 0, -.25), (s * .17, 0, -.13), (s * .11, 0, -.25)], .016, col=RED, n=4, round=False, glow=.10)
 
 card('mom', 'MOM'); card('kid', 'KID')
 with k.node('thx'): write(k, 'THX')                                                         # for the back of the first card, but nobody shall see that too early

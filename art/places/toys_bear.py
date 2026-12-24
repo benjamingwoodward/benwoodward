@@ -50,7 +50,7 @@ with k.node('cart'):                                          # the middle of it
 with k.node('tire'):                                          # turns around x
     with k.at(ry=90, k=.42): tire(k)
 with k.node('bale'):                                          # pressed hay with two red strings, as along the track in the valley
-    k.box(.96, .50, .46, col=HAY, m='wood', b=.07, seg=1)
-    for u in (-.25, .25): k.box(.07, .53, .49, (u, 0, -.015), col='red', m='cloth', b=0)
+    k.box(1.20, .62, .58, col=HAY, m='wood', b=.08, seg=1)
+    for u in (-.31, .31): k.box(.09, .65, .61, (u, 0, -.015), col='red', m='cloth', b=0)
 
 if __name__ == '__main__': k.save()
