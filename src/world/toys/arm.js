@@ -16,6 +16,7 @@ const ABOVE = .28, BEHIND = .35;                       // meters: where the claw
 const WIDE = 40 * DEGREE, HALF = .95;                  // how wide the claw opens, and half the width of the car
 const OUT = 3.25, HIGH = 5.12;                         // meters from its foot and above it: the wrist, when the car hangs as high as it gets
 const LANDS = 104.5, FLIES = 1.25;                     // the road meter where it throws the car, and the seconds in the air
+const SHOWN = 1.6, ASKS = .7, STILL = 4;               // seconds: so long nobody can hurry it. Then a pedal that is pressed so long means "go on", and it does. A pedal that was pressed before the claw came counts so many times less
 const TIRED = 7, WINKS = 2.5;                          // seconds until it plays again, after a throw and after a pat
 const ROOF = [0, 1.9, .1], HAND = 3.72, STRETCH = 7.6, WRIST = 3.2;                          // meters: where it pats the car, how long its closed claw is, how far it reaches when it stretches that out, and how far away its wrist is then
 const PATS = [[0, 1.5], [.26, .5], [.36, 0], [.5, .55], [.62, 0], [.95, 1.7]];         // seconds, and meters between its claw and the roof
@@ -44,7 +45,8 @@ export function create(world) {
   const { car, road, ground, solids, place, drive, watch, play, look, shake, begin, found, calm } = world;
   const at = new T.Vector3(), turned = new T.Quaternion(), goal = new T.Vector3(), other = new T.Quaternion(), about = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ');
   const UP = new T.Vector3(0, 1, 0), eye = [makeSoft(), makeSoft(), makeSoft()];
-  let arm = null, from = null, phase = null, time = 0, over = null, back = null, flipped = false, count = 0, tired = 0, act = null, way = null, rattled = 0, squeaks = false, wants = false, snapped = 0, pats = 0, passes = false, faces = 0;                    // faces: how its claw is turned, seen along the arm
+  let arm = null, from = null, phase = null, time = 0, over = null, back = null, flipped = false, count = 0, tired = 0, act = null, way = null, rattled = 0, squeaks = false, wants = false, snapped = 0, pats = 0, passes = false, faces = 0;
+  let held = 0, ends = 0, asks = 0, lets = false, hurries = false;                                // seconds that it has the car, and when it is over. asks: for how long somebody has pressed a pedal. lets: they have let go of it once                    // faces: how its claw is turned, seen along the arm
 
   const { x: footX, z: footZ } = { x: 52.7, z: -3.45 };
   const claw = new T.Vector3(), reachable = [{ at: claw, r: 1.5, stays: true, first: true, touch: greet }];
@@ -84,29 +86,48 @@ export function create(world) {
     play('servo', { at: goal.set(footX, arm.foot.y + 3, footZ), pitch: .5, volume: 1 });
   }
 
+  function goAlong(moments) {
+    way = makeWay(moments);
+    ends = moments.at(-1).t;
+  }
+
+  /** How it ends, from this moment on: it swings the car back and throws it along the road, or it puts it down there. */
+  function ending({ t, side, turn }) {
+    if (act.throws) {
+      const back = t + Math.max(.55, Math.abs(side + 1.15) / 4.1);
+      return [{ t: back, side: -1.15, out: OUT, up: HIGH - .35, turn: 0, pitch: -.5, roll: 0 }, { t: back + .75, side: .02, up: HIGH - .1, turn: 0, pitch: .55, goes: true }];
+    }
+    const p = road.at(94, -2.75), full = 2 * Math.PI * Math.ceil(turn / 2 / Math.PI - .01);
+    return [{ t: t + 1.3, side: sideOf(p), out: Math.hypot(p.x - footX, p.z - footZ), up: p.y + wrist()[1] - arm.foot.y + .03, turn: full + p.yaw - sideOf(p), roll: 0 }];
+  }
+
+  /** Does the visitor want to go on? Then they get what comes last at once. dt: seconds */
+  function listen(dt) {
+    const { gas, brake } = world.hands, presses = gas > .3 || brake > .3;
+    lets ||= !presses;
+    if (asks < ASKS) asks = presses ? asks + dt / (lets ? 1 : STILL) : 0;
+    if (hurries || asks < ASKS || held < SHOWN) return;
+    hurries = true;
+    const now = { ...way(held), t: held }, last = ending(now);
+    if (last.at(-1).t < ends) goAlong([now, ...last]);
+  }
+
   /** The claw is around the car, and closes. From here on the arm goes its way, and the car with it. */
   function take() {
     const by = wrist(), p = drive.point(by), side = sideOf(p), out = Math.hypot(p.x - footX, p.z - footZ), up = p.y - arm.foot.y, vx = car.vx ?? 0, vz = car.vz ?? 0;
     act = ACTS[count % ACTS.length];
     count++;
-    wants = false;
+    wants = lets = hurries = false;
+    asks = held = 0;
     const first = act.ways[0], along = side + (Math.abs(wrap(car.yaw - side)) > Math.PI / 2 ? Math.PI : 0);                       // across the arm, whichever way around is closer
     const starts = { t: 0, side, out, up, turn: wrap(car.yaw - side), pitch: 0, roll: 0 }, lies = wrap(along - side);
-    const before = { t: .22, side, out, up: up - .02 }, moments = [starts, before, { out: OUT, turn: lies, ...first }, ...act.ways.slice(1)];
-    if (act.throws) {
-      const { t } = act.ways.at(-1);
-      moments.push({ t: t + .55, side: -1.15, out: OUT, up: HIGH - .35, turn: 0, pitch: -.5, roll: 0 }, { t: t + 1.3, side: .02, up: HIGH - .1, turn: 0, pitch: .55, goes: true });
-    } else {
-      const { t } = act.ways.at(-1), p = road.at(94, -2.75);
-      moments.push({ t: t + 1.3, side: sideOf(p), out: Math.hypot(p.x - footX, p.z - footZ), up: p.y + by[1] - arm.foot.y + .03, turn: 6 * Math.PI + p.yaw - sideOf(p) });
-    }
-    way = makeWay(moments);
-    const ends = moments.at(-1).t, { x, z } = p;
+    const before = { t: .22, side, out, up: up - .02 }, moments = [starts, before, { out: OUT, turn: lies, ...first }, ...act.ways.slice(1)], { t } = moments.at(-1);
+    goAlong([...moments, ...ending({ ...makeWay(moments)(t), t })]);
     drive.hold(t => {
       if (t > ends) return null;
-      const now = way(t), slides = .14 * (1 - Math.exp(-t / .14)) * (1 - smooth(.25, .9, t));                               // it does not stop dead
+      const now = way(held = t), slides = .14 * (1 - Math.exp(-t / .14)) * (1 - smooth(.25, .9, t));                               // it does not stop dead
       return { x: footX + Math.cos(now.side) * now.out + vx * slides, y: arm.foot.y + now.up, z: footZ - Math.sin(now.side) * now.out + vz * slides, yaw: now.side + now.turn, pitch: now.pitch, roll: now.roll };
-    }, { by, loose: .25, ends: how => (how === 'dropped' ? letGo() : end()) });
+    }, { by, loose: .25, keeps: Infinity, ends: how => (how === 'dropped' ? letGo() : end()) });
     play('claw', { at: goal, pitch: .7 });
     play('parcel', { at: goal, pitch: .6 });
     world.later(.2, () => play('slideup', { at: car }));
@@ -116,7 +137,11 @@ export function create(world) {
     // The camera stands on the other side of the road, and sees everything: the arm, and where the car flies.
     eye.forEach((one, i) => one.set([car.x, car.y + 1.6, car.z][i]));
     let then = 0;
-    back = watch({ at: [66.5, 5, -9.5], look: t => { const dt = Math.min(t - then, .1); then = t; const middle = phase === 'holds' ? .55 : .9; return eye.map((one, i) => one.follow(mix([54, 4.6, -4][i], [car.x, car.y + 1, car.z][i], middle), .35, dt)); }, lens: 38, comes: 1, seconds: 12 });
+    back = watch({ at: [66.5, 5, -9.5], look: t => {
+      const dt = Math.min(t - then, .1), flies = phase !== 'holds', [middle, ahead] = flies ? [.92, .3] : [.55, 0];       // once the car flies, the camera looks where it will be, or it would lose it at the edge of a narrow picture
+      then = t;
+      return eye.map((one, i) => one.follow(mix([54, 4.6, -4][i], [car.x + (car.vx ?? 0) * ahead, car.y + 1, car.z + (car.vz ?? 0) * ahead][i], middle), .35, dt));
+    }, lens: 38, comes: 1, seconds: 12 });
     go('holds');
   }
 
@@ -224,6 +249,7 @@ export function create(world) {
         if (time < GRABS) return;
         if (Math.hypot(p.x - footX, p.z - footZ) < REACH + SLIPS) take(); else { play('claw', { at: goal }); end(); }
       } else if (phase === 'holds') {
+        listen(dt);
         const p = drive.point(wrist()), [begins, stops] = act.rattles ?? [0, 0], rattles = time > begins && time < stops;
         arm.bring(at.set(p.x, p.y, p.z), onCar(turned), mix(WIDE, around(HALF * car.size), smooth(0, .16, time)));
         if (rattles) {
