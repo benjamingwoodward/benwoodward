@@ -13,9 +13,9 @@ export function makeHints({ touchable, sees, behind, circle, camera, car }) {
   const known = new Set(), spot = new T.Vector3();
   let still = 0, wait = 0, times = 0, before = null;
 
-  /** How far this thing is from the middle of the picture, from 0 to 1 at its edge. Infinity: it does not count. */
+  /** How far this thing is from the middle of the picture, from 0 to 1 at its edge. Infinity: it does not count, or says itself that it wants no chalk (first: false). */
   function aside({ at, first, name }, view) {
-    if (known.has(name) || (view ? !first : Math.hypot(at.x - car.x, at.z - car.z) > NEAR) || !sees(at, 0, Infinity) || behind.hidden(at)) return Infinity;
+    if (known.has(name) || (view ? !first : first === false || Math.hypot(at.x - car.x, at.z - car.z) > NEAR) || !sees(at, 0, Infinity) || behind.hidden(at)) return Infinity;
     spot.copy(at).project(camera);
     const far = Math.max(Math.abs(spot.x), Math.abs(spot.y));
     return spot.z < 1 && far < INSIDE ? far : Infinity;

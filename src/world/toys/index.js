@@ -12,7 +12,8 @@
 //   words                    [word, ...], in small letters. Only with letters that do nothing else while somebody drives: b c f g i j k l o p q t u v x y z
 //   things                   [{ at, r, touch(at), stays, first, name }]: balls that answer when somebody touches or clicks them. at: a point { x, y, z }. At the view of a
 //                            place every tap lets the car drive on, but not one on a thing that says stays: true. This tap may also begin something there, see world.begin.
-//                            first: true: this one answers for the view, so chalk circles it there, see hints.js. name: if there are several that each deserve a circle
+//                            first: true: this one answers for the view, so chalk circles it there, see hints.js. false: never any chalk around it, because it rides on the car.
+//                            name: if there are several that each deserve a circle
 //   beyond                   true: it waits behind the end of the road, so after the ending the car is not turned round
 //   rest()                   the visitor goes somewhere else, or the drive is over: everything is as it was, at once
 //
