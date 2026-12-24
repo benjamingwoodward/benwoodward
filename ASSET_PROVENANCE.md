@@ -27,4 +27,4 @@
 
 ## Elsewhere
 
-- `public/data/land-110m.geojson` is the public domain land outline of Natural Earth, for the globe on the visitors page.
+- `src/data/land-dots.json` holds the land of the earth as dots, for the globe on the visitors page. `scripts/drawing/land.mjs` made it from the public domain land outline of Natural Earth, 1:110 million.

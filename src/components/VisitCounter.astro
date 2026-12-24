@@ -1,19 +1,33 @@
 ---
 // Counts visits, on every page that is open to everybody. Belongs into the head.
+//
+// The script below pings /api/hit so the server can log the visit; the IP comes from the request itself, not from anything the browser knows.
+// The same id then carries how long the tab stayed in the foreground, and on the homepage what happened there, see lib/trip.ts. Every report
+// tells everything so far, so the last one that arrives is enough. Nothing is kept in the browser.
+//
+// Every visitor downloads that script as it stands there. So these are the reasons for what it does:
+// - Foreground time only: a backgrounded tab isn't a reader, and neither is one that nobody has touched for five minutes. The heartbeat comes
+//   every 20 seconds. When there were more than 30, the computer was asleep.
+// - The heartbeat is there so that a tab that never tells when it goes still counts. sendBeacon survives the page going away; fetch would not.
+// - Most browsers tell twice that somebody leaves, some only one way or the other. The first time is enough.
+// - A page that comes back from the browser's memory is still the same visit.
 import Analytics from "@vercel/analytics/astro";
 ---
 <Analytics />
 <script is:inline>
-  // Pings /api/hit so the server can log the visit; the IP comes from
-  // the request itself, not from anything the browser knows. The same id
-  // then carries how long the tab stayed in the foreground.
+  // Tells /api/hit who was here. VisitCounter.astro says why it works this way.
   (() => {
     const id =
       typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
         : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const page = document.documentElement;
+    const photos = new Set();
+    let known, press;
+    let read = 0;
 
     addEventListener("load", () => {
+      known = true;
       fetch("/api/hit", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -22,41 +36,58 @@ import Analytics from "@vercel/analytics/astro";
       }).catch(() => {});
     });
 
-    // Foreground time only: a backgrounded tab isn't a reader.
-    let since = document.visibilityState === "visible" ? performance.now() : null;
+    const isSeen = () => document.visibilityState === "visible";
+    const isLeft = () => performance.now() - touched > 300000;
+    const touch = () => { touched = performance.now(); };
+    let touched = performance.now();
+    let since = isSeen() ? touched : null;
     let active = 0;
-    let reported = 0;
 
     const settle = () => {
-      if (since == null) return;
       const now = performance.now();
-      active += now - since;
-      since = now;
+      if (since != null && !isLeft()) active += Math.min(now - since, 30000);
+      since = isSeen() ? now : null;
     };
 
-    const report = () => {
+    // How far down the story somebody has been, from 0 to 1.
+    const measure = () => {
+      const story = document.querySelector(".reading");
+      if (!story || page.dataset.view === "island") return;
+      const { top, height } = story.getBoundingClientRect();
+      read = Math.max(read, Math.min((innerHeight - top) / height, 1));
+    };
+
+    const report = (away) => {
+      if (since == null) return;
       settle();
-      const duration = Math.round(active);
-      if (duration - reported < 1000) return;
-      reported = duration;
-      // sendBeacon survives the page going away; fetch would not.
-      navigator.sendBeacon(
-        "/api/hit",
-        new Blob([JSON.stringify({ id, duration })], { type: "application/json" }),
-      );
+      if (away) since = null;
+      if (!known) return;
+      measure();
+      const world = document.getElementById("world");
+      let drive;
+      try { drive = world.trip(); } catch (error) { /* no island, or not yet */ }
+      const trip = world && Object.assign({
+        v: 1,
+        away,
+        side: page.dataset.view,
+        state: world.dataset.state,
+        why: world.dataset.why,
+        screen: [innerWidth, innerHeight],
+        touch: matchMedia("(pointer: coarse)").matches,
+        photos: [...photos],
+        read,
+      }, drive, press && { press });
+      navigator.sendBeacon("/api/hit", new Blob([JSON.stringify({ id, duration: active, trip })], { type: "application/json" }));
     };
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") {
-        settle();
-        since = null;
-        report();
-      } else {
-        since = performance.now();
-      }
-    });
-    addEventListener("pagehide", report);
-    // A heartbeat so a tab that never fires pagehide still counts.
-    setInterval(() => since != null && report(), 20000);
+    const back = () => { touch(); settle(); };
+    for (const sign of ["pointerdown", "pointermove", "keydown", "scroll"]) addEventListener(sign, touch, { passive: true });
+    addEventListener("scroll", measure, { passive: true });
+    addEventListener("start", () => { press = press || performance.now(); }, true);
+    addEventListener("photo", ({ detail }) => photos.add(detail));
+    addEventListener("pageshow", back);
+    addEventListener("pagehide", () => report(true));
+    document.addEventListener("visibilitychange", () => (isSeen() ? back() : report(true)));
+    setInterval(() => isLeft() || report(), 20000);
   })();
 </script>

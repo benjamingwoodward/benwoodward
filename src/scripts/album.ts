@@ -34,6 +34,7 @@ function enlarge(link: HTMLAnchorElement, index: number) {
 function tell(index: number) {
   const all = prints();
   now = index;
+  dispatchEvent(new CustomEvent("photo", { detail: picture(all[index])!.getAttribute("src") }));       // for VisitCounter.astro
   says.textContent = [...all[index].querySelectorAll("small, p")].map(part => part.textContent).join(". ");
   for (const button of turns) button.setAttribute("aria-disabled", String(!all[index + Number(button.dataset.turn)]));
   for (const image of [picture(all[index + 1]), picture(all[index - 1])]) if (image) image.loading = "eager";

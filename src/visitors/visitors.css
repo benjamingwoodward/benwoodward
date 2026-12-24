@@ -1,0 +1,246 @@
+/* The paper below the sheet: the road, the diary, where they are, when they come, how they find the site and how it runs. Letters and colors: styles/base.css. */
+
+/* More letters with accents, for places like São Paulo. A browser fetches them only where one of them stands. */
+@font-face { font-family: "Literata accents"; src: url("../styles/fonts/literata-400-accents.woff2") format("woff2"); font-weight: 300 500; font-display: swap; unicode-range: U+C0-17E; }
+
+:root { --serif: Literata, "Literata accents", "Literata stand-in", Georgia, serif; color-scheme: light; color-scheme: only light; }
+/* those letters are there in one weight only, and a name with one of them has it from the first letter to the last */
+.accents { font-weight: 400; }
+/* The paper and the sheet above it have one edge, as long as the window is not much wider than the paper. With very large letters it is narrower, so that room is left for them. */
+:root { --margin: max(min(4.5rem, 9.4vw), 50vw - 40.5rem); }
+@media (max-width: 47.5rem) { :root { --margin: min(1.5rem, 6.25vw); } }
+::selection { background: var(--ink); color: var(--paper); }
+
+/* Whoever is here has the mark behind the name. It is painted behind the last letter, so it can never stand alone at the beginning of a line. */
+.is-here { padding-right: calc(.16em + 2px); background: linear-gradient(var(--mark), var(--mark)) 100% 70% / 2px 1.12em no-repeat; }
+
+.part { padding: 7rem var(--margin) 0; scroll-margin-top: 0; }
+.part:last-of-type { padding-bottom: 6rem; }
+.part h2 { max-width: 22em; text-wrap: balance; }
+.part .under { max-width: 40em; margin-top: 1.125rem; color: var(--ink-soft); text-wrap: pretty; }
+.part .caption { font: var(--caption); color: var(--ink-dim); }
+.part button { font: inherit; text-align: left; }
+/* two columns, where there is room for two */
+.halves, .day > ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); column-gap: 4.5rem; align-items: start; }
+.halves { row-gap: 3.5rem; }
+
+/* ---- the bar: what was picked, and the time to look at ---- */
+.bar { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; justify-content: space-between; column-gap: 1.75rem; min-height: 4.25rem; padding: 0 var(--margin); background: var(--paper); }
+.bar p { font: var(--control); color: var(--ink-dim); padding: .625rem 0; }
+.bar .spans { flex: none; }
+.bar .spans .word { color: var(--ink-dim); }
+.bar .spans .word:not([aria-pressed="true"]) span { text-decoration-color: transparent; }
+.bar .word[aria-pressed="true"] { color: var(--ink); }
+.bar .word[aria-pressed="true"] span { text-decoration-color: currentColor; }
+.bar .picked i { margin-left: .4em; font-style: normal; color: var(--ink-dim); }
+
+/* ---- the road ---- */
+.road { margin-top: 3rem; }
+.drives { display: block; max-width: none; overflow: visible; cursor: pointer; }
+.drives path { fill: none; stroke: var(--ink); }
+.road li { position: relative; }
+.road li > button { display: block; width: 100%; min-height: 44px; padding: 0 .5rem 0 0; border: 0; background: none; font: var(--control); color: var(--ink-soft); }
+.road b { display: block; font: var(--number); letter-spacing: -.015em; color: var(--ink); }
+.road [data-none] b { color: var(--ink-dim); }
+.road li > button > span { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .3em; transition: text-decoration-color var(--quick); }
+.road li > [aria-pressed="true"] > span { text-decoration-color: currentColor; }
+.road small { display: block; font: var(--caption); color: var(--ink-dim); }
+.opened { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .375rem; }
+.opened button { max-width: 100%; padding: 0; border: 0; background: none; }
+.opened img { display: block; width: auto; height: calc(4.75rem * var(--share)); max-width: min(7.25rem, 100%); object-fit: cover; outline: 0 solid var(--ink); }
+.opened small { margin-top: .125rem; }
+.opened [aria-pressed="true"] img { outline-width: 2px; outline-offset: 2px; }
+/* The places side by side, and the lines above them. The top stands at the right end, and takes hardly a column of its own. */
+.across ol { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)) 1rem; margin-top: .75rem; border-top: 1px solid var(--hairline); }
+.across li { padding-top: .875rem; }
+.across li > button { font-size: clamp(.875rem, 1.37vw, 1.0625rem); }                 /* so that ten names have room on a small laptop too */
+.across li::before { content: ""; position: absolute; top: 0; left: 0; height: .5rem; border-left: 1px solid var(--hairline); }
+.across li:last-child { width: 6rem; justify-self: end; text-align: right; }
+.across li:last-child::before { right: 0; left: auto; }
+.across li:last-child > button { padding: 0; text-align: right; }
+.across .opened { margin-top: 1.25rem; padding-right: .5rem; }
+/* One below the other, and the lines beside them. A line ends at the middle of the number. */
+.down { display: flex; column-gap: 1.5rem; margin-top: 2.25rem; }
+.down .drives { flex: none; margin-top: 1.125rem; }
+.down ol { flex: 1; min-width: 0; container-type: inline-size; }
+.down li { min-height: 5rem; padding-bottom: 1.25rem; }
+.down li > button { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: baseline; }
+.down b { grid-row: 1 / 3; }
+.down li > button > small { grid-column: 2; }
+.down .opened { margin: .75rem 0 0 3rem; }
+@container (max-width: 10rem) {
+  .down li > button { grid-template-columns: minmax(0, 1fr); }
+  .down b { grid-row: auto; }
+  .down li > button > small { grid-column: auto; }
+  .down .opened { margin-left: 0; }
+}
+
+/* ---- the diary ---- */
+.day { margin-top: 3.5rem; }
+.day > h3 { font: 300 2.125rem/2.75rem var(--serif); letter-spacing: -.008em; }
+.day > p { color: var(--ink-dim); }
+.day > p:empty { display: none; }
+.day > ol { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); margin-top: 1rem; }
+/* the drawing stands beside the words, or above them where they would be broken into pieces */
+.visit { display: flex; flex-wrap: wrap; column-gap: 1.75rem; align-items: start; width: 100%; min-height: 7.5rem; padding: .875rem 0; border: 0; background: none; color: inherit; }
+.visit .told { flex: 1 1 13rem; min-width: 0; }
+.visit .told > * { display: block; }
+.visit b { font: 300 1.625rem/2rem var(--serif); letter-spacing: -.01em; }
+.visit b > span { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
+.visit sup { position: relative; top: -.5em; display: inline-block; margin-left: .35em; font-size: .9375rem; font-weight: 400; line-height: 0; letter-spacing: 0; vertical-align: baseline; color: var(--ink-dim); white-space: nowrap; }
+.visit .told > span { max-width: 32em; margin-top: .125rem; font: 400 1.0625rem/1.625rem var(--serif); color: var(--ink-soft); text-wrap: pretty; }
+.visit small { margin-top: .125rem; font: var(--caption); color: var(--ink-dim); }
+.visit small::first-letter { text-transform: uppercase; }
+.visit .when { display: none; }
+.stamp { order: -1; flex: none; width: 9.5rem; height: auto; overflow: visible; }
+.stamp path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.stamp .land { stroke: var(--hairline); stroke-width: 1px; }
+.stamp .way { stroke: var(--ink); stroke-width: 1.75px; }
+.visit[data-here] .way { stroke: var(--mark); }
+/* from before there were drives to draw */
+.day[data-plain] .visit { min-height: 0; }
+.day[data-plain] .stamp { display: none; }
+.part > .word { margin-top: 2.5rem; font: var(--control); }
+
+/* ---- where from ---- */
+.bars { margin-top: 1.75rem; }
+.bars button { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) 3rem; align-items: center; column-gap: 1rem; width: 100%; min-height: 44px; padding: .25rem 0; border: 0; background: none; color: inherit; }
+.bars button > span, .browsers .name { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .3em; transition: text-decoration-color var(--quick); }
+.bars [aria-pressed="true"] > span, .browsers [aria-pressed="true"] .name { text-decoration-color: currentColor; }
+.bars i { display: block; height: 1px; background: var(--hairline); }
+.bars i i { height: 3px; margin-top: -1px; background: var(--ink); }
+.bars b { font-weight: 400; text-align: right; }
+.cities { padding: 0 0 .75rem 1.5rem; }
+.cities button, .cities li > span { font: var(--control); }
+.cities button { grid-template-columns: minmax(0, 1fr) 3rem; min-height: 36px; }
+.cities li:not(:has(button)) { display: grid; grid-template-columns: minmax(0, 1fr) 3rem; column-gap: 1rem; padding: .375rem 0; overflow-wrap: anywhere; }
+.earth { position: relative; justify-self: center; width: min(100%, 38.25rem, 85vh); }
+.earth canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; cursor: grab; }
+.earth canvas[data-meant] { cursor: pointer; }
+.earth canvas:active { cursor: grabbing; }
+.earth .caption { margin-top: 1rem; text-align: center; }
+.pin { position: absolute; top: 0; left: 0; max-width: min(17rem, 100%); padding: .375rem .625rem; border: 1px solid var(--ink); background: var(--paper); font: var(--caption); color: var(--ink-soft); pointer-events: none; }
+.pin b { display: block; font: 400 1.0625rem/1.5rem var(--serif); color: var(--ink); }
+
+/* ---- when they come ---- */
+#times .halves { margin-top: 2.5rem; align-items: end; }
+.days { display: flex; align-items: flex-end; border-bottom: 1px solid var(--hairline); }
+.days li { flex: 1; min-width: 0; height: 100%; }
+.days button { display: flex; align-items: flex-end; width: 100%; height: 100%; padding: 0; border: 0; background: none; opacity: .34; transition: opacity var(--quick); }
+.days [data-chosen] { opacity: 1; }
+.days svg { display: block; width: 100%; }
+.days path { fill: none; stroke: var(--ink); }
+.days .other { stroke-opacity: .42; }
+.axis { position: relative; height: 1.375rem; margin-top: .5rem; font: var(--caption); color: var(--ink-dim); }
+.axis span { position: absolute; top: 0; white-space: nowrap; }
+.axis .end { right: 0; }
+.week svg { display: block; width: 100%; overflow: visible; }
+.week text { font: var(--caption); fill: var(--ink-dim); }
+.week .some { fill: var(--ink); }
+.week .none { fill: var(--hairline); }
+#times figcaption { margin-top: 1rem; }
+
+/* ---- how they find it ---- */
+.sentences { padding-top: .75rem; }
+.sentences > p { font: 300 1.625rem/2.375rem var(--serif); letter-spacing: -.008em; text-wrap: pretty; }
+.sentences > p + p { margin-top: 1rem; }
+
+/* ---- how it ran ---- */
+.browsers { margin-top: 2.5rem; }
+.browsers button, .heads { display: grid; grid-template-columns: 12rem 4rem minmax(0, 1fr) minmax(0, 1fr) 3.5rem; align-items: center; column-gap: 1.5rem; width: 100%; }
+.browsers button { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; }
+.browsers b { font-weight: 400; }
+.browsers .no { text-align: right; }
+.browsers .no span { display: none; }
+.heads { font: var(--caption); color: var(--ink-dim); }
+.heads > :last-child { text-align: right; }
+.scale { position: relative; height: 1.375rem; container-type: inline-size; }
+.scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.scale span:first-child { left: 0; transform: none; }
+.scale span:last-child { right: 0; transform: none; }
+@container (max-width: 19em) { .scale > :not(:first-child, :last-child) { display: none; } }
+.strip { display: block; width: 100%; height: 30px; }
+.strip path { fill: none; stroke: var(--ink); vector-effect: non-scaling-stroke; }
+.strip .each { stroke-opacity: .42; }
+.strip .middle { stroke-width: 2.5; }
+.strip .base { stroke: var(--hairline); }
+.failed { margin-top: 3.5rem; }
+.failed h3 { font: 300 1.625rem/2.375rem var(--serif); }
+.failed ol { margin-top: .75rem; }
+.failed button { display: grid; grid-template-columns: 12rem minmax(0, 1fr); column-gap: 1.5rem; align-items: baseline; width: 100%; min-height: 36px; padding: .375rem 0; border: 0; background: none; color: var(--ink-soft); }
+.failed b { font-weight: 400; color: var(--ink); }
+
+/* ---- all together ---- */
+.sum { font: 300 clamp(1.375rem, 3.05vw, 2.75rem)/1.36 var(--serif); letter-spacing: -.012em; text-wrap: pretty; }
+.sum + .caption { max-width: 48em; margin-top: 1.5rem; }
+
+@media (hover: hover) {
+  .road li > button:hover > span, .bars button:hover > span, .browsers button:hover .name, .bar .word:hover span { text-decoration-color: currentColor !important; }
+  .visit:hover b > span { text-decoration-color: var(--hairline); }
+  .days button:hover { opacity: 1; }
+}
+
+@media (max-width: 63.9rem) {
+  .day > h3 { font-size: 1.75rem; line-height: 2.25rem; }
+}
+@media (max-width: 47.5rem) {
+  .part { padding-top: 5rem; }
+  .part h2 { font-size: min(2.125rem, 16vw); }          /* so that "Wednesdays" always fits */
+  .bar { flex-direction: column-reverse; align-items: stretch; justify-content: center; min-height: 3.5rem; }
+  .bar .picked { row-gap: 0; }
+  .bar .picked:has(p) { display: none; }
+  .bar .spans { justify-content: space-between; }
+  .bar .spans { --between: 1rem; }
+  .visit { column-gap: 1.125rem; padding: 1rem 0; }
+  .visit .told { flex-basis: 10rem; }
+  .stamp { width: 6.5rem; }
+  .visit b { font-size: 1.375rem; line-height: 1.75rem; }
+  .visit sup { display: none; }
+  .visit .when { display: inline; }
+  .day { margin-top: 2.5rem; }
+  .bars button { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 2.25rem; }
+  .cities button { grid-template-columns: minmax(0, 1fr) 2.25rem; }
+  .browsers button { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 1rem; padding: .5rem 0; }
+  .browsers .name { grid-column: 1 / 3; }
+  .browsers b { grid-area: 1 / 3; text-align: right; }
+  .browsers .no { grid-area: 2 / 3; font: var(--caption); color: var(--ink-dim); }
+  .browsers .no span { display: inline; }
+  .sentences { padding-top: 0; }
+  .heads { display: none; }
+  .failed button { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 21.9rem) { .visit { column-gap: 1rem; } .stamp { width: 4.5rem; } }
+
+/* ---- the door, and what stands there when there is nothing to see ---- */
+.sign { position: absolute; top: .75rem; left: var(--margin); }
+.door { padding: 0 var(--margin) 5.5rem; }
+.door h1 { padding-top: 7rem; }
+form { max-width: 26.5rem; margin-top: 2.75rem; }
+label { font: var(--control); color: var(--ink-soft); }
+.line { display: flex; align-items: center; }
+.line input { flex: 1; min-width: 0; height: 44px; margin-right: 1.75rem; padding: 0; border: 0; border-bottom: 1px solid var(--ink-dim); border-radius: 0; background: none; font: var(--reading); }
+.line input:focus { outline: none; border-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+form p { margin-top: .75rem; }
+.hint { font: var(--caption); color: var(--ink-dim); }
+.notice { max-width: 32em; margin-top: 1.25rem; color: var(--ink-soft); text-wrap: pretty; }
+.notice p + p { margin-top: .75rem; }
+.notice code { font: inherit; font-weight: 500; overflow-wrap: anywhere; }
+.plain { padding: 3rem var(--margin); font: var(--control); }
+@media (max-width: 47.5rem) {
+  .sign { top: .375rem; }
+  .door { padding-bottom: 3.5rem; }
+  .door h1 { padding-top: 5.25rem; }
+  form { margin-top: 1.75rem; }
+  .notice { margin-top: .875rem; }
+}
+
+/* Printed: the name, the day in words and all chapters, on white paper. */
+@media print {
+  :root { --paper: #fff; }
+  .bar, .free, .sheet > canvas, .sheet::before, .sheet .disc, .marks, .timeline, .foot { display: none; }
+  .first { height: auto; min-height: 0; }
+  .sheet { display: block; height: auto; padding: 0 var(--margin); overflow: visible; background: none; color: var(--ink); }
+  .sheet .to-island { position: static; }
+  .part { padding-top: 3rem; }
+  .visit, .road, .halves > *, .browsers li { break-inside: avoid; }
+}

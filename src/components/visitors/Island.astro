@@ -1,0 +1,21 @@
+---
+// The drawing of the first screen as a quiet ground for the drives: every line of it, thinner. One for wide windows and one for upright ones.
+// All numbers in paths are decimeters. Style: src/visitors/sheet.css.
+import island from "../../data/island-lines.json";
+import { VIEWS } from "../../world/ui/air.js";
+
+type Line = [part: string, width: number, strength: number, path: string];
+const COMPASS = ["note", "letters"];                  // the name of the site stands where it would be
+const views = (Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(view => {
+  const { ground, lines } = island[view], { wide, high } = VIEWS[view];
+  return { view, ground, lines: (lines as Line[]).filter(([part]) => !COMPASS.includes(part)), box: [-wide, -high, wide * 2, high * 2].map(meters => meters * 5).join(" ") };
+});
+---
+<div class="free" aria-hidden="true">
+  {views.map(({ view, box, ground, lines }) => (
+    <svg class={`draft ${view}`} viewBox={box}>
+      <path class="land" d={ground} />
+      {lines.map(([part, width, strength, path]) => <path class={part} d={path} style={`--weight:${width};--strong:${strength}`} />)}
+    </svg>
+  ))}
+</div>

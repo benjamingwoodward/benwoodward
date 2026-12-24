@@ -8,6 +8,7 @@ import { makePace } from './pace.js';
 import { watchScreen } from './screen.js';
 import { makeSound } from './sound.js';
 import { makeStory, story } from './story.js';
+import { makeTrip } from './trip.js';
 import { makeHud } from './ui/hud.js';
 import { makeVisit } from './visit.js';
 
@@ -49,7 +50,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
   const stats = new URLSearchParams(location.search).has('stats') ? (await import('./stats.js')).makeStats(section) : null;
   const tale = makeStory(), sound = makeSound({ light: frugal ? 2 : undefined }), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
-  const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), pace = makePace(), ears = new AbortController();
+  const screen = watchScreen(canvas, change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
   let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
   let lost = null;                                     // the graphics card is gone: this is what happens if it does not come back in time
   let since = 0;                                       // when the island began to move, or went on after a break
@@ -110,6 +111,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
       if (quality.hopeless && !warned && visit.drives) { warned = true; hud.note('slow'); }
       draw(Math.min(passed, LONGEST));
       pace.watch(passed, visit.stands, visit.acts);
+      trip.watch(passed, island);
       failures = 0;
     } catch (error) {
       if (!failures) console.error(error);
@@ -183,6 +185,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   function giveUp(why) {
     stats?.fail(why);
     stop();
+    section.dataset.why = why;
     section.dataset.state = 'off';
     hud.show('still');
   }

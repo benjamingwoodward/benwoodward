@@ -42,6 +42,8 @@ export type Place = {
   lng: number | null;
   /** "Austin, Texas, United States" — skipping whatever Vercel couldn't resolve. */
   place: string;
+  /** Their clock, as "Europe/Helsinki". */
+  tz: string | null;
 };
 
 function coordinate(value: string | null) {
@@ -57,6 +59,15 @@ function decodeCity(raw: string | null) {
     return decodeURIComponent(raw);
   } catch {
     return raw;
+  }
+}
+
+/** Only a name that Intl knows, because it throws at every other one. */
+function timeZone(name: string | null) {
+  try {
+    return name && new Intl.DateTimeFormat("en", { timeZone: name }).resolvedOptions().timeZone;
+  } catch {
+    return null;
   }
 }
 
@@ -83,30 +94,59 @@ export function parsePlace(headers: Headers): Place {
     lat: coordinate(headers.get("x-vercel-ip-latitude")),
     lng: coordinate(headers.get("x-vercel-ip-longitude")),
     place: parts.length ? parts.join(", ") : "an unknown location",
+    tz: timeZone(headers.get("x-vercel-ip-timezone")),
   };
 }
 
-/** "Chrome on macOS" — enough to recognise yourself in the log, no more. */
-export function describeClient(ua: string | null) {
-  if (!ua) return "an unknown client";
+type Names = [string, RegExp][];
+const nameIn = (names: Names, ua: string) => names.find(([, sign]) => sign.test(ua))?.[0] ?? null;
 
-  const browser =
-    /Edg\//.test(ua) ? "Edge"
-    : /OPR\//.test(ua) ? "Opera"
-    : /Firefox\//.test(ua) ? "Firefox"
-    : /Chrome\//.test(ua) ? "Chrome"
-    : /Safari\//.test(ua) ? "Safari"
-    : "an unknown browser";
+// Apps open links in a browser of their own. Most of them never say which page
+// the link was on, so the app is all that tells where somebody comes from.
+const APPS: Names = [
+  ["LinkedIn", /LinkedInApp/], ["Instagram", /Instagram/], ["Threads", /Barcelona/], ["WeChat", /MicroMessenger/],
+  ["Messenger", /messenger|orca-/i], ["Facebook", /FBA[NV]|FB_IAB/], ["X", /Twitter/], ["Slack", /Slack/], ["Reddit", /Reddit/],
+  ["TikTok", /TikTok|musical_ly|BytedanceWebview/], ["Snapchat", /Snapchat/], ["Pinterest", /Pinterest/], ["Discord", /discord/i],
+  ["Telegram", /Telegram/], ["LINE", /\bLine\//], ["Google", /\bGSA\//],
+];
 
-  const os =
-    /iPhone|iPad/.test(ua) ? "iOS"
-    : /Android/.test(ua) ? "Android"
-    : /Mac OS X/.test(ua) ? "macOS"
-    : /Windows/.test(ua) ? "Windows"
-    : /Linux/.test(ua) ? "Linux"
-    : null;
+// The order matters: nearly all of them also call themselves Chrome or Safari.
+const BROWSERS: Names = [
+  ["Edge", /Edg(A|iOS)?\//], ["Opera", /OP[RT]\//], ["Samsung Internet", /SamsungBrowser\//], ["DuckDuckGo", /DuckDuckGo\/|Ddg\//],
+  ["Firefox", /Firefox\/|FxiOS\//], ["Chrome", /Chrome\/|CriOS\//], ["Safari", /Safari\//],
+];
 
-  return os ? `${browser} on ${os}` : browser;
+const SYSTEMS: Names = [
+  ["iPhone", /iPhone|iPod/], ["iPad", /iPad/], ["Android", /Android/], ["ChromeOS", /CrOS/], ["macOS", /Mac OS X/], ["Windows", /Windows/], ["Linux", /Linux/],
+];
+
+// Every browser begins like one, and none of them has an address in its name.
+// There are phones called Cubot.
+const BOT = /^(?!Mozilla\/|Opera\/)|https?:|compatible;|(?<!cu)bot|crawl|spider|slurp|preview|headless|lighthouse|inspection|screenshot|prerender/i;
+
+export type Client = {
+  /** "Chrome on macOS", "LinkedIn on iPhone" — enough to recognise yourself in the log, no more. */
+  client: string;
+  app: string | null;
+  device: "phone" | "tablet" | "computer";
+  /** Nobody: a crawler, or a service that makes a preview of the page. */
+  bot: boolean;
+};
+
+export function describeClient(ua: string | null): Client {
+  if (!ua) return { client: "an unknown client", app: null, device: "computer", bot: true };
+
+  const app = nameIn(APPS, ua);
+  const system = nameIn(SYSTEMS, ua);
+  const browser = app ?? nameIn(BROWSERS, ua) ?? "an unknown browser";
+
+  return {
+    client: system ? `${browser} on ${system}` : browser,
+    app,
+    // Only an Android tablet leaves out "Mobile". An iPad calls itself a Mac, see readVisits.
+    device: /iPad|Tablet|^(?!.*Mobile).*Android/.test(ua) ? "tablet" : /iPhone|iPod|Android/.test(ua) ? "phone" : "computer",
+    bot: BOT.test(ua),
+  };
 }
 
 /** First entry of x-forwarded-for is the real client; the rest are proxies. */

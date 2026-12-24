@@ -1,5 +1,4 @@
 import { defineConfig } from "astro/config";
-import react from "@astrojs/react";
 import vercel from "@astrojs/vercel";
 import { olderBrowsers } from "./scripts/older-browsers.mjs";
 
@@ -23,7 +22,6 @@ const worldScripts = {
 
 export default defineConfig({
   site: "https://www.benwoodward.bio",
-  integrations: [react()],
   devToolbar: { enabled: false },
   vite: {
     // A second build can run beside the first one with its own cache.
@@ -37,6 +35,6 @@ export default defineConfig({
     plugins: [worldScripts],
   },
   // The site stays static; only routes with `prerender = false`
-  // (/api/hit and /visitors) become serverless functions.
+  // (/visitors, /api/visitors and /api/hit) become serverless functions.
   adapter: vercel(),
 });

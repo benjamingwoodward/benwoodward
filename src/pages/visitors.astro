@@ -1,87 +1,56 @@
 ---
+// Who came by, and what they did on the island. Only Ben can open it. Words and drawings: src/visitors.
 import "../styles/base.css";
+import "../visitors/sheet.css";
+import "../visitors/visitors.css";
 import SiteName from "../components/SiteName.astro";
-import VisitorsGlobe from "../components/VisitorsGlobe.jsx";
-import { hasStore, readVisits, type Visit } from "../lib/visits";
-import {
-  SESSION_COOKIE,
-  sameSecret,
-  sessionCookieOptions,
-  sessionToken,
-  visitsSecret,
-} from "../lib/auth";
+import Island from "../components/visitors/Island.astro";
+import Dial from "../components/world/Dial.astro";
+import Ticks from "../components/world/Ticks.astro";
+import { photos, story } from "../data/story";
+import { SESSION_COOKIE, sameSecret, sessionCookieOptions, sessionToken, visitsSecret } from "../lib/auth";
+import { isBen, lookUp, PRIVATE, type Known } from "../lib/known";
+import { hasStore } from "../lib/visits";
 import large from "../styles/fonts/literata-300.woff2?url";
 import text from "../styles/fonts/literata-400-500.woff2?url";
 
 export const prerender = false;
 
-Astro.response.headers.set("x-robots-tag", "noindex, nofollow");
-Astro.response.headers.set("cache-control", "no-store");
+for (const [name, value] of Object.entries(PRIVATE)) Astro.response.headers.set(name, value);
 
 const secret = visitsSecret();
 // With no password configured there is nothing to unlock: behave like no page.
-if (!secret) return new Response("Not found", { status: 404, headers: {
-  "x-robots-tag": "noindex, nofollow", "cache-control": "no-store",
-} });
+if (!secret) return new Response("Not found", { status: 404, headers: PRIVATE });
 
-const token = await sessionToken(secret);
-const cookie = Astro.cookies.get(SESSION_COOKIE)?.value;
-let authorised = cookie != null && sameSecret(cookie, token);
-let wrongPassword = false;
-
-// Either way of presenting the password ends in a cookie and a clean URL.
-function grant() {
-  Astro.cookies.set(SESSION_COOKIE, token, {
-    ...sessionCookieOptions,
-    // Local dev is plain http, where a Secure cookie would never come back.
-    secure: Astro.url.protocol === "https:",
-  });
+// Either way of presenting the password ends in a cookie and a clean address.
+async function grant() {
+  // Local dev is plain http, where a Secure cookie would never come back.
+  Astro.cookies.set(SESSION_COOKIE, await sessionToken(secret), { ...sessionCookieOptions, secure: Astro.url.protocol === "https:" });
   return Astro.redirect("/visitors", 303);
 }
-
-if (!authorised && Astro.request.method === "POST") {
-  const form = await Astro.request.formData().catch(() => null);
-  const attempt = String(form?.get("key") ?? "");
-  if (attempt && sameSecret(attempt, secret)) return grant();
-  wrongPassword = true;
-}
-
-const urlKey = Astro.url.searchParams.get("key");
-if (!authorised && urlKey) {
-  if (sameSecret(urlKey, secret)) return grant();
+const authorised = await isBen(Astro.cookies);
+let wrongPassword = false;
+if (!authorised) {
+  const form = Astro.request.method === "POST" ? await Astro.request.formData().catch(() => null) : null, fromLink = Astro.url.searchParams.get("key");
+  const attempts = [form?.get("key"), fromLink].filter((attempt): attempt is string => typeof attempt === "string" && attempt !== "");
+  if (attempts.some(attempt => sameSecret(attempt, secret))) return grant();
   // A stale or mistyped link still lands on the form, not on a dead end.
-  wrongPassword = true;
+  wrongPassword = Astro.request.method === "POST" || attempts.length > 0;
 }
 
 const configured = authorised && hasStore();
-let visits: Visit[] = [];
-let failure: string | null = null;
-
+let known: Known | null = null, failure: string | null = null;
 if (configured) {
-  try {
-    // Everything the store keeps; the island filters by time range client-side.
-    visits = await readVisits(1000);
-  } catch (error) {
-    failure = error instanceof Error ? error.message : String(error);
-  }
+  try { known = await lookUp(1000, Astro.request.headers); }                    // everything the store keeps
+  catch (error) { failure = error instanceof Error ? error.message : String(error); }
 }
 
-const ready = configured && !failure && visits.length > 0;
-
-// Compact rows keep the embedded payload small; the island inflates them.
-const rows = visits.map((v) => [
-  v.ts,
-  v.lat ?? null,
-  v.lng ?? null,
-  v.place,
-  v.client,
-  v.path,
-  v.referrer,
-  v.ip,
-  v.duration ?? null,
-]);
+// The names and photos of the places come along, so that the page needs nothing else. "<" would end the script early if a visitor had sent it.
+const data = known && JSON.stringify({
+  ...known, places: story.map(({ place }) => place),
+  photos: Object.fromEntries(photos.map(({ id, srcset, width, height, caption, tone }) => [id, { src: srcset.split(" ")[0], width, height, caption, tone, place: story.findIndex(({ photos }) => photos.some(photo => photo.id === id)) }])),
+}).replace(/</g, "\\u003c");
 ---
-
 <!doctype html>
 <html lang="en">
   <head>
@@ -89,96 +58,69 @@ const rows = visits.map((v) => [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     {[large, text].map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
-    <meta name="theme-color" content="#f9f6f7" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content={known ? "#0f2352" : "#f9f6f7"} />
     <title>Visitors</title>
   </head>
   <body>
-    <div class="sign"><SiteName href="/" /></div>
-    {!authorised ? (
+    {known ? (
       <main>
-        <h1>Visitors</h1>
-        <form method="post" action="/visitors" autocomplete="off">
-          <label for="key">Password</label>
-          <div class="line">
-            <input
-              id="key"
-              name="key"
-              type="password"
-              autocomplete="current-password"
-              autofocus
-              required
-              aria-invalid={wrongPassword ? "true" : undefined}
-              aria-describedby={wrongPassword ? "key-error" : undefined}
-            />
-            <button class="word" type="submit"><span>Enter</span></button>
-          </div>
-          {wrongPassword && <p id="key-error">That isn't it.</p>}
-          <p class="hint">Remembered on this browser for six months.</p>
-        </form>
+        <div class="first">
+          <section class="sheet">
+            <Island />
+            <canvas class="lines"></canvas>
+            <canvas class="over"></canvas>
+            <SiteName href="/" />
+            <h1 class="sr-only">Visitors</h1>
+            <p class="sr-only" role="status"></p>
+            <div class="telling">
+              <noscript><p class="saying">This page needs JavaScript. The newest visits are below.</p></noscript>
+            </div>
+            <dl class="facts"></dl>
+            <Dial word="Play" small hidden><Ticks /></Dial>
+            <div class="timeline" aria-hidden="true"></div>
+            <div class="foot"><p></p><div class="words"></div></div>
+            <div class="marks"></div>
+            <p class="tip" hidden></p>
+          </section>
+        </div>
+        <div class="below">
+          <nav class="bar" aria-label="What to look at"><div class="words picked"></div><div class="words spans"></div></nav>
+          <section class="part" id="road" hidden></section>
+          <section class="part" id="diary" hidden></section>
+          <section class="part" id="places" hidden></section>
+          <section class="part" id="times" hidden></section>
+          <section class="part" id="ways" hidden></section>
+          <section class="part" id="runs" hidden></section>
+          <section class="part" id="all" hidden></section>
+          <noscript><ul class="plain">{known.rows.slice(0, 50).map(({ ts, place, client, referrer }) => <li>{new Date(ts).toISOString().slice(0, 16).replace("T", " ")}, {place}, {client}{referrer && `, from ${referrer}`}</li>)}</ul></noscript>
+        </div>
       </main>
-    ) : ready ? (
-      <VisitorsGlobe client:only="react" visits={rows}>
-        <main slot="fallback">
-          <h1>Visitors</h1>
-          <div class="notice"><p>Loading the globe…</p></div>
-        </main>
-      </VisitorsGlobe>
+      <script type="application/json" id="known" set:html={data} />
+      <script>import "../visitors/main";</script>
     ) : (
-      <main>
+      <div class="sign"><SiteName href="/" /></div>
+      <main class="door">
         <h1>Visitors</h1>
-
-        {!configured && (
+        {!authorised ? (
+          <form method="post" action="/visitors" autocomplete="off">
+            <label for="key">Password</label>
+            <div class="line">
+              <input id="key" name="key" type="password" autocomplete="current-password" autofocus required aria-invalid={wrongPassword ? "true" : undefined} aria-describedby={wrongPassword ? "key-error" : undefined} />
+              <button class="word" type="submit"><span>Enter</span></button>
+            </div>
+            {wrongPassword && <p id="key-error">That isn't it.</p>}
+            <p class="hint">Remembered on this browser for six months.</p>
+          </form>
+        ) : !configured ? (
           <div class="notice">
             <p>No store is attached yet, so visits only reach the Vercel logs.</p>
-            <p>
-              Add the Upstash integration in the Vercel Marketplace and redeploy —
-              it injects <code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code>,
-              which is all this page is waiting for.
-            </p>
+            <p>Add the Upstash integration in the Vercel Marketplace and redeploy. It injects <code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code>, which is all this page is waiting for.</p>
           </div>
-        )}
-
-        {failure && (
-          <div class="notice">
-            <p>The store is configured but did not answer.</p>
-            <p><code>{failure}</code></p>
-          </div>
-        )}
-
-        {configured && !failure && (
-          <div class="notice"><p>Nobody has been here since the store was attached.</p></div>
+        ) : (
+          <div class="notice"><p>The store is configured but did not answer.</p><p><code>{failure}</code></p></div>
         )}
       </main>
     )}
   </body>
 </html>
-
-<style is:global>
-  :root { color-scheme: light; color-scheme: only light; }
-  ::selection { background: var(--ink); color: var(--paper); }
-
-  /* At the door, while the globe loads and beside it, sign and title stand in the same places. */
-  .sign { position: absolute; top: .75rem; left: var(--margin); }
-  main { padding: 0 var(--margin) 5.5rem; }
-  h1 { padding-top: 7rem; }
-
-  form { max-width: 26.5rem; margin-top: 2.75rem; }
-  label { font: var(--control); color: var(--ink-soft); }
-  .line { display: flex; align-items: center; }
-  .line input { flex: 1; min-width: 0; height: 44px; margin-right: 1.75rem; padding: 0; border: 0; border-bottom: 1px solid var(--ink-dim); border-radius: 0; background: none; font: var(--reading); }
-  .line input:focus { outline: none; border-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
-  form p { margin-top: .75rem; }
-  .hint { font: var(--caption); color: var(--ink-dim); }
-
-  .notice { max-width: 32em; margin-top: 1.25rem; color: var(--ink-soft); text-wrap: pretty; }
-  .notice p + p { margin-top: .75rem; }
-  .notice code { font: inherit; font-weight: 500; overflow-wrap: anywhere; }
-
-  @media (max-width: 47.5rem) {
-    .sign { top: .375rem; }
-    main { padding-bottom: 3.5rem; }
-    h1 { padding-top: 5.25rem; }
-    form { margin-top: 1.75rem; }
-    .notice { margin-top: .875rem; }
-  }
-</style>

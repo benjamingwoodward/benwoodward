@@ -13,6 +13,7 @@ npm run check           # types
 npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
 npm run test:visitors   # checks the private visitors page, with made-up visits
+npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
 ```
 
 They need Node 22.18 or newer: some scripts read TypeScript files directly.
@@ -45,7 +46,7 @@ The island waits for a click if the visitor prefers less motion, saves data or h
 
 The first "Start" of a visit is a short film: down over the bay, up the main street of the town and out of the morning sky to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
 
-`#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`.
+`#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. When it is `off`, `data-why` says the reason.
 
 ## On the road
 
@@ -106,7 +107,15 @@ Then `npm run drawing`, so that the line drawing on the first screen shows the s
 
 ## Visitors
 
-`/visitors` is a private live view of who is on the site: a globe of visitor locations, time ranges, durations and a recent feed. The homepage pings `/api/hit`, which reads the place from Vercel's headers and stores the visit.
+`/visitors` is a private page that shows who came by and what they did on the island: everybody's drives as white lines on the drawing of the first window, the day in a few sentences, the road with its ten places, every visit as a small story, a globe, the hours of the week, and how well the island runs in each browser. Everything on it can be pressed to see only those visits, and a visit that is opened drives once more. While the page is in front it asks `/api/visitors` for news every 15 seconds.
+
+It is plain TypeScript with canvas and SVG, in `src/visitors/`: `main.ts` puts the page together, `visit.ts` holds what follows from the things that were recorded, `tell.ts` every sentence, and `sheet.ts` the drives on the drawing. `scripts/made-up-visits.mjs` invents visits for the tests.
+
+The homepage pings `/api/hit`, which reads the place from Vercel's headers and stores the visit.
+
+After that the page reports every 20 seconds while somebody is there, and once more when they leave: how long they have been there, and on the homepage how they drive. Every report holds everything so far, so only the last one has to arrive. Nothing is kept in the visitor's browser. `src/components/VisitCounter.astro` sends the reports, `src/world/trip.js` collects the drive, `src/lib/trip.ts` lists all that can be in it and lets nothing else through, and `src/lib/way.ts` writes the way of the car in six letters per point.
+
+`src/lib/visits.ts` keeps the newest 1000 visits, every drive for 90 days, and a few totals for good. A visit with a drive of five minutes takes about 40 commands. The free plan of Upstash has 500,000 a month.
 
 Environment variables (see `.env.example`):
 

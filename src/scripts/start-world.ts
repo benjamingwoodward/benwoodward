@@ -1,6 +1,6 @@
 // Starts the 3D island behind the drawing, and only where it can run.
 // The state of the section tells the interface and the style sheet what is going on:
-// poster (nothing yet), ask (only after a click), loading, live, off (this visitor keeps the poster).
+// poster (nothing yet), ask (only after a click), loading, live, off (this visitor keeps the poster, and data-why says the reason).
 import { insideApp } from "../world/apps.js";
 
 type World = { start(section: HTMLElement, options: { light: boolean }): Promise<unknown> };
@@ -97,16 +97,19 @@ async function start() {
     const island = await getWorld();
     await island.start(section, { light: falls > 0 });
     section.dataset.state = "live";
-  } catch {
+  } catch (error) {
     await new Promise(done => setTimeout(done, 300));          // Safari stops the downloads of a page that somebody leaves. That is no failure, see below
+    section.dataset.why = String(error);
     section.dataset.state = "off";
   }
 }
 // Safari keeps such a page as it was, but an import that has failed once never works again. So whoever comes back before the island was there gets a new page.
 addEventListener("pageshow", ({ persisted }) => { if (persisted && section.dataset.state === "loading") location.reload(); });
 
-if (!able || falls > 1) section.dataset.state = "off";
-else {
+if (!able || falls > 1) {
+  if (able) section.dataset.why = "fell twice";
+  section.dataset.state = "off";
+} else {
   section.addEventListener("start", start);
   if (section.querySelector<HTMLElement>(".hud")!.dataset.wish) start();          // somebody was faster than this script, see Hud.astro
   else {

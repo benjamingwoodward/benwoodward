@@ -1,0 +1,127 @@
+/* The first window of /visitors: the island on the blue sheet of the homepage, everybody's drives on it, and below them the day in words. What moves: sheet.ts.
+   With one visit open the sheet lies over the whole page. The island stays where it is. */
+.first { --bar: 4.25rem; height: calc(100vh - var(--bar)); height: calc(100svh - var(--bar)); min-height: 34rem; }
+.sheet { --edge: var(--margin); --hairline: rgb(255 255 255 / .5); --pen: 1.1; --words: 18.5rem; --squares: linear-gradient(rgb(207 227 255 / .07) 1px, transparent 1px) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, rgb(207 227 255 / .07) 1px, transparent 1px) 0 0 / var(--grid) var(--grid);
+  position: relative; z-index: 0; display: grid; grid-template: minmax(13rem, 1fr) auto auto auto / minmax(0, 1fr) auto; column-gap: 4.5rem; height: 100%; padding: 0 var(--edge) .75rem; overflow: hidden; background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%); color: var(--white); }
+/* before the first visit there is nothing else to look at */
+html[data-nobody] .first { --bar: 0rem; }
+html[data-nobody] .below { display: none; }
+@media (min-width: 90.01rem) { .sheet { --edge: max(4.5rem, 50vw - 62rem); } }
+
+/* ---- the sheet ---- */
+.free { position: absolute; z-index: -3; top: 1.25rem; right: 0; left: 0; height: max(13rem, 54%, 100% - 1.25rem - var(--words)); pointer-events: none; }
+.draft { display: block; width: 100%; height: 100%; overflow: visible; }
+.draft path { fill: none; stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-opacity: calc(var(--strong) * var(--dim, .42)); }
+.draft .land { fill: #2a62c8; fill-opacity: .2; stroke: none; }
+.draft .windows { fill: #ffc766; fill-opacity: .55; stroke: none; }
+.draft .road { --dim: .5; }
+.draft .middle { --dim: .25; }
+.draft .coast { --dim: .8; }
+.draft .sea { --dim: .6; }
+.sheet > canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.lines { z-index: -2; transition: opacity var(--slow); pointer-events: none; }
+.over { z-index: -1; touch-action: pan-y; }
+.sheet[data-meant] .over { cursor: pointer; }
+.sheet[data-meant] .lines { opacity: .55; }
+.sheet[data-live] .lines { opacity: .62; }
+.sheet::before { content: ""; position: absolute; z-index: -2; right: 0; bottom: 0; left: 0; height: calc(var(--words) + 7rem); background: linear-gradient(0deg, var(--plan) 34%, color-mix(in srgb, var(--plan) 82%, transparent) 60%, color-mix(in srgb, var(--plan) 34%, transparent) 82%, transparent); pointer-events: none; }
+
+.tip { position: absolute; top: 0; left: 0; font: var(--control); color: var(--white-dim); white-space: nowrap; text-shadow: 0 0 6px var(--plan), 0 0 2px var(--plan), 0 0 12px var(--plan); pointer-events: none; }
+.tip b { font-weight: 400; color: var(--white); }
+
+/* ---- who is here right now ---- */
+.marks { position: absolute; top: 0; left: 0; }
+.mark-here { position: absolute; top: -22px; left: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--white); font: var(--control); }
+.mark-here i { position: absolute; top: calc(22px - .40625rem); left: calc(22px - .40625rem); width: .8125rem; height: .8125rem; border-radius: 50%; background: var(--mark); }
+.mark-here i::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 1px solid var(--mark); border-radius: 50%; animation: ring 2.4s ease-out infinite; }
+/* whoever reads the story stands on the road as a ring */
+.mark-here[data-still] i { background: var(--plan); border: 2px solid var(--mark); }
+.mark-here > span { position: absolute; bottom: calc(22px + .75rem); left: calc(22px + .875rem); width: max-content; max-width: var(--room); text-align: left; text-wrap: balance; text-shadow: 0 0 .25em var(--blue-deep), 0 0 .25em var(--blue-deep), 0 0 .5em var(--blue-deep), 0 0 .75em var(--blue-deep), 0 0 1em var(--blue-deep); }
+.mark-here b { display: block; font: 300 1.5rem/1.75rem var(--serif); }
+.mark-here[data-left] > span { right: calc(22px + .875rem); left: auto; text-align: right; }
+@keyframes ring { from { transform: scale(1); } to { transform: scale(4); opacity: 0; } }
+
+/* ---- the words over it ---- */
+.sheet .to-island { position: absolute; top: .75rem; left: var(--edge); }
+.telling { grid-area: 2 / 1; align-self: end; }
+.telling .saying { max-width: 54rem; font: 300 clamp(1.625rem, 2.36vw, 2.25rem)/1.42 var(--serif); letter-spacing: -.008em; text-wrap: pretty; }
+.telling .dim { color: var(--white-dim); }
+.sheet .disc { grid-area: 2 / 2; align-self: end; margin-right: -.25rem; }
+/* words inside a sentence that can be pressed */
+.phrase { cursor: pointer; text-decoration: underline; text-decoration-color: var(--under, var(--hairline)); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: text-decoration-color var(--quick); }
+.sheet .phrase { --under: rgb(255 255 255 / .34); }
+@media (hover: hover) { .phrase:hover { text-decoration-color: currentColor; } }
+/* while the time is played again, the dial shows how much of it has passed */
+.sheet .disc svg:first-of-type { stroke-opacity: .5; }
+.sheet .disc svg + svg { stroke: var(--white); -webkit-mask: conic-gradient(#000 calc(var(--done, 1) * 1turn), transparent 0); mask: conic-gradient(#000 calc(var(--done, 1) * 1turn), transparent 0); }
+
+/* ---- the line of time ---- */
+.timeline { grid-area: 3 / 1 / 4 / -1; position: relative; height: 5.25rem; margin-top: 1.25rem; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.timeline[data-meant] { cursor: pointer; }
+.timeline svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
+.timeline path { fill: none; stroke: var(--white); }
+.timeline .faint { opacity: .34; }
+.timeline .base { stroke-opacity: .5; }
+.timeline .was { stroke-opacity: .6; }
+.timeline .is { stroke: var(--mark); stroke-width: 2; }
+.timeline .climb { stroke-width: 1.5; stroke-linejoin: round; }
+.timeline text { fill: var(--white-dim); font: var(--caption); }
+.foot { grid-area: 4 / 1 / 5 / -1; display: flex; align-items: center; justify-content: space-between; column-gap: 2rem; min-height: 44px; }
+.foot > p { font: var(--caption); color: var(--white-dim); }
+.foot > .words { flex: none; }
+.foot .word[aria-disabled] { color: var(--white-dim); opacity: .5; }
+.foot .again { display: none; }
+
+/* ---- one visit over everything ---- */
+html[data-over] { overflow: hidden; }
+.sheet[data-one] { position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; left: 0; height: auto; --words: calc(18.5rem + var(--bar)); grid-template-columns: minmax(0, 33rem) minmax(min(20rem, 40%), 1fr) auto; overflow: hidden auto; overscroll-behavior: contain; animation: over .25s ease-out; }
+@keyframes over { from { opacity: 0; } }
+.sheet[data-one] .lines { opacity: .26; }
+/* the dark ground lies below the rows with the words. So it is as long as they are, also where they are scrolled */
+.sheet[data-one]::before { grid-area: 2 / 1 / -1 / -1; top: -9rem; right: calc(-1 * var(--edge)); bottom: -.75rem; left: calc(-1 * var(--edge)); height: auto; background: linear-gradient(transparent, color-mix(in srgb, var(--plan) 34%, transparent) 4.5rem, color-mix(in srgb, var(--plan) 82%, transparent) 11rem, var(--plan) 18rem); }
+.sheet[data-one] .mark-here:not([data-open]) { display: none; }
+.sheet[data-one] .telling { align-self: start; }
+.telling h2 { font: 300 2.125rem/2.75rem var(--serif); letter-spacing: -.01em; outline: none; }
+.telling .caption { font: var(--caption); color: var(--white-dim); }
+.telling .story { margin-top: .625rem; font: var(--reading); color: var(--white-soft); text-wrap: pretty; }
+.facts:empty { display: none; }
+.facts { grid-area: 2 / 2; align-self: start; margin-top: .875rem; font: var(--caption); }
+.facts div { display: flex; flex-wrap: wrap; column-gap: 1rem; padding: .125rem 0; }
+.facts dt { flex: 0 0 5rem; color: var(--white-dim); }
+.facts dd { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.sheet[data-one] .disc { grid-area: 2 / 3; align-self: start; margin-top: .25rem; }
+
+@media (max-width: 68rem) {
+  .sheet[data-one] { --words: calc(26rem + var(--bar)); grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(13rem, 1fr) auto auto auto auto; column-gap: 2rem; }
+  .sheet[data-one] .facts { grid-area: 3 / 1 / 4 / -1; columns: 2; column-gap: 2rem; }
+  .sheet[data-one] .facts div { break-inside: avoid; }
+  .sheet[data-one] .disc { grid-area: 2 / 2; }
+  .sheet[data-one] .timeline { grid-area: 4 / 1 / 5 / -1; }
+  .sheet[data-one] .foot { grid-area: 5 / 1 / 6 / -1; }
+}
+@media (max-width: 47.5rem) {
+  .first { --bar: 3.5rem; }
+  .sheet { --pen: 2.8; --words: 17.5rem; column-gap: 1rem; padding-bottom: .5rem; }
+  .draft.wide { display: none; }
+  .free { top: 3rem; height: max(13rem, 100% - 3rem - var(--words)); }
+  .telling .saying { font-size: clamp(1.0625rem, 5.3vw, 1.3125rem); line-height: 1.4; }
+  .sheet .to-island { top: .375rem; }
+  .sheet .disc { --unit: min(.8333rem, 4vw); }
+  .timeline { height: 5.625rem; margin-top: 1rem; }
+  .foot { min-height: auto; padding-bottom: .5rem; }
+  /* here the numbers come last, so that the island, the story and the line are in one picture */
+  .sheet[data-one] { grid-template: minmax(14.5rem, 1fr) auto auto auto auto / minmax(0, 1fr); padding-bottom: 0; }
+  .sheet[data-one] .free { grid-area: 1 / 1; position: relative; top: auto; right: auto; left: auto; height: auto; margin: 3.25rem calc(-1 * var(--edge)) .5rem; -webkit-mask: linear-gradient(90deg, transparent 5%, #000 15%, #000 85%, transparent 95%); mask: linear-gradient(90deg, transparent 5%, #000 15%, #000 85%, transparent 95%); }
+  .sheet[data-one] .draft { position: absolute; top: 0; left: 0; }
+  .sheet[data-one]::before { top: -3.5rem; bottom: 0; background: linear-gradient(transparent, var(--plan) 9rem); }
+  .sheet[data-one] .disc { display: none; }
+  .sheet[data-one] .timeline { grid-area: 3 / 1; }
+  .sheet[data-one] .facts { grid-area: 4 / 1; columns: auto; margin: 1rem 0 1.5rem; }
+  .telling h2 { font-size: 1.75rem; line-height: 2.125rem; }
+  .sheet[data-one] .foot { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--edge)); padding: .25rem var(--edge) .5rem; background: var(--plan); }
+  .sheet[data-one] .foot::before { content: ""; position: absolute; right: 0; bottom: 100%; left: 0; height: 1.5rem; background: linear-gradient(0deg, var(--plan), transparent); pointer-events: none; }
+  .sheet[data-one] .foot > p { display: none; }
+  .sheet[data-one] .foot > .words { flex: 1; justify-content: space-between; }
+  .foot .again { display: inline-flex; min-width: 3.5rem; }
+}
+@media (min-width: 47.51rem) { .draft.tall { display: none; } }

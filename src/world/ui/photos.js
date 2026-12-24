@@ -21,6 +21,7 @@ export function makePhotos(hud, { reduced, tell, groundOf, ignore }) {
     const { length } = strip.children, next = length && Math.round(strip.scrollLeft / strip.clientWidth);
     if (!length || next === now) return;
     now = next;
+    dispatchEvent(new CustomEvent('photo', { detail: strip.children[now].firstElementChild.getAttribute('src') }));          // for VisitCounter.astro
     spoken.textContent = strip.children[now].querySelector('figcaption').textContent;          // a screen reader says it with every page
     arrows.forEach((arrow, i) => arrow.setAttribute('aria-disabled', now === [0, length - 1][i]));
   }

@@ -2,7 +2,8 @@
 // The first screen draws these lines while the island itself is loading, and the map is made of them. There are two drawings, one for wide
 // screens and one for upright ones, see src/world/ui/air.js. When the island is there, its own drawing takes the place of this one. Nobody should
 // see that, so both are made of the same lines (src/world/look/drawing). Where the island cannot run, a still picture of them stays.
-// This makes src/data/island-lines.json and the pictures in public/island. Run it again when something on the island has moved:
+// This makes src/data/island-lines.json, the pictures in public/island, and src/data/island-ground.json, with which the page with the visitors puts
+// their drives onto the same drawing. Run it again when something on the island has moved:
 //   npm run drawing [-- <folder with the world files> [<folder of the site, to write somewhere else>]]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -22,6 +23,7 @@ import { plantsOf, sunkIn } from '../src/world/look/trees/planting.js';
 import { story } from '../src/world/story.js';
 import { VIEWS } from '../src/world/ui/air.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
+import { groundOf } from './drawing/ground.mjs';
 import { range } from './drawing/paper.mjs';
 import { drawPoster } from './drawing/poster.mjs';
 import { drawSheet } from './drawing/sheet.mjs';
@@ -99,7 +101,7 @@ for (const { name, nodes, big, step, spots } of places) {
 const windows = places.flatMap(place => place.windows).filter(({ at }) => near(at));
 const drawings = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, drawSheet(name, view, { ground, things, lines, windows })]));
 const kilobytes = bytes => `${(bytes / 1024).toFixed(1)} KB`;
-const files = { 'src/data/island-lines.json': JSON.stringify(drawings) };
+const files = { 'src/data/island-lines.json': JSON.stringify(drawings), 'src/data/island-ground.json': JSON.stringify(groundOf(island, ground.height)) };
 for (const [name, drawing] of Object.entries(drawings)) {
   const parts = Object.entries(Object.groupBy([['ground', drawing.ground], ['map', drawing.map], ...drawing.lines], ([part]) => part)).map(([part, all]) => `${part} ${kilobytes(JSON.stringify(all).length)}`);
   console.log(`${name}: ${kilobytes(JSON.stringify(drawing).length)}, that is ${parts.join(', ')}`);

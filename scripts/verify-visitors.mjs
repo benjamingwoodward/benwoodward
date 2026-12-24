@@ -1,4 +1,4 @@
-// Checks the private visitors page and the visit counter in the finished site, with a store of made-up visits.
+// Checks the private visitors page in the finished site, with a store of made-up visits. What is recorded of a visit is checked by verify-trips.mjs.
 // No real data is used or needed.
 //   npm run build && npm run test:visitors
 // CHROMIUM_PATH selects an installed Chromium. QA_OUTPUT is where the screenshots go, if set.
@@ -7,32 +7,30 @@ import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { get, listen, makeChecks, openWindow, serverPart, serveSite } from "./testing.mjs";
+import { madeUpProgress, madeUpStore, madeUpVisits } from "./made-up-visits.mjs";
+import { get, listen, makeChecks, openWindow, serverPart, serveSite, wordsInSight } from "./testing.mjs";
 
 const password = "only-for-this-test";
-const minute = 60_000, hour = 60 * minute;
+const WIDTHS = [320, 390, 768, 1024, 1440, 1920, 2560];
 
-// ---------------------------------------------------------------- a store with three visits
+// ---------------------------------------------------------------- a store of made-up visits
 
-const visits = [
-  { ts: Date.now() - minute, ip: "203.0.113.1", place: "Denver, Colorado", client: "Chrome on macOS", path: "/", referrer: null, lat: 39.7, lng: -105, duration: 48_000 },
-  { ts: Date.now() - 4 * hour, ip: "203.0.113.2", place: "Helsinki, Finland", client: "Safari on iOS", path: "/", referrer: "https://example.com/", lat: 60.17, lng: 24.94, duration: 90_000 },
-  { ts: Date.now() - 72 * hour, ip: "203.0.113.3", place: "London, UK", client: "Firefox", path: "/", referrer: null, lat: 51.5, lng: -0.12, duration: 120_000 },
-];
-let mood = "full";
-const written = [];
+let visits = [], broken = false, commands = 0;
 const store = createServer(async (request, response) => {
-  if (mood === "broken") return response.writeHead(503).end("The store is down for this test");
+  if (broken) return response.writeHead(503).end("The store is down for this test");
   let body = "";
   for await (const part of request) body += part;
-  const answers = JSON.parse(body).map(command => {
-    if (command[0] === "LRANGE") return { result: mood === "empty" ? [] : visits.map(visit => JSON.stringify(visit)) };
-    written.push(command);
-    return { result: "OK" };
-  });
-  response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(answers));
+  const asked = JSON.parse(body), answer = madeUpStore(visits.map(visit => visit === driver ? madeUpProgress(visit) : visit).sort((a, b) => b.ts - a.ts));
+  commands += asked.length;
+  response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(asked.map(answer)));
 });
 const storeAddress = await listen(store);
+
+/** Some visits of the last month, those of the first three weeks without a drive, as they were stored before there were any. */
+const many = () => madeUpVisits({ count: 120, old: "mix" });
+/** Somebody who came a minute ago and still drives. */
+const driver = madeUpVisits({ count: 30, live: 9, old: "none" }).filter(({ trip }) => Date.now() - trip.at < 20e3 && trip.way).sort((a, b) => b.trip.way.length - a.trip.way.length)[0];
+Object.assign(driver, { id: "made-up-driver", ts: Date.now() - 60e3, ip: "198.51.100.200", city: "Tampere", region: null, country: "Finland", lat: 61.5, lng: 23.76, tz: "Europe/Helsinki" });
 
 /** The settings that the site finds with its next request. Everything else is empty, whatever this computer has set. */
 function settings(values) {
@@ -49,20 +47,33 @@ const context = await openWindow(browser, { viewport: { width: 390, height: 844 
 page.on("pageerror", error => problems.push(error.message));
 
 const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-async function picture(name) {
+/** The drives are there, and white. A canvas forgets its colors when it gets another size. */
+const white = () => page.locator(".lines").evaluate(canvas => {
+  const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height), drawn = data.filter((_, i) => i % 4 === 0 && data[i + 3] > 99);
+  return drawn.length > 100 && drawn.every(red => red > 200);
+});
+const words = selector => page.locator(selector).innerText();
+const picked = () => words(".bar .picked");
+/** The first window says something as soon as the page has begun. */
+const begun = () => page.locator(".telling .saying").waitFor();
+async function open(address = "/visitors") { await page.goto(`${site}${address}`); await begun(); }
+async function picture(name, options) {
   if (!process.env.QA_OUTPUT) return;
   await mkdir(process.env.QA_OUTPUT, { recursive: true });
-  await page.screenshot({ path: join(process.env.QA_OUTPUT, `visitors-${name}.png`) });
+  await page.screenshot({ path: join(process.env.QA_OUTPUT, `visitors-${name}.png`), ...options });
 }
 
 await check("Without a password in the settings there is no such page", async () => {
-  const answer = await get(`${site}/visitors`);
-  assert.equal(answer.status, 404);
-  assert.match(answer.headers.get("x-robots-tag"), /noindex/);
+  for (const address of ["/visitors", "/api/visitors"]) {
+    const answer = await get(`${site}${address}`);
+    assert.equal(answer.status, 404, address);
+    assert.match(answer.headers.get("x-robots-tag"), /noindex/);
+  }
 });
 
 settings({ VISITS_KEY: password, KV_REST_API_URL: storeAddress, KV_REST_API_TOKEN: "made-up" });
 await check("Only the right password opens it, and nobody may store or index it", async () => {
+  visits = many();
   const answer = await page.goto(`${site}/visitors`);
   assert.match(answer.headers()["x-robots-tag"], /noindex/);
   assert.match(answer.headers()["cache-control"], /no-store/);
@@ -73,56 +84,221 @@ await check("Only the right password opens it, and nobody may store or index it"
   await picture("login");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Enter" }).click();
-  await page.locator(".live-view").waitFor();
+  await begun();
   const cookie = (await context.cookies()).find(({ name }) => name === "visits");
   assert.ok(cookie.httpOnly && cookie.sameSite === "Strict" && !cookie.value.includes(password));
   assert.equal(new URL(page.url()).search, "");
 });
 
-await check("The list shows the visits of the chosen time, on small and large screens", async () => {
-  await page.locator(".ranges button").filter({ hasText: "All" }).click();
-  assert.equal(await page.locator(".feed li").count(), 3);
-  assert.match(await page.locator(".feed").innerText(), /1m 30s/);
-  await page.locator(".ranges button").filter({ hasText: /^1h/ }).click();
-  assert.equal(await page.locator(".feed li").count(), 1);
-  for (const width of [360, 768, 1440]) {
+await check("The visits themselves are only for whoever has given the password", async () => {
+  const cookie = (await context.cookies()).find(({ name }) => name === "visits").value, ask = value => get(`${site}/api/visitors`, value && { headers: { cookie: `visits=${value}` } });
+  for (const value of [null, "wrong", password]) {
+    const answer = await ask(value);
+    assert.equal(answer.status, 404);
+    assert.equal(await answer.text(), "Not found");
+  }
+  const answer = await ask(cookie), { rows, totals } = await answer.json();
+  assert.equal(answer.status, 200);
+  assert.match(answer.headers.get("cache-control"), /no-store/);
+  assert.match(answer.headers.get("x-robots-tag"), /noindex/);
+  assert.equal(answer.headers.get("access-control-allow-origin"), null);
+  assert.ok(rows.length > 20 && rows.length <= 100 && totals.visits === 120, "the newest visits, and all of them counted");
+});
+
+await check("It costs the store three commands to open the page", async () => {
+  commands = 0;
+  await open();
+  assert.equal(commands, 3);
+});
+
+await check("It fits small and large windows, also with letters twice as large", async () => {
+  await page.locator(".bar .spans button", { hasText: "30 days" }).click();
+  for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(300);                                                          // it is drawn again when the window has its size
     assert.ok(await fits(), `${width} pixels`);
+    assert.ok(await white(), `the lines at ${width} pixels`);
     await picture(String(width));
+  }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width: width - 1, height: 900 });
+    await open();
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(300);
+    assert.ok(await fits(), `${width} pixels, large letters`);
   }
 });
 
-await check("An empty store and a broken store say so", async () => {
-  mood = "empty";
-  await page.reload();
-  assert.match(await page.locator(".notice").innerText(), /Nobody has been here/);
-  mood = "broken";
-  await page.reload();
-  assert.match(await page.locator(".notice").innerText(), /503/);
-  mood = "full";
+await check("All words can be read", async () => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open();
+    await page.waitForTimeout(300);
+    const high = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let top = 0; top < high; top += 750) {
+      await page.evaluate(top => scrollTo({ top, behavior: "instant" }), top);
+      const dim = (await wordsInSight(page)).filter(({ contrast, needed }) => contrast != null && contrast < needed);
+      assert.deepEqual(dim, [], `${width} pixels wide, ${top} pixels down`);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 });
 
-await check("A visit is stored once, and its time on the page separately", async () => {
-  const post = body => get(`${site}/api/hit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const answers = [await post({ id: "test-visit-1234", path: "/", referrer: "" }), await post({ id: "test-visit-1234", duration: 48_000 }), await post({ id: "test-visit-1234", duration: "long" })];
-  assert.deepEqual(answers.map(({ status }) => status), [204, 204, 204]);
-  assert.equal(written.filter(([command]) => command === "LPUSH").length, 1);
-  assert.equal(written.filter(([command]) => command === "SET").length, 1);
+await check("Whoever is here stands on the road, drives on by themselves and comes first in the diary", async () => {
+  visits = [driver, ...many()];
+  await open();
+  assert.match(await words(".telling"), /Somebody from Tampere is .* right now/);
+  assert.match(await words(".mark-here"), /^Tampere/);
+  assert.equal(await words(".day:first-of-type h3"), "Right now");
+  assert.match(await words(".visit[data-here]"), /^Tampere, Finland/);
+  assert.match(await page.title(), /^1 here now/);
+  const where = () => page.locator(".mark-here").evaluate(mark => mark.style.transform), before = await where();
+  await page.waitForTimeout(1500);
+  assert.notEqual(await where(), before);
+  await picture("live");
 });
 
-await check("Without JavaScript the page says that it is loading", async () => {
+/** The first visit of the diary with a drive, and what is known about it. */
+async function oneDrive() {
+  const visit = page.locator(".visit:not([data-here])").filter({ has: page.locator("path.way") }).first(), key = await visit.getAttribute("data-key");
+  return { visit, row: visits.find(({ id }) => id === key) };
+}
+await check("A visit opens with all that is known about it, and closes again, with the keyboard alone", async () => {
+  await open();
+  const { visit, row: { ip, referrer, trip } } = await oneDrive();
+  await visit.focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".sheet[data-one] h2").waitFor();
+  assert.ok(await page.locator(".sheet h2").evaluate(title => title === document.activeElement), "the name has the focus");
+  const facts = (await words(".facts")).replaceAll("\u00a0", " ");
+  for (const known of [ip, referrer ?? "none", trip.screen.join(" × "), `${trip.fps} per second`, `quality ${trip.level} of 3`, `sound ${trip.sound ? "on" : "off"}`]) assert.ok(facts.includes(known), `${known} is missing in: ${facts}`);
+  const story = await words(".telling .story");
+  await page.keyboard.press("ArrowRight");
+  assert.notEqual(await words(".telling .story"), story);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await words(".telling .story"), story);
+  await picture("visit");
+  await page.keyboard.press("Escape");
+  await page.locator(".sheet:not([data-one])").waitFor();
+  assert.ok(await visit.evaluate(button => button === document.activeElement), "the focus is where it was");
+  // the browser's way back closes it too, and its address opens it again
+  await visit.click();
+  const link = page.url();
+  await page.goBack();
+  await page.locator(".sheet:not([data-one])").waitFor();
+  await page.goto("about:blank");
+  await page.goto(link);
+  assert.equal(await words(".telling .story"), story);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.locator(".sheet:not([data-one])").waitFor();
+  assert.equal(new URL(page.url()).hash, "");
+});
+
+await check("With less motion a drive is there at once", async () => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open();
+  await (await oneDrive()).visit.click();
+  await page.getByRole("button", { name: "Again" }).waitFor();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+});
+
+await check("Times, places, countries, links, days and browsers can be picked, and taken away again", async () => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open();
+  const names = () => page.locator(".visit b").allInnerTexts(), people = async () => Number((await words(".telling .saying")).match(/(\d+)\speople/)?.[1] ?? 0);
+  await page.locator(".bar .spans button", { hasText: "24 hours" }).click();
+  const day = await people();
+  await page.locator(".bar .spans button", { hasText: "30 days" }).click();
+  assert.ok(await people() > day);
+  await page.locator("#places .bars > li > button", { hasText: "Finland" }).click();
+  assert.match(await picked(), /Finland/);
+  assert.ok((await names()).length > 1 && (await names()).every(name => name.includes("Finland")));
+  assert.match(await words(".telling"), /from Finland/);
+  await page.reload();
+  await begun();
+  assert.match(await picked(), /Finland/, "it is still picked after a reload");
+  await page.locator(".bar .picked button").click();
+  assert.equal(await picked(), "Everybody");
+  for (const [press, said] of [["#road li:nth-child(3) > button", /Got to Workshop/], ["#ways .bars button >> nth=0", /./], ["#times .days button[data-chosen] >> nth=-1", /\w{3}, \w+ \d+/], ["#runs .browsers li button >> nth=0", / on /], ["#ways .phrase >> nth=0", /First time/]]) {
+    await page.locator(press).click();
+    assert.match(await picked(), said);
+    await page.locator(".bar .picked button").first().click();
+    assert.equal(await picked(), "Everybody");
+  }
+});
+
+await check("News come by themselves, and when the store is silent the page says so", async () => {
+  visits = many();
+  await page.clock.install();
+  await open();
+  const later = async () => { const answer = page.waitForResponse(/api\/visitors/); await page.clock.fastForward(15_000); await answer; };
+  assert.equal(await page.locator(".mark-here").count(), 0);
+  visits = [driver, ...visits];
+  driver.ts = Date.now() - 50e3;
+  commands = 0;
+  await later();
+  await page.locator(".mark-here").waitFor();
+  assert.equal(commands, 3);
+  assert.match(await page.locator("[role=status]").textContent(), /Somebody from Tampere, Finland is here now/);
+  broken = true;
+  for (let i = 0; i < 3; i++) await later();
+  await page.locator(".foot > p", { hasText: "Not up to date since" }).waitFor();
+  broken = false;
+  await later();
+  await page.locator(".foot > p", { hasText: "Every stroke is a visit" }).waitFor();
+});
+
+await check("What visitors send is text, and never a part of the page", async () => {
+  const bad = '</script><img src=x onerror="hacked=1"><b>', [one] = madeUpVisits({ count: 1, old: "none" });
+  visits = [{ ...one, ts: Date.now() - 6e4, place: bad, city: bad, region: bad, country: bad, client: bad, referrer: `javascript:hacked=1//${bad}`, app: null, trip: { ...one.trip, state: "off", why: bad, photos: [bad], reached: [[bad, 5]] } }, ...many()];
+  await open();
+  await page.locator(".visit", { hasText: "<img src=x" }).first().click();
+  assert.match(await words(".telling h2"), /<img src=x/);
+  assert.match(await words(".facts"), /javascript:hacked/);
+  assert.deepEqual(await page.evaluate(() => [window.hacked, document.querySelectorAll('img[src="x"], a[href^="javascript"]').length]), [undefined, 0]);
+  await page.goBack();
+});
+
+await check("With visits from before the drives were recorded it tells nothing about drives", async () => {
+  visits = madeUpVisits({ count: 40, old: "only" });
+  await open();
+  assert.match(await words(".foot"), /Drives are recorded from now on/);
+  assert.ok(await page.locator("#road, #runs").evaluateAll(parts => parts.every(part => part.hidden)));
+  assert.doesNotMatch(await words("body"), /\bdrove\b|\b0\b|NaN|undefined|null/);
+  await picture("old");
+});
+
+await check("Before the first visit, after the first one, and with a broken store it says what is", async () => {
+  visits = [];
+  await open();
+  assert.match(await words("main"), /Nobody has been here yet/);
+  await picture("nobody");
+  visits = madeUpVisits({ count: 1, old: "none", days: .5 });
+  await open();
+  assert.match(await words(".telling"), /^One person came by/);
+  broken = true;
+  await page.reload();
+  assert.match(await words(".notice"), /503/);
+  broken = false;
+});
+
+await check("Without JavaScript the newest visits are a list", async () => {
+  visits = many();
   const plain = await openWindow(browser, { javaScriptEnabled: false });
   await plain.addCookies(await context.cookies());
   const still = await plain.newPage();
   await still.goto(`${site}/visitors`);
-  assert.match(await still.locator("body").innerText(), /Loading the globe/);
+  assert.match(await still.locator("body").innerText(), /This page needs JavaScript/);
+  assert.equal(await still.locator(".plain li").count(), 50);
   await plain.close();
 });
 
 await check("Without a store it explains what is missing", async () => {
   settings({ VISITS_KEY: password });
   await page.goto(`${site}/visitors?key=${password}`);
-  assert.match(await page.locator(".notice").innerText(), /No store/);
+  assert.match(await words(".notice"), /No store/);
 });
 
 await check("No errors in the browser", async () => assert.deepEqual(problems, []));

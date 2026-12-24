@@ -34,7 +34,14 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 
 ## The visitors page: `npm run test:visitors`
 
-It runs the finished site together with its server part, with different settings and a local store of three made-up visits: no page without a password, wrong and right password, the cookie, no indexing and no storing, the time ranges, three window widths, an empty, a broken and a missing store, and what the counter writes.
+It runs the finished site together with its server part, with different settings and a local store of made-up visits:
+
+- There is no page and no data without the password, a wrong one is refused, the cookie is closed to scripts, and nothing is indexed or stored on the way.
+- The page fits seven window widths from 320 to 2560 pixels, also with letters twice as large, and all words have enough contrast.
+- Somebody who is on the island is marked, drives on by themselves and comes first. News arrive without a reload, and the page says when the store is silent.
+- A visit opens and closes with the keyboard, with the browser's way back and by its own address. Whatever is picked can be taken away again.
+- Words that a visitor sends stay words, also when they look like HTML.
+- It is right with no visits, with one, with only visits from before the drives were recorded, without JavaScript, and with a broken or missing store. Opening it costs the store three commands.
 
 ## What these checks do not cover
 

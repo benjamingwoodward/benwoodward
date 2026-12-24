@@ -695,8 +695,10 @@ await check("What did not arrive is asked for again: photos when the connection 
   await page.waitForFunction(photo => document.querySelector(photo).naturalWidth, photo);
   await wayBack(page).click();
   await page.waitForFunction(() => document.querySelector("#world").dataset.state === "off");
-  // The import comes only when both scripts are there, because Safari never forgets that one has failed.
-  assert.deepEqual(Object.values(asked), [["fetch", "fetch", "script"], ["fetch", "fetch", "script"]]);
+  // The import comes only when all scripts are there, because Safari never forgets that one has failed.
+  const tries = Object.values(asked);
+  assert.ok(tries.length, "the scripts of the island were asked for");
+  for (const each of tries) assert.deepEqual(each, ["fetch", "fetch", "script"]);
   await close();
 });
 

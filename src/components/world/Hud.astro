@@ -49,7 +49,9 @@ import "../../world/ui/photos.css";
       // one is up: /#story and /#finland are the story, so the browser's "back" works by itself. What is not up cannot be seen or scrolled to, see home.css.
       // Where the island cannot run there is no data-view, and both simply stand one below the other. Browsers without findLast could not read the other scripts.
 
-      if (window.WebGL2RenderingContext && [].findLast) page.setAttribute("data-view", sideOf(location.hash)); else world.setAttribute("data-state", "off");
+      var lacks = !window.WebGL2RenderingContext ? "no webgl2" : ![].findLast && "old browser";
+      if (!lacks) page.setAttribute("data-view", sideOf(location.hash));
+      else { world.setAttribute("data-why", lacks); world.setAttribute("data-state", "off"); }
 
       /** An address that leads nowhere is the island as well. That can only be known when all of the page is there. */
       function sideOf(hash) { return /^(#world)?$/.test(hash) || document.readyState !== "loading" && !document.getElementById(hash.slice(1)) ? "island" : "story"; }
