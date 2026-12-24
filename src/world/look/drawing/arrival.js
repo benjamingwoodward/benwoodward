@@ -4,7 +4,7 @@
 // even if it is quite near: the town across the river until the car is on the bridge, and the hill until it climbs up there. Every spot remembers
 // for how long the paint has been there. That time tells each line when to light up and each stroke when to fly in, so nothing hangs in the air
 // when the car stops.
-import { around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, STEP, xOf, zOf } from './spread.js';
+import { around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, SEA, STEP, xOf, zOf } from './spread.js';
 
 const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
@@ -15,8 +15,9 @@ const JUMP = 12;                                       // meters: a car that mov
 const PATCH = 20;                                      // meters: a smaller circle is only a patch on the drawing. Then sky and open sea stay paper
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
 const BEHIND = 2.5, STRETCH = 45;                      // meters around a house that belong to it, and meters of road from which on two places are not neighbors any more
-const STEEP = 1.1, RISES = 2.5, SEEN = 36;             // a wall: so many meters up for each meter, so far above the road below it, and at most so far away from there
+const STEEP = 1.1, RISES = 2.5, SEEN = 36, ABOVE = 4;  // a wall: so many meters up for each meter, so far above the road below it, and at most so far away from there. ABOVE: so far below a road the ground does not belong to it
 const DISTANT = .95, STAYS = 10;                       // how much of the open sea is painted together with the second circle, and for how many seconds after it is not wanted any more
+const COAST = 45, INWARD = 160, EBB = .2;             // meters from the edge of the map: the water in there comes and goes with the open sea, from that edge toward the shore. INWARD: how many meters if all of the open sea came at once. EBB: it goes a little sooner
 const LOW = -4, HIGH = 24;                             // heights of the ground that the map can hold
 const SQUARE = 9;                                      // cells along each side of the square around a spot in which a stroke of the coat may look, see `settled`
 
@@ -86,7 +87,7 @@ function meterOn(road) {
  * roads: lists of [x, z, height, half width], the first one is the road that the visitor follows.
  * houses: { at, ax, w, d }, the middle and the first side of each, and how long its sides are. All of a house belongs to the stretch of the road that passes it first.
  * kind: see spread.js. low: the height of the ground, as the shaders get it. wobble: so many meters the front is ahead there, or it would be a circle.
- * meters: the meter of the road that each cell belongs to, usually the nearest. But a wall belongs to the road below, where everybody sees it, and not to the one on top of it.
+ * meters: the meter of the road that each cell belongs to, usually the nearest. But a wall and its foot belong to the road below, where everybody sees them, and not to the one on top.
  */
 export function cellsOf(height, roads, houses = []) {
   const kind = kindsOf(height, roads), low = new Uint8Array(COUNT), wobble = new Float32Array(COUNT), meters = new Float32Array(COUNT), meterAt = meterOn(roads[0]);
@@ -98,14 +99,20 @@ export function cellsOf(height, roads, houses = []) {
     wobble[i] = (Math.sin(x * .31 + Math.sin(z * .23) * 1.7) + Math.sin(z * .37 + Math.sin(x * .19 + 2) * 1.9)) * 1.6;
     meters[i] = meterAt(x + wobble[i], z + wobble[(i + COUNT / 2) % COUNT]);
   }
-  const points = roads[0].filter((_, i) => i % 4 === 0);
+  const points = roads[0].filter((_, i) => i % 4 === 0), ofPoint = 4 * SPACING;
+  for (let i = 0; i < COUNT; i++) {
+    if (kind[i] === SEA || points[Math.min(Math.round(meters[i] / ofPoint), points.length - 1)][2] < heights[i] + ABOVE) continue;
+    const x = xOf(i), z = zOf(i), most = heights[i] + RISES;
+    let least = SEEN * SEEN;
+    for (let k = 0; k < points.length; k++) { const at = points[k], far = (at[0] - x) ** 2 + (at[1] - z) ** 2; if (far < least && at[2] < most) { least = far; meters[i] = k * ofPoint; } }
+  }
   for (let i = CELLS; i < COUNT - CELLS; i++) {
     if (Math.max(Math.abs(heights[i + 1] - heights[i - 1]), Math.abs(heights[i + CELLS] - heights[i - CELLS])) < STEEP * 2 * STEP) continue;
     const x = xOf(i), z = zOf(i);
     let top = 0;
     around(x, z, 3 * STEP, k => { top = Math.max(top, heights[k]); });
     const first = points.findIndex(([a, b, up]) => up < top - RISES && (a - x) ** 2 + (b - z) ** 2 < SEEN * SEEN);
-    if (first >= 0) around(x, z, STEP, k => { meters[k] = Math.min(meters[k], first * 4 * SPACING); });
+    if (first >= 0) around(x, z, STEP, k => { meters[k] = Math.min(meters[k], first * ofPoint); });
   }
   const owned = houses.map(({ at: [x, , z], ax: [a, , b], w, d }) => {
     let first = Infinity;
@@ -135,6 +142,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     const top = north * CORNERS, bottom = (south + 1) * CORNERS;
     return sums[bottom + east + 1] - sums[bottom + west] - sums[top + east + 1] + sums[top + west];
   };
+
+  // shore: how much of the open sea has to have its paint before that water gets some. Without it a strip of paper would stay in front of a painted sea. 2 is never
+  const shore = Float32Array.from(kind, (what, i) => { const inward = HALF - Math.max(Math.abs(xOf(i)), Math.abs(zOf(i))) + wobble[i]; return what === SEA && inward < COAST ? Math.max(inward, 0) / INWARD : 2; });
 
   measure(0, 0, EVERYWHERE);                           // the first time is slow, and nobody should see that when the paint comes
 
@@ -194,8 +204,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     const { uHeaven, uBeyond } = uniforms, wants = front?.goal > PATCH || second?.wanted, wide = front?.wide;
     first = false;
     if (wide) front.time += dt;
-    const sea = second?.wanted && second.edge >= second.goal, ebb = second && !leaving ? dt / STAYS : dt;
+    const sea = second?.wanted && second.edge >= second.goal, ebb = second && !leaving ? dt / STAYS : dt, much = uBeyond.value;
     uBeyond.value = Math.max(sea ? Math.min(uBeyond.value + dt / TIDE, DISTANT) : uBeyond.value - ebb, wide ? Math.min((front.time - WAVE) / TIDE, 1) : 0, 0);
+    if (uBeyond.value !== much && Math.min(uBeyond.value, much) < .5) busy = true;
     uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
     if (front) {
       const before = front.edge;
@@ -208,12 +219,12 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     if (second) { if (second.edge < second.goal) spread(dt); second.wanted = false; }
     if (!busy) return;
     busy = false;
-    const dries = dt * (wide ? 2 * LAST / TIDE : 1);       // in the wave as fast as on the open sea, so that there is no seam between them
+    const fast = dt * 2 * LAST / TIDE, dries = wide ? fast : dt, tide = uBeyond.value - (sea || wide ? 0 : EBB);       // in the wave and on the water as fast as on the open sea, so that there is no seam between them
     for (let i = 0, row = 0; row < CELLS; row++) {
       let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
       for (const end = i + CELLS; i < end; i++) {
-        const t = since[i] = painted[i] ? Math.min(since[i] + dries, LAST) : Math.max(since[i] - dt * 1.6, 0);
-        if (t !== (painted[i] ? LAST : 0)) busy = true;
+        const washed = tide > shore[i], t = since[i] = painted[i] || washed ? Math.min(since[i] + (washed ? fast : dries), LAST) : Math.max(since[i] - dt * 1.6, 0);
+        if (t !== (painted[i] || washed ? LAST : 0)) busy = true;
         data[i * 2] = t < LAST ? t / LAST * 255 : 254;
         if (since[i] > 0) wetHere++;
         if (since[i] >= LAST) dryHere++;

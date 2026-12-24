@@ -2,13 +2,16 @@
 // A painter does not add up light. They decide whether a spot belongs to the warm family or to the cool one, and mix for that.
 import * as T from 'three';
 
-const EXPOSURE = 1.5;
+const EXPOSURE = 1.5, PAPER = [.010, .009, .020];      // PAPER lies under every color that `tone` mixes, so that no black is empty
 
 /** A color as it should look in the finished picture, turned back into light: the opposite of `tone` below. */
 export function pigment(hex) {
   const { r, g, b } = new T.Color(hex);
   return [r, g, b].map(v => -Math.log(1 - Math.min(v, .97)) / EXPOSURE);
 }
+
+/** The same without the paper, so that not even the darkest night comes out lighter than it is written. */
+export const exactly = hex => pigment(hex).map((v, i) => v - PAPER[i] / EXPOSURE);
 
 /**
  * What the shaders below need besides the light. hours.js fills the first ones.
@@ -63,7 +66,7 @@ vec3 richer(vec3 c, float s) {
   return max(vec3(dot(c, y + (.956 * i + .621 * q) * s), dot(c, y - (.272 * i + .647 * q) * s), dot(c, y - (1.106 * i - 1.703 * q) * s)), 0.);
 }
 /* From light to pigment. Darks stay open: paint has no pure black. */
-vec3 tone(vec3 c) { return 1. - exp(-${EXPOSURE.toFixed(1)} * c - vec3(.010, .009, .020)); }
+vec3 tone(vec3 c) { return 1. - exp(-${EXPOSURE.toFixed(1)} * c - vec3(${PAPER.map(v => v.toFixed(3))})); }
 
 /* Clouds let the sun through in some places and keep others in the shade. This is how a painter puts the light where it is needed.
    uPools: two numbers move the pattern, the third says how deep the shadows of the clouds are. */

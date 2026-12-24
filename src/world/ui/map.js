@@ -10,8 +10,8 @@ const LONG = 9;                                        // letters of a long name
 const GOES = 300;                                      // milliseconds until the map is gone, as in ui/map.css
 const FADE = 40;                                       // pixels in which the sentence fades where it goes on
 
-/** line: how far the car is, see line.js. rest(): takes the focus away from what is about to go, see hud.js. */
-export function makeMap(hud, { line, rest } = {}) {
+/** line: how far the car is, see line.js. rest() takes the focus away from what is about to go, and deaf() says that no press counts yet, see hud.js. */
+export function makeMap(hud, { line, rest, deaf } = {}) {
   const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), tale = chart.querySelector('.tale'), title = chart.querySelector('.name'), mark = chart.querySelector('.mark');
   const parts = [...tale.querySelectorAll('[data-jump]')], names = {};
   const plans = [...chart.querySelectorAll('.view')].map(sheet => {
@@ -85,7 +85,7 @@ export function makeMap(hud, { line, rest } = {}) {
   // The points are far smaller than a fingertip. So a finger that lies on the plan shows which place it means, may slide on to another one, and drives there when it lifts.
   let pressed = false;
   const aim = event => { const id = nearest(event); light(id); island.toggleAttribute('data-near', !!id); };
-  island.addEventListener('pointerdown', event => { pressed = event.isPrimary && event.button === 0; if (pressed) aim(event); });
+  island.addEventListener('pointerdown', event => { pressed = event.isPrimary && event.button === 0 && !deaf(); if (pressed) aim(event); });
   island.addEventListener('pointermove', event => { if (event.isPrimary) aim(event); });
   island.addEventListener('pointerup', event => {
     const id = pressed && nearest(event);

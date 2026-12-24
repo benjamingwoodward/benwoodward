@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { DAB } from './brushes.js';
 import { MOON } from './hours.js';
-import { pigment } from './pigment.js';
+import { exactly } from './pigment.js';
 import { cut, showSectors } from './sectors.js';
 import { composeSky, FROM_ABOVE } from './skies.js';
 import { CORNER } from './shapes.js';
@@ -40,13 +40,18 @@ float tideOf(float much) { return smoothstep(0., .8, much) * 1.1; }
 `;
 
 /* The paper behind it: compass and height angles, and circles around the sun, until a thin coat of the sky covers them.
-   uCoats: five colors of the old sky and five of the new one. The coat turns where the strokes on it do. */
+   uCoats: five colors of the old sky and five of the new one. The coat turns where the strokes on it do, and meets in the same color there. */
 const PAGE = /* glsl */`
 uniform vec3 uCoats[10];
 varying vec3 vD;
 vec3 coat(vec2 a) {
-  vec3 old = rising(uCoats[0], uCoats[1], uCoats[2], uCoats[3], uCoats[4], a.y), fresh = rising(uCoats[5], uCoats[6], uCoats[7], uCoats[8], uCoats[9], a.y);
-  return mix(old, fresh, smoothstep(.02, .10, tideOf(uSkies.z) - turnOf(a, noise(a * 9.)))) + aroundSun(a);
+  vec3 c = rising(uCoats[0], uCoats[1], uCoats[2], uCoats[3], uCoats[4], a.y);
+  if (uSkies.z > 0.) {
+    float tide = tideOf(uSkies.z), there = tide - turnOf(a, noise(a * 9.)), ripe = max(smoothstep(0., .45, abs(there)), there < 0. ? smoothstep(.35, 0., tide) : smoothstep(.75, 1.1, tide));
+    c = mix(c, rising(uCoats[5], uCoats[6], uCoats[7], uCoats[8], uCoats[9], a.y), smoothstep(.02, .10, there));
+    c = mix(rising(uSky[0], uSky[1], uSky[2], uSky[3], uSky[4], a.y), c, .25 + .75 * ripe);
+  }
+  return c + aroundSun(a);
 }
 float line(float x, float w) { return 1. - smoothstep(w * .5, w * .5 + 1., abs(x) / max(fwidth(x), 1e-6)); }
 void main() {
@@ -149,7 +154,7 @@ export function makeSky({ stage, U, GLSL }, hours) {
   };
 
   const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() }, coats = U.uCoats = { value: Array.from({ length: 10 }, () => new T.Vector3()) };
-  const plain = hours.map(({ colors }) => colors.slice(0, 5).map(color => new T.Vector3(...pigment(color))));
+  const plain = hours.map(({ colors }) => colors.slice(0, 5).map(color => new T.Vector3(...exactly(color))));      // as the strokes have them, or these stand out at night
   const turnTo = (from, to, much) => { now.value.set(from, to, much); coats.value = [...plain[from], ...plain[to] ?? plain[from]]; if (hours[to]) comes.value.set(-hours[to].sun[0] * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
   let last = 0, waiting = false, begun = false, gone = false;
 

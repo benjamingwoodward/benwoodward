@@ -31,6 +31,7 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 | `src/components/world/`, `src/world/ui/` | The interface over the island: the opening, the words and photos of each place, the line of time, the map. |
 | `src/world/`, `public/world/` | The island and its files. The scripts in `art/` model it. |
 | `src/styles/base.css` | Colors, lettering and spacing, shared by the article and the island. |
+| `scripts/older-browsers.mjs` | Part of the build: writes some styles a second time for browsers that are a few years old. |
 | `src/pages/visitors.astro` | The private visitors page. |
 | `src/pages/404.astro` | What a wrong address shows. |
 

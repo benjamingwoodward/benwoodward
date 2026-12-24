@@ -13,6 +13,7 @@ const DRIVING = ['fly', 'drive'];                      // somebody is on the roa
 const MEMORY = 'island-hints';
 const RINGS = 1.25;                                    // at a place the ring on the road may not lie behind the line of time, so there the free part ends this much higher
 const PULL = 12;                                       // pixels after which a finger shows that it does not want to press
+const AGAIN = 600;                                     // milliseconds in which a second or third press still means what stood there before
 const BESIDE = .05;                                    // of the width of an upright window stays free on both sides of the island from the air, as in ui/drawing.css
 
 /**
@@ -38,8 +39,17 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     section.tabIndex = -1;
     section.focus({ preventScroll: true });
   }
+  let deaf = 0;                                        // the timer that ends it
+  /**
+   * Something else has come into the picture: the road after a flight, the map, a photo, or what was there before them. "Read it" stands where "Skip" was, for example,
+   * and whoever presses twice does not mean that. So for a moment no finger and no mouse presses anything. They can still pull, and a key always presses.
+   */
+  function ignore() {
+    clearTimeout(deaf);
+    deaf = setTimeout(() => { deaf = 0; }, AGAIN);
+  }
   const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf });
-  const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest });
+  const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, deaf: () => !!deaf });
   const shade = makeShade(hud, { page, words: cards.box, hinted: () => !!shown, noted: () => !!hud.dataset.told, tell });
 
   // ---------------------------------------------------------------- where the words stand
@@ -82,7 +92,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (before === 'island' && isOpen()) opening.finish();
     if (next === 'end') hud.dataset.page = 'ending';
     if (next === 'still') { delete hud.dataset.page; note(null); }             // the island is gone for good, and what belongs to it goes as well
-    if (next === 'drive') release();
+    if (next === 'drive') { release(); ignore(); }
     if (next === 'island' && wish) {
       delete hud.dataset.wish;
       if (hud.getBoundingClientRect().bottom > innerHeight / 2) tell(...wish.split(' ')); else release();        // else they have gone on to the article
@@ -121,7 +131,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     tell('map', open);
   }
   const changed = closeWithBack(() => chart.isOpen || photos.isOpen(), () => { map(false); photos.close(); });
-  for (const over of ['map', 'photo']) on(over, changed);
+  for (const over of ['map', 'photo']) on(over, () => { changed(); ignore(); });
 
   // ---------------------------------------------------------------- the wheel, sound, hints, messages
 
@@ -207,7 +217,12 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (words) cards.dismiss();
     tell('grab', { pointerId, x, y, on, mouse });
   });
-  hud.addEventListener('click', event => { if (pulled && event.detail) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);          // a key, which counts no clicks, always presses
+  hud.addEventListener('click', event => {
+    if (!pulled && !deaf || !event.detail) return;     // a key, which counts no clicks, always presses
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    document.documentElement.classList.toggle('driving', isOpen());          // the page has heard the press on "Read it" first, and let go of the road (scripts/start-world.ts)
+  }, true);
   hud.addEventListener('touchstart', () => {}, { passive: true });          // only then Safari shows what a finger is pressing (:active)
 
   function keydown({ code, key, ctrlKey, metaKey, altKey, repeat }) {

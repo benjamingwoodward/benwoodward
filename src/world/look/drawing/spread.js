@@ -3,7 +3,8 @@
 
 /** The map: so many cells to each side, each so many meters wide. It ends 100 meters from the middle of the island. */
 export const CELLS = 160, STEP = 1.25, HALF = CELLS * STEP / 2, COUNT = CELLS * CELLS;
-const LAND = 0, SEA = 1, BRIDGE = 2;
+export const SEA = 1;
+const LAND = 0, BRIDGE = 2;
 const WATER = 1.5, WADE = 60, BOARD = 16;              // a meter of water counts as so many meters of land, the way out of it as so many more, and the way onto a bridge
 const ROUND = 60, SQUARE = 95;                         // meters from the middle of the island: up to here the wave is a circle, and from here on it has the shape of the map
 
