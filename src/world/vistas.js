@@ -8,7 +8,7 @@
 export const VISTAS = {
   // from the meadow across the road, as low as a child: the car in profile, the giant sheet right behind it, the hill of today above
   child: { at: [50.4, 4.8, 50.6], look: [43.6, 5.8, 35.3], lens: 52, arc: 3.5, push: 1.2,
-    tall: { at: [47.7, 6, 55.2], look: [42.8, 5.7, 35.7], lens: 35, arc: -5, push: 0.5 } },
+    tall: { at: [47.35, 6, 55.4], look: [42.8, 5.7, 35.7], lens: 35, arc: -5, push: 0.5 } },      // farther right the needles of a pine come into the picture
   // from the beach: the whole workshop with its robot at work, both signs free, the car in front of the lupins
   shed: { at: [75, 6.5, 14], look: [52.7, 4.2, 0.5], lens: 32, arc: 6, push: 2,
     tall: { at: [80, 8, 16], look: [52.4, 4.1, 1.1], lens: 26 } },

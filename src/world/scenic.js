@@ -132,9 +132,9 @@ export function makeScenic({ toll, height }) {
     /**
      * Moves on by dt seconds and returns what the camera sees: { at, look, lens, roll }. from: the view behind the car, soon: how far the car will have taken it
      * in a second, [x, z]. shape, bottom: see pose. still: no motion at all, for those who prefer that. landing: how much of a flight that ends here is over, 1 if
-     * there is none.
+     * there is none. fits: the window has just got another shape.
      */
-    update(dt, from, soon, { shape, bottom, still, landing }) {
+    update(dt, from, soon, { shape, bottom, still, landing, fits }) {
       calm = still;
       free = [shape, bottom];
       if (wanted && vista !== wanted && share.value < .5 - AT_AN_END) { vista = wanted; fresh = true; }   // it has to be back before it can go to another one
@@ -142,7 +142,9 @@ export function makeScenic({ toll, height }) {
       if (calm) for (const soft of [goal, share]) soft.set(goes ? 1 : 0);
       share.follow(goal.follow(goes ? 1 : 0, first, dt), second, dt);
       if (!vista || share.value < 1e-4) { there = 0; return from; }
-      if (tall !== shape < UPRIGHT) { tall = !tall; if (share.value < .02 || calm) upright.set(+tall); }
+      // Once it is there it keeps its view, even if the words come only now, as after a flight. And it does on the way back, when they go
+      const chooses = fits || share.value < .02, may = chooses || goes && !there;
+      if (may && tall !== shape < UPRIGHT) { tall = !tall; if (chooses || calm) upright.set(+tall); }
       upright.follow(+tall, .8, dt);
       if (fresh) { fresh = false; if (share.value < .1) { age = 0; leaves.set(0); } eye.begin(); findWay(from.at, soon, pose(shape, bottom, false).at); }
       if (share.value > MOVES && landing > LANDING) age += dt;

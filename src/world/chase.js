@@ -85,6 +85,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   const costs = new Float32Array(DIRECTIONS.length), triedAt = new Float32Array(DIRECTIONS.length);
   const gates = solids.all.filter(({ m }) => m === 'board').map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
   let dt = 0, time = 0, cuts = -1, jump = true;        // jump: be there at once in this frame, instead of moving there
+  let fits = false;                                    // the window has another shape. What depends on that is there at once
   let leaps = false, jumped = false;                   // the next picture, and this one, comes from quite another place than the one before
   let next = 0, wanted = 0, stands = 0, hidden = 0, tremble = 0, backBefore = 0, flight = null;            // flight: see fly
   let shape = 1;                                       // width by height of the part of the picture that nothing covers
@@ -92,7 +93,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   let faces = false;                                   // the camera is in front of the car
 
   /** Moves a soft value on and returns it. */
-  const glide = (soft, target, seconds) => { if (jump) soft.set(target); return soft.follow(target, seconds, dt); };
+  const glide = (soft, target, seconds, atOnce = jump) => { if (atOnce) soft.set(target); return soft.follow(target, seconds, dt); };
 
   /** Where the car goes: in reverse gear not where its nose points. */
   const headingOf = car => car.yaw + (backs ? Math.PI : 0);
@@ -258,12 +259,12 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
 
     // The view is composed for the part of the picture that nothing covers. Narrow pictures see more, and so do fast drivers.
     const uncovers = calm ? .05 : flight?.pose ? UNCOVERS : .6;
-    glide(right, wish?.right ?? 0, uncovers);
-    glide(bottom, wish?.bottom ?? 0, uncovers);
+    glide(right, wish?.right ?? 0, uncovers, jump || fits);
+    glide(bottom, wish?.bottom ?? 0, uncovers, jump || fits);
     shape = camera.aspect * (1 - right.value) / (1 - bottom.value);
     const tall = smooth(1, .55, shape);
     const opening = Math.atan(LENS * (WIDE / shape) ** .3) + (3 * smooth(4, 13, speed) + moves.lens.value / 2) * DEGREE;
-    const up = glide(lens, Math.tan(opening), .8), wide = up * shape, edge = Math.atan(wide * EDGE);
+    const up = glide(lens, Math.tan(opening), .8, jump || fits), wide = up * shape, edge = Math.atan(wide * EDGE);
 
     // The direction from the car to the camera, before anything turns it. As long as nobody knows whether the car only rolls back a little, it stays where it is.
     if (turns) trail.shift(Math.PI);
@@ -424,12 +425,14 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       if (car.cuts !== cuts) { cuts = car.cuts; jump = true; }
       follow(car, wish);
       restOrbit(car);
-      const heading = headingOf(car), home = scenic.update(dt, view, [-Math.sin(heading) * SOON_BY, -Math.cos(heading) * SOON_BY], { shape, bottom: bottom.value, still: calm, landing: flight?.part ?? 1 });
+      const heading = headingOf(car), home = scenic.update(dt, view, [-Math.sin(heading) * SOON_BY, -Math.cos(heading) * SOON_BY], { shape, bottom: bottom.value, still: calm, landing: flight?.part ?? 1, fits });
       aim(flight ? flying(home) : home);
       camera.userData.mirrors = scenic.mirrors;        // see reflections in stage.js
       jumped = leaps;
-      jump = leaps = false;
+      jump = leaps = fits = false;
     },
+    /** The window has just got another shape, for example because somebody has turned the phone. Next time, be at once where that needs it. */
+    fit() { fits = true; },
     /** Next time, be behind the car at once instead of moving there. A flight that is still on its way ends too, and so does the view of a place. */
     cut() {
       flight?.done(false);

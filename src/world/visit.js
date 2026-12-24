@@ -35,7 +35,7 @@ const VIEW = 4.8, LONGEST = 9;                         // seconds at rest until 
 const LOOK = 2;                                        // more seconds of that for those who have come by air and may still want to drive
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, BRAKES = { ...NOTHING, brake: 1 };                // hands off, and a foot on the brake
 const WAVE = 4;                                        // seconds between the moment when the paint sets off over the whole island and the one when the camera rises
-const FIT = .3;                                        // seconds after a change of the window in which the picture from the air is at its new place at once
+const FIT = .3;                                        // seconds after a change of the window in which the camera is at its new place at once
 const CRAWL = .05;                                     // m/s: slower than this the car stands
 const CHANGES = .5;                                    // m/s: so slow is it between two gears
 const NEAR = 16, FAR = 80;                             // meters from the camera to the car when the island begins to sound far away, and when it does completely. On the road it is never more than 16
@@ -476,7 +476,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       if (now !== age) hud.age(age = now);
 
       if (width !== wide || height !== tall) { wide = width; tall = height; fits = FIT; }
-      if ((fits -= dt) > 0 && inAir()) chase.cut();
+      if ((fits -= dt) > 0) { if (inAir()) chase.cut(); else chase.fit(); }
       wave -= dt;
       if ((bloom -= dt) <= 0) paint(true);
       chase.update(dt, car, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active }));
