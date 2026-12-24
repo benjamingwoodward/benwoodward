@@ -5,7 +5,7 @@ import { CAR } from './drive.js';
 const CRUISE = 8;                                      // m/s
 const CURVE = 2.6, BRAKE = 2.2;                        // how hard passengers are pressed sideways in bends, and forward before them, in m/s2
 const PASSES = 2;                                      // meters after which it forgets what has tempted it
-const FAR = 7;                                         // more than this many meters from the road it does not find back by itself
+const FAR = 8;                                         // more than this many meters from the road it does not find back by itself
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 

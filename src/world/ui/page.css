@@ -69,6 +69,12 @@
   .yours { font-variant-ligatures: none; }
   .yours .coming { opacity: 0; }
   &[data-writes] { .yours .done { padding-right: .1em; border-right: 2px solid var(--mark); margin-right: calc(-2px - .1em); } .ending a .mark { visibility: hidden; } }
+  /* the way past the end of the road. It comes when everything is said */
+  .anyway { position: relative; padding: 0; border: 0; background: none; font: inherit; color: inherit; white-space: nowrap; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1px; text-underline-offset: .2em;
+    margin-left: .35em; animation: come .8s 4.5s ease-out both; transition: text-decoration-color var(--quick); &::after { content: ""; position: absolute; inset: -.3em -.5em -.6em; } }
+  .yours:not([hidden]) ~ .last .anyway { animation-delay: .9s; }
+  &[data-writes] .last .anyway { visibility: hidden; animation: none; }
+  @media (hover: hover) { .anyway:hover { text-decoration-color: currentColor; } }
   .ways { grid-area: ways; font-size: max(1em, 1.0625 * var(--size)); .word { font: inherit; } }
   .ways .contact { min-height: 1.53em; margin-top: .06em; font: 300 max(1.375 * var(--unit), 2.125 * var(--size))/1.53 var(--serif); letter-spacing: -.012em; span { text-underline-offset: .2em; } &::after { top: min(0px, 100% - 52px); } }          /* in low windows it is not as high as a finger needs. Above it stands only the name */
   .ways .words { margin-top: calc(2 * var(--size) - 22px - .365em); }          /* on the fourth line of the sentence. 22px is half of what a finger needs */
@@ -92,7 +98,7 @@
     /* every sentence has a line of its own. The name is there for screen readers */
     &[data-page] .page { grid-template: "tale" auto "ways" auto / minmax(0, 1fr); padding-top: 1.25em; padding-bottom: calc(.875em + var(--under)); }
     &[data-page] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .ending .tale { font-size: clamp(.8em, min(5.13cqw, 2.73cqh), 1.25em); line-height: 1.4; a, .yours:not([hidden]) { display: block; } }
+    .ending .tale { font-size: clamp(.8em, min(5.13cqw, 2.73cqh), 1.25em); line-height: 1.4; > a, .last, .yours:not([hidden]) { display: block; } }
     .ways { margin-top: .625em; font-size: 1em; .words { --between: 1em; flex-wrap: nowrap; margin-top: 0; } }
     .ways .contact { margin-top: 0; min-height: 1.63em; font-size: calc(1.6875 * var(--unit)); line-height: 1.63; }
     .ending .disc { width: var(--small); height: var(--small); margin: 0 -.5rem .125rem 0; font-size: var(--unit); }
@@ -112,7 +118,7 @@
     .ending .tale { font-size: clamp(.8em, min(4.85cqw, 2.73cqh), 1.25em); }
     .ending .disc { margin-top: -2em; margin-bottom: 44px; }
   }
-  @container (orientation: portrait) and (max-width: 21.875em) { .ending .disc { width: 4.5em; height: 4.5em; } }
+  @container (orientation: portrait) and (max-width: 21.875em) { .ending .disc { width: 4.5em; height: 4.5em; } .anyway:not([hidden]) { display: block; margin-left: 0; } }
   @container (orientation: portrait) and (max-width: 18em) { .ways .words { flex-wrap: wrap; } .ending .disc { margin-bottom: 88px; } }
 
   /* ---- phones on their side ---- */

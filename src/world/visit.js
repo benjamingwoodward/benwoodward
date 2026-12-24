@@ -204,6 +204,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     ended = true;
     sound.play('dawn');
     hud.yours(most => island.toys?.told(most) ?? []);
+    hud.invite(island.toys?.beyond);
     go('end');
     paint();
   }
@@ -364,6 +365,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     refused = true;
     if (state === 'drive') island.auto.stop(); else letDrive(false);
   });
+  hud.on('beyond', () => begin());
   hud.on('auto', () => {
     refused = asks = false;
     if (state !== 'drive') letDrive(true); else if (climbs) setOff(); else jump(story[0].id, true);          // from the end of the road it begins again
@@ -375,7 +377,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   hud.on('map', open => { charted = open; sound.play('map'); });
   hud.on('grab', finger => input.grab(finger));
   hud.on('photo', open => { reading = open; shareHands(); sound.play(open ? 'open' : 'close'); });
-  for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
+  for (const button of ['drive', 'beyond', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
   hud.on('writes', () => sound.play('pencil', { volume: .5 }));
 
   tale.on('enter', id => {

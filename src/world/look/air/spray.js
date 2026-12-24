@@ -40,7 +40,7 @@ const NAMES = Object.keys(KINDS), LONGEST = Math.max(...Object.values(KINDS).map
 export const any = list => list[Math.random() * list.length | 0];
 const rgb = (...colors) => colors.map(color => (typeof color === 'string' ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : color));
 const SNOW = rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb'), WATER = rgb('#e6f2fa', '#bcd8ec', '#ffffff'), PAPER = rgb('#e2563c', '#f0b03e', '#3f86c8', '#5c9a47', '#fff3ea', '#e8889c');
-/** The colors of each kind, if nobody asks for others. Foliage and needles always have those of their tree. */
+/** The colors of each kind, if nobody asks for others. Foliage and needles have those of their tree, or of the grass. */
 export const COLORS = {
   powder: SNOW, veil: SNOW, dust: rgb('#efcda6', '#dfb893', '#f6e0c2', '#cbaaa0'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
   grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: WATER, fountain: WATER, leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
@@ -111,7 +111,7 @@ export function makeSpray(kit) {
      * they leave it. vx, vz: how fast all of them move already. colors: each is '#e2563c' or [226, 86, 60]. Nothing happens for visitors who prefer less motion.
      */
     burst(kind, count, { x, y, z }, { wide = .2, out = 1.5, up = 2, vx = 0, vz = 0, colors } = {}) {
-      const list = colors ? rgb(...colors) : COLORS[kind], many = share(count);
+      const list = colors ? rgb(...colors) : COLORS[kind] ?? COLORS.grass, many = share(count);
       if (many && kind === 'spark') put('flash', x, y, z, vx, 0, vz, COLORS.flash[0]);                           // from afar one sees the light more than the sparks
       for (let i = 0; i < many; i++) {
         const a = Math.random() * 2 * Math.PI, r = wide * (.4 + .6 * Math.random()), v = out * (.4 + .8 * Math.random());

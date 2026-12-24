@@ -266,6 +266,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     on, show, where, sound, hint, note, remark, label, free, loading: opening.loading, car: chart.car,
     /** What the visitor has found stands in the ending, see yours.js. */
     yours: yours.tell,
+    /** Something waits behind the end of the road: the ending says how to get there. */
+    invite(yes) { find('.anyway').hidden = !yes; },
     /** The car was at this place, now or on an earlier visit. */
     stamp: line.reach,
     /** Does the car drive by itself? Then the switch for it is on. */

@@ -56,6 +56,7 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
  *   board(thing, {…})        words or numbers that change, on one of these models, see boards.js
  *   panel(place, id, guest)  a board that the island has already shows something else for a while, see borrow in ../panels.js
  *   wear(seat, thing, {…})   something rides on the car, and sways, see rack.js
+ *   worn(seat)               what rides on that seat of the car right now, or undefined
  *   behind(meters)           where the car was so many meters ago along its way, for whatever follows it, see path.js
  *   follow(long)             a place in the line of those who follow the car, see path.js
  *   headlights(strength)     0 to 1, null: as usual, they come on in the dark
@@ -89,7 +90,7 @@ export function makeToys(world) {
 
   const words = Object.defineProperties({
     car, road: world.road, ground: stage.ground, solids: drive.solids, floor: drive.floor, props: drive.props, drive, play, look: world.look, stage, lamplight: world.lamplight, sees: world.sees,
-    hush: world.hush, add: world.add, place: life.of, put: copies.put, glass: copies.glass, twin, board: boards.board, panel: world.panel, wear: rack.wear, behind: path.behind, follow: path.follow, headlights: world.headlights, watch: chase.watch, shake: chase.shake, hour: world.hour, calm, say, found: finds.found,
+    hush: world.hush, add: world.add, place: life.of, put: copies.put, glass: copies.glass, twin, board: boards.board, panel: world.panel, wear: rack.wear, worn: rack.on, behind: path.behind, follow: path.follow, headlights: world.headlights, watch: chase.watch, shake: chase.shake, hour: world.hour, calm, say, found: finds.found,
   }, {
     weak: { get: world.weak },
     here: { get: world.here },
