@@ -133,10 +133,9 @@ export async function start(section, { strict = true, light: frugal = false } = 
     wait();
     if (!island) return;
     if (!screen.visible) park();
-    if (!screen.inView) visit.away();
     island.resize(screen.width, screen.height);
-    if (frame) draw(0);                                // a new size empties the canvas, so fill it at once
     run();
+    if (frame) draw(0);                                // a new size empties the canvas, and so does the way back from the story. So fill it at once
   }
 
   const park = () => parked.remember(island.spot);

@@ -1,7 +1,7 @@
 ---
 // The interface over the island: words that stand in the picture. This is the frame, and what listens from the first moment on. Every part has a file of its own
 // beside this one, and a style sheet in world/ui. ui/hud.js brings everything to life. All words about Ben come from story.ts.
-// Without JavaScript this shows the name, one line and the way to the article.
+// Without JavaScript this shows the name, one line and the way to the story.
 import Cards from "./Cards.astro";
 import Drawing from "./Drawing.astro";
 import Driving from "./Driving.astro";
@@ -22,13 +22,81 @@ import "../../world/ui/photos.css";
     // Visitors can say what they want from the first picture on. So this stands in the page itself, and listens before anything else is there.
     // It is written the old way, because in very old browsers nothing else runs.
     (function () {
-      var hud = document.currentScript.parentNode, world = hud.parentNode;
-      // Where the island cannot run there is no button for it. Browsers without findLast could not read the other scripts.
-      if (!window.WebGL2RenderingContext || ![].findLast) world.setAttribute("data-state", "off");
-      // A picture of it stands there instead, see World.astro. It takes a while to come, and the drawing stays until then.
+      var page = document.documentElement, hud = document.currentScript.parentNode, world = hud.parentNode;
+      var x = 0, y = 0, rolled = 0, here = location.hash, read = {};
+      // Google likes to link to a single sentence (/#:~:text=...). The browser takes that off the address, and only its notes about the loading still show it. All sentences are in the story.
+      if (!here && [].findLast && /:~:text/.test((performance.getEntriesByType("navigation")[0] || {}).name)) history.replaceState(null, "", here = "#story");
+
+      // A picture of the island stands there where it cannot run, see World.astro. It takes a while to come, and the drawing stays until then.
       world.querySelector(".poster img").addEventListener("load", function () { hud.setAttribute("data-still", ""); });
 
-      function waits() { return hud.getAttribute("data-state") === "loading" && world.getAttribute("data-state") !== "off"; }
+      /**
+       * Something else lies under the finger now: the other side of the page, the road after a flight, the map or a photo. "Read it" stands where "Skip" was, for example,
+       * and whoever presses twice does not mean that. So for a moment no finger and no mouse presses anything, but a key, which counts no clicks, always does.
+       * A slow device needs long for its first picture, and a press waits as long. So what counts is when somebody pressed, and the moment begins with that picture.
+       */
+      world.ignore = function () {
+        world.deaf = Infinity;
+        requestAnimationFrame(function () { requestAnimationFrame(function (now) { world.deaf = now + 600; page.style.overflowAnchor = ""; history.scrollRestoration = "auto"; }); });
+      };
+      addEventListener("click", function (event) {
+        if (!event.detail || !(event.timeStamp < world.deaf)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, true);
+
+      // ---- The page has two sides: the island, which fills the window, and the story to read. They are turned over like a sheet, and the address says which
+      // one is up: /#story and /#finland are the story, so the browser's "back" works by itself. What is not up cannot be seen or scrolled to, see home.css.
+      // Where the island cannot run there is no data-view, and both simply stand one below the other. Browsers without findLast could not read the other scripts.
+
+      if (window.WebGL2RenderingContext && [].findLast) page.setAttribute("data-view", sideOf(location.hash)); else world.setAttribute("data-state", "off");
+
+      /** An address that leads nowhere is the island as well. That can only be known when all of the page is there. */
+      function sideOf(hash) { return /^(#world)?$/.test(hash) || document.readyState !== "loading" && !document.getElementById(hash.slice(1)) ? "island" : "story"; }
+
+      /** Turns the page over. Returns whether there was anything to turn. */
+      function turn(side) {
+        var up = page.getAttribute("data-view");
+        if (!up || side === up) return false;
+        if (up === "story") read = { hash: here, y: scrollY };
+        history.scrollRestoration = "manual";          // the browser would come back to where the page is after the next lines
+        if (side === "island" && world.getAttribute("data-state") === "off") page.removeAttribute("data-view"); else page.setAttribute("data-view", side);
+        page.setAttribute("data-turned", side);
+        page.style.overflowAnchor = "none";            // it would also scroll after what it has seen on the other side
+        scrollTo(0, 0);
+        document.body.scrollTop = 0;                   // Safari has already looked for the goal behind the island, and would remember that
+        world.ignore();
+        return true;
+      }
+      // The page is turned before the browser follows the link, so it finds its goal by itself.
+      document.addEventListener("click", function (event) {
+        var link = event.target.closest('a[href^="#"]');
+        if (link && !link.hasAttribute("data-jump") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) turn(sideOf(link.hash));
+      }, true);
+      // "Back" and "forward", or an address that somebody has typed. The browser has looked for its goal on the wrong side. Whoever comes back to the story reads on where they were.
+      function follow() {
+        var goal = turn(sideOf(location.hash)) && document.getElementById(location.hash.slice(1));
+        here = location.hash;
+        if (!goal) return;
+        if (read.hash === here) scrollTo(0, read.y); else goal.scrollIntoView();
+      }
+      addEventListener("popstate", follow);
+      addEventListener("hashchange", follow);
+      document.addEventListener("readystatechange", function () {              // an address from the old days
+        if (page.getAttribute("data-view") === "story" && !document.getElementById(location.hash.slice(1))) turn("island");
+      });
+      new MutationObserver(function () {
+        if (world.getAttribute("data-state") !== "off") return;
+        if (page.getAttribute("data-view") === "island") page.removeAttribute("data-view");          // the story is read on as it is
+        if (hud.hasAttribute("data-wish")) hud.querySelector("[data-said]").textContent = hud.querySelector(".why").textContent;          // whoever pressed the button hears it. For the eye the style sheet shows the same line
+      }).observe(world, { attributes: true, attributeFilter: ["data-state"] });
+
+      // ---- The first screen has one button, and whatever somebody does there means it. As soon as the island is there, world/visit.js listens instead.
+
+      /** state: of the interface, "loading" or "island". */
+      function shows(state) { return page.getAttribute("data-view") === "island" && hud.getAttribute("data-state") === state; }
+      /** Has somebody only been asked whether the island may load? Then it takes more than a brush over the picture. */
+      function asks() { return world.getAttribute("data-state") === "ask"; }
 
       /** Safari only gives sound to what happens inside of the tap itself. So the sound system is opened now, and sleeps until world/sound.js is there. */
       function allowSound() {
@@ -40,35 +108,40 @@ import "../../world/ui/photos.css";
       }
 
       /** Remembers what is wanted, and asks the page to begin. As soon as the island is there, world/ui/hud.js does it. */
-      function wish(what, button) {
-        var before = hud.querySelector("[data-chosen]");
-        if (before) before.removeAttribute("data-chosen");
+      function wish() {
         hud.removeAttribute("data-wish");
         void hud.offsetWidth;                          // whoever asks twice is answered twice
-        button.setAttribute("data-chosen", "");
-        hud.setAttribute("data-wish", what);
+        hud.querySelector(".opening .disc").setAttribute("data-chosen", "");
+        hud.setAttribute("data-wish", "drive");
         hud.querySelector("[data-said]").textContent = hud.querySelector(".answer").textContent;
-        if (world.getAttribute("data-state") === "ask") hud.setAttribute("data-asked", "");
+        if (asks()) hud.setAttribute("data-asked", "");
         allowSound();
         world.dispatchEvent(new Event("start"));
       }
 
-      // Whoever pressed a button, and then the island could not run after all, hears it. For the eye the style sheet shows the same line.
-      new MutationObserver(function () {
-        if (world.getAttribute("data-state") === "off" && hud.hasAttribute("data-wish")) hud.querySelector("[data-said]").textContent = hud.querySelector(".why").textContent;
-      }).observe(world, { attributes: true, attributeFilter: ["data-state"] });
-
-      hud.addEventListener("click", function (event) {
-        var button = event.target.closest(".opening button");
-        if (!button || !waits()) return;
-        wish(button.getAttribute("data-tell"), button);
-        if (event.detail) button.blur();               // it was not the keyboard, so the keys belong to the road
+      world.addEventListener("click", function (event) {
+        var disc = event.target.closest(".opening .disc");
+        if (!shows("loading") || !disc && (event.target.closest("a, button") || pulls(event))) return;
+        wish();
+        if (disc && event.detail) disc.blur();         // it was not the keyboard, so the keys belong to the road
       });
-      // The down arrow and the space bar still scroll to the article.
       addEventListener("keydown", function (event) {
-        var held = event.ctrlKey || event.metaKey || event.altKey, other = event.target.closest && event.target.closest("a, button, input");
-        if (scrollY < 10 && !held && !other && waits() && /^(Arrow(Up|Left|Right)|Key[WAD]|Enter)$/.test(event.code)) wish("drive", hud.querySelector(".opening [data-tell=drive]"));
+        if (!shows("loading") || event.ctrlKey || event.metaKey || event.altKey || event.target.closest("a, button")) return;
+        if (/^(Arrow\w+|Key[WASD]|(Numpad)?Enter|Space|PageDown)$/.test(event.code)) wish();
       });
+      // Nothing scrolls here, so whoever tries to wants to go on as well.
+      world.addEventListener("pointerdown", function (event) { x = event.clientX; y = event.clientY; });
+      world.addEventListener("pointerup", function (event) {
+        if (shows("loading") && !asks() && !event.target.closest("a") && pulls(event)) wish();
+      });
+      function pulls(event) { return Math.abs(event.clientX - x) + Math.abs(event.clientY - y) > 24; }
+      addEventListener("wheel", function (event) {
+        if (event.ctrlKey || asks() || performance.now() < 1000 || !shows("loading") && !shows("island")) return;          // what still rolls on from the page before does not count
+        rolled += Math.abs(event.deltaY) * (event.deltaMode ? 30 : 1);
+        if (rolled < 60) return;
+        rolled = 0;
+        if (shows("loading")) wish(); else hud.querySelector(".opening .disc").click();
+      }, { passive: true });
       hud.addEventListener("touchstart", function () {}, { passive: true });   // only then Safari shows what a finger is pressing
     })();
   </script>

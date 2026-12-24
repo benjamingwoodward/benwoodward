@@ -99,11 +99,8 @@ async function start() {
     section.dataset.state = "live";
   } catch {
     section.dataset.state = "off";
-    root.classList.remove("driving");
   }
 }
-
-const whenLoaded = (run: () => void) => { if (document.readyState === "complete") run(); else addEventListener("load", run, { once: true }); };
 
 if (!able || falls > 1) section.dataset.state = "off";
 else {
@@ -111,16 +108,13 @@ else {
   if (section.querySelector<HTMLElement>(".hud")!.dataset.wish) start();          // somebody was faster than this script, see Hud.astro
   else {
     if (quiet || slow || falls) section.dataset.state = "ask";
-    // Whoever came for the article never downloads the island, unless they scroll up to it.
+    // Whoever came for the story never downloads the island, unless they turn the page over.
     const seen = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       seen.disconnect();
       if (slow) getWorld().catch(() => {}); else start();
     }, { threshold: 0.25 });
-    const watch = () => { if (!quiet && !falls) seen.observe(section); };
-    // With an address like /#finland, and for those who come back to the page, the browser is still on its way to the right place.
-    const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    if (location.hash || visit?.type !== "navigate") whenLoaded(watch); else watch();
+    if (!quiet && !falls) seen.observe(section);
   }
 }
 
@@ -136,19 +130,11 @@ if (insideApp) addEventListener("click", ({ target }) => {
   if (target instanceof Element) target.closest('a[target="_blank"]')?.removeAttribute("target");
 }, true);
 
-// While somebody drives, the page stands still with the island filling the window.
-new MutationObserver(() => {
-  if (root.classList.contains("driving") && scrollY) scrollTo({ top: 0, behavior: "instant" });
-}).observe(root, { attributeFilter: ["class"] });
-
-// Every link into the article, or a jump with the back button, ends the drive. Not the sentence on the island's map: there each part is a place
-// to fly to. A link glides to its chapter. The back button and an address like /#finland jump there at once: a glide would rush through the
-// whole page, ask for every photo and start the island in passing.
+// Within the story a link glides to its chapter. The back button and an address like /#finland jump there at once: a glide would rush through the whole
+// page and ask for every photo.
 addEventListener("click", event => {
-  const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-  if (!link) return;
-  if (link.hash !== "#world" && !link.dataset.jump) root.classList.remove("driving");
+  const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]'), side = root.dataset.view;
+  if (!link || side === "island" || side && link.hash === "#world") return;          // the page is about to be turned over, see Hud.astro
   root.classList.add("glides");
   setTimeout(() => root.classList.remove("glides"), 500);
 }, true);
-addEventListener("hashchange", () => { if (location.hash && location.hash !== "#world") root.classList.remove("driving"); });

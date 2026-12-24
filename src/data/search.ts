@@ -3,7 +3,7 @@ import { currentRole, socials } from "./profile";
 import { share, views, type View } from "./poster";
 import { name, now, onPage, photos, portraits, updated, type Photo } from "./story";
 
-export const site = "https://benwoodward.bio/";
+export const site = "https://www.benwoodward.bio/";
 export const title = "Ben Woodward | Exited Founder & Operator";
 export const description =
   "Ben Woodward is an exited founder and now GM of Coverage at Redo, a business line worth $750M. Drive through the story on a 3D island, or read it with photos.";

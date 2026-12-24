@@ -125,7 +125,7 @@ export function makeQuality(gl, { frugal = false, lower = 0 } = {}, apply) {
       if (much > 1) slow += dt * Math.min(much, 2) / (loads ? 2 : 1);
       else if (!loads && mean > due * SLOW) slow += dt * UNEVEN;
       else slow = Math.max(slow - dt, 0);
-      smooth = mean < due * SMOOTH ? smooth + dt : 0;
+      smooth = mean < due * SMOOTH ? smooth + (loads ? 0 : dt) : 0;
       weary = !loads && mean > HOPELESS && beside(rung, -1) === rung ? weary + dt : 0;
       if (mean < paced * .75) paced = Math.max(mean, FAST);                             // the screen does not save the battery any more
       if (slow > JUDGE) ease(took, loads);

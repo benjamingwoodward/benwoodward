@@ -129,8 +129,8 @@ export function makePanels({ stage, look, phone, frugal }) {
       for (const one of list) {
         const far = one.moves ? 0 : point.copy(one.panel.p).distanceTo(car);
         const early = !!soon && !one.moves && Math.hypot(point.x - soon.x, point.z - soon.z) < soon.reach;
-        // an early one goes to the graphics card now, and not in the middle of a flight. If a file does not come, the board stays empty
-        if ((far < NEAR || early) && !one.asked) open(one).then(texture => { if (early) stage.renderer.initTexture(texture); }).catch(() => {});
+        // it goes to the graphics card now, and not in the middle of a flight. If a file does not come, the board stays empty
+        if ((far < NEAR || early) && !one.asked) open(one).then(texture => stage.renderer.initTexture(texture)).catch(() => {});
         const lively = far < (one.sign.reach ?? LIVELY);
         one.since = lively ? one.since + OFTEN : 0;
         now.since = one.since;

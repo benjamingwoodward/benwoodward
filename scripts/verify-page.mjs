@@ -11,7 +11,7 @@ import { share, views } from "../src/data/poster.ts";
 import { name, onPage, photos, portraits, story } from "../src/data/story.ts";
 import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within, wordsInSight } from "./testing.mjs";
 
-const site = "https://benwoodward.bio";
+const site = "https://www.benwoodward.bio";
 const hits = [];
 const { address: base, stop } = await serveSite(async (request, response, pathname) => {
   if (pathname === "/api/hit") {
@@ -29,10 +29,13 @@ const { check, finish } = makeChecks();
 // The test never leaves this computer: every other address goes to a proxy that is not there. Local addresses need none.
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--proxy-server=http://127.0.0.1:9"] });
 
-/** Opens the homepage in a fresh browser. Most checks ask for less motion, so that the island waits until somebody starts it. */
-async function open({ path = "/", prepare, ...options } = {}) {
-  const context = await openWindow(browser, { viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", ...options });
+/** Scripts of the island, as the build names them. */
+const scripts = /\/_astro\/(main|three)[^/]*\.js$/;
+/** Opens the homepage in a fresh browser. Most checks ask for less motion, so that the island waits until somebody starts it. `loads`: its scripts never arrive, so it goes on loading. */
+async function open({ path = "/", prepare, loads, ...options } = {}) {
+  const context = await openWindow(browser, { viewport: { width: 1280, height: 900 }, reducedMotion: loads ? "no-preference" : "reduce", ...options });
   if (prepare) await context.addInitScript(prepare);
+  if (loads) await context.route(scripts, () => {});
   const page = await context.newPage(), problems = [], requests = [];
   page.on("pageerror", error => problems.push(error.message));
   page.on("console", message => { if (message.type() === "error") problems.push(message.text()); });
@@ -40,6 +43,16 @@ async function open({ path = "/", prepare, ...options } = {}) {
   await page.goto(base + path, { waitUntil: "load" });
   return { page, problems, requests, close: () => context.close() };
 }
+/** The same with the story up. The address decides which side of the page that is. */
+const openStory = options => open({ path: "/#story", ...options });
+/** What can be seen of the page: "island", "story" or "island and story". One word of the other side is enough to count. */
+const sides = page => page.evaluate(() => Object.entries({ island: "#world, #world *", story: ".reading, .reading *, footer, footer *" })
+  .filter(([, parts]) => [...document.querySelectorAll(parts)].some(part => part.checkVisibility({ visibilityProperty: true }))).map(([side]) => side).join(" and "));
+/** Waits until the page has turned over: the other side has faded away, the address is right, and a press counts again. */
+const turned = (page, side, hash) => within(`Turning to the ${side}`, (async () => {
+  const deaf = () => page.evaluate(() => performance.now() < document.querySelector("#world").deaf);
+  while (await sides(page) !== side || new URL(page.url()).hash !== hash || await deaf()) await page.waitForTimeout(50);
+})());
 /** Whether the picture of the island can really be seen: the middle of the first screen looks different without it. */
 async function showsPoster(page) {
   await within("Loading the picture of the island", page.locator("#world .poster img").evaluate(image => image.decode()));
@@ -52,9 +65,23 @@ async function showsPoster(page) {
 }
 /** A text without the difference between a space, a fixed space and a new line. */
 const oneLine = text => text.replace(/\s+/g, " ").trim();
+/** Two kinds of browsers that cannot draw the island: one has never heard of WebGL 2, the other knows the word, but its 3D is switched off, like that of Google. */
+const tooOld = () => { delete window.WebGL2RenderingContext; }, switchedOff = () => {
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind.startsWith("webgl") ? null : getContext.call(this, kind, ...more); };
+};
+/** Adds up in window.jumps how far the page jumps without a press before, the way Google counts it. */
+const countJumps = () => {
+  window.jumps = 0;
+  new PerformanceObserver(list => { for (const { value, hadRecentInput } of list.getEntries()) if (!hadRecentInput) window.jumps += value; }).observe({ type: "layout-shift", buffered: true });
+};
+/** The button and the link of the first screen. */
+const start = page => page.getByRole("button", { name: "Start the drive" }), readIt = page => page.getByRole("link", { name: "Read it instead" });
+/** What somebody has asked the island for before it was there. */
+const wish = page => page.locator("#world .hud").getAttribute("data-wish");
 /** The link under the last picture, onto the road. */
 const wayBack = page => page.getByRole("link", { name: "Drive the road yourself" });
-/** The written page: everything below the island. */
+/** The written page: everything that is not the island. */
 const written = "#story, .story-bar, footer";
 /** All its words, each measured at the place where it can be read worst. The window moves up from the end, so that a bar that hides on the way down is there. */
 async function readAll(page) {
@@ -97,8 +124,9 @@ await check("Without JavaScript the whole story can be read", async () => {
   const { page } = still;
   assert.deepEqual(await page.locator("h1").allInnerTexts(), [name]);
   assert.ok(await page.locator("h1").isVisible());
+  assert.equal(await sides(page), "island and story");
   assert.ok(await showsPoster(page), "the picture of the island is shown");
-  assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
+  assert.ok(await readIt(page).isVisible());
   for (const { id, title, text, numbers, links: ways } of story.slice(1)) {
     const part = page.locator(`#story #${id}`), words = oneLine(await part.innerText());
     assert.ok(words.includes(title) && words.includes(text), `${id}: title and text in one piece`);
@@ -131,6 +159,11 @@ await check("On paper the story has the name above it, dark letters on white, an
   assert.ok(words.length > 60, `${words.length} pieces of text`);
   assert.deepEqual(unread.map(({ text, contrast, paper }) => `${text} (${contrast?.toFixed(1) ?? "covered"}, ${paper?.toFixed(2)})`), []);
   await close();
+
+  const drawing = await open();
+  await drawing.page.emulateMedia({ media: "print" });
+  assert.equal(await sides(drawing.page), "story", "whoever prints while the island is up gets the story as well");
+  await drawing.close();
 });
 
 await check("Every photo is a real picture with its size, a description and a visible caption", async () => {
@@ -256,11 +289,21 @@ await still.close();
 // ---------------------------------------------------------------- the page with a keyboard, and as a screen reader hears it
 
 await check("Headings, landmarks and names make sense to a screen reader", async () => {
-  const { page, close } = await open();
-  const outline = await page.locator("main :is(h1, h2, h3, h4), footer :is(h1, h2, h3, h4)").evaluateAll(all => all.filter(title => title.checkVisibility()).map(title => `${title.tagName} ${title.textContent}`));
-  const expected = [["H1", name], ["H2", "How I got here"], ...story.slice(1).map(({ title }) => ["H3", title]), ["H2", "Get in touch"]];
-  assert.equal(outline.length, expected.length, outline.map(oneLine).join("\n"));
-  for (const [i, [level, title]] of expected.entries()) assert.ok(outline[i].startsWith(level) && oneLine(outline[i]).includes(title), `${oneLine(outline[i])} stands where ${level} ${title} should be`);
+  const everything = [["H1", name], ["H2", "How I got here"], ...story.slice(1).map(({ title }) => ["H3", title]), ["H2", "Get in touch"]];
+  for (const [what, options, expected] of [["on one page", { prepare: tooOld }, everything], ["the island", {}, everything.slice(0, 1)], ["the story", { path: "/#story" }, everything.slice(1)]]) {
+    const { page, close } = await open(options);
+    const outline = await page.locator("main :is(h1, h2, h3, h4), footer :is(h1, h2, h3, h4)").evaluateAll(all => all.filter(title => title.checkVisibility({ visibilityProperty: true })).map(title => `${title.tagName} ${title.textContent}`));
+    assert.equal(outline.length, expected.length, `${what}:\n${outline.map(oneLine).join("\n")}`);
+    for (const [i, [level, title]] of expected.entries()) assert.ok(outline[i].startsWith(level) && oneLine(outline[i]).includes(title), `${what}: ${oneLine(outline[i])} stands where ${level} ${title} should be`);
+    const silent = await page.locator("a, button, img, dialog, nav, section").evaluateAll(all => all.filter(part => part.checkVisibility({ visibilityProperty: true }) && !part.closest("[aria-hidden]")).filter(part => {
+      const label = part.getAttribute("aria-labelledby");
+      return !(part.getAttribute("aria-label") || (label && document.getElementById(label)?.textContent) || part.getAttribute("alt") || part.textContent.trim() || part.querySelector("img[alt]"));
+    }).map(part => part.outerHTML.slice(0, 120)));
+    assert.deepEqual(silent, [], what);
+    await close();
+  }
+
+  const { page, close } = await openStory();
   const contents = await page.locator('#story a[href^="#"]:not([href="#world"])').evaluateAll(links => links.map(link => {
     const words = link.cloneNode(true);
     for (const age of words.querySelectorAll("sup, .sr-only")) age.remove();
@@ -271,11 +314,6 @@ await check("Headings, landmarks and names make sense to a screen reader", async
   assert.deepEqual(contents.map(([id, words]) => [id, oneLine(words)]), sentences, "The contents lead to the chapters");
   assert.equal(await page.getByRole("main").count(), 1);
   assert.equal(await page.getByRole("contentinfo").count(), 1);
-  const silent = await page.locator("a, button, img, dialog, nav, section").evaluateAll(all => all.filter(part => part.checkVisibility() && !part.closest("[aria-hidden]")).filter(part => {
-    const label = part.getAttribute("aria-labelledby");
-    return !(part.getAttribute("aria-label") || (label && document.getElementById(label)?.textContent) || part.getAttribute("alt") || part.textContent.trim() || part.querySelector("img[alt]"));
-  }).map(part => part.outerHTML.slice(0, 120)));
-  assert.deepEqual(silent, []);
   const double = await page.evaluate(() => [...document.querySelectorAll("[id]")].map(part => part.id).filter((id, i, all) => all.indexOf(id) !== i));
   assert.deepEqual(double, []);
   const nowhere = await page.locator('a[href^="#"]').evaluateAll(links => links.map(link => link.hash.slice(1)).filter(id => !document.getElementById(id)));
@@ -285,7 +323,7 @@ await check("Headings, landmarks and names make sense to a screen reader", async
 
 for (const [device, options] of [["laptop", { viewport: { width: 1280, height: 1800 } }], ["small tablet", { viewport: { width: 744, height: 1700 } }], ["phone", { viewport: { width: 390, height: 1700 }, isMobile: true, hasTouch: true }]]) {
   await check(`On a ${device} all words of the page stand out from what is behind them, be it paper or a picture`, async () => {
-    const { page, close } = await open(options);
+    const { page, close } = await openStory(options);
     await loadPhotos(page);
     const words = await readAll(page);
     assert.ok(words.length > 60, `${words.length} pieces of text`);
@@ -295,18 +333,24 @@ for (const [device, options] of [["laptop", { viewport: { width: 1280, height: 1
   });
 }
 
-await check("The keyboard reaches the story and the photos", async () => {
+await check("The keyboard reaches the story, the island again, and the photos", async () => {
   const { page, close } = await open();
   const focused = selector => page.locator(selector).first().evaluate(part => part === document.activeElement);
   await page.keyboard.press("Tab");
   assert.ok(await focused(".to-story"), "the first stop is the way to the story");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => scrollY > innerHeight / 2);
+  await turned(page, "story", "#story");
   await page.keyboard.press("Tab");
   assert.ok(await focused("#story a"), "then come the chapters");
   await page.locator(".to-island").focus();
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => scrollY < 10);
+  await turned(page, "island", "#world");
+  for (const next of [start(page), readIt(page)]) {
+    await page.keyboard.press("Tab");
+    assert.ok(await next.evaluate(part => part === document.activeElement), "the island begins with the button, and the way back to the story follows");
+  }
+  await page.keyboard.press("Enter");
+  await turned(page, "story", "#story");
 
   const second = page.locator("#story a[data-photo]").nth(1), album = page.locator("#album");
   const caption = await page.locator("#story figure:has(a[data-photo]) figcaption").nth(1).innerText();
@@ -341,10 +385,7 @@ await check("The keyboard reaches the story and the photos", async () => {
 
 for (const [width, height] of [[360, 740], [390, 844], [568, 320], [667, 375], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]]) {
   await check(`In a window of ${width} pixels nothing is too wide, nothing jumps, and every photo comes in the right size`, async () => {
-    const { page, close } = await open({ viewport: { width, height }, isMobile: width < 700, hasTouch: width < 700, prepare: () => {
-      window.jumps = 0;
-      new PerformanceObserver(list => { for (const { value, hadRecentInput } of list.getEntries()) if (!hadRecentInput) window.jumps += value; }).observe({ type: "layout-shift", buffered: true });
-    } });
+    const { page, close } = await openStory({ viewport: { width, height }, isMobile: width < 700, hasTouch: width < 700, prepare: countJumps });
     for (let y = 0; y < await page.evaluate(() => document.documentElement.scrollHeight); y += height * 0.8) { await page.evaluate(y => scrollTo(0, y), y); await page.waitForTimeout(30); }
     assert.deepEqual(await cutOff(page), { page: 0, cut: [] });
     const jumps = await page.evaluate(() => window.jumps);
@@ -369,7 +410,7 @@ for (const [width, height] of [[360, 740], [390, 844], [568, 320], [667, 375], [
 }
 
 await check("Words that stay in place while the page scrolls never pass over a photo", async () => {
-  const { page, close } = await open();
+  const { page, close } = await openStory();
   for (const [width, height] of [[744, 1133], [1280, 800], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     assert.deepEqual(await page.evaluate(() => {
@@ -389,7 +430,7 @@ await check("Words that stay in place while the page scrolls never pass over a p
 });
 
 await check("With letters twice as large nothing is cut off", async () => {
-  const { page, close } = await open();
+  const { page, close } = await openStory();
   await page.addStyleTag({ content: "html { font-size: 200% }" });
   for (const [width, height] of [[390, 844], [1280, 800]]) {
     await page.setViewportSize({ width, height });
@@ -399,7 +440,7 @@ await check("With letters twice as large nothing is cut off", async () => {
 });
 
 await check("The page cannot be pushed sideways, however wide the window is and also in browsers without overflow: clip", async () => {
-  const { page, close } = await open(), tooWide = [];
+  const { page, close } = await openStory(), tooWide = [];
   const measure = async browser => {
     for (let width = 320; width <= 2560; width += width < 1600 ? 16 : 192) {
       await page.setViewportSize({ width, height: 800 });
@@ -418,10 +459,10 @@ await check("The page cannot be pushed sideways, however wide the window is and 
 });
 
 await check("The words in the bar can be read while the story passes under it, and never touch", async () => {
-  const { page, close } = await open(), pale = new Set();
+  const { page, close } = await openStory(), pale = new Set();
   await loadPhotos(page);
-  for (const [width, steps] of [[1280, 30], [390, 30], [320, 2]]) {
-    await page.setViewportSize({ width, height: 800 });
+  for (const [width, height, steps] of [[1280, 800, 30], [390, 800, 30], [740, 360, 30], [320, 800, 2]]) {
+    await page.setViewportSize({ width, height });
     const [left, right] = await page.locator(".story-bar > *").evaluateAll(sides => sides.map(side => side.getBoundingClientRect()));
     assert.ok(right.left - left.right >= 0, `at ${width} pixels the two sides overlap`);
     const [from, to] = await page.locator("#story").evaluate(story => [story.offsetTop, story.offsetTop + story.offsetHeight - innerHeight]);
@@ -435,10 +476,107 @@ await check("The words in the bar can be read while the story passes under it, a
   await close();
 });
 
-await check("The island never gets absurdly tall, however tall the window is", async () => {
-  const { page, close } = await open({ viewport: { width: 1024, height: 12000 } });
-  const { height } = await page.locator("#world").boundingBox();
-  assert.ok(height <= 1024 * 1.6 + 1, `${height} pixels`);
+await check("Crawlers in their very high windows, and browsers that cannot draw the island, get everything on one page", async () => {
+  const visitors = {
+    "a crawler": { viewport: { width: 1024, height: 9307 } },
+    "a crawler that is a phone": { viewport: { width: 412, height: 12140 }, isMobile: true, hasTouch: true },
+    "a browser without WebGL 2": { prepare: tooOld },
+    "a browser whose 3D is switched off": { prepare: switchedOff, reducedMotion: "no-preference" },
+  };
+  for (const [who, options] of Object.entries(visitors)) {
+    const { page, close } = await open(options);
+    // Where the browser only promises 3D, the island has to fail first.
+    await within(`Both sides for ${who}`, (async () => { while (await sides(page) !== "island and story") await page.waitForTimeout(50); })());
+    assert.ok(await page.locator("h1").isVisible() && await readIt(page).isVisible(), who);
+    const words = oneLine(await page.locator("#story").innerText()), missing = story.slice(1).filter(({ title, text }) => !words.includes(title) || !words.includes(text));
+    assert.deepEqual(missing.map(({ id }) => id), [], `chapters that ${who} does not see`);
+    const hidden = await page.locator("#story :is(img, figcaption)").evaluateAll(parts => parts.filter(part => !part.checkVisibility({ visibilityProperty: true })).map(part => part.alt || part.textContent));
+    assert.deepEqual(hidden, [], `photos and captions that ${who} does not see`);
+    const island = await page.locator("#world").boundingBox(), bar = await page.locator(".story-bar").boundingBox(), { width, height } = page.viewportSize();
+    assert.ok(island.height <= Math.max(1000, 1.6 * width) + 1 && island.height <= height, `${who}: the island is ${island.height} pixels high`);
+    assert.ok(Math.abs(island.y + island.height - bar.y) < 1, `${who}: the story begins where the island ends`);
+    await close();
+  }
+});
+
+// ---------------------------------------------------------------- the two sides of the page
+
+await check("A click turns the page over, the back button turns it back, and whoever comes back reads on where they were", async () => {
+  const { page, close } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, loads: true, prepare: countJumps });
+  const reads = async (place, what) => { await page.waitForTimeout(300); assert.equal(await page.evaluate(() => Math.round(scrollY)), place, what); };
+  assert.equal(await sides(page), "island");
+  await readIt(page).tap();
+  await turned(page, "story", "#story");
+  await reads(0, "the story begins at its beginning");
+  await page.evaluate(() => scrollTo(0, 3000));
+  await page.goBack();
+  await turned(page, "island", "");
+  await page.goForward();
+  await turned(page, "story", "#story");
+  await reads(3000, "after the way back and forward");
+  const jumps = await page.evaluate(() => window.jumps);
+  assert.ok(jumps < 0.05, `layout shift ${jumps.toFixed(3)}`);
+  await page.reload({ waitUntil: "load" });
+  assert.equal(await sides(page), "story");
+  await reads(3000, "after loading the page again");
+
+  await page.goBack();
+  await turned(page, "island", "");
+  await page.evaluate(() => { location.hash = "#finland"; });          // as if somebody had typed it
+  await turned(page, "story", "#finland");
+  const { y } = await page.locator("#finland").boundingBox();
+  assert.ok(y > -1 && y < 300, `the chapter begins at ${y}`);
+  await page.getByRole("link", { name: "Back to the island", exact: true }).tap();
+  await turned(page, "island", "#world");
+  await close();
+
+  const lost = await open({ path: "/#a-place-of-the-old-days" });
+  assert.equal(await sides(lost.page), "island", "an address that no longer exists");
+  await lost.close();
+});
+
+await check("A link to a single sentence, as Google makes them, opens the story at that sentence", async () => {
+  const { id, text } = story.at(-3), [sentence] = text.split(/[.,;:–-]/);
+  const { page, close } = await open({ path: `/#:~:text=${encodeURIComponent(sentence)}` });
+  await turned(page, "story", "#story");
+  await page.waitForFunction(() => scrollY > 0);
+  const { y } = await page.locator(`#${id}`).getByText(sentence).boundingBox();
+  assert.ok(y > 0 && y < page.viewportSize().height, `"${sentence}" stands at ${y}`);
+  await close();
+});
+
+await check("Nothing of the side that is not up can be seen, scrolled to or reached with the keyboard", async () => {
+  const { page, close } = await open(), reached = new Set();
+  assert.equal(await sides(page), "island");
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    reached.add(await page.evaluate(() => { const at = document.activeElement; return at.closest("#world") ? "island" : at.closest("main, footer") ? "story" : at.className || "the browser"; }));
+  }
+  assert.ok(reached.has("island") && !reached.has("story"), `the keyboard reaches ${[...reached].join(", ")}`);
+  await page.mouse.move(640, 300);
+  await page.mouse.wheel(0, 900);
+  await page.keyboard.press("End");
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => scrollY), 0, "the island does not scroll");
+
+  await readIt(page).click();
+  await turned(page, "story", "#story");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => scrollY > 100);
+  assert.equal(await wish(page), null, "a key that scrolls the story does not start the drive");
+  await close();
+});
+
+await check("Pressing twice does not press what comes up under the finger", async () => {
+  const { page, close } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, loads: true });
+  await readIt(page).dblclick();
+  await turned(page, "story", "#story");
+  assert.ok(!(await page.locator("#album").isVisible()), "no photo has opened");
+  await page.getByRole("link", { name: "Back to the island", exact: true }).dblclick();
+  await turned(page, "island", "#world");
+  assert.equal(await wish(page), null, "the drive has not begun");
+  await page.touchscreen.tap(195, 200);
+  assert.equal(await wish(page), "drive", "a moment later a press counts again");
   await close();
 });
 
@@ -446,16 +584,16 @@ await check("The island never gets absurdly tall, however tall the window is", a
 
 const files = requests => requests.filter(path => path.startsWith("/world/"));
 
-/** Scripts of the island, as the build names them. */
-const scripts = /\/_astro\/(main|three)[^/]*\.js$/;
-
-await check("The words over the island stand out from its picture before anything moves", async () => {
-  for (const options of [{}, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, { viewport: { width: 820, height: 1180 } }, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]) {
-    const { page, close } = await open(options);
+await check("The words over the island fit into every window and stand out from its picture before anything moves", async () => {
+  const phone = { isMobile: true, hasTouch: true };
+  for (const options of [{}, { viewport: { width: 390, height: 844 }, ...phone }, { viewport: { width: 820, height: 1180 } }, { viewport: { width: 844, height: 390 }, ...phone }, { viewport: { width: 320, height: 480 }, ...phone }]) {
+    const { page, close } = await open(options), { width, height } = page.viewportSize();
     await page.evaluate(() => document.fonts.ready);
-    const words = await wordsInSight(page, "#world .hud");
-    assert.ok(words.length > 5, `${words.length} pieces of text`);
-    assert.deepEqual(words.filter(({ contrast, needed }) => !(contrast >= needed)).map(({ text, contrast }) => `${contrast?.toFixed(2)}: ${text}`), [], `in a window of ${options.viewport?.width ?? 1280} pixels`);
+    const words = await wordsInSight(page, "#world .hud"), size = `in a window of ${width} x ${height}`;
+    for (const needed of [name, "Start", "Read it instead"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
+    // Words outside of the window have no contrast. Nothing scrolls here, so nobody would ever see them.
+    assert.deepEqual(words.filter(({ contrast, needed }) => !(contrast >= needed)).map(({ text, contrast }) => `${contrast?.toFixed(2)}: ${text}`), [], size);
+    if (process.env.QA_OUTPUT) await page.screenshot({ path: join(process.env.QA_OUTPUT, `island-${width}.png`), animations: "disabled" });
     await close();
   }
 });
@@ -469,7 +607,7 @@ await check("Visitors who prefer less motion, save data or have a slow connectio
     assert.deepEqual(files(requests), []);
     // On a slow connection the scripts come in the meantime, so that the drive begins sooner after the click.
     assert.equal(requests.some(path => scripts.test(path)), !!visitor.prepare?.includes("3g"));
-    assert.ok(await page.getByRole("button", { name: "Drive", exact: true }).isVisible());
+    assert.ok(await start(page).isVisible());
     assert.deepEqual(problems, []);
     await close();
   }
@@ -480,20 +618,42 @@ await check("A press that is faster than the scripts still starts the island, an
   let early = true;
   await page.route(/\.js$/, route => { if (early) held.push(route); else if (!scripts.test(route.request().url())) route.continue(); });
   await page.goto(base, { waitUntil: "commit" });
-  await page.getByRole("button", { name: "Drive", exact: true }).tap();
-  assert.equal(await page.locator("#world .hud").getAttribute("data-wish"), "drive");
+  await start(page).tap();
+  assert.equal(await wish(page), "drive");
   assert.ok(held.length, "the scripts have not arrived yet");
   const answer = await page.locator(".opening .answer").innerText();
   assert.ok(answer && await page.locator(".opening .answer").evaluate(line => getComputedStyle(line).opacity > 0.9), "an answer can be seen");
   assert.equal(await page.locator("#world [data-said]").textContent(), answer, "and heard");
   const places = () => page.evaluate(() => [...document.querySelectorAll("h1, .opening button, .opening a")].map(element => { const { x, y } = element.getBoundingClientRect(); return [element.textContent.trim(), x, y]; }));
   const before = await places();
-  assert.ok(before.length > 4, "the name, both ways to begin and the ways to read");
+  assert.equal(before.length, 3, "the name, the button and the way to the story");
   early = false;
   for (const route of held) route.continue();
   await page.waitForFunction(() => document.querySelector("#world").dataset.state === "loading");
   assert.deepEqual(await places(), before);
   await context.close();
+});
+
+await check("While the island loads, a click on the picture, a swipe, the wheel and the keys that drive all mean Start", async () => {
+  const ways = page => ({
+    "a click": () => page.mouse.click(640, 200),
+    "a swipe": async () => { await page.mouse.move(640, 500); await page.mouse.down(); await page.mouse.move(640, 300, { steps: 3 }); await page.mouse.up(); },
+    "the wheel": () => page.mouse.wheel(0, 120),
+    ...Object.fromEntries(["ArrowUp", "KeyW", "Space", "Enter", "PageDown"].map(key => [key, () => page.keyboard.press(key)])),
+  });
+  // Where the island waits until somebody asks for it, a brush over the picture is not enough.
+  for (const [options, enough] of [[{ loads: true }, () => true], [{}, way => !["a swipe", "the wheel"].includes(way)]]) {
+    const { page, close } = await open(options);
+    await page.route(scripts, () => {});
+    await page.waitForFunction(() => performance.now() > 1000);          // until then the wheel may still roll on from the page before
+    for (const [what, go] of Object.entries(ways(page)).sort(([a], [b]) => enough(a) - enough(b))) {
+      await go();
+      await page.waitForTimeout(100);
+      assert.equal(await wish(page), enough(what) ? "drive" : null, what);
+      await page.locator("#world .hud").evaluate(hud => hud.removeAttribute("data-wish"));
+    }
+    await close();
+  }
 });
 
 await check("After a page has ended on a phone while the island ran, the next one waits for a click, and after two of them the picture stays", async () => {
@@ -504,9 +664,10 @@ await check("After a page has ended on a phone while the island ran, the next on
     await page.waitForTimeout(1500);
     assert.equal(await stateOf(page), state);
     assert.deepEqual(requests.filter(path => scripts.test(path) || path.startsWith("/world/")), []);
+    assert.equal(await sides(page), state === "off" ? "island and story" : "island");
     if (state === "ask") {
       await page.route(scripts, () => {});             // never answered, so the island goes on loading
-      await wayBack(page).click();
+      await start(page).tap();
       await page.waitForFunction(() => document.querySelector("#world").dataset.state === "loading");
       assert.equal(await count(page), "2", "the next fall is counted in advance");
       await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
@@ -517,7 +678,7 @@ await check("After a page has ended on a phone while the island ran, the next on
 });
 
 await check("What did not arrive is asked for again: photos when the connection is back, the island by itself", async () => {
-  const { page, close } = await open(), asked = {};
+  const { page, close } = await openStory(), asked = {};
   let broken = true;
   await page.route("**/world/**", route => route.abort());
   await page.route("**/photos/**", route => broken ? route.abort() : route.continue());
@@ -541,17 +702,20 @@ await check("What did not arrive is asked for again: photos when the connection 
 await check("Whoever comes for the story does not download the island", async () => {
   const { page, requests, problems, close } = await open({ path: "/#finland", reducedMotion: "no-preference" });
   await page.waitForTimeout(2500);
-  assert.deepEqual(files(requests), []);
+  assert.equal(await sides(page), "story");
+  const { y } = await page.locator("#finland").boundingBox();
+  assert.ok(y > -1 && y < 300, `the chapter begins at ${y}`);
+  assert.deepEqual([...files(requests), ...requests.filter(path => scripts.test(path))], []);
   assert.deepEqual(problems, []);
   await close();
 });
 
 await check("Where the island cannot run, its picture and the way to the story remain", async () => {
-  const { page, requests, problems, close } = await open({ reducedMotion: "no-preference", prepare: () => { delete window.WebGL2RenderingContext; } });
+  const { page, requests, problems, close } = await open({ reducedMotion: "no-preference", prepare: tooOld });
   await page.waitForTimeout(500);
   assert.equal(await page.locator("#world").getAttribute("data-state"), "off");
   assert.ok(await showsPoster(page), "the picture of the island is shown");
-  assert.ok(await page.getByRole("link", { name: "Read it instead" }).isVisible());
+  assert.ok(await readIt(page).isVisible());
   assert.ok(await page.getByText("This device can’t draw the island.").isVisible(), "a line says why");
   assert.equal(await page.locator("#world button:visible").count(), 0, "nothing offers what is not there");
   assert.deepEqual(files(requests), []);
@@ -560,7 +724,7 @@ await check("Where the island cannot run, its picture and the way to the story r
 });
 
 await check("The link under the last picture starts the drive, and is gone when the island cannot run", async () => {
-  const { page, close } = await open();
+  const { page, close } = await openStory();
   await page.route("**/world/**", route => route.abort());
   await page.evaluate(() => {
     const world = document.querySelector("#world");
@@ -570,37 +734,16 @@ await check("The link under the last picture starts the drive, and is gone when 
   await wayBack(page).click();
   await page.waitForFunction(() => states.includes("off") && scrollY < 10);
   assert.deepEqual(await page.evaluate(() => states), ["loading", "off"]);
-  assert.equal(await page.locator("#world .hud").getAttribute("data-wish"), "drive");
+  assert.equal(await wish(page), "drive");
+  assert.equal(await sides(page), "island and story");
   assert.ok(!(await wayBack(page).isVisible()));
-  await close();
-});
-
-await check("While somebody drives, the page stands still, a link into the story ends the drive, and the back button jumps", async () => {
-  const { page, close } = await open();
-  await page.evaluate(() => { scrollTo(0, 300); document.documentElement.classList.add("driving"); });
-  await page.waitForTimeout(100);
-  await page.mouse.move(640, 450);
-  await page.mouse.wheel(0, 900);
-  await page.waitForTimeout(200);
-  assert.equal(await page.evaluate(() => scrollY), 0);
-  await page.getByRole("link", { name: "Read it instead" }).first().evaluate(link => link.click());
-  await page.waitForFunction(() => scrollY > innerHeight / 2);
-  assert.equal(await page.evaluate(() => document.documentElement.classList.contains("driving")), false);
-  await page.waitForFunction(() => window.before === (window.before = scrollY), null, { polling: 300 });
-  const places = await page.evaluate(() => new Promise(done => {
-    const places = [];
-    addEventListener("scroll", () => places.push(Math.round(scrollY)));
-    history.back();
-    setTimeout(() => done(places), 800);
-  }));
-  assert.deepEqual(places, [0], "Places on the way back");
   await close();
 });
 
 await check("A link to another site opens a new tab, but the browsers inside apps stay in the one they have", async () => {
   const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
   for (const [browserName, tabs] of [["Version/18.1 Mobile/15E148 Safari/604.1", 2], ["Mobile/15E148 [LinkedInApp]/9.30.1", 1]]) {
-    const { page, close } = await open({ userAgent: `${phone} ${browserName}` }), context = page.context();
+    const { page, close } = await openStory({ userAgent: `${phone} ${browserName}` }), context = page.context();
     await context.route(address => !address.href.startsWith(base), route => route.fulfill({ contentType: "text/html", body: "<title>Another site</title>" }));
     await page.getByRole("contentinfo").getByRole("link", { name: "LinkedIn" }).click();
     await within("The other site", (async () => { while (!context.pages().some(tab => tab.url().includes("linkedin.com"))) await page.waitForTimeout(50); })());
@@ -609,16 +752,19 @@ await check("A link to another site opens a new tab, but the browsers inside app
   }
 });
 
-await check("Each visit is counted once, with its time on the page", async () => {
+await check("Each visit is counted once, with its time on the page, also when somebody turns the page over", async () => {
   hits.length = 0;
   const { page, close } = await open();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1000);
+  await readIt(page).click();
+  await page.waitForTimeout(500);
   await page.goto("about:blank");
   await page.waitForTimeout(300);
-  const [visit, ...later] = hits;
-  assert.match(visit.id, /^[A-Za-z0-9-]{8,64}$/);
-  assert.equal(visit.path, "/");
-  assert.ok(later.length > 0 && later.every(({ id, duration }) => id === visit.id && duration >= 1000));
+  // The time on a page of the check before may still have come in.
+  const visits = hits.filter(({ path }) => path), later = hits.filter(({ id, path }) => id === visits[0]?.id && !path);
+  assert.deepEqual(visits.map(({ path }) => path), ["/"]);
+  assert.match(visits[0].id, /^[A-Za-z0-9-]{8,64}$/);
+  assert.ok(later.length > 0 && later.every(({ duration }) => duration >= 1000));
   await close();
 });
 

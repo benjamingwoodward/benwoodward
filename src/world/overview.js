@@ -2,7 +2,7 @@
 // Where the eye stands is in ui/air.js, because the line drawing on the first screen is seen from exactly there.
 import { AWAY, eyeOf, START, VIEWS } from './ui/air.js';
 
-const SWAY = .1, SWING = 50;                           // it sways by so many radians to both sides, there and back in so many seconds. The names beside the island stay with their places
+const SWAY = .1, SWING = 50;                           // at the beginning it sways by so many radians to both sides, there and back in so many seconds
 const TURN = 2 * Math.PI / 240;                        // at the end it turns: once around in four minutes
 const SOFTLY = 8;                                      // seconds in which that begins, so softly that nobody sees it begin
 const RISE = 6;                                        // seconds from the driver's view up into the air
@@ -19,11 +19,11 @@ export function makeOverview(camera, { calm = false } = {}) {
     view,
     /** From which side it looks, as in eyeOf. Undefined as long as it is still rising. */
     get angle() { return rising < 1 ? undefined : angle; },
-    /** Leaves the ground: from `view` ({ at, look, lens }) up into the air. turns: it goes around the island there, instead of swaying. */
-    rise(from, turns = false) {
+    /** Leaves the ground at the end: from a view ({ at, look, lens }) up into the air, and around the island there. */
+    rise(from) {
       below = calm ? null : { at: [...from.at], look: [...from.look], lens: from.lens };
       rising = calm ? 1 : 0;
-      round = turns; moved = 0;
+      round = true; moved = 0;
     },
     /**
      * width, height: the whole picture. free: the part of it that nothing covers, { w, h }. The island fits into that.

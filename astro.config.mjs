@@ -22,7 +22,7 @@ const worldScripts = {
 };
 
 export default defineConfig({
-  site: "https://benwoodward.bio",
+  site: "https://www.benwoodward.bio",
   integrations: [react()],
   devToolbar: { enabled: false },
   vite: {

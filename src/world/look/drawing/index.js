@@ -20,7 +20,7 @@ import { drawHill } from './hill.js';
 import { makeNext } from './next.js';
 import { noteIsland } from './notes.js';
 import { makeRibbons, SEEN } from './ribbons.js';
-import { HIGH, sheetUniforms, updateSheet } from './sheet.js';
+import { HIGH, LOW, sheetUniforms, updateSheet } from './sheet.js';
 import { liesFlat, withoutLow } from './snow.js';
 import { LineTable } from './table.js';
 
@@ -128,7 +128,8 @@ export function makeDrawing({ stage, U }) {
     update(camera, dt) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       if (early && (begun || eye.y < HIGH)) { const all = early; early = null; work.push(() => divide(all, 1)); }
-      for (const start = performance.now(); work.length && (eye.y < HIGH || performance.now() - start < PAUSE);) work.shift()();
+      const most = eye.y < LOW ? Infinity : begun ? 3 * PAUSE : PAUSE;                     // a flight that begins right now cannot stand still for all of it
+      for (const start = performance.now(); work.length && performance.now() - start < most;) work.shift()();
       for (const pen of pens) pen.drawn = Math.min(Math.max(pen.drawn + (pen === notes && eye.y < HIGH ? -2 * dt : complete ? pen.seconds : dt) / pen.seconds, 0), 1);
       complete = false;
       notes.mesh.visible = notes.drawn > 0 && U.uView.value.x > U.uView.value.y;           // an upright sheet has no room for them

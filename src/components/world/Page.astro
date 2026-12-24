@@ -1,5 +1,5 @@
 ---
-// The words over the lower part of the picture: the name and the ways to begin, and at the summit the ending in the same place. Style: ui/page.css.
+// The words over the lower part of the picture: the name with one button and one way out, and at the summit the ending in the same place. Style: ui/page.css.
 import Dial from "./Dial.astro";
 import Ticks from "./Ticks.astro";
 import { links, name, now } from "../../data/story";
@@ -28,14 +28,10 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
     <p class="now">{now}</p>
     <p class="why"><span>This device can’t draw the island.</span> <span>The whole story is below.</span></p>
     <style is:inline set:html={`.hud{--clock:${LONG}s}@keyframes told{${told}}${turns}`} />
-    <Dial word="Drive" data-tell="drive">
+    <Dial word="Start" data-tell="drive" aria-label="Start the drive">
       <i class="lit">{[0, 1].map(() => <i><i><i><Ticks /></i></i></i>)}</i>
     </Dial>
-    <div class="words">
-      <button type="button" class="word" data-tell="auto"><span>Drive for me</span></button>
-      <a class="word" href="#story" data-tell="read"><span>Read it instead</span></a>
-      <a class="word" href={links[0].href} {...elsewhere}><span>{links[0].label}</span></a>
-    </div>
+    <a class="word" href="#story" data-tell="read"><span>Read it instead</span></a>
     {/* the sentence twice: bright as far as the mark, dim after it */}
     <div class="soon" aria-hidden="true">
       <div class="film">

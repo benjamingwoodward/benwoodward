@@ -2,10 +2,12 @@
 
 ## The page
 
-- One address, `https://benwoodward.bio/`, with one `h1` (the name), the whole story as HTML text, and all photos as `<img>` with real captions. Nothing of it is added by a script. What the island keeps for later, such as its ending and its map, only repeats the titles of the story.
+- One address, `https://www.benwoodward.bio/`. `benwoodward.bio` without www leads there, so the page, the sitemap and all photo addresses name the one with www.
+- One `h1` (the name), the whole story as HTML text, and all photos as `<img>` with real captions. Nothing of it is added by a script. What the island keeps for later, such as its ending and its map, only repeats the titles of the story.
+- People see one of two sides, the island or the story. Crawlers get both on one page, one below the other, because their windows are very high and the browser of Google cannot draw the island. When the page got its two sides, it was compared with the version before: its text, photos, descriptions, captions, structured data and the links of the story are all still there.
 - The first screen is limited in height. Crawlers open pages in windows ten thousand pixels high, and the island would otherwise push the story out of the picture.
 - Title, description, canonical address and link previews come from `src/data/search.ts`. `max-image-preview:large` lets results show the photos large.
-- The island does not load for visitors who land in the article, so it does not slow them down.
+- An address such as `/#finland` opens the story at that chapter. The island does not load for visitors who land there, so it does not slow them down.
 - A wrong address answers with the status 404 and is not listed.
 
 ## Photos
@@ -27,13 +29,13 @@ These steps need the live site or an account, so nobody has done them yet. In th
 
 1. Open the homepage on a laptop and on a phone, and drive a little.
 2. Open an old address, such as `/marathon.jpg`: it lands on the new photo. Open a wrong one, such as `/nothing-here`: it says that this road isn't on the map.
-3. Put `https://benwoodward.bio/` into the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) and inspect it. It shows the winter night, and LinkedIn forgets the preview it had saved.
-4. Paste the address into a new post on X, look at the preview, and do not send it. X keeps old previews for about a week and has no button to renew them. `https://benwoodward.bio/?v=2` shows the new one at once.
+3. Put `https://www.benwoodward.bio/` into the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) and inspect it. It shows the winter night, and LinkedIn forgets the preview it had saved.
+4. Paste the address into a new post on X, look at the preview, and do not send it. X keeps old previews for about a week and has no button to renew them. `https://www.benwoodward.bio/?v=2` shows the new one at once.
 5. Open the property for `benwoodward.bio` in [Google Search Console](https://search.google.com/search-console). If there is none, add it as a domain, with the DNS record that Google shows.
-6. Submit `https://benwoodward.bio/sitemap.xml` there under Sitemaps.
-7. Inspect `https://benwoodward.bio/` there, test the live address and request indexing.
+6. Submit `https://www.benwoodward.bio/sitemap.xml` there under Sitemaps.
+7. Inspect `https://www.benwoodward.bio/` there, test the live address and request indexing.
 8. Run the homepage through the [Rich Results Test](https://search.google.com/test/rich-results). It finds a profile page without errors.
-9. Name `https://benwoodward.bio/` as the website in the profiles on LinkedIn, GitHub and X.
+9. Name `https://www.benwoodward.bio/` as the website in the profiles on LinkedIn, GitHub and X.
 
 Google takes days to weeks to show new photos and decides on its own which ones it shows. The links from the profiles help it to connect the name with the photos. In Search Console, the results for the search type Image show later which photos appear.
 
@@ -43,5 +45,6 @@ Google takes days to weeks to show new photos and decides on its own which ones 
 - [Google: image sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps)
 - [Google: profile pages](https://developers.google.com/search/docs/appearance/structured-data/profile-page)
 - [Google: image metadata](https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata)
+- [Google: pages with scripts, and what its browser cannot do](https://developers.google.com/search/docs/crawling-indexing/javascript/fix-search-javascript)
 - [Google: titles](https://developers.google.com/search/docs/appearance/title-link)
 - [Google: noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing)

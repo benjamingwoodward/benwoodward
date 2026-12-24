@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://benwoodward.bio/sitemap.xml
+Sitemap: https://www.benwoodward.bio/sitemap.xml

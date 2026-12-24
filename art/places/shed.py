@@ -42,7 +42,7 @@ with on(*PAD):
     with k.at(-2.88, -1.49, rz=-31): yard.controls(k)
     with k.at(-1.05, -2.05, .03, rz=70): inside.lost_spanner(k)
     for x, y, aim in ((2.25, -.7, -60), (-1.9, 1.5, 130)): yard.floodlight(k, (x, y, 0), aim); k.lamp(x * .8, y * .8 - .4, 1.4, 7, 'lamp', .8, .1, .4)
-with k.at(64.6, -11.0, ground(64.6, -11.0) + 1.45, rz=14): yard.warning(k)                        # a little toward the sea, or the morning sun would only touch its back
+with k.at(51.6, -4.3, ground(51.6, -4.3) + 1.45, rz=32, k=1.25): yard.warning(k)                  # in the yard before the arm: from the ring it is whole in every window, clear of the words and the crates
 
 # the other machines
 with on(53.4, 7.9, 26): machines.seismometer(k)
@@ -64,8 +64,8 @@ for id, x, y, rz, w, h, col in (('seis', 54.3, 11.3, 34, 1.1, 1.07, '#24467a'), 
 yard.garden(k, 47.2, -15.9, 8, -40)
 yard.hen(k, 'hen1', (50.2, -4.4, ground(50.2, -4.4)), 120, '#fbf3e4'); yard.hen(k, 'hen2', (51.1, -5.2, ground(51.1, -5.2)), -150, '#b5602f')
 with k.at(*HOME, rz=TURN): yard.oil_drum(k, (5.30, -1.75, 0), '#2f78c4', '#f3eee3'); yard.oil_drum(k, (5.45, -1.05, 0), '#e0301e', '#f3eee3', 40); left, right = k.point(-4.9, -3.4, 3.35), k.point(4.85, 3.1, 5.1)
-near, west, east = yard.pole(k, 44.6, -9.4, 3.9), yard.pole(k, 51.2, 11.0, 6.9), yard.pole(k, 62.6, 16.0, 6.6)
-# the last string spans the road like a gate. Its poles stand so far apart that neither is ever in front of the shop behind it
+near, west, east = yard.pole(k, 44.6, -9.4, 3.9), yard.pole(k, 51.2, 11.0, 6.9), yard.pole(k, 65.0, 16.0, 7.4)
+# the last string spans the road like a gate. Its poles stand so far apart that neither is ever in front of the shop behind it, or of the camera when the car stops at the shop
 yard.garland(k, near, left, .45, 9, (3,)); yard.garland(k, right, west, .35, 7, (3,)); yard.garland(k, west, east, .6, 16, (5, 11))
 
 # loose things and plants that others draw

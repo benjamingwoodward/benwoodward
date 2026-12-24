@@ -50,6 +50,12 @@
   /* ---- what is said for a moment, always in the same place above the line: how to drive, and what went wrong ---- */
   .said { position: absolute; left: var(--middle, 50%); bottom: calc(var(--under) + var(--told)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--edge)); text-align: center; text-wrap: balance; color: var(--white); font: var(--reading); font-variant-numeric: lining-nums; animation: come .4s backwards; --told: calc(7.625 * var(--unit)); }
   .hint { font: 300 calc(1.625 * var(--unit))/calc(2 * var(--unit)) var(--serif); letter-spacing: -.005em; transition: opacity .4s 1s, visibility 0s 1s; }
+  /* above the words a small picture shows the hand what to do. It moves, so it is seen at once, and its ground is dark, so it can be seen on light grass as well. Where nothing may move, the key is pressed and the finger is up */
+  .shows { position: relative; display: grid; margin: 0 auto calc(.5 * var(--unit)); font-size: var(--unit); forced-color-adjust: none; --ground: color-mix(in srgb, var(--ink) 62%, transparent); }
+  .keys { grid-template-columns: repeat(3, 1.75em); gap: .125em; width: max-content; }
+  .keys svg { width: 1.75em; height: 1.75em; fill: var(--ground); stroke-width: 1.25; path { fill: var(--white); stroke: none; } }
+  .keys svg:last-child { fill: var(--white); animation: press 1.8s infinite; path { fill: var(--ink); } }
+  .finger { width: 4em; height: 4em; border: 1.25px solid; border-radius: 50%; background: var(--ground); > i { position: absolute; left: 50%; top: 50%; width: 1.25em; height: 1.25em; margin: -.625em; border-radius: 50%; background: var(--white); transform: translateY(-1.3125em); animation: drag 2.4s infinite; } }
   .said .word { min-height: 0; font: inherit; &::after { top: -10px; bottom: -10px; } }
   &[data-told] .hint, &[data-map] .said { visibility: hidden; transition: none; }
   &[data-card] .hint { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }          /* a place needs its room. A second after its words have gone it is back */
@@ -80,6 +86,8 @@
     &[data-card] :is(.who, .tools) { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
     @container (max-height: 43.99em) { &[data-card] .track .road { visibility: hidden; } }          /* in low ones there is no room for it either */
   }
+  /* ---- low ones: the picture of a hint stands beside its words. Above them it would touch the car ---- */
+  @container (orientation: portrait) and (max-height: 39em) { .hint { display: flex; align-items: center; gap: calc(.875 * var(--unit)); } .shows { margin: 0; } .finger { font-size: calc(.875 * var(--unit)); } }
   /* ---- the narrowest phones, and others with large letters: "Read it" stands beside the name ---- */
   @container (orientation: portrait) and (max-width: 21.874em) {
     .tools > :last-child { position: absolute; right: 0; bottom: calc(5.1875 * var(--unit)); }
@@ -99,9 +107,15 @@
     .age { font-size: calc(1.75 * var(--unit)); }
     .skip { bottom: calc(var(--under) + 1.5 * var(--unit) - 22px); }
     .said { --told: calc(4.5 * var(--unit)); }
+    /* the picture of a hint stands beside its words, and those stay in the middle: further to the right is the car */
+    [data-hint^="drive"] { display: flex; align-items: center; gap: calc(.875 * var(--unit)); margin-left: calc(-2.1875 * var(--unit)); }
+    [data-hint="drive-keys"] { margin-left: calc(-3.1875 * var(--unit)); font-size: calc(1.375 * var(--unit)); }
+    .shows { margin: 0; } .finger { font-size: calc(.875 * var(--unit)); }
   }
 }
 
+@keyframes press { 0%, 62%, 100% { opacity: 0; } 8%, 52% { opacity: 1; } }
+@keyframes drag { 0%, 8%, 100% { transform: none; animation-timing-function: var(--ease); } 38%, 74% { transform: translateY(-1.3125em); animation-timing-function: ease-in-out; } }
 @keyframes come { from { opacity: 0; } }
 @keyframes leave { to { opacity: 0; } }
 @keyframes come-anew { from { opacity: 0; } }

@@ -13,7 +13,6 @@ const DRIVING = ['fly', 'drive'];                      // somebody is on the roa
 const MEMORY = 'island-hints';
 const RINGS = 1.25;                                    // at a place the ring on the road may not lie behind the line of time, so there the free part ends this much higher
 const PULL = 12;                                       // pixels after which a finger shows that it does not want to press
-const AGAIN = 600;                                     // milliseconds in which a second or third press still means what stood there before
 const BESIDE = .05;                                    // of the width of an upright window stays free on both sides of the island from the air, as in ui/drawing.css
 
 /**
@@ -39,22 +38,15 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     section.tabIndex = -1;
     section.focus({ preventScroll: true });
   }
-  let deaf = 0;                                        // the timer that ends it
-  /**
-   * Something else has come into the picture: the road after a flight, the map, a photo, or what was there before them. "Read it" stands where "Skip" was, for example,
-   * and whoever presses twice does not mean that. So for a moment no finger and no mouse presses anything. They can still pull, and a key always presses.
-   */
-  function ignore() {
-    clearTimeout(deaf);
-    deaf = setTimeout(() => { deaf = 0; }, AGAIN);
-  }
+  /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
+  const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
   const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf });
-  const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, deaf: () => !!deaf });
+  const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, early });
   const shade = makeShade(hud, { page, words: cards.box, hinted: () => !!shown, noted: () => !!hud.dataset.told, tell });
 
   // ---------------------------------------------------------------- where the words stand
 
-  const isOpen = () => DRIVING.includes(state);
+  const isOpen = () => DRIVING.includes(state), seen = () => hud.clientWidth > 0;           // it is out of sight while the story is read, see Hud.astro
   /** The part of the picture without words, in CSS pixels. The car or the island belongs in the middle of it. From the air it is what lies above the page, as for the drawing. */
   function free() {
     const { clientWidth: w, clientHeight: height } = hud, words = isOpen() && cards.box();
@@ -83,19 +75,17 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     const before = state;
     state = hud.dataset.state = next;
     delete hud.dataset.lands;
-    document.documentElement.classList.toggle('driving', isOpen());
-    if (before !== 'loading') rest();
+    if (before !== 'loading') { rest(); if (next !== 'fly') ignore(); }
     if (!isOpen()) { cards.close(); map(false); hint(null); label(null); }
     const { wish } = hud.dataset;                      // somebody wanted to drive, or go to a place, while the island was still loading
-    if (next === 'island' && before === 'loading') { opening.begin(); if (!wish) say(`The island is ready.${touch ? '' : ' Press Enter to drive.'}`); }
-    if (next === 'island' && before !== 'loading') delete hud.dataset.new;
+    if (next === 'island' && before === 'loading') { opening.begin(); if (!wish) say(`The island is ready.${touch ? '' : ' Press Enter to start.'}`); }
     if (before === 'island' && isOpen()) opening.finish();
     if (next === 'end') hud.dataset.page = 'ending';
     if (next === 'still') { delete hud.dataset.page; note(null); }             // the island is gone for good, and what belongs to it goes as well
-    if (next === 'drive') { release(); ignore(); }
+    if (next === 'drive') release();
     if (next === 'island' && wish) {
       delete hud.dataset.wish;
-      if (hud.getBoundingClientRect().bottom > innerHeight / 2) tell(...wish.split(' ')); else release();        // else they have gone on to the article
+      if (seen()) tell(...wish.split(' ')); else release();                    // else they have turned to the story meanwhile
     }
     moved(before === 'loading');
   }
@@ -139,11 +129,11 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   const sound = playing => soundButton.setAttribute('aria-pressed', playing);
 
   const known = new Set(recall());
-  /** 'drive': how to drive. 'auto': how to take the wheel back. null: it goes. understood: it never comes again. */
-  function hint(kind, understood = true) {
-    if (known.has(kind)) { kind = null; understood = false; }          // nobody needs it twice, but the one that stands there goes
+  /** 'drive': how to drive. 'auto': how to take the wheel back. null: it goes. understood: the one of them that never comes again. */
+  function hint(kind, understood) {
+    if (understood && !known.has(understood)) remember(known.add(understood));
+    if (known.has(kind)) kind = null;                  // nobody needs it twice, but the one that stands there goes
     if (kind === shown) return;
-    if (!kind && understood) remember(known.add(shown));
     shown = kind;
     const slip = kind && `${kind}-${touch ? 'touch' : 'keys'}`;
     for (const words of all('[data-hint]')) {
@@ -218,27 +208,28 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     tell('grab', { pointerId, x, y, on, mouse });
   });
   hud.addEventListener('click', event => {
-    if (!pulled && !deaf || !event.detail) return;     // a key, which counts no clicks, always presses
+    if (!pulled || !event.detail) return;              // a key, which counts no clicks, always presses
     event.preventDefault();
     event.stopImmediatePropagation();
-    document.documentElement.classList.toggle('driving', isOpen());          // the page has heard the press on "Read it" first, and let go of the road (scripts/start-world.ts)
   }, true);
   hud.addEventListener('touchstart', () => {}, { passive: true });          // only then Safari shows what a finger is pressing (:active)
 
   function keydown({ code, key, ctrlKey, metaKey, altKey, repeat }) {
     pulled = false;                                    // Firefox counts Enter on a link as a click
-    if (ctrlKey || metaKey || altKey || repeat || photos.isOpen() || !isOpen()) return;
+    if (ctrlKey || metaKey || altKey || repeat || photos.isOpen() || !isOpen() || !seen()) return;
     if (code === 'KeyM') map(!chart.isOpen);
     if (key !== 'Escape') return;
     if (state === 'fly') tell('skip'); else if (chart.isOpen) map(false); else cards.dismiss();
   }
   addEventListener('keydown', keydown);
-  /** In a window of another size the style sheets start much of what moves again. It is there at once instead. Only the loading goes on. */
-  const settle = () => hud.getAnimations({ subtree: true }).forEach(move => { if (move instanceof CSSTransition || !move.effect.target.closest('.page, .drawing')) move.finish(); });
+  /** In a window of another size the style sheets start much of what moves again. It is there at once instead. Only the loading goes on, and what has no end. */
+  const settle = () => hud.getAnimations({ subtree: true }).forEach(move => {
+    if (move instanceof CSSTransition || !move.effect.target.closest('.page, .drawing') && move.effect.getComputedTiming().endTime < Infinity) move.finish();
+  });
   let resizing = 0, resized = -Infinity;
   const resize = () => { resized = performance.now(); settle(); };
   addEventListener('resize', resize);
-  const watcher = new ResizeObserver(() => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { measure(); moved(true); if (performance.now() - resized < 500) settle(); }); });
+  const watcher = new ResizeObserver(() => { if (!seen()) return; cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { measure(); moved(true); if (performance.now() - resized < 500) settle(); }); });
   for (const each of [hud, track, page]) watcher.observe(each);          // the line and the page also change when somebody only enlarges the text
 
   hud.dataset.state = state;
@@ -254,6 +245,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     auto,
     /** Opens a photo that hangs on the island, with the others of its place beside it. photo: as in data/story.ts. */
     photo(photo) { photos.open(...cards.printsWith(photo)); },
+    /** Something else lies under the finger only now, so nobody can mean yet what they press. */
+    get deaf() { return performance.now() < section.deaf; },
     /** Somebody reads or points at the words right now, so they should not go away by themselves. */
     get busy() { return cards.busy(); },
     /** How old Ben is on this part of the road. */
@@ -277,7 +270,6 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
       clearTimeout(noteTimer);
       removeEventListener('keydown', keydown);
       removeEventListener('resize', resize);
-      document.documentElement.classList.remove('driving');
     },
   };
 }

@@ -103,11 +103,18 @@ export class LineTable {
 
   /** Divides these rows into two groups, each for its own part of the island. Returns nothing if they are few enough, or close together. */
   halves(some) {
-    const { floats } = this, [x, z] = [0, 2].map(k => {
+    const { floats } = this, { length } = some;
+    if (length < FEW) return null;
+    // plain loops: for...of and filter() take four times as long on a fresh page, and there are a hundred thousand rows
+    const [x, z] = [0, 2].map(k => {
       let low = Infinity, high = -Infinity, sum = 0;
-      for (const i of some) { const v = floats[i * ROW + k]; low = Math.min(low, v); high = Math.max(high, v); sum += v; }
-      return { k, wide: high - low, middle: sum / some.length };
+      for (let n = 0; n < length; n++) { const v = floats[some[n] * ROW + k]; low = Math.min(low, v); high = Math.max(high, v); sum += v; }
+      return { k, wide: high - low, middle: sum / length };
     }), { k, wide, middle } = x.wide > z.wide ? x : z;
-    return some.length < FEW || wide < SMALL ? null : [some.filter(i => floats[i * ROW + k] < middle), some.filter(i => floats[i * ROW + k] >= middle)];
+    if (wide < SMALL) return null;
+    const less = new Uint32Array(length), more = new Uint32Array(length);
+    let l = 0, m = 0;
+    for (let n = 0; n < length; n++) if (floats[some[n] * ROW + k] < middle) less[l++] = some[n]; else more[m++] = some[n];
+    return [less.subarray(0, l), more.subarray(0, m)];
   }
 }
