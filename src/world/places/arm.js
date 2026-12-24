@@ -50,8 +50,10 @@ export function makeArm({ part, car, play, calm }) {
   const at = new T.Vector3(), plumb = new T.Quaternion(), turned = new T.Quaternion(), still = new T.Quaternion();             // for bring and back
   let step = -1, time = 0, idle = 0, pace = 0, holds = true, fingers = 0, asked = 0, snapping = Infinity, lent = false, expects = 0, untwists = 0;
 
-  /** Where the car is, as far as the arm may turn. */
-  const watch = () => { goals.car.side = MIDDLE + within(wrap(Math.atan2(foot.z - car.z, car.x - foot.x) - MIDDLE), MOST); };
+  /** This direction, but no further than the arm may turn. */
+  const inReach = direction => MIDDLE + within(wrap(direction - MIDDLE), MOST);
+  /** Where the car is. */
+  const watch = () => { goals.car.side = inReach(Math.atan2(foot.z - car.z, car.x - foot.x)); };
 
   /** The next thing to do, or back to rest after the last one. */
   function next() {
@@ -113,6 +115,9 @@ export function makeArm({ part, car, play, calm }) {
   return {
     // ---------- for ../toys/arm.js ----------
     foot, grip,
+    inReach,
+    /** Where its claw is. */
+    claw(to) { wrist.object.updateWorldMatrix(true, false); return wrist.object.localToWorld(to.copy(grip).setY(grip.y * .6)); },
     /** The car may be picked up soon: it puts down its crate and waits. Call it as long as this is so. Returns true as soon as the claw is free. */
     expect() {
       expects = .3;

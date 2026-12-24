@@ -8,6 +8,7 @@ const STAMP = { deep: .28, down: .3, stays: .5, up: 1, ready: 1.2 };          //
 const BOTS = 1, WHEELBASE = .56;                       // meters per second, and meters between the wheels of a robot
 const MAIL = { speed: 4.5, pause: 3.6, out: 13 };      // letters: meters per second, seconds between two, and how many meters they fly over the valley
 const GREEN = [[111, 232, 166], [205, 250, 222]];
+const TURN = .9, AGAIN = 1.5;                          // seconds: the big letters turn around once, and then once more
 const SHINE = 6;                                       // meters: lamps so close to the big letters light them up
 
 /** The belt with its stamp and its ring. */
@@ -140,7 +141,7 @@ export function create(ctx) {
   const letters = [1, 2, 3].map(i => makeLetter(part(`letter${i}`), [...line(`mail${i}_`), ...line(`mail_out${i}`)]));
   const name = part('letters_redo'), hops = makeSpring({ period: .9, calm: .3 });
   const lamps = name ? place.lamps.filter(({ p }) => p.distanceTo(name.object.position) < SHINE) : [];
-  let time = 0, mail = MAIL.pause, next = 0, glow = 0;
+  let time = 0, mail = MAIL.pause, next = 0, glow = 0, spun = Infinity;                          // the last one: seconds since the big letters began to turn
   const mailFrom = (name, at) => { letters[name.at(-1) - 1].send(); play('cloth', { at, pitch: 1.6 }); };
 
   return {
@@ -153,7 +154,13 @@ export function create(ctx) {
       play('chirp', { at: part('bot1').object.position, pitch: 1.2 });
     },
     touch: {
-      letters(_, at) { glow = 1; hops.push(8); play('pop', { at, pitch: .8 }); },
+      // They turn around once, and then, as their name says, they do it again.
+      letters(_, at) {
+        glow = 1;
+        hops.push(8);
+        play('pop', { at, pitch: .8 });
+        if (!calm && spun > AGAIN + TURN) spun = 0;
+      },
       letter: mailFrom,
       bot(name, at) { bots[name[3] - 1].startle(2); play('chirp', { at, pitch: 1.2 }); },
       ring: belt.check,
@@ -170,6 +177,10 @@ export function create(ctx) {
       if (goes && mail < 0) { mail = MAIL.pause; letters[next].send(); next = (next + 1) % letters.length; }
       for (const letter of letters) letter.step(dt);
       glow = Math.max(glow - dt / 4, 0);
+      const before = spun;
+      spun += dt;
+      if (before < AGAIN && spun >= AGAIN) { glow = 1; hops.push(8); play('pop', { at: name.object.position, pitch: .95 }); }
+      name?.turn('z', 2 * Math.PI * (smooth(0, TURN, spun) + smooth(AGAIN, AGAIN + TURN, spun)));
       name?.move(0, Math.max(hops.step(dt, 0), 0) * .35, 0);
       for (const lamp of lamps) lamp.level = 1 + 3 * smooth(0, .7, glow);
     },

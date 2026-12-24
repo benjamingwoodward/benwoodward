@@ -13,6 +13,7 @@ export const DENSE = [.33, .5, .85, 1];                 // and which share of wh
  * flat: 1 for bits of paper that turn over and over. light: 1 for what shines by itself. thin: how much sun shines through it. Dust is brighter than the road it comes from.
  * most: how long it may be on the screen, in thousandths of the picture's height. The camera drives through all this, and right in front of it a leaf would be a block.
  * veil, foliage and needle come down from a tree and have the time to land, see shaken.js.
+ * party and fountain are confetti and water that is seen from afar. bird: how it beats its wings is the same as how paper turns.
  */
 const KINDS = {
   powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .10, to: .50, long: 1.6, fast: .06, spin: 0, much: .66, cover: 1, blur: .50, brush: BRUSH.dab, most: 130 },
@@ -27,6 +28,9 @@ const KINDS = {
   paint: { life: 1.8, fall: 5.2, drag: .8, from: .14, to: .10, long: 2.6, fast: .06, spin: .15, much: 1, cover: 1, blur: 0, brush: BRUSH.loaded, most: 90 },
   breath: { life: 2.8, fall: -.40, drag: 2.2, from: .07, to: .52, long: 1.3, fast: .02, spin: 0, much: .30, cover: .9, blur: .60, brush: BRUSH.soft, most: 90 },
   confetti: { life: 4.8, fall: 2.6, drag: 1.9, from: .13, to: .13, long: 1.6, fast: 0, spin: .5, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, flat: 1, thin: 1, most: 36 },
+  party: { life: 4.4, fall: 2.6, drag: 1.7, from: .52, to: .52, long: 1.5, fast: 0, spin: .5, much: 1, cover: 1, blur: 0, brush: BRUSH.dab, flat: 1, thin: 1, most: 36 },
+  fountain: { life: 1.9, fall: 9.5, drag: .30, from: .26, to: .14, long: 1.5, fast: .13, spin: 0, much: .95, cover: .9, blur: 0, brush: BRUSH.flick, light: .5, most: 60 },
+  bird: { life: 7, fall: -.30, drag: .15, from: .62, to: .62, long: 2.2, fast: 0, spin: .10, much: 1, cover: 1, blur: 0, brush: BRUSH.flick, flat: 1, most: 22 },
   spark: { life: .72, fall: 9, drag: .4, from: .085, to: .035, long: 2, fast: .10, spin: 0, much: 1, cover: .85, blur: .10, brush: BRUSH.drop, light: 1, most: 120 },
   flash: { life: .20, fall: 0, drag: 1, from: .50, to: .95, long: 1, fast: 0, spin: 0, much: .62, cover: 0, blur: 1, brush: BRUSH.soft, light: 1, most: 900 },
 };
@@ -35,12 +39,12 @@ const NAMES = Object.keys(KINDS), LONGEST = Math.max(...Object.values(KINDS).map
 /** One of a list, by chance. */
 export const any = list => list[Math.random() * list.length | 0];
 const rgb = (...colors) => colors.map(color => (typeof color === 'string' ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : color));
-const SNOW = rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb');
+const SNOW = rgb('#ffffff', '#eef2ff', '#fff3ea', '#dfe6fb'), WATER = rgb('#e6f2fa', '#bcd8ec', '#ffffff'), PAPER = rgb('#e2563c', '#f0b03e', '#3f86c8', '#5c9a47', '#fff3ea', '#e8889c');
 /** The colors of each kind, if nobody asks for others. Foliage and needles always have those of their tree. */
 export const COLORS = {
   powder: SNOW, veil: SNOW, dust: rgb('#efcda6', '#dfb893', '#f6e0c2', '#cbaaa0'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
-  grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: rgb('#e6f2fa', '#bcd8ec', '#ffffff'), leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
-  paint: rgb('#e2563c', '#f0b03e', '#3f86c8', '#fff3ea'), confetti: rgb('#e2563c', '#f0b03e', '#3f86c8', '#5c9a47', '#fff3ea', '#e8889c'), spark: rgb('#fff1cc', '#ffd98a', '#ffc060'),
+  grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: WATER, fountain: WATER, leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
+  paint: rgb('#e2563c', '#f0b03e', '#3f86c8', '#fff3ea'), confetti: PAPER, party: PAPER, bird: rgb('#2a2340', '#3b2f4f', '#241d33'), spark: rgb('#fff1cc', '#ffd98a', '#ffc060'),
   flash: rgb('#fff1cc'), petal: rgb('#ffe3ea', '#f7c3d0', '#fff6f2'), rubber: rgb('#a9a3b4', '#8d8aa2', '#beb6bc'),
 };
 
@@ -72,7 +76,8 @@ void main() {
   D = speed > .4 && move.w < .5 ? normalize(D + idle * speed * .15) : idle;
   vec3 c = tone(fogged(toLinear(aTint.rgb) * (caught(P) * 1.1 + uSunC * .35 * SORT[kind].z), P));
   if (SORT[kind].x > 0.) { float turned = sin((t - lies) * (6. + 7. * own) + own * 60.); wid *= .18 + .82 * abs(turned); c *= turned > 0. ? 1.12 : .72; }      /* paper shows its bright side, its edge, its dark side */
-  if (SORT[kind].y > 0.) c = toLinear(aTint.rgb) * mix(vec3(1.5, 1.35, .9), vec3(1.4, .40, .07), smoothstep(.05, .75, age));             /* it cools down from white over gold to orange */
+  if (SORT[kind].y > .9) c = toLinear(aTint.rgb) * mix(vec3(1.5, 1.35, .9), vec3(1.4, .40, .07), smoothstep(.05, .75, age));             /* it cools down from white over gold to orange */
+  else if (SORT[kind].y > 0.) c = max(c, toLinear(aTint.rgb) * vec3(.62, 1.05, 1.2));       /* the water of the warm pool is lit from below */
   if (see.z == 1.) widest = 1e3;                         /* a glow has no edges, so it may be wide */
   vC = c; vC2 = turnHue(c, (own - .5) * .5, 1.1) * (.80 + .3 * own);
   dab(P, D, len, wid, see.w + floor(own * 3.99), own < .5 ? 1. : -1., .06);

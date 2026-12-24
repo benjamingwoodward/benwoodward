@@ -506,12 +506,12 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     get flying() { return flight && flight.now; },
     /** In this picture the camera is suddenly somewhere else, because a film has a hidden cut there or was cut short. */
     get jumped() { return jumped; },
-    /** Is a ball of radius r at this point in the picture? Loose things ask before they go home. */
-    sees(x, y, z, r = 1) {
+    /** Is a ball of radius r at this point in the picture, and not further away than so many meters? Loose things ask before they go home. */
+    sees(x, y, z, r = 1, far = 90) {
       const e = camera.matrixWorldInverse.elements, depth = -(e[2] * x + e[6] * y + e[10] * z + e[14]);
       if (depth < -r) return false;
       const tall = Math.tan(camera.fov * Math.PI / 360) * 1.6, px = e[0] * x + e[4] * y + e[8] * z + e[12], py = e[1] * x + e[5] * y + e[9] * z + e[13];
-      return Math.abs(px) < Math.max(depth, 0) * tall * camera.aspect + r && Math.abs(py) < Math.max(depth, 0) * tall + r && depth < 90;
+      return Math.abs(px) < Math.max(depth, 0) * tall * camera.aspect + r && Math.abs(py) < Math.max(depth, 0) * tall + r && depth < far;
     },
   };
 }

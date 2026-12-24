@@ -10,8 +10,9 @@
 //   bump(solid, speed)       the car has hit something solid
 //   typed(word)              somebody has typed one of its words, see `words`
 //   words                    [word, ...], in small letters. Only with letters that do nothing else while somebody drives: b c f g i j k l o p q t u v x y z
-//   things                   [{ at, r, touch(at), stays }]: a ball that answers when somebody touches or clicks it. at: a point { x, y, z }. At the view of a place every tap lets the car drive on, but not one on
-//                            a thing that says stays: true. This tap may also begin something there, see world.begin
+//   things                   [{ at, r, touch(at), stays, first, name }]: balls that answer when somebody touches or clicks them. at: a point { x, y, z }. At the view of a
+//                            place every tap lets the car drive on, but not one on a thing that says stays: true. This tap may also begin something there, see world.begin.
+//                            first: true: this one answers for the view, so chalk circles it there, see hints.js. name: if there are several that each deserve a circle
 //   beyond                   true: it waits behind the end of the road, so after the ending the car is not turned round
 //   rest()                   the visitor goes somewhere else, or the drive is over: everything is as it was, at once
 //
@@ -22,18 +23,21 @@ import * as T from 'three';
 import { makeBoards } from './boards.js';
 import { makeCopies } from './copies.js';
 import { makeFinds } from './finds.js';
+import { makeHints } from './hints.js';
 import { makeRhythms } from './horn.js';
 import { makePath } from './path.js';
 import { makeRack } from './rack.js';
 import { makeWords } from './typed.js';
 import { FINDS } from './words.js';
 import * as arm from './arm.js';
+import * as bike from './bike.js';
+import * as views from './views.js';
 
-const TOYS = { arm };
+const TOYS = { arm, bike, views };
 const SHORTEST = 1e-4;                                 // seconds, as in ../places/index.js
 const PASSED = 2;                                      // meters behind a spot that has tempted the car, see tempt in ../auto.js
 const LINE = 4.4;                                      // seconds that a line of words stands there, see note in ../ui/hud.js, and a breath
-const QUIET = 1.5;                                     // seconds between two of them. Never two jokes at once
+const QUIET = 1.5, CALM = 4;                           // seconds between two of them, and while the car drives by itself: whoever only watches needs a breath. Never two jokes at once
 
 /**
  * What every toy gets:
@@ -76,6 +80,7 @@ const QUIET = 1.5;                                     // seconds between two of
 export function makeToys(world) {
   const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), path = makePath({ car, ground: stage.ground }), rhythms = makeRhythms();
   const finds = makeFinds(Object.assign({}, FINDS, ...Object.values(TOYS).map(({ finds }) => finds)), words => { lines.push(words); });
+  const hints = makeHints({ touchable, sees: world.sees, behind: world.behind, circle: (at, r) => { stage.tell('stirs', world.look.circle(at, r)); play('pencil', { at, volume: .7 }); }, camera: stage.camera, car });
   const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], spot = new T.Vector3();
   let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false;            // plays: nobody is reading, nor on the way to somewhere else
 
@@ -132,7 +137,7 @@ export function makeToys(world) {
     const begin = (end, rides = false) => {
       if (on || !words.free && !(rides && words.rides) && !touched) return null;
       const mine = on = { toy, end };
-      return (quiet = QUIET) => { if (on === mine) { on = null; ended = time - QUIET + quiet; } };
+      return (quiet = QUIET) => { if (on === mine) { on = null; ended = time - QUIET + (quiet && auto.active ? Math.max(quiet, CALM) : quiet); } };
     };
     const bare = (circles = []) => { bared.set(toy, circles); world.look.arrive('bare', [...bared.values()].flat()); };
     const tempt = where => { if (where) lures.set(toy, where); else lures.delete(toy); };
@@ -144,6 +149,16 @@ export function makeToys(world) {
   ends.push(typed.stop);
 
   const isNear = ({ distance, life }) => distance < (life.r ?? Infinity);
+
+  /** What answers a touch right now. */
+  function touchable() {
+    return toys.filter(isNear).flatMap(toy => (toy.life.things ?? []).map(({ at, r, touch, stays, first, name = toy.name }) => ({ at, r, stays, first, name, touch(point) {
+      hints.knows(name);
+      touched = true;
+      try { touch(point); } catch (error) { drop(toy, error); } finally { touched = false; }
+    } })));
+  }
+
   return {
     /** Something is going on with the car, or with the camera. */
     get on() { return !!on; },
@@ -151,8 +166,8 @@ export function makeToys(world) {
     /** What the visitor has found: in at most so many lines, and the names of those that have come in this visit, see finds.js. */
     told: finds.told,
     finds: finds.today,
-    /** Call once per frame, after the car has moved. may: nobody is reading, nor on the way to somewhere else. */
-    tick(dt, may, wishes) {
+    /** Call once per frame, after the car has moved. may: nobody is reading, nor on the way to somewhere else. views: the visitor looks at the view of a place. */
+    tick(dt, may, wishes, views) {
       plays = typed.on = may;
       hands = wishes;
       if (dt < SHORTEST) return;
@@ -170,6 +185,7 @@ export function makeToys(world) {
         if (there || on?.toy === toy) ask(toy, 'tick', dt, toy.distance);
       }
       if (lures.size) lead();
+      hints.update(dt, on ? null : views ? 'view' : may ? 'road' : null);
       if (lines.length && plays && !on && time - said > LINE) { say(lines.shift()); play('twinkle'); }
       rack.update(dt);
     },
@@ -192,7 +208,7 @@ export function makeToys(world) {
     },
     bump(solid, speed) { for (const toy of toys) if (isNear(toy)) ask(toy, 'bump', solid, speed); },
     /** What answers a touch right now, see ../touch.js. */
-    touchable: () => toys.filter(isNear).flatMap(toy => (toy.life.things ?? []).map(({ at, r, touch, stays }) => ({ at, r, stays, touch: point => { touched = true; try { touch(point); } catch (error) { drop(toy, error); } finally { touched = false; } } }))),
+    touchable,
     /** The visitor flies somewhere else, or the drive is over: everything is as it was. */
     rest() {
       const { end } = on ?? {};

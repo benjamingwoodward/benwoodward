@@ -470,7 +470,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       if (inAir() && stick && pulls(stick)) begin();
       const hands = readHands(), moves = !over && (hands.gas > .1 || hands.brake > .1);        // once the drive is over, somebody else brakes
       acts = moves || Math.abs(hands.steer) > .1;
-      island.move(dt, hands, reading || arrival.holds && !!island.toys?.on, state === 'drive' && !over && !covered() && !arrival.holds);
+      island.move(dt, hands, reading || arrival.holds && !!island.toys?.on, state === 'drive' && !over && !covered() && !arrival.holds, state === 'drive' && arrival.holds && !reading && !!island.chase.there);
       const { at } = island, now = ageAt(at.s), taken = !!island.toys?.on;
       if (taken && !toyed) { hud.card(null); tell(null); }                     // the words make room for what is going on, and at a view they come back
       if (!taken && toyed && arrival.holds) hud.card(tale.current?.id ?? null);

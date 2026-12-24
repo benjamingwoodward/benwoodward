@@ -25,17 +25,19 @@ const CLOTH = [
 ];
 const SHARES = [.6, .75, .9, 1];                       // how many of the strokes are drawn, by quality
 
+const WAVE = { pace: 24, fades: 1.05 };                // whoever touches them sees a wave of light run through them to both sides: degrees per second, and how soon it is over
+
 /** The green light that they throw on the island, for uNorth and uNorthD: its strength, and where it comes from (low in the northeast). */
 const GLOW = [.05, .30, .17], FROM = [.72, .41, -.56];
 
 const table = (type, values) => `${type}[${values.length}](${values.join(', ')})`;
 const VERTEX = /* glsl */`
-attribute vec4 aSpot, aCloth; uniform float uAurora, uAuroraShare;
+attribute vec4 aSpot, aCloth; uniform float uAurora, uAuroraShare; uniform vec2 uWave;                 /* uWave: where the last wave of light began, in degrees around the horizon, and how many seconds ago */
 const int VEIL = 0, TIPS = 1, RAYS = 2, HEM = 3;
 const vec4 SIZE[${CLOTH.length}] = ${table('vec4', CLOTH.map(({ wide, long }) => `vec4(${[...wide, ...long].map(float).join(', ')})`))};
 const vec3 PAINT[${CLOTH.length}] = ${table('vec3', CLOTH.map(({ much, cover, blur }) => vec(much, cover, blur)))};
 const vec2 START[${CLOTH.length}] = ${table('vec2', CLOTH.map(({ up, foot }) => `vec2(${float(up)}, ${float(foot)})`))};
-const float DEGREE = .0174533, FAR = 300.;
+const float DEGREE = .0174533, FAR = 300.; const vec2 WAVE = ${vec(WAVE.pace, WAVE.fades)};
 vec3 toward(vec2 a) { a *= DEGREE; return vec3(cos(a.x) * cos(a.y), sin(a.y), -sin(a.x) * cos(a.y)); }
 
 void main() {
@@ -45,6 +47,8 @@ void main() {
   /* the cloth sways very slowly, and light wanders along it */
   float around = aSpot.x + 1.6 * sin(u * 5. + t * .060 + seed) + .7 * sin(u * 11. - t * .045), hem = aSpot.y * (1. + .10 * sin(u * 7. - t * .050 + seed) + .05 * sin(u * 15. + t * .07));
   float tall = aSpot.z * (.80 + .40 * noise(vec2(u * 9. + seed, t * .03))), light = aSpot.w * (.62 + .55 * noise(vec2(u * 7. - t * .035, seed + 2.)));
+  float since = uWave.y - abs(aSpot.x - uWave.x) / WAVE.x * (1. - uCalm), wave = smoothstep(0., mix(.3, 1., uCalm), since) * exp(-max(since, 0.) * WAVE.y);
+  tall *= 1. + .6 * wave * (1. - uCalm); light *= 1. + 1.1 * wave;
   vec2 a = vec2(around, hem + (r.z - .5) * .30 + tall * START[kind].x * (.8 + .4 * r.z)); float len = tall * mix(size.z, size.w, r.y), wide = mix(size.x, size.y, r.x);
   if (kind == HEM) len = clamp(len, 1.1, 2.4);
   a.y += len * .5; vec3 d = toward(a), D = normalize(toward(a + vec2(.3 * (r.w - .5), 6.)) - d); if (dot(d, uAhead) < -.2) return;
@@ -52,7 +56,7 @@ void main() {
   /* mint at the lower edge, green above it, violet where it ends */
   const vec3 MINT = vec3(.36, .86, .52), GREEN = vec3(.055, .60, .28), TEAL = vec3(.05, .38, .42), VIOLET = vec3(.27, .12, .62);
   vec3 low = kind == HEM ? MINT : kind == TIPS ? TEAL : mix(GREEN, MINT, .5 * r.w), high = kind == HEM ? GREEN : kind == TIPS ? VIOLET : mix(TEAL, VIOLET, .35 + .6 * r.x);
-  vC = mix(low, high, position.x + .5); vC2 = vC * mix(vec3(.60, .76, .92), vec3(1.2, 1.08, 1.), r.w);
+  vC = mix(low, high, position.x + .5); vC *= 1. + .9 * wave; vC2 = vC * mix(vec3(.60, .76, .92), vec3(1.2, 1.08, 1.), r.w);
   dab(cameraPosition + d * FAR, D, len * DEGREE * FAR, wide * DEGREE * FAR, (r.w < .6 ? ${BRUSH.long}. : ${BRUSH.loaded}.) + floor(r.x * 4.), r.y < .5 ? 1. : -1., 0.);
   gl_Position.z = gl_Position.w * .9999;
   look(PAINT[kind].x * light * smoothstep(0., .25, uAurora) * (.6 + .4 * uAurora), PAINT[kind].y, PAINT[kind].z, START[kind].y);
@@ -77,12 +81,21 @@ export function makeAurora(kit) {
     }
   }));
   const { U } = kit, light = new T.Vector3(...GLOW);
-  Object.assign(U, { uAuroraShare: { value: 1 }, uNorth: { value: new T.Vector3() }, uNorthD: { value: new T.Vector3(...FROM).normalize() } });
+  let now = 0, began = -99;
+  Object.assign(U, { uAuroraShare: { value: 1 }, uWave: { value: new T.Vector2(0, 99) }, uNorth: { value: new T.Vector3() }, uNorthD: { value: new T.Vector3(...FROM).normalize() } });
   const group = makeDabs(kit, { name: 'northern lights', count: spots.length / 4, layer: 0, order: -7, vertex: VERTEX, attributes: { aSpot: attribute(spots), aCloth: attribute(cloth) } });
   return {
     group, far: true, late: true,
     quality(level) { U.uAuroraShare.value = SHARES[level]; },
+    /** Somebody has touched them, so many degrees around the horizon, from east toward north. Returns for how many seconds something moves. */
+    wave(degrees) {
+      U.uWave.value.set(degrees, 0);
+      began = now;
+      return 6;
+    },
     update({ time }) {
+      now = time;
+      U.uWave.value.y = time - began;
       group.visible = U.uAurora.value > .01;
       U.uNorth.value.copy(light).multiplyScalar(U.uAurora.value * (.92 + .08 * Math.sin(time * .21)));
     },

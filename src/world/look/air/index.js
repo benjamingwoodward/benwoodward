@@ -7,9 +7,12 @@
 //   air.update(camera, time, dt);        once per frame, before anything is drawn
 //   air.burst('confetti', 120, point);   throws something into the air, see spray.js
 //   air.shed(tree);                      shakes a tree, one of the solids, so that it loses snow, leaves or whatever it carries, see shaken.js
+//   air.circle(point, r);                draws a circle of chalk around something that answers a finger, see circled.js
+//   air.wave(degrees);                   a wave of light runs through the northern lights, see aurora.js
 import * as T from 'three';
 import { makeAurora } from './aurora.js';
 import { makeBeams } from './beams.js';
+import { makeCircled } from './circled.js';
 import { makeFire } from './fire.js';
 import { makeHalos } from './halos.js';
 import { makeLeaves } from './leaves.js';
@@ -32,8 +35,8 @@ export function makeAir(kit) {
   U.uPixel = { value: 1 };                             // the size of one real pixel, in thousandths of the picture's height
   U.uDark = { value: 0 };                              // 0 by day, 1 when the lamps are what gives light
   U.uCalm = { value: 0 };                              // 1 for visitors who prefer less motion
-  const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit), shaken = makeShaken(kit, spray);
-  const things = [makeStars(kit), makeAurora(kit), makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeMarks(kit), makeSkids(kit), makeRings(kit, spray), makeTrails(kit, spray, shaken), spray];
+  const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit), shaken = makeShaken(kit, spray), circled = makeCircled(kit), aurora = makeAurora(kit);
+  const things = [makeStars(kit), aurora, makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeMarks(kit), makeSkids(kit), makeRings(kit, spray), makeTrails(kit, spray, shaken), spray, circled];
   const now = { camera: null, time: 0, dt: 0, calm: false, car: null, s: 0 };                       // what every thing is told. s: the road meter where the car is, or where it left the road
   const join = thing => (thing.far ? sky : group).add(thing.group), end = root => root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
   let ride = null, pictures = 0, gone = false;
@@ -57,7 +60,7 @@ export function makeAir(kit) {
 
   return {
     group, sky, tracks: tracks.scene,
-    burst: spray.burst, shed: shaken,
+    burst: spray.burst, shed: shaken, circle: circled.draw, wave: aurora.wave,
     follow(what) { ride = what; for (const thing of things) thing.follow?.(what); },
     dress(part) { for (const thing of things) thing.dress?.(part); },
     update(camera, time, dt) {

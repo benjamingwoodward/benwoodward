@@ -10,6 +10,7 @@
   ],
   "redirects": [
     { "source": "/arm", "destination": "/#world/arm", "permanent": false },
+    { "source": "/bike", "destination": "/#world/bike", "permanent": false },
     { "source": "/ben-child-diagram.jpg", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
     { "source": "/_astro/ben-child-diagram.(.*)", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
     { "source": "/ben-child-car.jpg", "destination": "/photos/ben-woodward-wooden-car.webp", "permanent": true },

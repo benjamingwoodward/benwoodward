@@ -4,6 +4,7 @@
 /** s: how many meters along the road. side: how far to the right of its middle, see road.js. */
 export const SHORTCUTS = {
   arm: { s: 87, side: -2.5 },
+  bike: { s: 348, side: .8 },
 };
 
 /** The spot that the address of the page names, or null. Whoever loads the page again, or comes back to it, finds the car where they have left it. */

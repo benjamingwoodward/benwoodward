@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const MOVED = .5;                                      // meters. After that the light around a copy is looked up again
-const FAR = 90, MARGIN = 3;                            // meters: copies further away are not drawn, nor are those that lie further than this outside the picture, because their shadow could still reach into it
+const FAR = 90, MARGIN = 3;                            // meters: copies further away are not drawn, unless they say how far they can be seen (far), nor are those that lie further than this outside the picture, because their shadow could still reach into it
 
 /** The same shape once more, with room for numbers of its own. */
 function again({ attributes, index, boundingBox, boundingSphere, drawRange, userData }) {
@@ -73,7 +73,7 @@ export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
         thing.updateWorldMatrix(true, false);
         at.setFromMatrixPosition(thing.matrixWorld);
         const reach = r * Math.max(thing.matrixWorld.getMaxScaleOnAxis(), .001);
-        if (at.distanceTo(eye) > FAR || !sees(at, reach + MARGIN)) continue;
+        if (at.distanceTo(eye) > (thing.far ?? FAR) || !sees(at, reach + MARGIN, thing.far)) continue;
         const fresh = drawn[count] !== thing || thing.lit.distanceTo(at) > MOVED, { elements } = thing.matrixWorld;
         if (fresh) { lamplight(at.x, at.z, sky, lamp); thing.lit.copy(at); drawn[count] = thing; }
         for (const mesh of meshes) {

@@ -2,6 +2,7 @@
 // All of it hangs on the graphics card, so it is built as one piece, and once more if the browser takes the card away.
 import { readingTime } from './arrival.js';
 import { makeAuto } from './auto.js';
+import { makeBehind } from './behind.js';
 import { makeChase } from './chase.js';
 import { makeDrive } from './drive.js';
 import { makeFilm, TOUR } from './film.js';
@@ -43,7 +44,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
   look.follow?.({ drive, road });
   if (spot?.x === undefined) drive.place((spot ?? HOME).s, (spot ?? HOME).side); else drive.put(spot.x, spot.z, spot.yaw, spot.y);
 
-  const sees = ({ x, y, z }, radius) => chase.sees(x, y, z, radius);
+  const sees = ({ x, y, z }, radius, far) => chase.sees(x, y, z, radius, far), behind = makeBehind({ camera, floor: drive.floor, solids });
   const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
@@ -80,14 +81,14 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
   const wake = say => wakes ??= import('./toys/index.js').then(({ makeToys }) => {
     if (stopped) return;
     toys = makeToys({
-      stage, look, lamplight, sees, add: view.add, renew: view.renew, headlights: view.headlights, panel: panels.borrow, car, road, drive, auto, play, hush, chase, life, calm, say,
+      stage, look, lamplight, sees, behind, add: view.add, renew: view.renew, headlights: view.headlights, panel: panels.borrow, car, road, drive, auto, play, hush, chase, life, calm, say,
       hour(s) { if (s !== null) look.foresee?.([s]); hour = s; }, weak: () => weak, here: () => at,
     });
   }).catch(error => console.warn('The island does not play today:', error));                   // it is as beautiful without
   drive.on('hop', () => toys?.hop());
 
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, life, quality, film, wake,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, wake,
     /** What plays with the visitor. Null until it is there, see wake. */
     get toys() { return toys; },
     /** The road meter whose light and weather count now: that of the car, unless a toy has borrowed another one. */
@@ -102,8 +103,8 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
       size = { width, height, above, below };
       quality.resize(width, above + height + below);
     },
-    /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. plays: toys may begin something with the car. */
-    move(dt, hands, waits = false, plays = false) {
+    /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. plays: toys may begin something with the car. views: the visitor looks at the view of a place. */
+    move(dt, hands, waits = false, plays = false, views = false) {
       drive.step(dt, auto.read(waits ? 0 : dt, hands));
       if (dt > 0) solids.rest();
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; }
@@ -112,7 +113,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
       if (hands.horn && !honking) { life.honk(); toys?.honk(); }
       honking = hands.horn;
       life.tick(dt);
-      toys?.tick(dt, plays, hands);
+      toys?.tick(dt, plays, hands, views);
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
     },

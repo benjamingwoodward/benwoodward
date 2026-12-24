@@ -139,7 +139,7 @@ export async function createLook(stage) {
     resize(w, h, dpr, beyond) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr, beyond); air.resize(w, h); reflection.resize(w, h); },
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
     follow: air.follow,
-    burst: air.burst,
+    burst: air.burst, circle: air.circle, wave: air.wave,
     shake: trees.shake, shed: air.shed,
     shade: finish.shade,
 
