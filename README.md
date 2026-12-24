@@ -58,6 +58,16 @@ In reverse the camera swings around to the front of the car and looks where it i
 
 For visitors who prefer less motion, the camera cuts instead of moving.
 
+## Surprises along the road
+
+`src/world/toys/` holds what the island does with whoever drives around on it: a robot arm that picks the car up, a bear that wants a lift, a house front that falls down exactly around the car. Each of them is a module of its own. `index.js` says what a module may return and what it gets, and lists those that are on the road.
+
+They are loaded after the camera has landed behind the car, and their models when the car comes near. The modules in `art/places/toys_*.py` make these models. If one of them fails, only that one is gone. Whoever is driven, with "Drive on" or "Drive for me", gets a short version, and then rides on by itself. Visitors who prefer less motion get a gentle one.
+
+Nobody has to know where they are. At the view of a place and beside the road, a circle of chalk is drawn around what answers a finger. `words.js` holds one line for every surprise. The line is told the first time, the rarest two or three that somebody has found become the last chapter of the ride, and `/visitors` counts them.
+
+Some have a short address, such as [benwoodward.bio/arm](https://www.benwoodward.bio/arm): then the flight ends right in front of it. `src/world/shortcuts.js` says where, and `vercel.json` leads there. Both have to know the same names.
+
 ## The two sides of the page
 
 `data-view` on `<html>` says which side is up. `island` fills the window, and nothing scrolls. `story` is the page to read. What is not up cannot be seen or reached.

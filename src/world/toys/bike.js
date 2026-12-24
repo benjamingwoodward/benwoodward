@@ -18,6 +18,7 @@ const CLOSE = 26;                                      // meters: from further a
 const TOLD = 424;                                      // the road meter where its line is told: on the last climb nothing else goes on
 const SUMMIT = 436;                                    // from this road meter on the car is up there, and whatever happens to the visit, the bike goes on
 const LOOKS = 1.5, OUT = 6;                            // seconds that it stands at the barrier, and how fast it rides on from there, in m/s
+const HURRIES = 70, SPURT = 45;                        // m/s and m/s²: how fast it is gone when somebody else wants to draw there, see covered.js
 const SEEN = 300, GROWS = .014;                        // meters: so far out it still is a red dot on a white line, because it gets larger with every meter
 const GRAVITY = 13;                                    // m/s², as for the car
 
@@ -122,15 +123,15 @@ export function create(world) {
     if (time < LOOKS || !next?.geometry.instanceCount) return;
     const road = readRoad(next), points = [parts.bike.position.clone()];
     for (const [i, side] of [[0, -1.95], [2, -1.9], [5, -1.8], [9, -1.6], ...Array.from({ length: Math.floor(road.long / 5) - 2 }, (_, i) => [i * 5 + 14, -1.4])]) points.push(new T.Vector3(...road.at(i, side, .04)));
-    way = { path: makePath(points, { nose: 1 }), meters: 0 };
+    way = { path: makePath(points, { nose: 1 }), meters: 0, next };
     seen(SEEN);
     go('beyond');
   }
 
   /** But not for a bike. */
   function beyond(dt) {
-    const { path } = way, { bike } = parts;
-    v += clamp(OUT - v, -BRAKES * dt, STARTS * .5 * dt);
+    const { path, next } = way, { bike } = parts, hurries = !next.layers.mask;                                          // the pencil has woken up, and takes these lines away
+    v += clamp((hurries ? HURRIES : OUT) - v, -BRAKES * dt, (hurries ? SPURT : STARTS * .5) * dt);
     way.meters += v * dt; turned += v * dt / WHEEL * .52;
     path.carry({ object: bike }, way.meters, -.04 * Math.sin(turned) * (calm ? .3 : 1));
     bike.scale.setScalar(TALLER * (1 + way.meters * GROWS));
