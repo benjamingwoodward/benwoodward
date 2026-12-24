@@ -98,9 +98,12 @@ async function start() {
     await island.start(section, { light: falls > 0 });
     section.dataset.state = "live";
   } catch {
+    await new Promise(done => setTimeout(done, 300));          // Safari stops the downloads of a page that somebody leaves. That is no failure, see below
     section.dataset.state = "off";
   }
 }
+// Safari keeps such a page as it was, but an import that has failed once never works again. So whoever comes back before the island was there gets a new page.
+addEventListener("pageshow", ({ persisted }) => { if (persisted && section.dataset.state === "loading") location.reload(); });
 
 if (!able || falls > 1) section.dataset.state = "off";
 else {

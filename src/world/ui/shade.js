@@ -1,6 +1,6 @@
 // Where words stand, the light in the picture goes down. The island does that itself, in the last step of the picture (../look/shade.js), because a layer of the page
 // over a moving picture costs too much. Here it is worked out where: a band along the lower edge, and beside the car a box behind the words of a place. In flight it is only
-// the corner behind "Skip".
+// the corner behind "Sound" and "Skip".
 import { chapterAt } from '../story.js';
 import { UPRIGHT } from './card.js';
 
@@ -38,7 +38,7 @@ const layer = (color, deep) => {
 
 /** page: the words from the air. words(): where the words of a place stand, { x, y, w, h, left }, or null. hinted(), noted(): does a hint stand above the line of time (never at a place), or a note? */
 export function makeShade(hud, { page, words, hinted, noted, tell }) {
-  const upright = matchMedia(UPRIGHT), side = matchMedia(SIDE), look = getComputedStyle(hud), tale = page.querySelector('.ending .tale'), skip = hud.querySelector('.skip');
+  const upright = matchMedia(UPRIGHT), side = matchMedia(SIDE), look = getComputedStyle(hud), tale = page.querySelector('.ending .tale'), skip = hud.querySelector('.skip'), sound = hud.querySelector('.tools [data-tell="sound"]');
   let last = '';
 
   /** The lengths are those of the design, where 1em is 16 pixels. */
@@ -49,7 +49,7 @@ export function makeShade(hud, { page, words, hinted, noted, tell }) {
     if (state === 'fly') {
       if ('lands' in hud.dataset && !skip.matches(':focus-visible')) return {};
       const [light, dark] = LIGHT.fly.sky, [across, down] = tall ? [150, 120] : side.matches ? [160, 60] : [300, 170];
-      return { box: { x: skip.offsetLeft - 20 * unit, y: skip.offsetTop + skip.firstElementChild.offsetTop - 4 * unit, w: width, h: height, soft: [across * unit, down * unit], light, dark } };
+      return { box: { x: sound.getBoundingClientRect().left - hud.getBoundingClientRect().left - 20 * unit, y: skip.offsetTop + skip.firstElementChild.offsetTop - 4 * unit, w: width, h: height, soft: [across * unit, down * unit], light, dark } };
     }
     if (state !== 'drive') {
       const { above, soft } = side.matches ? AIR.side : { above: AIR.above, soft: tall ? AIR.softTall : AIR.soft };

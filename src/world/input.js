@@ -19,7 +19,6 @@ const RIM = 8, TIGHT = 16, SWIPE = 20;
 // Degrees away from straight up: no steering yet, full steering, it brakes from here, and gas again from here.
 const STRAIGHT = 9, SHARP = 62, BACK = 122, FORTH = 108;
 const TAP_TIME = 260, DOUBLE_TIME = 320, TOGETHER = 140;                                                  // milliseconds
-const SLOW_TAP = 700;                                  // the same for a tap on the island from the air, where a finger that rests cannot mean anything else
 const WAIT = 220;                                      // milliseconds after a tap until it honks, because a second one may turn it into a hop
 const LOOK = .0052;                                    // radians per pixel
 const STICK_DEAD = .16;
@@ -86,7 +85,7 @@ function makeRing() {
  *
  * Actions for on(): go (the visitor begins to drive), hop, horn, rescue, map, sound, enter, back, kind (kind),
  * look (yaw, up: radians to turn the camera), point (x, y: the mouse is here now; without a place it has left the picture, or it steers),
- * tap (x, y: a click or a short touch on the picture). Whoever hears a tap may answer what it was, see touch.js. A finger on nothing in particular honks,
+ * held (a finger has rested on the picture, and is gone again), tap (x, y: a click or a short touch on the picture). Whoever hears a tap may answer what it was, see touch.js. A finger on nothing in particular honks,
  * because a phone has no key for that.
  */
 export function makeInput(element, { ring = true } = {}) {
@@ -258,12 +257,21 @@ export function makeInput(element, { ring = true } = {}) {
     if (free && (hit === 'car' || !hit && !mouse)) honkAt = mouse ? 0 : performance.now() + WAIT;
   }
 
+  /** A finger that rests on the road sees the ring too, and so where to pull. */
+  function offerRing() {
+    const finger = [...fingers.values()].find(({ drives }) => drives);
+    if (!ring || paused || !finger || finger.moved || performance.now() - finger.since < TAP_TIME) return;
+    circle ??= makeRing();
+    circle.show(stick);
+  }
+
   const lift = event => {
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
     forget(event.pointerId);
     if (finger.drives && finger.moved) pulled = event.timeStamp;
-    if (event.type === 'pointercancel' || finger.moved || event.timeStamp - finger.since > (paused ? SLOW_TAP : TAP_TIME) || (finger.mouse && finger.looks)) return;
+    if (event.type === 'pointercancel' || finger.moved || (finger.mouse && finger.looks)) return;
+    if (!paused && event.timeStamp - finger.since > TAP_TIME) { if (finger.drives) tell('held'); return; }          // on the island from the air a finger that rests can only mean a tap
     const again = event.timeStamp - lastTap < DOUBLE_TIME;
     lastTap = again ? -Infinity : event.timeStamp;
     if (again || (finger.looks && fingers.size)) act('hop');                                              // a double tap, or a tap with the other hand while driving
@@ -330,6 +338,7 @@ export function makeInput(element, { ring = true } = {}) {
      */
     read() {
       readPad();
+      offerRing();
       const idle = paused;
       wishes.steer = idle ? 0 : clamp(between('left', 'right') + pull.steer + pad.steer, -1, 1);
       const ahead = between('down', 'up');

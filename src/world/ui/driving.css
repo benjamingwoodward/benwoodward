@@ -61,10 +61,11 @@
   &[data-card] .hint { visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }          /* a place needs its room. A second after its words have gone it is back */
   &[data-told="lost"] .said { bottom: 50%; }
   [role="status"] { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-  /* on the way down from the air: "Skip", where the last of the four words will stand */
+  /* on the way down from the air only the sound, which has just begun, and "Skip", where the last of the four words will stand */
+  &[data-state="fly"] .track { opacity: 1; [data-tell="sound"] { visibility: visible; animation: come .3s .3s both; } }
   .skip { position: absolute; right: var(--edge); bottom: calc(var(--under) + 3 * var(--unit) - 22px); animation: come .3s .3s both; }          /* first the button that stood here has to go */
   &:not([data-state="fly"]) .skip { display: none; }
-  &[data-lands] .skip:not(:focus-visible) { animation: leave .25s both; }          /* it still works */
+  &[data-lands] :is(.skip, .track [data-tell="sound"]):not(:focus-visible) { animation: leave .25s both; }          /* they still work */
   /* beside the mouse: where a click on a letter box leads */
   .tip { position: absolute; left: 0; top: 0; white-space: nowrap; }
 

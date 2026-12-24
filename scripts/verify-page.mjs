@@ -622,7 +622,8 @@ await check("A press that is faster than the scripts still starts the island, an
   assert.equal(await wish(page), "drive");
   assert.ok(held.length, "the scripts have not arrived yet");
   const answer = await page.locator(".opening .answer").innerText();
-  assert.ok(answer && await page.locator(".opening .answer").evaluate(line => getComputedStyle(line).opacity > 0.9), "an answer can be seen");
+  assert.ok(answer, "there is an answer");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".opening .answer")).opacity > 0.9);
   assert.equal(await page.locator("#world [data-said]").textContent(), answer, "and heard");
   const places = () => page.evaluate(() => [...document.querySelectorAll("h1, .opening button, .opening a")].map(element => { const { x, y } = element.getBoundingClientRect(); return [element.textContent.trim(), x, y]; }));
   const before = await places();

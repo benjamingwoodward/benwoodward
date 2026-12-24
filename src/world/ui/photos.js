@@ -4,8 +4,8 @@ import { UPRIGHT } from './card.js';
 const NERVOUS = 400;                                   // milliseconds: a second tap this soon still means the one that opened the photo
 const COMES = 250, NEXT = 200;                         // milliseconds
 
-/** groundOf(id): the color around the photos of a place. */
-export function makePhotos(hud, { reduced, tell, groundOf }) {
+/** groundOf(id): the color around the photos of a place. ignore(): for a moment no press counts, see hud.js. */
+export function makePhotos(hud, { reduced, tell, groundOf, ignore }) {
   const album = hud.querySelector('.photos'), strip = album.querySelector('.strip'), spoken = album.querySelector('[role="status"]'), arrows = [...album.querySelectorAll('[data-turn]')], upright = matchMedia(UPRIGHT);
   let since = 0, now = -1;
 
@@ -57,7 +57,10 @@ export function makePhotos(hud, { reduced, tell, groundOf }) {
     if (performance.now() - since < NERVOUS) return;
     const button = target.closest('button');
     if (button?.dataset.turn) show(now + +button.dataset.turn, true);
-    else if (button || target.matches('figure')) album.close();          // not on the photo or its words: nobody wants to leave there
+    else if (button || target.matches('figure')) {     // not on the photo or its words: nobody wants to leave there
+      album.close();
+      ignore();                                        // the browser tells of the end only with the next picture, and a quick second press comes before that
+    }
   });
   album.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

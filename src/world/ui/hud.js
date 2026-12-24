@@ -40,7 +40,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
   }
   /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
-  const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf });
+  const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
   const cards = makeCards(hud, { reduced, tell, say, moved, rest }), line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, early });
   const shade = makeShade(hud, { page, words: cards.box, hinted: () => !!shown, noted: () => !!hud.dataset.told, tell });
 
@@ -178,7 +178,7 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     if (jump) { map(false); tell('jump', jump); }
     if (photo) enlarge(button);
     if (more !== undefined) cards.turn();
-    if (close === 'card') cards.dismiss();
+    if (close === 'card') { cards.dismiss(); tell('onward'); }
     if (close === 'map') map(false);
   });
   // A click must not take the focus away from the road, or the space bar would press the button again.
@@ -247,6 +247,8 @@ export function makeHud(section, { story, reached = [], touch, reduced }) {
     photo(photo) { photos.open(...cards.printsWith(photo)); },
     /** Something else lies under the finger only now, so nobody can mean yet what they press. */
     get deaf() { return performance.now() < section.deaf; },
+    /** Somebody taps on the picture in the flight: the word that ends it answers. */
+    urge() { find('.skip > span').animate([1, .2, 1, .2, 1].map(opacity => ({ opacity })), 900); },
     /** Somebody reads or points at the words right now, so they should not go away by themselves. */
     get busy() { return cards.busy(); },
     /** How old Ben is on this part of the road. */

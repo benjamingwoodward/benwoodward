@@ -68,11 +68,11 @@ export function makeTouch({ island, hud, canvas, play }) {
       if (href) {
         const door = parts.find(part => part.node === node && part.place.name === place);
         doors.add(door);
-        list.push({ matrix, box: LETTER_BOX, r: 1.2, label, act(at, finger) { openPage(href, finger); door?.touch(at); } });
+        list.push({ matrix, box: LETTER_BOX, r: 1.2, label, what: 'page', act(at, finger) { openPage(href, finger); door?.touch(at); } });
       }
       if ((honks || photo && !ink) && point.setFromMatrixColumn(matrix, 2).dot(ray.direction) < 0) {              // it is seen from the front
         const face = { matrix, box: new Box3(new Vector3(-w / 2, -h / 2, 0), new Vector3(w / 2, h / 2, .03)), r: Math.hypot(w, h) / 2 };
-        list.push(photo ? { ...face, act: () => hud.photo(photo, frameOf(panel)) } : { ...face, what: 'car' });
+        list.push(photo ? { ...face, what: 'page', act: () => hud.photo(photo, frameOf(panel)) } : { ...face, what: 'car' });
       }
     }
     for (const part of parts) {
@@ -182,7 +182,7 @@ export function makeTouch({ island, hud, canvas, play }) {
   }
 
   return {
-    /** Somebody has touched the picture at x, y. finger: not the mouse. state: see visit.js. Returns what it was: 'thing', 'car', 'nature', or nothing. */
+    /** Somebody has touched the picture at x, y. finger: not the mouse. state: see visit.js. Returns what it was: 'thing', 'page' (it has opened something), 'car', 'nature', or nothing. */
     press(x, y, finger, state) {
       if (state !== 'drive' && state !== 'end') return;
       const thing = find(x, y, finger ? FINGER : MOUSE, state);

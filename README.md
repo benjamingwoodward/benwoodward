@@ -47,11 +47,21 @@ The first "Start" of a visit is a short film: down over the bay, up the main str
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`.
 
+## On the road
+
+There is a ring on the road at every place. At the eight between the start and the summit the car brakes by itself and stands on the ring, and the camera leaves it for a view of the place. `src/world/vistas.js` holds these views, for wide and for upright windows. `src/world/scenic.js` finds a way to them past houses and trees, and `src/world/arrival.js` decides when they come and go. A new press on a key, a pull, a tap or the wheel drives on, and the camera comes back behind the car.
+
+The button "Drive on" also lets the car drive to the next place by itself and wait there. So the whole road can be driven with this one button. "Drive for me" goes on by itself when the words can have been read.
+
+In reverse the camera swings around to the front of the car and looks where it is going. Left stays left in the picture.
+
+For visitors who prefer less motion, the camera cuts instead of moving.
+
 ## The two sides of the page
 
 `data-view` on `<html>` says which side is up. `island` fills the window, and nothing scrolls. `story` is the page to read. What is not up cannot be seen or reached.
 
-The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#finland`, is the story. So the back button and links from outside work by themselves. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
+The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#finland`, is the story. So the back button and links from outside work by themselves. A link to a single sentence, as Google makes them (`/#:~:text=…`), leads to the story in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there it leads to the island. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
 
 Without scripts, without WebGL 2, and as soon as the island has failed, there is no `data-view`, and both sides stand one below the other. They also do in windows higher than 4000 pixels, which only crawlers have. On paper there is only the story.
 

@@ -14,6 +14,9 @@ const CLOSE = 2.5;                                     // what is farther away t
 const COLUMNS = [-.6, 0, .6];                          // where in the picture it looks for close walls and roofs, from the middle (0) to a side (1)
 const BELOW = .6, ABOVE = .2;                          // how much of the picture lies below and above the horizon, one meter away
 const EAVES = .45, SNOW = .6;                          // roofs reach farther out than their walls, and higher
+const BERTH = 1.1, PASSES = .5;                        // so many meters a way that is planned ahead stays away from the ground, from walls and roofs, and from trees and posts
+const ENDS = .1, CLOSER = .35;                         // on the first and the last part of such a way, where others have put the camera, so much of the usual room is enough
+const NEAR = 1, TOUCHES = 10;                          // what a point of such a way costs that does not have enough room, and one that has not even that much
 
 /** Where a line runs through a solid, seen from above: from and to count in steps of (ux, uz). It misses the solid if from is not less than to. */
 function crossing({ x, z, ux: ax, uz: az, half, radius }, px, pz, ux, uz, out) {
@@ -42,6 +45,18 @@ export function makeObstacles({ ground, solids }) {
       few[count++] = solid;
     }
     return count;
+  }
+
+  /** Does something stand here, or so close that a way that is planned ahead should lead around it? room: less than 1 where it may pass closer than usual. */
+  function blocked(x, y, z, room = 1) {
+    const berth = BERTH * room, passes = PASSES * room;
+    if (y < ground.height(x, z) + berth) return true;
+    for (const solid of solids.near(x, z)) {
+      if (solid.off || y < solid.bottom - berth || y > solid.top + berth) continue;
+      if (solid.crown && (x - solid.x) ** 2 + (z - solid.z) ** 2 < (crownAt(solid, y) + passes) ** 2) return true;
+      if (outline(solid, x, z, spot).gap < (Math.max(solid.half[0], solid.half[1], solid.radius) > THIN ? berth : passes)) return true;
+    }
+    return false;
   }
 
   return {
@@ -117,6 +132,14 @@ export function makeObstacles({ ground, solids }) {
         if (outline(solid, x, z, spot).gap < .12 + TIGHT) return true;
       }
       return false;
+    },
+
+    blocked,
+
+    /** What it costs a way that is planned ahead to lead through this point: nothing if there is enough room. t: how much of the way is over there, 0 to 1. */
+    toll(x, y, z, t) {
+      const room = Math.min(t, 1 - t) < ENDS ? CLOSER : 1;
+      return !blocked(x, y, z, room) ? 0 : room === CLOSER || blocked(x, y, z, CLOSER) ? TOUCHES : NEAR;
     },
 
     /** How much higher the camera must be so that no hill is in the way. */

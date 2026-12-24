@@ -23,7 +23,7 @@ import "../../world/ui/photos.css";
     // It is written the old way, because in very old browsers nothing else runs.
     (function () {
       var page = document.documentElement, hud = document.currentScript.parentNode, world = hud.parentNode;
-      var x = 0, y = 0, rolled = 0, here = location.hash, read = {};
+      var x = 0, y = 0, rests = null, rolled = 0, here = location.hash, read = {}, turned = false;
       // Google likes to link to a single sentence (/#:~:text=...). The browser takes that off the address, and only its notes about the loading still show it. All sentences are in the story.
       if (!here && [].findLast && /:~:text/.test((performance.getEntriesByType("navigation")[0] || {}).name)) history.replaceState(null, "", here = "#story");
 
@@ -74,16 +74,32 @@ import "../../world/ui/photos.css";
         if (link && !link.hasAttribute("data-jump") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) turn(sideOf(link.hash));
       }, true);
       // "Back" and "forward", or an address that somebody has typed. The browser has looked for its goal on the wrong side. Whoever comes back to the story reads on where they were.
-      function follow() {
-        var goal = turn(sideOf(location.hash)) && document.getElementById(location.hash.slice(1));
+      function follow(event) {
+        turned = turn(sideOf(location.hash)) || turned && event.type === "hashchange";          // older Firefox scrolls between the two events
         here = location.hash;
+        var goal = turned && document.getElementById(here.slice(1));
         if (!goal) return;
         if (read.hash === here) scrollTo(0, read.y); else goal.scrollIntoView();
       }
       addEventListener("popstate", follow);
       addEventListener("hashchange", follow);
+      // The place is remembered as long as the tab is open, because "back" may lead to a page that is loaded anew.
+      try { read = JSON.parse(sessionStorage.getItem("story-read")) || read; } catch (error) { /* private windows may forbid it */ }
+      function remember() {
+        if (page.getAttribute("data-view") === "story") read = { hash: here, y: scrollY };
+        try { sessionStorage.setItem("story-read", JSON.stringify(read)); } catch (error) { /* then it is forgotten */ }
+      }
+      addEventListener("pagehide", remember);
+      document.addEventListener("visibilitychange", remember);          // a phone may end a page that nobody looks at, without a word
+      // Safari pulls the page back to its #goal as long as it is loading. So it gets to see that only when everything is there.
+      if (/apple/i.test(navigator.vendor) && page.getAttribute("data-view") === "story" && read.hash === here && (performance.getEntriesByType("navigation")[0] || {}).type !== "navigate") {
+        history.replaceState(history.state, "", location.pathname + location.search);
+        document.addEventListener("DOMContentLoaded", function () {
+          setTimeout(function () { history.replaceState(history.state, "", here); scrollTo(0, read.y); }, 0);
+        });
+      }
       document.addEventListener("readystatechange", function () {              // an address from the old days
-        if (page.getAttribute("data-view") === "story" && !document.getElementById(location.hash.slice(1))) turn("island");
+        if (page.getAttribute("data-view") === "story" && !document.getElementById(here.slice(1))) turn("island");
       });
       new MutationObserver(function () {
         if (world.getAttribute("data-state") !== "off") return;
@@ -129,11 +145,22 @@ import "../../world/ui/photos.css";
         if (!shows("loading") || event.ctrlKey || event.metaKey || event.altKey || event.target.closest("a, button")) return;
         if (/^(Arrow\w+|Key[WASD]|(Numpad)?Enter|Space|PageDown)$/.test(event.code)) wish();
       });
-      // Nothing scrolls here, so whoever tries to wants to go on as well.
-      world.addEventListener("pointerdown", function (event) { x = event.clientX; y = event.clientY; });
-      world.addEventListener("pointerup", function (event) {
-        if (shows("loading") && !asks() && !event.target.closest("a") && pulls(event)) wish();
+      // Nothing scrolls here, so whoever tries to wants to go on as well. A finger that stays a little longer makes no click on most phones, but it means one, also later and on all
+      // other buttons of the island.
+      world.addEventListener("pointerdown", function (event) {
+        x = event.clientX; y = event.clientY;
+        rests = event.pointerType === "touch" && !event.target.closest("a") && { on: event.target.closest("button"), since: event.timeStamp };
       });
+      world.addEventListener("pointerup", function (event) {
+        var finger = rests;
+        if (shows("loading") && !asks() && !event.target.closest("a") && pulls(event)) wish();
+        if (!finger || event.timeStamp - finger.since < 300 || event.timeStamp < world.deaf || Math.abs(event.clientX - x) + Math.abs(event.clientY - y) > 8) return;
+        setTimeout(function () {
+          if (rests !== finger) return;                // the click has come after all
+          if (finger.on) finger.on.click(); else if (shows("loading") && !asks()) wish();
+        }, 100);
+      });
+      world.addEventListener("click", function () { rests = null; }, true);
       function pulls(event) { return Math.abs(event.clientX - x) + Math.abs(event.clientY - y) > 24; }
       addEventListener("wheel", function (event) {
         if (event.ctrlKey || asks() || performance.now() < 1000 || !shows("loading") && !shows("island")) return;          // what still rolls on from the page before does not count

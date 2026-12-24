@@ -128,8 +128,8 @@ const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
     .turns { bottom: calc(.875rem + env(safe-area-inset-bottom, 0px)); left: var(--side); }
     .turns .words { justify-content: space-between; }
   }
-  /* The way back to the page is soft where a browser can do that. */
-  @supports (transition-behavior: allow-discrete) {
+  /* The way back to the page is soft where a browser can do that. Why it asks for anchor names: see home.css. */
+  @supports (transition-behavior: allow-discrete) and (anchor-name: --a) {
     #album { opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
     #album[open] { opacity: 1; transition: none; }
   }

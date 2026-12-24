@@ -21,7 +21,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 - No sideways scrolling at any width from 320 to 2560, also in browsers that do not know `overflow: clip`.
 - The words in the bar over the story can be read wherever the page stands, and its two sides never touch.
 - Crawlers with windows 9,000 and 12,000 pixels high, and browsers that cannot draw the island, get everything on one page: the name, the island at a limited height, and right below it every chapter and every photo.
-- A click turns the page over between the island and the story, and the back button turns it back, without any layout shift. Whoever comes back to the story reads on where they were, also after loading the page again. An address such as `/#finland` opens the story at its chapter, and one that no longer exists the island.
+- A click turns the page over between the island and the story, and the back button turns it back, with almost no layout shift. Whoever comes back to the story reads on where they were, also after loading the page again. An address such as `/#finland` opens the story at its chapter, a link to a single sentence at that sentence, and an address that no longer exists the island.
 - Nothing of the side that is not up can be seen, scrolled to or reached with the keyboard.
 - Pressing twice does not press what comes up under the finger.
 - A press on the button before any script has arrived is kept, an answer is seen and heard, and nothing on the first screen moves when the island begins to load. While it loads, a click on the picture, a swipe, the wheel and the keys that drive mean the same as the button. Where the island waits for a click, a swipe and the wheel are not enough.

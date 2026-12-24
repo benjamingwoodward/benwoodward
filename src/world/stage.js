@@ -259,8 +259,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     /** Every place, also those whose shapes are not here yet. `places` holds only what can be seen. */
     known,
     mirrored: makeMirror(),
-    /** How much of the picture shows land mirrored in water, 0 to 1. Always 0 on devices for which that would be too much. */
-    reflections: camera => (mirrors ? meter(camera) : 0),
+    /** How much of the picture shows land mirrored in water, 0 to 1. Always 0 on devices for which that would be too much, and for a camera with userData.mirrors = false. */
+    reflections: camera => (mirrors && camera.userData.mirrors !== false ? meter(camera) : 0),
     /** level: 0 to 3, how much the device can do. */
     quality(level) {
       mirrors = level > 1;

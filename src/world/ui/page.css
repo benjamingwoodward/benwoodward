@@ -46,14 +46,15 @@
   &[data-loaded] .soon { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; }
   &[data-ready] :is(.film, .lit, .routes) { display: none; }
 
-  /* pressed while it is still loading: it stays pressed, says what happens next, and then the drive begins by itself */
+  /* pressed while it is still loading: only the outline of the disc is left, and what happens next stands there until the drive begins by itself */
   .answer { position: absolute; inset: 0; font: 300 1.375em/2 var(--serif); letter-spacing: -.005em; text-align: center; opacity: 0; }
-  .disc[data-chosen]::before { transform: scale(.96); }
-  &[data-wish] { .answer { animation: answer 2.5s both; } .film { animation: come .3s 2.5s both; } }
+  .opening .disc { transition: color .3s; &::before { border: 1.25px solid var(--white); transition: transform .4s var(--ease), background-color .3s; } }
+  .opening .disc[data-chosen] { color: var(--white); &::before { background-color: transparent; transform: scale(.96); } &::after { opacity: 0; } }
+  &[data-wish] { .answer { opacity: 1; animation: come .3s; } .film { opacity: 0; } }
   /* some visitors are asked first. Nothing is loaded for them until they say yes */
   [data-state="ask"] > & :is(.lit, .film) { display: none; }
-  /* where nothing may move the answer stays, and the ticks go by what has arrived */
-  @media (prefers-reduced-motion: reduce) { .film { display: none; } &[data-wish] .answer { opacity: 1; } }
+  /* where nothing may move the ticks go by what has arrived */
+  @media (prefers-reduced-motion: reduce) { .film { display: none; } }
 
   /* ---- the ending: the story in one breath. Beside it the name, and how to reach Ben. The shade of the island begins where the sentence does.
      It counts in --size: in low and in narrow windows all of it is smaller, so that the island keeps the larger part ---- */
@@ -97,8 +98,7 @@
     &:not([data-page]) .page { --below: .375; padding-bottom: calc(.375em + var(--under)); }
     .film { display: none; }
     .soon { grid-area: now; align-self: center; margin-top: 0; margin-bottom: 0; }
-    &[data-wish] .now { animation: come .3s 2.5s both; }
-    @media (prefers-reduced-motion: reduce) { &[data-wish] .now { opacity: 0; } }
+    &[data-wish] .now { opacity: 0; }
   }
   @container (orientation: portrait) and (max-height: 27.5em) { &:not([data-page]) .page { --lines: 0; } .now, .soon { display: none; } }
   /* too narrow for the disc beside the four words: it stands above them, beside the end of the sentence. This asks how many letters fit, so it is right for large letters as well */
@@ -133,5 +133,4 @@
   @media (scripting: none) { .page .disc, .film { display: none; } }
 }
 
-@keyframes answer { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.045); } }

@@ -25,9 +25,10 @@ html.glides { scroll-behavior: smooth; }
   @supports not (height: 1dvh) { [data-view="island"], [data-view="island"] :is(body, main) { height: 100%; } }
 }
 @media screen { [data-view="story"] #world { display: none; } }
-/* Where the browser can do it, the island fades away over the story and comes back as softly. */
+/* Where the browser can do it, the island fades away over the story and comes back as softly. Safari 17.4 says that it can, but then the island comes back empty.
+   Browsers that know anchor names are newer. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  @supports (transition-behavior: allow-discrete) {
+  @supports (transition-behavior: allow-discrete) and (anchor-name: --a) {
     #world { transition: opacity .35s, display .35s allow-discrete; }
     html[data-view="story"] #world { position: fixed; z-index: 90; top: 0; right: 0; left: 0; opacity: 0; pointer-events: none; }
     [data-turned] { transition: background .35s; }

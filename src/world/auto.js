@@ -11,17 +11,21 @@ const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 /** drive: from makeDrive. stops: [{ s, wait }], where to wait along the road and for how many seconds, in order. */
 export function makeAuto({ road, drive, stops = [] }) {
   const { car } = drive, listeners = {}, nothing = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
-  let active = false, s = 0, waiting = 0, passed = 0;
+  let active = false, patient = false, s = 0, waiting = 0, passed = 0;                          // patient: at every stop it waits for goOn()
 
   const tell = (event, ...facts) => listeners[event]?.forEach(fn => fn(...facts));
 
-  function start() {
+  /** stays: the car has just come down at a stop, and waits there first. asks: at the stops it waits until somebody says that it goes on. */
+  function start(stays = false, asks = false) {
     const spot = road.nearest(car.x, car.z), ahead = Math.cos(car.yaw - road.at(spot.s).yaw);
-    active = true; waiting = 0; s = spot.s;
+    active = true; patient = asks; s = spot.s;
     passed = stops.filter(stop => stop.s < s + 1).length;
+    waiting = stays && stops[passed - 1]?.s > s - 1 ? patience(stops[passed - 1]) : 0;
     if (spot.distance > FAR || ahead < 0) drive.rescue();
     tell('start');
   }
+
+  const patience = ({ wait = 6 }) => (patient ? Infinity : wait);
 
   function stop() {
     if (!active) return;
@@ -43,7 +47,7 @@ export function makeAuto({ road, drive, stops = [] }) {
     if (waiting > 0) { waiting -= dt; return { ...nothing, horn }; }
     if (s > end - .4) {
       if (!next) { stop(); tell('end'); return { ...nothing, horn }; }
-      passed++; waiting = next.wait ?? 6;
+      passed++; waiting = patience(next);
       tell('wait', next);
       return { ...nothing, horn };
     }
@@ -64,6 +68,10 @@ export function makeAuto({ road, drive, stops = [] }) {
   return {
     start, stop,
     get active() { return active; },
+    /** It stands at a stop, and drives on by itself when the time has come. */
+    get waits() { return active && waiting > 0; },
+    /** It does not have to wait any longer. */
+    goOn() { waiting = 0; },
     /** Call it every frame with what the visitor does. Returns what the car should do: the same, or its own idea while it drives. */
     read(dt, hands) {
       if (active && (Math.abs(hands.steer) > .1 || hands.gas > .1 || hands.brake > .1 || hands.hop)) stop();

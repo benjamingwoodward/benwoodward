@@ -24,14 +24,15 @@ export const story = [
  * and between these two meters of the road.
  */
 export const TOWN = { x: -34, z: 2, radius: 44, from: 222, to: 290 };
-export const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it, and wants the car near the road
+export const BEFORE = 9, AFTER = 20, ASIDE = 13;              // a chapter opens this many meters before its ring, closes this many after it or where the next one opens, and wants the car near the road
 const memory = makeMemory('island-reached');           // what was reached, until the tab is closed
 
 /** The chapter that the road belongs to at s. */
 export const chapterAt = s => story.find(({ to }) => s < to);
 
-/** Where a chapter opens, in meters along the road. */
-const opens = ({ s }) => Math.max(s - BEFORE, 0);
+/** Where a chapter opens and where it closes, in meters along the road. */
+export const opens = ({ s }) => Math.max(s - BEFORE, 0);
+export const closes = chapter => { const next = story[story.indexOf(chapter) + 1]; return Math.min(chapter.s + AFTER, next ? opens(next) : Infinity); };
 
 /** Ben's age at s. It counts up evenly from one chapter to the next, so the number plate ticks like a mileage counter, and wherever a card opens they say the same. */
 export function ageAt(s) {
@@ -45,7 +46,7 @@ export function ageAt(s) {
 export function makeStory() {
   const reached = new Set(memory.recall()), { on, tell } = makeEvents();
   let current = null;
-  const inside = ({ s, side }, chapter) => s >= opens(chapter) && s < chapter.s + AFTER && Math.abs(side) < ASIDE;
+  const inside = ({ s, side }, chapter) => s >= opens(chapter) && s < closes(chapter) && Math.abs(side) < ASIDE;
   const leave = () => { if (current) tell('leave', current.id); current = null; };
 
   return {

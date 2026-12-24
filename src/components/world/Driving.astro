@@ -28,8 +28,8 @@ const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], up
 </div>
 
 {/* how to drive: a small picture shows the hand what to do. For the finger it is the ring that comes when it touches the road, see makeRing() in input.js */}
-<p class="said hint" data-hint="drive-keys" hidden><span class="shows keys" aria-hidden="true">{keys.map(([column, row, turn]) => <svg viewBox="-14 -14 28 28" style={`grid-area:${row}/${column}`}><rect x="-13" y="-13" width="26" height="26" rx="2" /><path d="M-5 3.5h10L0-5z" transform={`rotate(${turn})`} /></svg>)}</span>Arrow keys to drive</p>
-<p class="said hint" data-hint="drive-touch" hidden><span class="shows finger" aria-hidden="true"><i></i></span>Drag to drive</p>
+<p class="said hint" data-hint="drive-keys" hidden><span class="shows keys" aria-hidden="true">{keys.map(([column, row, turn]) => <svg viewBox="-14 -14 28 28" style={`grid-area:${row}/${column}`}><rect x="-13" y="-13" width="26" height="26" rx="2" /><path d="M-5 3.5h10L0-5z" transform={`rotate(${turn})`} /></svg>)}</span>Arrow keys to drive<span class="sr-only">, or press “Drive for me”</span></p>
+<p class="said hint" data-hint="drive-touch" hidden><span class="shows finger" aria-hidden="true"><i></i></span>Drag to drive<span class="sr-only">, or press “Drive for me”</span></p>
 <p class="said hint" data-hint="auto-keys" hidden>Press any arrow key to take the wheel</p>
 <p class="said hint" data-hint="auto-touch" hidden>Drag anywhere to take the wheel</p>
 <button type="button" class="word skip" data-tell="skip"><span>Skip</span></button>

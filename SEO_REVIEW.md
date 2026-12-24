@@ -8,6 +8,7 @@
 - The first screen is limited in height. Crawlers open pages in windows ten thousand pixels high, and the island would otherwise push the story out of the picture.
 - Title, description, canonical address and link previews come from `src/data/search.ts`. `max-image-preview:large` lets results show the photos large.
 - An address such as `/#finland` opens the story at that chapter. The island does not load for visitors who land there, so it does not slow them down.
+- A link to a single sentence, as Google makes them (`/#:~:text=…`), opens the story at that sentence in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there the island opens, and the story is one click away.
 - A wrong address answers with the status 404 and is not listed.
 
 ## Photos
