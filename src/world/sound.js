@@ -115,6 +115,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     dawn: () => paint.dawn(),
     horn: () => ride.horn(),
   };
+  const placed = new Set(Spots.names);                     // these can also be heard from somewhere on the island
 
   const sound = {
     sounds: [...Object.keys(sounds), ...Spots.names],
@@ -157,7 +158,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     play: safely((name, options = {}) => {
       const { at, volume = 1, pitch = 1, pan = 0, amount = 0, seconds = 0 } = options;
       if (!live() || !Number.isFinite(volume + pitch + pan + amount + seconds)) return;
-      if (sounds[name] && !at) sounds[name](options); else spots.play(name, options);
+      if (sounds[name] && !(at && placed.has(name))) sounds[name](options); else spots.play(name, options);
     }),
     hush: safely(yes => { hushed = !!yes; music?.hush(hushed); }),
     music: {

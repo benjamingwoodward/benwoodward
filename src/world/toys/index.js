@@ -82,7 +82,8 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
 export function makeToys(world) {
   const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), path = makePath({ car, ground: stage.ground }), rhythms = makeRhythms();
   const finds = makeFinds(Object.assign({}, FINDS, ...Object.values(TOYS).map(({ finds }) => finds)), words => { lines.push(words); });
-  const hints = makeHints({ touchable, sees: world.sees, behind: world.behind, circle: (at, r) => { stage.tell('stirs', world.look.circle(at, r)); play('pencil', { at, volume: .7 }); }, camera: stage.camera, car });
+  const chalk = world.look.chalk ?? { draw: world.look.circle, follow() {}, wipe() {} };                    // (the second one only as long as test stages are open that began before)
+  const hints = makeHints({ touchable, sees: world.sees, behind: world.behind, chalk: { ...chalk, draw: (at, r) => { const lasts = chalk.draw(at, r); stage.tell('stirs', lasts); play('pencil', { at, volume: .7 }); return lasts; } }, camera: stage.camera, car });
   const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], asked = [], spot = new T.Vector3();
   let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false, loads = false;            // plays: nobody is reading, nor on the way to somewhere else
 
@@ -122,12 +123,13 @@ export function makeToys(world) {
     auto.tempt(next);
   }
 
-  /** Loads the next models that a toy near the car has asked for. */
+  /** Loads the models that a toy near the car has asked for, those of the nearest one first. */
   function load() {
-    const next = loads ? -1 : asked.findIndex(({ toy }) => toy.distance < NEARBY);
-    if (next < 0) return;
+    const [next] = loads ? [] : asked.filter(({ toy }) => toy.distance < NEARBY).sort((a, b) => a.toy.distance - b.toy.distance);
+    if (!next) return;
     loads = true;
-    asked.splice(next, 1)[0].start().finally(() => { loads = false; });
+    asked.splice(asked.indexOf(next), 1);
+    next.start().finally(() => { loads = false; });
   }
 
   function say(words) {

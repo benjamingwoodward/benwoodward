@@ -57,7 +57,7 @@ export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
     all.push(...fresh);
     if (pack.part) pack.part.models.push(...part.models); else pack.part = part;
     if (pack.models) { if (pack.painted) { pack.painted = false; const { part: whole } = pack; pack.part = part; paint(pack, pack.models); pack.part = whole; } else paint(pack, pack.models); }
-    return Object.fromEntries(fresh.map(({ node, things }) => [node, things]));
+    return Object.fromEntries(fresh.map(({ node, things }) => [node, [...things]]));
   }
 
   /** Call once for every picture, after everything has moved, also the camera. */

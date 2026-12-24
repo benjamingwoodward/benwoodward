@@ -7,7 +7,7 @@
 //   air.update(camera, time, dt);        once per frame, before anything is drawn
 //   air.burst('confetti', 120, point);   throws something into the air, see spray.js
 //   air.shed(tree);                      shakes a tree, one of the solids, so that it loses snow, leaves or whatever it carries, see shaken.js
-//   air.circle(point, r);                draws a circle of chalk around something that answers a finger, see circled.js
+//   air.chalk.draw(point, r);            draws a circle of chalk around something that answers a finger, see circled.js. Also chalk.follow(point, r) and chalk.wipe()
 //   air.wave(degrees);                   a wave of light runs through the northern lights, see aurora.js
 import * as T from 'three';
 import { makeAurora } from './aurora.js';
@@ -60,7 +60,7 @@ export function makeAir(kit) {
 
   return {
     group, sky, tracks: tracks.scene,
-    burst: spray.burst, shed: shaken, circle: circled.draw, wave: aurora.wave,
+    burst: spray.burst, shed: shaken, chalk: circled, wave: aurora.wave,
     follow(what) { ride = what; for (const thing of things) thing.follow?.(what); },
     dress(part) { for (const thing of things) thing.dress?.(part); },
     update(camera, time, dt) {
