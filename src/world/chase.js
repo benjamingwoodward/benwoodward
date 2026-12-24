@@ -234,7 +234,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     went = car.speed > FORWARD && !(car.brake > GAS) ? went + car.speed * dt : 0;
     const forward = went > BOUNCES || car.throttle > GAS;
     rolled = car.speed < 0 && !forward ? rolled - car.speed * dt : 0;
-    const now = !jump && (car.carried ? backs : backs ? !forward : rolled > (calm ? SURELY : ROLLS)), turns = now !== backs;
+    const now = car.carried ? backs : !jump && (backs ? !forward : rolled > (calm ? SURELY : ROLLS)), turns = now !== backs;           // the hand that brings it back to the road changes nothing
     backs = now;
     if (turns && calm) jump = leaps = true;
     return turns;
