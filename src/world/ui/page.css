@@ -65,22 +65,20 @@
   .ending .tale { grid-area: tale; max-width: 31.84em; font-size: max(1em, 1.5625 * var(--size)); line-height: 1.44; font-variant-numeric: oldstyle-nums; }
   .ending .tale a { text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0); text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
   @media (hover: hover) { .ending .tale a:hover { text-decoration-color: var(--hairline); } }
+  /* the last sentence comes a moment after the others, larger and by itself, because there the story ends */
+  .today { display: block; margin-top: .34em; font-weight: 300; font-size: 1.5em; line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; animation: come .8s 1s ease-out both; .end { white-space: nowrap; } }
   /* what the visitor has done, see yours.js. While the mark writes it, it is the edge of what is written, and takes no room */
   .yours { font-variant-ligatures: none; }
   .yours .coming { opacity: 0; }
   &[data-writes] { .yours .done { padding-right: .1em; border-right: 2px solid var(--mark); margin-right: calc(-2px - .1em); } .ending a .mark { visibility: hidden; } }
-  /* the way past the end of the road. It comes when everything is said */
-  .anyway { position: relative; padding: 0; border: 0; background: none; font: inherit; color: inherit; white-space: nowrap; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1px; text-underline-offset: .2em;
-    animation: come .8s 4.5s ease-out both; transition: text-decoration-color var(--quick); &::after { content: ""; position: absolute; inset: -.3em -.5em -.6em; } }
-  .last .end { white-space: nowrap; }
-  .last .mark { margin-right: .35em; }          /* the gap before it. Where it begins a line there is none */
-  .yours:not([hidden]) ~ .last .anyway { animation-delay: .9s; }
-  &[data-writes] .last .anyway { visibility: hidden; animation: none; }
-  @media (hover: hover) { .anyway:hover { text-decoration-color: currentColor; } }
+  /* the way past the end of the road, beside the way back to its beginning. It comes when everything is said */
+  .beyond { grid-area: ways; place-self: end; margin: 0 calc(var(--disc) + var(--unit)) calc(var(--disc) / 2 - 22px) 0; font-size: max(1em, 1.0625 * var(--size)); animation: come .8s 3s ease-out both; }
+  .beyond[hidden] { display: none; }
+  &[data-writes] .beyond { visibility: hidden; animation: none; }
   .ways { grid-area: ways; font-size: max(1em, 1.0625 * var(--size)); .word { font: inherit; } }
   .ways .contact { min-height: 1.53em; margin-top: .06em; font: 300 max(1.375 * var(--unit), 2.125 * var(--size))/1.53 var(--serif); letter-spacing: -.012em; span { text-underline-offset: .2em; } &::after { top: min(0px, 100% - 52px); } }          /* in low windows it is not as high as a finger needs. Above it stands only the name */
   .ways .words { margin-top: calc(2 * var(--size) - 22px - .365em); }          /* on the fourth line of the sentence. 22px is half of what a finger needs */
-  .ending .disc { grid-area: ways; place-self: end; margin-right: -.25rem; width: max(3.75 * var(--unit), 6 * var(--size)); height: max(3.75 * var(--unit), 6 * var(--size)); font-size: max(.8125 * var(--unit), .9375 * var(--size)); }
+  .ending { --disc: max(3.75 * var(--unit), 6 * var(--size)); .disc { grid-area: ways; place-self: end; margin-right: -.25rem; width: var(--disc); height: var(--disc); font-size: max(.8125 * var(--unit), .9375 * var(--size)); } }
   @media (max-width: 63.9375em), (max-height: 32.4375em) { .ending .tale { font-weight: 400; } }          /* letters under 20 pixels are not that thin */
 
   /* ---- upright phones and tablets ---- */
@@ -98,12 +96,14 @@
     .soon { --gate: 50%; --ends: 3.5em; justify-self: stretch; margin-top: calc(.125 * var(--air)); margin-bottom: calc(.375em + .2 * var(--air) + var(--under)); }
     .film .tale, .answer { font-size: 1.25em; line-height: 2.2; }
     /* every sentence has a line of its own. The name is there for screen readers */
-    &[data-page] .page { grid-template: "tale" auto "ways" auto / minmax(0, 1fr); padding-top: 1.25em; padding-bottom: calc(.875em + var(--under)); }
+    &[data-page] .page { grid-template: "tale" auto "beyond" auto "ways" auto / minmax(0, 1fr); padding-top: 1.25em; padding-bottom: calc(.875em + var(--under)); }
     &[data-page] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .ending .tale { font-size: clamp(.8em, min(5.13cqw, 2.73cqh), 1.25em); line-height: 1.4; > a, .last, .yours:not([hidden]) { display: block; }
       sup { top: -.5em; font-size: max(12px, .52em, min(.875rem, .7em)); } }          /* the lines are close here, and the ages must not touch the one above */
     .ways { margin-top: .625em; font-size: 1em; .words { --between: 1em; flex-wrap: nowrap; margin-top: 0; } }
     .ways .contact { margin-top: 0; min-height: 1.63em; font-size: calc(1.6875 * var(--unit)); line-height: 1.63; }
+    .today { margin-top: .4em; font-size: 1.3em; }
+    .beyond { margin: 0 var(--small) calc(44px + .1em) 0; font-size: 1em; }          /* on the line of "Message me" */
     .ending .disc { width: var(--small); height: var(--small); margin: 0 -.5rem .125rem 0; font-size: var(--unit); }
   }
   @media (orientation: portrait) and (max-width: 62rem) and (min-width: 24.3125em) and (min-height: 47em) { .ending .tale { font-weight: 300; } }
@@ -120,7 +120,7 @@
   @container (orientation: portrait) and (max-width: 24.25em) {
     .ending .tale { font-size: clamp(.8em, min(4.85cqw, 2.73cqh), 1.25em); }
     .ending .disc { margin-top: -2em; margin-bottom: 44px; }
-    .anyway:not([hidden]) { display: block; }
+    .beyond { grid-area: beyond; justify-self: start; min-height: 0; margin: .5em 0 -.25em; &::after { top: -10px; bottom: -10px; } }          /* no room for it there */
   }
   @container (orientation: portrait) and (max-width: 21.875em) { .ending .disc { width: 4.5em; height: 4.5em; } }
   @container (orientation: portrait) and (max-width: 24.25em) and (max-height: 38em) { .ending .disc { width: 4.5em; height: 4.5em; } }
@@ -142,6 +142,8 @@
     .ways { font-size: 1em; .words { --between: 1.25em; margin-top: 0; } }
     .ways .contact { margin-top: 0; font-size: calc(1.375 * var(--unit)); line-height: 1.6364; min-height: 1.6364em; }
     .ending .disc { grid-area: name / name / ways; align-self: start; width: var(--small); height: var(--small); margin: 0; font-size: calc(.8125 * var(--unit)); }
+    .beyond { justify-self: start; margin: 0; font-size: 1em; }
+    .today { font-size: 1.375em; }
   }
   @media (orientation: landscape) and (max-height: 18.75rem) { .film { display: none; } }
 

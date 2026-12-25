@@ -1,10 +1,10 @@
-// The story in one breath: it runs along below the drawing while the island loads, and stands at the summit once more.
+// The story in one breath: it runs along below the drawing while the island loads, and stands at the summit once more. It ends with what Ben does today.
 import { story } from "../data/story";
 import { keep } from "./keep";
 
 const summit = story[story.length - 1];
-/** No line ends with the first word of a sentence, and the last one holds more than one word. */
-const today = keep(summit.text).replace(/(?<=(^|\. )\S+) | (?=\S+$)/g, "\u00a0");
+/** The last sentence of the last chapter. No line ends with its first word, and the last line holds more than one. */
+const today = keep(summit.text.split(/(?<=\.) /).at(-1)!).replace(/(?<=^\S+) | (?=\S+$)/g, "\u00a0");
 
 /** Every sentence with the age that belongs to it. The last one begins with "Today" and needs none. */
 export const tale: { id: string; text: string; stamp?: string; age?: string }[] = [

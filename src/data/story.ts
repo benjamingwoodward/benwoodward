@@ -49,7 +49,7 @@ export type Chapter = {
 
 export const name = "Ben Woodward";
 /** What Ben does now, in one line under the name. */
-export const now = "Exited founder. Now GM of Storefront at Redo, managing a $1B business line.";
+export const now = "Exited founder. Now GM of Storefront at Redo, running a $1B business line.";
 /** Where to find Ben. Instagram stays in the footer. */
 export const links: Link[] = socials.filter(social => social.label !== "Instagram").map(({ label, href }) => ({ label, href }));
 
@@ -259,9 +259,10 @@ export const story: Chapter[] = [
     age: "Now",
     stamp: "Now",
     title: "I run a $1B business line",
-    text: "Today I’m GM of Storefront at Redo, managing a $1B business line. The next stretch of the road isn’t built yet.",
+    // its last sentence is the last one everywhere: on the first screen, at the summit and on the page
+    text: "At fifteen I grew my first business to five figures. Today I’m GM of Storefront at Redo, running a $1B business line.",
     photos: [],
-    numbers: [{ value: "$1B", label: "is the business line that I manage" }],
+    numbers: [{ value: "$1B", label: "is the business line that I run" }],
     links,
   },
 ];

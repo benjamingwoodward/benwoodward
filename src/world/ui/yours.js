@@ -1,5 +1,5 @@
 // The visitor's own chapter. At the summit the story has another sentence for what they have found on the way, see ../toys/finds.js: "Then you came too close."
-// The red mark writes it while they look, between what Ben does today and the road that isn't built yet.
+// The red mark writes it while they look. Then it goes back to where the story ends: behind the last sentence, which says what Ben does today.
 const BEGINS = 2200, LETTER = 48, WORD = 70, BREATH = 650;                 // milliseconds: until the first letter, for each one, more before a word, and after a sentence
 const TICK = 40;                                       // milliseconds from one look at the clock to the next
 const MOST = { upright: 2, wide: 3 };                  // sentences: a phone has one line for each

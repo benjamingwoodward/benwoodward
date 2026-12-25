@@ -17,9 +17,9 @@ const told = shares(0, 1, 40).map(share => frame(share, `translateX(${+(-100 * s
 /** The ticks: two halves turn into their place, and what is in them turns back by the same angle. So nothing seems to turn. */
 const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}100%{transform:none}}`).join("");
 
-/** The last chapter has two sentences. Between them there is room for one about the visitor, see world/ui/yours.js. And behind them for an invitation, if something waits there on the island. */
-const [today, unbuilt] = tale[tale.length - 1].text.split(/(?<=\.) /);
-const end = unbuilt.search(/\S+$/);          // the mark stays with the last word
+/** The last sentence, what Ben does today, stands by itself: there the story ends. Before it there is room for one about the visitor, see world/ui/yours.js. */
+const { text: today } = tale[tale.length - 1];
+const end = today.search(/\S+$/);          // the mark stays with the last word
 
 const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
 ---
@@ -50,8 +50,10 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
     {/* the story once more. Each sentence leads to its chapter on the page */}
     <p class="tale">
       {tale.slice(0, -1).map(({ id, text, stamp, age }) => <Fragment><a href={`#${id}`}>{text}<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}
-      <a href="#top">{today}</a> <span class="yours" hidden></span> <span class="last"><a href="#top">{unbuilt.slice(0, end)}<span class="end">{unbuilt.slice(end)}<i class="mark"></i></span></a> <button class="anyway" type="button" data-tell="beyond" hidden>Drive on anyway</button></span>
+      <span class="yours" hidden></span> <a class="today" href="#top">{today.slice(0, end)}<span class="end">{today.slice(end)}<i class="mark"></i></span></a>
     </p>
+    {/* only if something waits behind the end of the road */}
+    <button class="word beyond" type="button" data-tell="beyond" hidden><span>Keep driving</span></button>
     <div class="ways">
       <a class="word contact" href={links[0].href} {...elsewhere}><span>Message me</span></a>
       <div class="words">
