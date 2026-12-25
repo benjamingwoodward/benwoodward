@@ -19,6 +19,7 @@ const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(hal
 
 /** The last chapter has two sentences. Between them there is room for one about the visitor, see world/ui/yours.js. And behind them for an invitation, if something waits there on the island. */
 const [today, unbuilt] = tale[tale.length - 1].text.split(/(?<=\.) /);
+const end = unbuilt.search(/\S+$/);          // the mark stays with the last word
 
 const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
 ---
@@ -49,7 +50,7 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
     {/* the story once more. Each sentence leads to its chapter on the page */}
     <p class="tale">
       {tale.slice(0, -1).map(({ id, text, stamp, age }) => <Fragment><a href={`#${id}`}>{text}<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}
-      <a href="#top">{today}</a> <span class="yours" hidden></span> <span class="last"><a href="#top">{unbuilt}<i class="mark"></i></a> <button class="anyway" type="button" data-tell="beyond" hidden>Drive on anyway</button></span>
+      <a href="#top">{today}</a> <span class="yours" hidden></span> <span class="last"><a href="#top">{unbuilt.slice(0, end)}<span class="end">{unbuilt.slice(end)}<i class="mark"></i></span></a> <button class="anyway" type="button" data-tell="beyond" hidden>Drive on anyway</button></span>
     </p>
     <div class="ways">
       <a class="word contact" href={links[0].href} {...elsewhere}><span>Message me</span></a>

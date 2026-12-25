@@ -71,7 +71,9 @@
   &[data-writes] { .yours .done { padding-right: .1em; border-right: 2px solid var(--mark); margin-right: calc(-2px - .1em); } .ending a .mark { visibility: hidden; } }
   /* the way past the end of the road. It comes when everything is said */
   .anyway { position: relative; padding: 0; border: 0; background: none; font: inherit; color: inherit; white-space: nowrap; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1px; text-underline-offset: .2em;
-    margin-left: .35em; animation: come .8s 4.5s ease-out both; transition: text-decoration-color var(--quick); &::after { content: ""; position: absolute; inset: -.3em -.5em -.6em; } }
+    animation: come .8s 4.5s ease-out both; transition: text-decoration-color var(--quick); &::after { content: ""; position: absolute; inset: -.3em -.5em -.6em; } }
+  .last .end { white-space: nowrap; }
+  .last .mark { margin-right: .35em; }          /* the gap before it. Where it begins a line there is none */
   .yours:not([hidden]) ~ .last .anyway { animation-delay: .9s; }
   &[data-writes] .last .anyway { visibility: hidden; animation: none; }
   @media (hover: hover) { .anyway:hover { text-decoration-color: currentColor; } }
@@ -118,8 +120,10 @@
   @container (orientation: portrait) and (max-width: 24.25em) {
     .ending .tale { font-size: clamp(.8em, min(4.85cqw, 2.73cqh), 1.25em); }
     .ending .disc { margin-top: -2em; margin-bottom: 44px; }
+    .anyway:not([hidden]) { display: block; }
   }
-  @container (orientation: portrait) and (max-width: 21.875em) { .ending .disc { width: 4.5em; height: 4.5em; } .anyway:not([hidden]) { display: block; margin-left: 0; } }
+  @container (orientation: portrait) and (max-width: 21.875em) { .ending .disc { width: 4.5em; height: 4.5em; } }
+  @container (orientation: portrait) and (max-width: 24.25em) and (max-height: 38em) { .ending .disc { width: 4.5em; height: 4.5em; } }
   @container (orientation: portrait) and (max-width: 18em) { .ways .words { flex-wrap: wrap; } .ending .disc { margin-bottom: 88px; } }
 
   /* ---- phones on their side ---- */
