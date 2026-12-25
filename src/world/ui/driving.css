@@ -32,7 +32,7 @@
 
   /* ---- the name, and the four words. When and why they go and come: ui/words.js ---- */
   .who, .tools { position: absolute; bottom: calc(var(--under) + var(--row) - 22px); min-height: 44px; }
-  .who { left: var(--edge); display: flex; align-items: center; }
+  .who { left: var(--edge); display: flex; align-items: center; transition: opacity .4s .2s; }          /* where it makes room for the words of a place, it comes back together with the line, when they have gone */
   .tools { right: var(--edge); flex-wrap: nowrap; transition: opacity .2s; }
   .onoff { display: inline-grid; margin-left: .3em; color: var(--white-soft); > i { grid-area: 1 / 1; } }          /* "off" and "on" have the same place, so nothing moves */
   .onoff > :last-child, [aria-pressed="true"] > .onoff > :first-child { visibility: hidden; }
