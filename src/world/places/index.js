@@ -4,6 +4,7 @@
 //   tick(dt, near)      in every frame while the car is around. near: 0 far away, 1 right there
 //   enter(), leave()    the car has come to the place, or has left it
 //   begin()             the visitor was in the air, and now flies down to the car, which stands around here
+//   shown()             the drive is over, and the camera is nearly there for the last view, see ../vistas.js. Only the summit is asked
 //   honk(distance)      the horn, heard from this many meters
 //   bump(solid, speed)  the car has hit something that belongs to the place
 //   touch               { 'arm claw': (name, at) => ... }: somebody touches a part whose name begins like one of these. name: which part, at: the point
@@ -107,6 +108,7 @@ export function makeLife(stage, world) {
       }
     },
     begin() { for (const one of lives) if (distanceTo(one.place) < AROUND) ask(one, 'begin'); },
+    shown(name) { for (const one of lives) if (one.place.name === name) ask(one, 'shown'); },
     honk() { for (const one of lives) if (one.distance < AROUND) ask(one, 'honk', one.distance); },
     bump(solid, speed) { for (const one of lives) if (one.place.name === solid.place) ask(one, 'bump', solid, speed); },
     /** What can answer a touch right now, see ../touch.js: { place, node, touch(at) } for a part of a place, { at, r, touch(at) } for a ball. From further away everything is at rest. */

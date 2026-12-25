@@ -199,7 +199,7 @@ if DONE:
         for x, y in ((-14.6, 6.4), (-14.8, -5.6)):     # two lanterns that somebody lights every evening
             z = on(x, y); k.box(.26, .26, .34, (x, y, z), col='lamp', m='led', b=.03, seg=1, glow=.9); k.box(.36, .36, .10, (x, y, z + .34), col='char', m='metal', b=.02, seg=1, top=(.5, .5)); k.lamp(x - .5, y, z + .7, 8, p=1.4, size=.12, halo=1.2)
     if not ONLY or 'summit' in ONLY:
-        for kind, x, y, h in (('pine', 9.8, -4.4, None), ('pine', 2.2, -8.6, 3), ('spruce', 13.8, 2.8, 3.2)): tree(kind, x, y, h=h)       # the one behind the cabin stays below its roof
+        for kind, x, y, h in (('pine', 11.4, -6.4, None), ('pine', 8.4, -7.0, 3), ('spruce', 13.8, 2.8, 3.2)): tree(kind, x, y, .8, h)       # none of them behind the letters on the roof of the storefront
     if not ONLY or 'shore' in ONLY:
         for kind, x, y in (('pine', 3.6, 61.4), ('pine', 6.8, 59.8), ('pine', 29.6, 54.2), ('pine', 62.4, 49.6)): tree(kind, x, y)
     wall = []                                          # where rock stands beside the road, the car should not drive into it

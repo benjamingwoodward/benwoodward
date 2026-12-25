@@ -8,7 +8,7 @@ import { story as chapters } from '../data/story.ts';
 import { closes, opens, story } from './story.js';
 import { VISTAS } from './vistas.js';
 
-export const SILENT = ['start', 'top'];                // these have no card: the sign at the start and the ending page say it already
+export const SILENT = ['start', 'top'];                // these have no card: the sign at the start and the ending page say it already. And nobody is held there, see showSummit in visit.js
 const LONGEST = 17;                                    // seconds: more time than this no card gets
 const GLANCE = 3;                                      // seconds that a card is left open in any case
 const AGAIN = .5;                                      // seconds of gas after which somebody who had let go really drives on. A short correction is not enough
@@ -32,7 +32,7 @@ export function readingTime(id) {
   return Math.min(2 + count([title, text, ...numbers.flatMap(({ value, label }) => [value, label])]) / 4 + Math.min(photos.length, 2), LONGEST);
 }
 
-const read = story.filter(({ id }) => !SILENT.includes(id)), views = story.filter(({ id }) => VISTAS[id]);        // the places with a card, and those with a view
+const read = story.filter(({ id }) => !SILENT.includes(id)), views = read.filter(({ id }) => VISTAS[id]);         // the places with a card, and those with a view for which the car stops
 
 /** Where the car comes to rest when somebody lets go: at every place with a card, and at the end of the road. */
 const places = [...read.map(chapter => ({ from: opens(chapter) + INSIDE, to: closes(chapter) - INSIDE })), { from: opens(story.at(-1)), to: END }];

@@ -31,8 +31,11 @@ const TOLD = 6;                                        // seconds that the hint 
 const RING = 4;                                        // the car has arrived when it stops less than so many meters before the last ring
 const HALT = 3;                                        // m/s2: many come with the key still down. They are stopped before the end of the road, this softly
 const REST = 1.2, LULL = 2.5;                          // seconds at rest until the drive is over: up there, and before the ring, where somebody watches how the paint runs over the island
-const VIEW = 4.8, LONGEST = 9;                         // seconds at rest until the camera rises, because that picture deserves a look, and until it does so even if the car finds no rest
-const LOOK = 2;                                        // more seconds of that for those who have come by air and may still want to drive
+const VIEW = 4.6, LONGEST = 10;                        // seconds at the view of the summit until the camera rises, because that picture deserves a look, and until it does so in any case
+const GLIMPSE = 1.6;                                   // so many of them everybody gets to see
+const STAYS = 6.8;                                     // seconds until the drive is over for those who have come by air and may still want to drive
+const SHOWN = .7;                                      // from this part of the way to that view on it can be seen
+const LEAVES = 1;                                      // meters by hand after which somebody who has come by air has driven off
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, BRAKES = { ...NOTHING, brake: 1 };                // hands off, and a foot on the brake
 const WAVE = 4;                                        // seconds between the moment when the paint sets off over the whole island and the one when the camera rises
 const FIT = .3;                                        // seconds after a change of the window in which the camera is at its new place at once
@@ -53,6 +56,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let toyed = false;                                   // a toy has the car, see toys/index.js
   let refused = false, asks = false;                   // somebody has switched off that the car drives by itself; it does so from one place to the next, and there it waits for the words "Drive on"
   let climbs = false, over = false, rest = 0;          // the car is on its way to the summit; the drive is over; for how many seconds already
+  let seen = 0, shown = false, visits = false;         // for how many of them somebody has seen the view of the summit; the summit knows that it is seen; somebody has come by air to see it
   let hurried = false;                                 // somebody up there has seen enough
   let told = null, toldFor = 0, knows = false;         // the hint that shows, and for how long already; the visitor has driven some way, so they know how
   let rolled = 0, urged = 0;                           // how far the mouse wheel has been turned; when somebody has tapped in this flight
@@ -134,6 +138,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     hud.remark(null);
     tale.leave();
     arrival.leave();
+    island.chase.show(null, true);
+    visits = shown = false;
     go('fly');
     letDrive(itself);
     uncover();
@@ -200,7 +206,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     tale.leave();
     arrival.leave();
     island.auto.stop();
-    island.overview.rise(island.chase.view);
+    island.overview.rise(shotOf(island.camera));
     island.chase.cut();
     ended = true;
     sound.play('dawn');
@@ -220,6 +226,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     const end = VISTAS[id] ? endOf(VISTAS[id]) : car;
     fly(inAir() ? down(overview.view, end) : across(shotOf(camera), end), itself, true);
     arrival.land(id);
+    if (id === story.at(-1).id) { visits = true; island.chase.show(VISTAS.top, true); }
   }
 
   /** Nobody has to wait for the camera. */
@@ -317,7 +324,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     if (tale.current?.id !== story.at(-1).id) climbs = true;
     if (!nearsEnd()) return false;
     if (s + speed * speed / 2 / HALT > END) return true;
-    if (driven < MOVED) return still > VIEW + LOOK;                                            // it has come by air
+    if (driven < MOVED) return still > STAYS;                                                  // it has come by air
     return s > story.at(-1).s - RING && still > REST || bloom <= 0 && wave <= 0 && still > LULL;
   }
 
@@ -330,9 +337,20 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
     arrival.putAway();
   }
 
+  /**
+   * The summit has a view like every other place, but nobody is held on its ring, because there the drive ends anyway: the camera leaves the car while that rolls out. Who prefers less motion
+   * sees the picture change once, when the car stands. And who has come by air sees it until they drive off.
+   */
+  function showSummit() {
+    const { chase, life } = island;
+    if (over && (!calm || still)) chase.show(VISTAS.top);
+    if (!over && visits && driven > LEAVES) { visits = false; chase.show(null); }
+    if ((over || visits) && !shown && chase.share > SHOWN) { shown = true; life.shown('top'); }
+  }
+
   /** Who has seen enough up there presses a key or taps, and the camera rises at once. As long as the car rolls, and a moment longer, that is still meant for driving. */
   function hurry() {
-    if (!over || state !== 'drive' || still < REST) return false;
+    if (!over || state !== 'drive' || still < REST || seen < GLIMPSE) return false;
     return hurried = true;                             // it rises with the next picture, so the same key does not bring it down again
   }
 
@@ -406,7 +424,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   input.on('sound', () => listen(!sound.playing));
   input.on('horn', () => { if (state === 'drive') sound.play('horn'); });
   input.on('rescue', () => { if (state === 'drive') if (arrival.holds) arrival.driveOn(); else island.drive.rescue(); });
-  input.on('look', (yaw, up) => { still = rest = 0; island.chase.look(yaw, up); });                // who looks around has not seen enough yet
+  input.on('look', (yaw, up) => { still = rest = seen = 0; island.chase.look(yaw, up); });         // who looks around has not seen enough yet
 
   const keydown = ({ code, target, ctrlKey, metaKey, altKey, repeat }) => {
     if (repeat || !screen.visible || ctrlKey || metaKey || altKey || target.closest?.('input, textarea, select, dialog')) return;
@@ -492,7 +510,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
         giveHints(dt, moves);
         if (!over && !auto.active && arrived()) finish();
         rest = covered() ? 0 : rest + dt;
-        if (over && (hurried || wave <= 0 && (still > VIEW || rest > LONGEST))) rise();
+        seen = (over || visits) && chase.there && !covered() ? seen + dt : 0;
+        showSummit();
+        if (over && (hurried || wave <= 0 && (seen > VIEW || rest > LONGEST))) rise();
       }
       if (!car.held) hud.where(at.s);                  // whoever hangs in the air is on no meter of the road
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);

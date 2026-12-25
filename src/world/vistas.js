@@ -27,4 +27,7 @@ export const VISTAS = {
     tall: { at: [-7.5, 14, -33.4], look: [5.4, 12.3, -24.9], lens: 58, arc: 2.5, push: 0.8 } },
   // from over the slope beside the bend: the whole house with its horns, the big letters and the three numbers, the moon that comes to the roof, the car on the road beside it
   redo: { at: [27.4, 15.6, -10], look: [23.2, 17.2, 9.2], lens: 45, arc: 5, push: 1.5 },
+  // the last picture of the drive, from over the railing: the sun comes up on the left, the car has arrived, and behind it stands the storefront with its lights on and the number on its roof
+  top: { at: [-19.3, 18.5, 5], look: [2.3, 18.3, -2.9], lens: 44, arc: -4, push: 2,
+    tall: { at: [-20.5, 19.4, 0], look: [0, 18, -2.4], lens: 35, arc: -4, push: 1.5 } },
 };
