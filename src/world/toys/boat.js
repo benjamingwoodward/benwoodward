@@ -468,7 +468,7 @@ function makeVoyage(world) {
   const eye = [0, 0, 0], gaze = [0, 0, 0], seat = { around: makeSoft(), far: makeSoft(), up: makeSoft(), ahead: makeSoft(), y: makeSoft() };
   let act = null, t = 0, now = 0, told = 0;            // what goes on, since when, the same for the car, which moves in smaller steps, and how much of it has happened
   let count = 0, done = null, back = null, worn = null;                                                    // how often this has begun, what ends the show, what gives the camera back, and what takes the hat off
-  let alone = 0, steered = 0, pressed = 0, touches = false;                                                // seconds without anybody at the wheel, with somebody, and with gas against something. touches: it does so right now
+  let alone = 0, steered = 0, pressed = 0, touches = false;                                                // seconds without anybody at the wheel, with somebody, and with a pedal against something. touches: it does so right now
   let soggy = 0, dried = false, foam = 0, windy = 0;   // 0 is dry, 1 is as wet as paper can be. Whether it has folded itself anew, seconds until the next splash, and seconds that the wind has pulled at the hat
   let side = 1, folded = 'boat', yaw = 0;              // on which side the camera stands, what the paper is, and where the boat lands
   let way = null, clear = null, far = 0, piece = 0, speed = 0;                                             // the way of the plane, how high the camera has to be there, and how far it is
@@ -856,7 +856,7 @@ function makeVoyage(world) {
       const { steer, gas, brake } = world.hands, steers = Math.abs(steer) > .15;
       alone = steers ? 0 : alone + dt * (gas || brake ? .7 : 1);
       if (steers) steered += dt;
-      pressed = touches && gas && Math.hypot(hull.sx, hull.sz) < 1.5 ? pressed + dt : 0;
+      pressed = touches && (gas || brake) && Math.hypot(hull.sx, hull.sz) < 1.5 ? pressed + dt : 0;
       splashes(dt);
       if (count % 3 === 2 && young.length < FLIGHT.length && t > .2 + young.length * .3 && !calm) hatches();
       if ((yaw = landing()) !== undefined) return runsUp();

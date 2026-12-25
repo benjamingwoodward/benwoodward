@@ -17,6 +17,7 @@ const BORED = 3.2, AGAIN = 9;                          // seconds that the car s
 const CLOSE = 26;                                      // meters: from further away it is not worth ringing
 const TOLD = 424;                                      // the road meter where its line is told: on the last climb nothing else goes on
 const SUMMIT = 436;                                    // from this road meter on the car is up there, and whatever happens to the visit, the bike goes on
+const NEAR = [290, 24];                                // the road meter from which on it is drawn while it leans there, and so many meters from the car in any case: before that there are trees in between
 const LOOKS = 1.5, OUT = 6;                            // seconds that it stands at the barrier, and how fast it rides on from there, in m/s
 const HURRIES = 70, SPURT = 45;                        // m/s and m/s²: how fast it is gone when somebody else wants to draw there, see covered.js
 const SEEN = 300, GROWS = .014;                        // meters: so far out it still is a red dot on a white line, because it gets larger with every meter
@@ -157,6 +158,7 @@ export function create(world) {
       time += dt; clock += dt;
       const { s: from, distance } = world.here;
       if (phase === 'leans') {
+        seen(from > NEAR[0] || distance < NEAR[1] ? undefined : 0);
         lean.step(dt, LEANS.tip); steer.step(dt, .4);
         const calls = from > CALLS[0] && from < CALLS[1] && distance < 5 && car.speed > .8 && Math.cos(car.yaw - road.at(from, 0).yaw) > 0;          // not for a car on its way down
         if (!calls) return void place(dt);
@@ -175,7 +177,7 @@ export function create(world) {
     },
     honk(distance) { if (parts && phase !== 'leans' && phase !== 'beyond' && Math.hypot(parts.bike.position.x - car.x, parts.bike.position.z - car.z) < CLOSE) world.later(.3, () => { ring(2); if (!calm) wheelie = 1; }); },
     hop() { if (parts && phase === 'rides' && !calm) world.later(.12, () => jump.go(2.8)); },
-    get things() { return parts ? [{ at: { x: parts.bike.position.x, y: parts.bike.position.y + .6, z: parts.bike.position.z }, r: 1.1, touch() { ring(2); if (!calm) { wheelie = 1; jump.go(1.6); } }, stays: true }] : []; },
+    get things() { return parts && parts.bike.far !== 0 ? [{ at: { x: parts.bike.position.x, y: parts.bike.position.y + .6, z: parts.bike.position.z }, r: 1.1, touch() { ring(2); if (!calm) { wheelie = 1; jump.go(1.6); } }, stays: true }] : []; },
     rest() { if (phase !== 'leans' && world.here.s < SUMMIT) back(); },
   };
 }

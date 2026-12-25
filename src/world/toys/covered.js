@@ -51,7 +51,7 @@ const UPRIGHT = {
 
 /** What is different for whoever comes back. deep: how many meters the car falls. late: the umbrella had to hurry. oops: the pencil has a word to say, and then the wind turns the umbrella inside out. */
 const ROUNDS = [
-  { deep: 1.55, words: "You're covered." },
+  { deep: 1.55, words: 'You’re covered.' },
   { deep: 3.9, late: true, words: 'Still covered.' },
   { deep: 1.55, oops: true, words: 'Mostly covered.' },
 ];
