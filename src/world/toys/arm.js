@@ -141,7 +141,7 @@ export function create(world) {
       const dt = Math.min(t - then, .1), flies = phase !== 'holds', [middle, ahead] = flies ? [.92, .3] : [.55, 0];       // once the car flies, the camera looks where it will be, or it would lose it at the edge of a narrow picture
       then = t;
       return eye.map((one, i) => one.follow(mix([54, 4.6, -4][i], [car.x + (car.vx ?? 0) * ahead, car.y + 1, car.z + (car.vz ?? 0) * ahead][i], middle), .35, dt));
-    }, lens: 38, comes: 1, seconds: 12 });
+    }, lens: 38, comes: 1, dips: .38, seconds: 12 });          // it dips to pass in front of the mast with the windsock
     go('holds');
   }
 

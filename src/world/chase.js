@@ -453,6 +453,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
      *   at, look      where it stands and what it looks at: [x, y, z], or functions that return that, for what moves
      *   lens          degrees that the free part of the picture shows, also on a phone that is held upright
      *   comes, goes   seconds until it is there, and until it is back
+     *   dips          how much closer to the car it passes on its way there, as a part of the distance, if something stands in the way
      *   seconds       how long it stays at most
      * Returns a function that ends it, or null if nothing comes of it: in a flight, at the view of a place, and for visitors who prefer less motion.
      */
@@ -533,7 +534,7 @@ function makeAside({ height }) {
   return {
     get on() { return !!shot; },
     begin(next) {
-      const mine = shot = { lens: 40, comes: 1.1, goes: .9, seconds: ONLOOKER, ...next };
+      const mine = shot = { lens: 40, comes: 1.1, goes: .9, seconds: ONLOOKER, dips: 0, ...next };
       wanted = true;
       age = 0;
       if (share.value < .01) around = null;
@@ -554,7 +555,7 @@ function makeAside({ height }) {
       around = next(b.yaw - a.yaw, around ?? wrap(b.yaw - a.yaw));                                        // it keeps to its way around the car
       const turned = (from, to, middle) => { const eye = seenFrom(from, to); return { yaw: wrap(eye.yaw - middle.yaw), up: eye.up - middle.up }; };                       // how far it looks past its middle
       const offA = turned(home.at, home.look, a), offB = turned(at, look, b);
-      const yaw = a.yaw + around * part, up = mix(a.up, b.up, part), far = mix(a.far, b.far, part), pivot = chest.map((v, k) => mix(v, look[k], part));
+      const yaw = a.yaw + around * part, up = mix(a.up, b.up, part), far = mix(a.far, b.far, part) * (1 - shot.dips * Math.sin(Math.PI * part)), pivot = chest.map((v, k) => mix(v, look[k], part));
       const eye = [pivot[0] + Math.sin(yaw) * Math.cos(up) * far, pivot[1] + Math.sin(up) * far, pivot[2] + Math.cos(yaw) * Math.cos(up) * far];
       eye[1] = Math.max(eye[1], height(eye[0], eye[2]) + .7);
       const toYaw = yaw + mix(offA.yaw, offB.yaw, part), toUp = up + mix(offA.up, offB.up, part), long = 13;

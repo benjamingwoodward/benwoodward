@@ -8,9 +8,12 @@ from shed_bits import *
 from child import tire
 
 k = Kit('toys_bear', alone=True, later=True)
-FUR, LIGHT, INK, SCARF = '#dca050', '#f8e2bc', '#2a2430', '#d8392b'
+FUR, LIGHT, INK, SCARF = '#d79750', '#fbe8c6', '#2a2430', '#d8392b'
 TEAL, PLY, BEAM, HAY = '#2f9a93', '#e6c48f', '#a8683a', '#e0b04c'
-SOFT = dict(m='cloth')
+SOFT = dict(m='cloth', glow=.09)                              # at the start it sits in the shade of the car, and it should be seen
+
+
+BEAD = [(.034, 0), (.041, .016), (.031, .034), (0, .042)]        # sewn on: its eyes and its nose
 
 
 def ring(r, n): return [(r * math.cos(a), r * math.sin(a), 0) for a in (i * math.tau / n for i in range(n))]
@@ -23,8 +26,12 @@ with k.node('body'):                                          # stands on its se
     with k.at(0, 0, .312): k.tube(ring(.104, 10), .042, col=SCARF, n=5, round=False, closed=True, **SOFT)
 with k.node('head'):                                          # from the neck
     k.ball(.186, (0, 0, .165), k=(1.05, .97, .95), col=FUR, n=3, **SOFT)
-    k.ball(.092, (0, -.150, .112), k=(1.2, .85, .85), col=LIGHT, n=2, **SOFT); k.ball(.040, (0, -.230, .146), k=(1.25, .8, .9), col=INK, n=1)
-    for s in (-1, 1): k.ball(.034, (s * .088, -.155, .204), col=INK, n=1)
+    k.ball(.092, (0, -.150, .112), k=(1.2, .85, .85), col=LIGHT, n=2, **SOFT)
+    with k.at(0, -.200, .146, rx=82): k.lathe(BEAD, col=INK, n=10, smooth=180, gloss=.7)
+    k.tube([(-.040, -.216, .098), (-.020, -.226, .088), (0, -.229, .101), (0, -.230, .130), (0, -.229, .101), (.020, -.226, .088), (.040, -.216, .098)], .0075, col=INK, n=3, round=False)                       # its mouth is embroidered
+    for s in (-1, 1):
+        with k.at(s * .088, -.150, .204, rx=78, rz=s * 14): k.lathe(BEAD, col=INK, n=10, smooth=180, gloss=.7)
+        k.ball(.011, (s * .088 + .012, -.189, .222), col='white', n=0)
 with k.node('ear'):
     k.ball(.100, (0, 0, .056), k=(1, .44, 1), col=FUR, n=2, **SOFT); k.ball(.066, (0, -.031, .062), k=(1, .35, 1), col=LIGHT, n=1, **SOFT)
 with k.node('arm'):                                           # straight ahead, .27 long up to what it holds

@@ -12,25 +12,27 @@ import { clamp, makeWay, mix } from './moves.js';
 const { PI, abs, atan2, cos, exp, hypot, max, min, sin, sqrt } = Math;
 
 // Places on the island, most of them as [road meter, meters to the right of the middle].
-const TRACK = [[-3.4, -3.3], [0, -2.2], [2.6, -1.6], [6.6, -1.3], [8.8, -1.15], [11, -1.45], [12.8, -2.2], [13.6, -2.7]];                     // from behind the camera, past the parked car and over the start line, into the hay
-const SHOVES = .9;                                     // meters before the end of this track lies the hay, where everybody sees it coming. The soapbox pushes it off the road
+const TRACK = [[-3.4, -3.3], [0, -2.2], [2.6, -1.6], [6.6, -1.1], [9.6, -.8], [11.4, -.95], [12.5, -1.6], [13, -2.7], [13, -4.1]];         // from behind the camera, past the parked car and over the start line, and off the road
+const SHOVES = 3.3;                                    // meters before the end of this track lies the hay, on the road, where everybody sees it coming. The soapbox pushes it so far into the grass that nobody else runs into them
 const WAITING = [2.6, -1.6], THUMB = [2.3, -2.5];      // where it waits beside the car, in its soapbox or later as a hitchhiker. Further on the car would hide it from those who hold their phone upright
 const HOME = [[47.4, -3.3], [47.8, -4.5]];             // its way from the car to the giant desk
 const DESK = [42.75, 2.6, 33.5];                       // x, y, z: the corner of the desk where it sits then
 const START = [9, -2], NEAR = 34, FAR = 42;            // the toy is awake so many meters around the start, and is drawn from so far away
-const RING = 43, ENDS = 50;                            // road meters: where it gets off if the car stands there, and where it jumps off if not
-const GROWS = .4;                                      // at that ring the camera looks from far away, so there the bear is so much larger
+const RING = 43, ENDS = 51.5;                          // road meters: where it gets off if the car stands there, and where it has to be on its feet again if not. Behind that the electric machine has something to show
+const GROWS = .7;                                      // at that ring the camera looks from far away, so there the bear is so much larger
 const AT_START = ['away', 'comes', 'waits', 'races', 'begs'];                       // as long as it does one of these, only a car near the start wakes it
-const LOST = 24;                                       // meters: when the car is so far away and nobody looks, the bear is back at the start
+const LOST = 14;                                       // meters: when the car is so far away and nobody looks, the bear is back at the start
 
 const COMES = 4.4, BRAKES = 5;                         // m/s and m/s²: how it pulls up
-const SPEEDS_UP = 15, FASTEST = 16, RACES = 1.9;       // m/s² and m/s: how it races, and how many seconds before a car that comes from the other side it has to be off the road
+const SPEEDS_UP = 15, FASTEST = 16, RACES = 2.2;       // m/s² and m/s: how it races, and how many seconds before a car that comes from the other side it has to be off the road
 const ALONE = 1.8;                                     // m/s: how fast the soapbox rolls on without the bear
 const LATE = 7.5, BEHIND = [-4.6, .4, 9.5];            // road meter: who drives and is further already when the bear wakes up would not see the race any more. The bear comes flying from there, as seen from the car
 
 // Places on the car, in meters from its middle at ground level: to the right, up, to the back.
+const NOSE = 3;                                        // so far ahead it touches things
 const SEAT = [-.42, 1.815, .02];                       // the front left corner of the roof. From behind it hides as little of the road as anywhere
 const ROOF = [-.05, 1.83, .45];                        // where it comes down
+const AWAY = [-3, 0, -4.5], JUMPS = .8;                // where it stands when it has jumped off, far enough ahead that the visitor sees it there, and how many seconds that takes
 const CLOSE = { at: [1.6, 2.9, 3.4], look: [-.1, 2.05, 0], lens: 40, comes: 1, goes: 1.2 };                // the camera comes over the right shoulder of the car. There the sun falls on the bear's face, and the road is still in the picture
 const TAKES = 2.2, KEEPS_OFF = 9.5, ENJOYS = 1.3;      // seconds that this needs at least, meters before and behind the ring where the view of the giant desk begins, and seconds that the camera still watches how the bear drives
 
@@ -53,12 +55,14 @@ const SITS = {
 };
 
 /** While it waits it turns round to the visitor and waves, lets its wheels spin, and hops in its seat: what are you waiting for? */
-const WAITS = makeWay([{ t: 0, back: 0, revs: 0, hops: 0 }, { t: .35, back: 1 }, { t: 1.6, back: 1 }, { t: 1.95, back: 0, revs: 0 }, { t: 2.15, revs: 1 }, { t: 3.1, revs: 1, hops: 0 }, { t: 3.2, revs: 0, hops: 1 }, { t: 3.9, hops: 1 }, { t: 4, hops: 0 }, { t: 4.4 }]), ROUND = 4.4;
+const WAITS = makeWay([{ t: 0, back: 0, revs: 0, hops: 0 }, { t: .35, back: 1 }, { t: 1.6, back: 1 }, { t: 1.95, back: 0, revs: 0 }, { t: 2.15, revs: 1 }, { t: 3.1, revs: 1, hops: 0 }, { t: 3.2, revs: 0, hops: 1 }, { t: 3.9, hops: 1 }, { t: 4, hops: 0 }, { t: 4.4 }]), ROUND = 4.4, REVS = 1.95, CALMLY = { back: 1, revs: 0, hops: 0 };
 /** After the first flight. It lies there, shakes its head, sits up, looks for its wheel on one side and on the other, and asks the visitor. */
-const WAKES = makeWay([{ t: 0, lies: 1, lifts: 0, dizzy: 0, seeks: 0, asks: 0 }, { t: .3, lifts: 0 }, { t: .4, lifts: 1, dizzy: 1 }, { t: .56, lies: 1, dizzy: .8 }, { t: .76, lies: 0, dizzy: 0, seeks: 0 }, { t: .88, seeks: 1 }, { t: .96, seeks: 1 },
-  { t: 1.1, seeks: -1 }, { t: 1.18, seeks: -1, asks: 0 }, { t: 1.28, seeks: 0, asks: 1 }]);
+const WAKES = makeWay([{ t: 0, lies: 1, lifts: 0, dizzy: 0, seeks: 0, asks: 0 }, { t: .24, lifts: 0 }, { t: .34, lifts: 1, dizzy: 1 }, { t: .48, lies: 1, dizzy: .8 }, { t: .65, lies: 0, dizzy: 0, seeks: 0 }, { t: .75, seeks: 1 }, { t: .84, seeks: 1 },
+  { t: .96, seeks: -1 }, { t: 1.05, seeks: -1, asks: 0 }, { t: 1.15, seeks: 0, asks: 1 }]);
 /** Now the wheel lies on its head. It takes a moment until the bear has understood that. */
-const FINDS = makeWay([{ t: 0, asks: 1, peeks: 0, grips: 0, crown: 1 }, { t: .3, asks: 1, peeks: 0 }, { t: .42, peeks: 1, grips: 0 }, { t: .54, asks: 0, grips: 1, crown: 1, peeks: 1 }, { t: .74, crown: 0, peeks: 0 }]), FOUND = .76;
+const FINDS = makeWay([{ t: 0, asks: 1, peeks: 0, grips: 0, crown: 1 }, { t: .42, asks: 1, peeks: 0 }, { t: .54, peeks: 1, grips: 0 }, { t: .66, asks: 0, grips: 1, crown: 1, peeks: 1 }, { t: .86, crown: 0, peeks: 0 }]), FOUND = .88;
+/** How the hitchhiker rides. proud: it looks at the visitor. trips: it falls on its bottom. */
+const SURFS = makeWay([{ t: 0, proud: 0 }, { t: .4, proud: 0 }, { t: .58, proud: 1, trips: 0 }, { t: 1, trips: 0 }, { t: 1.22, trips: 1 }]), TRIPPED = 1.22;
 /** With a helmet everything works. It sits there like somebody who gets ten points for that. */
 const SHINES = makeWay([{ t: 0, cheers: 1 }, { t: .5, cheers: 1 }, { t: .66, cheers: 0 }]);
 /** How it leaves the car at the ring: down the windshield, and a bow on the hood. turns: 1 is toward the visitor. lifts: its wheel over its head. */
@@ -66,13 +70,13 @@ const LEAVES = makeWay([{ t: 0, x: SEAT[0], y: SEAT[1], z: SEAT[2], turns: 0, be
   { t: 1.05, y: 1.22, z: -1.22, bends: .35 }, { t: 1.4, z: -1.4, bends: 0, stands: 1, lifts: 0 }, { t: 1.75, turns: 1, bows: 0 }, { t: 2.2, bows: 1 }, { t: 2.55, bows: 1 }, { t: 2.95, bows: 0 }, { t: 3.2 }]), LEFT = 3.2, SLIDES = .35;
 
 /**
- * How it gets on the car. seconds: in the air. high: meters above both ends. spins: somersaults. looks: which way in the end, 0 is straight back, PI is ahead. flat: it comes down on its
+ * How it gets on the car. seconds: in the air. high: meters above both ends. spins: somersaults. looks: which way in the end, 0 is straight back, PI is ahead, and what lies between them is to the right. flat: it comes down on its
  * belly. grows: how much larger it is up there, because the visitor should see its face. drops: its wheel is thrown higher, and comes so many seconds after it. next: what it does there.
  */
 const FLIGHTS = {
-  first: { seconds: 1.3, high: 2.7, spins: 1, lands: ROOF, looks: .4, flat: true, grows: .55, drops: 1.5, next: 'wakes' },
-  leap: { seconds: .9, high: 1.2, spins: 0, lands: ROOF, looks: PI, grows: .2, next: 'surfs' },
-  third: { seconds: 1.4, high: 3.1, spins: 2, lands: ROOF, looks: .4, grows: .55, drops: .95, next: 'shines' },
+  first: { seconds: 1.2, high: 2.7, spins: 1, lands: ROOF, looks: .4, flat: true, grows: .55, drops: 1.55, next: 'wakes' },
+  leap: { seconds: .9, high: 1.2, spins: 0, lands: ROOF, looks: 1.75, grows: .2, next: 'surfs' },
+  third: { seconds: 1.3, high: 2.6, spins: 2, lands: ROOF, looks: .4, grows: .55, drops: .95, next: 'shines' },
   calm: { seconds: 1.3, high: .9, spins: 0, lands: SEAT, looks: PI, grows: 0, next: 'drives' },
 };
 const HANGS = .42;                                     // the part of a flight from which on the camera comes close
@@ -91,7 +95,7 @@ export function create(world) {
   let bear = null, cart = null, bale = null, path = null;                                          // as soon as the pack is there
   let line = 0, hay = 0, pushed = 0, wreck = null, stack = null;                                    // meters on its path to where it waits and to where it runs into the hay, and how far that has been pushed. For the car to bump into: the soapbox and the hay
   let act = 'away', time = 0, clock = 0, rides = 0;    // rides: how often it has been on the car
-  let way = 0, speed = 0;                              // the soapbox: meters from the beginning of its path, m/s
+  let way = 0, speed = 0, spun = 0, puffs = 0;         // the soapbox: meters from the beginning of its path, m/s, meters that its rear wheels have spun, and seconds until the next puff of dust
   let takeOff = null, flight = null, thrown = null;    // what takes it off the car, how it flies, and how its wheel does
   let close = null;                                    // sends the camera back
   let faces = 0, next = '';                            // which way it looks on the island, and what it does after a jump
@@ -130,7 +134,7 @@ export function create(world) {
 
     path = makePath(TRACK.map(spot));
     line = path.find(spot(WAITING));
-    hay = path.length - SHOVES;
+    hay = path.length - (calm ? 0 : SHOVES);                                                     // the empty soapbox of the calm version takes its time, and until then nothing may lie on the road
     path.at(path.length, there);
     stack = solids.add({ at: there.toArray(), ...BALE });
     wreck = solids.add({ at: there.toArray(), ax: placeHay(path.length), w: .8, d: 1.2, h: .42 });
@@ -225,8 +229,8 @@ export function create(world) {
   /** Does the car set off beside it, or come so close that the bear had better go now? */
   function starts() {
     const { s, side } = world.here, ahead = s - TRACK.at(-1)[0], comes = -(car.vx * along.x + car.vz * along.z);                                    // meters from the hay to the car, and how fast that gets less
-    if (abs(car.speed) < .35 || abs(side) > 9) return false;
-    return ahead < 1 ? hypot(car.x - cart.position.x, car.z - cart.position.z) < (calm ? 6 : 10) : ahead < comes * RACES;
+    if (abs(car.speed) < .35 && !world.hands.gas && !world.hands.brake || abs(side) > 9) return false;
+    return ahead < 1 ? hypot(car.x - cart.position.x, car.z - cart.position.z) < (calm ? 6 : 10) : ahead < NOSE + comes * RACES;
   }
 
   // ---------------------------------------------------------------- the camera
@@ -304,18 +308,20 @@ export function create(world) {
     return true;
   }
 
-  /** It gets off while the car drives on, far enough ahead that the visitor sees it stand there and wave. */
+  /** It gets off while the car drives on. */
   function hopOff() {
     close?.();
     found('bear');
-    onCar([-3, 0, -4.5], from);
-    from.x += car.vx * .8; from.z += car.vz * .8;
+    onCar(AWAY, from);
+    from.x += car.vx * JUMPS; from.z += car.vz * JUMPS;
     from.y = ground.height(from.x, from.z);
-    jump(from, .9, .8, 'stays');
+    jump(from, .9, JUMPS, 'stays');
   }
 
   // ---------------------------------------------------------------- what it does
 
+  /** Nobody would notice if something came or went there. */
+  const unseen = at => { const far = hypot(at.x - car.x, at.z - car.z); return far > FAR || far > LOST && !world.sees(at, 6); };
   /** Which way something is, seen from the bear when it looks to `yaw`: 0 is ahead, more is further to its left. */
   const toward = ({ x, z }, yaw) => { bear.root.getWorldPosition(v); return wrap(atan2(x - v.x, z - v.z) - yaw); };
   const toVisitor = yaw => toward(stage.camera.position, yaw);
@@ -324,7 +330,8 @@ export function create(world) {
   /** On the island it turns around on its feet. */
   const turnTo = (yaw, dt) => { faces += wrap(yaw - faces) * min(dt * 8, 1); bear.root.rotation.set(0, faces, 0); };
   const toot = () => { flash = 1; soft.bends.push(4); play('toot', { at: body }); };
-  const waving = (side = -1) => [side * .36, .52 + sin(clock * (calm ? 6 : 15)) * .07, .05];                              // side: -1 is its right paw
+  /** Its right paw goes to and fro beside its head, across the line to the visitor. Otherwise nobody would see it. angle: where the visitor is, seen from its body. */
+  const waving = angle => { const a = .95 + sin(clock * (calm ? 5 : 13)) * .45, out = sin(a) * .4; return [-SHOULDER[0] - cos(angle) * out + sin(angle) * .08, SHOULDER[1] + cos(a) * .4, SHOULDER[2] + sin(angle) * out + cos(angle) * .08]; };
   /** Both paws are empty, and it shows them: where is it? */
   const asking = much => ({ tips: .28 * much, paws: [1, -1].map(k => [k * mix(.2, .42, much), mix(.2, .38, much), .2]) });
 
@@ -342,22 +349,25 @@ export function create(world) {
       go('waits');
     },
 
-    waits() {
-      const angle = toVisitor(cart.rotation.y);
-      if (calm) return sit({ ...eyes(angle), paws: [null, waving()] });
-      const { back, revs, hops } = WAITS(time % ROUND), shakes = sin(clock * 30) * revs;
-      sit({ ...eyes(angle, back), paws: [null, back > .6 ? waving() : null], steers: shakes * .8, bends: revs * .22, leans: shakes * .1, up: abs(sin(clock * 11)) * .06 * hops });
+    waits(dt) {
+      const angle = toVisitor(cart.rotation.y), round = time % ROUND, { back, revs, hops } = calm ? CALMLY : WAITS(round), shakes = sin(clock * 30) * revs, looks = eyes(angle, back);
+      if (revs) spin(revs, dt);
+      if (!calm && round > REVS && round - dt <= REVS) play('whirr', { at: body, pitch: 1.4, volume: .5 });
+      soft.sways.push(shakes * dt * 9);
+      sit({ ...looks, paws: [null, back > .6 ? waving(angle - looks.turns) : null], steers: shakes * .8, bends: revs * .22, leans: shakes * .1, up: abs(sin(clock * 11)) * .06 * hops });
     },
 
     /** Faster and faster. It looks back and waves, and when it looks ahead again it is too late. */
     races(dt) {
       const wild = clamp((way - line) / (hay - line)), proud = smooth(.08, .2, wild) * (1 - smooth(.6, .68, wild)), oh = smooth(.62, .74, wild), up = k => [k * .26, .56 + sin(clock * 40) * .04, .1];
+      const angle = toVisitor(cart.rotation.y), looks = eyes(angle, proud);
+      if (time < .3) spin(1, dt);
       speed = min(speed + SPEEDS_UP * dt, FASTEST);
       way += speed * dt;
       soft.sways.push(sin(clock * 27) * dt * 26 * wild);
       sit({
-        ...eyes(toVisitor(cart.rotation.y), proud), bends: -.3 + .1 * wild - .25 * oh, steers: sin(clock * 12) * (.5 + wild), leans: sin(clock * 9) * .3 * wild, up: abs(sin(clock * 14)) * .05 * wild,
-        paws: oh > .5 ? [up(1), up(-1)] : [null, proud > .5 ? waving() : null], wind: 1,
+        ...looks, bends: -.3 + .1 * wild - .25 * oh, steers: sin(clock * 12) * (.5 + wild), leans: sin(clock * 9) * .3 * wild, up: abs(sin(clock * 14)) * .05 * wild,
+        paws: oh > .5 ? [up(1), up(-1)] : [null, proud > .5 ? waving(angle - looks.turns) : null], wind: 1,
       });
       if (way < hay) return;
       way = hay;
@@ -422,13 +432,17 @@ export function create(world) {
       go('drives');
     },
 
-    /** The hitchhiker rides standing, until it finds that this is not so easy. */
+    /** The hitchhiker rides standing, sideways like a surfer. It looks ahead, then at the visitor, and that is one thing too many. */
     surfs() {
-      const { root } = bear, tips = sin(time * 10) * smooth(0, .5, time);
-      root.position.set(...ROOF); root.rotation.set(0, PI, 0);
-      sit({ stands: 1, leans: tips * .45, bends: -.12, apart: .6, legs: [.1 - tips * .2, .1 + tips * .2], paws: [[.35, .34 - tips * .14, .1], [-.38, .34 + tips * .16, 0]], holds: [.60, .36 - tips * .16, .1], tilt: PI / 2, wind: 1 });
-      if (time < 1.15) return;
-      soft.squash.push(-3);
+      const { root } = bear, { proud, trips } = SURFS(time), tips = sin(time * 11) * (.35 + .65 * proud);
+      root.position.set(...ROOF); root.rotation.set(0, faces, 0);
+      sit({
+        stands: 1 - trips, up: sin(trips * PI) * .12, leans: tips * .4, bends: .1 + .15 * tips, apart: .6, legs: [.1 - tips * .2 + trips, .1 + tips * .2 + trips], looks: mix(1.2, -1.1, proud),
+        paws: [[.35, .34 - tips * .14, .1], [-.38, .36 + tips * .16, .05]], holds: [.60, .36 - tips * .16, .1], tilt: PI / 2, wind: 1,
+      });
+      if (time < TRIPPED) return;
+      soft.squash.push(-6);
+      play('thud', { at: p, pitch: 1.2, volume: .7 });
       toot();
       go('drives');
     },
@@ -461,13 +475,13 @@ export function create(world) {
       root.rotation.set(0, mix(faces, PI, sets), 0);
       sit({
         steers: wish * 2.1 + plays, leans: (wish * .82 + plays * .2) * much, turns: -.75 * peeks, looks: -wish * .5 - 1.6 * peeks, tips: wish * .2 * much, bends: clamp(-push * .075, -.42, .85) * much + up * 1.6, up, legs: [up * 3, up * 3 + abs(wish) * .3],
-        paws: [null, peeks > .4 && !backs ? [-.36, .50 + sin(clock * 16) * .07, .20] : null], nods: -.18 * flash, wind: clamp(abs(car.speed) / 6),
+        paws: [null, peeks > .4 && !backs ? waving(toVisitor(car.yaw + PI) + .75 * peeks) : null], nods: -.18 * flash, wind: clamp(abs(car.speed) / 6),
       });
       if (push < -7 && !hits && !calm) { hits = true; toot(); }                                      // its nose presses the horn
       if (push > -2) hits = false;
       if (time > ENJOYS) close?.();
-      if (stood > .9 && abs(here.s - RING) < 3) go('leaves');
-      else if (here.s > ENDS) hopOff();
+      if (stood > 1.5 && abs(here.s - RING) < 3) go('leaves');
+      else if (here.s - AWAY[2] + car.speed * JUMPS > ENDS) hopOff();
     },
 
     leaves() {
@@ -509,19 +523,28 @@ export function create(world) {
 
     /** It sits on the giant desk, among the drawings, and waves once more. */
     rests(dt) {
-      const waves = time > .8 && time < 2.6;
+      const waves = time > .8 && time < 2.6, angle = waves ? toVisitor(faces) : toward(car, faces), looks = eyes(angle, waves ? 1 : .6);
       turnTo(.45, dt);
-      sit({ ...eyes(waves ? toVisitor(faces) : toward(car, faces), waves ? 1 : .6), legs: [.9 + sin(clock * 2.3) * .25, .9 + sin(clock * 2.3 + 2) * .25], steers: waves ? 0 : sin(clock * 1.3) * .7, paws: [null, waves ? waving() : null] });
+      sit({ ...looks, legs: [.9 + sin(clock * 2.3) * .25, .9 + sin(clock * 2.3 + 2) * .25], steers: waves ? 0 : sin(clock * 1.3) * .7, paws: [null, waves ? waving(angle - looks.turns) : null] });
     },
 
     /** The car has driven on. It waves, and goes home if that is not far. */
     stays(dt) {
       const { x, z } = bear.root.position, { x: ex, z: ez } = stage.camera.position;
       turnTo(atan2(ex - x, ez - z), dt);
-      sit({ stands: 1, holds: [.05, WHEEL[1] + .17, .29], paws: [null, waving()] });
+      sit({ stands: 1, holds: [.05, WHEEL[1] + .17, .29], paws: [null, waving(0)] });
       if (time > 2 && hypot(x - DESK[0], z - DESK[2]) < 16) go('walks');
     },
   };
+
+  /** The rear wheels of its soapbox spin on the spot, in a cloud of dust. much: 0 to 1 */
+  function spin(much, dt) {
+    spun += much * 9 * dt;
+    if ((puffs -= much * dt) > 0) return;
+    puffs = world.weak ? .2 : .07;
+    const { y } = cart.rotation, back = { vx: -sin(y) * 2.2, vz: -cos(y) * 2.2 };
+    for (const side of [-1, 1]) look.burst?.('dust', 1, cart.localToWorld(v.set(side * BOX.half, .06, -BOX.axle - .2)), { wide: .05, out: .4, up: .4, ...back });
+  }
 
   // ---------------------------------------------------------------- how it looks
 
@@ -529,7 +552,7 @@ export function create(world) {
     // Without the bear it goes on alone: slowly as far as the hay, and then it shoves that aside
     if (bear.root.parent !== cart && way < path.length) {
       const reaches = way < hay;
-      way = min(way + (reaches ? ALONE : max((path.length - way) * 9, .2)) * dt, path.length);
+      way = min(way + (reaches ? ALONE : max((path.length - way) * 7, .2)) * dt, path.length);
       if (reaches && way >= hay) soft.hay.push(-2);
     }
     const lies = max(way, hay);
@@ -541,7 +564,7 @@ export function create(world) {
     path.carry({ object: cart }, way);
     cart.rotateX(tip); cart.rotateZ(soft.sways.step(dt, 0));
     cart.position.y += abs(sin(tip)) * BOX.axle;
-    for (const tire of cart.tires) tire.rotation.x = (tire.rotation.y ? -1 : 1) * way / BOX.wheel;
+    cart.tires.forEach((tire, i) => { tire.rotation.x = (i % 2 ? 1 : -1) * (way + (i < 2 ? 0 : spun)) / BOX.wheel; });
     bale.scale.z = 1 + within(soft.hay.step(dt, 0), .4);
     wreck.off = way < path.length;
   }
@@ -633,7 +656,7 @@ export function create(world) {
       if (thrown) drawThrown(dt);
       draw(dt);
       bear.belly.getWorldPosition(body).y += .3;
-      if ((act === 'rests' || act === 'stays') && hypot(body.x - car.x, body.z - car.z) > LOST && !world.sees(body, .8)) restart();
+      if ((act === 'rests' || act === 'stays') && unseen(body) && unseen(start)) restart();
     },
     honk(distance, rhythm) {
       if (!['waits', 'begs', 'drives', 'rests'].includes(act) || comesAlong()) return;

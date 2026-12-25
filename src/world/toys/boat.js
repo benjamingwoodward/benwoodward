@@ -30,7 +30,7 @@ const FOLDS = [['left', .95], ['right', 1.18], ['stern', 1.42], ['bow', 1.66]], 
 const PATIENT = 2, PLAYS = 4;                          // seconds without anybody at the wheel until the wind comes, and the same for somebody who has steered before
 const OUTSIDE = 32;                                    // meters from the road, that is a good 20 from the shore. Further out the wind turns the boat back
 const SOAKS = 2.8;                                     // seconds until the paper is too soggy to carry a car
-const STEEP = .72, OPENS = .55, OUT = .9, INLAND = 6.5;                                                  // a beach: how much it may rise with every meter. Then the bow falls open, the car drives, and so many meters further it is ashore
+const STEEP = .72, OPENS = .55, OUT = .9, INLAND = 6.5;                                                  // a beach: how much it may rise with every meter. The bow falls open, the car drives, and so many meters further it is ashore
 const HALVES = [.22, .44], FLIES = .7, ARRIVES = .75;  // seconds: the boat is pressed flat, folded in half, once more, it flies to the roof, and so long that takes
 const GUST = 7.6;                                      // m/s. Then the wind takes the hat
 const LAUNCH = .42, TURNS = [['nose', .4], ['sides', .58], ['keel', .76]];                               // seconds: the boat has unfolded and rises, and it folds itself into a plane
@@ -47,13 +47,24 @@ const SEATS = {
 };
 const UPRIGHT = 1.25;                                  // times as far away in the upright picture of a phone, or the boat would not fit into it. There the small ones swim below the big one, not beside it
 
+// ---------- rocks. No car ever gets to them, so they are not among the solids
+const CLIFFS = -38, OVERHANG = 2.9;                    // north of this z the whole shore is a wall of smooth rock. It reaches out over the water until that is so many meters deep
+/** What stands in the sea and on the beaches further south: [x, z, radius, height of its top], in meters. The ones at [27.5, 66.5] and [23, 62.5] are the deck of the jetty at the start. */
+const ROCKS = [
+  [66, -31.5, 3, 2.5], [73, -33.5, 2, 1], [65, -28, 1.5, 2.5], [75, -31, .5, 1], [69.5, -19.5, 2, 2.5], [75.5, -14.5, 2.5, 1], [78.5, -13, 1, 1], [69, -10, 3, 2.5], [76.5, 1.5, 2, 1], [78.5, 3.5, .5, .5],
+  [69.5, 8.5, 1.5, 2.5], [69, 16, 2.5, 3.5], [72, 18, 1.5, 3], [76, 22.5, 2.5, 1], [74, 22, 1, 1], [78.5, 24.5, 1, 1], [67, 27, 2, 3], [60.5, 35.5, 1.5, 2], [64, 41, 1.5, .5], [66, 42.5, .5, .5],
+  [64, 47, 1, 1], [59, 44, 1, 1], [60.5, 45.5, 2.5, 1.5], [61.5, 46.5, 1.5, 1.5], [55.5, 42, 2, 1.5], [51, 49, 3, 2.5], [52, 52, 1, 2], [46, 55.5, 1, 1.5], [47.5, 66.5, 1, 1], [46.5, 66, 1.5, 1],
+  [40.5, 60.5, 1, 2], [40.5, 64.5, 1, 1.5], [41, 69, 3, 1.5], [36.5, 63.5, 4, 3], [33, 62, 1.5, 3], [27.5, 66.5, 3.5, 1.5], [27.5, 72, .5, 1], [23, 62.5, 2, 1.5], [24, 70, 2.5, 1], [-1.5, 71.5, .5, 1],
+  [-4, 69, 2, 1], [-8.5, 62, 1, .5],
+];
+
 // ---------- the block of ice
 const CUBE = { wide: 1.35, low: -.16, high: 2.25, long: 2.7, edge: .2 };                                 // meters around the car: half its width, its lower and upper side, half its length, and how wide its edges are
-const FREEZES = 1.15, LIFTS = 1.5, DRAFT = .55;           // seconds until it is frozen, and until the hand has put it down, and meters of it that are under water when it swims
+const FREEZES = 1.15, LIFTS = 1.5, DRAFT = .55;        // seconds until it is frozen, and until the hand has put it down, and meters of it that are under water when it swims
 const RESTS = .45, GLIDES = 6, BORED = 2.8, NEXT = 8;  // on the road: seconds that it stands still, until it breaks, the same without anybody at the pedal, and meters before a ring
 const AWAY = 9.2, OVER = 2.9;                          // meters from the camera to the block, and how much higher it is
 const WARNS = 1.1, SILENCE = .16, MELTS = 1.6;         // seconds between the first crack and the last, from there to the burst, and until all splinters are gone
-const FISH = [0, 1.58, -1.66], ROOF = [0, 2.25, 1.2], BIG = 1.4;                                          // where the fish is frozen in, and where it lands, in meters from the middle of the car, and how big it is, compared to fishOf
+const FISH = [0, 1.58, -1.66], ROOF = [0, 2.25, 1.2], BIG = 1.4;                                          // where the fish is frozen in and where it lands, in meters from the middle of the car, and how big it is, compared to fishOf
 const DROPS = .55, FLOPS = 1.75;                       // seconds after the burst: it is on the roof, and it leaves
 
 // ---------------------------------------------------------------- what is drawn on the sheet
@@ -385,7 +396,7 @@ function fishOf(bend) {
 
 // ---------------------------------------------------------------- for both
 
-const pose = new T.Object3D(), edge = {};
+const pose = new T.Object3D(), closest = {};             // the closest point of something solid
 pose.rotation.order = 'YXZ';
 
 /** The matrix of something at this place, turned like this. */
@@ -394,10 +405,14 @@ function posed({ x, y, z, yaw, pitch = 0, roll = 0 }, size = 1, up = 0, behind =
   return pose.matrix;
 }
 
+/** How high the wall of rock on the northern shore reaches here, about. It is lower at both ends. */
+const wall = (ground, x, z) => mix(-1, 2.7 + 2.7 * smooth(-28, -20, x) * smooth(42, 34, x), smooth(-4.4, -2.2, ground.height(x, z)));
+
 /** How high the things reach that stand within so many meters of this point, -Infinity: there are none. crowns: how much of the leaves of a tree counts. */
-function tallest({ solids }, x, z, wide, crowns = 0) {
-  let high = -Infinity;
-  for (const solid of solids.near(x, z)) if (!solid.off && outline(solid, x, z, edge).gap < wide + solid.crown * crowns) high = Math.max(high, solid.top);
+function tallest({ ground, solids }, x, z, wide, crowns = 0) {
+  let high = z < CLIFFS ? wall(ground, x, z) : -Infinity;
+  for (const solid of solids.near(x, z)) if (!solid.off && outline(solid, x, z, closest).gap < wide + solid.crown * crowns) high = Math.max(high, solid.top);
+  for (const [rockX, rockZ, r, top] of ROCKS) if (top > high && (x - rockX) ** 2 + (z - rockZ) ** 2 < (r + wide) ** 2) high = top;
   return high;
 }
 
@@ -449,9 +464,9 @@ function makeVoyage(world) {
   const hat = new T.Object3D(), turned = new T.Quaternion(), spring = (period, calms) => makeSpring({ period, calm: calm ? 1 : calms });
   hat.rotation.order = 'YXZ';
   const boat = { left: spring(.3, .42), right: spring(.3, .42), bow: spring(.32, .45), stern: spring(.32, .45) }, plane = { nose: spring(.26, .5), sides: spring(.26, .5), keel: spring(.3, .45), size: spring(.5, .7) };
-  const small = { thin: spring(.3, .6), first: spring(.34, .5), second: spring(.34, .5), open: spring(.42, .3) }, wants = {};                              // the folds of the boat, of the plane and of the hat, and where they want to go
-  const hull = { x: 0, z: 0, yaw: 0, v: 0, sx: 0, sz: 0, time: 0 }, lift = spring(.85, .42), heel = spring(1.1, .45), dips = spring(1.2, .4), turn = makeSoft(), nose = makeSoft();
-  const sheet = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, size: 1 }, flock = { ...sheet }, young = [], wake = [];                                     // where the paper is, where those that follow it in the air look, and these small ones
+  const small = { thin: spring(.3, .6), first: spring(.34, .5), second: spring(.34, .5), open: spring(.42, .3) }, wants = {};                              // the folds of the boat, the plane and the hat, and where they want to go
+  const hull = { x: 0, z: 0, yaw: 0, v: 0, sx: 0, sz: 0, time: 0 }, lift = spring(.85, .42), heel = spring(1.1, .45), dips = spring(1.2, .4), turn = makeSoft(), course = makeSoft();
+  const sheet = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, size: 1 }, flock = { ...sheet }, young = [], wake = [];                                     // where the paper is, what the small ones follow in the air, and they themselves
   const eye = [0, 0, 0], gaze = [0, 0, 0], seat = { around: makeSoft(), far: makeSoft(), up: makeSoft(), ahead: makeSoft(), y: makeSoft() };
   let act = null, t = 0, now = 0, told = 0;            // what goes on, since when, the same for the car, which moves in smaller steps, and how much of it has happened
   let count = 0, done = null, back = null, worn = null;                                                    // how often this has begun, what ends the show, what gives the camera back, and what takes the hat off
@@ -553,54 +568,64 @@ function makeVoyage(world) {
     back = watch({ at: () => eye, look: () => gaze, lens: 40, comes: .7, goes: 1.2, seconds: Infinity });
   }
 
+  /** How many meters too high the ground is here for the boat. */
+  const shallow = (x, z) => ground.height(x, z) + mix(.5, OVERHANG, smooth(CLIFFS + 4, CLIFFS, z));
+
   /** Keeps the hull in deep water and away from whatever stands in it. Returns whether it has touched something. */
-  function shores() {
-    let touches = false;
-    /** Something that is `deep` meters too close pushes the boat away. behind: where. */
-    const push = (nx, nz, deep, behind) => {
-      const into = hull.sx * nx + hull.sz * nz;
-      touches = true;
-      hull.x += nx * deep * .3; hull.z += nz * deep * .3;
+  function shores(dt) {
+    let touched = false;
+    /** Something that is `near` meters too close pushes the boat away, never faster than somebody walks. behind: where. */
+    const push = (nx, nz, near, behind) => {
+      const into = hull.sx * nx + hull.sz * nz, deep = Math.min(near, .5), goes = Math.min(deep * .3, 1.5 * dt);
+      touched = true;
+      hull.x += nx * goes; hull.z += nz * goes;
       if (into < 0) { hull.sx -= nx * into; hull.sz -= nz * into; hull.v *= .97; }
       hull.yaw += (nx * Math.cos(hull.yaw) - nz * Math.sin(hull.yaw)) * Math.sign(behind) * deep * .03;
     };
     for (const [right, behind] of [[0, -3.3], [0, 3.3], [-1.5, -1.2], [1.5, -1.2], [-1.5, 1.2], [1.5, 1.2]]) {
-      const [x, z] = at(right, behind), high = ground.height(x, z) + .5, e = .5;
+      const [x, z] = at(right, behind), high = shallow(x, z), e = .5;
       if (high > 0) {
         const gx = ground.height(x + e, z) - ground.height(x - e, z), gz = ground.height(x, z + e) - ground.height(x, z - e), long = Math.hypot(gx, gz) || 1;
-        push(-gx / long, -gz / long, Math.min(high / Math.max(long, .3), .5), behind);
+        push(-gx / long, -gz / long, high / Math.max(long, .3), behind);
       }
-      for (const solid of solids.near(x, z)) if (!solid.off && solid.top > -.2 && solid.bottom < 1.5 && outline(solid, x, z, edge).gap < .4) push(edge.nx, edge.nz, .4 - edge.gap, behind);
+      for (const solid of solids.near(x, z)) if (!solid.off && solid.top > -.2 && solid.bottom < 1.5 && outline(solid, x, z, closest).gap < .4) push(closest.nx, closest.nz, .4 - closest.gap, behind);
+      /** Is this point too close to something round? Then that pushes as well. */
+      const meets = (roundX, roundZ, r) => {
+        const dx = x - roundX, dz = z - roundZ, gap = Math.hypot(dx, dz) || .01, near = r + .4 - gap;
+        if (near > 0) push(dx / gap, dz / gap, near, behind);
+        return near > 0;
+      };
+      for (const [rockX, rockZ, r] of ROCKS) meets(rockX, rockZ, r);
       for (const one of boats) {
-        const { position, name } = one.object, dx = x - position.x, dz = z - position.z, gap = Math.hypot(dx, dz);
-        if (gap > one.r + .4) continue;
-        push(dx / gap, dz / gap, one.r + .4 - gap, behind);
-        if (hull.time > one.rocked) { one.rocked = hull.time + 1.5; place('start')?.life?.touch?.['boat paperboat']?.(name, position); }
+        const { position, name } = one.object;
+        if (!meets(position.x, position.z, one.r) || hull.time < one.rocked) continue;
+        one.rocked = hull.time + 1.5;
+        place('start')?.life?.touch?.['boat paperboat']?.(name, position);
       }
     }
-    return touches;
+    return touched;
   }
 
   function sail(dt, { steer, gas, brake }) {
-    const { s, distance } = road.nearest(hull.x, hull.z), home = road.at(s), outside = smooth(OUTSIDE - 5, OUTSIDE + 3, distance), keeps = 1 - Math.exp(-2.4 * dt), blows = outside * 4 * dt / distance;
+    const { s, distance } = road.nearest(hull.x, hull.z), home = road.at(s), outside = smooth(OUTSIDE - 5, OUTSIDE + 3, distance), keeps = 1 - Math.exp(-2.4 * dt), wind = outside * 4 * dt / Math.max(distance, 1);
     turn.follow(-steer * 1.15 * smooth(-1.2, 2.5, Math.abs(hull.v)) * (hull.v < -.3 ? -1 : 1), .55, dt);
     hull.time += dt;
     hull.v += ((gas - brake * .7) * 4.2 + .5 - hull.v * .65) * dt;
     hull.yaw += (turn.value + outside * 1.5 * clamp(wrap(Math.atan2(hull.x - home.x, hull.z - home.z) - hull.yaw), -1, 1)) * dt;
-    hull.sx = mix(hull.sx, -Math.sin(hull.yaw) * hull.v, keeps) - (hull.x - home.x) * blows; hull.sz = mix(hull.sz, -Math.cos(hull.yaw) * hull.v, keeps) - (hull.z - home.z) * blows;
+    hull.sx = mix(hull.sx, -Math.sin(hull.yaw) * hull.v, keeps) - (hull.x - home.x) * wind; hull.sz = mix(hull.sz, -Math.cos(hull.yaw) * hull.v, keeps) - (hull.z - home.z) * wind;
     hull.x += hull.sx * dt; hull.z += hull.sz * dt;
-    touches = shores();
+    touches = shores(dt);
   }
 
   /** The boat on the water. y: how high its floor wants to be, waves: 0 to 1. */
   function swims(dt, hands, y, waves) {
     if (calm) waves = 0;
     sail(dt, hands);
-    const at = hull.time;
+    const { time } = hull;
     lift.step(dt, y);
-    heel.step(dt, clamp(turn.value * hull.v * .035, -.16, .16) + waves * (.05 * Math.sin(at * 1.7 + hull.x * .3) + .02 * Math.sin(at * 2.9)));
-    dips.step(dt, clamp(hull.v * .008, -.04, .06) + waves * (.035 * Math.sin(at * 1.3 + hull.z * .3) + .02 * Math.sin(at * 2.3)));
-    return { x: hull.x, y: lift.value + waves * .06 * Math.sin(at * 1.5), z: hull.z, yaw: hull.yaw, pitch: dips.value, roll: heel.value, rolls: hands.gas * 6 };
+    heel.step(dt, clamp(turn.value * hull.v * .035, -.16, .16) + waves * (.05 * Math.sin(time * 1.7 + hull.x * .3) + .02 * Math.sin(time * 2.9)));
+    dips.step(dt, clamp(hull.v * .008, -.04, .06) + waves * (.035 * Math.sin(time * 1.3 + hull.z * .3) + .02 * Math.sin(time * 2.3)));
+    return { x: hull.x, y: lift.value + waves * .06 * Math.sin(time * 1.5), z: hull.z, yaw: hull.yaw, pitch: dips.value, roll: heel.value, rolls: hands.gas * 6 };
   }
 
   /** Every third time the paper gets soggy. The boat sinks deeper and deeper, sighs, and folds itself anew just in time. Returns whether it still sinks. */
@@ -619,7 +644,7 @@ function makeVoyage(world) {
 
   /** One more small boat comes up beside the big one, wherever there is room. */
   function hatches() {
-    const isOpen = ([x, z]) => ground.height(x, z) < -.3 && young.every(one => Math.hypot(one.x - x, one.z - z) > 2.4) && tallest(world, x, z, 1) < -.2;
+    const isOpen = ([x, z]) => shallow(x, z) < .2 && young.every(one => Math.hypot(one.x - x, one.z - z) > 2.4) && tallest(world, x, z, 1) < -.2;
     const [x, z] = BESIDE.map(([aside, behind]) => at(aside * side, behind)).find(isOpen) ?? [];
     if (x === undefined) return;
     const one = { x, y: -1, z, yaw: hull.yaw, pitch: 0, roll: 0, form: 'boat', fold: spring(.34, .45), rises: spring(.6, .4), phase: young.length * 1.9 };
@@ -643,14 +668,14 @@ function makeVoyage(world) {
 
   /** They swim behind the big boat. In the air they fly beside it. */
   function follows(dt) {
-    const swims = act === 'sails' || act === 'lands', form = swims ? 'boat' : 'plane', { x, y, z } = flock, soon = 1 - Math.exp(-3 * dt), cos = Math.cos(flock.yaw), sin = Math.sin(flock.yaw);
+    const afloat = act === 'sails' || act === 'lands', form = afloat ? 'boat' : 'plane', { x, y, z } = flock, soon = 1 - Math.exp(-3 * dt), cos = Math.cos(flock.yaw), sin = Math.sin(flock.yaw);
     if (act === 'flies' || act === 'leaves') Object.assign(flock, sheet);
-    else if (swims) Object.assign(flock, { ...sheet, y: sheet.y + 1.5, pitch: 0, roll: 0, size: 1 });
+    else if (afloat) Object.assign(flock, { ...sheet, y: sheet.y + 1.5, pitch: 0, roll: 0, size: 1 });
     else Object.assign(flock, { x: x - sin * 9 * dt, y: y + 3.6 * dt, z: z - cos * 9 * dt, pitch: .35, size: Math.max(flock.size - dt * smooth(1, .5, flock.size), 0) });
     young.forEach((one, i) => {
       const flat = one.fold.step(dt, one.form === form || t < i * .12 ? 1 : 0) < .1;
       if (flat && one.form !== form && t > .1) { one.form = form; play('fold', { at: one, pitch: 1.4 + i * .15, volume: .6 }); }
-      if (swims) return paddles(one, i, dt);
+      if (afloat) return paddles(one, i, dt);
       const [right, up, behind] = FLIGHT[i];
       one.x += flock.x - x + (flock.x + cos * right + sin * behind - one.x) * soon; one.y += flock.y - y + (flock.y + up - one.y) * soon; one.z += flock.z - z + (flock.z - sin * right + cos * behind - one.z) * soon;
       one.yaw += wrap(flock.yaw - one.yaw) * 2 * soon; one.pitch += (flock.pitch - one.pitch) * soon; one.roll += (flock.roll * 1.3 + .12 * Math.sin(t * 3 + one.phase) - one.roll) * soon;
@@ -676,12 +701,12 @@ function makeVoyage(world) {
   /** The boat slides up the beach, its bow falls open like that of a ferry, and the car drives out over it. */
   function lands(dt) {
     hull.yaw = mix(yaw, hull.yaw, Math.exp(-6 * dt));
-    const slides = clamp(hull.v * .35, .9, 2), d = slides * (1 - Math.exp(-now * hull.v / slides)), under = (d, least) => Math.max(ground.height(...at(0, -d)) + .05, least);
-    const front = under(d + 2.6, SWIMS), rear = under(d - 2.6, SWIMS), [x, z] = at(0, -d);
+    const slides = clamp(hull.v * .35, .9, 2), d = slides * (1 - Math.exp(-now * hull.v / slides)), sand = (d, least) => Math.max(ground.height(...at(0, -d)) + .05, least);
+    const front = sand(d + 2.6, SWIMS), rear = sand(d - 2.6, SWIMS), [x, z] = at(0, -d);
     Object.assign(sheet, { x, y: lift.step(dt, (front + rear) / 2), z, yaw: hull.yaw, pitch: dips.step(dt, Math.atan2(front - rear, 5.2)), roll: heel.step(dt, 0) });
     if (now < OUT) return { ...sheet };
     // Its wheels roll over the floor, over the bow and over the sand.
-    const since = now - OUT, goes = d + 6 * (since - .45 * (1 - Math.exp(-since / .45))), on = wheel => under(wheel, wheel < d + LONG ? sheet.y + Math.sin(sheet.pitch) * (wheel - d) : -9);
+    const since = now - OUT, goes = d + 6 * (since - .45 * (1 - Math.exp(-since / .45))), on = wheel => sand(wheel, wheel < d + LONG ? sheet.y + Math.sin(sheet.pitch) * (wheel - d) : -9);
     const nose = on(goes + 1.28), tail = on(goes - 1.28), [atX, atZ] = at(0, -goes);
     far = goes - d;
     return far > INLAND ? null : { x: atX, y: (nose + tail) / 2, z: atZ, yaw: hull.yaw, pitch: Math.atan2(nose - tail, 2.56), roll: 0, rolls: 6 };
@@ -705,9 +730,9 @@ function makeVoyage(world) {
         const { x, z, yaw, far } = points.at(-1), more = -bends * d / BEND, middle = yaw + more / 2;
         points.push({ x: x - Math.sin(middle) * d, z: z - Math.cos(middle) * d, yaw: yaw + more, far: far + d });
       }
-      const lands = points.at(-1).far;
+      const down = points.at(-1).far;
       for (const p of points) p.y = Math.max(above(world, p.x, p.z), Math.min(p.far * .5, 3.2));
-      for (let d = 1; d <= ROLLS; d++) points.push({ ...road.at(s - ROLLS + d), far: lands + d });
+      for (let d = 1; d <= ROLLS; d++) points.push({ ...road.at(s - ROLLS + d), far: down + d });
       const ends = points.at(-1).y;
       gently(points, points.map(({ y }) => y), CLIMBS, SETTLES).forEach((y, i) => { points[i].y = y; });
       const costs = cost + Math.max(...points.map(({ y }) => y)) * 1.2 + Math.max(points[0].y - 1.6, 0) * 4 + (points.at(-1).y - ends) * 8;
@@ -729,7 +754,7 @@ function makeVoyage(world) {
     if (far >= way[last].far - .05) return null;
     while (way[piece + 1].far < far) piece++;
     const a = way[piece], b = way[piece + 1], part = (far - a.far) / (b.far - a.far), slides = .9 * now * Math.exp(-2.5 * now), before = hull.yaw, low = smooth(1, 7, left);
-    hull.yaw = nose.follow(nose.value + wrap(way[Math.min(piece + Math.round(speed / 3), last)].yaw - nose.value), mix(.75, .4, smooth(.5, 1.2, now)), dt);
+    hull.yaw = course.follow(course.value + wrap(way[Math.min(piece + Math.round(speed / 3), last)].yaw - course.value), mix(.75, .4, smooth(.5, 1.2, now)), dt);
     turn.follow((hull.yaw - before) / dt, .3, dt);
     heel.step(dt, (clamp(turn.value * .42, -.6, .6) - world.hands.steer * .12 + .03 * Math.sin(now * 4)) * low);
     dips.step(dt, Math.atan2(b.y - a.y, b.far - a.far) * .85 * low + .04 * smooth(9, 3, left));
@@ -755,13 +780,13 @@ function makeVoyage(world) {
   function blows() {
     way = calm ? null : wayHome();
     if (!way) return returns();
-    const [here, there] = [side, -side].map(side => { const high = views(side); return { high, costs: high.reduce((sum, y, i) => sum + Math.max(y - way[i].y - SEATS.flies[2], 0), 0) }; });
+    const [here, there] = [side, -side].map(one => { const high = views(one); return { high, costs: high.reduce((sum, y, i) => sum + Math.max(y - way[i].y - SEATS.flies[2], 0), 0) }; });
     if (here.costs > there.costs * 1.2 + 4) { side = -side; clear = there.high; } else clear = here.high;
     go('flies');
     far = piece = speed = 0;
     for (const one in boat) wants[one] = 0;
     for (const one in plane) { plane[one].set(one === 'size' ? 1 : 0); wants[one] = plane[one].value; }
-    turn.set(0); nose.set(hull.yaw);
+    turn.set(0); course.set(hull.yaw);
     lift.set(lift.value - way[0].y);
     play('gust', { at: car });
     play('cloth', { at: car });
@@ -880,9 +905,9 @@ function makeVoyage(world) {
     },
     /** The plane slips away below the car and flies on alone. */
     leaves(dt) {
-      const free = smooth(.5, 1.6, t);
+      const part = smooth(.5, 1.6, t);
       speed += (13 - speed) * (1 - Math.exp(-3 * dt));
-      sheet.yaw += free * .5 * dt; sheet.pitch = .42 * free; sheet.roll = -.35 * free;
+      sheet.yaw += part * .5 * dt; sheet.pitch = .42 * part; sheet.roll = -.35 * part;
       sheet.x -= Math.sin(sheet.yaw) * speed * dt; sheet.z -= Math.cos(sheet.yaw) * speed * dt;
       sheet.y = Math.max(sheet.y + Math.sin(sheet.pitch) * speed * dt, ground.height(sheet.x, sheet.z) + .08);
       if (t > .5) wants.keel = 1;
@@ -990,7 +1015,7 @@ function makeCube(world) {
   const { car, drive, road, ground, look, stage, play, watch, shake, begin, found, calm } = world, spot = new T.Vector3();
   const ice = makeFolds(world, { name: 'ice', most: 150, fragment: ICE, uniforms: { uFrost: { value: 0 } }, transparent: true, depthWrite: false });
   const grown = makeSpring({ period: .9, calm: calm ? 1 : .5 }), swims = makeSpring({ period: .7, calm: calm ? 1 : .3 }), jump = makeJump();
-  const stone = { s: 0, side: 0, v: 0, drift: 0, angle: 0, turns: 1 };                                     // on the road: how far along it and beside its middle, how fast it goes both ways, how it is turned, and to which side it turns
+  const stone = { s: 0, side: 0, v: 0, drift: 0, angle: 0, turns: 1 };                                     // on the road: how far along it and beside its middle, how fast both ways, how it is turned, and to which side it turns
   const eye = [0, 0, 0], gaze = [0, 0, 0], stands = eye.map(() => makeSoft()), sees = eye.map(() => makeSoft()), usual = makeSoft();
   let act = null, t = 0, now = 0, done = null, back = null;                                                // the same as for the boat
   let count = 0, from = null, goal = null, lasts = 0;  // how often this has begun, where the water has frozen, where the hand puts the block down, and how many seconds that takes
@@ -1221,7 +1246,7 @@ function makeCube(world) {
     let best = null;
     for (let far = 4; far < 44; far += 2) for (let i = 0; i < 16; i++) {
       const b = { x: a.x + Math.cos(i * Math.PI / 8) * far, y: -.6, z: a.z + Math.sin(i * Math.PI / 8) * far };
-      if (ground.height(b.x, b.z) > -.7) continue;
+      if (ground.height(b.x, b.z) > -.7 || tallest(world, b.x, b.z, .6) > -.5) continue;
       let up = 2.4;
       for (let part = .1; part < .95; part += .1) {
         const x = mix(a.x, b.x, part), z = mix(a.z, b.z, part);

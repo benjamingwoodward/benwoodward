@@ -9,6 +9,7 @@ import { clamp, mix } from './moves.js';
 const WAITS = { s: 104, side: 3.3 };                   // the right side of the road, on the grass, where everybody who comes can see it
 const RUN = [[110, 3.2], [111.6, 4.9], [113.4, 2.9]], RUNS = 6, STOPS = 101;                       // from here they come running when they are three, so many m/s, and not further than there
 const NEAR = 45, SEES = 24, STAYS = 9;                 // meters: from here on it is awake, from here on it hops, and whoever was as close as this has met it
+const LATE = [108, 148];                               // road meters: whoever is here has gone by, or began behind it. Near Redo the road comes close once more, and that does not count
 const SIZE = 1.25, LARGE = 1.8, MOST = 3;              // how much larger it is than its model, and at the machine, which is seen from further away. And how many there are at most
 const FRONT = 2.2, REACH = 6.8;                        // meters: from the middle of the car to its ends, and how far it leaps to the side
 const HOP = { beat: 1, from: .3, long: .54, falls: 13 }, STEP = { beat: .36, from: .08, long: .26, falls: 26 };           // seconds and m/s²: one hop at the roadside, and one step when they run
@@ -209,7 +210,7 @@ export function create(world) {
       one.met ||= away < STAYS;
       one.still = one.met && speed < 1 ? one.still + dt : 0;
       if (!may()) return;
-      const leaps = ahead > 0 && aside < REACH && (ahead - FRONT) / speed < LEAPS + i * .06, passed = ahead < -3 && (one.met || world.here.s > WAITS.s + 4);
+      const { s } = world.here, leaps = ahead > 0 && aside < REACH && (ahead - FRONT) / speed < LEAPS + i * .06, passed = ahead < -3 && s < LATE[1] && (one.met || s > LATE[0]);
       if (!leaps && !passed && one.still < 2) return;
       if (leaps && !calm) { one.from.copy(one.box.position); play('whoosh', { at, pitch: 1.5 }); go(one, 'leaps'); } else comes(one);
     },

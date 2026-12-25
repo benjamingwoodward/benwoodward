@@ -22,7 +22,7 @@ with k.node('stick'):                                                           
     for s in (1, -1): block(k, .10, .16, .20, (s * .62, -.24, .0), col='char', m='metal')
     bow = [(0, .24 * math.cos(a) - .24, .33 - .24 * math.sin(a)) for a in (math.radians(v) for v in range(0, 181, 30))]
     k.tube([(0, 0, .62), *bow, (0, -.48, .46)], .085, col='walnut', n=6, round=False, m='wood', gloss=.4)
-    k.cyl(.11, .12, (0, 0, .58), col='gold', m='metal', gloss=.6, n=8, b=0); rod(k, (0, 0, .66), (0, 0, 3.38), .055, 'gold')
+    k.cyl(.11, .12, (0, 0, .58), col='gold', m='metal', gloss=.6, n=8, b=0); rod(k, (0, 0, .66), (0, 0, 2.78), .055, 'gold')
 
 with k.node('gull'):                                                                       # white as morning: they are seen in front of a black car, and against the light
     ring = lambda y, z, w, h: [(w * math.cos(a), y, z + h * math.sin(a)) for a in (math.radians(v) for v in range(0, 360, 60))]

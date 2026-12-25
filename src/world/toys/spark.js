@@ -1,51 +1,51 @@
-// "Could cause severe damage … if high enough voltage, prob not." That stands beside the machine on Ben's drawing from his childhood, and here the car can find out. Whoever honks near
-// the machine, touches it or drives under it is struck by its spark. In a cartoon one would see the skeleton now. Here one sees the plan: the car and the ground lose their paint and are
-// their own construction drawing for a moment. Then the pad behind the machine turns to its second page, and somebody keeps count.
+// "Could cause severe damage … if high enough voltage, prob not." That stands beside the machine on Ben's drawing from his childhood, and here the car can find out. Whoever passes
+// the machine for the first time is struck by its spark, and after that whoever honks near it, touches it or drives under it. In a cartoon one would see the skeleton now. Here one
+// sees the plan: the car and the ground lose their paint, and the hamster in the car (see rub.js) runs for its life. Then the pad behind the machine turns to its second page.
 // Each time more of the island is a drawing. A car that drives by itself is struck as well, once in every visit, and nothing slows it down.
 import * as T from 'three';
-import { breeze, makeSpring, smooth, wrap } from '../places/motion.js';
-import { makeSoft } from '../soft.js';
-import { clamp, mix } from './moves.js';
-import { makeBare } from './rub.js';
+import { breeze, smooth } from '../places/motion.js';
+import { mix } from './moves.js';
+import { cutaway } from './rub.js';
 
-const HEARS = 14, UNDER = 4.9, LEFT = 6.5;             // meters between the car and the coils: honking counts from here on, and driving under them. From here on it has left again
+const HEARS = 10, REACHES = 16;                        // meters between the car and the coils: so close it hears the horn, and so far the spark reaches at the view of the ring
+const UNDER = 4.9, LEFT = 6.5;                         // here the car drives under them, and here it has left again
 const LEANS = 17, NEAREST = 6;                         // meters: from here on the sparks lean toward the car, and from here on they lean as far as they can
 const TIRED = 7;                                       // seconds until it strikes again. Until then no spark hangs in front of the words, and then the first page of the pad is back
-const PASSES = { from: 49.5, to: 54, takes: .5 };      // the road meters where a car that drives by itself is struck, and the seconds that the spark follows it
+const PASSES = 56, LATE = 6, BESIDE = 5;               // the road meter where whoever passes is struck, how much later it may still happen, and how far beside the road that counts
+const RIDERS = [47, 51];                               // the road meters where it begins for a car that drives by itself, so that it is over before the next ring
+const LEAVES = 10.5;                                   // meters: whoever is so far away again has seen the second page, and takes the camera along
 
-const ROOF = [0, 1.9, .1], EXHAUST = [1.4, .8, 2.3];   // meters from the middle of the car. The cloud comes out beside it, because nobody would see it in front of its back, see spray.js
-const LIFTS = .34, SLIDES = .22;                       // meters that the car hangs above the ground in the spark, and in how many seconds it stops there
+const ROOF = [0, 1.9, .1], EXHAUST = [.5, .6, 2.5];    // meters from the middle of the car
+const LIFTS = .8, SLIDES = .22;                        // meters that the car hangs above the ground in the spark, and in how many seconds it stops there
 const CIRCLE = 4.6, PLACE = { x: 43.6, z: 28.6, r: 14 }, FAR = 30;                             // meters without paint: around the car, then the whole place, then everything
 const PATCH = 3.4, APART = 4.6, SPREADS = 15;          // large circles are made of small ones, this large and this far apart, so that the paint can come back from the car outward: this fast, in m/s
 
-// What happens when, in seconds after the honk.
-const CRACKS = .42, PULSES = [[0, .5], [.95, 1.42]];   // the spark strikes. From then on: when the paint is off
-const DROPS = CRACKS + 1.55, HOPS = DROPS + .4, SHAKES = HOPS + .62, BLINKS = [HOPS + .6, HOPS + .9], COUGHS = HOPS + 1.35, TURNS = COUGHS + 1.1, COUNTS = TURNS + 1.25, OVER = COUNTS + 1;
-const CLOSER = COUGHS + .1;                            // the camera comes closer to the pad
-const WIGGLES = [1.5, -2.7, 2.6, -2.2, 1.1];           // radians per second, one every tenth of a second: it shakes itself like a dog
+const CRACKS = .7;                                     // seconds that the sparks reach for the car until one strikes
+// From then on, in seconds: when the spark lets go, how long the hamster runs for its life, when the paint begins to come back, when the page is turned, when the car coughs, and when it is over.
+// Between the fall and the page one has time to look at the hamster, and the hamster at whoever did this to it.
+const DRIVEN = { drops: 1.6, runs: 1.6, heals: 2.3, turns: 2.7, coughs: 4.6, over: 5.6 }, RIDDEN = { drops: .9, runs: 1.5, heals: .6, turns: .8, coughs: 1.7, over: 2.2 };
 
-const PAD = { s: 62.4, side: -5 }, READER = { s: 49, side: 1.5 };                              // where the pad stands, and from where it is read
+const PAD = { s: 64, side: -5.2 }, READER = { s: 54.5, side: 4 };                              // where the pad stands, and from where it is read
 const TOP = 3.576, HIGH = 2.904, CUTS = [1.176, 1.152];                                        // meters: the upper edge of its pages, how high they are, and where the first one bends. See art/places/toys_drawing.py
-const TAKES = 1, FOLLOWS = .1;                        // seconds in which a page is turned, and how much later than its upper part the lower one comes
-const TRIES = 10;                                      // so many can be counted
+const TAKES = .8, FOLLOWS = .08;                       // seconds in which a page is turned, and how much later than its upper part the lower one comes
 
-const BOLTS = 6, NODES = 9;                            // how many sparks there are at most, and into how many pieces each is broken
+const BOLTS = 6, NODES = 8;                            // how many sparks there are at most, and into how many pieces each is broken
 const FLICKERS = .07;                                  // seconds until a spark takes another way
 
-export const finds = { spark: 'Then your car turned into a drawing' };
+export const finds = { spark: 'Then you met your engine' };
 
-/** A spark is a ribbon that always faces the eye. position: the number of its corner, the side of the ribbon, and which spark it is. uFrom, uTo: where it runs, and how wide it is there. */
+/** A spark is a ribbon that always faces the eye, and from far away it is no thinner than from ten meters. position: the number of its corner, the side of the ribbon, and which spark it is. uFrom, uTo: where it runs, and how wide it is there. */
 const VERTEX = /* glsl */`
 uniform vec4 uFrom[${BOLTS}], uTo[${BOLTS}]; uniform float uBeat; varying float vSide;
-vec3 wild(float n) { return fract(sin(vec3(n, n + 3.1, n + 7.7) * 12.9898) * 437.585) * 2. - 1.; }
-vec3 corner(int i, float n) {
+float wild(float n) { return fract(sin(n * 12.9898) * 437.585) * 2. - 1.; }
+vec3 corner(int i, float n) {                                                                     // it breaks out only across its way as the eye sees it. Otherwise it would be a knot where it comes toward the eye
   vec3 a = uFrom[i].xyz, b = uTo[i].xyz; float t = clamp(n / ${(NODES - 1).toFixed(1)}, 0., 1.);
-  return mix(a, b, t) + wild(n + float(i) * 17. + uBeat * 5.3) * distance(a, b) * .11 * smoothstep(0., .2, t) * smoothstep(1., .85, t);
+  return mix(a, b, t) + cross(b - a, normalize(cameraPosition - mix(a, b, .5))) * wild(n + float(i) * 17. + uBeat * 5.3) * .16 * smoothstep(0., .2, t) * smoothstep(1., .85, t);
 }
 void main() {
   int i = int(position.z); float n = position.x, wide = mix(uFrom[i].w, uTo[i].w, n / ${(NODES - 1).toFixed(1)});
   vec3 P = corner(i, n), along = corner(i, n + 1.) - corner(i, n - 1.), aside = normalize(cross(along, cameraPosition - P) + 1e-5);
-  vSide = position.y; gl_Position = wide > 0. ? projectionMatrix * viewMatrix * vec4(P + aside * position.y * wide, 1.) : vec4(2., 2., 2., 1.);
+  vSide = position.y; gl_Position = wide > 0. ? projectionMatrix * viewMatrix * vec4(P + aside * position.y * wide * max(distance(P, cameraPosition) / 10., 1.), 1.) : vec4(2., 2., 2., 1.);
 }`;
 const FRAGMENT = /* glsl */`
 varying float vSide;
@@ -55,7 +55,7 @@ void main() {
 }`;
 
 /** All sparks as one mesh. set(i, from, to, wide) shows one of them, hide(i) puts it out, without i all. */
-function makeSparks({ look, put, calm }) {
+function makeSparks({ look, stage, put, calm }) {
   const corners = [], index = [], some = () => Array.from({ length: BOLTS }, () => new T.Vector4()), uniforms = { uFrom: { value: some() }, uTo: { value: some() }, uBeat: { value: 0 } };
   for (let i = 0; i < BOLTS; i++) for (let n = 0; n < NODES; n++) {
     const first = corners.length / 3;
@@ -63,10 +63,11 @@ function makeSparks({ look, put, calm }) {
     if (n) index.push(first - 2, first - 1, first, first, first - 1, first + 1);
   }
   const shape = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(corners, 3)).setIndex(index);
-  const mesh = new T.Mesh(shape, look.material(VERTEX, FRAGMENT, { uniforms, transparent: true, depthWrite: false, side: T.DoubleSide })), { uFrom, uTo, uBeat } = uniforms;
-  mesh.frustumCulled = mesh.visible = false;
+  const mesh = new T.Mesh(shape, look.material(VERTEX, FRAGMENT, { uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true })), { uFrom, uTo, uBeat } = uniforms;
+  mesh.frustumCulled = mesh.visible = mesh.userData.shadow = false;
   mesh.renderOrder = 18;
   put(mesh);
+  stage.renderer.compileAsync(mesh, stage.camera, look.scene).catch(() => {});                   // the first picture with a spark should not have to wait for it
   let beat = 0;
   return {
     set(i, a, b, wide) { uFrom.value[i].set(a.x, a.y, a.z, wide); uTo.value[i].set(b.x, b.y, b.z, wide * .6); mesh.visible = true; },
@@ -76,30 +77,24 @@ function makeSparks({ look, put, calm }) {
 }
 
 export function create(world) {
-  const { car, road, ground, solids, stage, place, drive, watch, play, look, shake, begin, found, headlights, calm } = world, bare = makeBare(world);
-  const home = road.at(57, -5), from = new T.Vector3(), to = new T.Vector3(), sparks = makeSparks(world), tall = makeSpring({ period: .34, calm: .22, at: 1 });
-  let coils = null, moments = null, next = 0, time = 0, strikes = 0, tired = 0, count = 0, over = null, back = null, passed = false, struck = false;     // strikes: seconds that the spark still stands. struck: whoever only stands there afterwards is left alone
-  let patches = [], heals = null, healed = 0, idle = 0, leaning = false;                         // patches: circles without paint. heals: how many seconds ago the paint began to come back
-  let pad = null, pages = [], marks = [], turned = false, since = 0, stir = 0, wind = 0;         // since: how many seconds ago a page was turned. stir: how much the pages flap
-  const closer = makeSoft();                           // where the camera is between its two seats
+  const { car, road, ground, solids, stage, place, drive, play, look, shake, begin, found, bare, calm } = world, cut = cutaway(world), { engine, seat } = cut;
+  const home = road.at(57, -5), from = new T.Vector3(), to = new T.Vector3(), sparks = makeSparks(world);
+  let coils = null, moments = null, next = 0, time = 0, tired = 0, count = 0, over = null;        // moments: the show that goes on, and `next` the first one of them that is still to come
+  let strikes = 0, rides = false, views = false, passed = false, struck = false;                  // strikes: seconds that the spark still stands. views: a finger has asked for it at the view of the ring. struck: whoever only stands there afterwards is left alone
+  let patches = [], heals = null, healed = 0, idle = 0, leaning = false;                          // patches: circles without paint. heals: how many seconds ago the paint began to come back
+  let pad = null, pages = [], turned = false, since = 0, stir = 0, wind = 0;                      // since: how many seconds ago a page was turned. stir: how much the pages flap
 
   // ---------------------------------------------------------------- the pad
-  world.bring('toys_drawing', { pad: 1, page1: 1, page2: 1, page3: 1, mark: TRIES }).then(({ pad: [one], page1, page2, page3, mark }) => {
+  world.bring('toys_drawing', { pad: 1, page1: 1, page2: 1, page3: 1 }).then(({ pad: [one], page1, page2, page3 }) => {
     const { x, z } = road.at(PAD.s, PAD.side), reader = road.at(READER.s, READER.side), y = ground.height(x, z), yaw = Math.atan2(reader.x - x, reader.z - z);
     pad = one;
     pages = [...page1, ...page2, ...page3];
-    marks = mark;
     pad.position.set(x, y, z);
     pad.rotation.y = yaw;
-    pad.add(pages[0], ...marks);
+    pad.add(pages[0]);
     pages[0].add(pages[1]);
     pages[1].add(pages[2]);
     pages.forEach((part, i) => { part.visible = true; if (i) part.position.y = -CUTS[i - 1]; });
-    marks.forEach((stroke, i) => {                     // four beside each other, and the fifth across them
-      const five = Math.floor(i / 5), n = i % 5;
-      stroke.position.set(-1.22 + five * 1.3 + (n < 4 ? n * .2 : .66), TOP - HIGH + (n < 4 ? .60 : .52), .014);
-      if (n === 4) stroke.rotation.z = -1.05;
-    });
     solids.add({ at: [x, y, z], ax: [Math.cos(yaw), 0, -Math.sin(yaw)], w: 3.5, d: .3, h: 3.4 });
     pad.visible = true;
     lay();
@@ -120,14 +115,8 @@ export function create(world) {
     play('fold', { at: pad.position, pitch: yes ? 1 : .8, volume: yes ? 1 : .6 });
   }
 
-  /** One more try, and nothing has happened. */
-  function tally() {
-    const stroke = marks[Math.min(count, TRIES) - 1];
-    if (!stroke || stroke.visible) return;
-    stroke.scale.y = .02;
-    stroke.visible = true;
-    play('pencil', { at: pad.position });
-  }
+  /** The camera looks at the pad as well, 0 to 1. An upright picture is so narrow that the car would leave it. */
+  const show = (much, upright) => { if (pad) seat.turn({ x: pad.position.x, y: pad.position.y + TOP - HIGH / 2, z: pad.position.z }, stage.camera.aspect > 1 ? much : upright); };
 
   // ---------------------------------------------------------------- the paint
   /** Small circles that cover a large one. */
@@ -140,10 +129,11 @@ export function create(world) {
     return all;
   }
 
-  /** The paint goes. all: not only around the car, but as far as it goes this time. */
-  function strip(all) {
-    const here = { x: car.x, z: car.z, r: CIRCLE }, wide = all && !world.weak && !calm ? [null, null, PLACE, { ...here, r: FAR }][Math.min(count, 3)] : null;
-    patches = [here, ...wide ? cover(wide) : []].map(one => ({ ...one, far: Math.hypot(one.x - here.x, one.z - here.z) }));
+  /** The paint goes, each time as far as it goes this time. A car that drives on is a drawing until it has passed. */
+  function strip() {
+    const { s, side } = world.here, here = { x: car.x, z: car.z, r: CIRCLE }, wide = !rides && !world.weak && !calm ? [null, null, PLACE, { ...here, r: FAR }][Math.min(count, 3)] : null;
+    const way = rides ? [.3, .6, .9, 1.2, 1.5].map(t => ({ ...road.at(s + car.speed * t, side), r: PATCH })) : [];
+    patches = [here, ...way, ...wide ? cover(wide) : []].map(one => ({ ...one, far: Math.hypot(one.x - here.x, one.z - here.z) }));
     heals = null;
     bare(patches);
   }
@@ -162,151 +152,108 @@ export function create(world) {
   const paint = () => { heals = healed = 0; heal(1e-3); };
 
   // ---------------------------------------------------------------- the show
-  /** Where the camera stands and what it looks at: first it sees the car and the machine, and then over the car to the second page. comes: the seconds that it takes to get there. */
-  function film(comes) {
-    const soon = CRACKS + SLIDES, x = car.x + car.vx * soon, z = car.z + car.vz * soon, { s } = road.nearest(x, z, world.here.s);                       // where the spark will hold the car
-    const a = road.at(clamp(s - 6.6, 36, 53), 4.2), p = pad?.position ?? home, yaw = pad?.rotation.y ?? 0;
-    const first = { at: [a.x, a.y + 2.6, a.z], look: [mix(coils.x, x, .55), mix(coils.y - 1.4, car.y + 1.2, .45), mix(coils.z, z, .55)] };
-    const far = Math.hypot(x - p.x, z - p.z), aside = wrap(Math.atan2(x - p.x, z - p.z) - yaw), before = Math.abs(aside) < .9 && far > 3.4;
-    const way = before ? aside + yaw : yaw, u = Math.sin(way), w = Math.cos(way);                // from the pad to the camera
-    const away = before ? Math.min(far + 2.6, 10.5) : 9.4, left = before ? 2 * smooth(14, 10.5, far) : 0;                    // if the car is far away it goes past it, or the coils would hang in front of the words
-    const second = { at: [p.x + u * away - w * left, 0, p.z + w * away + u * left], look: [mix(p.x, x, before ? .06 : 0), p.y + 1.9, mix(p.z, z, before ? .06 : 0)] };
-    second.at[1] = Math.max(ground.height(second.at[0], second.at[2]), car.y) + (before ? 2.7 : 2);
-    const go = what => () => first[what].map((v, i) => mix(v, second[what][i], closer.value));
-    closer.set(0);
-    back = watch({ at: go('at'), look: go('look'), lens: 39, comes, goes: 1.1, seconds: OVER + 1 });
-  }
-
-  /** The camera returns to its place behind the car. */
-  function leave() { back?.(); back = null; }
-
   function gather() {
     play('crackle', { at: coils, pitch: 1.5 });
-    if (Math.cos(car.yaw - road.at(world.here.s).yaw) > 0) film(.9);
+    if (views) return;                                                                            // there the camera stays where it is
+    seat.sit();
+    show(.3, .1);
   }
 
   function crack() {
-    const { x, z, yaw, vx, vz, pitch, roll } = car, up = Math.max(car.y - ground.height(x, z), 0);
+    const { x, z, yaw, vx, vz, pitch, roll } = car, up = Math.max(car.y - ground.height(x, z), 0), { drops, runs } = rides ? RIDDEN : DRIVEN, p = drive.point(ROOF);
     count++;
-    strikes = DROPS - CRACKS;
+    strikes = drops;
     stir = 1;
-    if (!back) film(.01);                              // whoever comes down the road sees the machine from behind. To the other side it would be a long way through the trees, so with the spark there is a cut
-    const p = drive.point(ROOF);
+    strip();
+    engine.scare(runs);
     play('crackle', { at: p, pitch: .7 });
     play('crackle', { at: p });
-    look.burst?.('spark', 20, p, { wide: .5, out: 3, up: 2.6 });
+    look.burst?.('spark', 20, p, { wide: .5, out: 3, up: 2.6, ...rides && { vx, vz } });
+    if (rides || calm) return;
     shake(.4);
-    if (calm) return;
     drive.hold(t => {
       if (strikes <= 0) return null;
-      const slides = SLIDES * (1 - Math.exp(-t / SLIDES)), a = x + vx * slides, b = z + vz * slides, wild = Math.min(t * 8, 1);
+      const slides = SLIDES * (1 - Math.exp(-t / SLIDES)), a = x + vx * slides, b = z + vz * slides, wild = smooth(0, .12, t) * smooth(0, .2, strikes);                // it has to hang still when it is let go, or it would fly off as it trembles
       return {
-        x: a, y: ground.height(a, b) + up + LIFTS * smooth(0, .16, t) + .02 * wild * Math.sin(t * 71), z: b,
+        x: a, y: ground.height(a, b) + up + LIFTS * smooth(0, .2, t) + .02 * wild * Math.sin(t * 71), z: b,
         yaw: yaw + .03 * wild * Math.sin(t * 57), pitch: pitch + .03 * wild * Math.sin(t * 83 + 1), roll: roll + .05 * wild * Math.sin(t * 64),
       };
     }, { loose: 0, keeps: Infinity, ends: how => { if (how === 'taken') end(); } });
   }
 
-  /** The car is so shocked that it honks, a little late. */
-  function startle() {
-    if (!calm) drive.push({ y: 2.3 });
-    play('horn', { at: car });
-  }
-
-  /** A small cloud leaves the exhaust. */
+  /** The car has swallowed it, and what is left of it leaves the exhaust. */
   function cough() {
     const p = drive.point(EXHAUST);
-    if (!calm) drive.push({ pitch: .7 });
+    if (!rides && !calm) drive.push({ y: 1.6, pitch: .5 });
+    play('horn', { at: car });
     play('sneeze', { at: p });
-    look.burst?.('dust', 34, p, { wide: .22, out: .5, up: 3.2, colors: ['#ffffff', '#e4dfe8', '#bdb7c8'] });
+    look.burst?.('dust', 34, p, { wide: .22, out: .6, up: 3.2, colors: ['#5b5470', '#857e9b', '#c9c4d6'] });
   }
 
-  const SHOW = [
-    [0, gather], [CRACKS, crack], [CRACKS + PULSES[0][0], () => strip(false)], ...calm ? [] : [[CRACKS + PULSES[0][1], paint], [CRACKS + PULSES[1][0], () => strip(true)]], [CRACKS + PULSES[1][1], paint],
-    [HOPS, startle], ...calm ? [] : WIGGLES.map((roll, i) => [SHAKES + i * .1, () => drive.push({ roll })]), ...BLINKS.flatMap(t => [[t, () => headlights(2)], [t + .16, () => headlights(0)]]), [COUGHS, cough], [TURNS, () => { headlights(null); turn(true); }],
-    [COUNTS, tally], [COUNTS + .5, () => found('spark')], [OVER, () => end()],
+  /** What happens when. */
+  const story = ({ heals, turns, coughs, over }) => [
+    [0, gather], [CRACKS, crack], [CRACKS + heals, paint], [CRACKS + turns, () => { show(.75, .5); turn(true); }],
+    [CRACKS + coughs - .6, () => { if (!rides) show(.2, 0); }], [CRACKS + coughs, cough], [CRACKS + over, () => { found('spark'); end(); }],
   ];
-
-  /** A car that drives by itself gets a short one on its way, and the ground ahead of it is a drawing until it has passed. */
-  const PASS = [
-    [0, () => {
-      count++;
-      strikes = PASSES.takes;
-      stir = 1;
-      const p = drive.point(ROOF);
-      play('crackle', { at: p, pitch: .8 });
-      look.burst?.('spark', 14, p, { wide: .5, out: 3, up: 2.6, vx: car.vx, vz: car.vz });
-      heals = null;
-      patches = [.25, .55, .85, 1.15].map(t => ({ x: car.x + car.vx * t, z: car.z + car.vz * t, r: 3.6, far: 0 }));
-      bare(patches);
-    }],
-    [.75, () => turn(true)], [.95, paint], [1.6, tally], [2.2, () => { found('spark'); end(); }],
-  ];
-
-  function run(list) { moments = list; next = 0; time = 0; }
 
   /** The spark reaches for the car. */
   function strike() {
     if (moments || tired) return;
-    over = begin(end);
+    rides = world.rides;
+    views = !rides && !world.free;
+    if (views && Math.abs(car.speed) > .1) return;                                                // it is not at a view, something else has just been going on
+    over = begin(end, rides);
     if (!over) return;
+    passed ||= !views;
     struck = true;
-    run(calm && Math.abs(car.speed) > 3 ? PASS : SHOW);
+    moments = story(rides ? RIDDEN : DRIVEN);
+    next = time = 0;
   }
 
-  /** Somebody provokes the machine. */
-  function provoke() {
-    if (!coils || Math.hypot(car.x - coils.x, car.z - coils.z) > HEARS) return;
-    if (world.free) strike(); else if (world.rides && !moments && !tired) run(PASS);
-  }
-
-  /** Whoever drives on right away gets the answer sooner, while the pad is still in the picture. What has happened already is not repeated. */
-  function hurry() {
-    const shocked = time >= HOPS, coughed = time >= COUGHS;
-    if (turned) leave();
-    headlights(null);
-    run([...shocked ? [] : [[0, startle]], [.1, () => turn(true)], ...coughed ? [] : [[.5, cough]], [1.3, leave], [1.5, tally], [2, () => { found('spark'); end(); }]]);
-  }
+  const apart = () => Math.hypot(car.x - coils.x, car.z - coils.z);
 
   /** It is over, or has to stop. */
   function end() {
     moments = null;
     strikes = 0;
-    leave();
+    seat.leave();
     over?.();
     over = null;
     if (patches.length && heals === null) paint();
     sparks.hide();
-    headlights(null);
-    tall.set(1);
-    stage.carModel.shape();
     tired = TIRED;
   }
 
+  /** Is the car about to pass the machine for the first time? For whoever drives, the spark waits until the car is beside it. */
+  function passes() {
+    const { s, side } = world.here, { yaw } = road.at(s), fast = -Math.sin(yaw) * car.vx - Math.cos(yaw) * car.vz, late = (s + fast * CRACKS - PASSES) * Math.sign(fast);
+    return !passed && !tired && (world.rides ? s > RIDERS[0] && s < RIDERS[1] : Math.abs(side) < BESIDE && Math.abs(fast) > 1 && late > 0 && late < LATE);
+  }
+
   /** The sparks between the machine and the car, and those from its wheels to the ground. */
-  function shine(all) {
+  function shine() {
     const p = drive.point(ROOF), blinks = Math.floor(time / .11);
     for (let i = 0; i < 3; i++) {
       from.set(coils.x, coils.y + (i - 1) * .55, coils.z);
       to.set(p.x + (i - 1) * .45, p.y - (i - 1 ? .1 : 0), p.z + (i - 1) * .3);
-      if (i === 1 || (blinks + i) % 3) sparks.set(i, from, to, i === 1 ? .19 : .075); else sparks.hide(i);
+      if (i === 1 || blinks % 3 === i / 2) sparks.set(i, from, to, i === 1 ? .2 : .07); else sparks.hide(i);
     }
-    if (all) for (let i = 3; i < BOLTS; i++) {
+    if (!rides) for (let i = 3; i < BOLTS; i++) {
       const a = blinks * 2.4 + i * 2.1, q = drive.point([Math.sin(a) > 0 ? .8 : -.8, .35, Math.cos(a) * 1.7]), x = q.x + Math.sin(a) * .5, z = q.z + Math.cos(a) * .5;
       sparks.set(i, from.set(q.x, q.y, q.z), to.set(x, ground.height(x, z), z), .06);
     }
   }
 
   /** They lean toward the car, the closer it is the farther. */
-  function lean(dt, apart) {
+  function lean(dt, far) {
     idle -= dt;
     if (idle > 0) return;
-    const near = smooth(LEANS, NEAREST, apart);
+    const near = moments ? 1 : smooth(LEANS, NEAREST, far);
     leaning = !leaning && Math.random() < .4 + .6 * near;
     idle = leaning ? .10 + .08 * Math.random() : .06 + (.5 - .4 * near) * Math.random();
     sparks.hide();
     if (!leaning) return;
-    const p = drive.point(ROOF), some = far => (Math.random() - .5) * far;
+    const p = drive.point(ROOF), some = wide => (Math.random() - .5) * wide;
     for (let i = 0; i < 2; i++) {
       from.set(coils.x + some(.5), coils.y + some(.8), coils.z + some(.4));
       to.set(p.x, p.y, p.z).sub(from).setLength(.5 + (1.2 + 1.6 * Math.random()) * near).add(from);
@@ -320,7 +267,7 @@ export function create(world) {
     tick(dt) {
       coils ??= place('child')?.spot('arc');
       if (!coils) return;
-      const { free, rides, here } = world, apart = Math.hypot(car.x - coils.x, car.z - coils.z);
+      const far = apart();
       time += dt;
       wind += dt;
       tired = Math.max(tired - dt, 0);
@@ -329,34 +276,38 @@ export function create(world) {
       sparks.step(dt);
       if (since && (since += dt) > TAKES + pages.length * FOLLOWS) since = 0;
       lay();
-      for (const stroke of marks) if (stroke.visible && stroke.scale.y < 1) stroke.scale.y = Math.min(stroke.scale.y + dt / .16, 1);
       if (heals !== null) heal(dt);
+      cut.wants = passes();
       while (moments && next < moments.length && time >= moments[next][0]) moments[next++][1]();
       if (moments) {
-        if (strikes) shine(moments === SHOW); else sparks.hide();
-        if (moments !== PASS && !calm) { const high = tall.step(dt, strikes ? 1.1 : 1); stage.carModel.shape(1.5 - high / 2, high, 1.5 - high / 2); }
-        if (moments !== SHOW) return;
-        closer.follow(time > CLOSER ? 1 : 0, 1.1, dt);
-        if (time > DROPS && (world.hands.gas || world.hands.brake) && Math.abs(car.speed) > 2.5) hurry();
+        if (strikes) shine(); else if (time < CRACKS) lean(dt, far); else sparks.hide();
+        if (!rides && !views && turned && !since && far > LEAVES) { found('spark'); end(); }
         return;
       }
-      if (apart > LEFT) struck = false;
+      if (far > LEFT) struck = false;
       if (tired) return;
-      if (apart < LEANS) lean(dt, apart); else if (leaning) { leaning = false; sparks.hide(); }
+      if (far < LEANS) lean(dt, far); else if (leaning) { leaning = false; sparks.hide(); }
       if (turned && !since) turn(false);
-      if (free && apart < UNDER && !struck) strike();
-      if (rides && !passed && here.s > PASSES.from && here.s < PASSES.to) { passed = true; run(PASS); }
+      if (cut.wants || world.free && far < UNDER && !struck) strike();
     },
-    honk: provoke,
+    leave: () => sparks.hide(),
+    honk() { if (coils && apart() < HEARS) strike(); },
     /** A finger on the coils does what the horn does. When they cannot reach the car, they crackle as they always do. */
-    get things() { return coils ? [{ at: coils, r: 1.2, stays: true, touch() { provoke(); if (!moments) place('child').life.touch.arc(); } }] : []; },
+    get things() {
+      if (!coils) return [];
+      const far = apart();
+      return [{ at: coils, r: 1.2, stays: true, first: far < REACHES, touch() {
+        if (far < (world.free || world.rides ? HEARS : REACHES)) strike();
+        if (!moments) place('child').life.touch.arc();
+      } }];
+    },
     rest() {
       if (moments) end();
       patches = [];
       bare(patches);
       heals = null;
       tired = since = stir = 0;
-      turned = leaning = struck = false;
+      turned = leaning = struck = passed = cut.wants = false;
       sparks.hide();
       lay();
     },

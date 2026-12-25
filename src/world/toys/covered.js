@@ -5,13 +5,14 @@ import * as T from 'three';
 import { PAINT_LAYER } from '../look/crowd.js';
 import { smooth, wrap } from '../places/motion.js';
 import { makeSoft } from '../soft.js';
+import { readRoad } from './ahead.js';
 import { clamp, makeWay, mix } from './moves.js';
 
 const DEGREE = Math.PI / 180, GRAVITY = 13;            // m/s², as in ../drive.js
 const SUMMIT = 446, HOME = 443;                        // road meters: whoever rests beyond the first has seen the ending, and below the second the way to it begins anew, see `climbs` in ../visit.js
 const LONG = 6.6;                                      // meters: the pencil
 const SLEEPS = .62, LIES = .06, FOOT = [.8, -3.1, .3]; // it leans on the barrier from behind, so steep in radians, or lies there. And where its other end stands
-const HANGS = 3.4, SHUT = [.22, 1.9];                  // meters from the roof of the car up to the top of the umbrella, and how wide and tall the umbrella is when it is closed, see ../places/top.js
+const HANGS = 2.8, SHUT = [.22, 1.9];                  // meters from the roof of the car up to the top of the umbrella, and how wide and tall the umbrella is when it is closed, see ../places/top.js
 const ROOF = [0, 1.86, .1], AXLE = 1.275;              // meters: where the umbrella takes the car, and half the way between its axles
 /** Meters from the barrier along the drawn road: where it takes the car, where the car notices that there is no road any more, how far it goes for less motion, and where it is free again if the visitor changes their mind. */
 const BEGINS = -1.7, ENDS = 18.6, SHADE = 6, BACK = -4.4;
@@ -22,27 +23,30 @@ const LEAVES = .35, RETURNS = 1.2;                     // seconds in which the r
 const FALLS = 1.1;                                     // seconds that the pencil needs to fall down and to understand
 const STARES = 1.05, LOOKS = .6;                       // seconds that the car stands in the empty air, and how long before the end of them it looks down
 const LANDS = 452;                                     // the road meter where the umbrella puts it down: in the middle of the ring
-const LEAVE = 1.7;                                     // seconds that the gulls stay
+const RISES = 2.2, HANGING = 3;                        // seconds on the way to the poster, and for the poster
+const LEAVE = 3.4;                                     // seconds that the gulls stay
+const GUST = .95;                                      // seconds after it has caught the car, the wind turns the umbrella inside out
 
 /**
- * Where the camera stands (at), what it looks at (look, or else the car), and in how many seconds it goes there (slow): to the side, up and back. above: at first it looks so many meters higher,
- * because the umbrella needs room. car: where the car hangs by then.
- *   out       it keeps beside the car while that drives out, until it waits beyond the end of the drawing and a little below it. From there it sees the face of the car, behind it the pencil,
- *             and far behind both the lighthouse with its umbrella
- *   poster    it rises and flies over the pencil until it is in front of the barrier, and the car hangs in front of the rising sun, above the words
- *   home      it goes down the road, when everybody comes home
+ * What the camera sees. lens: in degrees. slow: seconds in which it gets there, to the side, up and back. goes: and how many until it is behind the car again.
+ *   out       it runs along on the left of the car, slower than the car at first, until it waits beyond the end of the drawing and a little below it. So the lighthouse is never behind the car. In
+ *             the end it sees the face of the car, behind it the pencil, and far behind both the umbrella that is going to help. For so many meters of the car on the drawing (t): where the
+ *             camera is, and what it looks at: ahead of the car on the road, and above it
+ *   poster    the car hangs in front of the rising sun, and beside it stands the sign that says why. car: where it hangs by then
  */
 const SHOTS = {
-  lens: 38,
-  out: { from: { at: [-11, 17.8, -11.5], look: [.5, 17.2, -8.8] }, at: [-1, 12.5, -29], look: [9.2, 16.8, -20], slow: [.5, .5, .5] },
-  poster: { at: [-5.6, 18.5, -2.5], slow: [1, .45, 1.05], above: 1.7, car: { x: 6.3, y: 18.65, z: -13.85, yaw: 1.2 } },
-  home: { at: [-17, 20.8, 6.5], look: [-6.4, 17.4, -2.7], slow: [1.1, 1.1, 1.1] },
+  lens: 46,
+  out: {
+    slow: [.5, .5, .5], goes: 1.3,
+    along: makeWay([{ t: -4, x: -10.5, y: 19.2, z: -2, ahead: 5, up: 2.2 }, { t: 3, x: -9.6, y: 18.2, z: -6.5, ahead: 4.5 }, { t: 10, x: -7, y: 15.4, z: -17, ahead: 3 }, { t: 17.6, x: .2, y: 12.6, z: -27.8, ahead: -2.8, up: 1.4 }]),
+  },
+  poster: { slow: [1, .45, 1.05], goes: 2.6, at: [-8.6, 17.5, -7.9], look: [.95, 18.75, 1.4], car: { x: -.55, y: 17.5, z: -13.7, yaw: -3.6 } },
 };
-/** The same for a phone that is held upright: its picture is narrow. */
+/** The same for a phone that is held upright: its picture is narrow. So there the camera goes on until it has the car, the pencil and the lighthouse behind each other, and the car hangs above the sign. */
 const UPRIGHT = {
-  ...SHOTS, lens: 46,
-  out: { ...SHOTS.out, from: { ...SHOTS.out.from, look: [1.3, 17.2, -9.9] }, look: [9.6, 16.8, -20.6] },
-  poster: { ...SHOTS.poster, car: { x: 4.2, y: 18.65, z: -11.8, yaw: 1.2 } },
+  lens: 46,
+  out: { ...SHOTS.out, along: makeWay([{ t: -4, x: -10.5, y: 19.2, z: -2, ahead: 4.5, up: 2.2 }, { t: 3, x: -9, y: 17.8, z: -10, ahead: 3 }, { t: 10, x: -4.5, y: 15.6, z: -23, ahead: 1.5 }, { t: 17.6, x: 1.6, y: 13.8, z: -32.2, ahead: -2.1, up: 1.4 }]) },
+  poster: { ...SHOTS.poster, at: [-9.4, 18, -7.5], look: [.3, 18.8, 1.3], car: { x: 1, y: 20, z: -11.1, yaw: -3.6 } },
 };
 
 /** What is different for whoever comes back. deep: how many meters the car falls. late: the umbrella had to hurry. oops: the pencil has a word to say, and then the wind turns the umbrella inside out. */
@@ -55,31 +59,6 @@ const ROUNDS = [
 export const finds = { covered: 'Then you drove past the end of the road' };
 
 // ---------------------------------------------------------------- the drawing
-
-/**
- * The road to the next island as it is drawn already, see ../look/drawing/next.js. Every row of its list is one piece of a line: both ends, each with the meters along the line, and
- * then its weight, when it begins, how long it takes and how long the line is (less than 0: its twin on the water). The road comes first, and its first two lines are its edges.
- */
-function readRoad(next) {
-  const { array } = next.geometry.attributes.from.data, lines = [];
-  let row = 0;
-  for (; array[row * 12 + 9] < .3; row++) {
-    const [x, y, z, meters, a, b, c, , weight, , , whole] = array.subarray(row * 12, row * 12 + 12);
-    if (whole < 0) continue;
-    if (!meters) lines.push({ weight, points: [[x, y, z]] });
-    lines.at(-1).points.push([a, b, c]);
-  }
-  const [left, right] = lines.map(({ points }) => points);
-  return {
-    lines, rows: row,
-    /** A point of the road: s meters from the barrier, side meters to the right of the middle, and so high above it. */
-    at(s, side = 0, up = 0) {
-      const i = clamp(Math.floor(s), 0, left.length - 2), f = s - i, l = left[i].map((one, k) => mix(one, left[i + 1][k], f)), r = right[i].map((one, k) => mix(one, right[i + 1][k], f));
-      const share = side / Math.hypot(r[0] - l[0], r[1] - l[1], r[2] - l[2]);
-      return l.map((one, k) => (one + r[k]) / 2 + (r[k] - one) * share + (k === 1 ? up : 0));
-    },
-  };
-}
 
 const round = (x, y, wide, high, from = 90, turn = 360) => Array.from({ length: 17 }, (_, i) => { const a = (from + turn * i / 16) * DEGREE; return [x + wide * Math.cos(a), y + high * Math.sin(a)]; });
 /** The letters that it knows, 1 high: how wide they are, and lines through points, to the right and up. */
@@ -139,7 +118,7 @@ function plan() {
   for (const letter of 'Oops') {
     const [wide, ...strokes] = LETTERS[letter];
     for (const [i, points] of strokes.entries()) {
-      const drawn = points.map(([u, up]) => { const right = (x + u) * 1.9; return [17 - right * .93, 1.9 - right * .37, 3 + up * 1.9 + .25 * Math.sin(x * 4)]; });
+      const drawn = points.map(([u, up]) => { const right = (x + u) * 1.9; return [19.4 - right * .93, 2.8 - right * .37, 3.8 + up * 1.9 + .25 * Math.sin(x * 4)]; });
       go(i ? .04 : .1, ...drawn[0]);
       trace(drawn, i || letter !== 'p' ? .2 : .1);
     }
@@ -148,8 +127,8 @@ function plan() {
   return { lines, way, ends, oops: t };
 }
 
-/** Three letters above it say that it sleeps. */
-const dreams = () => [[-1.7, 3, .42, .3], [-1.1, 3.55, .62, .9], [-.25, 4.3, .85, 1.5]].map(([side, up, size, begin]) => ({ points: LETTERS.z[1].map(([x, y]) => [FOOT[0], side + x * size, up + y * size]), begin, lasts: .4, weight: 1 }));
+/** Three letters above it say that it sleeps, so bold that they can be read from the car. */
+const dreams = () => [[-1.9, 2.8, .7, .3], [-1.25, 3.5, 1.05, .9], [-.3, 4.5, 1.5, 1.5]].map(([side, up, size, begin]) => ({ points: LETTERS.z[1].map(([x, y]) => [FOOT[0], side + x * size, up + y * size]), begin, lasts: .4, weight: 2.4 }));
 
 /** A mesh that draws these rows of a list like that of the next island. */
 function like(next, list, from, count) {
@@ -361,18 +340,20 @@ export function create(world) {
 
   // ---------------------------------------------------------------- the umbrella
 
+  /** How far it has closed again, gasping for breath, 0 to 1. */
+  const pants = since => (.5 - .5 * Math.cos(since * 11)) * smooth(.4, .8, since) * (1 - smooth(3.4, 4.2, since));
   const cloth = { hand: new T.Vector3(), tail: new T.Vector3() };                                 // where its handle is, and the direction from there to its top
-  /** The umbrella is so far on its way from the lighthouse (0) to the roof of the car (1), and so far open. Less than 0: the wind has turned it inside out. ahead: it flies with its handle ahead. */
-  function moveUmbrella(goes, open, ahead = 0) {
+  /** The umbrella is so far on its way from the lighthouse (0) to the roof of the car (1), and so far open. ahead: it flies with its handle ahead. wind: so far has the wind turned it inside out. */
+  function moveUmbrella(goes, open, { ahead = 0, wind = 0 } = {}) {
     const { umbrella: { object, home }, stick, top } = things, { hand, tail } = cloth, roof = drive.point(ROOF);
     hand.copy(home).y -= HANGS;
     tail.copy(hand).sub(roof).normalize().lerp(UP, 1 - ahead * smooth(0, .3, goes) * (1 - smooth(.75, 1, goes))).normalize();
     hand.lerp(roof, goes).y += 2 * Math.sin(Math.PI * goes);
     q.setFromUnitVectors(UP, tail);
-    const wide = open < 0 ? .94 : mix(SHUT[0], 1, open);
+    const wide = mix(SHUT[0], 1, open), tall = mix(mix(SHUT[1], 1, open), -.7, wind);
     object.quaternion.copy(q);
     object.position.copy(hand).addScaledVector(tail, HANGS);
-    object.scale.set(wide, open < 0 ? Math.min(open, -.05) : mix(SHUT[1], 1, open), wide);
+    object.scale.set(wide, Math.abs(tall) < .05 ? .05 : tall, wide);                              // nothing may be quite flat, or it has no light
     stick.position.copy(hand); stick.quaternion.copy(q);
     stick.visible = goes > 0;
     top.place.stirred = true;
@@ -380,21 +361,29 @@ export function create(world) {
   /** It has seen that coming: it shuts, and flies after the car. t: seconds until it has got it, less than 0. */
   function chases(t) {
     const quick = now.late ? .58 : .7;
-    moveUmbrella(clamp(1 + t / quick) ** 2, 1 - smooth(-quick - .25, -quick, t), 1);
+    moveUmbrella(clamp(1 + t / quick) ** 2, 1 - smooth(-quick - .25, -quick, t), { ahead: 1 });
+  }
+  /** It has got the car since so many seconds. The second time it had to run, and gasps for breath. The third time a gust turns it inside out, until it sets off home. */
+  function holds(since) {
+    const { late, oops } = now, open = smooth(0, .22, since) + .12 * Math.sin(since * 14) * Math.exp(-4 * since);
+    moveUmbrella(1, open - (late ? .4 * pants(since) : 0), { wind: oops ? smooth(GUST, GUST + .15, since) * (phase === 'returns' ? 1 - smooth(.15, .3, time) : 1) * (1 + .05 * Math.sin(since * 23)) : 0 });
   }
 
   // ---------------------------------------------------------------- two gulls
 
-  let birds = 0;                                       // seconds since they are there
-  /** They come by and look in: one sits on the hood, the other one flies beside a window. Then they fly on. */
+  let birds = 0;                                       // seconds since the first one has landed
+  const heads = [makeSoft(), makeSoft()], AWAY = [9, 5, 3];                                       // where they look, as a yaw. And where they come from and go: over the roof of the hut, so that they never fly across the car
+  /** They come to see what hangs there. One sits down on the sign, the other one on the pencil, and they put their heads together. When the car sets off home they fly on. */
   function flock(dt) {
-    const { gulls, wing } = things, chest = drive.point([0, 1.45, -.1]), t = birds += dt;
+    const { gulls, wing, sign: { object }, pencil } = things, t = birds += dt;
     gulls.forEach((gull, i) => {
-      const seat = drive.point(i ? [-2.05, 1.35, .85] : [-.2, 1.44, -1.5]), comes = 1 - smooth(-1.3, -.1 + .25 * i, t), goes = smooth(LEAVE + .3 * i, LEAVE + 1.9, t), sits = i ? 0 : 1 - smooth(.01, .08, comes + goes);
-      gull.visible = comes < 1 && goes < 1;
-      gull.position.set(seat.x - 11 * comes - 9 * goes, seat.y + 4.5 * comes + 6 * goes + .1 * Math.sin(t * 7 + i * 2) * (1 - sits), seat.z + (2 - 5 * i) * comes - 6 * goes);
-      const flies = smooth(.05, .4, comes) + smooth(0, .25, goes), x = mix(chest.x - seat.x, goes ? -9 : 11, clamp(flies)), z = mix(chest.z - seat.z, goes ? -6 : 5 * i - 2, clamp(flies));
-      gull.rotation.set(0, Math.atan2(x, z), .3 * sits * Math.sin(t * 3));                        // it puts its head on one side, and on the other
+      const seat = i ? v.set(0, 5.1, 0).applyQuaternion(pencil.quaternion).add(pencil.position) : v.set(-.95, 2.3, 0).applyQuaternion(object.quaternion).add(object.position);
+      const comes = 1 - smooth(-1.5, 0, t - .45 * i), goes = smooth(LEAVE + .2 * i, LEAVE + 1.9, t), away = comes + goes, sits = 1 - smooth(.01, .08, away), talks = t > 1.2 && t < 1.9 + .3 * i;
+      gull.visible = away < 1;
+      gull.position.fromArray(AWAY).multiplyScalar(away).add(seat).y += .6 * i + .1 * Math.sin(t * 7 + i * 2) * (1 - sits);
+      const [x, , z] = AWAY, flies = Math.atan2(x, z) + (comes ? Math.PI : 0), looks = Math.atan2(car.x - seat.x, car.z - seat.z) + (talks ? 1.2 * (1 - 2 * i) : 0), head = heads[i];
+      if (comes === 1) head.set(flies);
+      gull.rotation.set(-.25 * sits, head.follow(head.value + wrap((away > .1 ? flies : looks) - head.value), .35, dt), talks ? 0 : .3 * sits * Math.sin(t * 2.4 + i * 2), 'YXZ');
       for (const [k, side] of [1, -1].entries()) {
         const one = wing[i * 2 + k];
         one.position.x = side * .13 * sits;
@@ -487,21 +476,19 @@ export function create(world) {
       if (since < 0) return { x, y: y - GRAVITY / 2 * t * t, z, yaw };
       if (t > air.ends) return null;
       Object.assign(air, air.way(t - air.begins));
-      const swings = GRAVITY * caught / n * Math.exp(-3 * since) * Math.sin(n * since), puffs = late ? .3 * pants(since) : 0, sinks = oops ? 1.1 * smooth(.95, 1.4, since) * (1 - smooth(1.8, 3, since)) : 0;
+      const swings = GRAVITY * caught / n * Math.exp(-3 * since) * Math.sin(n * since), puffs = late ? .3 * pants(since) : 0, sinks = oops ? 1.1 * smooth(GUST, GUST + .45, since) * (phase === 'returns' ? 1 - smooth(.15, .9, time) : 1) : 0;
       return { x: air.x, y: air.y - swings - puffs - sinks, z: air.z, yaw: air.yaw + air.turn.follow(phase === 'hangs' ? -.5 * clamp(steer, -1, 1) : 0, .8, dt), rolls: gas * 9 };                       // the wheels still turn
-    }, { by: ROOF, loose: .8, keeps: Infinity, ends: how => { if (how !== 'dropped') gives(how); else lands(); } });
+    }, { by: ROOF, loose: .6, keeps: Infinity, ends: how => { if (how !== 'dropped') gives(how); else lands(); } });
     go('falls');
     play('slidedown', { at: car, pitch: late ? .8 : 1 });
   }
-  /** The umbrella had to run. How far it has closed again, gasping for breath, 0 to 1. */
-  const pants = since => (.5 - .5 * Math.cos(since * 11)) * smooth(.4, .8, since) * (1 - smooth(3.4, 4.2, since));
 
   function comesHome() {
-    const { home } = things.sign, { x, y, z, yaw } = road.at(LANDS);
+    const { x, y, z, yaw } = road.at(LANDS);
     go('returns');
-    fly([{ t: 1.3, x: home.x + .3, y: home.y + 2.95 + ROOF[1], z: home.z - .2, yaw: 1.8 }, { t: 2.9, x, y: y + ROOF[1], z, yaw: yaw + Math.PI }, { t: 3 }], true);
-    birds = Math.max(birds, LEAVE);
-    frame('home');
+    fly([{ t: 1.1, x: mix(air.x, x, .4), y: air.y + .5, z: mix(air.z, z, .4) }, { t: 2.6, x, y: y + ROOF[1], z, yaw: yaw - Math.PI }, { t: 2.7 }], true);
+    birds = Math.max(birds, LEAVE - .4);
+    follows();
     play('gust', { at: car, pitch: 1.2 });
   }
 
@@ -545,29 +532,30 @@ export function create(world) {
 
   // ---------------------------------------------------------------- the camera
 
-  const eye = [0, 1, 2].map(() => makeSoft()), aim = [0, 1, 2].map(() => makeSoft());
-  let shot = null, age = 0;                             // age: for how many seconds it has been this shot
-  /** The camera goes to one of SHOTS, or stays there. What it looks at is never far below or above the car. */
+  const eye = [0, 1, 2].map(() => makeSoft()), aim = [0, 1, 2].map(() => makeSoft());                     // aim: to the side and back it counts from the car, so the camera never loses it
+  let shot = null;
+  /** Where the camera would like to be now, and what it would like to look at. A soft value comes late, so it asks for what will be there by then. */
+  function wished() {
+    if (!shot.along) return shot;
+    const { way } = things, s = ride.s + ride.speed * shot.slow[0], { x, y, z, ahead, up } = shot.along(s), [a, , b] = way.at(s), [c, high, d] = way.at(s + ahead, 0, up);
+    return { at: [x, y, z], look: [c - a, high, d - b] };
+  }
+  /** The camera goes to one of SHOTS, or stays there. */
   function frame(name) {
-    const shots = world.stage.camera.aspect < 1 ? UPRIGHT : SHOTS;
-    if (shot !== shots[name]) age = 0;
-    shot = shots[name];
-    if (back || calm) return;
-    const goal = (a, b) => a.map((one, k) => mix(one, b[k], smooth(0, ENDS - 3, ride.s + ride.speed * SHOTS.out.slow[k])));                               // a soft value is late by this much
-    const from = () => goal((shot.from ?? shot).at, shot.at), looks = () => (shot.look ? goal((shot.from ?? shot).look, shot.look) : [car.x, 0, car.z]);
-    for (const [k, one] of from().entries()) eye[k].set(one);
-    for (const [k, one] of looks().entries()) aim[k].set(one);
+    const { [name]: next, lens } = world.stage.camera.aspect < 1 ? UPRIGHT : SHOTS;
+    if (calm || back && shot === next) return;
+    shot = next;
+    if (!back) { const { at, look } = wished(); for (const k of [0, 1, 2]) { eye[k].set(at[k]); aim[k].set(look[k]); } }
     let then = 0;
     back = watch({
       at(t) {
-        const dt = Math.min(t - then, .1), to = looks(), above = (shot.above ?? 0) * (1 - smooth(1, 2.4, age += dt));
+        const dt = Math.min(t - then, .1), { at, look } = wished();
         then = t;
-        to[1] = clamp(to[1], car.y + 1.25 + above, car.y + 3.2) + (phase === 'falls' && now.oops ? 1.3 : 0);         // an umbrella that is inside out is taller
-        aim.forEach((one, k) => one.follow(to[k], phase === 'falls' ? .25 : shot.look ? shot.slow[k] : .4, dt));
-        return from().map((one, k) => eye[k].follow(one, shot.slow[k], dt));
+        for (const k of [0, 1, 2]) { eye[k].follow(at[k], shot.slow[k], dt); aim[k].follow(k === 1 ? Math.min(look[k], car.y + 3.2) : look[k], phase === 'falls' ? .25 : shot.slow[k], dt); }
+        return eye.map(one => one.value);
       },
-      look: () => aim.map(one => one.value), lens: shots.lens, comes: 2.2, goes: 1.3, seconds: 30,
-    });
+      look: () => [car.x + aim[0].value, aim[1].value, car.z + aim[2].value], lens, comes: 2.2, goes: shot.goes, seconds: 30,
+    }) ?? back;
   }
 
   /** It is behind the car again. */
@@ -605,41 +593,38 @@ export function create(world) {
       if (left < LOOKS && left + dt >= LOOKS) { world.headlights(1); play('plink', { at: car }); }
     },
     falls(dt) {
-      const since = air.time - falling(), { late, oops } = now, passes = t => since > t && since - dt <= t;
+      const since = air.time - falling(), { oops } = now, saved = oops ? GUST + .65 : .7;
       moveSign(dt, since < .3 ? ASIDE : 0);
       if (since < 0) { stands(dt, smooth(0, .3, time)); chases(since); return; }
       if (since - dt < 0) { play('fump', { at: car }); shake(.5); }
-      if (oops && passes(.95)) { play('gust', { at: car }); play('rip', { at: car, pitch: .6, volume: .5 }); }
-      if (oops && passes(1.75)) { play('fump', { at: car, pitch: 1.15 }); shake(.3); }
-      const saved = oops ? 2 : 1.1, opens = smooth(0, .22, since) + .12 * Math.sin(since * 14) * Math.exp(-4 * since), flips = oops ? smooth(.95, 1.1, since) * (1 - smooth(1.7, 1.85, since)) : 0;
-      moveUmbrella(1, late ? opens - .4 * pants(since) : mix(opens, -.7 + .08 * Math.sin(since * 40), flips));
+      if (oops && since > GUST && since - dt <= GUST) { play('gust', { at: car }); play('rip', { at: car, pitch: .6, volume: .5 }); shake(.3); }
+      holds(since);
       if (since < saved - .65) stands(dt, 1 - smooth(.1, .5, since)); else tidies(dt);
       if (since < saved) return;
       go('rises');
       frame('poster');
-      fly([{ t: 1.9, ...shot.car, y: shot.car.y + ROOF[1] }]);
-      birds = -2.3;
+      fly([{ t: RISES, ...shot.car, y: shot.car.y + ROOF[1] }]);
+      birds = -RISES - .5;
       play('gust', { at: car, pitch: .8 });
     },
     rises(dt) {
       floats(dt);
-      if (time > 2) { go('hangs'); world.say(now.words); }
-      else if (world.hands.brake > .3) comesHome();
+      if (time > RISES) { go('hangs'); world.say(now.words); }
     },
     /** The picture to remember. */
     hangs(dt) {
       floats(dt);
-      if (time > 3.2 || world.hands.brake > .3) comesHome();
+      if (time > HANGING || world.hands.brake > .3) comesHome();
     },
     returns(dt) {
       floats(dt, 1.5 - Math.abs(time - 1.2) * 3);
+      if (now.oops && time > .15 && time - dt <= .15) { play('fump', { at: car, pitch: 1.15 }); shake(.3); }
     },
     /** The umbrella lets go, and flies home. */
     lands(dt) {
       moveSign(dt, 0);
       tidies(dt, true);
       moveUmbrella(smooth(0, 1, 1 - (time - .15) / 1.3), 1 - smooth(0, .3, time) * (1 - smooth(1.4, 1.7, time)));
-      if (time > 1) follows();
       if (time > 1.75) { closes(); found('covered'); }
     },
     /** For whoever prefers less motion: the car waits on the drawing, and the umbrella comes and opens above it. */
@@ -666,8 +651,8 @@ export function create(world) {
   /** The umbrella holds the car in the air, and everybody down there does as if nothing had happened. */
   function floats(dt, ducks = 0) {
     moveSign(dt, 0, { ducks: clamp(ducks) });
-    tidies(dt);
-    moveUmbrella(1, now.late ? 1 - .4 * pants(air.time - falling()) : 1);
+    if (pen.old < 1 || pen.turn < SLEEPS - .01) tidies(dt, step.value < .5); else sleeps(dt);
+    holds(air.time - falling());
     flock(dt);
   }
 

@@ -87,8 +87,6 @@ for i, (a, b) in enumerate(zip(CUTS, CUTS[1:])):         # the page on top of it
         if i == 1: script(('could', 'cause'), 2.24, (0, -.22), .066, S); script(('severe',), 1.24, (-.10, -.69), .066, S)
         if i == 2: script(('damage',), 1.62, (.02, -.20), .066, S)
 
-with k.node('mark'), k.at(k=BIG): ribbon(k, upright(0), [(.02, 0), (-.02, -.19), (.012, -.43)], .08, INK, 9, .012)          # one more try. It is counted at the bottom of the page
-
 
 # ---------- what drives the car ----------
 FUR, CREAM, ROSE = '#eb9a3c', '#fff0d8', '#f2919c'
@@ -106,10 +104,10 @@ with k.node('hamster'), k.at(k=BIGGER):                 # it stands on the groun
         k.ball(.066, (s * .058, -.222, .196), col=CREAM, n=2, **lit); k.ball(.027, (s * .092, -.250, .268), col=INK, n=1, m='sign')
         k.ball(.054, (s * .086, -.125, .338), k=(1, .45, 1), col=FUR, n=2, **lit); k.ball(.036, (s * .087, -.146, .340), k=(1, .35, 1), col=ROSE, n=1, **lit)
 
-with k.node('paw'), k.at(k=BIGGER):                     # hangs from its hip
+with k.node('hamster_paw'), k.at(k=BIGGER):                     # hangs from its hip
     k.tube([(0, 0, .02), (0, .006, -.075)], [.040, .026], col=FUR, n=5, round=False, **lit); k.ball(.034, (0, -.016, -.084), k=(.9, 1.5, .62), col=ROSE, n=1, **lit)
 
-with k.node('fright'), k.at(k=BIGGER):                  # its hair stands on end, and it cannot believe its eyes
+with k.node('hamster_hair'), k.at(k=BIGGER):                  # its hair stands on end, and it cannot believe its eyes
     for i in range(HAIRS):
         z = 1 - 1.45 * (i + .5) / HAIRS; a = i * 2.39996; d = np.array((math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)); out = d / HALF; out /= np.linalg.norm(out)
         if d[1] < -.72: continue                        # its face stays free

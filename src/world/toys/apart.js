@@ -1,6 +1,6 @@
 // The page of the giant notebook waits for a car. Whoever drives onto it becomes a drawing: the car slides apart into all its parts, in straight lines, like in an old workshop manual,
 // and then everything flies home. One screw is left over. Everybody who ever took something apart knows this screw. The pencil asks itself whether the car needs it, "prob not",
-// and right after that the exhaust drops off.
+// and right after that the exhaust drops off. Every third time it is the spare wheel that comes home to the wrong place. A hop of the car puts all of that right again.
 import * as T from 'three';
 import { makeJump, makeSpring, smooth, wrap } from '../places/motion.js';
 import { makeSoft } from '../soft.js';
@@ -24,28 +24,30 @@ const WALKS = { from: 34, to: 44, far: 1.5, hop: .5, high: .16 };               
 const PULLS = 5.6, CLICK = .8;                         // how strongly the drawing pulls the car in, and seconds until it sits in it
 const HANGS = .42, CLOSER = .5;                        // meters: what has no wheels under it any more hangs this high. For visitors who prefer less motion the camera stays behind the car, so the parts go only so much of their way
 const LEAVES = .15, BEATS = .048, SLIDES = .75;        // seconds until the first part leaves, between two of them, and until one is out there
-const STILL = .95;                                     // seconds in which nothing moves
+const STILL = .9;                                      // seconds in which nothing moves
 const FIRST = .16, FASTER = .86, LID = .34;            // seconds between the first two clacks, how much shorter every next pause is, and how long the roof waits as the last one
 const HURRIES = .42;                                   // seconds in which everything is home if somebody wants to drive on
 const CALLS = .2, HOLDS = 3;                           // seconds that a pedal is pressed for that, and as long if it was pressed already when the page took the car
 const SHAKES = [.2, .7], NEARS = .35, LOSES = .9;      // seconds after the lid: the car shakes itself, the camera comes closer, and something falls out
-const SILENT = .6, SEES = 1.15, LATER = .5;            // seconds of silence after the last word, then the exhaust drops, and so long everybody looks at it. Whoever did not wait for that hears it behind them so many seconds later
+const SILENT = .55, SEES = 1.05, LATER = .5;           // seconds of silence after the last word, then the exhaust drops, and so long everybody looks at it. Whoever did not wait for that hears it behind them so many seconds later
+const LASTS = 22;                                      // seconds of driving, then everything is tight again, also without a hop
 const LENS = 30, EYES = {                              // degrees, and where the camera stands on the page, in a wide picture and in a tall one: far for the parts, near for a screw on the paper, rear for what drops off behind the car, and nose for a wheel that sits there
   wide: { far: { at: [5.4, 6.7, 8.4], look: [0, 1.35, 0] }, near: { at: [-.5, 4.9, 6.9], look: [-.7, .15, 1.75] }, rear: { at: [-1.9, 4, 6.3], look: [-1.75, .25, 1.35] }, nose: { at: [6.2, 3.5, 5.6], look: [1.9, .75, .35] } },
-  tall: { far: { at: [10.2, 14.1, 9.7], look: [.1, 1.4, 0] }, near: { at: [-.5, 7, 7.5], look: [-.85, .1, 1.2] }, rear: { at: [-1.7, 5.9, 7], look: [-1.7, .2, 1] }, nose: { at: [7.7, 4.5, 7.4], look: [1.9, .75, .35] } },
+  tall: { far: { at: [10.2, 14.1, 9.7], look: [.1, 1.4, 0] }, near: { at: [-.35, 8, 8.4], look: [-.75, .1, 1.2] }, rear: { at: [-.7, 7.7, 8.1], look: [-.85, .2, 1.1] }, nose: { at: [7.7, 4.5, 7.4], look: [1.9, .75, .35] } },
 };
+const FRONT = .6;                                      // radians: about there the camera stands in front of the page, 0 is in the middle
 const RISES = 7;                                       // meters: so much higher the paper planes of the notebook fly meanwhile, or they would cross the picture
 
 // What the pencil has to say, line by line, in the pixels of Ben's drawing around the screw. It writes with the hand that they had as a child: the letters of the question are traced from
 // "need to get second coil off", and the answer is the end of the safety note, see DRAWING in art/places/child.py. That stands on the page behind as well
-const NOTE = { x: -2, z: 2.2, yaw: 2.5 * DEGREE }, LETTERS = [.0138, .0145], ORIGIN = [207, 725], PEN = { color: [35, 80, 196], wide: .07, speed: 15 };
-const QUESTION = '277,670 278,683 280,695|280,692 282,684 286,679 291,678 295,682 298,689 301,696|309,695 316,692 322,688 322,683 317,681 311,685 310,692 315,697 323,698|333,698 340,696 346,692 346,687 341,684 335,688 334,696 339,702 348,703|369,682 362,682 356,689 354,697 358,703 364,700 369,690|365,661 368,675 369,689 370,703|394,690 395,697 397,704|392,680 392.6,680.6|411,661 417,675 421,690 424,704|404,685 413,680 421,676 429,675|441,676 441,668 444,664 452,661 460,663 463,670 461,677 456,682 453,686 453,691|454,703 454.6,703.6';
+const NOTE = { x: -2, z: 2.2, yaw: 2.5 * DEGREE }, LETTERS = [.0138, .0145], ORIGIN = [207, 725], PEN = { color: [35, 80, 196], wide: .07, speed: 17 };
+const QUESTION = '277,670 278,683 280,695|280,692 282,684 286,679 291,678 295,682 298,689 301,696|309,695 316,692 322,688 322,683 317,681 311,685 310,692 315,697 323,698|333,698 340,696 346,692 346,687 341,684 335,688 334,696 339,702 348,703|369,682 362,682 356,689 354,697 358,703 364,700 369,690|365,661 368,675 369,689 370,703|393,683 395,694 397,704|391,672 391.6,672.6|411,658 417,673 421,689 424,704|403,680 412,675 421,671 430,670|441,676 441,668 444,664 452,661 460,663 463,670 461,677 456,682 453,686 453,691|454,703 454.6,703.6';
 const ANSWER = '283,746 286,761 292,774|283,746 290,738 295,740 298,744 299,751 298,755 291,759 287,755|306,735 313,757|307,739 313,730 320,726|329,731 321,735 319,742 321,745 328,748 335,744 336,740 335,734 329,731|335,721 347,756|343,742 351,739 354,741 357,746 357,751 355,755 347,756|377,748 384,750 391,761|388,756 390,746 392,741 398,741 404,749|419,740 413,742 411,746 412,753 416,754 420,755 424,754 428,748 427,742 419,740|431,725 447,753|430,738 450,726|454.7,753.4 455.2,754';
 const UNDERLINE = '300,777 340,770 400,769 446,765|320,787 360,781 420,779', STRIKE = '279,763 320,744 362,730|360,741 318,757 288,772';
 const CHECK = '0,10 10,22 36,-16', CHECKED = { x: 4.8, z: -1.4, size: [.031, .046] };
 const CIRCLE = Array.from({ length: 23 }, (_, i) => { const a = -2.2 - i / 22 * 6.9; return [(.8 + .03 * Math.sin(i * .9)) * Math.cos(a), (.54 + .015 * i / 22) * -Math.sin(a)]; });
 const CORNER = { x: -3.75, z: 2.6, lean: [-.16, .1] }, DODGES = 2.3;                              // where the pencil waits, how it is held, and how high it hops if a car comes too close
-const WRITES = [.42, .34], LISTENS = [-.34, -.2];      // how it is held while it writes, and when something has dropped off at the back of the car
+const WRITES = [.42, .34], PROUD = [0, 0], LISTENS = [-.22, -.12], ASIDE = .25;                   // how it is held while it writes, when it is done, and when something has dropped off at the back of the car. So many meters behind the last word it waits for applause
 const FLIES = .45, TAPS = { every: .25, high: .16 };   // seconds that it needs to where the next line begins. While it thinks, it taps on the paper every so many seconds, and lifts so many meters for that
 const STROKE = .26;                                    // seconds between two sounds of it
 const SPOTS = [[.02, .06, -.35], [-.12, -.24, -.1], [.12, .33, -.2], [-.42, .16, .9], [.42, -.14, -1.1]];                                       // where the screws come to rest, all of them in the same circle, and how they lie there
@@ -56,13 +58,16 @@ export const finds = { apart: 'Then the car had one screw left over' };
 export function create(world) {
   const { car, drive, solids, floor, ground, stage, play, watch, shake, begin, found, calm } = world;
   const page = new T.Group(), note = new T.Group(), goal = { x: PAGE.x, y: PAGE.y, z: PAGE.z, yaw: PAGE.yaw - HALF }, cos = Math.cos(PAGE.yaw), sin = -Math.sin(PAGE.yaw);
-  const jolt = makeSpring({ period: .24, calm: .32 }), pops = makeSpring({ period: .5, calm: .38 }), closer = makeSoft(), turns = makeSoft(), room = makeSoft(), walks = makeSoft(), fright = makeJump(), middle = new T.Vector3();
+  const jolt = makeSpring({ period: .24, calm: .32 }), pops = makeSpring({ period: .5, calm: .38 }), fright = makeJump();      // how far the car goes down when a part comes home, how far the paper car stands up, and the pencil when something drops
+  const closer = makeSoft(), turns = makeSoft();       // how far the camera has come closer, and from there to the back of the car
+  const room = makeSoft(), walks = makeSoft(), middle = new T.Vector3();                         // how far the paper planes have made room, and how far the paper car has gone along with somebody
   let models = null, exploded = null, stray = null, exhaust = null, hand = null, ready = false;   // the car in parts, its spare wheel, its exhaust, and who moves the pencil
-  let phase = null, clock = 0, over = null, back = null, armed = true, tired = 0, shaken = 0;
+  let phase = null, clock = 0, shaken = 0;             // what happens right now, one of `tell`, for how many seconds already, and how far the car leans while it shakes itself
+  let over = null, back = null, armed = true, tired = 0;                                          // what ends the show and the view from aside, has the car been somewhere else since the last time, and seconds until it may play again
   let bowed = 0, folded = true, covered = false;       // the paper car: seconds since it has bowed, does it lie down for a real one, and is it under that
   let homes = null, slid = 0, landed = 0, lost = null;                                            // when every part is home again, how many have left, how many are home, and what is left over by now: a 'screw' or the spare 'wheel'
   let released = false, wants = 0;                     // has the pedal been let go since the page took the car, and for how many seconds is it pressed
-  let count = 0, screws = 0, writes = null, falls = null;                                       // how often it has played, how many screws lie there, what the pencil is writing, and the screw that has not come to rest yet
+  let count = 0, screws = 0, writes = null, falls = null, driven = 0;                           // how often it has played, how many screws lie there, what the pencil is writing, the screw that has not come to rest yet, and for how many seconds the car has been driving with something loose
 
   /** A point of the page on the island, [x, z]. */
   const onPage = (x, z) => [PAGE.x + x * cos - z * sin, PAGE.z + x * sin + z * cos];
@@ -136,7 +141,7 @@ export function create(world) {
 
   /** What it draws the first, the second time and so on: [seconds that it thinks before, lines]. */
   const THINKS = [
-    () => [[.95, draw([CIRCLE])], [.12, word(QUESTION)], [.8, word(ANSWER)]],
+    () => [[.8, draw([CIRCLE])], [.12, word(QUESTION)], [.8, word(ANSWER)]],
     () => [[1.4, word(UNDERLINE)]],
     () => [[1.5, draw(readLines(CHECK, CHECKED.size).map(line => line.map(([x, z]) => [x + CHECKED.x, z + CHECKED.z])), { speed: 6 })]],
     () => [[1.4, word(STRIKE)]],                       // now it is sure
@@ -150,29 +155,32 @@ export function create(world) {
     return { t: 0, list, ends: Math.max(ends, ROLLS) };
   }
 
-  /** It writes, and stays where it has stopped until the show is over. */
+  /** The pencil waits in its corner, and hops out of the way of a car. */
+  function stay(dt) {
+    const { x, z, lean } = CORNER;
+    hand.step(dt, 'waits', { x, z, up: DODGES * smooth(3.4, 2.2, Math.hypot(across() - x, down() - z)) }, lean);
+  }
+
+  /** It writes. While it thinks about the next line it taps on the paper, and after the last one it stays there until the show is over. */
   function write(dt) {
-    const t = writes ? writes.t += dt : 0;
-    if (writes && !phase && t > writes.ends) writes = null;
-    for (const { one, begins } of writes?.list ?? []) one.draw(t - begins);
-    const now = writes?.list.find(({ until }) => t < until);
-    if (!now || t < writes.list[0].begins - FLIES) {
-      const { x, z, lean } = CORNER;
-      hand.step(dt, 'waits', { x, z, up: DODGES * smooth(3.4, 2.2, Math.hypot(across() - x, down() - z)) }, lean);
-      return;
-    }
-    const { one, begins, ends, until } = now, { x, z, up } = one.draw(t - begins), c = Math.cos(NOTE.yaw), s = Math.sin(NOTE.yaw), beats = (from, every) => Math.floor((t - from) / every) !== Math.floor((t - dt - from) / every);
-    let high = up, lean = WRITES;
-    if (t < begins) high = .12;
-    else if (t < ends) { if (beats(begins, STROKE)) play('pencil', { at: PAGE, pitch: .95 + .3 * Math.random(), volume: .8 }); }
+    if (!writes) { stay(dt); return; }
+    const t = writes.t += dt, { list } = writes, now = list.find(({ until }) => t < until), often = (since, every) => Math.floor((t - since) / every) > Math.floor((t - dt - since) / every);
+    for (const { one, begins } of list) one.draw(t - begins);
+    if (!phase && t > writes.ends) writes = null;
+    if (!now || !writes || t < list[0].begins - FLIES) { stay(dt); return; }
+    const { one, begins, ends, until } = now, at = one.draw(t - begins), c = Math.cos(NOTE.yaw), s = Math.sin(NOTE.yaw);
+    let { x, up } = at, lean = WRITES;
+    if (t < begins) up = .12;
+    else if (t < ends) { if (often(begins, STROKE)) play('pencil', { at: PAGE, pitch: .95 + .3 * Math.random(), volume: .8 }); }
     else if (until < Infinity) {
-      high = TAPS.high * Math.abs(Math.sin(Math.PI * (t - ends) / TAPS.every));
-      if (beats(ends, TAPS.every)) play('tick', { at: PAGE, pitch: 1.6, volume: .6 });
+      up = TAPS.high * Math.abs(Math.sin(Math.PI * (t - ends) / TAPS.every));
+      if (often(ends, TAPS.every)) play('tick', { at: PAGE, pitch: 1.6, volume: .6 });
     } else {
-      high = .08 + fright.step(dt);
-      lean = exhaust.isLoose ? LISTENS : [0, 0];
+      x += ASIDE;
+      up = .08 + fright.step(dt);
+      lean = exhaust.isLoose ? LISTENS : PROUD;
     }
-    hand.step(dt, one, { x: NOTE.x + x * c + z * s, z: NOTE.z + z * c - x * s, up: high }, lean);
+    hand.step(dt, one, { x: NOTE.x + x * c + at.z * s, z: NOTE.z + at.z * c - x * s, up }, lean);
   }
 
   /** Something is left over: one more screw, or the spare wheel. */
@@ -220,9 +228,16 @@ export function create(world) {
     back = over = phase = null;
     exploded.show(false);
     stage.carModel.shape();
-    shaken = 0;
+    shaken = driven = 0;
     tired = TIRED;
     if (lost === 'screw' && !exhaust.isLoose) exhaust.drop(LATER);
+  }
+
+  /** What has come loose goes back to its place. */
+  function tighten() {
+    driven = 0;
+    exhaust.mend();
+    if (stray.astray) stray.go(0, .55);
   }
 
   /** Does the visitor want to drive on? Whoever has kept the pedal pressed since the page took the car sees the parts in the air first. */
@@ -246,7 +261,10 @@ export function create(world) {
     aims = misses() ? 'nose' : 'near';
     if (stray.astray) stray.go(0, CLICK * .8);
     exhaust.mend();
-    const from = { x: car.x - goal.x, y: car.y, z: car.z - goal.z, yaw: wrap(car.yaw - goal.yaw) }, { vx, vz, turn } = car, seconds = calm ? CLICK * 2 : CLICK, pulls = calm ? PULLS / 2 : PULLS;
+    // The camera swings around with the car, behind it or, for whoever drives backward, in front of it. It has to stay on this side of the page, because behind that one sees nothing but its
+    // back. So the car turns that way, even if the other one is shorter
+    const { position } = stage.camera, before = Math.sin(car.yaw) * (position.x - car.x) + Math.cos(car.yaw) * (position.z - car.z) < 0, swings = yaw => wrap(yaw + (before ? Math.PI : 0) - FRONT);
+    const from = { x: car.x - goal.x, y: car.y, z: car.z - goal.z, yaw: calm ? wrap(car.yaw - goal.yaw) : swings(car.yaw) - swings(goal.yaw) }, { vx, vz, turn } = car, seconds = calm ? CLICK * 2 : CLICK, pulls = calm ? PULLS / 2 : PULLS;
     const comes = (gap, speed, t) => (gap + (speed + pulls * gap) * t) * Math.exp(-pulls * t) * (1 - smooth(seconds * .6, seconds, t));
     drive.hold(t => ({ x: goal.x + comes(from.x, vx, t), z: goal.z + comes(from.z, vz, t), y: mix(from.y, goal.y, smooth(0, .3, t)), yaw: goal.yaw + comes(from.yaw, turn, t), roll: shaken }),
       { loose: 0, stands: true, keeps: Infinity, ends: how => { if (how !== 'dropped' && phase) end(); } });
@@ -256,7 +274,7 @@ export function create(world) {
   /** When each part is home again, the last one first, and the roof as the lid. hurry: nearly all of them at once. */
   function sendHome(hurry) {
     const { parts } = exploded;
-    let t = hurry ? .05 : .3, pause = FIRST;
+    let t = hurry ? .05 : .22, pause = FIRST;
     homes = parts.map(({ k }) => ({ was: k }));
     for (let i = parts.length - 1; i >= 0; i--) {
       t += hurry ? HURRIES / parts.length : i ? pause : LID;
@@ -345,6 +363,8 @@ export function create(world) {
       tired = Math.max(tired - dt, 0);
       stray.tick(dt);
       exhaust.tick(dt);
+      if (!phase && (exhaust.isLoose || stray.astray) && Math.hypot(car.vx, car.vz) > 2) driven += dt;
+      if (driven > LASTS) tighten();
       page.visible = models.ruler[0].visible = distance < AWAKE;
       if (!page.visible) return;
       if (!ready && world.free && distance < LOADS) ready = exploded.work();
