@@ -53,6 +53,8 @@ The first "Start" of a visit is a short film: down over the bay, up the main str
 
 There is a ring on the road at every place. At the eight between the start and the summit the car brakes by itself and stands on the ring, and the camera leaves it for a view of the place. `src/world/vistas.js` holds these views, for wide and for upright windows. `src/world/scenic.js` finds a way to them past houses and trees, and `src/world/arrival.js` decides when they come and go. A new press on a key, a pull, a tap or the wheel drives on, and the camera comes back behind the car.
 
+At the summit nobody has to stop: while the car rolls out, the camera swings to the storefront by itself, the letters of the number pop up on its roof, and from this view the camera rises over the whole island. The story ends there on what Ben does today, the last sentence of the last chapter in `src/data/story.ts`.
+
 The button "Drive on" also lets the car drive to the next place by itself and wait there. So the whole road can be driven with this one button. "Drive for me" goes on by itself when the words can have been read.
 
 In reverse the camera swings around to the front of the car and looks where it is going. Left stays left in the picture.

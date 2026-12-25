@@ -11,7 +11,7 @@ interface Props {
 const { view, whole = false } = Astro.props;
 
 /** How far to the right the car is. */
-const cars: Partial<Record<View["id"], string>> = { shop: "76%", finland: "78%" };
+const cars: Partial<Record<View["id"], string>> = { shop: "76%", finland: "78%", top: "50%" };
 const sizes = whole ? "100vw" : "(min-width: 35rem) 100vw, (orientation: landscape) 100vw, 130vw";
 ---
 <figure class:list={["painting", { part: !whole }]} style={whole ? undefined : `--car: ${cars[view.id] ?? "62%"}`}>
