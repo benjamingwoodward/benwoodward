@@ -98,7 +98,7 @@
     /* every sentence has a line of its own. The name is there for screen readers */
     &[data-page] .page { grid-template: "tale" auto "beyond" auto "ways" auto / minmax(0, 1fr); padding-top: 1.25em; padding-bottom: calc(.875em + var(--under)); }
     &[data-page] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .ending .tale { font-size: clamp(.8em, min(5.13cqw, 2.73cqh), 1.25em); line-height: 1.4; > a, .last, .yours:not([hidden]) { display: block; }
+    .ending .tale { font-size: clamp(.8em, min(5.13cqw, 2.73cqh), 1.25em); line-height: 1.4; > a, .yours:not([hidden]) { display: block; }
       sup { top: -.5em; font-size: max(12px, .52em, min(.875rem, .7em)); } }          /* the lines are close here, and the ages must not touch the one above */
     .ways { margin-top: .625em; font-size: 1em; .words { --between: 1em; flex-wrap: nowrap; margin-top: 0; } }
     .ways .contact { margin-top: 0; min-height: 1.63em; font-size: calc(1.6875 * var(--unit)); line-height: 1.63; }
@@ -137,7 +137,7 @@
     .film .mark { top: .5em; height: 1.25em; }
     /* the disc stands beside the name */
     &[data-page] .page { grid-template-columns: min(58%, 100% - 14.5em) minmax(0, 1fr); column-gap: 1.5em; padding-top: .75em; padding-bottom: calc(.75em + var(--under)); }
-    &[data-page] h1 { margin-top: -.1em; font-size: min(2em, 3.8cqw); line-height: 1.125; }
+    &[data-page] h1 { margin-top: -.1em; font-size: min(2em, 3.8cqw, 4.6cqw - .4rem); line-height: 1.125; }          /* on the smallest ones it makes room for the disc */
     .ending .tale { font-size: 1em; line-height: 1.4375; sup { top: -.5em; font-size: max(12px, .8125em); } }
     .ways { font-size: 1em; .words { --between: 1.25em; margin-top: 0; } }
     .ways .contact { margin-top: 0; font-size: calc(1.375 * var(--unit)); line-height: 1.6364; min-height: 1.6364em; }
