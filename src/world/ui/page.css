@@ -62,11 +62,11 @@
      It counts in --size: in low and in narrow windows all of it is smaller, so that the island keeps the larger part ---- */
   &[data-page] .page { --size: min(var(--unit), 1.25cqw, 2.46cqh); grid-template: "tale name" auto "tale ways" 1fr / minmax(0, 1fr) calc(26.75 * var(--size)); column-gap: calc(4.5 * var(--size)); padding-top: calc(3 * var(--size)); padding-bottom: calc(2.25em + var(--under)); }
   &[data-page] h1 { justify-self: start; margin-top: -.28em; font-size: calc(3.8125 * var(--size)); line-height: 1.082; }
-  .ending .tale { grid-area: tale; max-width: 31.84em; font-size: max(1em, 1.5625 * var(--size)); line-height: 1.44; font-variant-numeric: oldstyle-nums; }
+  .ending .tale { grid-area: tale; max-width: 31.84em; font-size: max(1em, 1.5625 * var(--size)); line-height: 1.44; font-variant-numeric: oldstyle-nums; color: rgb(255 255 255 / .8); sup { color: inherit; } }
   .ending .tale a { text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0); text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
   @media (hover: hover) { .ending .tale a:hover { text-decoration-color: var(--hairline); } }
-  /* the last sentence comes a moment after the others, larger and by itself, because there the story ends */
-  .today { display: block; margin-top: .34em; font-weight: 300; font-size: 1.5em; line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; animation: come .8s 1s ease-out both; .end { white-space: nowrap; } }
+  /* the last sentence comes a moment after the others, brighter, larger and by itself, because there the story ends. It is as large as it can be in two lines: the first one is 16.6em long */
+  .today { --column: calc(100cqw - 2 * var(--edge) - 31.25 * var(--size)); display: block; margin-top: .34em; color: var(--white); font-weight: 300; font-size: max(1.2em, min(1.5em, var(--column) / 16.9)); line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; animation: come .8s 1s ease-out both; .end { white-space: nowrap; } }
   /* what the visitor has done, see yours.js. While the mark writes it, it is the edge of what is written, and takes no room */
   .yours { font-variant-ligatures: none; }
   .yours .coming { opacity: 0; }
@@ -102,8 +102,8 @@
       sup { top: -.5em; font-size: max(12px, .52em, min(.875rem, .7em)); } }          /* the lines are close here, and the ages must not touch the one above */
     .ways { margin-top: .625em; font-size: 1em; .words { --between: 1em; flex-wrap: nowrap; margin-top: 0; } }
     .ways .contact { margin-top: 0; min-height: 1.63em; font-size: calc(1.6875 * var(--unit)); line-height: 1.63; }
-    .today { margin-top: .4em; font-size: 1.3em; }
-    .beyond { margin: 0 var(--small) calc(44px + .1em) 0; font-size: 1em; }          /* on the line of "Message me" */
+    .today { margin-top: .4em; font-size: 1.3em; }          /* three lines here, and the last one is the number */
+    .beyond { margin: 0 var(--small) calc(44px - .25em) 0; font-size: 1em; }          /* on the line of "Message me" */
     .ending .disc { width: var(--small); height: var(--small); margin: 0 -.5rem .125rem 0; font-size: var(--unit); }
   }
   @media (orientation: portrait) and (max-width: 62rem) and (min-width: 24.3125em) and (min-height: 47em) { .ending .tale { font-weight: 300; } }
@@ -143,7 +143,7 @@
     .ways .contact { margin-top: 0; font-size: calc(1.375 * var(--unit)); line-height: 1.6364; min-height: 1.6364em; }
     .ending .disc { grid-area: name / name / ways; align-self: start; width: var(--small); height: var(--small); margin: 0; font-size: calc(.8125 * var(--unit)); }
     .beyond { justify-self: start; margin: 0; font-size: 1em; }
-    .today { font-size: 1.375em; }
+    .today { --column: min(.58 * (100cqw - 2 * var(--edge)), 100cqw - 2 * var(--edge) - 14.5 * var(--unit)); font-size: min(1.375em, var(--column) / 16.9); }
   }
   @media (orientation: landscape) and (max-height: 18.75rem) { .film { display: none; } }
 
