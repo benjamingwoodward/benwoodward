@@ -3,6 +3,7 @@
 // Style: ui/card.css.
 import Dial from "./Dial.astro";
 import Photo from "../Photo.astro";
+import Words from "../Words.astro";
 import { story } from "../../data/story";
 import { keep, linesOfTitle } from "../../lib/keep";
 import { linesOf, otherNumbers } from "../../lib/numbers";
@@ -22,7 +23,7 @@ const sizes = (i: number) => `(orientation: portrait) 10rem, ${i ? 14 : 24}rem`;
         <div class="card">
           <h2><span class="years" aria-hidden="true">{stamp}</span><span class="sr-only">{age}:</span>{linesOfTitle(title).map((line, i) => <Fragment>{" "}{i > 0 && <br />}{line}</Fragment>)}</h2>
           {/* a number hangs beside its sentence where there is room for it. Upright it is only in the sentence, which says it as well */}
-          <p class:list={["text", { counted: lines.length > 1 }]}>{lines.map(({ value, text }) => <span class="line">{value && <b class="figure" aria-hidden="true">{value}</b>}{keep(text)} </span>)}</p>
+          <p class:list={["text", { counted: lines.length > 1 }]}>{lines.map(({ value, text }) => <span class="line">{value && <b class="figure" aria-hidden="true">{value}</b>}<Words text={keep(text)} />{" "}</span>)}</p>
           {facts.length > 0 && <dl class="facts">{facts.map(({ value, label }) => <div class="line"><dt class="figure">{value}</dt>{" "}<dd>{label}</dd></div>)}</dl>}
           {links.map(({ label, href }) => <a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a>)}
         </div>

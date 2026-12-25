@@ -1,0 +1,5 @@
+---
+// Text whose words are never cut in two at their hyphen, as "twenty-two" would be at the end of a line. Style: styles/base.css.
+interface Props { text: string }
+---
+{Astro.props.text.split(/([\w’]+(?:-[\w’]+)+)/).map((part, i) => i % 2 ? <span class="whole">{part}</span> : part)}

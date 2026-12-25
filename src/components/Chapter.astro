@@ -3,6 +3,7 @@
 import Painting from "./Painting.astro";
 import Photo from "./Photo.astro";
 import SunOverTampere from "./SunOverTampere.astro";
+import Words from "./Words.astro";
 import type { View } from "../data/poster";
 import { onPage, type Chapter, type ChapterId, type Photo as Picture, type PhotoId } from "../data/story";
 
@@ -75,7 +76,7 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
       <h3 id={`${id}-title`}><span class="sr-only">{age}: </span>{phrases.map((words, i) => <Fragment>{i > 0 && " "}<span class="phrase">{words}</span></Fragment>)}</h3>
     </div>
     <div class="told">
-      <p>{named ? parts.map(({ words }, i) => words && <Fragment><span class:list={["part", { opening: !i }]} style={`--at: ${i}`}>{tied(words)}</span>{" "}</Fragment>) : tied(text)}</p>
+      <p>{named ? parts.map(({ words }, i) => words && <Fragment><span class:list={["part", { opening: !i }]} style={`--at: ${i}`}><Words text={tied(words)} /></span>{" "}</Fragment>) : <Words text={tied(text)} />}</p>
       {links.length > 0 && <ul class="words" style={named ? `--at: ${parts.length}` : undefined}>{links.map(({ label, href }) => <li><a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a></li>)}</ul>}
     </div>
     {named && <p class="amounts" aria-hidden="true">{parts.slice(1).map(({ value }, i) => <Fragment><span style={`--at: ${i + 1}`}>{value}</span>{" "}</Fragment>)}</p>}

@@ -44,14 +44,14 @@ export const views: View[] = [
   {
     id: "top",
     ...picture("-storefront", 3200, 1680, [800, 1200, 1600, 2000]),
-    tone: "#957d8c",
+    tone: "#967e8c",
     caption: "The storefront at the summit, at sunrise.",
     alt: "Painted sunrise on Ben Woodward’s island: a lit green storefront with $1B in large white letters on its roof, beside it a lighthouse under a red umbrella, and in front of them a black car that has just arrived",
   },
   {
     id: "morning",
     ...picture("-in-the-morning", 2400, 1500, [800, 1200, 1800]),
-    tone: "#9b90a6",
+    tone: "#9b90a7",
     caption: "The whole island, early in the morning.",
     alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: a snowy town, green hills, one road up to the summit, and behind it a bridge to a second island, both only drawn in thin lines of light",
   },
