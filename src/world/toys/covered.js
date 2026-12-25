@@ -1,4 +1,4 @@
-// Past the end of the road. Behind the barrier with the words "Not built yet" sleeps the pencil that is going to draw what comes next. After the ending, whoever presses the gas once more wakes it up:
+// Past the end of the road. Behind the barrier with the words "To be continued" sleeps the pencil that is going to draw what comes next. After the ending, whoever presses the gas once more wakes it up:
 // the barrier steps aside, and the pencil draws a road into the air just ahead of the car, until the car is faster. Then it stands in the empty air, and falls, but not far. The umbrella of the
 // lighthouse has come after it, and brings it home.
 import * as T from 'three';
