@@ -36,7 +36,7 @@
   .tools { right: var(--edge); flex-wrap: nowrap; transition: opacity .2s; }
   .onoff { display: inline-grid; margin-left: .3em; color: var(--white-soft); > i { grid-area: 1 / 1; } }          /* "off" and "on" have the same place, so nothing moves */
   .onoff > :last-child, [aria-pressed="true"] > .onoff > :first-child { visibility: hidden; }
-  [aria-pressed="true"] > .onoff > :last-child { visibility: visible; }
+  [aria-pressed="true"] > .onoff > :last-child { visibility: inherit; }          /* not "visible": in the flight the whole button is hidden, and its "on" with it */
   [data-tell="wheel"][aria-pressed="false"] > .onoff { display: none; }          /* "Drive for me" makes room for its "on" only when it is on, and grows to the left */
   .track[data-words] .tools:not(:focus-within) .word { pointer-events: none; }          /* on their way, and gone: nobody presses what cannot be seen */
   .track:is([data-words="gone"], [data-words="moving"]) .tools:not(:focus-within) { opacity: 0; }

@@ -11,6 +11,7 @@ const CRATE = .88, CLEAR = .95;                        // meters: how high a cra
 const OPEN = 9 * DEGREE, EASY = 4 * DEGREE;            // how far each finger turns to let go of a crate, and when it has nothing to do
 const LOOK = { out: 2.5, up: 2.4, tilt: -36 * DEGREE };                       // where it holds its claw to look at the car: meters away from its foot, and above
 const MIDDLE = -27.5 * DEGREE, MOST = 107.5 * DEGREE;  // it turns so far to each side of this direction (0 is east), because behind it is the house
+const CLOSE = 20;                                      // meters: a car that stands closer when the visitor comes down to it finds the claw free
 const SNAPS = [[0, 4], [.05, -11], [.13, 9], [.24, -11], [.42, -11], [.8, 4]];           // seconds after the horn, and the degrees of the fingers
 
 /** What it does, one after the other: where the claw goes, how many seconds that takes, and how many more it stays there. */
@@ -19,6 +20,8 @@ const ROUND = [
   { to: 'above', seconds: 1.9 }, { to: 'stack', seconds: 1.3, stays: .4, then: 'closes' }, { to: 'above', seconds: 1.1 }, { to: 'car', seconds: 1.8, stays: 3 },
   { to: 'home', seconds: 2.2, stays: 3 },
 ];
+
+const WAITS = ROUND.findIndex(({ to }) => to === 'car');                     // the first step in which it looks at the car
 
 const mix = (a, b, t) => a + (b - a) * t;
 /** The angle between the sides a and b of a triangle. */
@@ -112,7 +115,25 @@ export function makeArm({ part, car, play, calm }) {
     crate.move(0, 0, 0);
   }
 
+  /** Holds its claw there, at once. */
+  function put(goal) {
+    Object.assign(pose, goal);
+    side.set(pose.side);
+    bend();
+  }
+
   return {
+    /** The visitor flies down to the car. If that stands close by, the crate is on the stack already, so that the claw is free for whatever comes. Nobody has seen how. */
+    begin() {
+      if (lent || Math.hypot(car.x - foot.x, car.z - foot.z) > CLOSE) return;
+      put(goals.stack);
+      holds = false;
+      watch();
+      put(goals.car);
+      Object.assign(start, pose);
+      step = WAITS;
+      time = pace = 0;
+    },
     // ---------- for ../toys/arm.js ----------
     foot, grip,
     inReach,

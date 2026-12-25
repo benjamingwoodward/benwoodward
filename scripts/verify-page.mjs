@@ -8,7 +8,8 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { share, views } from "../src/data/poster.ts";
-import { name, onPage, photos, portraits, story } from "../src/data/story.ts";
+import { currentRole } from "../src/data/profile.ts";
+import { name, now, onPage, photos, portraits, story } from "../src/data/story.ts";
 import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within, wordsInSight } from "./testing.mjs";
 
@@ -205,6 +206,8 @@ await check("Title, description and link previews are complete", async () => {
   assert.deepEqual([width, height], [+meta["og:image:width"], +meta["og:image:height"]]);
   assert.deepEqual([meta["og:image"], format], [site + share.src, "jpeg"]);
   assert.ok(size < 250_000, `the card has ${size} bytes`);
+  assert.equal((await (await get(`${base}/site.webmanifest`)).json()).description, now, "the manifest says what the page says");
+  for (const words of [now, meta.description, story[story.length - 1].text]) assert.ok(words.includes(currentRole.title), `"${words}" names the job`);
 });
 
 await check("The structured data is sound and says what the page says", async () => {
@@ -314,8 +317,7 @@ await check("Headings, landmarks and names make sense to a screen reader", async
     for (const age of words.querySelectorAll("sup, .sr-only")) age.remove();
     return [link.hash.slice(1), words.textContent];
   }));
-  // The last title is a job and no sentence, so the last sentence of its text stands for it.
-  const sentences = story.slice(1).map(({ id, title, text }) => [id, id === "top" ? text.slice(text.lastIndexOf(". ") + 2) : `${title}.`]);
+  const sentences = story.slice(1).map(({ id, title }) => [id, `${title}.`]);
   assert.deepEqual(contents.map(([id, words]) => [id, oneLine(words)]), sentences, "The contents lead to the chapters");
   assert.equal(await page.getByRole("main").count(), 1);
   assert.equal(await page.getByRole("contentinfo").count(), 1);

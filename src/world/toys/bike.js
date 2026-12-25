@@ -27,30 +27,26 @@ export function create(world) {
   const { car, road, ground, play, found, calm } = world;
   const lean = makeSpring({ period: .9, calm: .55 }), steer = makeSpring({ period: .55, calm: .5 }), nose = makeSpring({ period: .7, calm: .42 }), across = makeSpring({ period: 2.4, calm: .9, at: LEANS.side }), jump = makeJump(), whips = makeSpring({ period: .42, calm: .16 }), sways = makeSpring({ period: .5, calm: .18 });
   const spot = {}, last = { side: 0 };
-  let parts = null, loading = false, phase = 'leans', time = 0, clock = 0, s = LEANS.s, v = 0, rolled = 0, turned = 0, idle = 0, rings = 0, wheelie = 0, told = false, stood = 0, hand = -1, way = null;
+  let parts = null, phase = 'leans', time = 0, clock = 0, s = LEANS.s, v = 0, rolled = 0, turned = 0, idle = 0, rings = 0, wheelie = 0, told = false, stood = 0, hand = -1, way = null;
 
   const go = next => { phase = next; time = 0; };
   const at = (meters, side) => { const { x, z } = road.at(meters, side); return { x, z }; };
   const home = at(LEANS.s, LEANS.side);
 
-  function load() {
-    if (loading) return;
-    loading = true;
-    world.bring('toys_bike', { bike: 1, fork: 1, wheel: 2, crank: 1, flag: 1 }).then(({ bike: [bike], fork: [fork], wheel: [front, rear], crank: [crank], flag: [flag] }) => {
-      bike.add(fork, rear, crank, flag);
-      fork.add(front);
-      fork.position.set(0, .75, -.375);
-      front.position.set(0, -(.75 - WHEEL) * Math.cos(TILT) - (BASE / 2 - .375) * Math.sin(TILT), -(BASE / 2 - .375) * Math.cos(TILT) + (.75 - WHEEL) * Math.sin(TILT));
-      rear.position.set(0, WHEEL, BASE / 2);
-      crank.position.set(0, .31, .05);
-      flag.position.set(-.09, .80, .80);
-      bike.rotation.order = 'YXZ';
-      bike.scale.setScalar(TALLER);
-      for (const one of [bike, fork, front, rear, crank, flag]) one.visible = true;
-      parts = { bike, fork, front, rear, crank, flag };
-      place(0);
-    });
-  }
+  world.bring('toys_bike', { bike: 1, fork: 1, wheel: 2, crank: 1, flag: 1 }).then(({ bike: [bike], fork: [fork], wheel: [front, rear], crank: [crank], flag: [flag] }) => {
+    bike.add(fork, rear, crank, flag);
+    fork.add(front);
+    fork.position.set(0, .75, -.375);
+    front.position.set(0, -(.75 - WHEEL) * Math.cos(TILT) - (BASE / 2 - .375) * Math.sin(TILT), -(BASE / 2 - .375) * Math.cos(TILT) + (.75 - WHEEL) * Math.sin(TILT));
+    rear.position.set(0, WHEEL, BASE / 2);
+    crank.position.set(0, .31, .05);
+    flag.position.set(-.09, .80, .80);
+    bike.rotation.order = 'YXZ';
+    bike.scale.setScalar(TALLER);
+    for (const one of [bike, fork, front, rear, crank, flag]) one.visible = true;
+    parts = { bike, fork, front, rear, crank, flag };
+    place(0);
+  });
 
   /** From how far away it is drawn, in meters. Nothing: as everything else. */
   function seen(far) {
@@ -152,7 +148,6 @@ export function create(world) {
   return {
     at: home,
     get r() { return phase === 'leans' ? 60 : Infinity; },
-    enter: load,
     tick(dt) {
       if (!parts) return;
       time += dt; clock += dt;

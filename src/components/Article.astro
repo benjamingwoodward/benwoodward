@@ -10,9 +10,7 @@ import { keep } from "../lib/keep";
 const [, portrait] = portraits;                                            // the wide one
 const chapters = story.slice(1), last = chapters[chapters.length - 1];
 
-// The contents: the title of every chapter is one sentence of the paragraph and leads there. Only the last title is no sentence, it is a job.
-// There the last sentence of the chapter goes on instead, and the mark stands where the road ends for now.
-const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
+// The contents: the title of every chapter is one sentence of the paragraph and leads there. The mark stands behind the last one, where Ben is now.
 ---
 <article id="story" tabindex="-1" aria-labelledby="story-title">
   <header class="intro" data-name={name}>
@@ -28,7 +26,7 @@ const [, onward, end] = last.text.match(/\. (.*) (\S+ \S+)$/)!;
   <nav class="contents" aria-label="Chapters">
     <ol class="tale" role="list">
       {chapters.map(chapter => (
-        <><li><a href={`#${chapter.id}`}>{chapter === last ? `${onward} ` : keep(`${chapter.title}.`)}<span class="end">{chapter === last && end}<sup aria-hidden="true">{chapter.stamp}</sup>{chapter === last && <i class="mark"></i>}</span><span class="sr-only"> {chapter.age}.</span></a></li>{" "}</>
+        <><li><a href={`#${chapter.id}`}>{keep(`${chapter.title}.`)}<span class="end"><sup aria-hidden="true">{chapter.stamp}</sup>{chapter === last && <i class="mark"></i>}</span><span class="sr-only"> {chapter.age}.</span></a></li>{" "}</>
       ))}
     </ol>
   </nav>

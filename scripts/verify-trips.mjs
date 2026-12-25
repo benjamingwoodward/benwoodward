@@ -121,6 +121,16 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   }
 });
 
+await check("A surprise that the island has lost since is gone from the visits that were saved before", async () => {
+  forget();
+  for (const id of ["visit-one", "visit-two"]) { await arrive(id); await report(id, 2000, { driven: 90, finds: ["arm"] }); }
+  const rename = (id, finds) => { const [key] = [...kept.keys()].filter(key => key.endsWith(id)), trip = JSON.parse(kept.get(key)); assert.deepEqual(trip.finds, ["arm"]); kept.set(key, JSON.stringify({ ...trip, finds })); };
+  rename("visit-one", ["gone", "arm"]); rename("visit-two", ["gone"]);
+  const [two, one] = await readVisits(10);
+  assert.deepEqual([one.trip.finds, one.trip.driven], [["arm"], 90]);
+  assert.deepEqual(["finds" in two.trip, two.trip.driven], [false, 90]);
+});
+
 await check("Nonsense is dropped and costs nothing", async () => {
   forget();
   const huge = JSON.stringify({ id: "visit-one", duration: 5000, trip: { v: 1, why: "x".repeat(17_000) } });

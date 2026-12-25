@@ -29,7 +29,7 @@ const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(
  *   phone, calm: a small device, a visitor who prefers less motion
  *   frugal: as little memory as possible, see main.js
  *   lower: so many steps less than the device seems to be able to do, see quality.js
- *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side }, see shortcuts.js
+ *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side, toy }, see shortcuts.js
  *   play, hush: lets a sound be heard, lets the music be silent, see sound.js
  *   Everything else goes to openStage.
  */
@@ -77,13 +77,14 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
     view.resize(size, scale);
   });
 
-  /** Loads what plays with the visitor, see toys/index.js. say(words): shows a line of words. */
+  /** Loads what plays with the visitor, see toys/index.js. say(words): shows a line of words. Resolves when that is there, and what the address of the page names is ready. */
   const wake = say => wakes ??= import('./toys/index.js').then(({ makeToys }) => {
     if (stopped) return;
     toys = makeToys({
       stage, look, lamplight, sees, behind, add: view.add, renew: view.renew, headlights: view.headlights, panel: panels.borrow, car, road, drive, auto, play, hush, chase, life, calm, say,
-      hour(s) { if (s !== null) look.foresee?.([s]); hour = s; }, weak: () => weak, here: () => at,
+      hour(s) { if (s !== null) look.foresee?.([s]); hour = s; }, weak: () => weak, here: () => at, first: spot?.toy,
     });
+    return toys.ready;
   }).catch(error => console.warn('The island does not play today:', error));                   // it is as beautiful without
   drive.on('hop', () => toys?.hop());
 
@@ -91,6 +92,8 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
     view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, wake,
     /** What plays with the visitor. Null until it is there, see wake. */
     get toys() { return toys; },
+    /** Somebody has come for one of the surprises, see shortcuts.js. */
+    named: !!spot?.toy,
     /** The road meter whose light and weather count now: that of the car, unless a toy has borrowed another one. */
     get hour() { return hour ?? at.s; },
     /** Where the car is along the main road, also when it has taken a side lane: { s, side, distance }. */

@@ -87,18 +87,6 @@ export const wild = {
     }
   }, .006),
 
-  /** Wet snow or dough lands on glass, spreads, and sticks. */
-  splat: hit(.42, HALF, .5, (out, rate, roll) => {
-    slide(out, rate, { from: 230, to: 105, glide: .018, fade: .13, rise: .002, loud: .7 });
-    burst(out, rate, roll, { low: 300, high: 3400, fade: .11, rise: .001, loud: 1.8 });
-    blow(stretch(out, rate, .01, .26), rate, roll, 1.6, t => 1900 * .3 ** t, t => 1.1 * swell(t, .12) ** 2);
-    for (let i = 0; i < 16; i++) {
-      const hz = 500 * 3.4 ** roll();
-      slide(out, rate, { at: mix(.02, .26, roll() ** 1.4), from: hz, to: hz * mix(.55, .8, roll()), glide: .012, fade: mix(.03, .07, roll()), loud: .4 * roll() });
-    }
-    ring(out, rate, [[236, .2, .2], [715, .16, .2], [1690, .08, .12]]);     // the pane
-  }),
-
   /** Snow or thin ice breaks under something: it gives way three times, and never quite in the same way. */
   crunch: hit(.4, HALF, .5, (out, rate, roll) => {
     const pace = mix(.17, .29, roll()), [first, second, third] = [1, .75, .5].map(much => much * mix(.7, 1.3, roll())), all = stretch(out, rate, 0, .38);
@@ -166,14 +154,6 @@ export const wild = {
     reed(out, rate, roll, { at: seconds + .025, seconds: .11, dull: .6, rough: .03, hz: t => hz * mix(2.1, 2.7, t), loud: t => .25 * swell(t), mouth: () => [[1500, 500, 1]] });
     blow(stretch(out, rate, seconds + .01, seconds + .145), rate, roll, 2, () => 1800, t => .12 * swell(t));
   }, .003),
-
-  /** A reindeer calf says hello, deep in its nose. */
-  grunt: hit(.36, THIRD, .5, (out, rate, roll, number) => {
-    const way = [t => .92 + .3 * Math.sin(Math.PI * t) - .1 * t, t => 1.2 - .32 * t, t => .9 + .38 * t ** 1.5][number % 3];
-    const hz = mix(104, 126, roll()), seconds = mix(.24, .33, roll()), force = t => swell(t, .35) ** .7;
-    push(out, rate, roll, { seconds, hz: t => hz * way(t), loud: force, rough: .05, soft: 900, body: [[285, 3.5, 1], [610, 4, .5], [1080, 5, .25], [2150, 5, .12]] });
-    blow(stretch(out, rate, 0, seconds), rate, roll, 3, () => 700, t => .05 * force(t));
-  }, .006),
 
   /** A cat purrs: out and in again, twenty-five little pushes a second. */
   purr: hit(1.6, QUARTER, .5, (out, rate, roll) => {

@@ -16,7 +16,7 @@ import { VISTAS } from './vistas.js';
 const SPOT = 7, PAINTED = 38, PLACE = 54;              // meters around the car that are painted: before anybody drives, on the road, and at a ring, where it is the whole place
 const START = 46, STARTS = 12;                         // meters that are painted where the road begins, and how long that is
 const TOUCH = 12;                                      // meters of new road between two sounds of the brush
-const PATIENCE = 60000, HURRY = 4000;                  // milliseconds that the drawing of the page waits for places that are still loading: usually, as long as somebody looks at it, and once somebody wants to drive
+const PATIENCE = 60000, HURRY = 4000, KEEN = 10000;    // milliseconds that the drawing of the page waits for what is still loading: usually, as long as somebody looks at it, once somebody wants to drive, and then for the surprise that they have come for
 const DRIVE = /^(Arrow\w+|Key[WASD])$/;                // the keys that drive
 const BEGIN = { island: /^(Arrow\w+|Key[WASD]|PageDown)$/, end: /^(Arrow(Up|Left|Right)|Key[WAD])$/ };                   // and those that begin the drive. On the first screen whatever somebody does means that, also what usually scrolls
 const PULL = 24;                                       // pixels to pull on the picture with a finger, for the same
@@ -66,6 +66,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
   let wide = 0, tall = 0, fits = 0;                    // the size of the window, and for how many seconds more it counts as new
   let stopped = false;                                 // the island is gone for good
   let whole;                                           // call it when nothing is missing any more in the picture
+  let awaited = null;                                  // the surprise that somebody has come for, see shortcuts.js. It resolves when that is ready
   const complete = new Promise(done => { whole = done; });
   /** Time stands still while somebody reads the story, because then nothing loads. */
   const DARKENS = .25, BRIGHTENS = .4;                 // seconds
@@ -452,16 +453,22 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, calm }) {
       island.auto.on('start', () => { letDrive(true); tell('auto'); });
       island.auto.on('stop', () => letDrive(false));
       island.auto.on('end', finish);
-      if (state === 'loading') { island.stage.complete.then(whole); return; }          // also when the graphics card was away for a moment: the island that is there now counts
-      island.look.finish?.();                                                            // the drawing was complete already
-      if (!inAir()) go('drive');
+      if (state === 'loading') {
+        island.stage.complete.then(whole);             // also when the graphics card was away for a moment: the island that is there now counts
+        if (island.named) awaited = island.wake(say);  // many hold the key down long before the car stands on the road, and what they have come for must not miss them
+        return;
+      }
+      island.look.finish?.();                          // the drawing was complete already
+      if (!inAir()) { go('drive'); island.wake(say); }
       if (clear) paint();
     },
 
     /** The first picture is there. As soon as nothing is missing in it, it takes the place of the drawing, and the road is open. wish: resolves when somebody wants to drive. */
     async open(wish) {
       sound.play('draw', { amount: 1 });
-      await Promise.race([complete, patience(), wish.then(() => Promise.race([Promise.all([island.stage.near, film?.complete]), pause(HURRY)]))]);
+      const within = (time, ...all) => Promise.race([Promise.all(all), pause(time)]);
+      await Promise.race([complete, patience(), wish.then(() => within(HURRY, island.stage.near, film?.complete))]);
+      await within(KEEN, awaited);
       if (stopped) return;
       island.look.finish?.();
       go('island');

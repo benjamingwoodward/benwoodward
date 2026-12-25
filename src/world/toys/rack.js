@@ -1,10 +1,10 @@
-// What rides on the car: a hat, a crate, a calf in the trunk. It sways when the car drives, and jumps a little when the car lands.
+// What rides on the car: a hat, a bear, a flowerpot. It sways when the car drives, and jumps a little when the car lands.
 // Every seat has room for one thing. Whoever comes later gets it, and what sat there before has to go.
 import * as T from 'three';
 import { clamp } from './moves.js';
 
-const SEATS = { roof: [0, 1.86, .1], perch: [.35, 1.86, 1.75], hood: [0, 1.22, -1.75], trunk: [0, .82, 1.5], back: [0, 1.1, 2.25], whole: [0, 0, 0] };             // meters from the middle of the car at ground level: to the right, up, to the back
-const HIDES = { roof: ['whole'], perch: ['whole'], hood: ['whole'], back: ['whole'], trunk: ['whole'], whole: ['roof', 'perch', 'hood', 'back', 'trunk'] };          // a tent over the whole car leaves no room for a hat
+const SEATS = { roof: [0, 1.86, .1], hood: [0, 1.22, -1.75], whole: [0, 0, 0] };             // meters from the middle of the car at ground level: to the right, up, to the back
+const HIDES = { roof: ['whole'], hood: ['whole'], whole: ['roof', 'hood'] };                 // a tent over the whole car leaves no room for a hat
 const STIFF = 90, CALMS = 7;                           // how quickly it stands upright again, and how soon it stops swaying
 const LEANS = .022, MOST = .45;                        // radians for each m/s² that the car speeds up, and at most
 const FALLS = 13;                                      // m/s²
@@ -25,7 +25,7 @@ export function makeRack({ car, stage }) {
 
   return {
     /**
-     * Puts a thing on the car: wear('roof', hat, …). seat: roof, perch (the back edge of the roof, for birds), hood, trunk, back (where the spare wheel hangs) or whole (something over the whole car, its origin is the middle of the car on the ground).
+     * Puts a thing on the car: wear('roof', hat, …). seat: roof, hood or whole (something over the whole car, its origin is the middle of the car on the ground).
      *   at       another place for it: [to the right, up, to the back] in meters from the middle of the car at ground level
      *   yaw      how it is turned there
      *   loose    how much it sways, 0: not at all

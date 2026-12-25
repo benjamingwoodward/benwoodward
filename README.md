@@ -70,9 +70,8 @@ For visitors who prefer less motion, the camera cuts instead of moving.
 | `rub` | Beside the road after it | Whoever pushes the eraser rubs the paint off the world, down to the blueprint |
 | `spark` | Under the coils | Lightning. The engine turns out to be a hamster in a wheel |
 | `arm` | The workshop | The robot arm picks up a car that comes too close. One that only drives by gets a pat on the roof |
-| `parcel` | The shop, and later Redo | A parcel lands on the roof at 15 and is delivered at 22 |
+| `parcel` | The shop, and later Redo | A parcel gets into the trunk at 15 and is delivered at 22 |
 | `front` | After the shop | A house front falls down exactly around the car |
-| `calf` | Where the snow begins | A reindeer calf hides in the trunk until it sees its mother |
 | `boat` | Any water | A sheet of graph paper folds itself into a boat |
 | `bike` | From the finish line to the summit | A red bicycle rides ahead, without a rider |
 | `covered` | Past the end of the road | A pencil draws the road on, for as long as somebody drives |

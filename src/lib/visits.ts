@@ -5,7 +5,7 @@
  * vars, so the site works unconfigured (logs only) and gains durability
  * the moment a store is attached — no code change.
  */
-import type { Trip } from "./trip.ts";
+import { today, type Trip } from "./trip.ts";
 
 export type { Trip };
 
@@ -210,7 +210,7 @@ export async function readVisits(limit = 200): Promise<Visit[]> {
       ...visit,
       ...(isTablet(visit, report) && { device: "tablet", client: visit.client.replace("macOS", "iPad") }),
       duration: Number.isFinite(time) ? time : null,
-      trip: report ? (trip as Trip) : null,
+      trip: report ? today(trip as Trip) : null,
     };
   });
 }

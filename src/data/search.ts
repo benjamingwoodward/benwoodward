@@ -6,7 +6,7 @@ import { name, now, onPage, photos, portraits, updated, type Photo } from "./sto
 export const site = "https://www.benwoodward.bio/";
 export const title = "Ben Woodward | Exited Founder & Operator";
 export const description =
-  "Ben Woodward is an exited founder and now GM of Coverage at Redo, a business line worth $750M. Drive through the story on a 3D island, or read it with photos.";
+  "Ben Woodward is an exited founder. Now GM of Storefront at Redo, managing a $1B business line. Drive through the story on a 3D island, or read it with photos.";
 
 const absolute = (path: string) => new URL(path, site).href;
 const person = { "@id": `${site}#person` };

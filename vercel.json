@@ -14,7 +14,6 @@
     { "source": "/apart", "destination": "/#world/apart", "permanent": false },
     { "source": "/boat", "destination": "/#world/boat", "permanent": false },
     { "source": "/house", "destination": "/#world/house", "permanent": false },
-    { "source": "/calf", "destination": "/#world/calf", "permanent": false },
     { "source": "/bike", "destination": "/#world/bike", "permanent": false },
     { "source": "/ben-child-diagram.jpg", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
     { "source": "/_astro/ben-child-diagram.(.*)", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },

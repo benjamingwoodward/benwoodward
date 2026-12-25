@@ -9,7 +9,6 @@ export const FINDS = {
   boat: 'Then a paper boat caught you',
   parcel: 'Then you delivered a parcel',
   pat: 'Then a robot patted you on the roof',
-  calf: 'Then a reindeer calf moved into your trunk',
   arm: 'Then you came too close',
   bike: 'Then a bicycle took the lead',
   spark: 'Then you met your engine',

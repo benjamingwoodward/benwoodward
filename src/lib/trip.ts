@@ -96,6 +96,12 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
   way: value => typeof value === "string" && value.length <= LONGEST * POINT && value.length % POINT === 0 && /^[\w-]+$/.test(value) ? value : undefined,
 };
 
+/** A trip that was saved some time ago, without the surprises that the island has lost since. */
+export function today({ finds, ...facts }: Trip): Trip {
+  const there = checks.finds(finds);
+  return there ? { ...facts, finds: there } : facts;
+}
+
 /** The trip without anything that does not belong there, or null if it is none. */
 export function checkTrip(told: unknown): Trip | null {
   if (!told || typeof told !== "object" || (told as Trip).v !== 1) return null;

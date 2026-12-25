@@ -49,12 +49,12 @@ export type Chapter = {
 
 export const name = "Ben Woodward";
 /** What Ben does now, in one line under the name. */
-export const now = "Exited founder. Now GM of Coverage at Redo, leading a business line worth $750M.";
+export const now = "Exited founder. Now GM of Storefront at Redo, managing a $1B business line.";
 /** Where to find Ben. Instagram stays in the footer. */
 export const links: Link[] = socials.filter(social => social.label !== "Instagram").map(({ label, href }) => ({ label, href }));
 
 /** The day the words or photos last changed, for search engines. */
-export const updated = "2026-12-23";
+export const updated = "2026-12-25";
 
 const words: Record<PhotoId, { caption: string; alt: string; byBen?: true }> = {
   drawing: {
@@ -160,7 +160,7 @@ export const story: Chapter[] = [
     age: "Ages 0 to 18",
     stamp: "0–18",
     title: "It started on graph paper",
-    text: "I grew up across six countries, drawing the machines I wanted to build: engineering plans on graph paper, down to the voltages and the safety warnings. Before long I was building wooden cars and learning to weld.",
+    text: "I grew up across six countries, already designing machines: engineering plans on graph paper, down to the voltages and the safety warnings. Then paper wasn’t enough. I built cars out of wood and learned to weld.",
     photos: [photo("drawing"), photo("warning"), photo("wooden-car"), photo("welding")],
     numbers: [],
     links: [],
@@ -170,8 +170,8 @@ export const story: Chapter[] = [
     place: "Workshop",
     age: "Ages 8 to 15",
     stamp: "8–15",
-    title: "Then I built the machines",
-    text: "When I was eight, the drawings started turning into real machines. Over the next seven years I designed and built robotic arms, planes, seismometers and electric car prototypes.",
+    title: "Then I built robots",
+    text: "At eight I started building the machines for real. By fifteen I had designed and built robotic arms, planes, seismometers and electric car prototypes, all before I was old enough to drive.",
     photos: [photo("robot-arm"), photo("electric-car"), photo("seismometer")],
     numbers: [],
     links: [],
@@ -181,8 +181,8 @@ export const story: Chapter[] = [
     place: "First shop",
     age: "Age 15",
     stamp: "15",
-    title: "Then I started selling",
-    text: "At fifteen I went from making things to selling them. I started an ecommerce brand, my first business, and took it to five figures.",
+    title: "Then I started my first business",
+    text: "At fifteen I went from building machines to building a business. I founded an ecommerce brand and grew it to five figures.",
     photos: [],
     numbers: [],
     links: [],
@@ -193,7 +193,7 @@ export const story: Chapter[] = [
     age: "Ages 15, 19 and 22",
     stamp: "15, 19, 22",
     title: "Then I won three hackathons",
-    text: "The first win came that same year, at fifteen. Two more would follow, at nineteen and twenty-two. It was the same race every time: build a prototype before the deadline, then get up and present it.",
+    text: "I won my first one at fifteen, the second at nineteen and the third at twenty-two. The race was the same every time: build a prototype before the deadline, then get up and win over the judges.",
     photos: [photo("billboard"), photo("first-place")],
     numbers: [],
     links: [],
@@ -204,7 +204,7 @@ export const story: Chapter[] = [
     age: "Ages 20 to 22",
     stamp: "20–22",
     title: "Then I moved to Finland",
-    text: "At twenty I moved to Finland and spent two years there as an LDS missionary. The summers hardly got dark. In winter there was snow everywhere and only a few hours of sun.",
+    text: "At twenty I gave two years of my life to Finland, where I served as an LDS missionary through summers that hardly got dark and winters with only a few hours of sun.",
     photos: [photo("reindeer"), photo("tampere"), photo("snow"), photo("temple"), photo("rollerblades")],
     numbers: [
       { value: "19½ h", label: "of sun in Tampere around midsummer" },
@@ -218,7 +218,7 @@ export const story: Chapter[] = [
     age: "Age 22",
     stamp: "22",
     title: "Then I got into endurance sports",
-    text: "It began with the Helsinki Marathon, which I ran at twenty-two in three and a half hours. Now I’m training for an Ironman, where the marathon comes last.",
+    text: "It began with the Helsinki Marathon, which I ran at twenty-two in three and a half hours, without any training. Now I’m training for an Ironman, where a marathon is just the last leg.",
     photos: [photo("marathon")],
     numbers: [
       { value: "2.4 mi", label: "of swimming" },
@@ -233,7 +233,7 @@ export const story: Chapter[] = [
     age: "Age 22",
     stamp: "22",
     title: "Then I built a company and sold it",
-    text: "The company was Pureflow. It analyzed the quality of your water and turned the results into a personal health report. I was still twenty-two when I sold it for six figures.",
+    text: "I founded Pureflow, which analyzed the quality of your water and turned the results into a personal health report. At twenty-two I sold it for six figures.",
     photos: [photo("pureflow")],
     numbers: [],
     links: [],
@@ -243,13 +243,13 @@ export const story: Chapter[] = [
     place: "Redo",
     age: "Age 22",
     stamp: "22",
-    title: "Then I joined Redo",
-    text: "That same year I left my studies at BYU to become GM of AI infrastructure at Redo. Onboarding a merchant took more than a week, so I rebuilt it as an automated pipeline that takes about 20 minutes. I scaled the financial and fraud systems for merchants with more than $500M in combined sales. And an AI outbound sales engine I built was on pace for $1.04M a year in under two weeks.",
+    title: "Then I became a GM at Redo",
+    text: "I was still twenty-two when I left BYU to become GM of AI infrastructure at Redo. Onboarding a merchant took more than a week, so I rebuilt it as an automated pipeline that does it in about 20 minutes. I scaled the financial and fraud systems for merchants with more than $500M in combined sales. And I built an autonomous AI sales engine that hit a pace of $1.04M a year in under two weeks.",
     photos: [],
     numbers: [
       { value: "20 min", label: "or so to onboard a merchant, down from more than a week" },
       { value: "$500M+", label: "in combined sales of the merchants whose financial and fraud systems I scaled" },
-      { value: "$1.04M", label: "a year is the pace my AI outbound sales engine reached in under two weeks" },
+      { value: "$1.04M", label: "a year is the pace my autonomous AI sales engine hit in under two weeks" },
     ],
     links: [{ label: "About Redo", href: currentRole.url }],
   },
@@ -258,10 +258,10 @@ export const story: Chapter[] = [
     place: "Summit",
     age: "Now",
     stamp: "Now",
-    title: "GM of Coverage at Redo",
-    text: "Today I’m GM of Coverage at Redo, leading a business line worth $750M. The next stretch of the road isn’t built yet.",
+    title: "I run a $1B business line",
+    text: "Today I’m GM of Storefront at Redo, managing a $1B business line. The next stretch of the road isn’t built yet.",
     photos: [],
-    numbers: [{ value: "$750M", label: "is what the business line is worth" }],
+    numbers: [{ value: "$1B", label: "is the business line that I manage" }],
     links,
   },
 ];

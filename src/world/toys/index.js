@@ -27,7 +27,6 @@ import * as bear from './bear.js';
 import * as bike from './bike.js';
 import { makeBoards } from './boards.js';
 import * as boat from './boat.js';
-import * as calf from './calf.js';
 import { makeCopies } from './copies.js';
 import * as covered from './covered.js';
 import { makeFinds } from './finds.js';
@@ -35,7 +34,6 @@ import * as front from './front.js';
 import { makeHints } from './hints.js';
 import { makeRhythms } from './horn.js';
 import * as parcel from './parcel.js';
-import { makePath } from './path.js';
 import { makeRack } from './rack.js';
 import * as rub from './rub.js';
 import * as spark from './spark.js';
@@ -43,7 +41,7 @@ import { makeWords } from './typed.js';
 import * as views from './views.js';
 import { FINDS } from './words.js';
 
-const TOYS = { bear, apart, rub, spark, arm, parcel, front, calf, boat, bike, covered, views };
+const TOYS = { bear, apart, rub, spark, arm, parcel, front, boat, bike, covered, views };
 const SHORTEST = 1e-4;                                 // seconds, as in ../places/index.js
 const PASSED = 2;                                      // meters behind a spot that has tempted the car, see tempt in ../auto.js
 const LINE = 4.4;                                      // seconds that a line of words stands there, see note in ../ui/hud.js, and a breath
@@ -66,8 +64,6 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
  *   panel(place, id, guest)  a board that the island has already shows something else for a while, see borrow in ../panels.js
  *   wear(seat, thing, {…})   something rides on the car, and sways, see rack.js
  *   worn(seat)               what rides on that seat of the car right now, or undefined
- *   behind(meters)           where the car was so many meters ago along its way, for whatever follows it, see path.js
- *   follow(long)             a place in the line of those who follow the car, see path.js
  *   headlights(strength)     0 to 1, null: as usual, they come on in the dark
  *   later(seconds, fn)       calls fn after so many seconds in which the visit went on. Returns a function that takes that back. rest() does it too
  *   watch(shot)              the camera looks from aside for a moment, see watch in ../chase.js. Returns what ends it, or null
@@ -79,6 +75,7 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
  *   calm                     the visitor prefers less motion
  *   weak                     (it changes) this device draws only the least
  *   here                     (it changes) { s, side, distance }: where the car is along the main road
+ *   first                    the name of the toy that somebody has come for, see ../shortcuts.js. It is there before the car can move
  *   hands                    (it changes) { steer, gas, brake, horn, hop }: what the visitor wants the car to do right now, also while a toy holds it. steer: -1 to 1, 1 is to the right
  *   free                     (it changes) may a toy begin something with the car now? Not while somebody reads, looks at the view of a place, or lets the car drive by itself
  *   rides                    (it changes) the car drives by itself right now, and nobody reads or looks at the view of a place
@@ -90,16 +87,17 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
  *   found(id, said)          somebody has found this surprise, see words.js. Only the first time ever is told, as soon as nothing goes on any more. said: true: never, the toy has words of its own
  */
 export function makeToys(world) {
-  const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), path = makePath({ car, ground: stage.ground }), rhythms = makeRhythms();
+  const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), rhythms = makeRhythms();
   const finds = makeFinds(FINDS, words => { lines.push(words); });
   const { chalk } = world.look;
   const hints = makeHints({ touchable, sees: world.sees, covered: () => chase.covered, behind: world.behind, chalk: { ...chalk, draw: (at, r) => { const lasts = chalk.draw(at, r); stage.tell('stirs', lasts); play('pencil', { at, volume: .7 }); return lasts; } }, camera: stage.camera, car });
   const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], asked = [], spot = new T.Vector3();
   let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false, loads = false;            // plays: nobody is reading, nor on the way to somewhere else
+  let landed = !world.first;                           // until the car is on the road, only what the first toy needs is loaded
 
   const words = Object.defineProperties({
     car, road: world.road, ground: stage.ground, solids: drive.solids, floor: drive.floor, props: drive.props, drive, play, look: world.look, stage, lamplight: world.lamplight, sees: world.sees,
-    hush: world.hush, add: world.add, place: life.of, put: copies.put, glass: copies.glass, twin, board: boards.board, panel: world.panel, wear: rack.wear, worn: rack.on, behind: path.behind, follow: path.follow, headlights: world.headlights, watch: chase.watch, shake: chase.shake, hour: world.hour, calm, say, found: finds.found,
+    hush: world.hush, add: world.add, place: life.of, put: copies.put, glass: copies.glass, twin, board: boards.board, panel: world.panel, wear: rack.wear, worn: rack.on, headlights: world.headlights, watch: chase.watch, shake: chase.shake, hour: world.hour, calm, say, found: finds.found,
   }, {
     weak: { get: world.weak },
     here: { get: world.here },
@@ -133,9 +131,10 @@ export function makeToys(world) {
     auto.tempt(next);
   }
 
-  /** Loads the models that a toy near the car has asked for, those of the nearest one first. */
+  /** Loads the models that a toy near the car has asked for, those of the nearest one first. What somebody has come for goes before everything else. */
   function load() {
-    const [next] = loads ? [] : asked.filter(({ toy }) => toy.distance < NEARBY).sort((a, b) => a.toy.distance - b.toy.distance);
+    const away = ({ toy: { name, distance } }) => (name === world.first ? -1 : landed ? distance : Infinity);
+    const [next] = loads ? [] : asked.filter(one => away(one) < NEARBY).sort((a, b) => away(a) - away(b));
     if (!next) return;
     loads = true;
     asked.splice(asked.indexOf(next), 1);
@@ -154,7 +153,7 @@ export function makeToys(world) {
   }
 
   for (const [name, { create }] of Object.entries(TOYS)) {
-    const toy = { name, life: {}, there: false, distance: Infinity, waits: new Set() };
+    const toy = { name, life: {}, there: false, distance: Infinity, waits: new Set(), needs: [] };            // needs: resolve when the models are there that it has asked for
     const later = (seconds, fn) => { const one = { at: time + seconds, fn }; toy.waits.add(one); return () => { toy.waits.delete(one); }; };
     const begin = (end, rides = false) => {
       if (on || !words.free && !(rides && words.rides) && !touched) return null;
@@ -164,7 +163,7 @@ export function makeToys(world) {
     const bare = (circles = []) => { bared.set(toy, circles); world.look.arrive('bare', [...bared.values()].flat()); };
     const tempt = where => { if (where) lures.set(toy, where); else lures.delete(toy); };
     const picture = fn => { wanted.push({ toy, fn }); };
-    const bring = (...all) => new Promise((come, fail) => { asked.push({ toy, start: () => copies.bring(...all).then(come, fail) }); });
+    const bring = (...all) => { const there = new Promise((come, fail) => { asked.push({ toy, start: () => copies.bring(...all).then(come, fail) }); }); toy.needs.push(there); return there; };
     try { toy.life = create(Object.assign(Object.create(words), { begin, later, bare, tempt, picture, bring })) ?? {}; } catch (error) { drop(toy, error); }
     toys.push(toy);
   }
@@ -184,6 +183,8 @@ export function makeToys(world) {
   }
 
   return {
+    /** Resolves when the first toy has got everything it needs. */
+    ready: Promise.all(toys.find(({ name }) => name === world.first)?.needs ?? []),
     /** Something is going on with the car, or with the camera. */
     get on() { return !!on; },
     get beyond() { return toys.some(({ life }) => life.beyond); },
@@ -193,10 +194,10 @@ export function makeToys(world) {
     /** Call once per frame, after the car has moved. may: nobody is reading, nor on the way to somewhere else. views: the visitor looks at the view of a place. */
     tick(dt, may, wishes, views) {
       plays = typed.on = may;
+      landed ||= may;
       hands = wishes;
       if (dt < SHORTEST) return;
       time += dt;
-      path.update(dt);
       const hopping = hops;
       hops = false;
       for (const toy of toys) {

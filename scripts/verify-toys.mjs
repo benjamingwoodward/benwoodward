@@ -62,5 +62,8 @@ test("every surprise has a line, and every line a surprise", () => {
 });
 test("every short link leads to its toy", () => {
   const { redirects } = JSON.parse(read("vercel.json"));
-  for (const id of Object.keys(SHORTCUTS)) assert.ok(redirects.some(({ source, destination }) => source === `/${id}` && destination === `/#world/${id}`), id);
+  for (const [id, { toy }] of Object.entries(SHORTCUTS)) {
+    assert.ok(redirects.some(({ source, destination }) => source === `/${id}` && destination === `/#world/${id}`), id);
+    assert.ok(files.some(({ file }) => file === `${toy}.js`), `${id}: there is no "${toy}"`);
+  }
 });

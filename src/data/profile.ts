@@ -6,7 +6,7 @@ export const socials = [
 ] as const;
 export const contactUrl = socials[0].href;
 export const currentRole = {
-  title: "GM of Coverage",
+  title: "GM of Storefront",
   company: "Redo",
   url: "https://redo.com",
 } as const;

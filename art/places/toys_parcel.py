@@ -1,8 +1,8 @@
-"""The parcel that rides on the roof of the car, from the first shop at fifteen to the machine at Redo that checks parcels at twenty-two.
+"""The parcel that comes along in the trunk of the car, from the first shop at fifteen to the machine at Redo that checks parcels at twenty-two.
 
     python places/toys_parcel.py    writes build/toys_parcel.npz
 
-It is a little larger than the loose parcels in props.py, so that one still sees it on the roof when the car is far away. The number on its label is where it wants to go:
+It is a little larger than the loose parcels in props.py, so that one sees it at the roadside from far away. The number on its label is where it wants to go:
 it is the age that the line at the bottom of the screen shows at Redo.
 """
 import sys; sys.path.insert(0, __file__.rsplit('/places', 1)[0]); sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -42,15 +42,16 @@ with k.node('parcel'):
         for x in (-.115, .115): k.slab(arrow(x, .11, .24), .012, (0, -W / 2 - .022, 0), col='#5b4330', b=0, m='sign')
     with k.at(rz=-90): k.slab([(x, z + .225) for x, z in heart(.12)], .012, (0, -W / 2 - .022, 0), col='red', b=0, m='sign', glow=LIT)
 
-with k.node('snow'):                                                                       # a cap that has grown, lumpy and too large
-    q = random.Random(5); n = 14
-    ring = lambda sx, sy, z, dz: [(sx * abs(math.cos(a)) ** .55 * math.copysign(1, math.cos(a)) * q.uniform(.95, 1.05), sy * abs(math.sin(a)) ** .55 * math.copysign(1, math.sin(a)) * q.uniform(.95, 1.05), z + q.uniform(-dz, dz)) for a in ((i + .5) * math.tau / n for i in range(n))]
-    V = [*ring(W / 2 + .025, D / 2 + .025, -.055, .030), *ring(W / 2 + .050, D / 2 + .050, .045, .012), *ring(W / 2 - .035, D / 2 - .035, .150, .014), *ring(W / 5, D / 5, .205, .010), (.02, 0, .220)]
-    F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(3) for i in range(n)] + [(3 * n + i, 3 * n + (i + 1) % n, 4 * n) for i in range(n)]
-    k.mesh(V, F, col='#e2edfb', m='snow', smooth=80, keep=True, glow=.08)                  # the lamps of the old town would make it as brown as the carton
-
 with k.node('check'):                                                                      # the stamp of the machine: seen, and all is well with it
     k.cyl(.20, .022, (0, .011, 0), (90, 0, 0), GREEN, b=0, n=20, m='sign', glow=.10)
     k.slab([(-.115, .005), (-.075, .045), (-.030, .000), (.080, .105), (.120, .065), (-.030, -.085)], .014, (0, -.014, 0), col='white', b=0, m='sign', glow=.10)
+
+with k.node('den'):                                                                        # the trunk. Its origin is that of the car. There is no room behind the tailgate, so the inside is painted: dark, so that a parcel stands out in it, with a little daylight in the windows
+    y = lambda z: -2.066 + max(z - 1.25, 0) * .075; at = lambda x, z: (x, y(z), z)
+    O, W = [(-.585, .755), (.585, .755), (.565, 1.25), (.470, 1.735), (-.470, 1.735), (-.565, 1.25)], [(-.36, .96), (.36, .96), (.35, 1.24), (.30, 1.49), (-.30, 1.49), (-.35, 1.24)]
+    for i, col, glow in ((0, '#5f5b78', .40), (1, '#2f3054', .34), (2, '#54719c', .40), (3, '#3f3f63', .38), (4, '#54719c', .40), (5, '#2f3054', .34)):          # the floor, then around it to the right: a side, a window, the roof, a window, a side
+        j = (i + 1) % 6; k.mesh([at(*O[i]), at(*O[j]), at(*W[j]), at(*W[i])], [(0, 1, 2, 3)], col=col, glow=glow, keep=True)
+    k.mesh([at(*W[i]) for i in (0, 1, 2, 5)], [(0, 1, 2, 3)], col='#23244a', glow=.34, keep=True); k.mesh([at(*W[i]) for i in (5, 2, 3, 4)], [(0, 1, 2, 3)], col='#46618c', glow=.40, keep=True)
+    k.box(.30, .03, .055, (0, y(1.66) - .012, 1.635), col='#fff3d0', b=0, glow=1)
 
 if __name__ == '__main__': k.save()
