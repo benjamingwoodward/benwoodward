@@ -110,8 +110,9 @@ export function players([left, right], rate, roll, hz, { count = 6, spread = 7, 
 
 /** A whistle with a shape: birds and gulls. notes: [start, seconds, hertz from, to, loudness, trill per second, trill depth]. rough adds overtones. */
 export function whistle(out, rate, notes, rough = .06) {
-  for (const [at, seconds, from, to, loud, trill = 0, depth = 0] of notes) {
-    const start = Math.round(at * rate), n = Math.min(Math.round(seconds * rate), out.length - start);
+  for (const note of notes) {                          // no pattern with defaults here: Safari's compiler now and then trips over one in a busy loop
+    const from = note[2], to = note[3], loud = note[4], trill = note[5] ?? 0, depth = note[6] ?? 0;
+    const start = Math.round(note[0] * rate), n = Math.min(Math.round(note[1] * rate), out.length - start);
     for (let i = 0, phase = 0; i < n; i++) {
       const t = i / n, hz = from * (to / from) ** t * (1 + depth * Math.sin(TURN * trill * i / rate)), swell = Math.min(t * 6, 1, (1 - t) * 3);
       phase += TURN * hz / rate;
