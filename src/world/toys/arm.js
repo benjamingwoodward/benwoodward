@@ -1,5 +1,5 @@
 // Whoever comes too close to the robot arm at the workshop is picked up like a toy in a claw machine. The arm shakes the car like a present, takes it for a ride or twirls it,
-// and then it throws it on along the road, or puts it down and pats its roof. Who is too fast for it only gets the pat, and so does who prefers less motion.
+// and then it throws it on along the road, or puts it down and pats its roof. Who is too fast for it, or stays on the road, only gets the pat, and so does who prefers less motion.
 // Visitors who let the car drive by itself would never come close enough. So the arm beckons, and once in every visit the car cannot resist.
 import * as T from 'three';
 import { smooth, wrap } from '../places/motion.js';
@@ -17,8 +17,9 @@ const WIDE = 40 * DEGREE, HALF = .95;                  // how wide the claw open
 const OUT = 3.25, HIGH = 5.12;                         // meters from its foot and above it: the wrist, when the car hangs as high as it gets
 const LANDS = 104.5, FLIES = 1.25;                     // the road meter where it throws the car, and the seconds in the air
 const SHOWN = 1.6, ASKS = .7, STILL = 4;               // seconds: so long nobody can hurry it. Then a pedal that is pressed so long means "go on", and it does. A pedal that was pressed before the claw came counts so many times less
-const TIRED = 7, WINKS = 2.5;                          // seconds until it plays again, after a throw and after a pat
-const ROOF = [0, 1.9, .1], HAND = 3.72, STRETCH = 7.6, WRIST = 3.2;                          // meters: where it pats the car, how long its closed claw is, how far it reaches when it stretches that out, and how far away its wrist is then
+const TIRED = 7, WINKS = 2.5;                          // seconds until it plays again after a throw, and until the next pat after a pat. Whoever comes closer then is taken at once
+const ROOF = [0, 1.9, .1], HAND = 3.72, STRETCH = 8.9, WRIST = 3.2;                          // meters: where it pats the car, how long its closed claw is, how far it reaches when it stretches that out, and how far away its wrist is then
+const ROLLS = .5, STROLLS = 3, PASSES = -.12;          // m/s: a car that moves, and one that is slow enough for two pats. PASSES: it will not come much closer, as the cosine between its way and the direction away from the arm
 const PATS = [[0, 1.5], [.26, .5], [.36, 0], [.5, .55], [.62, 0], [.95, 1.7]];         // seconds, and meters between its claw and the roof
 const HELLO = { out: 2.3, up: 3.1, leans: 168 * DEGREE, waves: 27 * DEGREE, pace: 1.9 };   // it waves: where its wrist is then, in meters from its foot and above it, how far its hand is up (180 degrees is straight up), how far it goes to each side, and how often per second
 const WAVES = 1.95, SNAPS = [[0, 0], [.4, .62], [1.55, .62], [1.68, .05], [1.8, .62], [1.93, .05], [2.05, .5], [2.2, .5]];   // for so many seconds it waves, and then it snaps twice: seconds, and how wide the fingers are open
@@ -45,7 +46,7 @@ export function create(world) {
   const { car, road, ground, solids, place, drive, watch, play, look, shake, begin, found, calm } = world;
   const at = new T.Vector3(), turned = new T.Quaternion(), goal = new T.Vector3(), other = new T.Quaternion(), about = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ');
   const UP = new T.Vector3(0, 1, 0), eye = [makeSoft(), makeSoft(), makeSoft()];
-  let arm = null, from = null, phase = null, time = 0, over = null, back = null, flipped = false, count = 0, tired = 0, act = null, way = null, rattled = 0, squeaks = false, wants = false, snapped = 0, pats = 0, passes = false, faces = 0;
+  let arm = null, from = null, phase = null, time = 0, over = null, back = null, flipped = false, count = 0, tired = 0, winks = 0, act = null, way = null, rattled = 0, squeaks = false, wants = false, snapped = 0, pats = 0, passes = false, faces = 0;
   let held = 0, ends = 0, asks = 0, lets = false, hurries = false;                                // seconds that it has the car, and when it is over. asks: for how long somebody has pressed a pedal. lets: they have let go of it once                    // faces: how its claw is turned, seen along the arm
 
   const { x: footX, z: footZ } = { x: 52.7, z: -3.45 };
@@ -191,13 +192,14 @@ export function create(world) {
   /** Is there something to do for it? distance: meters between its foot and the car. */
   function lookAround(distance) {
     if (!arm.expect() || tired || distance < NEAREST) return;
-    const { rides, free, here } = world, fast = Math.abs(car.speed) > SLOW, gentle = calm || car.size > 1.1;
-    const near = Math.hypot(car.x + (car.vx ?? 0) * GRABS - footX, car.z + (car.vz ?? 0) * GRABS - footZ) < REACH;                // when the claw is there, the car will be further along
+    const { rides, free, here } = world, { vx = 0, vz = 0 } = car, speed = Math.abs(car.speed), fast = speed > SLOW, gentle = calm || car.size > 1.1;
+    const leaves = speed > ROLLS && (car.x - footX) * vx + (car.z - footZ) * vz > PASSES * speed * distance;                       // it drives by without coming closer
+    const near = Math.hypot(car.x + vx * GRABS - footX, car.z + vz * GRABS - footZ) < REACH;                                      // when the claw is there, the car will be further along
     if (rides && (!count || wants) && !gentle) {
       world.tempt(TEMPTS);
       if (near && here.s > TEMPTS.s - 1) grab();
     } else if (free && near && !fast && !gentle) grab();
-    else if ((rides || free) && distance < STRETCH && (fast || gentle || rides)) pat(fast);
+    else if (!winks && (rides || free) && distance < STRETCH && (fast || gentle || rides || leaves)) pat(fast || leaves && speed > STROLLS);
   }
 
   return {
@@ -209,6 +211,7 @@ export function create(world) {
       if (!arm) return;
       time += dt;
       tired = Math.max(tired - dt, 0);
+      winks = Math.max(winks - dt, 0);
       if (!phase) {
         if (distance < CALLS) lookAround(distance);
       } else if (phase === 'pats') {
@@ -230,7 +233,7 @@ export function create(world) {
         if (t < PATS.at(-1)[0] && Math.hypot(p.x - footX, p.z - footZ) < STRETCH + 1) return;
         const holds = !!over;                          // it has put the car down before
         end();
-        if (!holds) tired = WINKS;
+        if (!holds) { tired = 0; winks = WINKS; }
         found('pat');
       } else if (phase === 'greets') {
         const { x, z } = world.stage.camera.position, side = arm.inReach(Math.atan2(footZ - z, x - footX)), t = smooth(0, .45, time), i = Math.max(SNAPS.findIndex(([when]) => when > time), 1), [[t0, w0], [t1, w1]] = [SNAPS[i - 1], SNAPS[i]];
@@ -265,6 +268,6 @@ export function create(world) {
         if (time > .5 && !car.air || time > 2.4) { play('boing', { at: car, pitch: .8 }); end(); found('arm'); }
       }
     },
-    rest() { if (phase) end(); tired = 0; },
+    rest() { if (phase) end(); tired = winks = 0; },
   };
 }
