@@ -32,8 +32,6 @@ const TAKES = .8, FOLLOWS = .08;                       // seconds in which a pag
 const BOLTS = 6, NODES = 8;                            // how many sparks there are at most, and into how many pieces each is broken
 const FLICKERS = .07;                                  // seconds until a spark takes another way
 
-export const finds = { spark: 'Then you met your engine' };
-
 /** A spark is a ribbon that always faces the eye, and from far away it is no thinner than from ten meters. position: the number of its corner, the side of the ribbon, and which spark it is. uFrom, uTo: where it runs, and how wide it is there. */
 const VERTEX = /* glsl */`
 uniform vec4 uFrom[${BOLTS}], uTo[${BOLTS}]; uniform float uBeat; varying float vSide;
@@ -185,7 +183,7 @@ export function create(world) {
   function cough() {
     const p = drive.point(EXHAUST);
     if (!rides && !calm) drive.push({ y: 1.6, pitch: .5 });
-    play('horn', { at: car });
+    play('horn');
     play('sneeze', { at: p });
     look.burst?.('dust', 34, p, { wide: .22, out: .6, up: 3.2, colors: ['#5b5470', '#857e9b', '#c9c4d6'] });
   }

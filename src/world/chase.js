@@ -460,6 +460,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     watch(shot) { return calm || flight || scenic.on || scenic.share > .02 ? null : aside.begin(shot); },
     /** The camera watches something from aside, or is on its way there or back. */
     get watches() { return aside.on; },
+    /** How much of the picture something else covers right now, on the right and below: 0 to 1. */
+    get covered() { return { right: right.value, below: bottom.value }; },
     /** Goes to the view of a place, one of VISTAS in vistas.js, and stays there, or comes back behind the car: null. atOnce: without a move, for a flight that ends there. */
     show(vista, atOnce = false) {
       if (calm && !atOnce && scenic.on !== !!vista) leaps = true;

@@ -82,8 +82,6 @@ const FLIGHTS = {
 const HANGS = .42;                                     // the part of a flight from which on the camera comes close
 const HAY = ['#e0b04c', '#f0cc74', '#cf9a3c'];
 
-export const finds = { bear: 'Then you gave a bear a lift' };
-
 export function create(world) {
   const { car, road, ground, solids, stage, look, play, shake, later, found, calm } = world;
   const v = new T.Vector3(), there = new T.Vector3(), m = new T.Matrix4(), n = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ');

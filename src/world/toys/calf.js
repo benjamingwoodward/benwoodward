@@ -6,8 +6,6 @@ import { away, between, heading, wrap } from '../places/senses.js';
 import { makeSoft } from '../soft.js';
 import { clamp, makeWay, mix } from './moves.js';
 
-export const finds = { calf: 'Then a reindeer calf moved into your trunk' };
-
 // Where they stand: the road meter, and meters to the right of its middle.
 const START = { s: 195, side: -1.4 }, AGAIN = { s: 206, side: -1.7 };       // the calf, in the lane that nobody needs: the first time, and later, when it knows how it goes
 const ALONG = { s: 201.8, side: -2.4 };                                    // its mother, when she would like to come along

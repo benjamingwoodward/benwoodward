@@ -17,24 +17,33 @@
 //   beyond                   true: it waits behind the end of the road, so after the ending the car is not turned round
 //   rest()                   the visitor goes somewhere else, or the drive is over: everything is as it was, at once
 //
-// It may also export finds = { id: words }: what is there to discover, told like a chapter of the visitor's own story: 'Then you came too close'.
+// What there is to discover, told like a chapter of the visitor's own story ('Then you came too close'), stands in words.js. A toy says that it has been found with world.found(id).
 //
 // Toys are decoration. If something goes wrong in one of them, only this one is gone, and the visit goes on.
 import * as T from 'three';
+import * as apart from './apart.js';
+import * as arm from './arm.js';
+import * as bear from './bear.js';
+import * as bike from './bike.js';
 import { makeBoards } from './boards.js';
+import * as boat from './boat.js';
+import * as calf from './calf.js';
 import { makeCopies } from './copies.js';
+import * as covered from './covered.js';
 import { makeFinds } from './finds.js';
+import * as front from './front.js';
 import { makeHints } from './hints.js';
 import { makeRhythms } from './horn.js';
+import * as parcel from './parcel.js';
 import { makePath } from './path.js';
 import { makeRack } from './rack.js';
+import * as rub from './rub.js';
+import * as spark from './spark.js';
 import { makeWords } from './typed.js';
-import { FINDS } from './words.js';
-import * as arm from './arm.js';
-import * as bike from './bike.js';
 import * as views from './views.js';
+import { FINDS } from './words.js';
 
-const TOYS = { arm, bike, views };
+const TOYS = { bear, apart, rub, spark, arm, parcel, front, calf, boat, bike, covered, views };
 const SHORTEST = 1e-4;                                 // seconds, as in ../places/index.js
 const PASSED = 2;                                      // meters behind a spot that has tempted the car, see tempt in ../auto.js
 const LINE = 4.4;                                      // seconds that a line of words stands there, see note in ../ui/hud.js, and a breath
@@ -78,13 +87,13 @@ const QUIET = 1.5, CALM = 4;                           // seconds between two of
  *                            rides: true if it may also take a car that drives by itself. That goes on afterwards. A thing that has just been touched may always begin.
  *                            The function takes the seconds of quiet that follow: 0 if another toy shall go on with what this one has begun
  *   say(words)               one line of words on the screen, at once
- *   found(id)                somebody has found this surprise, see `finds` above. Only the first time ever is told, as soon as nothing goes on any more
+ *   found(id, said)          somebody has found this surprise, see words.js. Only the first time ever is told, as soon as nothing goes on any more. said: true: never, the toy has words of its own
  */
 export function makeToys(world) {
   const { car, drive, auto, play, chase, life, stage, calm } = world, copies = makeCopies(world), boards = makeBoards(world), rack = makeRack(world), path = makePath({ car, ground: stage.ground }), rhythms = makeRhythms();
-  const finds = makeFinds(Object.assign({}, FINDS, ...Object.values(TOYS).map(({ finds }) => finds)), words => { lines.push(words); });
-  const chalk = world.look.chalk ?? { draw: world.look.circle, follow() {}, wipe() {} };                    // (the second one only as long as test stages are open that began before)
-  const hints = makeHints({ touchable, sees: world.sees, behind: world.behind, chalk: { ...chalk, draw: (at, r) => { const lasts = chalk.draw(at, r); stage.tell('stirs', lasts); play('pencil', { at, volume: .7 }); return lasts; } }, camera: stage.camera, car });
+  const finds = makeFinds(FINDS, words => { lines.push(words); });
+  const { chalk } = world.look;
+  const hints = makeHints({ touchable, sees: world.sees, covered: () => chase.covered, behind: world.behind, chalk: { ...chalk, draw: (at, r) => { const lasts = chalk.draw(at, r); stage.tell('stirs', lasts); play('pencil', { at, volume: .7 }); return lasts; } }, camera: stage.camera, car });
   const toys = [], ends = [], bared = new Map(), lures = new Map(), wanted = [], lines = [], asked = [], spot = new T.Vector3();
   let time = 0, ended = -QUIET, said = -LINE, on = null, hands = {}, plays = false, hops = false, touched = false, loads = false;            // plays: nobody is reading, nor on the way to somewhere else
 

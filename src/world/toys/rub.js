@@ -54,8 +54,6 @@ void main() {
 }`;
 const FRAGMENT = /* glsl */`uniform vec3 uLine; varying vec3 vAt; void main() { put(uLine * 1.3, inkAt(vAt).x); }`;
 
-export const finds = { rub: 'Then you rubbed out the world' };
-
 /** Lines through points as one shape for VERTEX: [[half as wide, [x, y, z], [x, y, z], …], …]. */
 function drawn(lines) {
   const shape = new T.BufferGeometry(), position = [], other = [], side = [], index = [];

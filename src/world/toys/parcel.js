@@ -27,8 +27,6 @@ const BACK = .8;                                       // meters: how high the b
 const GONE = 60;                                       // meters: so far away nobody sees that the parcels are at the shop again
 const LINES = ['Ordered at 15. Delivered at 22.', 'Seven years, door to door.', 'Some parcels just like the ride.'];
 
-export const finds = { parcel: 'Then you delivered a parcel' };
-
 /** On a bow from a to d: it leaves a toward b, and comes to d from c. */
 const bow = (out, a, b, c, d, f) => out.set(0, 0, 0).addScaledVector(a, (1 - f) ** 3).addScaledVector(b, 3 * (1 - f) ** 2 * f).addScaledVector(c, 3 * (1 - f) * f * f).addScaledVector(d, f ** 3);
 
@@ -375,7 +373,7 @@ export function create(world) {
       if (told || !delivered() || !may() || !drivesOn() || (onward += dt) < .2) return;
       told = true;
       say(LINES[round]);
-      found('parcel');
+      found('parcel', true);
       touch.bot('bot1', bot);
       for (const one of all('stays')) world.later(.1 + one.order * .08, () => jump(one, 2.6));
     },

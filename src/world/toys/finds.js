@@ -10,13 +10,14 @@ export function makeFinds(all, tell) {
   return {
     /** Those that have come in this visit, also the ones that they knew before. */
     today,
-    found(id) {
+    /** said: the toy has just said it in words of its own, so this line would be one too many. */
+    found(id, said = false) {
       if (!(id in all)) return;
       today.add(id);
       if (known.has(id)) return;
       known.add(id);
       remember([...known]);
-      tell(all[id]);
+      if (!said) tell(all[id]);
     },
     /** What they have found so far, in that order, in words. If there is more than that, the rarest: those that stand first in the list of all. */
     told(most) {

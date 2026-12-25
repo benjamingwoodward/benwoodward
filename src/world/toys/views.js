@@ -9,9 +9,12 @@ const FLOCK = 6;                                       // the birds leave in so 
 const CURTAINS = [58, 69, 80, 91], HIGH = 11, FAR = 280, WIDE = 30;          // the northern lights: where a finger finds them, in degrees around the horizon from east toward north, and above it. In meters: how far away, and how large
 const TUNE = [0, 4, 7, 12], BEAT = .1875;              // semitones: what they sound like, and seconds from note to note
 
-/** By chapter. place: whose thing it is. part, panel or points: what the circle goes around. up: how much higher, r: how large that is, in meters. answers(life, at, world): what happens. */
+/**
+ * By chapter. place: whose thing it is. part, panel or points: what the circle goes around. up: how much higher, r: how large that is, in meters. answers(life, at, world): what happens.
+ * quiet: true: it answers, but the chalk goes around something else, see `first` in spark.js.
+ */
 const VIEWS = {
-  child: { place: 'child', part: 'lamp_head', r: 1.7, answers: (life, at) => life.touch.lamp_('lamp_head', at) },
+  child: { place: 'child', part: 'lamp_head', r: 1.7, quiet: true, answers: (life, at) => life.touch.lamp_('lamp_head', at) },
   shop: { place: 'shop', panel: 'counter', up: .55, r: 1.5, answers: life => life.touch.bell() },
   // the big numbers above the tents, one for each win: 15, 19 and 22
   hack: { place: 'hack', points: [[24.5, 8.5, -35.9], [16.9, 8, -38], [-.8, 12, -37.1]], r: 1.5, answers(life, at, { look, play }) {
@@ -69,7 +72,7 @@ export function create(world) {
     get things() {
       const { id } = chapterAt(world.here.s) ?? {}, view = VIEWS[id];
       if (id === 'run') return lights;
-      return view ? pointsOf(id).map(at => ({ at, r: view.r, stays: true, first: true, name: id, touch: () => view.answers(world.place(view.place).life, at, world) })) : [];
+      return view ? pointsOf(id).map(at => ({ at, r: view.r, stays: true, first: !view.quiet, name: id, touch: () => view.answers(world.place(view.place).life, at, world) })) : [];
     },
   };
 }

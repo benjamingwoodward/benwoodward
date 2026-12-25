@@ -15,7 +15,7 @@ export const DENSE = [.33, .5, .85, 1];                 // and which share of wh
  * veil, foliage and needle come down from a tree and have the time to land, see shaken.js.
  * party and fountain are confetti and water that is seen from afar. bird: how it beats its wings is the same as how paper turns.
  */
-const KINDS = {
+export const KINDS = {
   powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .10, to: .50, long: 1.6, fast: .06, spin: 0, much: .66, cover: 1, blur: .50, brush: BRUSH.dab, most: 130 },
   dust: { life: 1.6, fall: -.12, drag: 2.7, from: .14, to: .80, long: 1.7, fast: .04, spin: 0, much: .50, cover: .95, blur: .55, brush: BRUSH.dab, thin: 1.4, most: 150 },
   sand: { life: .95, fall: 6, drag: 1.2, from: .045, to: .15, long: 1.6, fast: .035, spin: 0, much: .85, cover: 1, blur: .10, brush: BRUSH.dab, most: 90 },

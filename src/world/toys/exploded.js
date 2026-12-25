@@ -1,7 +1,6 @@
 // The car as an exploded drawing, like in an old workshop manual: every part has moved away from its place in a straight line, and a blue line shows the way back. It is made of a second car,
 // of the pieces of its body, see pieces.js, and of what nobody ever sees: a frame, an engine and seats, see art/places/toys_apart.py.
 import * as T from 'three';
-import { CLOSE_LAYER } from '../place.js';
 import { smooth } from '../places/motion.js';
 import { mix } from './moves.js';
 import { makePieces } from './pieces.js';
@@ -33,13 +32,6 @@ const PARTS = [
 const SIDES = [['r', 1], ['l', -1]];
 const TINY = .001;                                     // as small as that, and inside the car, all of it is drawn once before anybody needs it. So the first picture has not to wait for the graphics card
 
-/** A second car. While the first one is far away from the camera, sight.js hides the pieces of it, but not those of this one. */
-function another(twin) {
-  const double = twin();
-  double.group.traverse(({ isMesh, layers }) => { if (isMesh && !layers.mask) layers.set(CLOSE_LAYER); });
-  return double;
-}
-
 /** things: the copies of frame, engine, seats, lining, hub and stick, see copies.js. */
 export function makeExploded({ stage, twin, put }, { frame: [frame], engine: [engine], seats: [seats], lining: [lining], hub: [hub], stick }) {
   const group = new T.Group(), pieces = makePieces(stage), known = { engine, seats }, nodes = {}, meshes = {}, way = new T.Vector3(), turn = new T.Matrix4(), RIGHT = new T.Vector3(1, 0, 0);
@@ -59,7 +51,7 @@ export function makeExploded({ stage, twin, put }, { frame: [frame], engine: [en
   }
 
   function assemble(shapes) {
-    double = another(twin);
+    double = twin();
     double.group.traverse(one => { if (one.name) (one.isMesh ? meshes : nodes)[one.name] ??= one; });
     nodes.tailgate.add(lining);
     nodes.spare.add(hub);
@@ -127,7 +119,7 @@ const OVER = 2.3, NOSE = { y: 1.02, z: -2.2 };         // meters: so high it fli
 
 /** The spare wheel once more. It can miss its place, and sit down on the nose of the car. hub: its inside, see toys_apart.py. arrives(place): 0 at the back, 1 on the nose. */
 export function makeStray({ stage, twin }, hub, arrives) {
-  const { group: car } = stage.carModel, { group: double } = another(twin), group = new T.Group(), home = new T.Vector3();
+  const { group: car } = stage.carModel, { group: double } = twin(), group = new T.Group(), home = new T.Vector3();
   const real = car.getObjectByName('spare'), wheel = double.getObjectByName('spare');
   let place = 0, from = 0, goal = 0, gap = 0, t = 1, long = 1;                                   // gap: meters that it still hangs behind the car
 

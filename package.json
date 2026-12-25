@@ -9,6 +9,7 @@
     "drawing": "node scripts/draw-island.mjs",
     "view": "node scripts/view.mjs",
     "test:page": "node scripts/verify-page.mjs",
+    "test:toys": "node scripts/verify-toys.mjs",
     "test:trips": "node scripts/verify-trips.mjs",
     "test:visitors": "node scripts/verify-visitors.mjs"
   },

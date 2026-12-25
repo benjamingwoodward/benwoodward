@@ -14,6 +14,7 @@ npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
 npm run test:visitors   # checks the private visitors page, with made-up visits
 npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
+npm run test:toys       # checks that every surprise on the island has its sounds, its model and its words
 ```
 
 They need Node 22.18 or newer: some scripts read TypeScript files directly.
@@ -60,7 +61,22 @@ For visitors who prefer less motion, the camera cuts instead of moving.
 
 ## Surprises along the road
 
-`src/world/toys/` holds what the island does with whoever drives around on it: a robot arm that picks the car up, a bear that wants a lift, a house front that falls down exactly around the car. Each of them is a module of its own. `index.js` says what a module may return and what it gets, and lists those that are on the road.
+`src/world/toys/` holds what the island does with whoever drives around on it. Each surprise is a module of its own. `index.js` says what a module may return and what it gets, and lists those that are on the road:
+
+| Module | Where | What happens |
+| --- | --- | --- |
+| `bear` | At the start | A bear in a soapbox car races along, crashes, and rides on the roof |
+| `apart` | The page of graph paper | The car is taken apart like a drawing. One screw is left over |
+| `rub` | Beside the road after it | Whoever pushes the eraser rubs the paint off the world, down to the blueprint |
+| `spark` | Under the coils | Lightning. The engine turns out to be a hamster in a wheel |
+| `arm` | The workshop | The robot arm picks up a car that comes too close. A fast one gets a pat on the roof |
+| `parcel` | The shop, and later Redo | A parcel lands on the roof at 15 and is delivered at 22 |
+| `front` | After the shop | A house front falls down exactly around the car |
+| `calf` | Where the snow begins | A reindeer calf hides in the trunk until it sees its mother |
+| `boat` | Any water | A sheet of graph paper folds itself into a boat |
+| `bike` | From the finish line to the summit | A red bicycle rides ahead, without a rider |
+| `covered` | Past the end of the road | A pencil draws the road on, for as long as somebody drives |
+| `views` | At the view of every place | One thing in the picture answers a finger |
 
 They are loaded after the camera has landed behind the car, and their models when the car comes near. The modules in `art/places/toys_*.py` make these models. If one of them fails, only that one is gone. Whoever is driven, with "Drive on" or "Drive for me", gets a short version, and then rides on by itself. Visitors who prefer less motion get a gentle one.
 

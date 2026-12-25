@@ -10,8 +10,6 @@ import { outline } from '../solids.js';
 import { story } from '../story.js';
 import { clamp, mix } from './moves.js';
 
-export const finds = { boat: 'Then a paper boat caught you', ice: 'Then you came out of the river as an ice cube' };
-
 const DEGREE = Math.PI / 180, SIDES = [-1, 1], UP = new T.Vector3(0, 1, 0), NOBODY = { steer: 0, gas: 0, brake: 0 };
 const SUMMER = -14;                                    // meters: the water west of here is as cold as ice
 const DEEP = .7, SINKS = .55, TIRED = 6;               // meters of water around a car that floats, for how many seconds it does before something comes, and until it can happen again. drive.js would bring it back after 1.4

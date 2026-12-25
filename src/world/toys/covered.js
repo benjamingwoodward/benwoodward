@@ -56,8 +56,6 @@ const ROUNDS = [
   { deep: 1.55, oops: true, words: 'Mostly covered.' },
 ];
 
-export const finds = { covered: 'Then you drove past the end of the road' };
-
 // ---------------------------------------------------------------- the drawing
 
 const round = (x, y, wide, high, from = 90, turn = 360) => Array.from({ length: 17 }, (_, i) => { const a = (from + turn * i / 16) * DEGREE; return [x + wide * Math.cos(a), y + high * Math.sin(a)]; });

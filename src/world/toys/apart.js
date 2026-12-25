@@ -53,8 +53,6 @@ const STROKE = .26;                                    // seconds between two so
 const SPOTS = [[.02, .06, -.35], [-.12, -.24, -.1], [.12, .33, -.2], [-.42, .16, .9], [.42, -.14, -1.1]];                                       // where the screws come to rest, all of them in the same circle, and how they lie there
 const DROP = { x: -1.1, y: .5, z: 1.1 }, FALL = 13, ROLLS = 1;                                   // where a screw falls out of the car, in m/s², and seconds until it lies still
 
-export const finds = { apart: 'Then the car had one screw left over' };
-
 export function create(world) {
   const { car, drive, solids, floor, ground, stage, play, watch, shake, begin, found, calm } = world;
   const page = new T.Group(), note = new T.Group(), goal = { x: PAGE.x, y: PAGE.y, z: PAGE.z, yaw: PAGE.yaw - HALF }, cos = Math.cos(PAGE.yaw), sin = -Math.sin(PAGE.yaw);

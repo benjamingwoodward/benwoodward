@@ -91,8 +91,6 @@ const PASSES = {
   after: makeWay([{ t: 0, nod: 0, arms: 1, hop: 0, bow: 0, goes: 0 }, { t: 1.5 }, { t: 1.9, arms: 0, nod: .12 }]), late: { flies: [.02], lets: [1.55, 1.75] }, ends: 2.4,
 };
 
-export const finds = { front: 'Then a house fell down around you' };
-
 /**
  * The only thing here that is what it looks like. It smokes wherever it is. on: the house, the air, the head of the robot (head) or the car, 'falls' when it has come off the car, or null as
  * long as there is none. thing: its model, house, head: what it stands on.
