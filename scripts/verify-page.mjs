@@ -59,14 +59,14 @@ const turned = (page, side, hash) => within(`Turning to the ${side}`, (async () 
   const deaf = () => page.evaluate(() => performance.now() < document.querySelector("#world").deaf);
   while (await sides(page) !== side || new URL(page.url()).hash !== hash || await deaf()) await page.waitForTimeout(50);
 })());
-/** Whether the picture of the island can really be seen: the middle of the first screen looks different without it. */
-async function showsPoster(page) {
-  await within("Loading the picture of the island", page.locator("#world .poster img").evaluate(image => image.decode()));
-  const look = () => page.screenshot({ clip: { x: 400, y: 200, width: 480, height: 240 }, animations: "disabled" });
-  const poster = page.locator("#world .poster"), before = await look();
-  await poster.evaluate(element => element.style.setProperty("visibility", "hidden", "important"));
+/** Whether the painting of the island (.poster) or the child's drawing (.sketch) can really be seen: the middle of the first screen looks different without it. */
+async function shows(page, picture) {
+  const part = page.locator(`#world ${picture}`), image = part.locator("img");
+  if (await image.count()) await within("Loading the picture of the island", image.evaluate(image => image.decode()));
+  const look = () => page.screenshot({ clip: { x: 400, y: 200, width: 480, height: 240 }, animations: "disabled" }), before = await look();
+  await part.evaluate(element => element.style.setProperty("visibility", "hidden", "important"));
   const after = await look();
-  await poster.evaluate(element => element.removeAttribute("style"));
+  await part.evaluate(element => element.removeAttribute("style"));
   return !before.equals(after);
 }
 /** A text without the difference between a space, a fixed space and a new line. */
@@ -131,7 +131,7 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.deepEqual(await page.locator("h1").allInnerTexts(), [name]);
   assert.ok(await page.locator("h1").isVisible());
   assert.equal(await sides(page), "island and story");
-  assert.ok(await showsPoster(page), "the picture of the island is shown");
+  assert.ok(await shows(page, ".sketch"), "the drawing is shown");
   assert.ok(await readIt(page).isVisible());
   for (const { id, title, text, numbers, links: ways } of story) {
     const part = page.locator(`#story #${id}`), words = oneLine(await part.innerText());
@@ -641,7 +641,7 @@ await check("The words over the island fit into every window and stand out from 
     const { page, close } = await open(options), { width, height } = page.viewportSize();
     await page.evaluate(() => document.fonts.ready);
     const words = await wordsInSight(page, "#world .hud"), size = `in a window of ${width} x ${height}`;
-    for (const needed of [name, "Start", "read my story"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
+    for (const needed of [name, "Start the drive", "read my story"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
     // Words outside of the window have no contrast. Nothing scrolls here, so nobody would ever see them.
     assert.deepEqual(words.filter(({ contrast, needed }) => !(contrast >= needed)).map(({ text, contrast }) => `${contrast?.toFixed(2)}: ${text}`), [], size);
     if (process.env.QA_OUTPUT) await page.screenshot({ path: join(process.env.QA_OUTPUT, `island-${width}.png`), animations: "disabled" });
@@ -676,7 +676,7 @@ await check("A press that is faster than the scripts still starts the island, an
   assert.ok(answer, "there is an answer");
   await page.waitForFunction(() => getComputedStyle(document.querySelector(".opening .answer")).opacity > 0.9);
   assert.equal(await page.locator("#world [data-said]").textContent(), answer, "and heard");
-  const places = () => page.evaluate(() => [...document.querySelectorAll("h1, .opening button, .opening a")].map(element => { const { x, y } = element.getBoundingClientRect(); return [element.textContent.trim(), x, y]; }));
+  const places = () => page.evaluate(() => [...document.querySelectorAll("h1, .opening button, .opening > a")].map(element => { const { x, y } = element.getBoundingClientRect(); return [element.textContent.trim(), x, y]; }));
   const before = await places();
   assert.equal(before.length, 3, "the name, the button and the way to the story");
   early = false;
@@ -791,7 +791,7 @@ await check("Where the island cannot run, its picture and the way to the story r
   const { page, requests, problems, close } = await open({ reducedMotion: "no-preference", prepare: tooOld });
   await page.waitForTimeout(500);
   assert.equal(await page.locator("#world").getAttribute("data-state"), "off");
-  assert.ok(await showsPoster(page), "the picture of the island is shown");
+  assert.ok(await shows(page, ".poster"), "the picture of the island is shown");
   assert.ok(await readIt(page).isVisible());
   assert.ok(await page.getByText("This device can’t draw the island.").isVisible(), "a line says why");
   assert.equal(await page.locator("#world button:visible").count(), 0, "nothing offers what is not there");
@@ -811,7 +811,9 @@ await check("The link under the last picture starts the drive, and is gone when 
   await wayBack(page).click();
   await page.waitForFunction(() => states.includes("off") && scrollY < 10);
   assert.deepEqual(await page.evaluate(() => states), ["loading", "off"]);
-  assert.equal(await wish(page), "drive");
+  assert.ok(await page.locator(".opening .lost").isVisible(), "a line says so");
+  assert.equal(await page.locator("#world [data-said]").textContent(), "The island didn’t load. Try again, or read the whole story below.");
+  assert.ok(await page.getByRole("link", { name: "Try again" }).isVisible());
   assert.equal(await sides(page), "island and story");
   assert.ok(!(await wayBack(page).isVisible()));
   await close();

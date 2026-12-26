@@ -13,7 +13,6 @@ class Quay(Place):
         cu = bpy.data.curves.new('t', 'FONT'); cu.body, cu.font, cu.size, cu.extrude, cu.align_x, cu.align_y = words, kit.LETTERS[font], size, 0, align, 'CENTER'; cu.fill_mode = 'FRONT'; cu.resolution_u, cu.space_character = 2, space; M = Matrix.Translation(at) @ Euler([math.radians(v) for v in rot]).to_matrix().to_4x4(); at = tuple(M @ Vector((0, 0, d / 2)))       # only the front, painted on
         o = bpy.data.objects.new('t', cu); kit.SCENE.collection.objects.link(o); kit.put(o, at, rot); return self.add(o, col, **{**kw, 'm': 'sign'})
 K = Quay('harbor'); Q = random.Random(7)
-CW, CD, CH = 5.9, 2.7, 2.7                      # a container: long side, depth, height
 QZ = 2.2                                        # the quay
 def edge():
     """The wall of the point toward the bay, with a light edge."""
