@@ -2,7 +2,7 @@
 // see ../acts.js. Here is what one hears of it, and what answers: the arm waves back at the horn, the welder looks up from the work, the seismometer writes down every hop, and
 // the electric car looks after whoever drives by.
 //
-// The models mark the points: sheet (the drawing on the big table), weld, desk (the lamp in the window under the roof), finish (of the wooden car's race), board1 (the drawing
+// The models mark the points: sheet (the drawing on the big table), page (Ben's real one beside it), weld, desk (the lamp in the window under the roof), finish (of the wooden car's race), board1 (the drawing
 // of the electric car), board2 (of the seismometer).
 import * as T from 'three';
 import { GROUND } from '../signs.js';
@@ -25,7 +25,7 @@ const MOMENT = [
 export function create({ car, place, play, look, calm, cue, clock, hand, spot, sees }) {
   const { nodes, entry, lamps } = place, soon = [], later = (seconds, run) => soon.push({ seconds, run }), time = clock.since(RING, 'ring', true);
   const at = name => { const p = new T.Vector3(); return () => p.setFromMatrixPosition(nodes[name].matrixWorld); }, arm = at('claw_l'), door = at('door'), plane = at('plane'), racer = at('racer');
-  const [sheet, weld, desk, finish, ecar, seismometer] = ['sheet', 'weld', 'desk', 'finish', 'board1', 'board2'].map(spot), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
+  const [sheet, page, weld, desk, finish, ecar, seismometer] = ['sheet', 'page', 'weld', 'desk', 'finish', 'board1', 'board2'].map(spot), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
   const torch = nearest(weld), light = nearest(desk), hands = Object.fromEntries(['arm_turn', 'arm_wrist', 'door', 'plane', 'racer', 'shed_needle', 'shed_eye'].map(name => [name, hand(name)]));
   const burst = calm ? () => {} : (...how) => look.burst?.(...how), actOf = node => entry.acts.find(act => act.node === node && (act.keys?.some(({ ink }) => ink !== undefined) ?? act.do === 'path'));
 
@@ -143,6 +143,7 @@ export function create({ car, place, play, look, calm, cue, clock, hand, spot, s
     },
     touch: { 'skin_ claw_ pen_held arm_': () => free() && wave(), door: knock, racer: hop, plane: dip, shed_eye: peek },
     things: [
+      { at: page, r: 2.7, photo: 'drawing' },
       { at: ecar, r: 1.1, touch: peek }, { at: seismometer, r: 1.1, touch: () => { GROUND.shock = 1; play('pencil', { at: seismometer }); } },
       { at: weld, r: .9, touch: () => { burns = 1.4; } }, { at: desk, r: .8, touch: blink },
     ],

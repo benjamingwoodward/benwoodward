@@ -119,7 +119,7 @@ export function makeTracks({ stage, U }) {
     /** level: 0 to 3, as everywhere in the look. The first one decides how fine the picture is. It stays that way, or a change would wipe out all tracks. */
     quality(level) {
       if (target) return;
-      const size = (level > 1 ? 2048 : 1024) * (ground.info.size > 200 ? 2 : 1), before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+      const size = Math.round(ground.info.size * (level > 1 ? 10 : 5) / 512) * 512, before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
       target = new T.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
       renderer.setRenderTarget(target); renderer.setClearColor(new T.Color().setRGB(.5, .5, 0), 0); renderer.clear(); renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
       U.uTracks.value = target.texture;

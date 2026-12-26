@@ -43,6 +43,13 @@ def melt(names, into='static'):
     for n in W: del K.nodes[n]
 def rest_in_place(*names): melt([k for n in names for k in [n] + kids(n)])
 def one_piece(top): melt(kids(top), top)
+def without(test):
+    """Leaves triangles out of the static model. test(middles, colors) says which."""
+    st = K.nodes['static']
+    for i, P_ in enumerate(st.P):
+        stay = np.repeat(~test(np.asarray(P_).reshape(-1, 3, 3).mean(1), np.asarray(st.C[i]).reshape(-1, 3, 3).mean(1)), 3)
+        if not stay.all():
+            for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): getattr(st, key)[i] = np.asarray(getattr(st, key)[i])[stay]
 def on_its_own(name):
     """Takes a part off what it hangs on, so that this can become one with everything else."""
     q = K.nodes[name]; M = Matrix(np.array(K.rest(q)).tolist()); q.at, q.rot, q.parent = tuple(M.translation), tuple(math.degrees(v) for v in M.to_3x3().normalized().to_euler()), None
@@ -145,7 +152,7 @@ with K.at(BASE[0], BASE[1], FOOT, rz=TURN):
                     now_ += took; drawn += 2 * quads
             ALL = made(); INKED.append((now_ + .02, ALL)); DONE = now_
             print('the car is drawn in', len(STROKES), 'strokes,', ALL, 'triangles, from', PEN_DOWN, 'to', round(DONE, 1), 's,', len(TIP), 'points for the hand')
-        K.spot('sheet', (A0 + A1) / 2, -.3, 3.6)
+        K.spot('sheet', (A0 + A1) / 2, -.3, 3.6); K.spot('page', PX + PW / 2, -.3, 3.9)                    # the blue sheet, and beside it the real page
         with K.part('pencil_draw'):
             with K.at(rx=118): C.pencil(K, 3.8, .24, 'orange', down=True)
         K.stack.pop()
@@ -302,6 +309,7 @@ ECAR = (-3.6, 111.4); bring('shed', (51.4, -10.7), ECAR, -58, box=(48.6, -13.5, 
 board(-6.0, 109.6, -10); line([(-.55, .42), (-.3, .62), (.25, .66), (.5, .5), (.5, .36), (-.55, .36), (-.55, .42)], .035); [ring(x, .3, .14, .035, 12) for x in (-.36, .34)]; line([(-.05, .66), (-.05, .92), (.28, .92), (.28, 1.06), (-.12, 1.06), (-.12, .92)], .035); line([(-.12, .99), (-.7, 1.1)], .02); line([(-.12, .99), (-.7, .86)], .02); K.spot('board1', 0, -.1, .6); done()
 # the seismograph, after the ring: its needle draws the hop of the car
 SEIS = (4.6, 110.6); bring('shed', (53.4, 7.9), SEIS, -36, box=(50.4, 5.9, 56.6, 10.2), parts=('drum', 'drum2', 'needle', 'spring', 'mass'), floor=2.4)
+without(lambda c, col: (np.hypot(c[:, 0] - SEIS[0], c[:, 1] - SEIS[1]) < 5) & (c[:, 2] < ground(*SEIS) + .5) & (col.max(1) < .05) & (c[:, 0] > SEIS[0] + .5) & (c[:, 1] < SEIS[1] - .5))              # the end of a cable that led somewhere in the old workshop
 board(1.0, 109.0, -6); ring(-.45, .62, .24, .035, 14); line([(-.45, .86), (.4, .86)], .03); line([(-.45, .38), (.4, .38)], .03); line([(-.4, .6), (-.25, .62), (-.18, .75), (-.1, .45), (0, .8), (.1, .5), (.2, .66), (.4, .62)], .03); line([(.72, 1.1), (.45, .62)], .035); ring(.72, 1.1, .06, .03, 8); K.spot('board2', 0, -.1, .6); done()
 
 one_piece('shed_eye'); on_its_own('shed_eye')

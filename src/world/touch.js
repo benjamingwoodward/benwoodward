@@ -5,7 +5,7 @@
 // the line meets nothing, what it passes closely counts too.
 import { Box3, Matrix4, Ray, Vector3 } from 'three';
 import { insideApp } from './apps.js';
-import { signFor } from './signs.js';
+import { photoOf, signFor } from './signs.js';
 
 const MOUSE = [0, 8], FINGER = [0, 8, 16, 24];         // pixels beside a thing that still mean it, tried one after the other
 const FAR = 80;                                        // meters: further away nobody would see a tree shake or a splash
@@ -75,8 +75,9 @@ export function makeTouch({ island, hud, canvas, play }) {
       }
     }
     for (const part of parts) {
-      const { place, node, at, r, touch: act, stays } = part;
-      if (at) list.push({ at, r, act, what: stays ? 'toy' : undefined });
+      const { place, node, at, r, photo, touch: act, stays } = part;
+      if (photo) list.push({ at, r, what: 'page', act: () => hud.photo(photoOf(photo)) });
+      else if (at) list.push({ at, r, act, what: stays ? 'toy' : undefined });
       else if (place.nodes[node].visible && !doors.has(part)) { const box = boxOf(place, node); list.push({ matrix: place.nodes[node].matrixWorld, box, r: box.getSize(point).length() / 2, act }); }
     }
     for (const prop of props.list) {

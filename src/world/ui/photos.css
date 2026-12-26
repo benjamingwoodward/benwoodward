@@ -3,15 +3,15 @@
   /* no pinching: the page would stay enlarged on the road, where two fingers look around */
   .photos, .strip { touch-action: pan-x; }
   .photos { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ground); color: var(--white); user-select: text; -webkit-user-select: text; pointer-events: auto;
-    --high: calc(100 * var(--svh) - 5 * var(--unit)); }          /* how high a photo can be */
+    --high: calc(100 * var(--svh) - 5 * var(--unit)); --words: min(calc(26.75 * var(--unit)), 26vw); }          /* how high a photo can be, and how wide its words */
   .photos::backdrop { background: none; }
   .strip { position: absolute; inset: 0; display: flex; overflow: auto hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
-  .strip figure { position: relative; flex: 0 0 100%; padding: calc(2.5 * var(--unit)) calc(var(--edge) + 26.75 * var(--unit) + var(--gap)) calc(2.5 * var(--unit)) var(--edge); display: flex; justify-content: flex-end; align-items: flex-end; scroll-snap-align: start; scroll-snap-stop: always; }
+  .strip figure { position: relative; flex: 0 0 100%; padding: calc(2.5 * var(--unit)) calc(var(--edge) + var(--words) + var(--gap)) calc(2.5 * var(--unit)) var(--edge); display: flex; justify-content: flex-end; align-items: flex-end; scroll-snap-align: start; scroll-snap-stop: always; }
   .strip img { width: min(100%, var(--shape) * var(--high)); height: auto; aspect-ratio: var(--shape); background-size: cover; }
-  .strip figcaption { position: absolute; right: var(--edge); bottom: calc(var(--under) + 5.875 * var(--unit)); width: calc(26.75 * var(--unit)); }
+  .strip figcaption { position: absolute; right: var(--edge); bottom: calc(var(--under) + 5.875 * var(--unit)); width: var(--words); }
   .strip small { display: block; font: var(--reading); color: var(--white-dim); }
   .strip figcaption p { font: 300 calc(1.875 * var(--unit))/calc(2.375 * var(--unit)) var(--serif); letter-spacing: -.01em; text-wrap: balance; }
-  .photos .words { position: absolute; left: calc(100% - var(--edge) - 26.75 * var(--unit)); bottom: calc(var(--under) + 2 * var(--unit)); }
+  .photos .words { position: absolute; left: calc(100% - var(--edge) - var(--words)); bottom: calc(var(--under) + 2 * var(--unit)); }
   .photos [aria-disabled="true"] { opacity: .35; }
   .photos[data-single] [data-turn] { display: none; }
 

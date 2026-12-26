@@ -254,7 +254,8 @@ def turned_down(first, bend, length, climb, W=4.0, step=3.0):
     e = lambda i, q: (P[i][0] + q * math.sin(P[i][3]), P[i][1] - q * math.cos(P[i][3]), P[i][2])
     for q, last in ((-W / 2, n - 1), (W / 2, n + 1)): pen([e(i, q) for i in range(last)], .075)
     for i in range(1, n - 1, 2): pen([e(i, 0), tuple((np.add(e(i, 0), np.multiply(np.subtract(e(i + 1, 0), e(i, 0)), .6))))], .06)
-turned_down(30, .8, 72, 19); turned_down(56, 1.4, 64, 16); turned_down(86, 2.2, 54, 11)
+with K.part('turned', 0, 0, 0): turned_down(30, .8, 72, 19); turned_down(56, 1.4, 64, 16); turned_down(86, 2.2, 54, 11)
+K.act('turned', 'keys', when=1060, keys=[{'t': 0, 'show': 0}, {'t': .2, 'show': 1}])                                                   # they end high above the first chapters, where nobody would understand them yet
 for x, y, r, n, s in ((97, 24, 4, 4, 4), (124.5, 80, 4, 4, 6), (100, 88, 4, 3, 7)): K.scatter('pine', x, y, r, n, away=5.2, k=.8, seed=s)
 K.scatter('bush', 116, 60, 5, 5, away=5, seed=11)
 for i, x in list(enumerate(np.linspace(27, 60, 13)))[2:]: K.tree('spruce', x, 67.4 + .9 * math.sin(i * 2.3), .8 + .1 * (i % 3))

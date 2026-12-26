@@ -68,9 +68,9 @@
   /* beside the mouse: where a click on a letter box leads */
   .tip { position: absolute; left: 0; top: 0; white-space: nowrap; }
 
-  /* ---- lying windows: the story speaks at the left, and everything else at the right, below the car ---- */
-  @media (orientation: landscape) and (min-height: 30.0625rem) {
-    &:not([data-told="lost"]) .said { left: auto; right: var(--edge); transform: none; max-width: calc(26 * var(--unit)); }
+  /* ---- lying windows, and upright ones as wide as those: the story speaks at the left, and everything else at the right, below the car. It takes only what the story leaves free ---- */
+  @media (orientation: landscape) and (min-height: 30.0625rem), (orientation: portrait) and (min-width: 62.0625rem) {
+    &:not([data-told="lost"]) .said { left: auto; right: var(--edge); transform: none; max-width: min(26 * var(--unit), max(15 * var(--unit), 100% - 2 * var(--edge) - 37.75 * var(--unit))); }
   }
   /* ---- upright phones and tablets: the name stands above the line, and the four words fill the row below it ---- */
   @media (orientation: portrait) and (max-width: 62rem) {

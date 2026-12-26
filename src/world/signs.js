@@ -7,7 +7,7 @@ const DISPLAY = '"National Park", "Trebuchet MS", sans-serif', TEXT = '"Letter S
 /** Has to be loaded before anything is written. */
 export const FONTS = [`700 40px ${DISPLAY}`, `400 40px ${TEXT}`];
 
-const photoOf = id => photos.find(photo => photo.id === id);
+export const photoOf = id => photos.find(photo => photo.id === id);
 
 function background(pen, w, h, color) { pen.fillStyle = color; pen.fillRect(0, 0, w, h); }
 
