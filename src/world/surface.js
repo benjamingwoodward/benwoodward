@@ -4,7 +4,7 @@
 // boiled down once into a small map. That part needs no browser, only pixels.
 import { download } from './download.js';
 
-const CELLS = 384;                                     // the map is CELLS x CELLS, about as fine as a wheel
+let CELLS = 384;                                       // the map is CELLS x CELLS, about as fine as a wheel
 const NAMES = ['grass', 'rock', 'dirt', 'asphalt', 'cobble', 'snow', 'sand', 'deepsnow'];
 const SNOW = NAMES.indexOf('snow'), DEEP_SNOW = NAMES.indexOf('deepsnow');
 
@@ -43,6 +43,7 @@ export function makeSurface(a, b, info, road) {
 
 /** Loads the two ground pictures and makes the map. */
 export async function loadSurface(base, info, road) {
+  CELLS = Math.round(info.size * 2.4);
   const [a, b] = await Promise.all(['a', 'b'].map(async name => {
     const file = await download(`${base}/ground-mix-${name}.webp`, answer => answer.blob());
     const image = await createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });

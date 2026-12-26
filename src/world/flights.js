@@ -7,7 +7,7 @@ const behind = ({ x, y, z, yaw, far = 0, high = 0 }, back, up) => [x + Math.sin(
 
 const BOOM = 9, HEIGHT = 3.5;                          // meters: so far behind a car and above it the camera hangs
 
-/** The view of a place, one of VISTAS, as the end of a flight. */
+/** The view of a place, see views.js, as the end of a flight. */
 export function endOf({ at: [x, y, z], look: [a, b, c] }) {
   return { x: a, y: b, z: c, yaw: Math.atan2(x - a, z - c), far: Math.hypot(x - a, z - c) - BOOM, high: y - b - HEIGHT };
 }

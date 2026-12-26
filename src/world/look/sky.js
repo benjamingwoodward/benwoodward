@@ -58,10 +58,11 @@ void main() {
   vec3 d = normalize(vD); vec2 a = angles(d), g = a * 57.29578;
   float ink = (rule(g.x, .5) + rule(g.y, .5)) * .07 + (rule(g.x / 5., .9) + rule(g.y / 5., .9)) * .20, o = acos(clamp(dot(d, uSun), -1., 1.)) * 57.29578;
   ink += rule(o / 10., 1.) * .42 * step(2., o) + line(o - 3., 1.4) * .7;
-  vec3 sheet = uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55,
+  vec3 flatly = uSheet > 0. ? fromScreen(sheet(0.)) : vec3(0.);                 // from the air sky and open sea belong to the sheet of the page, too
+  vec3 sheet = mix(uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55, flatly, uSheet),
     c = mix(sheet, tone(coat(a)) * (.95 + .10 * noise(d.xz / (abs(d.y) + .35) * 5.)), skyArrived(d, 1.));
   // the sea behind everything that is drawn as water
-  if (d.y < 0.) c = mix(uPaper * .64, openSea(cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4), vec4(.5)), uBeyond);
+  if (d.y < 0.) { vec3 P = cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4); c = mix(mix(uPaper * .64, flatly, uSheet), openSea(P, vec4(.5)), arrived(P, 1.)); }
   gl_FragColor = vec4(c, 1.);
 }`;
 
@@ -120,9 +121,12 @@ export function makeSky({ stage, U, GLSL }, hours) {
 
   /** What composeSky wants to know about an hour. */
   const orderOf = hour => { const { colors, sun: [angle, height], moon } = hours[hour]; return [hour, colors, { az: -angle, el: moon ? height * MOON : height }]; };
-  const hang = (hour, { spots, ways, tints }) => {
+  const made = [];                                     // the skies as they were composed
+  const hang = (hour, sky) => {
+    const { ways, tints } = made[hour] = { ...sky, ways: sky.ways.slice() }, spots = sky.spots.slice(), full = 2 * Math.PI, turn = hours[hour].turn * T.MathUtils.DEG2RAD;
+    for (let i = 0; i < spots.length; i += 4) spots[i] = (spots[i] - turn + full * 3) % full;
     let low = 0, high = 0;
-    for (let i = 3; i < ways.length; i += 4) { ways[i] = hour + ways[i] * .999; low = Math.min(low, spots[i - 2]); high = Math.max(high, spots[i - 2]); }
+    for (let i = 3; i < ways.length; i += 4) { ways[i] = hour + ways[i] % 1 * .999; low = Math.min(low, spots[i - 2]); high = Math.max(high, spots[i - 2]); }
     const all = cut(paint, [['aSpot', spots], ['aWay', ways], ['aTint', tints, true]], i => spots[i * 4],
       a => [low, high].flatMap(up => [Math.cos(a), Math.tan(up), Math.sin(a), 0]));
     strokes.add(all);
@@ -155,7 +159,7 @@ export function makeSky({ stage, U, GLSL }, hours) {
 
   const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() }, coats = U.uCoats = { value: Array.from({ length: 10 }, () => new T.Vector3()) };
   const plain = hours.map(({ colors }) => colors.slice(0, 5).map(color => new T.Vector3(...exactly(color))));      // as the strokes have them, or these stand out at night
-  const turnTo = (from, to, much) => { now.value.set(from, to, much); coats.value = [...plain[from], ...plain[to] ?? plain[from]]; if (hours[to]) comes.value.set(-hours[to].sun[0] * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
+  const turnTo = (from, to, much) => { now.value.set(from, to, much); coats.value = [...plain[from], ...plain[to] ?? plain[from]]; if (hours[to]) comes.value.set(-(hours[to].sun[0] + hours[to].turn) * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
   let last = 0, waiting = false, begun = false, gone = false;
 
   return {

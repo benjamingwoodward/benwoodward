@@ -3,7 +3,7 @@
 import { range, simplify } from './paper.mjs';
 
 const STEP = 3;                                        // meters of road between two points of its middle line, as on the map
-const SQUARE = 2.5, HALF = 80, LOW = -3, FINE = .08;   // meters: one square of the grid, how far it reaches from the middle, and the height of 0 and of one step
+const SQUARE = 4, HALF = 160, LOW = -3, FINE = .22;    // meters: one square of the grid, how far it reaches from the middle, and the height of 0 and of one step
 const SLACK = .4;                                      // meters that the coast may be off
 
 /** road: x, z and height of its middle, a point every 3 meters, in decimeters. coast: x and z, once around. heights: rows from north to south, one byte per point. */

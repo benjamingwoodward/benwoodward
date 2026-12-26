@@ -5,7 +5,7 @@ import Photo from "./Photo.astro";
 import SunOverTampere from "./SunOverTampere.astro";
 import Words from "./Words.astro";
 import type { View } from "../data/poster";
-import { onPage, type Chapter, type ChapterId, type Photo as Picture, type PhotoId } from "../data/story";
+import { formerly, onPage, type Chapter, type ChapterId, type Photo as Picture, type PhotoId } from "../data/story";
 
 interface Props {
   chapter: Chapter;
@@ -18,14 +18,16 @@ const { id, age, stamp, title, text, numbers, links } = chapter, photos = onPage
 /** Above a painting, and where there are no photos, the title stands left and the text right. Otherwise the first photo stands left and all words right. */
 const apart = !!view || !photos.length;
 /** The photo that carries the chapter, where it is not the first one of the story. */
-const carriers: Partial<Record<ChapterId, PhotoId>> = { shed: "electric-car" };
-/** The other photos stand in a row below, but "under" the words here. A "pair" is one of each. A "cutout" stands on the paper without its white ground. */
-const places: Partial<Record<ChapterId, "under" | "pair" | "cutout">> = { shed: "under", hack: "pair", pure: "cutout" };
+const carriers: Partial<Record<ChapterId, PhotoId>> = { workshop: "drawing" };
+/** The other photos stand in a row below, but "under" the words here. A "pair" is one of each. A "cutout" stands on the paper without its white ground, in the column of the words. */
+const places: Partial<Record<ChapterId, "under" | "pair" | "cutout">> = { hackathon: "pair", crossroads: "cutout" };
 
 const place = places[id];
 const first = apart ? undefined : photos.find(photo => photo.id === carriers[id]) ?? photos[0];
 const others = photos.filter(photo => photo !== first);
-const groups = [{ name: "first", list: first ? [first] : [] }, { name: "others", list: others }].filter(({ list }) => list.length);
+/** At most so many of the others stand beside each other. */
+const ROW = others.length > 4 ? 3 : 4, rows = Array.from({ length: Math.ceil(others.length / ROW) }, (_, i) => others.slice(i * ROW, i * ROW + ROW));
+const groups = [{ name: "first", list: first ? [first] : [] }, ...rows.map(list => ({ name: "others", list }))].filter(({ list }) => list.length);
 
 // ---------- How wide a photo is. The browser chooses a file before it knows the layout, so this says the same as the styles below.
 
@@ -39,8 +41,8 @@ const windows = [
   { from: 0, vw: 100, rem: -3, gap: 0.5, half: false },
 ];
 const sizes = (photo: Picture) => windows.map(({ from, vw, rem, gap, half }) => {
-  const alone = photo === first || place === "pair", halved = alone ? from > 0 : half, at = others.indexOf(photo) & ~1;
-  const row = alone ? [photo] : from ? others : others.slice(at, at + 2);
+  const alone = photo === first || place === "pair" || place === "cutout", halved = alone ? from > 0 : half, all = rows.find(list => list.includes(photo)) ?? [photo], at = all.indexOf(photo) & ~1;
+  const row = alone ? [photo] : from ? all : all.slice(at, at + 2);
   // All photos of a row are equally high, so each is as wide as its shape asks for.
   const part = shape(photo) / row.map(shape).reduce((a, b) => a + b) * (place === "cutout" ? 1.079 : 1), share = halved ? part / 2 : part;
   const rest = rem * share - part * gap * (row.length - 1 + (halved ? 0.5 : 0));
@@ -63,24 +65,23 @@ for (const words of named ? text.split(/(?<=\.) /) : []) {
 
 // ---------- Words that belong on one line
 
-/** A title only parts between these: after "Then I" with its verb, and before "and", "at" and "on". */
-const phrases = title.split(/(?<=^Then I \S+(?: into)?) (?!into )| (?=(?:and|at|on) )/);
 /** In a text these are "I" and what follows, a number and what it counts, and the last two words. In a caption only "a" and what follows. */
 const tied = (words: string) => words.replace(/\b(I|\d+) /g, "$1\u00a0").replace(/ (?=\S+$)/, "\u00a0");
 const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
 ---
-<section class:list={["chapter", { apart, named, single: photos.length === 1 }, place]} id={id} aria-labelledby={`${id}-title`}>
+<section class:list={["chapter", { apart, named, single: photos.length === 1 && !view }, place]} id={id} aria-labelledby={`${id}-title`}>
+  {formerly[id]?.map(id => <i class="anchor" id={id}></i>)}
   <div class="said">
     <div class="head">
       <p class="age" aria-hidden="true"><span class="phrase">{stamp}</span></p>
-      <h3 id={`${id}-title`}><span class="sr-only">{age}: </span>{phrases.map((words, i) => <Fragment>{i > 0 && " "}<span class="phrase">{words}</span></Fragment>)}</h3>
+      <h3 id={`${id}-title`}><span class="sr-only">{age}: </span>{title}</h3>
     </div>
     <div class="told">
       <p>{named ? parts.map(({ words }, i) => words && <Fragment><span class:list={["part", { opening: !i }]} style={`--at: ${i}`}><Words text={tied(words)} /></span>{" "}</Fragment>) : <Words text={tied(text)} />}</p>
       {links.length > 0 && <ul class="words" style={named ? `--at: ${parts.length}` : undefined}>{links.map(({ label, href }) => <li><a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a></li>)}</ul>}
     </div>
     {named && <p class="amounts" aria-hidden="true">{parts.slice(1).map(({ value }, i) => <Fragment><span style={`--at: ${i + 1}`}>{value}</span>{" "}</Fragment>)}</p>}
-    {!named && numbers.length > 0 && (id === "finland" ? <SunOverTampere days={numbers} /> : (
+    {!named && numbers.length > 0 && (id === "arctic" ? <SunOverTampere days={numbers} /> : (
       <dl class="numbers">{numbers.map(({ value, label }) => <div><dt>{value}</dt><dd>{tied(label)}</dd></div>)}</dl>
     ))}
   </div>
@@ -97,7 +98,8 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
   ))}
 </section>
 <style>
-  .chapter { padding: 5.5rem var(--margin) 0; scroll-margin-top: -3.25rem; }
+  .chapter { position: relative; padding: 5.5rem var(--margin) 0; scroll-margin-top: -3.25rem; }
+  .anchor { position: absolute; top: 0; scroll-margin-top: inherit; }
   .age, h3 { font: var(--title); letter-spacing: -.015em; }
   .age { color: var(--ink-dim); }
   h3 { text-wrap: balance; }
@@ -134,10 +136,10 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
     .pair .others :global(img) { aspect-ratio: 3 / 2; object-fit: cover; object-position: 50% 15%; }
   }
   /* White times paper is paper. The margins cut off the white around the laptop, so that the laptop itself stands on the lines of the page. */
-  .cutout a[data-photo] { isolation: isolate; overflow: hidden; background: var(--paper); }
-  .cutout :global(img) { width: 107.89%; max-width: none; margin: -3.74% -3.74% -3.94% -4.15%; mix-blend-mode: multiply; background: none !important; }
+  .cutout .others a { isolation: isolate; overflow: hidden; background: var(--paper); }
+  .cutout .others :global(img) { width: 107.89%; max-width: none; margin: -3.74% -3.74% -3.94% -4.15%; mix-blend-mode: multiply; background: none !important; }
   /* The drawing lay in the shade when its photo was taken. */
-  #child .first :global(img) { filter: brightness(1.1) saturate(.9); }
+  #workshop .first :global(img) { filter: brightness(1.1) saturate(.9); }
 
   /* Two columns on one axis: tablets, and phones on their side. Here all other photos stand in one row. */
   @media (min-width: 35rem) {
@@ -157,7 +159,7 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
     .part { margin-top: 0; }
     .amounts span { justify-self: end; }
     .pair .first, .pair .others { grid-row: 2; margin-top: 2rem; }
-    .pair .others { grid-column: 2; }
+    .pair .others, .cutout .others { grid-column: 2; }
   }
   /* The large letters of wide windows. */
   @media (min-width: 47.5625rem) {
@@ -193,6 +195,7 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
   @media print {
     .chapter { padding-top: 2.5rem; }
     .chapter, .said, figure { break-inside: avoid; }
+    .cutout .others :global(img) { width: 100%; margin: 0; }
     .word { display: inline; white-space: normal; overflow-wrap: anywhere; }
     .word::after { content: attr(href); position: static; display: block; width: auto; font-size: .8em; line-height: 1.4; transform: none; }
   }

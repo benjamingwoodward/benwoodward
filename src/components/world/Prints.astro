@@ -1,0 +1,12 @@
+---
+// The photos of every chapter as small prints. Nobody sees them here: when somebody touches one on the island, ui/hud.js copies those of its chapter, and ui/photos.js shows them large.
+import Photo from "../Photo.astro";
+import { story } from "../../data/story";
+---
+<template>
+  {story.filter(({ photos }) => photos.length).map(({ id, photos }) => (
+    <div class="prints" data-id={id}>
+      {photos.map(photo => <div class="print" data-caption={photo.caption}><Photo photo={photo} sizes="10rem" /></div>)}
+    </div>
+  ))}
+</template>

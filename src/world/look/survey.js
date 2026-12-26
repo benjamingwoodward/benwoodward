@@ -54,5 +54,5 @@ function mapsOf({ info, heights }) {
 export function survey(info, heights, places = {}) {
   const ground = { info, heights, height: heightReader(info, heights) }, roads = [info.road, ...Object.values(info.lanes).map(({ line }) => line)];
   const houses = Object.values(places).flatMap(({ solids }) => solids.filter(({ node, h }) => node === 'static' && h > TALL));
-  return { maps: mapsOf(ground), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses) };
+  return { maps: mapsOf(ground), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses, info.size) };
 }

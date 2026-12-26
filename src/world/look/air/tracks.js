@@ -19,7 +19,7 @@ export const TRACKS = /* glsl */`
 uniform sampler2D uTracks;
 void trodden(inout Earth e, vec2 p) {
   vec2 uv = onMap(p); vec4 t = textureLod(uTracks, uv, 0.); if (t.a + t.b < .03) return;
-  vec2 w = t.rg * 2. - 1.; float a = .5 * atan(w.y, w.x + 1e-5), deep = smoothstep(.04, .55, t.a), h = .11 / 160.;
+  vec2 w = t.rg * 2. - 1.; float a = .5 * atan(w.y, w.x + 1e-5), deep = smoothstep(.04, .55, t.a), h = .11 / uIsland;
   vec2 along = vec2(cos(a), sin(a)), wall = vec2(textureLod(uTracks, uv + vec2(h, 0.), 0.).a - textureLod(uTracks, uv - vec2(h, 0.), 0.).a, textureLod(uTracks, uv - vec2(0., h), 0.).a - textureLod(uTracks, uv + vec2(0., h), 0.).a);
   if (max(deep, t.b) > .25) e.dir = along;
   bool loose = e.kind == SNOW || e.kind == SAND;
@@ -31,8 +31,8 @@ void trodden(inout Earth e, vec2 p) {
 
 const PRINT = {
   vertexShader: /* glsl */`
-    attribute vec4 mark; attribute vec2 way; varying vec2 vAcross; varying vec4 vMark;
-    void main() { vAcross = way; vMark = mark; gl_Position = vec4(position.x / 80., -position.z / 80., 0., 1.); }`,
+    uniform float uIsland; attribute vec4 mark; attribute vec2 way; varying vec2 vAcross; varying vec4 vMark;
+    void main() { vAcross = way; vMark = mark; gl_Position = vec4(position.x * 2. / uIsland, -position.z * 2. / uIsland, 0., 1.); }`,
   fragmentShader: /* glsl */`
     varying vec2 vAcross; varying vec4 vMark;
     void main() { float a = vMark.a * smoothstep(1., .55, abs(vAcross.x)); gl_FragColor = vec4(vMark.rgb, a); }`,
@@ -54,7 +54,7 @@ export function makeTracks({ stage, U }) {
   for (const [name, array, n] of [['position', corners, 3], ['mark', marks, 4], ['way', ways, 2]]) prints.setAttribute(name, new T.BufferAttribute(array, n).setUsage(T.DynamicDrawUsage));
   prints.setIndex([0, 1, 2, 3].flatMap(i => [0, 1, 2, 2, 1, 3].map(k => i * 4 + k)));
   const over = { transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending };
-  const print = new T.Mesh(prints, new T.ShaderMaterial({ ...PRINT, ...over, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendEquationAlpha: T.MaxEquation, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }));
+  const print = new T.Mesh(prints, new T.ShaderMaterial({ ...PRINT, uniforms: { uIsland: U.uIsland }, ...over, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendEquationAlpha: T.MaxEquation, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor }));
   const wipe = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({
     ...WIPE, uniforms: { uLess: { value: 0 }, uStrip: { value: new T.Vector2() } }, ...over, blendEquation: T.ReverseSubtractEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
   }));
@@ -119,7 +119,7 @@ export function makeTracks({ stage, U }) {
     /** level: 0 to 3, as everywhere in the look. The first one decides how fine the picture is. It stays that way, or a change would wipe out all tracks. */
     quality(level) {
       if (target) return;
-      const size = level > 1 ? 2048 : 1024, before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+      const size = (level > 1 ? 2048 : 1024) * (ground.info.size > 200 ? 2 : 1), before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
       target = new T.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
       renderer.setRenderTarget(target); renderer.setClearColor(new T.Color().setRGB(.5, .5, 0), 0); renderer.clear(); renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
       U.uTracks.value = target.texture;

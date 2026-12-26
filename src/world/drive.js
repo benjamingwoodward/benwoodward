@@ -76,10 +76,9 @@ function bumps(x, z) {
 /**
  * ground: from makeGround. road: from makeRoad. surface: (x, z) -> name, from loadSurface.
  * solids, floors, loose: from collect. solids may also be a finished makeSolids, to share it with the camera.
- * frozen: the stream is ice where it runs through snow.
  */
-export function makeDrive({ ground, road, surface, solids: list = [], floors = [], loose = [], frozen = true }) {
-  const solids = list.near ? list : makeSolids(list, ground), floor = makeFloor({ ground, solids, floors, frozen });
+export function makeDrive({ ground, road, surface, solids: list = [], floors = [], loose = [] }) {
+  const solids = list.near ? list : makeSolids(list, ground), floor = makeFloor({ ground, solids, floors });
 
   // ---------- moods ----------
   const moods = new Set(), mood = { ...PLAIN }, grows = { speed: 0 };

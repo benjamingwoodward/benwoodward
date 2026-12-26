@@ -7,7 +7,8 @@ import { FINDS } from "../world/toys/words.js";
 import { POINT } from "./way.ts";
 
 export type Trip = {
-  v: 1;
+  /** 1: the first, small island. Its places and its road were others. 2: this one. */
+  v: 1 | 2;
   /** When the last report came. The server sets it. */
   at?: number;
   /** The page was hidden or closed with that report, so nobody is there any more. */
@@ -77,8 +78,8 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
   touch: flag,
   level: upTo(3),
   fps: upTo(240),
-  s: upTo(999),
-  far: upTo(999),
+  s: upTo(1999),
+  far: upTo(1999),
   driven: meters,
   self: meters,
   reached: value => {
@@ -96,15 +97,16 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
   way: value => typeof value === "string" && value.length <= LONGEST * POINT && value.length % POINT === 0 && /^[\w-]+$/.test(value) ? value : undefined,
 };
 
-/** A trip that was saved some time ago, without the surprises that the island has lost since. */
+/** A trip that was saved some time ago, without the surprises that the island has lost since. Of a drive on the first island only what both have in common is left. */
 export function today({ finds, ...facts }: Trip): Trip {
+  if (facts.v === 1) { const { s, far, reached, way, ...rest } = facts; return rest; }
   const there = checks.finds(finds);
   return there ? { ...facts, finds: there } : facts;
 }
 
 /** The trip without anything that does not belong there, or null if it is none. */
 export function checkTrip(told: unknown): Trip | null {
-  if (!told || typeof told !== "object" || (told as Trip).v !== 1) return null;
+  if (!told || typeof told !== "object" || (told as Trip).v !== 2) return null;
   const facts = Object.entries(checks).map(([key, check]) => [key, check((told as Record<string, unknown>)[key])]);
-  return { v: 1, ...Object.fromEntries(facts.filter(([, value]) => value !== undefined)) };
+  return { v: 2, ...Object.fromEntries(facts.filter(([, value]) => value !== undefined)) };
 }

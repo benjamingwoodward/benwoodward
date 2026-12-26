@@ -38,7 +38,7 @@ float held(vec3 P, vec3 D, float far, float loose) {
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
   float s = cellSize(); ivec2 cell = cellId(); vec2 id = vec2(cell); vec4 r = hash4(vec3(id, s * 3.1));
-  vec2 p = (id + r.xy) * s, uv = onMap(p); if (max(abs(p.x), abs(p.y)) > 79.5) return;
+  vec2 p = (id + r.xy) * s, uv = onMap(p); if (max(abs(p.x), abs(p.y)) > uIsland * .5 - .5) return;
   vec4 land = textureLod(uLand, uv, 0.); if (land.x < -.15) return;
   vec3 P = vec3(p.x, land.x, p.y), E = cameraPosition - P; float dist = length(E), px = s * uPx / dist; if (px * .5 < LEAST * uThin * .7 || px > 160.) return;
   // outside the picture
@@ -46,6 +46,8 @@ void main() {
   vec3 V = E / dist, N = normalize(vec3(land.y, sqrt(max(1. - land.y * land.y - land.z * land.z, .01)), land.z));
   float facing = dot(N, V), rank = cellRank(cell); if (facing < -.1 || rank > enough(.59, facing, LEAN, LAYERS) * 1.15) return;
   vec4 q = hash4(vec3(id * 1.7, s * 5.3 + 11.)); Earth e = earthAt(p); int kind = e.kind; bool blade = false, flower = false;
+  /* a wall is steeper than 45 degrees, and from 35 on it begins to be one. */
+  float wall = kind == ROCK ? smoothstep(.82, .707, N.y) : 0.;
 
   // steep slopes have rocks of their own in front of them
   if (N.y < .7 && (kind == ROCK || kind == SNOW) && q.y > .5) return;
@@ -57,7 +59,7 @@ void main() {
     float bloom = smoothstep(.52, .66, noise(p * .24 + 20.)) * (1. - e.frost) * step(e.road, .75);
     flower = s < .7 && q.z < .26 * bloom; blade = !flower && s < .4 && q.y < mix(.5, .2, e.frost);
   }
-  else if (kind == ROCK) { L = 1.2; W = .60; most = 26.; n = r.w < .7 ? ${knife}. : ${loaded}.; turn = .30; }      // short broad slabs
+  else if (kind == ROCK) { L = mix(1.2, 1.9, wall); W = mix(.60, .46, wall); most = mix(26., 14., wall); n = r.w < mix(.7, .35, wall) ? ${knife}. : r.w < .8 ? ${loaded}. : ${long}.; turn = .30 * (1. - wall); }      // short broad slabs, and long pulls down a wall
   else if (kind == COBBLE) { L = .95; W = .62; most = 24.; n = r.w < .7 ? ${dab}. : ${knife}.; }
   // a road is swept in long pulls
   else if (kind == ASPHALT || kind == DIRT) {
@@ -77,16 +79,16 @@ void main() {
     big = fit(wid * uPx / dist, flower || blade ? 2.6 : LEAST, most * mix(1., .72, e.road), share, rank, q.w, much);
   if (!blade && !flower) big *= smoothstep(-.12, 0., r.z - CALM[kind] * (1. - e.busy) * smoothstep(2.6, 1.4, wid * uPx / (dist * LEAST * uThin)));
   if (big <= 0.) return;
-  wid = min(wid * big, BROAD); len = min(len * mix(big, 1., .25), LONG[kind]);
+  wid = min(wid * big, BROAD); len = min(len * mix(big, 1., .25), LONG[kind] * (1. + .5 * wall));
 
-  vec2 dir = spin((q.z - .5) * 2. * turn) * e.dir; vec3 F = N, D = normalize(vec3(dir.x, 0., dir.y) - N * dot(vec3(dir.x, 0., dir.y), N));
+  vec2 dir = spin((q.z - .5) * 2. * turn) * e.dir; vec3 F = N, D = normalize(vec3(dir.x, 0., dir.y) - N * dot(vec3(dir.x, 0., dir.y), N)); D = normalize(D + cross(N, D) * (q.z - .5) * .42 * wall);              // 12 degrees to each side, on the wall itself
   if (blade || flower) {
     float sway = sin(uTime * 1.4 + p.x * .7 + p.y * .4) * .08; D = normalize(vec3((q.x - .5) * .9 + sway, 1., (q.w - .5) * .9));
     F = normalize(vec3(V.x, .15, V.z));
     if (blade) P.y += len * .42; else { P.y += .10 + .25 * q.y; F = V; }
   }
   else if (len > .6) {
-    float loose = .06 + .12 * wid, a = held(P, -D, len * .5, loose), b = held(P, D, len * .5, loose); P += D * (b - a) * .5;
+    float loose = (.06 + .12 * wid) / max(N.y, .2), a = held(P, -D, len * .5, loose), b = held(P, D, len * .5, loose); P += D * (b - a) * .5;
     len = a + b;
     // where a shadow begins a long stroke ends, or the shadow would have long teeth
     if (len > .9 && dist < 45.) {
@@ -104,7 +106,7 @@ void main() {
 
   vec3 S; float flip = q.x < .5 ? 1. : -1.; n += floor(q.w * 4.); vec2 k = corner(position.xy, n, flip);
   /* a corner that hangs in the air comes down to the ground, for example at the edge of a quay */
-  vec3 A = P + D * len / .90 * k.x + cross(N, D) * wid / .74 * k.y; if (!blade && !flower) fly.y -= max(A.y - textureLod(uLand, onMap(A.xz), 0.).x - .12, 0.);
+  vec3 A = P + D * len / .90 * k.x + cross(N, D) * wid / .74 * k.y; if (!blade && !flower) fly -= mix(vec3(0., 1., 0.), N * N.y, wall) * max(A.y - textureLod(uLand, onMap(A.xz), 0.).x - .12 / max(N.y, .2), 0.);
   place(P + fly, F, D, len / .90, wid / .74, k, blade || flower ? .02 : .025 + .007 / s + .015 * r.w, LEAN, S); vUv = brush(k, n, flip);
   if (!leads()) return;
 
@@ -114,10 +116,10 @@ void main() {
     float f = fract(noise(p * .12) * 3. + q.w * .35);
     color = f < .3 ? vec3(.95, .93, .85) : f < .55 ? vec3(.95, .68, .08) : f < .75 ? vec3(.86, .24, .30) : f < .9 ? vec3(.42, .36, .85) : vec3(.95, .55, .62);
   }
-  float sun = sunAt(P, N); vec3 M = normalize(e.N + (q.xyz - .5) * (kind == SNOW ? .08 : road ? .14 : .26));
+  float sun = sunAt(P, N); vec3 M = normalize(e.N + (q.xyz - .5) * (kind == SNOW ? .08 : road ? .14 : .26 - .09 * wall));
   vec3 c = tone(fogged(mixed(color, P, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.), P)); vC = c;
   vC2 = kind == SNOW ? turnHue(c, (q.x - .5) * .2, 1.06) * (.95 + .09 * q.y)
-    : road ? turnHue(c, (q.x - .5) * .3, 1.08) * (.92 + .16 * q.y) : turnHue(c, (q.x - .5) * .5, 1.1) * (.86 + .28 * q.y);
+    : road ? turnHue(c, (q.x - .5) * .3, 1.08) * (.92 + .16 * q.y) : turnHue(c, (q.x - .5) * (.5 - .17 * wall), 1.1) * (.86 + .28 * q.y + wall * .1 * (.5 - q.y));
   relief(P, F, D, S, sun * smoothstep(-.05, .2, dot(N, uSun)), kind == SNOW ? .30 : .1, c);
   vRelief *= vec4(1., flip, 1., flip); vDry = .30 + .28 * r.y + away * .5 + much * .4;
 }`;
@@ -175,7 +177,7 @@ export async function makeGround(kit) {
     uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${UNDER}`,
     vertexShader: GLSL.LIT + CORNERS,
   });
-  const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: 17, edge: 80, land: stage.ground });
+  const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: stage.ground.info.hhi, edge: stage.ground.info.size / 2, land: stage.ground });
   field.group.name = 'ground strokes';
   stage.groundMesh.material = under;
   return {

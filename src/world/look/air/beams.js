@@ -24,7 +24,7 @@ const LIGHTHOUSE = /* glsl */`
 attribute vec4 aTower, aShine; attribute float aSeen; uniform float uAurora;     /* aTower: place, and the size of its lamp. aShine: color, and a number of its own */
 void main() {
   /* the northern lights have the sky for themselves, and a tower that is still a drawing gives no light */
-  gl_Position = vec4(2., 2., 2., 1.); float strong = uDark * aSeen * max(1. - 2.2 * uAurora, 0.) * arrived(aTower.xyz, .5); if (strong < .01) return;
+  gl_Position = vec4(2., 2., 2., 1.); float strong = uDark * aSeen * max(1. - 12. * uAurora, 0.) * arrived(aTower.xyz, .5); if (strong < .01) return;
   int n = gl_InstanceID % ${ARM * 2 + 1}; float turn = uTime * ${(Math.PI * 2 / ROUND).toFixed(4)} * mix(1., .4, uCalm) + aShine.w * 6.28; vec3 E = normalize(cameraPosition - aTower.xyz);
   /* it flares up when it looks at us */
   vec3 arm = vec3(cos(turn), -.02, sin(turn)); float facing = pow(abs(dot(normalize(E.xz), arm.xz)), 60.);

@@ -1,5 +1,5 @@
 // The scenic view of a place. When the car comes to a ring, the camera leaves its spot behind it, rises over whatever stands in between and swings
-// over to a view that is composed like a painting, see vistas.js. There it does not stand still, but moves very slowly on for as long as somebody looks.
+// over to a view that is composed like a painting, see `view` in ../data/chapters.ts. There it does not stand still, but moves very slowly on for as long as somebody looks.
 //
 // How far it has come is one soft number: 0 is behind the car, 1 is there. Both ends of the way are alive meanwhile, so it can turn back at any moment
 // without a jump, and wherever it is, somebody can drive on at once.
@@ -100,7 +100,7 @@ export function makeScenic({ toll, height }) {
   }
 
   return {
-    /** Goes to the view of a place, one of VISTAS, or back behind the car: null. atOnce: without a move. */
+    /** Goes to the view of a place, see views.js, or back behind the car: null. atOnce: without a move. */
     show(next, atOnce = false) {
       if (next === wanted && !atOnce) return;
       wanted = next;

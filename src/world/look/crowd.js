@@ -24,7 +24,7 @@ const ARRIVE = .9;                                     // seconds until strokes 
  * kind: its name on the bill, see thrift.js, and in FAR, see pack.js. free, bend, light: see strokeMaterial. uniforms: what those two need.
  */
 export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places = 4096, cell, kind = 'models', uniforms = {}, free = 0, ...shader } = {}) {
-  const { renderer, U } = kit, store = makeStore(renderer, room), copies = makeCopies(places, free), { balls, whole } = copies, thrift = thriftOf(U);
+  const { renderer, U } = kit, store = makeStore(renderer, kind === 'models' ? Math.round(room * 4.4) : room), copies = makeCopies(places, free), { balls, whole } = copies, thrift = thriftOf(U);
   firstCornerLeads(renderer, U);
   const far = FAR[kind] ?? FAR.trees, broad = { value: 1 };
   const { shapes, fitted } = fitShapes(renderer, U.uAtlas.value);

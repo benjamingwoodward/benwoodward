@@ -88,10 +88,10 @@ export function makePanels({ stage, look, phone, frugal }) {
     mesh.userData.shadow = false;
     mesh.layers.set(FINE_LAYER);
     mesh.matrixAutoUpdate = false;
-    mesh.matrix.copy(place.nodes[node].matrixWorld).invert().multiply(matrix);
+    mesh.matrix.copy(place.nodes[node].userData.rest ?? place.nodes[node].matrixWorld).invert().multiply(matrix);
     place.nodes[node].add(mesh);
     mesh.updateMatrixWorld(true);
-    if (!one.moves) stage.sight.watch(mesh, new T.Box3().setFromObject(mesh), NEAR * 1.3);
+    if (!one.moves) stage.sight.watch(mesh, new T.Box3().setFromObject(mesh), Math.max(NEAR * 1.3, 32 * Math.max(w, h)));
     return texture;
   }
 

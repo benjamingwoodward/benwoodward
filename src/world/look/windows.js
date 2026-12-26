@@ -15,14 +15,14 @@ export function paintWindows(mesh, out) {
     mesh.getMatrixAt(i, matrix);
     matrix.extractBasis(right, up, outward);
     middle.setFromMatrixPosition(matrix);
-    const width = right.length(), height = up.length(), seed = info.getX(i), lit = info.getY(i) > .5, random = dice(Math.floor(seed * 1e9) + 1), normal = outward.normalize().toArray();
+    const width = right.length(), height = up.length(), seed = info.getX(i), power = info.getY(i), lit = power > .02, random = dice(Math.floor(seed * 1e9) + 1), normal = outward.normalize().toArray();
     right.divideScalar(width); up.divideScalar(height);
 
     /* x, y: -.5 to .5 across the pane. angle: 0 is sideways. */
     const dab = (x, y, angle, length, wide, brush, color, glow, lift) => {
       const place = middle.clone().addScaledVector(right, x * width).addScaledVector(up, y * height).addScaledVector(outward, .004),
         along = right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
-      out.add(place.toArray(), normal, along.toArray(), length, wide, brush + (random() * 4 | 0), lift, rgb(color), glow > 0 ? GLASS : 0, WHITE, 0, NONE, glow * 255, .02);
+      out.add(place.toArray(), normal, along.toArray(), length, wide, brush + (random() * 4 | 0), lift, rgb(color), glow > 0 ? GLASS : 0, WHITE, 0, NONE, glow * power * 255, .02);
     };
     const pick = list => list[random() * list.length | 0], loose = () => random() - .5;
     if (!lit) {
@@ -53,7 +53,7 @@ export function paintWindows(mesh, out) {
 }
 
 /** The panes under those strokes, all windows of the island as one mesh. take(mesh) moves the windows of a place over there. */
-export function makePanes(kit, room = 600) {
+export function makePanes(kit, room = 1600) {
   const quad = new T.PlaneGeometry(1, 1), mesh = new T.InstancedMesh(quad, paneMaterial(kit), room), pane = new T.InstancedBufferAttribute(new Float32Array(room * 4), 4), matrix = new T.Matrix4();
   quad.setAttribute('pane', pane);
   mesh.name = 'panes';
@@ -80,7 +80,7 @@ const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
   uniforms: U,
   vertexShader: /* glsl */`${GLSL.ARRIVED}
     uniform float uSheet; attribute vec4 pane; varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
-    void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(instanceMatrix) * vec3(0., 0., 1.));
+    void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * vec3(0., 0., 1.));
       /* on the sheet, a window that is only drawn lies on top of the lines around it, as on the page */
       vec3 e = (viewMatrix * w).xyz; float far = length(e); e *= 1. - uSheet * step(arrived(vP, .5), .5) * (.4 + .003 * far) / far;
       vPane = pane; vUv = uv; gl_Position = projectionMatrix * vec4(e, 1.); }`,

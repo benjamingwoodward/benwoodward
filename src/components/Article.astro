@@ -1,16 +1,16 @@
 ---
-// The written story below the island: who Ben is, all of it in one paragraph, then chapter by chapter, and the way back onto the road.
+// The written story below the island: who Ben is, all of it in a minute, then chapter by chapter, and the way back onto the road.
 // Everything here is plain HTML and needs no script.
 import Chapter from "./Chapter.astro";
 import WayBack from "./WayBack.astro";
+import Words from "./Words.astro";
 import { viewOf } from "../data/poster";
-import { name, now, portraits, story } from "../data/story";
+import { name, now, portraits, story, written } from "../data/story";
 import { keep } from "../lib/keep";
 
 const [, portrait] = portraits;                                            // the wide one
-const chapters = story.slice(1), last = chapters[chapters.length - 1];
-
-// The contents: the title of every chapter is one sentence of the paragraph and leads there. The mark stands behind the last one, where Ben is now.
+/** A paragraph in parts: every second one leads somewhere, and the one after it says where. */
+const partsOf = (text: string) => text.split(/\[([^\]]+)\]\((#\w+)\)/);
 ---
 <article id="story" tabindex="-1" aria-labelledby="story-title">
   <header class="intro" data-name={name}>
@@ -23,14 +23,16 @@ const chapters = story.slice(1), last = chapters[chapters.length - 1];
       <p>{keep(now)}</p>
     </div>
   </header>
-  <nav class="contents" aria-label="Chapters">
-    <ol class="tale" role="list">
-      {chapters.map(chapter => (
-        <><li><a href={`#${chapter.id}`}>{keep(`${chapter.title}.`)}<span class="end"><sup aria-hidden="true">{chapter.stamp}</sup>{chapter === last && <i class="mark"></i>}</span><span class="sr-only"> {chapter.age}.</span></a></li>{" "}</>
-      ))}
+  <div class="minute">
+    {written.map(text => { const parts = partsOf(text); return <p>{parts.map((part, i) => i % 3 === 1 ? <a href={parts[i + 1]}><Words text={part} /></a> : i % 3 === 0 && <Words text={part} />)}</p>; })}
+  </div>
+  <nav class="contents" aria-labelledby="longer">
+    <h2 id="longer">The longer version</h2>
+    <ol role="list">
+      {story.map(({ id, title, stamp, age }) => <li><a href={`#${id}`}><span>{keep(title)}</span><span class="when" aria-hidden="true">{stamp}</span><span class="sr-only">, {age}</span></a></li>)}
     </ol>
   </nav>
-  {chapters.map(chapter => <Chapter chapter={chapter} view={viewOf(chapter.id)} />)}
+  {story.map(chapter => <Chapter chapter={chapter} view={viewOf(chapter.id)} />)}
   <WayBack />
 </article>
 <dialog id="album" aria-label="Photos">
@@ -60,22 +62,31 @@ const chapters = story.slice(1), last = chapters[chapters.length - 1];
   h2 { margin-left: -.04em; font: var(--headline); font-size: min(7.2vw, 6.5rem, (50vw - var(--margin) - .75rem) * .166); letter-spacing: -.03em; white-space: nowrap; }  /* the third: as wide as its column */
   .who p { margin: 1.25rem 0 -.4375rem; font-size: 1.375rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
 
-  .contents { padding: 1.875rem var(--margin) 0; }
-  .contents li { display: inline; }
-  .contents a { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
-  .contents a:focus-visible, .contents a:active { text-decoration-color: var(--hairline); }
-  @media (hover: hover) { .contents a:hover { text-decoration-color: var(--hairline); } }
-  .end { white-space: nowrap; }
+  /* All of it in a minute: the words stand under the title, and what leads on is underlined */
+  .minute { padding: 3rem var(--margin) 0; }
+  .minute p { max-width: 34em; margin-left: calc(50% + .75rem); font-size: 1.25rem; line-height: 1.6; text-wrap: pretty; }
+  .minute p + p { margin-top: 1em; }
+  .minute a { text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
+  .minute a:is(:focus-visible, :active) { text-decoration-color: currentColor; }
+  @media (hover: hover) { .minute a:hover { text-decoration-color: currentColor; } }
+
+  .contents { padding: 8rem var(--margin) 0; }
+  .contents h2 { font-size: min(7.2vw, 4rem); }
+  .contents ol { columns: 2; column-gap: 1.5rem; margin-top: 2rem; }
+  .contents li { break-inside: avoid; }
+  .contents a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 1em; padding: .625rem 0; border-top: 1px solid var(--hairline); font-size: 1.25rem; line-height: 1.5; }
+  .when { font: var(--caption); color: var(--ink-dim); }
 
   @media (max-width: 47.5rem) {
     .intro img { min-height: 0; }
     figcaption { margin-top: .5rem; }
     .who { margin-bottom: 1.75rem; }
     .who p { margin: .625rem 0 -.3125rem; font-size: 1.125rem; }
-    /* Every sentence stands by itself and is high enough for a finger. Where one needs two lines, they stay close together. */
-    .contents { padding-top: 1.4375rem; }
-    .contents li, .contents a { display: block; }
-    .contents a { padding: .5625rem 0; }
+    .minute { padding-top: 2rem; }
+    .minute p { max-width: none; margin-left: 0; font-size: 1.125rem; }
+    .contents { padding-top: 5.5rem; }
+    .contents ol { columns: 1; margin-top: 1.25rem; }
+    .contents a { font-size: 1.125rem; }
   }
   /* A phone held upright: one column, the photo from edge to edge */
   @media (max-width: 34.99rem) {
@@ -137,6 +148,5 @@ const chapters = story.slice(1), last = chapters[chapters.length - 1];
     .intro { padding-top: 2.5rem; }  /* like the chapters at the top of the other sheets */
     .intro::before { content: attr(data-name); grid-column: 1 / -1; display: block; margin-bottom: 1.5rem; font: var(--title); }
     .intro img { min-height: 0; max-height: none; }
-    .mark { display: none; }
   }
 </style>

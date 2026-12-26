@@ -1,4 +1,4 @@
-// Northern lights: two large curtains that sweep across the sky in calm curves, each from low over the sea to high above the island.
+// Northern lights: three large curtains that sweep across the sky in calm curves, high enough for the canyon wall and the roofs of the town.
 // They are made only of upright strokes. The lower ends together draw one bright soft line, and upward the strokes thin out into violet.
 import * as T from 'three';
 import { BRUSH } from '../materials.js';
@@ -6,11 +6,12 @@ import { float, makeDabs, vec } from './dabs.js';
 
 /**
  * Each curtain is a curve through points: angle around the horizon (from east toward north), height of the lower edge, and how far it reaches
- * up from there, all in degrees, then how bright it is. The first hangs in the middle of the picture at road meter 344, the second at 366.
+ * up from there, all in degrees, then how bright it is. The first two hang over the town, for whoever stands at the ring by the cabin, the third over the lake and the chapel.
  */
 const CURTAINS = [
-  [[45, 2.9, 5, 0], [52, 3.0, 7.5, .55], [58, 4.0, 10, .95], [64, 5.0, 12, 1], [69, 4.7, 12.5, 1], [78, 5.0, 14, .95], [90, 8.2, 17, .75], [106, 12.5, 22, 0]],
-  [[-8, 2.4, 3, 0], [2, 2.6, 5, .5], [10, 3.5, 7, .95], [16, 4.4, 8.5, 1], [22, 4.2, 9, 1], [30, 4.6, 9.5, .95], [39, 6.8, 12, .7], [50, 10.5, 16, 0]],
+  [[8, 14, 7, 0], [18, 11.5, 11, .7], [27, 10, 14, 1], [37, 11.5, 15, 1], [47, 13.5, 16, .95], [57, 12.5, 16, 1], [67, 10.5, 15, 1], [78, 11, 16, .85], [92, 15, 19, 0]],
+  [[34, 25, 8, 0], [43, 22.5, 11, .6], [53, 21, 13, .85], [63, 22, 14, .9], [73, 24.5, 14, .8], [84, 28, 15, .5], [96, 33, 16, 0]],
+  [[-196, 9, 8, 0], [-184, 7.5, 11, .8], [-171, 8.5, 13, 1], [-158, 10.5, 14, 1], [-145, 9, 14, 1], [-132, 8, 13, .95], [-119, 9.5, 14, 1], [-105, 12, 15, .8], [-88, 15, 16, 0]],
 ];
 /**
  * What a curtain is made of, from the back to the front. count: strokes per curtain. wide: in degrees, long: as a share of how far it reaches up,
@@ -28,7 +29,7 @@ const SHARES = [.6, .75, .9, 1];                       // how many of the stroke
 const WAVE = { pace: 24, fades: 1.05 };                // whoever touches them sees a wave of light run through them to both sides: degrees per second, and how soon it is over
 
 /** The green light that they throw on the island, for uNorth and uNorthD: its strength, and where it comes from (low in the northeast). */
-const GLOW = [.05, .30, .17], FROM = [.72, .41, -.56];
+const GLOW = [.04, .17, .13], FROM = [.72, .41, -.56];
 
 const table = (type, values) => `${type}[${values.length}](${values.join(', ')})`;
 const VERTEX = /* glsl */`
@@ -46,7 +47,7 @@ void main() {
 
   /* the cloth sways very slowly, and light wanders along it */
   float around = aSpot.x + 1.6 * sin(u * 5. + t * .060 + seed) + .7 * sin(u * 11. - t * .045), hem = aSpot.y * (1. + .10 * sin(u * 7. - t * .050 + seed) + .05 * sin(u * 15. + t * .07));
-  float tall = aSpot.z * (.80 + .40 * noise(vec2(u * 9. + seed, t * .03))), light = aSpot.w * (.62 + .55 * noise(vec2(u * 7. - t * .035, seed + 2.)));
+  float tall = aSpot.z * mix(.55, 1.2, smoothstep(.05, 1., uAurora)) * (.80 + .40 * noise(vec2(u * 9. + seed, t * .03))), light = aSpot.w * (.62 + .55 * noise(vec2(u * 7. - t * .035, seed + 2.)));
   float since = uWave.y - abs(aSpot.x - uWave.x) / WAVE.x * (1. - uCalm), wave = smoothstep(0., mix(.3, 1., uCalm), since) * exp(-max(since, 0.) * WAVE.y);
   tall *= 1. + .6 * wave * (1. - uCalm); light *= 1. + 1.1 * wave;
   vec2 a = vec2(around, hem + (r.z - .5) * .30 + tall * START[kind].x * (.8 + .4 * r.z)); float len = tall * mix(size.z, size.w, r.y), wide = mix(size.x, size.y, r.x);
@@ -59,7 +60,7 @@ void main() {
   vC = mix(low, high, position.x + .5); vC *= 1. + .9 * wave; vC2 = vC * mix(vec3(.60, .76, .92), vec3(1.2, 1.08, 1.), r.w);
   dab(cameraPosition + d * FAR, D, len * DEGREE * FAR, wide * DEGREE * FAR, (r.w < .6 ? ${BRUSH.long}. : ${BRUSH.loaded}.) + floor(r.x * 4.), r.y < .5 ? 1. : -1., 0.);
   gl_Position.z = gl_Position.w * .9999;
-  look(PAINT[kind].x * light * smoothstep(0., .25, uAurora) * (.6 + .4 * uAurora), PAINT[kind].y, PAINT[kind].z, START[kind].y);
+  look(min(PAINT[kind].x * light * smoothstep(0., .25, uAurora) * (.6 + .5 * uAurora), 1.), PAINT[kind].y, PAINT[kind].z, START[kind].y);
 }`;
 
 /** The point at u (0 to 1) of a soft curve through all points. */

@@ -1,7 +1,7 @@
 /* While the island loads, a line drawing of it is made on blue paper. Then the island itself takes its place and looks just the same. */
 .hud {
   /* It lies in the part of the window that the words leave free, and so will the island, see free() in hud.js */
-  .drawing { grid-area: 1 / 1; position: relative; --drawn: 0; --pen: 1.1; z-index: -1; }          /* --drawn runs from 0 to 1, and every group of lines knows when it is its turn. --pen: how wide a line is, in decimeters of the island. ui/opening.js knows it exactly */
+  .drawing { grid-area: 1 / 1; position: relative; --drawn: 0; --pen: 1.9; z-index: -1; }          /* --drawn runs from 0 to 1, and every group of lines knows when it is its turn. --pen: how wide a line is, in decimeters of the island. ui/opening.js knows it exactly */
   .drawing::before { content: ""; position: absolute; inset: calc(-1 * var(--beyond-top)) 0 calc(-100cqh - var(--beyond-end)); background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% calc(100cqh + var(--beyond-top) + var(--beyond-end)) no-repeat, var(--blue); }          /* the paper fills the window, also under the words */
   @media (forced-colors: active) { .drawing { forced-color-adjust: none; } }          /* the island that takes its place keeps its colors as well */
   .draft, .routes { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -13,8 +13,8 @@
   /* the road, white as far as the sentence below is told, and the mark at its end. It lies on the drawing like the plan in map.css. See components/world/Road.astro */
   .routes { z-index: 1; container-type: size; }
   .route { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-  .route.wide { width: min(100cqw, 100cqh * 156 / 76); aspect-ratio: 156 / 76; }
-  .route.tall { width: min(100cqw, 100cqh * 144 / 108); aspect-ratio: 144 / 108; }
+  .route.wide { width: min(100cqw, 100cqh * 320 / 186); aspect-ratio: 320 / 186; }
+  .route.tall { width: min(100cqw, 100cqh * 290 / 230); aspect-ratio: 290 / 230; }
   .part { position: absolute; overflow: hidden; --way: 1; }
   .part svg { width: 100%; height: 100%; --way: -1; }
   .part path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -30,8 +30,8 @@
 
   @media (scripting: none) { .drawing { display: none; } }
 
-  @media (orientation: portrait) and (max-width: 62rem) { .drawing { --pen: 3.4; } }
-  @media (orientation: landscape) and (max-height: 30rem) { .drawing { --pen: 2.6; } }
+  @media (orientation: portrait) and (max-width: 62rem) { .drawing { --pen: 7; } }
+  @media (orientation: landscape) and (max-height: 30rem) { .drawing { --pen: 3.7; } }
 }
 
 /* What stands on the page once and is shown again on the map (<use>).

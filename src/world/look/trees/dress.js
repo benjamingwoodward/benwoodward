@@ -62,6 +62,9 @@ const DRESSES = {
     dress({ flowers: .55, sway: .7 }, APPLE, '#244a34 #4a7c42 #86a650 #b0b45a #3f7a68', '#ef7fa2 #f7b9c8', SNOW, GROUND.summer),
     dress({ flowers: .3, litter: .6, sway: .7 }, APPLE, '#4f4a24 #92843a #c8a244 #e0b04c #6a7444', '#d23a28 #e8602f', SNOW, GROUND.gold),
   ],
+  palm: [dress({ litter: 0, sway: .9, shine: .35 }, '#5a4a3e #8a7462 #b39c82 #6a5546', '#2a4f36 #4c8440 #8fb04c #bcb95a #3f7a68', '#d2a052 #a87a44', SNOW, GROUND.summer)],
+  poplar: [dress({ litter: .2, sway: .8 }, '#3f362e #6b5d4c #94846c #7d8a5a', '#2a563a #4f8a3a #96b44a #c2c254 #43806c', '#b9a25a #9a8248', SNOW, GROUND.summer)],
+  mesquite: [dress({ leaves: .75, litter: .15, sway: .8 }, '#2e2622 #57483c #806c58 #3a302a', '#4c5636 #7e8c4e #abb066 #ccbf74 #6c8268', '#d9c98a #b9a25a', SNOW, '#b99a5a #a07c44 #8a8a4a')],
   juniper: [
     dress({ ...CONE, sway: .4 }, '#3a2c28 #5d4a40 #86705e #a59a8c', '#142c30 #2c5148 #58784e #8f9e56 #3d6a78', '#33406a #4a5a8a', SNOW, GROUND.needles),
     dress({ ...CONE, ...COLD, sway: .3 }, '#33272e #54424a #7d6a72 #a59aa4', '#0f2030 #1f3b44 #3b5b56 #66785c #305274', '#33406a #4a5a8a', SNOW, GROUND.needles),
@@ -96,7 +99,7 @@ const DRESSES = {
    snow melts. A list in here: one of them, by luck. Kinds that are missing have only one dress, or one for every luck. */
 const SEASONS = ['spring', 'summer', 'autumn', 'late', 'winter', 'thaw'];
 const WHEN = {
-  spruce: [0, 0, 0, 0, 1, .3], pine: [0, 0, 0, 0, 1, .3], juniper: [0, 0, 0, 0, 1, .2], birch: [0, 1, [1.8, 2, 2, 2.3], 1.15, 3, 0], oak: [0, 1, [2, 2, 3], 3, 3, 0], apple: [0, 1, 2, 2, 2, 0],
+  palm: [0, 0, 0, 0, 0, 0], poplar: [0, 0, 0, 0, 0, 0], mesquite: [0, 0, 0, 0, 0, 0], spruce: [0, 0, 0, 0, 1, .3], pine: [0, 0, 0, 0, 1, .3], juniper: [0, 0, 0, 0, 1, .2], birch: [0, 1, [1.8, 2, 2, 2.3], 1.15, 3, 0], oak: [0, 1, [2, 2, 3], 3, 3, 0], apple: [0, 1, 2, 2, 2, 0],
   bare: [1, 1, 1, 1, 0, 1], thicket: [2, 2, 2, 2, [0, 1], 2], bush: [0, 1, 2, 2, 2, 0], rose: [0, 0, 1, 1, 1, 0], meadow: [0, .25, [1, .7], .7, 2, .6], fireweed: [0, 0, [.6, 1], 1, 1, 0],
 };
 

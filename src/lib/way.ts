@@ -4,7 +4,7 @@
  */
 const SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const MOST = 4095;                                     // two characters
-const MIDDLE = 128, FINE = 16, TENTHS = 10;            // x and z in sixteenths of a meter, counted from 128 meters before the middle of the island. Time in tenths of a second
+const MIDDLE = 170, FINE = 12, TENTHS = 10;            // x and z in twelfths of a meter, counted from 170 meters before the middle of the island. Time in tenths of a second
 
 export const POINT = 6;                                // characters
 export type Point = { /** Meters on the island: x to the east, z to the south. */ x: number; z: number; /** Seconds since the point before. The first one has 0. */ t: number };

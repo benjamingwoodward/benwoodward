@@ -1,6 +1,8 @@
 // Runs the island in <section id="world">: opens it, draws one picture after the other while somebody can see them, and gets over
 // what goes wrong. What the visitor experiences is in visit.js, what can be seen in island.js.
+import { chapters, detour, START } from '../data/chapters.ts';
 import { isPhone } from './cards.js';
+import { makeClock } from './clock.js';
 import { makeInput } from './input.js';
 import { openIsland } from './island.js';
 import { makeMemory } from './memory.js';
@@ -19,7 +21,7 @@ const RETURN = 10000;                                  // milliseconds that the 
 const BREAK = 5000;                                    // a phone takes the card away from every page that nobody looks at. Whoever has come back for less than so many milliseconds sees the result of that
 const FAILURES = 5;                                    // pictures in a row that may go wrong
 const HIDDEN = .25;                                    // seconds from one picture to the next as long as the drawing of the page covers them
-const parked = makeMemory('island-car');               // where the car stands, for whoever reloads the page or comes back to it
+const parked = makeMemory('island-place');             // where the car stands, for whoever reloads the page or comes back to it
 
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 
@@ -50,8 +52,9 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const canvas = section.querySelector('canvas'), wants = query => matchMedia(query).matches;
   const calm = wants('(prefers-reduced-motion: reduce)'), touch = wants('(pointer: coarse)'), phone = isPhone();
   const stats = new URLSearchParams(location.search).has('stats') ? (await import('./stats.js')).makeStats(section) : null;
-  const tale = makeStory(), sound = makeSound({ light: frugal ? 2 : undefined }), input = makeInput(canvas), hud = makeHud(section, { story, reached: [...tale.reached], touch, reduced: calm });
-  const screen = watchScreen(canvas, section.querySelector('.hud'), change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, calm }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
+  const from = shortcut() ?? parked.recall(), clock = makeClock(chapters, { missesAt: detour.at, s: from?.s ?? START });
+  const tale = makeStory(), sound = makeSound({ light: frugal ? 2 : undefined }), input = makeInput(canvas), hud = makeHud(section, { story, chapters, clock, reached: [...tale.reached], touch, reduced: calm });
+  const screen = watchScreen(canvas, section.querySelector('.hud'), change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
   let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
   let lost = null;                                     // the graphics card is gone: this is what happens if it does not come back in time
   let since = 0;                                       // when the island began to move, or went on after a break
@@ -74,7 +77,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     const attempt = new AbortController(), gone = new Promise(done => canvas.addEventListener('webglcontextlost', () => done(null), { once: true, signal: ears.signal }));
     let next = null;
     try {
-      next = await Promise.race([openIsland(canvas, { strict, ...needs(), calm, spot, wanted: () => screen.inView, progress: hud.loading, play: sound.play, hush: sound.hush, signal: attempt.signal }), gone]);
+      next = await Promise.race([openIsland(canvas, { strict, ...needs(), calm, clock, spot, wanted: () => screen.inView, progress: hud.loading, play: sound.play, signal: attempt.signal }), gone]);
     } finally {
       if (!next) attempt.abort();                      // nothing goes on in the background
     }
@@ -93,7 +96,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const picture = dt => {
     time += dt;
     visit.update(dt);
-    island.draw(time, dt, visit.state === 'fly', visit.ended, visit.scene);
+    island.draw(time, dt, visit.state === 'fly', visit.ended);
   };
   const draw = stats?.watch(picture, () => island) ?? picture;
 
@@ -194,7 +197,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   // ---------------------------------------------------------------- the beginning
 
   try {
-    await open(shortcut() ?? parked.recall());
+    await open(from);
     const trial = () => { if (island) draw(1 / 60); }; // the graphics card may go away at any moment
     if (await rehearse(trial) > SLUGGISH && strict) {
       island?.quality.least();

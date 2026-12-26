@@ -1,5 +1,5 @@
 // Photos, large, one page for each. A finger, the wheel, the arrow keys or the two buttons turn them.
-import { UPRIGHT } from './card.js';
+import { UPRIGHT } from './shade.js';
 
 const NERVOUS = 400;                                   // milliseconds: a second tap this soon still means the one that opened the photo
 const COMES = 250, NEXT = 200;                         // milliseconds
@@ -42,7 +42,7 @@ export function makePhotos(hud, { reduced, tell, groundOf, ignore }) {
   /** Shows the photos of a place, beginning with number `first`. */
   function open(small, first) {
     strip.replaceChildren(...small.map(pageFor));
-    album.style.setProperty('--ground', groundOf(small[first].closest('.slot')?.dataset.id));
+    album.style.setProperty('--ground', groundOf(small[first].closest('.prints')?.dataset.id));
     album.toggleAttribute('data-single', small.length === 1);
     album.showModal();
     since = performance.now();

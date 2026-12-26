@@ -18,9 +18,10 @@ import { makeSight } from './sight.js';
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
 const CELLS = [.12, .4], PHONE_CELLS = [.2, .5], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
-const SHORT = { animals: .04, props: .05, finish: .05, shed: .05 };      // the same up close, for weak devices. Only where it saves much, and never where there are letters: nobody could read them any more
-const HORIZON = 'isles';                               // small islands all around. They are in every picture, so they come first
+const SHORT = { animals: .04, props: .05 };      // the same up close, for weak devices. Only where it saves much, and never where there are letters: nobody could read them any more
+const THIN = .08;                                      // the same for the designers' places, but only from some way off, see sight.js
 const SCATTERED = 90;                                  // meters: rocks and signposts stand all over the island, so some are always near. As one shape they would be of no use
+const LARGE = 25;                                      // meters: what moves and is smaller than this is not drawn from afar
 const SEEN = 250;                                      // a thing is drawn up to this many times its own size away. Beyond that it is a speck
 const AT_ONCE = 60000;                                 // new triangles per frame, so that sending them to the graphics card does not show
 const NEAR = 20;                                       // meters from the car to a place that must not be missing in the first picture
@@ -43,8 +44,8 @@ async function picture(url) {
 }
 
 /** Everything a shader can ask about the light. light.js and shadow.js change the values, never the objects around them. */
-function makeUniforms(maps) {
-  const U = {};
+function makeUniforms(maps, info) {
+  const U = { uIsland: { value: info.size } };
   for (const name of ['uSun', 'uSunC', 'uUp', 'uLow', 'uGround', 'uZenith', 'uHorizon', 'uHaze']) U[name] = { value: new T.Vector3() };
   for (const name of ['uShadowM', 'uShadowOldM', 'uShadowCarM', 'uCarM']) U[name] = { value: new T.Matrix4() };
   for (const name of ['uShadow', 'uShadowOld', 'uShadowCar']) U[name] = { value: null };
@@ -154,13 +155,13 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const toured = names.filter(name => tour && index.places[name].big && distanceTo(index.places[name], tour.x, tour.z) < tour.reach), seen = new Set(), painted = new Set();      // seen, painted: the names of all places that can be seen, and of those with their strokes
   const far = name => { const { x, z } = carModel.group.position, away = distanceTo(index.places[name], x, z); return toured.includes(name) ? Math.min(away, TOUR) : away; };
   /** Small numbers go first. It is asked again and again, because the car moves. */
-  const urgencyOf = (name, kind) => () => name === CAR ? -2 : name === HORIZON ? -1 : LATER[kind] + far(name);
+  const urgencyOf = (name, kind) => () => name === CAR ? -2 : LATER[kind] + far(name);
   /** Loads one file of a place, 'big' or 'fine', and unpacks it. Some places have no shapes, because they are only a list of trees. */
   const loadPart = async (name, part) => {
     const entry = index.places[name], file = entry[part];
     if (!file) return [];
-    const join = part === 'big' && (name === CAR ? CAR_CELLS : !entry.alone && (name === HORIZON || !isScattered(entry)) && (phone ? PHONE_CELLS : CELLS)), copies = name === CAR ? { wheel: wheelsOf(entry) } : {};
-    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: SHORT[name] }, urgencyOf(name, part));
+    const join = part === 'big' && (name === CAR ? CAR_CELLS : !entry.alone && (name.startsWith('ch_') && name !== 'ch_between' || !isScattered(entry)) && (phone ? PHONE_CELLS : CELLS)), copies = name === CAR ? { wheel: wheelsOf(entry) } : {};
+    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: SHORT[name] ?? (part === 'big' && name.startsWith('ch_') ? THIN : undefined) }, urgencyOf(name, part));
     loaded += file.bytes;
     return arrays;
   };
@@ -190,7 +191,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   });
 
   /** How far these are from the eye. For all others the nearest piece counts, see sight.js. */
-  const FAR = { [CAR]: eye => eye.distanceTo(carModel.group.position), [HORIZON]: () => Infinity };
+  const FAR = { [CAR]: eye => eye.distanceTo(carModel.group.position) };
   const parts = [], both = [];                         // all parts that can be seen, and all shapes with two lists of triangles
   let weak = false;                                    // draw the shorter ones?
   let paintNext = null;                                // what to do with a new part, once the look has begun to paint
@@ -207,10 +208,11 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
       mesh.visible = true;
       if (part.place.alone) continue;
       const box = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld), far = SEEN * box.max.distanceTo(box.min);
-      if (mesh.userData.moves) box.expandByScalar(4);
-      sight.watch(mesh, box, part.fine ? Math.min(fineFrom, far) : far);
+      if (mesh.userData.moves) box.expandByScalar((part.place.entry.nodes[mesh.userData.node]?.reach ?? 4) * (part.fine ? 2 : 1));
+      sight.watch(mesh, box, part.fine ? Math.min(fineFrom, far) : mesh.userData.acts && far < SEEN * LARGE ? Math.min(far, 60 + far / 10) : far);
     }
     const [joined, ...pieces] = part.models;
+    if (!part.fine && !part.place.alone) for (const { userData } of part.models) if (!userData.afar && !userData.clear) { userData.thins = part.name.startsWith('ch_'); userData.single = !joined.userData.afar; }
     if (joined?.userData.afar) part.place.view = sight.join(joined, pieces, FAR[part.name]);
     if (part.windows) { windows.add(part.windows); sight.watch(part.windows, part.place.box); }
     for (const key of ['models', 'lamps', 'spots', 'panels', 'trees']) lists[key].push(...part[key]);
@@ -253,7 +255,9 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     base, phone, frugal,
     /** The browser answers nothing while it translates shaders. */
     deaf,
-    renderer, U: makeUniforms(maps), maps, COMMON, VERTEX, VARYING, MAT,
+    renderer, U: makeUniforms(maps, ground.info), maps, COMMON, VERTEX, VARYING, MAT,
+    /** How high the camera is above the land: above the ground under it, or above the car while that is near. */
+    aloft() { const { x, y, z } = camera.position, { position: car } = carModel.group, near = T.MathUtils.smoothstep(Math.hypot(x - car.x, z - car.z), 30, 90); return y - Math.max(ground.height(x, z), car.y * (1 - near), 0); },
     ground, groundMesh: ground.mesh, world, windows, car: carModel.group, carModel, camera, sight, ...lists,
     /** For more work in the background, see files.js and worker.js. */
     files,
@@ -288,7 +292,6 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
       }));
       complete = Promise.allSettled(places);
       near = Promise.allSettled(places.filter((_, i) => urgencyOf(names[i], 'big')() < NEAR));
-      await places[names.indexOf(HORIZON)]?.catch(() => {});
       await places[names.indexOf(CAR)];                // without a car there is nothing to drive, so this may fail
     },
     get complete() { return complete; },

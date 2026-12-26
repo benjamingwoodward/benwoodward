@@ -1,8 +1,9 @@
 ---
-// The words over the lower part of the picture: the name with one button and one way out, and at the summit the ending in the same place. Style: ui/page.css.
+// The words over the lower part of the picture: the name with one button and one way out, and at the summit the ending in the same place. Style: ui/page.css and ui/ending.css.
 import Dial from "./Dial.astro";
 import Ticks from "./Ticks.astro";
-import { links, name, now } from "../../data/story";
+import { ending, last } from "../../data/chapters";
+import { first, links, name, now } from "../../data/story";
 import { tale } from "../../lib/tale";
 import { AIR } from "../../world/ui/shade.js";
 import { frame, LONG } from "../../world/ui/telling.js";
@@ -17,10 +18,6 @@ const told = shares(0, 1, 40).map(share => frame(share, `translateX(${+(-100 * s
 /** The ticks: two halves turn into their place, and what is in them turns back by the same angle. So nothing seems to turn. */
 const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}100%{transform:none}}`).join("");
 
-/** The last sentence, what Ben does today, stands by itself: there the story ends. Before it there is room for one about the visitor, see world/ui/yours.js. */
-const { text: today } = tale[tale.length - 1];
-const end = today.search(/\S+$/);          // the mark stays with the last word
-
 const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
 ---
 <div class="page">
@@ -29,17 +26,18 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
   <h1>{name}</h1>
 
   <div class="opening">
+    <p class="first">{first.map((line, i) => <Fragment>{i > 0 && " "}<span>{line}</span></Fragment>)}</p>
     <p class="now">{now}</p>
     <p class="why"><span>This device can’t draw the island.</span> <span>The whole story is below.</span></p>
     <style is:inline set:html={`.hud{--clock:${LONG}s}@keyframes told{${told}}${turns}`} />
     <Dial word="Start" data-tell="drive" aria-label="Start the drive">
       <i class="lit">{[0, 1].map(() => <i><i><i><Ticks /></i></i></i>)}</i>
     </Dial>
-    <a class="word" href="#story" data-tell="read"><span>Read it instead</span></a>
+    <a class="word" href="#story" data-tell="read"><span>Or read my story</span></a>
     {/* the sentence twice: bright as far as the mark, dim after it */}
     <div class="soon" aria-hidden="true">
       <div class="film">
-        {[0, 1].map(() => <div><p class="tale">{tale.map(({ text, stamp }) => <Fragment>{text}{stamp && <sup>{stamp}</sup>}{" "}</Fragment>)}</p></div>)}
+        {[0, 1].map(() => <div><p class="tale">{tale.map(({ text }) => <Fragment>{text}{" "}</Fragment>)}</p></div>)}
         <i class="mark"></i>
       </div>
       <p class="answer">Drawing the road, then we go</p>
@@ -47,20 +45,13 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
   </div>
 
   <div class="ending">
-    {/* the story once more. Each sentence leads to its chapter on the page */}
-    <p class="tale">
-      {tale.slice(0, -1).map(({ id, text, stamp, age }) => <Fragment><a href={`#${id}`}>{text}<sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}
-      <span class="yours" hidden></span> <a class="today" href="#top">{today.slice(0, end)}<span class="end">{today.slice(end)}<i class="mark"></i></span></a>
-    </p>
-    {/* only if something waits behind the end of the road */}
-    <button class="word beyond" type="button" data-tell="beyond" hidden><span>Keep driving</span></button>
+    <p class="ben">{ending[0]}<i class="mark"></i></p>
+    <p class="thanks">{ending[1]}</p>
+    <p class="last">{last}</p>
     <div class="ways">
-      <a class="word contact" href={links[0].href} {...elsewhere}><span>Message me</span></a>
-      <div class="words">
-        {links.map(({ label, href }) => <a class="word" href={href} {...elsewhere}><span>{label}</span></a>)}
-        <a class="word" href="#story" data-tell="read"><span>Read it all</span></a>
-      </div>
+      <a class="word" href="#city" data-tell="read"><span>See what I’m building now</span></a>
+      <a class="word contact" href={links[0].href} {...elsewhere}><span>Talk to me</span></a>
     </div>
-    <Dial word="Drive again" small lines={2} data-tell="drive" />
+    <Dial word="Explore again" small lines={2} data-tell="drive" />
   </div>
 </div>

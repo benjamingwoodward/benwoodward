@@ -222,7 +222,7 @@ await check("Times, places, countries, links, days and browsers can be picked, a
   assert.match(await picked(), /Finland/, "it is still picked after a reload");
   await page.locator(".bar .picked button").click();
   assert.equal(await picked(), "Everybody");
-  for (const [press, said] of [["#road li:nth-child(3) > button", /Got to Workshop/], ["#ways .bars button >> nth=0", /./], ["#times .days button[data-chosen] >> nth=-1", /\w{3}, \w+ \d+/], ["#runs .browsers li button >> nth=0", / on /], ["#finds .bars button >> nth=0", /“Then .+”/], ["#ways .phrase >> nth=0", /First time/]]) {
+  for (const [press, said] of [["#road li:nth-child(3) > button", /Got to Marketplace/], ["#ways .bars button >> nth=0", /./], ["#times .days button[data-chosen] >> nth=-1", /\w{3}, \w+ \d+/], ["#runs .browsers li button >> nth=0", / on /], ["#finds .bars button >> nth=0", /“Then .+”/], ["#ways .phrase >> nth=0", /First time/]]) {
     await page.locator(press).click();
     assert.match(await picked(), said);
     await page.locator(".bar .picked button").first().click();

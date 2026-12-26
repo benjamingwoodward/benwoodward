@@ -37,7 +37,7 @@
   .disc[data-lines="2"] > span { width: min-content; line-height: 1.07; }          /* "Drive" over "again" */
   .disc:focus-visible { outline-color: var(--white); outline-offset: 4px; }
 
-  /* ---- upright phones and tablets: the words stand over the lower part of the picture. card.js knows the same words ---- */
+  /* ---- upright phones and tablets: the words stand over the lower part of the picture ---- */
   @media (orientation: portrait) and (max-width: 62rem) {
     --unit: min(clamp(1rem, 1.4vw + .65rem, 1.25rem), var(--most)); --edge: calc(1.5 * var(--unit)); --gap: calc(.75 * var(--unit));
     --large: calc(7.5 * var(--unit)); --small: calc(5 * var(--unit));

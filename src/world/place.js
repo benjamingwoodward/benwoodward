@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const ROOMS = ['home', 'shop', 'church', 'shed', 'office', 'dark'];
-const TREE_HEIGHT = { spruce: 6.2, pine: 6.4, birch: 5.6, bare: 5, oak: 5 };
+const TREE_HEIGHT = { spruce: 6.2, pine: 6.4, birch: 5.6, bare: 5, oak: 5, palm: 6.8, poplar: 7.6, mesquite: 3.5 };
 
 /* Which camera sees what. Everything else is on layer 0, for all of them. Layer 2 belongs to the look, see crowd.js. */
 export const FINE_LAYER = 1;                           // small detail: not for mirrors and other side pictures
@@ -74,20 +74,26 @@ function restsOf(nodes) {
   return rests;
 }
 
+/** A window or a panel on another node, in the meters of this one. It may lie right in front of a wall here. */
+function seenFrom(one, theirs, mine) {
+  const m = mine.clone().invert().multiply(theirs), turned = a => vector(a).transformDirection(m).toArray();
+  return { ...one, at: vector(one.at).applyMatrix4(m).toArray(), r: turned(one.r), u: turned(one.u) };
+}
+
 /**
  * What the background worker should know about each piece in a file of a place, in the order of the file.
  *   entry    from places.json. part: 'big' or 'fine'
  *   copies   { node: [matrix, ...] } for a node that is there several times
- * windows and panels: those on this node. The painter keeps its strokes off them.
+ * windows and panels: all of the place, as seen from this node. The painter keeps its strokes off them.
  * matrix: where the piece rests, for those that can move. rests: all places where it does. Glass has none, because from afar it cannot be seen.
  */
 export function factsOf(name, entry, part, { phone, copies = {} }) {
   const facts = [], rests = restsOf(entry.nodes);
   for (const [node, { [part]: numbers = [] }] of Object.entries(entry.nodes)) for (const number of numbers) {
-    const [windows, panels] = [entry.windows, entry.panels].map(list => list.filter(one => one.node === node)), rest = rests[node].elements;
+    const [windows, panels] = [entry.windows, entry.panels].map(list => list.map(one => one.node === node ? one : seenFrom(one, rests[one.node], rests[node]))), rest = rests[node].elements;
     facts[number] = {
       place: name, node, number, fine: part === 'fine', phone, windows, panels, alone: !!entry.alone,
-      matrix: node === 'static' ? undefined : rest, rests: node.startsWith('clear') ? [] : copies[node]?.map(({ elements }) => elements) ?? [rest],
+      matrix: node === 'static' ? undefined : rest, rests: node.startsWith('clear') || entry.nodes[node].moves ? [] : copies[node]?.map(({ elements }) => elements) ?? [rest],
     };
   }
   return facts;
@@ -100,7 +106,7 @@ function windowsOf(list, matrixOf) {
   list.forEach((w, i) => {
     const right = vector(w.r).multiplyScalar(w.w), up = vector(w.u).multiplyScalar(w.h), out = vector(w.r).cross(vector(w.u));
     mesh.setMatrixAt(i, m.copy(matrixOf(w.node)).multiply(new T.Matrix4().makeBasis(right, up, out).setPosition(...w.at)));
-    pane.set([w.seed, w.room !== 'dark' && w.seed < w.lit ? 1 : 0, ROOMS.indexOf(w.room), w.w / w.h], i * 4);
+    pane.set([w.seed, w.room !== 'dark' && w.seed < w.lit ? w.power ?? 1 : 0, ROOMS.indexOf(w.room), w.w / w.h], i * 4);
   });
   quad.setAttribute('pane', new T.InstancedBufferAttribute(pane, 4));
   mesh.name = 'windows';
@@ -135,14 +141,14 @@ export function makePlace(name, entry, ground) {
   const spots = entry.spots.map(placed), edge = ground.info.size / 2;                  // the height map ends there, and beyond are only the small islands
   const trees = spots.filter(({ id }) => id.slice(0, 5) === 'tree_' && id.slice(5) in TREE_HEIGHT).map(({ id, p: { x, y, z }, h }) => {
     const kind = id.slice(5);
-    return { kind, x, z, y: Math.max(Math.abs(x), Math.abs(z)) < edge ? ground.height(x, z) : y, seed: chance(x, z), h: h ?? TREE_HEIGHT[kind] * (.78 + .5 * chance(z, x)), snow: x < -14 };
+    return { kind, x, z, y: Math.max(Math.abs(x), Math.abs(z)) < edge ? ground.height(x, z) : y, seed: chance(x, z), h: h ?? TREE_HEIGHT[kind] * (.78 + .5 * chance(z, x)) };
   });
   const box = new T.Box3();
   for (const part of [entry.big, entry.fine]) if (part) for (const [id, { big = [], fine = [] }] of Object.entries(entry.nodes)) {
     for (const k of part === entry.big ? big : fine) box.union(new T.Box3(vector(part.pieces[k].lo), vector(part.pieces[k].hi)).applyMatrix4(matrixOf(id)));
   }
   return {
-    name, alone: !!entry.alone, group, nodes, matrixOf, box, models: [], windows: windowsOf(entry.windows, matrixOf),
+    name, alone: !!entry.alone, group, nodes, matrixOf, box, models: [], windows: windowsOf(entry.windows.filter(({ node }) => !entry.nodes[node]?.moves), matrixOf),
     lamps: entry.lamps.map(lamp => ({ ...placed(lamp), power: lamp.p })), spots, trees,
     panels: entry.panels.map(panel => ({ ...placed(panel), matrix: new T.Matrix4().makeBasis(vector(panel.r), vector(panel.u), vector(panel.n)).setPosition(...panel.at).premultiply(matrixOf(panel.node)) })),
     solids: entry.solids, floors: entry.floors, files: { big: entry.big, fine: entry.fine }, step: entry.step, entry,
@@ -192,12 +198,16 @@ export function addPieces(place, part, arrays) {
   for (const [id, node] of Object.entries(place.entry.nodes)) for (const k of node[part] ?? []) {
     const mesh = pieces[k] = new T.Mesh(geometryOf(arrays[k], file.pieces[k]));
     mesh.name = id;
-    mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), lines: arrays[k].lines };
+    mesh.userData = { place: place.name, node: id, number: k, fine: part === 'fine', moves: id !== 'static', clear: id.startsWith('clear'), acts: !!node.moves, lines: arrays[k].lines };
     if (!place.alone) mesh.onBeforeRender = drawIfSeen;
     if (part === 'fine') mesh.layers.set(FINE_LAYER); else if (shape) mesh.layers.disableAll();
     standStill(mesh);
     place.nodes[id].add(mesh);
     mesh.updateMatrixWorld(true);
+  }
+  if (part === 'big') for (const [id, { moves, big }] of Object.entries(place.entry.nodes)) {
+    const list = moves && big?.length ? place.entry.windows.filter(({ node }) => node === id) : [], owner = pieces[big?.[0]];
+    if (list.length) { owner.userData.panes = windowsOf(list, () => new T.Matrix4()); owner.add(owner.userData.panes); owner.userData.panes.updateMatrixWorld(true); }
   }
   const made = shape ? [joinedMesh(place, shape, pieces), ...pieces] : pieces;
   if (shape) {

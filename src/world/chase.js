@@ -4,15 +4,15 @@
 // between houses it looks down the lane. Beside the road it follows the nose.
 //
 // The places stand beside the road, though, and who only looks down the road misses them. So every stretch of road has a view of its own
-// (see postcards.js), composed like a film still: the car in the right third, the place left of it, the horizon in the upper third. The
+// (see glances.js), composed like a film still: the car in the right third, the place left of it, the horizon in the upper third. The
 // camera goes there as far as driving allows: a little at speed, more when the car is slow or drives itself. It comes back behind the car
 // when the visitor steers hard or leaves the road. And while the car stands on a ring, it leaves the car altogether for a view of the place (see scenic.js).
 //
 // A car in reverse gear is a car that drives forward in the other direction. So the camera swings around to its front, and everything else stays as it is.
 //
 // Where something is about to come between the camera and the car, it moves aside in time. If there is no free direction, it comes closer.
+import { cardAt } from './glances.js';
 import { makeObstacles } from './obstacles.js';
-import { POSTCARDS, postcardAt } from './postcards.js';
 import { makeScenic } from './scenic.js';
 import { makeSoft, makeTurn, through } from './soft.js';
 
@@ -28,14 +28,14 @@ const HEADROOM = .65;                                  // below banners over the
 const LENS = .404, WIDE = 1.78;                        // half the height of what it sees, one meter away, in a picture of 16 to 9: 44 degrees
 const ASIDE = .36, ASIDE_TALL = .2, EDGE = .45;        // how far right of the middle the car stands: usually, on a phone, and at most
 const HORIZON = .34, LOW = .48, HIGH = .6;             // how far above the middle the horizon lies, and how far below and above it the car may be
-const OPEN = { right: .15, bottom: .25 };              // more than this is covered only when a card is open
+const OPEN = { right: .15, bottom: .25 };              // more than this is covered only when words need a large part of the picture
 
 // How many degrees the view may turn toward a place.
 const FAST = 18, SLOW = 35;                            // from about 30 km/h, and below 10
-const STANDING = 60;                                   // while a card is open or the car drives itself
+const STANDING = 60;                                   // while that is so, or the car drives itself
 
 const ALL = { above: 0, below: 0 };                    // the window shows all of the picture
-const MOVES = ['tilt', 'back', 'far', 'up', 'lens'];   // what a postcard changes besides the turn
+const MOVES = ['tilt', 'back', 'far', 'up', 'lens'];   // what a glance changes besides the turn
 const DIRECTIONS = [0, .14, -.14, .28, -.28, .45, -.45, .68, -.68, .95, -.95];       // where to look for a free view, in radians from the best one
 const SOON = [[0, .4], [.5, .35], [1, .25]];           // what hides the car now, in half a second and in a second, and how much each counts
 const TRIES = 180, FEWEST = 3, MOST = 6;               // so many directions it tries per second, but at least and at most so many per picture
@@ -69,8 +69,8 @@ const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
 
-/** camera: a three.js PerspectiveCamera. calm: for visitors who prefer less motion. postcards: another list of views. */
-export function makeChase(camera, { ground, solids, road, calm = false, postcards = POSTCARDS }) {
+/** camera: a three.js PerspectiveCamera. calm: for visitors who prefer less motion. cards: how the view turns along the road, see glances.js. */
+export function makeChase(camera, { ground, solids, road, calm = false, cards }) {
   const { between, foreground, hill, inWall, blocked, toll } = makeObstacles({ ground, solids }), scenic = makeScenic({ toll, height: ground.height }), aside = makeAside({ height: ground.height });
 
   // Everything that moves softly.
@@ -78,7 +78,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   const trail = makeSoft(), height = makeSoft();       // the direction behind the car, and its height
   const onRoad = makeSoft(), lead = makeSoft();        // how much the camera follows the road, and how far it looks into the curve
   const late = makeSoft(), sense = makeSoft(1);        // how far it still has to swing over, and which way along the road the car faces: 1 to the end, -1 to the start
-  const share = makeSoft(), gaze = makeSoft();         // how much the postcard counts, and how far the view turns toward the place
+  const share = makeSoft(), gaze = makeSoft();         // how much the glance counts, and how far the view turns toward the place
   const moves = Object.fromEntries(MOVES.map(key => [key, makeSoft()]));
   const lens = makeSoft(LENS), dodge = makeSoft(), boom = makeSoft(BOOM), lift = makeSoft(), bank = makeSoft();
 
@@ -212,10 +212,10 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   }
 
   // ---------- following ----------
-  /** Takes the postcard of this stretch of road, or gives it up if the visitor steers hard or leaves the road. */
-  function takePostcard(car, here) {
+  /** Glances at what stands beside this stretch of road, or gives it up if the visitor steers hard or leaves the road. */
+  function takeGlance(car, here) {
     const willing = here?.line === road ? here.trust * (1 - smooth(.2, .5, here.askew)) : 0;
-    if (willing) postcardAt(car.s, postcards, card);
+    if (willing) cardAt(car.s, cards, card);
     glide(share, willing, willing < share.value ? .9 : 2.4);
     for (const key of MOVES) glide(moves[key], card[key] * share.value, 1.6);
   }
@@ -258,7 +258,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
   function follow(car, wish) {
     const turns = takeWay(car), speed = Math.abs(car.speed), here = lane(car), way = here?.way ?? 1;
     stands = speed < .4 ? stands + dt : 0;
-    takePostcard(car, here);
+    takeGlance(car, here);
 
     // The view is composed for the part of the picture that nothing covers. Narrow pictures see more, and so do fast drivers.
     // That it is suddenly behind another place of the road is no reason to move the picture at once too: a flight still shows what was there before.
@@ -462,7 +462,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
     get watches() { return aside.on; },
     /** How much of the picture something else covers right now, on the right and below: 0 to 1. */
     get covered() { return { right: right.value, below: bottom.value }; },
-    /** Goes to the view of a place, one of VISTAS in vistas.js, and stays there, or comes back behind the car: null. atOnce: without a move, for a flight that ends there. */
+    /** Goes to the view of a place, see views.js, and stays there, or comes back behind the car: null. atOnce: without a move, for a flight that ends there. */
     show(vista, atOnce = false) {
       if (calm && !atOnce && scenic.on !== !!vista) leaps = true;
       scenic.show(vista, atOnce);
@@ -497,7 +497,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       flight?.done(false);
       flight = null;
       if (calm || !ways?.length && !pose) { jump = leaps = true; return Promise.resolve(true); }
-      return new Promise(done => { flight = { ways, seconds, pose, darken, done, part: 0, speed: 1, haste: 1, scene: 0, turn: makeTurn(), now: { t: 0, key: null } }; });
+      return new Promise(done => { flight = { ways, seconds, pose, darken, done, part: 0, speed: 1, haste: 1, scene: 0, turn: makeTurn(), now: { t: 0, key: null, seconds } }; });
     },
     /** The visitor does not want to wait. A short flight hurries. A film is cut short, because it would race through the houses. */
     skip() {
@@ -505,7 +505,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, postcard
       const left = flight.seconds * (1 - flight.part);
       if (flight.pose && left > LANDS) cutShort(flight); else flight.haste = Math.max(flight.haste, left / HURRY);
     },
-    /** Null behind the car. During a flight { t, key }: for how many seconds already, and the last key that a film has passed. */
+    /** Null behind the car. During a flight { t, key, seconds }: for how many seconds already, the last key that a film has passed, and how long it is. */
     get flying() { return flight && flight.now; },
     /** In this picture the camera is suddenly somewhere else, because a film has a hidden cut there or was cut short. */
     get jumped() { return jumped; },

@@ -3,7 +3,6 @@
 import { beside } from '../../src/world/look/drawing/plan.js';
 import { AFLOAT } from '../../src/world/look/drawing/sheet.js';
 import { KIND } from '../../src/world/look/drawing/table.js';
-import { story } from '../../src/world/story.js';
 import { AWAY, eyeOf, onPaper } from '../../src/world/ui/air.js';
 import { deci, inOrder, join, lengthOf, outline, range, simplify, write } from './paper.mjs';
 
@@ -13,8 +12,8 @@ import { deci, inOrder, join, lengthOf, outline, range, simplify, write } from '
  * px: how large a meter is on a usual screen from a distance of one meter, in thousandths of its height, or of its width where that is less. What is too small there is left out.
  */
 const SHEETS = {
-  wide: { left: -150, top: -78, width: 300, height: 160, fine: 12, slack: .08, short: .5, px: 2459, notes: true },
-  tall: { left: -92, top: -128, width: 184, height: 262, fine: 9, slack: .18, short: .8, px: 1664, notes: false },
+  wide: { left: -300, top: -160, width: 600, height: 322, fine: 7, slack: .16, short: 1, px: 2300, notes: true },
+  tall: { left: -186, top: -256, width: 372, height: 520, fine: 5, slack: .34, short: 1.6, px: 1590, notes: false },
 };
 /** How many times farther than usual a line may be off, because it is faint, or long and soft, or because there are many of its kind. */
 const LOOSE = { grid: 2, heights: 2, sea: 2, crowns: 1.4 };
@@ -131,17 +130,14 @@ export function drawSheet(name, view, { ground, things, lines, windows }) {
   }
   lights.sort(([a], [b]) => a[0] - b[0]);
 
-  // ---- the land, and the buildings of each chapter, as closed shapes
+  // ---- the land as a closed shape
   const shapeOf = (belongs, slack) => write(outline(i => depth[i] < water[Math.floor(i / W)] - 1e-3 && !!things[seen[i]] && belongs(things[seen[i]]), W, H, slack * fine).map(ring => ring.map(onSheet)));
-  const buildings = Object.fromEntries(story.map(({ id }) => [id, shapeOf(({ chapter }) => chapter === id, slack * 2.5)]).filter(([, shape]) => shape));
 
-  // ---- for the map: the middle of the road, a point every few meters, and the surface of the road as far as it can be seen
-  const { road, length } = ground.info, last = road.length - 1, onRoad = (i, side = 0) => put(beside(road, i, side * road[i][3], ground)), surface = [];
+  // ---- for the map: the middle of the road, a point every few meters
+  const { road, length } = ground.info, last = road.length - 1, onRoad = i => put(beside(road, i, 0, ground));
   const way = range(0, length + STEP - .01, STEP).map(s => deci(onRoad(Math.min(Math.round(s / length * last), last))).join(' ')).join(' ');
-  let run = null;
-  road.forEach((_, i) => { if (hidden(onRoad(i), .8)) run = null; else { if (!run) surface.push(run = [[], []]); run[0].push(onRoad(i, -1)); run[1].push(onRoad(i, 1)); } });
   return {
     ground: shapeOf(({ crown }) => !crown, slack * 2.2), lines: [...drawn, ['windows', 0, 1, write(lights)]].filter(([, , , path]) => path),
-    map: { way, surface: write(surface.filter(([a]) => a.length > 1).map(sides => { const [a, b] = sides.map(side => simplify(side, slack * 1.5)); return [...a, ...b.reverse()]; })), buildings },
+    map: { way },
   };
 }

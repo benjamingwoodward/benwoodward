@@ -1,7 +1,7 @@
 // How much sky and lamplight reaches the ground anywhere on the island, for things that move around and so could not be lit in advance.
 import { makePause } from './breathe.js';
 
-const CELLS = 320;                                     // the light pictures are read at half a meter per pixel
+let CELLS = 320;                                       // the light pictures are read at half a meter per pixel
 
 /** Reads a picture into numbers. */
 function pixels({ image }) {
@@ -12,6 +12,7 @@ function pixels({ image }) {
 
 /** maps: from the stage. Resolves to read(x, z, sky, lamp), which fills the two vectors with what the shaders call sky and lamp. */
 export async function makeLamplight({ shade, lamps }, { size }) {
+  CELLS = size * 2;
   const pause = makePause();
   await pause();
   const sky = pixels(shade);

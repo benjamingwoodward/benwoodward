@@ -1,6 +1,6 @@
 # Ben Woodward
 
-The personal site of Ben Woodward: [benwoodward.bio](https://www.benwoodward.bio/). It opens with a small 3D island. One road passes ten places, from the start on the beach to the summit, and every place tells a part of the story. On the other side of the page the same story stands in words and photos, as plain HTML that needs no script.
+The personal site of Ben Woodward: [benwoodward.bio](https://www.benwoodward.bio/). It opens with a painted 3D island. One road of 1.3 kilometers climbs through ten chapters, from the harbor to the observatory on the summit, and every chapter tells a part of the story. On the other side of the page the same story stands in words and photos, as plain HTML that needs no script.
 
 Built with [Astro](https://astro.build) and [three.js](https://threejs.org). It runs on [Vercel](https://vercel.com) with the default settings for Astro.
 
@@ -14,7 +14,6 @@ npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
 npm run test:visitors   # checks the private visitors page, with made-up visits
 npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
-npm run test:toys       # checks that every surprise on the island has its sounds, its model and its words
 ```
 
 They need Node 22.18 or newer: some scripts read TypeScript files directly.
@@ -25,12 +24,13 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 | Path | What |
 | --- | --- |
-| `src/data/story.ts` | All words and photos of the story. The article, the island, the image sitemap and the structured data read them from here, so they are changed only once. |
+| `src/data/story.ts` | The written story with its photos: the short one, and the ten chapters. The article, the image sitemap and the structured data read it from here. |
+| `src/data/chapters.ts` | The same ten chapters on the road: where they begin, what the island says at which meter or second, and the view at every ring. |
 | `src/data/profile.ts` | The current role and the links to other sites. |
 | `src/data/search.ts` | Title, description and structured data for search engines. |
 | `src/components/Article.astro`, `Chapter.astro` | The written story. `src/scripts/album.ts` shows its photos large. |
 | `src/components/World.astro` | The first screen. `src/scripts/start-world.ts` decides when the island starts. |
-| `src/components/world/`, `src/world/ui/` | The interface over the island: the opening, the words and photos of each place, the line of time, the map. |
+| `src/components/world/`, `src/world/ui/` | The interface over the island: the opening, the words on the road, the line of time, the map, the ending. |
 | `src/world/`, `public/world/` | The island and its files. The scripts in `art/` model it. |
 | `src/styles/base.css` | Colors, lettering and spacing, shared by the article and the island. |
 | `scripts/older-browsers.mjs` | Part of the build: writes some styles a second time for browsers that are a few years old. |
@@ -45,51 +45,35 @@ The name, one line, the button "Start" and the link "Read it instead" are there 
 
 The island waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It does not load for somebody who came for the story, unless they turn the page over, and not in a browser without WebGL 2. There a picture takes its place.
 
-The first "Start" of a visit is a short film: down over the bay, up the main street of the town and out of the morning sky to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
+The first "Start" of a visit is a short film: in from the sea, past the ship and the crane of the harbor, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. When it is `off`, `data-why` says the reason.
 
 ## On the road
 
-There is a ring on the road at every place. At the eight between the start and the summit the car brakes by itself and stands on the ring, and the camera leaves it for a view of the place. `src/world/vistas.js` holds these views, for wide and for upright windows. `src/world/scenic.js` finds a way to them past houses and trees, and `src/world/arrival.js` decides when they come and go. A new press on a key, a pull, a tap or the wheel drives on, and the camera comes back behind the car.
+`src/data/chapters.ts` is the script of the drive. A line of it (`beat`) belongs to a meter of the road (`s`) or to so many seconds after the car has reached the ring of its chapter (`after`). `src/world/clock.js` keeps these clocks, and everything that moves on the island goes by them too (`src/world/acts.js`). `src/world/ui/beats.js` shows one line at a time. Lines marked `aside` are only for those who take their time.
 
-At the summit nobody has to stop: while the car rolls out, the camera swings to the storefront by itself, the letters of the number pop up on its roof, and from this view the camera rises over the whole island. The story ends there on what Ben does today, the last sentence of the last chapter in `src/data/story.ts`.
+There is a ring on the road in every chapter. The first time, the car brakes by itself and stands on it, and the camera leaves it for a view of the place. `src/world/views.js` fits these views to wide and to upright windows, `src/world/scenic.js` finds a way to them past houses and trees, and `src/world/arrival.js` decides when they come and go. A new press on a key, a pull, a tap, the wheel, Escape or "Drive on" drives on, and the camera comes back behind the car.
 
-The button "Drive on" also lets the car drive to the next place by itself and wait there. So the whole road can be driven with this one button. "Drive for me" goes on by itself when the words can have been read.
+"Drive for me" (`src/world/auto.js`) takes the car from the start to the summit in just under five minutes. How fast it goes where, and how long it stands at each ring, is in `src/data/chapters.ts` as well. Whoever touches the keys has the wheel again.
+
+At the summit the whole road lights up in gold behind the car. After the last words the camera rises over the island, and out on the sea a pen draws the next one (`src/world/look/drawing/next.js`).
 
 In reverse the camera swings around to the front of the car and looks where it is going. Left stays left in the picture.
+
+Every chapter has its own hour and weather, see `src/world/light.js`. Whoever leaves the road finds lakes, one of them frozen, and lanes to places that the story only mentions.
 
 For visitors who prefer less motion, the camera cuts instead of moving.
 
 ## Surprises along the road
 
-`src/world/toys/` holds what the island does with whoever drives around on it. Each surprise is a module of its own. `index.js` says what a module may return and what it gets, and lists those that are on the road:
-
-| Module | Where | What happens |
-| --- | --- | --- |
-| `bear` | At the start | A bear in a soapbox car races along, crashes, and rides on the roof |
-| `apart` | The page of graph paper | The car is taken apart like a drawing. One screw is left over |
-| `rub` | Beside the road after it | Whoever pushes the eraser rubs the paint off the world, down to the blueprint |
-| `spark` | Under the coils | Lightning. The engine turns out to be a hamster in a wheel |
-| `arm` | The workshop | The robot arm picks up a car that comes too close. One that only drives by gets a pat on the roof |
-| `parcel` | The shop, and later Redo | A parcel gets into the trunk at 15 and is delivered at 22 |
-| `front` | After the shop | A house front falls down exactly around the car |
-| `boat` | Any water | A sheet of graph paper folds itself into a boat |
-| `bike` | From the finish line to the summit | A red bicycle rides ahead, without a rider |
-| `covered` | Past the end of the road | A pencil draws the road on, for as long as somebody drives |
-| `views` | At the view of every place | One thing in the picture answers a finger |
-
-They are loaded after the camera has landed behind the car, and their models when the car comes near. The modules in `art/places/toys_*.py` make these models. If one of them fails, only that one is gone. Whoever is driven, with "Drive on" or "Drive for me", gets a short version, and then rides on by itself. Visitors who prefer less motion get a gentle one.
-
-Nobody has to know where they are. At the view of a place and beside the road, a circle of chalk is drawn around what answers a finger. `words.js` holds one line for every surprise. The line is told the first time, the rarest two or three that somebody has found become the last chapter of the ride, and `/visitors` counts them.
-
-Some have a short address, such as [benwoodward.bio/arm](https://www.benwoodward.bio/arm): then the flight ends right in front of it. `src/world/shortcuts.js` says where, and `vercel.json` leads there. Both have to know the same names.
+`src/world/toys/` holds the surprises of the first, smaller island. They are switched off (`toys: null` in `src/world/island.js`) until each of them has found its place on the new one. `index.js` says what a module may return and what it gets.
 
 ## The two sides of the page
 
 `data-view` on `<html>` says which side is up. `island` fills the window, and nothing scrolls. `story` is the page to read. What is not up cannot be seen or reached.
 
-The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#finland`, is the story. So the back button and links from outside work by themselves. A link to a single sentence, as Google makes them (`/#:~:text=…`), leads to the story in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there it leads to the island. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
+The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#arctic`, is the story. So the back button and links from outside work by themselves. A link to a single sentence, as Google makes them (`/#:~:text=…`), leads to the story in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there it leads to the island. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
 
 Safari 26 on the iPhone lets the page show through behind the clock and behind the address, but only where the page goes on. So there the island is higher than the window, by `--beyond-top` and `--beyond-end`, and the window always looks at the same part of it (`data-beyond` on `<html>`). The interface and the camera only know the window, see `src/world/screen.js`. All other browsers color their bars themselves, with the blue of the drawing.
 
@@ -115,26 +99,23 @@ When the island has changed, its pictures need a refresh:
 
 ```sh
 npm run drawing                          # the line drawing on the first screen, and what stands in for the island where it cannot run
-npm run view -- finland screenshot.png   # a painted view in the story. The one of finland is also the card for shared links
+npm run view -- arctic screenshot.png    # a painted view in the story. The one of the town (arctic) is also the card for shared links
 ```
 
-`view` starts from a large screenshot of the running island without its interface: 3200 x 1680 pixels, or 2400 x 1500 for the whole island. Take it when all of the island is painted, as it is at the ending. While somebody drives for the first time the far sea is still a drawing. For the whole island the camera is 19 meters further back than at the ending and looks 4 degrees higher, so that the drawn next island is in the picture too. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
+`view` starts from a large screenshot of the running island without its interface: 3200 x 1680 pixels, or 2400 x 1500 for the whole island. Take it when all of the island is painted, as it is at the ending. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
 
 ## Changing the island
 
-Everything on the island is modeled in Python with Blender's `bpy` (Python 3.13, with `bpy`, `numpy`, `scipy`, `trimesh`, `embreex` and `Pillow`). `art/island.py` holds the plan: the coast, the road and where every place stands. Every file in `art/places/` builds one place on it. From `art/`:
+Everything on the island is modeled in Python with Blender's `bpy`. The models, the plan of the ground and the light that falls on them make a raw world, a folder with one file for each thing. The site gets a smaller version of it:
 
 ```sh
-python island.py              # the shape of the ground, only after a change to the plan
-python ground.py              # the ground for the browser, only after island.py
-python places/shop.py         # models one place
-python bake.py shop ground    # works out how light falls on it, and on the ground around it
-python split.py               # packs everything into public/world/
+npm run world -- <folder of the raw world>   # packs the ground and all places into public/world/
+npm run drawing                              # so that the line drawing on the first screen shows the same island
 ```
 
-Then `npm run drawing`, so that the line drawing on the first screen shows the same island. `art/build/` holds what is only needed in between and is not in the repository. So the first time, build every place once and run `python bake.py all` before `split.py`: what is not baked is missing on the island.
+`scripts/pack-world.mjs` says what it leaves out and why. `src/data/chapters.ts` holds the road: where every chapter begins, where its ring lies, what the camera shows there and what is said on the way.
 
-`places/defender.py` draws the car, and `lighter.py` takes away what nobody would miss: it looks at the car from many thousand places and keeps about half of the triangles. That takes a quarter of an hour.
+`art/` still holds the models of the first, smaller island. Those of this one follow.
 
 ## Visitors
 

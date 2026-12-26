@@ -1,31 +1,35 @@
 ---
-// What stands in the picture while somebody drives: the line of time at the lower edge, the name and four words beside it, hints and messages.
-// Style: ui/driving.css, the line: ui/line.js, when the words come and go: ui/words.js.
-import { name, story } from "../../data/story";
+// What stands in the picture while somebody drives: the sentence of the story, below it the line of time, the name of the chapter and four words, hints and messages.
+// Style: ui/driving.css and ui/beats.css, the sentences: ui/beats.js, the line: ui/line.js, when the words come and go: ui/words.js.
+import Dial from "./Dial.astro";
 import { story as road } from "../../world/story.js";
 
-const long = road[road.length - 1].s, places = Object.fromEntries(story.map(({ id, place }) => [id, place]));
+const long = road[road.length - 1].s;
 
 /** The arrow keys, as on the sign at the start: column, row, and which way the arrow looks. The upper one comes twice: the second one is white, and shows when it is pressed. */
 const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], upper];
 ---
+{/* the page says it as well, see data-said in Hud.astro */}
+<p class="beat" aria-hidden="true"><span class="line"></span><span class="years"></span></p>
 <div class="track">
   <p class="sr-only" data-line></p>
   {/* one more way to the map, for the eye and the hand only: the word "Map" does the same for everybody */}
   <button type="button" class="road" data-tell="map" tabindex="-1" aria-hidden="true">
     <span class="scale">
-      {road.map(({ id, s }) => <i class="tick" data-place={places[id]} style={`left:${((s / long) * 100).toFixed(3)}%`}></i>)}
-      <span class="rider"><b class="age"><i class="label">Age</i><span>0</span></b><i class="dot"></i></span>
+      {road.map(({ s, title }) => <i class="tick" data-place={title} style={`left:${((s / long) * 100).toFixed(3)}%`}></i>)}
+      <span class="rider"><b class="age"><i class="label">Age</i><span>0</span></b></span>
     </span>
   </button>
-  <p class="who">{name}</p>
+  <p class="who">{road[0].title}</p>
   <div class="words tools">
     <button type="button" class="word" data-tell="wheel" aria-pressed="false"><span>Drive for me</span><i class="onoff" aria-hidden="true"><i></i><i>on</i></i></button>
     <button type="button" class="word" data-tell="sound" aria-pressed="false"><span>Sound</span><i class="onoff" aria-hidden="true"><i>off</i><i>on</i></i></button>
     <button type="button" class="word" data-tell="map" aria-expanded="false" aria-controls="chart"><span>Map</span></button>
-    <a class="word" href="#story" data-tell="read" aria-label="Read it instead"><span>Read it<i class="longer"> instead</i></span></a>
+    <a class="word" href="#story" data-tell="read"><span>Read my story</span></a>
   </div>
 </div>
+{/* the car is held at a ring, and the camera shows the place */}
+<Dial word="Drive on" small class="onward" data-tell="onward" />
 
 {/* how to drive: a small picture shows the hand what to do. For the finger it is the ring that comes when it touches the road, see makeRing() in input.js */}
 <p class="said hint" data-hint="drive-keys" hidden><span class="shows keys" aria-hidden="true">{keys.map(([column, row, turn]) => <svg viewBox="-14 -14 28 28" style={`grid-area:${row}/${column}`}><rect x="-13" y="-13" width="26" height="26" rx="2" /><path d="M-5 3.5h10L0-5z" transform={`rotate(${turn})`} /></svg>)}</span>Arrow keys to drive<span class="sr-only">, or press “Drive for me”</span></p>
@@ -37,7 +41,7 @@ const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], up
   <p class="said" data-note="place" hidden>This place did not load. The road goes on.</p>
   <p class="said" data-note="sound" hidden>The sound did not load.</p>
   <p class="said" data-note="lost" hidden>The picture stopped. It should be back in a moment.</p>
-  <p class="said" data-note="slow" hidden>Slow on this device? You can <a class="word" href="#story" data-tell="read"><span>read it instead</span></a>.</p>
+  <p class="said" data-note="slow" hidden>Slow on this device? You can <a class="word" href="#story" data-tell="read"><span>read my story</span></a>.</p>
   <p class="said remark" data-note="remark" hidden></p>
 </div>
 <p class="tip" aria-hidden="true" hidden></p>

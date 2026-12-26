@@ -60,7 +60,7 @@ export function makeMap(hud, { line, rest, early } = {}) {
 
   /** s: the car is so many meters from the start. While it stands at a place it is right there, so that mark, point and road meet. */
   function follow(s) {
-    const place = hud.dataset.card;
+    const place = 'ring' in hud.dataset ? chapterAt(s).id : undefined;
     at = story.find(({ id }) => id === place)?.s ?? s;
     point(place);
     stand();

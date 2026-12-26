@@ -136,7 +136,8 @@ export function lay(strokes, shapes, found, f, row, { caps, seed, openings, clut
       for (let k = 0; k < all; k++) {
         const rank = low + range * (k + .5) / all, v = part(side + k * STEP_W) * columns, w = how.pitch && q === 0 ? Math.floor(v) + .5 + (roll() - .5) * .12 : v + (roll() - .5) * .3;
         if (rank > caps[q]) break;
-        pull(u0 + part(start + k * STEP_U) * LU, w0 + Math.max(.1, Math.min(columns - .1, w)) * wide, 1, 0, length * uneven(), width * (.80 + .4 * roll()), rank, layer, layer.over * width, lift, 1);
+        const cross = layer.cross ? (roll() + roll() - 1) * layer.cross : 0;         // touches that cross each other, each fitted into the face in its own direction
+        pull(u0 + part(start + k * STEP_U) * LU, w0 + Math.max(.1, Math.min(columns - .1, w)) * wide, Math.cos(cross), Math.sin(cross), length * uneven(), width * (.80 + .4 * roll()), rank, layer, layer.over * width, lift, 1);
       }
     }
   });

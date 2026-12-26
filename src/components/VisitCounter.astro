@@ -67,7 +67,7 @@ import Analytics from "@vercel/analytics/astro";
       let drive;
       try { drive = world.trip(); } catch (error) { /* no island, or not yet */ }
       const trip = world && Object.assign({
-        v: 1,
+        v: 2,
         away,
         side: page.dataset.view,
         state: world.dataset.state,

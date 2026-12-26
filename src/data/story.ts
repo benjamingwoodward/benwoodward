@@ -1,11 +1,12 @@
 /**
  * Ben's story in the order it happened, written once.
- * The page, the words beside the road on the island, the image sitemap and the structured data all read it from here.
+ * The page, the map, the image sitemap and the structured data read it from here. The sentences beside the road on the island are in chapters.ts, and so are the names of the chapters.
  */
+import { chapters } from "./chapters.ts";
 import manifest from "./photos.json" with { type: "json" };
 import { currentRole, socials } from "./profile.ts";
 
-export type ChapterId = "start" | "child" | "shed" | "shop" | "hack" | "finland" | "run" | "pure" | "redo" | "top";
+export type ChapterId = "harbor" | "workshop" | "market" | "arctic" | "mountains" | "crossroads" | "desert" | "hackathon" | "city" | "observatory";
 export type PhotoId = keyof typeof manifest.photos;
 
 export type Photo = {
@@ -35,11 +36,13 @@ export type Chapter = {
   id: ChapterId;
   /** The short name of the place, for the map and the road line. At most 14 letters. */
   place: string;
-  /** How old Ben was, in words, such as "Ages 8 to 15". Empty at the start. */
+  /** How old Ben was, in words, such as "Ages 6 to 15". */
   age: string;
-  /** The same as short as possible, to stand small and raised behind the title. */
+  /** When it was, as short as possible, to stand small beside the title. */
   stamp: string;
   title: string;
+  /** All of it in one sentence. */
+  short: string;
   text: string;
   /** The best one comes first. */
   photos: Photo[];
@@ -48,13 +51,15 @@ export type Chapter = {
 };
 
 export const name = "Ben Woodward";
+/** The first words of the page: how it began, and what is left of it. */
+export const first = ["I grew up drawing things on graph paper.", "I’ve been learning how to build them ever since."];
 /** What Ben does now, in one line under the name. */
 export const now = "Exited founder. Now GM of Storefront at Redo, running a $1B business line.";
 /** Where to find Ben. Instagram stays in the footer. */
 export const links: Link[] = socials.filter(social => social.label !== "Instagram").map(({ label, href }) => ({ label, href }));
 
 /** The day the words or photos last changed, for search engines. */
-export const updated = "2026-12-25";
+export const updated = "2026-12-26";
 
 const words: Record<PhotoId, { caption: string; alt: string; byBen?: true }> = {
   drawing: {
@@ -120,8 +125,8 @@ const words: Record<PhotoId, { caption: string; alt: string; byBen?: true }> = {
     alt: "Ben Woodward and a mission companion on rollerblades in white shirts, in front of a brick building with tall pines in Finland",
   },
   marathon: {
-    caption: "After the Helsinki Marathon.",
-    alt: "Ben Woodward biting a finisher’s medal after the Helsinki Marathon, in a blue race shirt with a race number",
+    caption: "After a race in Helsinki.",
+    alt: "Ben Woodward biting a finisher’s medal after a race in Helsinki, in a blue race shirt with a race number",
   },
   pureflow: {
     caption: "Pureflow, which I founded and sold.",
@@ -142,130 +147,93 @@ const photo = (id: PhotoId): Photo => {
   return { id, ...files(manifest.photos[id]), tone: manifest.photos[id].tone, byBen: false, ...words[id], ...(cut && { cut: files(cut) }) };
 };
 
-export const story: Chapter[] = [
-  {
-    id: "start",
-    place: "Start",
-    age: "",
-    stamp: "0",
-    title: name,
-    text: now,
-    photos: [],
-    numbers: [],
-    links: [],
+type Told = { short: string; text: string; photos?: PhotoId[]; numbers?: Fact[]; links?: Link[] };
+const told: Record<ChapterId, Told> = {
+  harbor: {
+    short: "I was born in London and had lived in six countries by nineteen.",
+    text: "I was born in London and had lived in six countries by nineteen. Some of my favorite memories involve buying dollar movies in Shanghai, hiking through Patagonia, and trying to make sense of how differently people lived around the world. I spent much of my childhood feeling like a permanent tourist. I’ve been curious about almost everything ever since.",
   },
-  {
-    id: "child",
-    place: "Graph paper",
-    age: "Ages 0 to 18",
-    stamp: "0–18",
-    title: "It started on graph paper",
-    text: "I grew up across six countries, already designing machines: engineering plans on graph paper, down to the voltages and the safety warnings. Then paper wasn’t enough. I built cars out of wood and learned to weld.",
-    photos: [photo("drawing"), photo("warning"), photo("wooden-car"), photo("welding")],
-    numbers: [],
-    links: [],
+  workshop: {
+    short: "I drew machines on graph paper, and by fifteen I’d built robotic arms, planes and electric car prototypes.",
+    text: "Before I knew how to build anything, I drew everything. Cars, machines, electrical systems. Complete with operating instructions, voltage requirements and occasionally questionable safety warnings. Eventually, paper wasn’t enough. By fifteen, I’d built robotic arms, planes, electric car prototypes and a homemade seismometer. Most of my childhood was spent trying to close the distance between something I could imagine and something I could make.",
+    photos: ["drawing", "warning", "wooden-car", "welding", "robot-arm", "electric-car", "seismometer"],
   },
-  {
-    id: "shed",
-    place: "Workshop",
-    age: "Ages 8 to 15",
-    stamp: "8–15",
-    title: "Then I built robots",
-    text: "At eight I started building the machines for real. By fifteen I had designed and built robotic arms, planes, seismometers and electric car prototypes, all before I was old enough to drive.",
-    photos: [photo("robot-arm"), photo("electric-car"), photo("seismometer")],
-    numbers: [],
-    links: [],
+  market: {
+    short: "At fifteen, I started an e-commerce company and grew it to five figures.",
+    text: "My first business operated out of an elementary school backpack. Gummies. Limited inventory. Excellent distribution. At fifteen, I started an e-commerce company and grew it to five figures. Building something was fun. Discovering that strangers found it valuable enough to pay for was considerably more interesting. Around the same time, I discovered hackathons. A room full of people, an unreasonable deadline and an excuse to build something from scratch. I was hooked.",
   },
-  {
-    id: "shop",
-    place: "First shop",
-    age: "Age 15",
-    stamp: "15",
-    title: "Then I started my first business",
-    text: "At fifteen I went from building machines to building a business. I founded an ecommerce brand and grew it to five figures.",
-    photos: [],
-    numbers: [],
-    links: [],
-  },
-  {
-    id: "hack",
-    place: "Hackathons",
-    age: "Ages 15, 19 and 22",
-    stamp: "15, 19, 22",
-    title: "Then I won three hackathons",
-    text: "I won my first one at fifteen, the second at nineteen and the third at twenty-two. The race was the same every time: build a prototype before the deadline, then get up and win over the judges.",
-    photos: [photo("billboard"), photo("first-place")],
-    numbers: [],
-    links: [],
-  },
-  {
-    id: "finland",
-    place: "Finland",
-    age: "Ages 20 to 22",
-    stamp: "20–22",
-    title: "Then I moved to Finland",
-    text: "At twenty I gave two years of my life to Finland, where I served as an LDS missionary through summers that hardly got dark and winters with only a few hours of sun.",
-    photos: [photo("reindeer"), photo("tampere"), photo("snow"), photo("temple"), photo("rollerblades")],
+  arctic: {
+    short: "At nineteen, I gave two years to Finland, part of it on the Arctic Circle.",
+    text: "At nineteen, I gave two years to serve as a missionary. I expected South America. I got Finland. I learned Finnish, lived on the Arctic Circle and spent thousands of hours talking to strangers who generally preferred not to talk to strangers. I went to Finland believing I could accomplish almost anything if I worked hard enough. I came home with a much greater appreciation for humility, patience, faith and the things outside my control.",
+    photos: ["reindeer", "tampere", "snow", "temple", "rollerblades"],
     numbers: [
       { value: "19½ h", label: "of sun in Tampere around midsummer" },
       { value: "5 h", label: "of sun there around Christmas" },
     ],
-    links: [],
   },
-  {
-    id: "run",
-    place: "Marathon",
-    age: "Age 22",
-    stamp: "22",
-    title: "Then I got into endurance sports",
-    text: "It began with the Helsinki Marathon, which I ran at twenty-two in three and a half hours, without any training. Now I’m training for an Ironman, where a marathon is just the last leg.",
-    photos: [photo("marathon")],
+  mountains: {
+    short: "I ran a marathon without training, 52 times around the same half mile.",
+    text: "I’ve always been curious about how much of a person’s limit is real and how much of it is negotiated. I wanted to know where my limit was. So I ran a marathon without training. I found a half-mile loop and ran around it 52 times. It was a spectacularly inefficient way to see half a mile. It also changed my understanding of what I was capable of. Another time I ran a race in Helsinki, with other people and a finish line. Now I’m training for an Ironman, where a marathon is just the last leg.",
+    photos: ["marathon"],
     numbers: [
       { value: "2.4 mi", label: "of swimming" },
       { value: "112 mi", label: "on the bike" },
       { value: "26.2 mi", label: "of running" },
     ],
-    links: [],
   },
-  {
-    id: "pure",
-    place: "Pureflow",
-    age: "Age 22",
-    stamp: "22",
-    title: "Then I built a company and sold it",
-    text: "I founded Pureflow, which analyzed the quality of your water and turned the results into a personal health report. At twenty-two I sold it for six figures.",
-    photos: [photo("pureflow")],
-    numbers: [],
-    links: [],
+  crossroads: {
+    short: "I had internships lined up in private equity and investment banking, and deferred both.",
+    text: "When I came home from Finland, I had a plan. Study finance at BYU. Work in investment banking. Break into venture capital. Eventually invest in extraordinary technology companies. I spent my mornings studying businesses, my afternoons applying for internships and most of my evenings trying to start one. It was working. I had internships lined up in private equity and investment banking. I deferred both. I was far more interested in building the companies than analyzing them. I’d already started one, Pureflow, which turned the quality of your water into a personal health report. Building it was the part I knew. Selling it was the part I wanted to get better at.",
+    photos: ["pureflow"],
   },
-  {
-    id: "redo",
-    place: "Redo",
-    age: "Age 22",
-    stamp: "22",
-    title: "Then I became a GM at Redo",
-    text: "I was still twenty-two when I left BYU to become GM of AI infrastructure at Redo. Onboarding a merchant took more than a week, so I rebuilt it as an automated pipeline that does it in about 20 minutes. I scaled the financial and fraud systems for merchants with more than $500M in combined sales. And I built an autonomous AI sales engine that hit a pace of $1.04M a year in under two weeks.",
-    photos: [],
+  desert: {
+    short: "I went to Texas to learn how to sell, door to door, and built an AI agent that could do it by phone.",
+    text: "So I went to Texas to sell pest control, door to door. There are easier ways to learn how to sell. I wanted the one where nobody is waiting for you. I already knew how to knock. Finland had taken care of that. After a while I saw that a good sale has steps: explain, answer the objections, follow up, close. So I built an AI agent that could take those steps over the phone. In under two weeks, I scaled it to a $1.04M annual run rate. If AI could sell pest control, what else could it do? I went back to Utah to find out. That became Valum, an AI voice for businesses.",
+    numbers: [{ value: "$1.04M", label: "annual run rate, in under two weeks" }],
+  },
+  hackathon: {
+    short: "I built an AI agent that books medical appointments, and won my third hackathon with it.",
+    text: "A billboard for an AI hackathon. Exactly what I’d come back for. I built MedBook, an AI agent that calls medical offices, finds the earliest appointment and keeps the next ones in order. Minutes before the deadline, the entire thing stopped working. I could have packed up and gone home. I tried again. I presented last. I won. The prize included a meeting with the CEO of Redo. I followed up with a proposal.",
+    photos: ["billboard", "first-place"],
+  },
+  city: {
+    short: "At twenty-two, I sold Pureflow, my first software company, and joined Redo.",
+    text: "By then I had a 4.0 at BYU, internships waiting in banking and venture capital, and a full-time offer from a cybersecurity startup. At twenty-two, I sold Pureflow, my first software company, for six figures, and left the rest for Redo. I wanted to learn what it took to build a technology company from the inside. I started with AI infrastructure. Then onboarding, acquisition, attribution, payments, fraud and product development. I kept asking for bigger problems. Onboarding a merchant took more than a week, so I rebuilt it as an automated pipeline that does it in about 20 minutes. I scaled the financial and fraud systems for merchants with more than $500M in combined sales. Today, I’m GM of Storefront, running a $1B business line.",
     numbers: [
       { value: "20 min", label: "or so to onboard a merchant, down from more than a week" },
       { value: "$500M+", label: "in combined sales of the merchants whose financial and fraud systems I scaled" },
-      { value: "$1.04M", label: "a year is the pace my autonomous AI sales engine hit in under two weeks" },
+      { value: "$1B", label: "is the business line that I run" },
     ],
     links: [{ label: "About Redo", href: currentRole.url }],
   },
-  {
-    id: "top",
-    place: "Summit",
-    age: "Now",
-    stamp: "Now",
-    title: "I run a $1B business line",
-    // its last sentence is the last one everywhere: on the first screen, at the summit and on the page
-    text: "At fifteen I grew my first business to five figures. Today I’m GM of Storefront at Redo, running a $1B business line.",
-    photos: [],
-    numbers: [{ value: "$1B", label: "is the business line that I run" }],
+  observatory: {
+    short: "Today, I’m GM of Storefront at Redo, running a $1B business line.",
+    text: "For most of my life, I’ve been curious about what I could build. Lately, I’ve become more interested in what is worth building. I want to build companies that matter, see more of the world, do difficult things, deepen my faith and spend my life with people I love. I’m still learning how to do all of that well.",
     links,
   },
+};
+export const story: Chapter[] = chapters.map(({ id, place, title, years, age }) => {
+  const { photos = [], numbers = [], links = [], ...text } = told[id as ChapterId];
+  return { id: id as ChapterId, place, age, stamp: years, title, ...text, photos: photos.map(photo), numbers, links };
+});
+
+/** All of it in a minute, for those who would rather read. [words](#arctic) leads to a chapter. */
+export const written = [
+  "I grew up drawing machines on graph paper, and I’ve been learning how to build them ever since. By nineteen, I had lived in [six countries](#harbor).",
+  "By fifteen, I’d built [robotic arms, electric car prototypes, a homemade seismometer](#workshop) and my first [five-figure business](#market).",
+  "At nineteen, I gave two years to serve as a missionary in [Finland](#arctic), part of it on the Arctic Circle. I learned Finnish, developed an unreasonable tolerance for cold and came home with a considerably different understanding of what matters.",
+  "[At BYU](#crossroads), I studied finance and had internships lined up in private equity and investment banking. I deferred both. I was more interested in building companies than analyzing them, and to build one, I had to know how to sell. So I went to [Texas to sell pest control](#desert), door to door.",
+  "I learned to sell. Then I built an AI agent that could sell by phone, and in under two weeks I scaled it to a $1.04M annual run rate. If AI could sell pest control, what else could it do? I went back to Utah to find out. That August, I built an AI agent that books medical appointments and [won my third hackathon](#hackathon) with it. The prize included a meeting with the CEO of Redo.",
+  "By then I had a 4.0, internships waiting in banking and venture capital, and a full-time offer from a cybersecurity startup. At twenty-two, I [sold Pureflow, my first software company](#pure), and left the rest for [Redo](#city), to learn what it takes to build a technology company from the inside.",
+  "Today, I’m [GM of Storefront](#top), running a $1B business line.",
+  "Outside of work, I’m usually building something, somewhere in [the mountains](#mountains), or finding increasingly unreasonable ways to test my endurance.",
+  "I’m interested in ambitious ideas, exceptional people, difficult problems and building a life I genuinely enjoy.",
+  "[Still drawing.](#observatory)",
 ];
+/** Addresses from before the island grew. Each of them still leads to its chapter. */
+export const formerly: Partial<Record<ChapterId, string[]>> = {
+  workshop: ["child", "shed"], market: ["shop"], arctic: ["finland"], mountains: ["run"], crossroads: ["pure"], hackathon: ["hack"], city: ["redo", "top"],
+};
 
 /** Every photo on the site, in the order of the story. On the island all of them are shown. */
 export const photos: Photo[] = story.flatMap(item => item.photos);

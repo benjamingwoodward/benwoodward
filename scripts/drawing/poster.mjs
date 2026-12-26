@@ -6,7 +6,7 @@ import { range } from './paper.mjs';
 
 const PAPER = ['#0f2352', '#14306f'], CHALK = '#cfe3ff', LAND = '#2a62c8', LIGHT = '#ffc766';       // as in src/styles/base.css and src/world/ui/hud.css
 /** meters: how much of the island fits into the width. middle: how far down the point is that the eye looks at. screen: how wide the page usually is there, in pixels. Lines and squares are as large as on that page. */
-const CUTS = { wide: { meters: 184, middle: .443, screen: 1440 }, tall: { meters: 170, middle: .36, screen: 390 } };
+const CUTS = { wide: { meters: 340, middle: .5, screen: 1440 }, tall: { meters: 312, middle: .4, screen: 390 } };
 const PEN = 1.1, THINNEST = .85, SQUARE = 22;          // a full line in decimeters of the island, but at least so many pixels of the page, and the squares of the paper in the same pixels
 
 /** Draws one picture in all its sizes. drawing: { ground, lines }, one sheet as it is stored for the page. Returns the files by their names on the site. */

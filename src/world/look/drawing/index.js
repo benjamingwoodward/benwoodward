@@ -8,8 +8,8 @@
 //   notes.js     names, and north                           letters.js   the alphabet
 //   grove.js     the plants beside the road                clouds.js    the outlines of their crowns
 //   paper.js     what things are drawn on, as a shader     sheet.js     the same from the air: the sheet of the page
-//   arrival.js   where the paint has arrived, for everybody. spread.js finds the way that it takes
 //   next.js      the next island, which is only a drawing
+//   arrival.js   where the paint has arrived, for everybody. spread.js finds the way that it takes
 import * as T from 'three';
 import { plantsOf, sunkIn } from '../trees/planting.js';
 import { makeArrival } from './arrival.js';
@@ -27,7 +27,6 @@ import { LineTable } from './table.js';
 const DRAW = 1.8, DRAW_PLAN = 4, WRITE = 4;            // seconds in which the lines of a place draw themselves, those on the ground, and in which the notes are written
 const LATE = .3;                                       // seconds in which a place gets its lines on the sheet, when it comes after the visit has begun. Its windows are lit at once
 const PAUSE = 4;                                       // milliseconds that a picture may wait for lines which nobody can see yet
-const ISLETS = 'isles';                                // the place with the islets around the island. They are not on the sheet
 const LIGHTS = 3;                                      // seconds until the drawing glows, after it has taken the place of the one on the page
 const HALO = [.4, .4, 1, 1];                           // how far the glow of a line reaches, by quality level. Most of the pixels of a line are glow
 
@@ -40,7 +39,7 @@ function seenFrom(mesh, other) {
 /** kit: { stage, U }, see ../index.js. Call it before any shader is translated, because it adds uniforms that all of them share. */
 export function makeDrawing({ stage, U }) {
   const { ground } = stage, { info } = ground, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const arrival = makeArrival(T, ground.survey.cells, info.road, calm);
+  const arrival = makeArrival(T, ground.survey.cells, info.road, calm, info.size);
   Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 }, uHalo: { value: 1 } });
 
   const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), eye = new T.Vector3(), pens = [];
@@ -77,12 +76,12 @@ export function makeDrawing({ stage, U }) {
   const showFar = (table, filled) => { if (table.rows) show(table.done(), group, begun ? LATE : DRAW, SEEN.fromAir, filled); };
 
   const lettering = new LineTable();
-  noteIsland(lettering, ground);
+  noteIsland(lettering);
   show(ground.survey.plan, group, DRAW_PLAN);
   const notes = show(lettering.done(), group, WRITE);
 
   return {
-    group, arrival, inside: ribbons.inside,
+    group, arrival, inside: ribbons.inside, next: next.begin,
     /**
      * Adds the lines of new meshes, see findLines. What moves keeps its own ones while it is near. From afar a place is one shape with everything at rest
      * (see ../../afar.js), and one list has the lines of all that could move. From the air it is too small to be seen.
@@ -90,7 +89,7 @@ export function makeDrawing({ stage, U }) {
      */
     dress({ models, name, spots }) {
       const near = new LineTable(4096), rest = new LineTable(), far = new LineTable(4096), crowns = new LineTable(), tops = [];
-      const onSheet = name !== ISLETS, joined = models.find(({ userData }) => userData.afar);
+      const joined = models.find(({ userData }) => userData.afar);
       for (const mesh of models) {
         const { lines, moves } = mesh.userData;
         if (!lines) continue;
@@ -98,11 +97,10 @@ export function makeDrawing({ stage, U }) {
         if (moves || name === 'defender') {
           const own = new LineTable().append(lines.near).append(lines.drift).done();
           if (own.length) show(own, mesh, DRAW, SEEN.near);
-          if (joined) rest.appendAt(own, seenFrom(joined, mesh).elements);
+          if (joined && !mesh.userData.acts) rest.appendAt(own, seenFrom(joined, mesh).elements);
           continue;
         }
         near.append(lines.near).append(withoutLow(lines.drift, ground));
-        if (!onSheet) continue;
         const corners = mesh.geometry.attributes.position.array, snow = lines.snow.filter(({ index }) => !liesFlat(corners, index, ground));
         for (const rows of [lines.far, ...snow.map(({ rows }) => rows)]) far.append(rows);
         for (const body of [...lines.bodies, ...snow.map(({ foot }) => foot)]) drawFoot(far, corners, body, ground);
@@ -110,7 +108,7 @@ export function makeDrawing({ stage, U }) {
       }
       if (joined && rest.rows) show(rest.done(), joined, DRAW, SEEN.near);
       drawHill(far, tops, ground);
-      if (onSheet) drawCrowns(crowns, plantsOf({ name, spots }, ground, sunkIn(stage.known)));
+      drawCrowns(crowns, plantsOf({ name, spots }, ground, sunkIn(stage.known)));
       showNear(near);
       showFar(far);
       showFar(crowns, true);
@@ -135,11 +133,10 @@ export function makeDrawing({ stage, U }) {
       notes.mesh.visible = notes.drawn > 0 && U.uView.value.x > U.uView.value.y;           // an upright sheet has no room for them
       if (begun) flat = calm ? 0 : Math.max(flat - dt / LIGHTS, 0);
       updateSheet(U, eye.y, U.uPx.value, flat);
-      arrival.update(dt);
-      next.update(dt);
+      arrival.update(dt); next.update(dt);
       return ribbons.update(camera, U.uPx.value, arrival, dense);
     },
-    quality(level) { dense = [.55, .75, 1, 1][level]; U.uHalo.value = HALO[level]; },
+    quality(level) { dense = [.36, .5, .9, 1][level]; U.uHalo.value = HALO[level]; },
     /** w, h: the size of the picture in real pixels. dpr: how many of them make one pixel of the page. */
     resize(w, h, dpr = 1) { U.uView.value.set(w, h); U.uDot.value = dpr; },
     dispose() { for (const thing of [arrival, ribbons, next]) thing.dispose(); },

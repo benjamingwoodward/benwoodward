@@ -1,17 +1,18 @@
 // Leaves out what nobody can see: small detail far away, and whatever stands behind the hill. From afar a place is one mesh instead of many.
 // (What is outside the picture is left out by three.js itself.)
 import * as T from 'three';
-import { CLOSE_LAYER, MIRROR_LAYER } from './place.js';
+import { chooseList, CLOSE_LAYER, MIRROR_LAYER } from './place.js';
 
 const ROUND = 8;                                       // everything is looked at once in this many frames
 const EARLY = 1.5;                                     // meters added to the top of things, so that they are there before they can be seen
 const STEP = 2.5, STEPS = 48;                          // how finely a line of sight is checked against the ground
-const RICH = [45, 110], PLAIN = [20, 40];              // meters: up to the first a place is drawn piece by piece, and from the second on with as few triangles as possible
+const RICH = [45, 110], PLAIN = [38, 80];              // meters: up to the first a place is drawn piece by piece, and from the second on with as few triangles as possible
+const THINS = [34, 60], SPECK = 12;                    // meters: farther away than this a shape has fewer triangles, on weak devices and on others. In water it is mirrored up to so many times its size
 const MIRRORED = 80;                                   // meters: whatever is farther away is not worth a place in a mirror
 
 export function makeSight(ground) {
   const list = [], places = [], eye = new T.Vector3();
-  let turn = 0, [close, far] = RICH;
+  let turn = 0, [close, far] = RICH, thin = THINS[1];
 
   /** Is the ground in the way between the eye and this point? */
   const blocked = (x, y, z) => {
@@ -25,6 +26,9 @@ export function makeSight(ground) {
   };
   const look = entry => {
     const { object, box, far } = entry, distance = box.distanceToPoint(eye);
+    const { thins, single } = object.userData, short = !!thins && distance > (entry.short ? thin * .9 : thin);
+    if (thins && short !== entry.short) { entry.short = short; chooseList(object.geometry, short); }
+    if (single) object.layers.set(distance < Math.min(MIRRORED, SPECK * entry.size) ? 0 : CLOSE_LAYER);
     object.userData.distance = distance;               // for looks that draw less of what is far away
     object.visible = distance < (object.visible ? far * 1.12 : far) && (distance < 12 || !hidden(box));
   };
@@ -36,20 +40,20 @@ export function makeSight(ground) {
     joined.layers.set(near ? MIRROR_LAYER : away < MIRRORED ? 0 : CLOSE_LAYER);
     if (near === place.near) return;
     place.near = near;
-    for (const { layers } of pieces) if (near) layers.set(CLOSE_LAYER); else layers.disableAll();
+    for (const { layers, userData } of pieces) if (near || userData.acts) layers.set(CLOSE_LAYER); else layers.disableAll();
   };
-  const nearest = pieces => () => pieces.reduce((least, { userData }) => Math.min(least, userData.distance), Infinity);
+  const nearest = pieces => () => pieces.reduce((least, { userData }) => Math.min(least, userData.acts ? Infinity : userData.distance), Infinity);
 
   return {
     /** From now on `object` is shown and hidden from here. box: its size in island coordinates. far: not drawn beyond this many meters. */
-    watch(object, box, far = Infinity) { const entry = { object, box, far }; list.push(entry); object.visible = true; look(entry); return entry; },
+    watch(object, box, far = Infinity) { const entry = { object, box, far, size: box.max.distanceTo(box.min) }; list.push(entry); object.visible = true; look(entry); return entry; },
     /**
      * A place with all its pieces is here, and `joined` is the same as one mesh. distance(eye): how far away it is, without it the distance
      * of the nearest piece. Returns { near }, which is true while the pieces are drawn.
      */
     join(joined, pieces, distance = nearest(pieces)) { const place = { joined, pieces, distance, near: null }; places.push(place); choose(place); return place; },
     /** level: 0 to 3, how much the device can do. */
-    quality(level) { [close, far] = level > 1 ? RICH : PLAIN; },
+    quality(level) { [close, far] = level > 1 ? RICH : PLAIN; thin = THINS[+(level > 1)]; },
     forget(object) { const i = list.findIndex(entry => entry.object === object); if (i >= 0) list.splice(i, 1); },
     /** Call once per frame. all: look at everything now, after the camera has jumped. */
     update(camera, all = false) {

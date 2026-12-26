@@ -16,7 +16,7 @@ const prefers = (query: string) => matchMedia(query).matches;
 const { saveData = false, effectiveType = "" } = (navigator as Navigator & { connection?: Connection }).connection ?? {};
 // Whether this browser is new enough has been found out already, by a small script in Hud.astro that every browser understands.
 const able = Boolean(load) && section.dataset.state !== "off";
-// The island weighs about six megabytes and it moves. Where that is not welcome, the finished drawing stays until somebody asks for more.
+// The island weighs several megabytes and it moves. Where that is not welcome, the finished drawing stays until somebody asks for more.
 const quiet = saveData || effectiveType.includes("2g") || prefers("(prefers-reduced-data: reduce)") || prefers("(prefers-reduced-motion: reduce)");
 // On a slow connection as well. But there the scripts come in the meantime, so that the drive begins sooner after the click.
 const slow = effectiveType === "3g";
@@ -146,7 +146,7 @@ if (insideApp) addEventListener("click", ({ target }) => {
   if (target instanceof Element) target.closest('a[target="_blank"]')?.removeAttribute("target");
 }, true);
 
-// Within the story a link glides to its chapter. The back button and an address like /#finland jump there at once: a glide would rush through the whole
+// Within the story a link glides to its chapter. The back button and an address like /#arctic jump there at once: a glide would rush through the whole
 // page and ask for every photo.
 addEventListener("click", event => {
   const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]'), side = root.dataset.view;

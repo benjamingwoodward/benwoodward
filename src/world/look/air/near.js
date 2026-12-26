@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { makeDabs } from './dabs.js';
 
+const BEACON = 600;                                    // meters
 const smooth = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 
 /**
@@ -37,12 +38,14 @@ export function makeNear(kit, { numbers, strokes, most, reach, ...options }) {
     /** Call once per frame. on: false hides all of them. */
     update({ position }, on = true) {
       let count = 0;
-      if (on) for (const thing of all) { thing.away = position.distanceTo(thing.place); if (thing.away < far) count = keep(thing, count); }
+      if (on) for (const thing of all) { thing.away = position.distanceTo(thing.place); if (thing.source.level !== 0 && thing.away < (strokes === 1 && thing.source.beacon ? BEACON : far)) count = keep(thing, count); }
       for (let k = 0; k < count; k++) {
         const { place, rows, source, away } = near[count - 1 - k];
         for (let i = 0; i < rows.length; i++) lists[i].array.set(rows[i], k * 4);
         lists[0].array[k * 4] = place.x; lists[0].array[k * 4 + 1] = place.y; lists[0].array[k * 4 + 2] = place.z;
-        aSeen.array[k] = (1 - smooth(.7, 1, away / far)) * (source.level ?? 1);
+        const beacon = strokes === 1 && source.beacon;
+        if (beacon) lists[0].array[k * 4 + 3] = Math.max(rows[0][3], away * beacon);
+        aSeen.array[k] = (beacon ? 1 : 1 - smooth(.7, 1, away / far)) * (source.level ?? 1) * (source.own ? 1 : kit.U.uLamp.calm ?? 1);
       }
       mesh.geometry.instanceCount = count * strokes;
       mesh.visible = count > 0;

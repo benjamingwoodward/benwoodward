@@ -14,7 +14,7 @@ export const KIND = { edge: 0, soft: 1, plain: 2, axis: 3, note: 4 };
 /** A line is left out where it would be shorter than SHORT on the screen, or closer than CLOSE to a longer one beside it. In thousandths of the picture's height. */
 export const SHORT = 16, CLOSE = 10;
 
-const FEW = 3000, SMALL = 25;                          // a table with fewer rows than that, or not so many meters wide, is not divided any more
+const FEW = 9000, SMALL = 40;                          // a table with fewer rows than that, or not so many meters wide, is not divided any more
 
 /** A direction as a number: an octahedron folded flat, 6 bits for each of its two sides. Directions along x, y and z stay exact. */
 function fold([x, y, z]) {

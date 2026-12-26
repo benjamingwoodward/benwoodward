@@ -2,13 +2,14 @@
 // then the island itself takes its place. Nobody should see that, so paper and lines are mixed here just as the browser mixes them there:
 // see .drawing::before and .island-lines in ../../ui/drawing.css.
 import { AWAY } from '../../ui/air.js';
+import { SIZED } from '../../glsl.js';
 
 const PEN = .11, THINNEST = .85;                       // how wide a line of weight 1 is: in meters of the island, and in pixels of the page at least
 export const LOW = 35;                                 // meters: a camera below this sees things that stand in the landscape
 /** A camera above this sees the sheet and nothing else. In meters. */
 export const HIGH = 90;
-/** The islets around the island are not on the sheet. They are farther from its middle than everything that belongs to it. In meters. */
-export const ISLETS = 93;
+/** What lies around the island is not on the sheet: everything that is farther from its middle than this share of the map. */
+export const ISLETS = .581;
 /** Ice on the water has the color of the water: everything that is not higher than this, in meters above the sea. */
 export const AFLOAT = .12;
 
@@ -16,10 +17,10 @@ export const AFLOAT = .12;
  * uSheet: 1 on the sheet, 0 in the landscape. uFlat: 1 while the picture has to look exactly like the page, so nothing glows and its edges are not darker.
  * uView: size of the picture in real pixels. uDot: real pixels per pixel of the page. uPen: real pixels per line of weight 1.
  */
-export const ON_SHEET = /* glsl */`
+export const ON_SHEET = /* glsl */`${SIZED}
 uniform vec2 uView; uniform float uSheet, uDot, uPen;
 /* 1 for what belongs to the island, 0 for the islets around it. */
-float onSheet(vec3 P) { return 1. - smoothstep(${(ISLETS - 1).toFixed(1)}, ${ISLETS.toFixed(1)}, length(P.xz)); }
+float onSheet(vec3 P) { return 1. - smoothstep(${ISLETS} * uIsland - 1., ${ISLETS} * uIsland, length(P.xz)); }
 /* Sizes count in shares of the picture's height. On an upright screen the island only fills its width, so there things count so many times more. */
 float upright() { return max(uView.y / uView.x, 1.); }`;
 
@@ -35,10 +36,10 @@ vec3 sheet(float land) {
 }
 /* A line at all whole numbers of x, w pixels wide. */
 float thin(float x, float w) { return clamp((w + 1.) * .5 - abs(fract(x - .5) - .5) / max(fwidth(x), 1e-6), 0., min(w, 1.)); }
-/* The ground on the sheet: a grid of 5 meters and a line for every 2.5 meters of height. */
+/* The ground on the sheet: a grid of 10 meters and a line for every 5 meters of height. */
 vec3 groundOnSheet(vec3 P) {
   vec3 c = sheet(1.);
-  for (int i = 0; i < 3; i++) c = mix(c, CHALK, i < 2 ? thin((i > 0 ? P.x : P.z) / 5., uPen * .5) * .28 : thin(P.y / 2.5, uPen * .7) * .45);
+  for (int i = 0; i < 3; i++) c = mix(c, CHALK, i < 2 ? thin((i > 0 ? P.x : P.z) / 10., uPen * .5) * .28 : thin(P.y / 5., uPen * .7) * .45);
   return c;
 }
 `;

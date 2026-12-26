@@ -63,7 +63,7 @@ const send = async (body, headers = {}) => {
   assert.equal(answer.status, 204);
   assert.equal(await answer.text(), "");
 };
-const arrive = (id, headers, more) => send({ id, path: "/", referrer: "", ...more }, headers), report = (id, duration, trip, headers) => send({ id, duration, trip: trip && { v: 1, ...trip } }, headers);
+const arrive = (id, headers, more) => send({ id, path: "/", referrer: "", ...more }, headers), report = (id, duration, trip, headers) => send({ id, duration, trip: trip && { v: 2, ...trip } }, headers);
 const line = (...places) => places.map(([x, z, t]) => toText(x, z, t)).join("");
 
 await check("A visit is stored once, with the place, the clock and the app", async () => {
@@ -104,7 +104,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   const way = line([1, 2, 0], [4, 2, .5], [-7.5, 100.25, 409.5]);
   await report("visit-one", 1234.5, {
     at: 5, ms: 9, away: true, side: "moon", state: "off", why: `<img src=x onerror=alert(1)>\u0000\n${"very ".repeat(100)}long`, ready: 4200.4, press: -5, end: 1e12, screen: [390, 844, 3], touch: "yes", level: 9, fps: 59.6, s: "12", far: 1e9,
-    driven: null, self: Infinity, reached: [["child", 12.4], ["child", 13], ["moon", 3], "shop", ["top"], ["run", -3]], photos: [photos[0].src, photos[0].src, "/etc/passwd", { a: 1 }, portraits[1].src], horns: 1e7, hops: "3", splashes: 2, hits: [], finds: ["arm", "toString", "arm", 7], sound: false, read: 7, way, more: "x", __proto__: { a: 1 },
+    driven: null, self: Infinity, reached: [["harbor", 12.4], ["harbor", 13], ["moon", 3], "market", ["observatory"], ["mountains", -3]], photos: [photos[0].src, photos[0].src, "/etc/passwd", { a: 1 }, portraits[1].src], horns: 1e7, hops: "3", splashes: 2, hits: [], finds: ["arm", "toString", "arm", 7], sound: false, read: 7, way, more: "x", __proto__: { a: 1 },
   });
   const [{ duration, trip: { at, why, ...trip } }] = await readVisits(10);
   assert.ok(Math.abs(Date.now() - at) < 5000);
@@ -112,7 +112,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   assert.match(why, /^<img src=x onerror=alert\(1\)> very [ -~]*$/);
   assert.equal(why.length, 80);
   assert.deepEqual(trip, {
-    v: 1, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 999, reached: [["child", 13], ["top", 0], ["run", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, finds: ["arm"], sound: false, read: 1, way,
+    v: 2, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 1999, reached: [["harbor", 13], ["observatory", 0], ["mountains", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, finds: ["arm"], sound: false, read: 1, way,
   });
   assert.deepEqual(pointsOf(trip.way), [{ x: 1, z: 2, t: 0 }, { x: 4, z: 2, t: .5 }, { x: -7.5, z: 100.25, t: 409.5 }]);
   for (const wrong of ["short", "<script>", `${way}\n`, line([0, 0, 0]).repeat(1201), 12]) {
@@ -131,9 +131,19 @@ await check("A surprise that the island has lost since is gone from the visits t
   assert.deepEqual(["finds" in two.trip, two.trip.driven], [false, 90]);
 });
 
+await check("Of a drive on the first, small island only that is left which both islands have", async () => {
+  forget();
+  const way = line([1, 2, 0], [4, 2, .5]), trip = { v: 1, state: "live", driven: 430, horns: 3, s: 310, far: 456, reached: [["child", 12], ["top", 4]], way };
+  await arrive("visit-one"); await report("visit-one", 2000, { driven: 1 });
+  kept.set([...kept.keys()].find(key => key.endsWith("visit-one") && kept.get(key).startsWith("{")), JSON.stringify(trip));
+  assert.deepEqual((await readVisits(1))[0].trip, { v: 1, state: "live", driven: 430, horns: 3 });
+  await report("visit-one", 3000, { ...trip, driven: 9999 });
+  assert.equal((await readVisits(1))[0].trip.driven, 430, "a page that is still open since then cannot report any more");
+});
+
 await check("Nonsense is dropped and costs nothing", async () => {
   forget();
-  const huge = JSON.stringify({ id: "visit-one", duration: 5000, trip: { v: 1, why: "x".repeat(17_000) } });
+  const huge = JSON.stringify({ id: "visit-one", duration: 5000, trip: { v: 2, why: "x".repeat(17_000) } });
   for (const body of ["", "{", "null", "7", "[]", "{}", huge, { id: 7 }, { id: "a b c d e f" }, { id: "x".repeat(65) }, { id: "visit-one", duration: "long" }, { id: "visit-one", duration: -1 }, { id: "visit-one", duration: null, path: "/" }]) await send(body);
   assert.deepEqual(asked, []);
   await arrive("visit-one", {}, { path: "x".repeat(5000), referrer: `https://example.com/${"y".repeat(5000)}` });
@@ -308,9 +318,9 @@ await check("Time in which the computer sleeps, or nobody is there, does not cou
 });
 
 await check("It also tells how far the story is read, and which photos are seen", async () => {
-  await page.getByRole("link", { name: "Read it instead" }).click();
-  await page.locator("#finland").scrollIntoViewIfNeeded();
-  await page.locator('#finland a[href*="reindeer"]').click();
+  await page.getByRole("link", { name: "Or read my story" }).click();
+  await page.locator("#arctic").scrollIntoViewIfNeeded();
+  await page.locator('#arctic a[href*="reindeer"]').click();
   await page.keyboard.press("ArrowRight");
   const { trip } = await later();
   assert.deepEqual(trip.photos, ["reindeer", "snow"]);

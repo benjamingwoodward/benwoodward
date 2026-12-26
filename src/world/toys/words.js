@@ -1,5 +1,5 @@
 // What there is to discover on the island, told like chapters of the visitor's own story: 'Then you came too close'. A toy tells which one somebody has found with world.found(id).
-// The rarest come first, because the ending only has room for a few, see ../ui/yours.js. Ben's page about the visits knows them as well.
+// The rarest come first. Ben's page about the visits knows them as well.
 export const FINDS = {
   ice: 'Then you came out of the river as an ice cube',
   rub: 'Then you rubbed out the world',

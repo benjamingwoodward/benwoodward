@@ -3,7 +3,7 @@
 // What the facts mean is in lib/trip.ts.
 import { toText } from '../lib/way.ts';
 
-const STEP = 3, COARSE = 6;                            // meters from one point of the way to the next, and when there were too many of them
+const STEP = 3;                                        // meters from one point of the way to the next. Twice as many each time when there are too many of them
 const MOST = 1199;                                     // points. One more is where the car is now. An odd number, so that the last one stays when every second one goes
 const STOP = 4, CRAWL = .05;                           // seconds: where the car stands longer than this, there is a point as well. m/s: slower than this it stands
 const ASTIR = .3;                                      // meters: closer than this to the last point it is still the same place
@@ -42,11 +42,11 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     });
   }
 
-  /** Every second point goes. */
+  /** Every second point goes, and from now on they come half as often. */
   function thin() {
     points = (points + 1) / 2;
     for (let i = 0; i < points; i++) way.copyWithin(3 * i, 6 * i, 6 * i + 3);
-    step = COARSE;
+    step *= 2;
   }
 
   function mark(itself) {
@@ -56,8 +56,7 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     if (points && !moved) add(itself ? 'self' : 'driven', far);
     ({ x, z } = car);
     moved = false;
-    if (points === MOST && step === STEP) thin();
-    if (points === MOST) return;                       // more than seven kilometers, on an island with less than half a kilometer of road
+    if (points === MOST) thin();
     way.set([x, z, points ? clock - still : clock], 3 * points++);
   }
 

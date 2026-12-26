@@ -3,12 +3,14 @@
 //   madeUpVisits({ count, old, live, days, seed, now })   the visits, newest first, as readVisits() of src/lib/visits.ts returns them
 //   madeUpStore(visits, totals)                           answers the commands of the store as Upstash would
 import { readFileSync } from "node:fs";
-import { pointsOf, toText } from "../src/lib/way.ts";
+import { story as written } from "../src/data/story.ts";
+import { POINT, pointsOf, toText } from "../src/lib/way.ts";
 import { makeRoad } from "../src/world/road.js";
-import { story } from "../src/world/story.js";
+import { START } from "../src/data/chapters.ts";
+import { BEFORE, story } from "../src/world/story.js";
 import { FINDS } from "../src/world/toys/words.js";
 
-const island = JSON.parse(readFileSync(new URL("../public/world/island.json", import.meta.url), "utf8")), road = makeRoad(island);
+const island = JSON.parse(readFileSync(new URL("../public/world/island.json", import.meta.url), "utf8")), road = makeRoad(island), END = Math.floor(road.length);
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 
 /** The same numbers in every run. */
@@ -34,16 +36,16 @@ const DEVICES = [
   ["Safari on iPhone", 393, 852, true, 58, 7, .03, 9], ["Safari on iPhone", 430, 932, true, 59, 6, .02, 3], ["Safari on iPhone", 375, 667, true, 41, 13, .15, 2], ["Chrome on Android", 412, 915, true, 46, 11, .08, 4], ["Chrome on Android", 360, 800, true, 27, 18, .22, 2],
   ["Chrome on macOS", 1512, 982, false, 60, 4, .01, 8], ["Safari on macOS", 1440, 900, false, 60, 5, .01, 3], ["Chrome on Windows", 1920, 1080, false, 57, 6, .03, 6], ["Edge on Windows", 1536, 864, false, 44, 9, .04, 2], ["Firefox on Windows", 1920, 1080, false, 52, 8, .05, 1], ["Firefox on Linux", 2560, 1440, false, 60, 5, .05, 1], ["Safari on iPad", 820, 1180, true, 59, 6, .02, 1],
 ];
-const PHOTOS = { child: ["wooden-car", "welding", "drawing", "warning"], shed: ["robot-arm", "electric-car", "seismometer"], hack: ["billboard", "first-place"], finland: ["reindeer", "tampere", "snow", "temple", "rollerblades"], run: ["marathon"], pure: ["pureflow"] };
+const PHOTOS = Object.fromEntries(written.map(({ id, photos = [] }) => [id, photos.map(photo => photo.id)]));
 const WHY = ["no webgl2", "no webgl2", "fell twice", "old browser", "Error: This device is too slow for the island."];
 
 /** Is this spot on dry land, a little away from the coast? */
 const { coast } = island;
 const onLand = (x, z) => { let inside = false; for (let i = 0, k = coast.length - 1; i < coast.length; k = i++) { const [ax, az] = coast[i], [bx, bz] = coast[k]; if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside; } return inside; };
 
-const written = points => points.slice(0, 1200).map(point => toText(...point)).join("");
+const asText = points => points.slice(0, 1200).map(point => toText(...point)).join("");
 
-/** A drive from the beach as far as `far`, with a stop at most places, here and there off the road, and sometimes a part of it back again. */
+/** A drive from the driveway as far as `far`, with a stop at most places, here and there off the road, and sometimes a part of it back again. */
 function drive(random, far, { roams, back, self }) {
   const points = [], reached = [];
   let waits = 0, driven = 0, aside = random() * 2 - 1, drift = 0, before = null;
@@ -59,9 +61,9 @@ function drive(random, far, { roams, back, self }) {
     for (let s = from; way > 0 ? s <= to : s >= to; s += way * 3) {
       drift = drift * .9 + (random() - .5) * (self ? .1 : .55);
       aside = Math.min(Math.max(aside + drift, -road.width(s) * .42), road.width(s) * .42);
-      const { x, z } = road.at(s, self ? aside * .15 : aside), place = way > 0 && story.find(place => s >= place.s && s < place.s + 3);
-      go(x, z, self ? 8 : 5 + random() * 7);
-      if (place && place.id !== "start") {
+      const { x, z } = road.at(s, self ? aside * .15 : aside), place = way > 0 && story.find(place => s + BEFORE >= place.s && s + BEFORE < place.s + 3);
+      go(x, z, self ? 8 : 6 + random() * 8);
+      if (place) {
         const stays = random() < .75 ? Math.round(3 + random() ** 2 * 40) : 1;
         reached.push([place.id, stays]);
         waits += stays;
@@ -81,9 +83,10 @@ function drive(random, far, { roams, back, self }) {
       go(px, pz, 4 + random() * 6);
     }
   };
-  points.push([3 + aside * .4, 51.5, 0]);
-  before = points[0];
-  along(5, far);
+  const { x, z } = road.at(START);
+  before = [x, z];
+  points.push([x, z, 0]);
+  along(START + 3, far);
   if (back) along(far, Math.max(far - 40 - random() * 120, 8));
   return { points, reached, driven: Math.round(driven) };
 }
@@ -105,16 +108,16 @@ export function madeUpVisits({ count = 40, old = "mix", live = 0, days = 30, see
     const visit = { ts, id: `made-up-${seed}-${i}`, ip: person.ip, place: [city, region, country].filter(Boolean).join(", ") || "an unknown location", city, region, country, lat, lng, client, path: "/", referrer, sentence: "Made up." };
     if (old === "only" || (old === "mix" && now - ts > 7 * DAY)) return { ...visit, client: client.replace(/iPhone|iPad/, "iOS"), duration: random() < .85 ? Math.round(4e3 + random() ** 3 * 4e5) : null };
     Object.assign(visit, { tz, app, device: /iPad/.test(client) ? "tablet" : touch ? "phone" : "computer" }, app && { client: client.replace(/^\w+/, app) });
-    const luck = random(), ready = Math.round(seconds * 1e3 * (.7 + random() * .9)), trip = { v: 1, at: here ? now - Math.round(random() * 18e3) : 0, screen: [wide, high], touch };
+    const luck = random(), ready = Math.round(seconds * 1e3 * (.7 + random() * .9)), trip = { v: 2, at: here ? now - Math.round(random() * 18e3) : 0, screen: [wide, high], touch };
     if (!here && luck < fails) return finish({ ...trip, side: "story", state: "off", why: WHY[Math.floor(random() * WHY.length)], read: random() ** .5 }, 8 + random() ** 2 * 200);
     if (!here && luck < .12) return finish({ ...trip, side: "island", state: "loading" }, 1 + random() * seconds);
     if (!here && luck < .42 || here && i % 4 === 3) return finish({ ...trip, side: "story", state: "live", ready, read: Math.min(random() ** .6 * 1.1, 1) }, 9 + random() ** 2 * 300);
-    const press = Math.round(1500 + random() ** 2 * 14e3), self = random() < .16, keen = random(), far = here ? 60 + random() * 330 : keen > .72 ? 456 : 12 + random() ** 1.25 * 430;
+    const press = Math.round(1500 + random() ** 2 * 14e3), self = random() < .16, keen = random(), far = here ? 120 + random() * 900 : keen > .72 ? END : 30 + random() ** 1.25 * (END - 60);
     const { points, reached, driven } = drive(random, far, { roams: self ? 0 : random() < .4 ? 1.6 : .25, back: !self && random() < .16, self });
-    const long = points.reduce((sum, [, , s]) => sum + s, 0), end = far > 450 ? Math.round(press + long * 1e3) : undefined;
+    const long = points.reduce((sum, [, , s]) => sum + s, 0), end = far === END ? Math.round(press + long * 1e3) : undefined;
     const photos = reached.flatMap(([id]) => (PHOTOS[id] ?? []).filter((_, k) => random() < .34 / (k + 1)));
     const fun = () => (random() < .55 ? 0 : 1 + Math.floor(random() ** 3 * 14)), finds = far < 80 ? [] : Object.keys(FINDS).filter((_, k) => random() < .12 + .3 * (k + 1) / Object.keys(FINDS).length);
-    return finish({ ...trip, side: "island", state: "live", ready, press, level: frames > 50 ? 3 : 2, fps: Math.round(Math.min(frames * (.8 + random() * .25), 60)), s: Math.round(far), far: Math.round(far), driven: self ? 0 : driven, self: self ? driven : 0, reached, photos, horns: fun(), hops: fun(), splashes: random() < .15 ? 1 + Math.floor(random() * 3) : 0, hits: fun(), ...(finds.length && { finds }), sound: random() < .4, way: written(points), ...(end && { end }) }, (press + long * 1e3) / 1e3 + random() * 30);
+    return finish({ ...trip, side: "island", state: "live", ready, press, level: frames > 50 ? 3 : 2, fps: Math.round(Math.min(frames * (.8 + random() * .25), 60)), s: Math.round(far), far: Math.round(far), driven: self ? 0 : driven, self: self ? driven : 0, reached, photos, horns: fun(), hops: fun(), splashes: random() < .15 ? 1 + Math.floor(random() * 3) : 0, hits: fun(), ...(finds.length && { finds }), sound: random() < .4, way: asText(points), ...(end && { end }) }, (press + long * 1e3) / 1e3 + random() * 30);
 
     function finish(trip, seconds) {
       if (here) return { ...visit, duration: now - ts, trip };
@@ -132,7 +135,7 @@ export function madeUpProgress(visit, now = Date.now()) {
   let count = 0, left = (at - ts - whole) / 1e3;
   while (count < points.length && (left -= points[count].t) >= 0) count++;
   const near = points.slice(0, count = Math.max(count, 1)).map(({ x, z }) => road.nearest(x, z).s), far = Math.round(Math.max(...near)), share = count / points.length, reached = (trip.reached ?? []).filter(([id]) => story.find(place => place.id === id).s <= far);
-  return { ...visit, duration: at - ts, trip: { ...trip, at, way: trip.way.slice(0, count * 6), s: Math.round(near.at(-1)), far, driven: Math.round((trip.driven || trip.self) * share), self: 0, reached, photos: trip.photos?.filter(photo => reached.some(([id]) => PHOTOS[id]?.includes(photo))), end: undefined } };
+  return { ...visit, duration: at - ts, trip: { ...trip, at, way: trip.way.slice(0, count * POINT), s: Math.round(near.at(-1)), far, driven: Math.round((trip.driven || trip.self) * share), self: 0, reached, photos: trip.photos?.filter(photo => reached.some(([id]) => PHOTOS[id]?.includes(photo))), end: undefined } };
 }
 
 /** What readTotals() would have added up. */

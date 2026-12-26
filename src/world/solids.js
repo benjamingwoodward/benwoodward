@@ -1,11 +1,10 @@
 // Things that are in the way: walls, posts, tree trunks. And things to drive on that are not the ground: bridge decks, jetties, ice.
 // Everything is kept in squares, so that the car, loose things and the camera only ever look at the few that are nearby.
-import { makeLine } from './road.js';
 
 const SQUARE = 8, REACH = 3;                           // every square lists all things that come within REACH meters of it
 const FOOT = 3;                                        // walls go this far below their base, because the ground beside a house is not level
 const STAIR = .22, RAMP = .5;                          // a wheel climbs onto a solid this high, and onto a deck this high
-const FROZEN_WEST_OF = -16;                            // the stream runs through snow there
+const SHORE = 1.25;                                    // a lake is an ellipse, and its water may reach so much farther. There the ground rises out of it
 const BOARD = 4;                                       // pictures wider than this stand on posts beside the road. The car fits below, the camera does not
 
 /** A map of squares. Things need x, z and size (how far they reach from there). */
@@ -69,29 +68,18 @@ export function makeSolids(list = [], ground) {
 }
 
 /**
- * What carries wheels and loose things: the ground, the frozen part of the stream, decks and jetties, and flat tops of low solids.
+ * What carries wheels and loose things: the ground, the ice of a frozen lake, decks and jetties, and flat tops of low solids.
  * floors are what place files say, in island coordinates: { at, ax, w, d, slope (rise per meter), kind (a surface) }.
  */
-export function makeFloor({ ground, solids, floors = [], frozen = true }) {
-  const decks = makeSquares(), stream = makeLine(ground.info.stream, [[0, 'water']]), wet = new Map(), cell = (x, z) => Math.floor(x) * 4096 + Math.floor(z);
+export function makeFloor({ ground, solids, floors = [] }) {
+  const decks = makeSquares();
+  const lakes = (ground.info.lakes ?? []).map(({ at: [x, z], rx, ry, turn, h, frozen }) => ({ x, z, rx: rx * SHORE, ry: ry * SHORE, far: Math.max(rx, ry) * SHORE, c: Math.cos(turn * Math.PI / 180), s: Math.sin(turn * Math.PI / 180), h, frozen }));
 
-  // Which square meters touch the stream, and how far along it they are. Everywhere else nobody needs to ask.
-  stream.points.forEach(([x, z, , half], i) => {
-    const reach = half + 1.5;
-    for (let a = Math.floor(x - reach); a <= x + reach; a++) for (let b = Math.floor(z - reach); b <= z + reach; b++) {
-      const k = cell(a, b), old = wet.get(k), far = Math.hypot(a + .5 - x, b + .5 - z);
-      if (!old || far < old.far) wet.set(k, { s: i / 2, far });
-    }
+  /** The lake in which this spot is, or undefined. */
+  const lakeAt = (x, z) => lakes.find(lake => {
+    const dx = x - lake.x, dz = z - lake.z;
+    return Math.abs(dx) < lake.far && Math.abs(dz) < lake.far && ((dx * lake.c - dz * lake.s) / lake.rx) ** 2 + ((dx * lake.s + dz * lake.c) / lake.ry) ** 2 < 1;
   });
-
-  /** How high the water of the stream stands here, or -Infinity beside it. */
-  const streamLevel = (x, z) => {
-    const near = wet.get(cell(x, z));
-    if (!near) return -Infinity;
-    const { s, distance } = stream.nearest(x, z, near.s);
-    return distance < stream.width(s) / 2 + .5 ? stream.at(s).y : -Infinity;
-  };
-  const isIce = x => frozen && x < FROZEN_WEST_OF;
 
   const add = ({ at: [x, y, z], ax: [ax, , az] = [1, 0, 0], w, d, slope = 0, kind = 'wood' }) => {
     const l = Math.hypot(ax, az) || 1, deck = { x, y, z, ux: ax / l, uz: az / l, half: [w / 2, d / 2], slope, kind, size: Math.hypot(w, d) / 2 };
@@ -113,9 +101,10 @@ export function makeFloor({ ground, solids, floors = [], frozen = true }) {
     kind: null,
     /** The height that carries something here. `from` is how high it is now: what is much higher than that is a wall or a ceiling, not a floor. */
     height(x, z, from) {
+      const lake = lakeAt(x, z);
       let h = ground.height(x, z);
       floor.kind = null;
-      if (isIce(x)) { const level = streamLevel(x, z); if (level > h) { h = level; floor.kind = 'ice'; } }
+      if (lake?.frozen && lake.h > h) { h = lake.h; floor.kind = 'ice'; }
       for (const deck of decks.near(x, z)) {
         const dx = x - deck.x, dz = z - deck.z, along = dx * deck.uz - dz * deck.ux, across = dx * deck.ux + dz * deck.uz, y = deck.y + deck.slope * along;
         if (y < h - .02 || y > from + RAMP || Math.abs(along) > deck.half[1] || Math.abs(across) > deck.half[0]) continue;
@@ -129,8 +118,8 @@ export function makeFloor({ ground, solids, floors = [], frozen = true }) {
       }
       return h;
     },
-    /** How deep the height y is under water here. The sea and the river are at 0. */
-    water: (x, z, y) => Math.max((isIce(x) ? 0 : Math.max(streamLevel(x, z), 0)) - y, 0),
+    /** How deep the height y is under water here. The sea is at 0. */
+    water(x, z, y) { const lake = lakeAt(x, z); return Math.max((lake && !lake.frozen ? lake.h : 0) - y, 0); },
   };
   return floor;
 }
@@ -269,8 +258,7 @@ export function collect(places) {
       solids.push({ m: 'board', place: name, at: [x, y - h / 2, z], ax: toIsland(nodes, node, r, false), w, d: .3, h });
     }
     for (const id of Object.keys(nodes)) if (CLOTH.test(id) && nodes[id].big) solids.push({ ...clothOf(id, nodes, big), place: name });
-    const kind = name === 'forest' ? 'ice' : 'wood';                                                      // the floor in the forest is a frozen pond
-    for (const deck of decks) floors.push({ kind, ...deck, place: name });
+    for (const deck of decks) floors.push({ ...deck, place: name });
     for (const { id, node, at, f = [0, 0, -1], h } of spots) {
       const [what, kind] = id.split('_'), [x, y, z] = toIsland(nodes, node, at, true);
       if (what === 'tree' && kind in TREES && !isSunk(x, z)) solids.push({ ...trunk(kind, [x, y, z], h), place: name });

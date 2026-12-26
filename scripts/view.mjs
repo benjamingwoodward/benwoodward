@@ -1,5 +1,5 @@
 // Makes every size of a painted view, from one large screenshot of the running island without its buttons: npm run view -- <view> <picture>
-// The views stand in the story, and the one of the town at night (finland) is also the card that is shown when a link is shared.
+// The views stand in the story, and the one of the town at night (arctic) is also the card that is shown when a link is shared.
 // Names, sizes and descriptions are in src/data/poster.ts.
 import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
@@ -15,7 +15,7 @@ for (const width of [...view.smaller, view.width]) {
   await cut(width, Math.round(width / view.width * view.height)).webp({ quality: 74, effort: 6, smartSubsample: true }).toFile(`public${address}`);
   console.log(address);
 }
-if (id === "finland") {
+if (id === "arctic") {
   await cut(share.width, share.height).jpeg({ quality: 90, mozjpeg: true }).toFile(`public${share.src}`);
   console.log(share.src);
 }

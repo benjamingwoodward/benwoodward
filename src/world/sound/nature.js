@@ -111,16 +111,6 @@ export const nature = {
     });
   }),
 
-  /** A brook between stones, and the spring at Pureflow. */
-  brook: loop(8, HALF, 2, (sides, rate, roll) => {
-    both(sides, out => {
-      const slow = wander(roll, 14);
-      bubbles(out, rate, roll, 85, 380, 2300, .42);
-      bubbles(out, rate, roll, 14, 250, 620, .5);
-      blow(out, rate, roll, .6, t => 1150 + 260 * slow(t), t => .055 + .02 * slow(t));
-    });
-  }),
-
   // ---------------------------------------------------------------- now and then
 
   /** A gull, far out: a few falling cries, the first one the longest. */

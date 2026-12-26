@@ -1,10 +1,11 @@
 // The underpainting: one closed coat of rich paint on every model.
 // It carries the picture, a few long strokes on top are the second touch. It is also what the water mirrors.
 import * as T from 'three';
+import { SIZED } from '../glsl.js';
 import { TILE } from './materials.js';
 import { GLASS, METAL, SIGN } from './materials.js';
 
-const ISLETS = 95;                                     // meters from the middle of the island. Out there are only the islets
+const ISLETS = .594;                                   // from the middle of the island, as a share of its size. Out there are only the islets
 
 /** One coat of paint made of strokes that all have a single color. m: place on the surface in meters, x runs along the strokes. For fragment shaders. */
 export const COAT = /* glsl */`
@@ -23,10 +24,10 @@ Coat coatAt(vec2 m, float size) {
 /* Light on the thickness of the paint. studio: from studioAt. X and Y: which way the coat runs in space. */
 float embossed(vec2 slope, vec3 studio, vec3 X, vec3 Y, float sun) { return dot(normalize(mix(studio, uSun, sun * .8)), X * slope.x + Y * slope.y); }`;
 
-const VERTEX = /* glsl */`
+const VERTEX = /* glsl */`${SIZED}
 attribute vec4 way; attribute vec2 coat; varying vec3 vWay; varying vec2 vCoat; varying float vSlim; uniform mat4 uCarM; uniform sampler2D uLand, uWay;
 /* Is this less than 20 centimeters above a road? See earth.js for the maps. */
-bool onRoad(vec3 P) { vec2 at = vec2(P.x, -P.z) / 160. + .5; return P.y < textureLod(uLand, at, 0.).x + .2 && textureLod(uWay, at, 0.).w > .8; }
+bool onRoad(vec3 P) { vec2 at = vec2(P.x, -P.z) / uIsland + .5; return P.y < textureLod(uLand, at, 0.).x + .2 && textureLod(uWay, at, 0.).w > .8; }
 void main() {
   carry(); vWay = mat3(modelMatrix) * way.xyz; vCoat = coat; vSlim = way.w; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
   #ifdef USE_INSTANCING
@@ -67,7 +68,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
 }
 void main() {
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
-  float broad = dot(vP.xz, vP.xz) > ${(ISLETS * ISLETS).toFixed(1)} ? 4. : 1.;                       // nobody comes near the islets, so they are painted with a broad brush
+  float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : 1.;                       // nobody comes near the islets, so they are painted with a broad brush
   Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(settled(vP), C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C, edge), here);

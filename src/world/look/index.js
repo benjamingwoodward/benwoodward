@@ -15,7 +15,7 @@ import { PAPER } from './drawing/paper.js';
 import { CELL } from './field.js';
 import { makeFinish } from './finish.js';
 import { makeGround } from './ground.js';
-import { AIR, HOURS, MORNING, SKIES } from './hours.js';
+import { AIR, hoursOf, MORNING, skiesOf } from './hours.js';
 import { makeFlare, makeLamps } from './lamps.js';
 import { noiseTable, withTable } from './noise.js';
 import { FAR, Strokes } from './painter.js';
@@ -38,7 +38,7 @@ void put(vec3 c, float alpha) { gl_FragColor = vec4(tone(c), alpha); }
 `;
 
 /** The hours whose light is seen at road meter s: one, or two where it changes. */
-const hoursAt = s => HOURS.flatMap(({ hour }, i) => (s > (HOURS[i - 1]?.at[1] ?? -1) && s < (HOURS[i + 1]?.at[0] ?? Infinity) ? [hour] : []));
+const hoursAt = (HOURS, s) => HOURS.flatMap(({ hour }, i) => (s > (HOURS[i - 1]?.at[1] ?? -1) && s < (HOURS[i + 1]?.at[0] ?? Infinity) ? [hour] : []));
 
 /** Glass shells: next to nothing face-on, a mirror of the painted sky at flat angles. */
 const clearMaterial = ({ stage, U, GLSL }) => new T.ShaderMaterial({
@@ -59,7 +59,7 @@ const canvasFor = (phone, frugal) => ({ samples: frugal ? 0 : phone && navigator
 export async function createLook(stage) {
   const pause = makePause(() => stage.renderer.getContext().isContextLost());
   await pause();
-  const { renderer, U, world, car, groundMesh, phone, frugal } = stage, scene = new T.Scene(), COMMON = withTable(stage.COMMON);
+  const { renderer, U, world, car, groundMesh, phone, frugal } = stage, HOURS = hoursOf(stage.ground.info), scene = new T.Scene(), COMMON = withTable(stage.COMMON);
   // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
   firstCornerLeads(renderer, U);
   // the leaves take longest to translate, so they do not wait until it is the trees' turn. If they fail, the trees hear of it
@@ -90,7 +90,7 @@ export async function createLook(stage) {
   await pause();
   const water = makeWater(kit);
   await pause();
-  const sea = makeSea(kit), sky = makeSky(kit, SKIES), finish = makeFinish(renderer, U.uFlat, canvasFor(phone, frugal));
+  const sea = makeSea(kit), sky = makeSky(kit, skiesOf(HOURS)), finish = makeFinish(renderer, U.uFlat, canvasFor(phone, frugal));
   await pause();
   const trees = await makeTrees(kit), dawn = makeDawn(U);
   scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, panes.mesh, water.flat, sea.strokes,
@@ -123,6 +123,7 @@ export async function createLook(stage) {
         // looks for the shader again whenever a material changes between one and many
         mesh.material = glass ? clear : joined ? afar : mesh.isInstancedMesh ? many : under;
         if (glass) mesh.renderOrder = 5;
+        if (mesh.userData.panes) mesh.userData.panes.material = panes.mesh.material;
       }
       if (part.windows) panes.take(part.windows);
       air.dress(part);
@@ -131,12 +132,13 @@ export async function createLook(stage) {
     },
     paint(part) {
       for (const mesh of part.models) if (mesh.userData.strokes) { crowd.add(mesh.userData.strokes, mesh); mesh.userData.strokes = null; }
+      for (const mesh of part.models) if (mesh.userData.panes) { const strokes = new Strokes(256, FAR.models); paintWindows(mesh.userData.panes, strokes); crowd.add(strokes, mesh); }
       if (part.windows) { const strokes = new Strokes(1024, FAR.models); paintWindows(part.windows, strokes); crowd.add(strokes); }
     },
     async warm() {
       // Firefox answers no question while it translates. So the brushes are looked at first, but nobody waits long for that
       if (stage.deaf) await Promise.race([Promise.all([crowd.fitted, trees.fitted]), new Promise(next => setTimeout(next, 1000))]);
-      return Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(arrival.meterAt(car.position.x, car.position.z)))]);
+      return Promise.all([...[samples(), scene, air.tracks].map(thing => renderer.compileAsync(thing, stage.camera, scene)), sky.ready(hoursAt(HOURS, arrival.meterAt(car.position.x, car.position.z)))]);
     },
 
     resize(w, h, dpr, beyond) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr, beyond); air.resize(w, h); reflection.resize(w, h); },
@@ -149,7 +151,7 @@ export async function createLook(stage) {
     render(camera, time, dt, jumped, haste) {
       const px = 500 * camera.projectionMatrix.elements[5], e = camera.matrixWorld.elements;          // the lens may be that of a window which shows only a part of the picture
       camera.layers.enable(PAINT_LAYER);
-      U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(camera.position.y, ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
+      U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(stage.aloft(), ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);
       flare(); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
@@ -161,9 +163,9 @@ export async function createLook(stage) {
       finish.show(dt);
     },
     /** Has the skies of these road meters composed before all others, because they will be needed out of order. */
-    foresee: meters => { sky.ready([...new Set(meters.flatMap(hoursAt))]); },
-    /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. */
-    arrival, arrive: arrival.arrive, finish: drawing.finish,
+    foresee: meters => { sky.ready([...new Set(meters.flatMap(s => hoursAt(HOURS, s)))]); },
+    /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. next: a pen begins to draw the next island. */
+    arrival, arrive: arrival.arrive, finish: drawing.finish, next: drawing.next,
     dispose() { for (const thing of [drawing, atlas, coat, noise, under, many, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
   };
 }

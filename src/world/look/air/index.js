@@ -36,7 +36,7 @@ export function makeAir(kit) {
   U.uDark = { value: 0 };                              // 0 by day, 1 when the lamps are what gives light
   U.uCalm = { value: 0 };                              // 1 for visitors who prefer less motion
   const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit), shaken = makeShaken(kit, spray), circled = makeCircled(kit), aurora = makeAurora(kit);
-  const things = [makeStars(kit), aurora, makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeMarks(kit), makeSkids(kit), makeRings(kit, spray), makeTrails(kit, spray, shaken), spray, circled];
+  const things = [makeStars(kit), aurora, makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeSkids(kit), makeTrails(kit, spray, shaken), spray, circled];
   const now = { camera: null, time: 0, dt: 0, calm: false, car: null, s: 0 };                       // what every thing is told. s: the road meter where the car is, or where it left the road
   const join = thing => (thing.far ? sky : group).add(thing.group), end = root => root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
   let ride = null, pictures = 0, gone = false;
@@ -64,7 +64,7 @@ export function makeAir(kit) {
     follow(what) { ride = what; for (const thing of things) thing.follow?.(what); },
     dress(part) { for (const thing of things) thing.dress?.(part); },
     update(camera, time, dt) {
-      const car = ride?.drive.car ?? null, dark = Math.min(Math.max((U.uLamp.value - .5) / .8, 0), 1);
+      const car = ride?.drive.car ?? null, dark = Math.min(Math.max((U.uLamp.value / (U.uLamp.calm ?? 1) - .5) / .8, 0), 1);
       Object.assign(now, { camera, time, dt, car, calm: !!ride?.drive.calm });
       if (car && car.line === ride.road) now.s = car.s;
       U.uDark.value = dark * dark * (3 - 2 * dark);

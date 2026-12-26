@@ -27,7 +27,7 @@ export class Music {
   /**
    * The car has reached a place: its voice joins. Takes one id or a list, and does nothing for a place it knows already.
    * Only the last one introduces itself, so a list of ten does not play ten phrases at once.
-   * 'top' alone is the car that arrives at the summit. Then it returns the seconds until the paint should set off, otherwise 0.
+   * 'observatory' alone is the car that arrives at the summit. Then it returns the seconds until the paint should set off, otherwise 0.
    */
   reach(ids) {
     for (const id of [ids].flat()) {
@@ -36,7 +36,7 @@ export class Music {
       this.greeting = id in PHRASES ? id : null;
     }
     this.gather();
-    return ids === 'top' && !this.feast ? this.lift() : 0;
+    return ids === 'observatory' && !this.feast ? this.lift() : 0;
   }
 
   /** One bar that climbs, and then the tune with everybody. Returns the seconds until the paint has to set off, to be at the horizon with the first note of the tune. */
@@ -67,7 +67,7 @@ export class Music {
   /** Asks for the recordings of everybody who plays now or soon, in the order they come in. */
   gather() {
     if (!this.desk) return;
-    const order = ['start', ...Object.keys(PHRASES), 'top'], last = Math.max(...[...this.places].map(id => order.indexOf(id)));
+    const order = ['start', ...Object.keys(PHRASES), 'observatory'], last = Math.max(...[...this.places].map(id => order.indexOf(id)));
     for (const [name, { from }] of Object.entries(VOICES)) {
       if (this.able(name) && (this.place === SUMMIT || order.indexOf(from) <= last + 2)) this.desk.shelf.ask(...recordings(name, this.desk.light));
     }
@@ -193,7 +193,7 @@ export class Music {
     });
   }
   /** At the summit everybody is here, also for those who took a short cut over the map. */
-  here(name) { return this.able(name) && (this.places.has(VOICES[name].from) || this.scene === SUMMIT && this.places.has('top')); }
+  here(name) { return this.able(name) && (this.places.has(VOICES[name].from) || this.scene === SUMMIT && this.places.has('observatory')); }
   /** Whether the device has the strength for this voice. */
   able(name) { return !(this.desk.light && VOICES[name].spare); }
 

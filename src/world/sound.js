@@ -45,7 +45,7 @@ const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close()
  *                       the island. pan: -1 left to 1 right, for the rest. amount: 0 to 1, for draw and paint. The names are listed under `sounds`
  *   hush(yes)           the music goes silent at once, while everything else is still heard, or comes back within a second. The visitor's choice stays as it is
  *   music.reach(ids)    the car has reached a place, or several. May be called before start(), and again for the same place.
- *                       Returns the seconds until the paint should set off for 'top', else 0. 2.25 seconds later everybody plays
+ *                       Returns the seconds until the paint should set off for 'observatory', else 0. 2.25 seconds later everybody plays
  *   follow(drive)       lets landings, bumps, hops and splashes be heard
  *   dispose()
  */

@@ -47,7 +47,7 @@ export function makeMirror() {
 export function makeReflectionMeter(ground) {
   const ROWS = 5, COLUMNS = 8, STEP = 3, REACH = 130, STEEP = .4;                      // whoever looks down into water steeper than this sees the bottom, not a mirror
   const eye = new T.Vector3(), ray = new T.Vector3();
-  const isLand = (x, z) => Math.abs(x) < 79 && Math.abs(z) < 79 && ground.height(x, z) > .3;
+  const edge = ground.info.size / 2 - 1, isLand = (x, z) => Math.abs(x) < edge && Math.abs(z) < edge && ground.height(x, z) > .3;
   /** Follows a ray to the water and up again. True if land is behind the water, low enough to show in it. */
   const meetsLand = () => {
     if (ray.y > -.004 || ray.y < -STEEP) return false;

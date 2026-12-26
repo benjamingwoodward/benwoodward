@@ -4,14 +4,12 @@
 import Dial from "./Dial.astro";
 import Ticks from "./Ticks.astro";
 import island from "../../data/island-lines.json";
-import { story } from "../../data/story";
 import { keep } from "../../lib/keep";
 import { story as road } from "../../world/story.js";
 
 const STEP = 3; // meters of road between two points of its middle line, as in scripts/draw-island.mjs
 /** The part of the drawing that is shown: left, top, width and height in decimeters, as in scripts/drawing/poster.mjs. */
-const CUTS = { wide: [-920, -509.45, 1840, 1150], tall: [-850, -1224, 1700, 3400] };
-const places = Object.fromEntries(story.map(({ id, place }) => [id, place]));
+const CUTS = { wide: [-1700, -1062.5, 3400, 2125], tall: [-1560, -2246, 3120, 6240] };
 
 const views = (["wide", "tall"] as const).map(view => {
   const [left, top, wide, high] = CUTS[view], { way } = island[view].map, spots = way.split(" ").map(Number);
@@ -20,7 +18,7 @@ const views = (["wide", "tall"] as const).map(view => {
     const i = Math.min(s / STEP, spots.length / 2 - 1.001), k = Math.floor(i), [x, y] = [0, 1].map(axis => spots[k * 2 + axis] + (spots[k * 2 + 2 + axis] - spots[k * 2 + axis]) * (i - k));
     return `left:${(((x - left) / wide) * 100).toFixed(2)}%;top:${(((y - top) / high) * 100).toFixed(2)}%`;
   };
-  return { view, way, box: CUTS[view].join(" "), points: road.map(({ id, s }) => ({ id, at: at(s) })) };
+  return { view, way, box: CUTS[view].join(" "), points: road.map(({ id, place, s }) => ({ id, place, at: at(s) })) };
 });
 ---
 <section class="chart" id="chart" aria-label="Map of the island" tabindex="-1" hidden>
@@ -29,12 +27,12 @@ const views = (["wide", "tall"] as const).map(view => {
     {views.map(({ view, box, way, points }) => (
       <div class={`view ${view}`} data-way={way}>
         <svg viewBox={box}><use href={`#land-${view}`} /><use href={`#lines-${view}`} /><use href={`#notes-${view}`} /><path class="driven" pathLength="1" /></svg>
-        {points.map(({ id, at }) => <button type="button" class="point" tabindex="-1" data-jump={id} data-stop={id} data-place={places[id]} style={at}></button>)}
+        {points.map(({ id, place, at }) => <button type="button" class="point" tabindex="-1" data-jump={id} data-stop={id} data-place={place} style={at}></button>)}
         <i class="here"><Ticks /></i>
       </div>
     ))}
   </div>
-  <p class="tale">{story.slice(1).map(({ id, title, stamp, age }) => <Fragment><a href={`#${id}`} data-jump={id}><span>{keep(title)}.</span><sup aria-hidden="true">{stamp}</sup><span class="sr-only"> {age}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
+  <p class="tale">{road.map(({ id, title }) => <Fragment><a href={`#${id}`} data-jump={id}><span>{keep(title)}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
   <p class="name"></p>
   <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the map" />
 </section>

@@ -8,7 +8,7 @@ const PULL = 12, LONG = 300;                           // a finger that moves mo
 /** Returns update(s), for every picture. s: where the car is on the road, in meters. */
 export function makeWords(hud) {
   const track = hud.querySelector('.track'), words = track.querySelector('.tools'), world = hud.parentNode, down = new Map();
-  let until = performance.now() + STAY, first = until, came = 0, moves = 0, there = false, shown = '', place;          // place: the one that the car is at. There the disc needs their corner
+  let until = performance.now() + STAY, first = until, came = 0, moves = 0, there = false, shown = '', ring;          // ring: the car is held at one. There the disc needs their corner
   let steers = false, over = false, x = -1, y = -1, spot = 0, since = 0;                    // x, y: the mouse. spot, since: where and when the car has moved for the last time
   const stay = () => { if (!steers) until = performance.now() + STAY; };
 
@@ -36,13 +36,13 @@ export function makeWords(hud) {
   new MutationObserver(stay).observe(words.querySelector('[data-tell="sound"]'), { attributeFilter: ['aria-pressed'] });          // whoever presses N wants to see what it did
 
   return s => {
-    const now = performance.now(), { state, card } = hud.dataset;
+    const now = performance.now(), { state, ring: held } = hud.dataset, rests = held !== undefined;
     if (state !== 'drive') until = first = now + STAY;
-    if (card !== place) { place = card; moves = now; if (card) until = first = 0; }
+    if (held !== ring) { ring = held; moves = now; }
     if (Math.abs(s - spot) > STEP) { spot = s; since = now; }
-    if (over || (!card && now - since > STANDS)) stay();          // at a place everybody stands, and reads
+    if (over || !rests && now - since > STANDS) stay();          // at a ring everybody stands, and looks
     const moving = now - moves < SOON;
-    if (!moving && track.hasAttribute('data-aside') !== !!card) track.toggleAttribute('data-aside', !!card);
+    if (!moving && track.hasAttribute('data-aside') !== rests) track.toggleAttribute('data-aside', rests);
     if (there !== (there = !moving && now < until) && there) came = now;
     const next = moving ? 'moving' : !there ? 'gone' : now - came < SOON ? 'coming' : '';
     if (next === shown) return;

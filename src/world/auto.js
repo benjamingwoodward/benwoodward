@@ -1,88 +1,158 @@
-// "Drive for me": the car drives itself along the road, for visitors who would rather look out of the window.
-// It is a calm driver: on the right side of the road, slower in bends, and it waits at every milestone. Any touch of the controls ends it.
+// "Drive for me": the car drives itself along the whole road, for visitors who would rather look out of the window. It is a calm driver: on the right side of the road,
+// slower in bends, at the pace of the story (see ../data/chapters.ts), and it stands at every ring. And at the billboard it does what the story says: it misses the
+// exit, brakes, backs up and takes it. Whoever touches the controls drives on themselves.
 import { CAR } from './drive.js';
+import { makeEvents } from './events.js';
+import { makeLine } from './road.js';
 
-const CRUISE = 8;                                      // m/s
-const CURVE = 2.6, BRAKE = 2.2;                        // how hard passengers are pressed sideways in bends, and forward before them, in m/s2
-const PASSES = 2;                                      // meters after which it forgets what has tempted it
-const FAR = 8;                                         // more than this many meters from the road it does not find back by itself
+const USUAL = 8, SLOWEST = 4.6;                        // m/s: where the story does not say how fast, and in the sharpest bends
+const SIDEWAYS = 3.4, EASES = 1.7, STOPS = 2.6;        // m/s2: in bends, when it slows down for one, and before a ring
+const SETS_OFF = 3.2, GAINS = 1.8, BRISK = 6;          // m/s2: how it gets faster, below so many m/s and above
+const LEANS = .9;                                      // of the way that it is beside its lane, it aims beyond it
+const LAST = 4;                                        // meters before a ring from which on the car finds its place there by itself, see `stop` in drive.js
+const LOOKS = 6.5;                                     // meters before a ring where the camera sets off to its view: a good two seconds
+const BRAKES = 5.6, BACKS = 4, EASILY = 2.6, STAYS = .4, SLOW = 6.6, CALMS = 24;                          // at the exit: how hard it brakes, how fast it backs up and how softly that ends, seconds until it sets off again, and then so slowly for so many meters
+const BEFORE = 40, FAR = 8;                            // meters of road before the exit that belong to the wrong way, and how far from the road it cannot find back by itself
+const HELD = 3, CRAWLS = .4, ASTRAY = 2;               // so many seconds slower than this, or so many meters beside the road: then it does not find back by itself, and is put there
+const PASSES = 2, TEMPTED = 1.8;                       // meters after which it forgets what has tempted it, and how it slows down for that, in m/s2
+const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
+const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
-const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. */
+export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock }) {
+  const { car } = drive, { on, tell } = makeEvents(), limits = limitsOf(road, paces);
+  const wrong = wrongWay(road, exit);                  // the road up to the exit, and then straight on
+  let active = false, patient = false, s = 0, next = 0, pace = 0, waits = 0, along = 0, slow = 0;       // patient: at every ring it waits for goOn(). pace: how fast it would like to go. along: meters of the wrong way
+  let phase = 'road';                                  // or stands, at a ring. At the exit: misses, sees, backs, turns
+  let turned = false, held = 0, astray = false, lure = null;                                            // turned: it has taken the exit in this drive. held: seconds in which it did not get on. lure: see tempt
 
-/** drive: from makeDrive. stops: [{ s, wait }], where to wait along the road and for how many seconds, in order. */
-export function makeAuto({ road, drive, stops = [] }) {
-  const { car } = drive, listeners = {}, nothing = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
-  let active = false, patient = false, s = 0, waiting = 0, passed = 0, lure = null;             // patient: at every stop it waits for goOn()
+  const laneAt = (line, at) => { const half = line.width(at) / 2; return line === road && lure ? lure.side : Math.min(half / 2, half - CAR.width / 2 - .35); };
+  /** The wheels for the arc that leads to a point of a line, so many meters ahead, or behind the car. Whoever only looks ahead cuts the bends, so it also leans toward its lane. */
+  function steer(line, from, reach) {
+    const off = reach > 0 ? clamp(laneAt(line, from) - line.nearest(car.x, car.z, from).side, -1, 1) * LEANS : 0, aim = line.at(from + reach, laneAt(line, from + reach) + off), dx = aim.x - car.x, dz = aim.z - car.z;
+    return clamp(Math.atan(2 * CAR.base * (dx * Math.cos(car.yaw) - dz * Math.sin(car.yaw)) / (dx * dx + dz * dz)) / car.lock, -1, 1);
+  }
+  /** The pedals for this speed. */
+  function pedals(wanted) {
+    const more = wanted - car.speed;
+    return { gas: more > -.4 ? clamp(wanted * .065 + more * .5) : 0, brake: more < -.5 ? clamp(-more * .16) : 0 };
+  }
+  const reach = () => 3 + .5 * Math.abs(car.speed), drives = (line, from, speed) => ({ ...NOTHING, steer: steer(line, from, reach()), ...pedals(speed), exact: true });
 
-  const tell = (event, ...facts) => listeners[event]?.forEach(fn => fn(...facts));
-
-  /** stays: the car has just come down at a stop, and waits there first. asks: at the stops it waits until somebody says that it goes on. */
-  function start(stays = false, asks = false) {
-    const spot = road.nearest(car.x, car.z), ahead = Math.cos(car.yaw - road.at(spot.s).yaw);
-    active = true; patient = asks; s = spot.s;
-    passed = stops.filter(stop => stop.s < s + 1).length;
-    waiting = stays && stops[passed - 1]?.s > s - 1 ? patience(stops[passed - 1]) : 0;
-    if (spot.distance > FAR || ahead < 0) drive.rescue();
-    tell('start');
+  /** On the road: as fast as the story wants it here, and softly to the next ring. */
+  function follow(dt) {
+    const spot = road.nearest(car.x, car.z, s);
+    s = spot.s; astray = Math.abs(spot.side) > road.width(s) / 2 + ASTRAY;
+    if (lure && s > lure.s + PASSES) lure = null;
+    const ring = chapters[next], left = ring.s - s;
+    if (!turned && s > exit.at - BEFORE / 2 && s < exit.at) { phase = 'misses'; along = BEFORE - (exit.at - s); return miss(dt); }
+    if (left < LAST) {
+      drive.stop = ring.s;
+      if (Math.abs(left) < .2 && Math.abs(car.speed) < .15) { phase = 'stands'; waits = patient ? Infinity : ring.seconds; pace = 0; clock.begin(ring.id); tell('wait', ring); }
+      return { ...NOTHING, steer: steer(road, s, reach()), exact: true };
+    }
+    pace = Math.min(limits(s), pace + (pace < BRISK ? SETS_OFF : GAINS) * dt, Math.abs(car.speed) + 3, Math.sqrt(2 * STOPS * Math.max(left, 0)), s < slow ? SLOW : Infinity, lure ? Math.sqrt(lure.slow ** 2 + 2 * TEMPTED * Math.max(lure.s - s, 0)) : Infinity);
+    return drives(road, s, pace);
   }
 
-  const patience = ({ wait = 6 }) => (patient ? Infinity : wait);
+  /** The exit goes by. The car brakes and stands a little beyond it. */
+  function miss(dt) {
+    along = wrong.nearest(car.x, car.z, along).s; s = Math.min(exit.at, exit.at + along - BEFORE);
+    const left = BEFORE + exit.far - along, v = Math.abs(car.speed);
+    if (v < .2 && left < 1 || left < -1.5) { phase = 'sees'; waits = exit.wait; clock.miss(); return NOTHING; }
+    if (left > v * v / 2 / BRAKES) { pace = Math.min(limits(s), pace + GAINS * dt, v + 3); return drives(wrong, along, Math.max(pace, 1.5)); }
+    return { ...NOTHING, steer: steer(wrong, along, reach()), brake: clamp(v * v / 2 / Math.max(left, .15) / 9.5, .05), exact: true };
+  }
+
+  /** Backward, until the exit lies ahead again. */
+  function back() {
+    along = wrong.nearest(car.x, car.z, along).s; s = Math.min(exit.at, exit.at + along - BEFORE);
+    const left = along - BEFORE + exit.back, v = -car.speed, most = Math.min(BACKS, Math.sqrt(2 * EASILY * Math.max(left, 0)));
+    if (left < .35 && v < .5 || left < 0) { phase = 'turns'; waits = STAYS; return { ...NOTHING, gas: v > .3 ? .5 : 0, exact: true }; }
+    return { ...NOTHING, steer: steer(wrong, along, -(2.6 + .5 * Math.abs(v))), brake: v < most ? clamp((most - v) * .8 + .15) : 0, gas: v > most + .15 ? clamp(v * v / 2 / Math.max(left, .2) / 9) : 0, exact: true };
+  }
+
+  function wait(dt) {
+    waits -= dt;
+    if (waits > 0) return NOTHING;
+    if (phase === 'sees') { phase = 'backs'; return back(); }
+    if (phase === 'turns') { turned = true; slow = exit.at + CALMS; }
+    if (phase === 'stands') { drive.stop = null; next++; if (!chapters[next]) { stop(); tell('end'); return NOTHING; } }
+    phase = 'road'; pace = 0;
+    return follow(dt);
+  }
+
+  /** From where the car is, to the end of the road. */
+  function begin() {
+    const spot = road.nearest(car.x, car.z);
+    if (spot.distance > FAR || Math.cos(car.yaw - road.at(spot.s).yaw) < 0) drive.rescue();
+    phase = 'road'; held = 0; astray = false; s = spot.s; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
+    turned = s > exit.at - BEFORE / 2;
+    next = chapters.findIndex(chapter => chapter.s > s + 1);
+  }
 
   function stop() {
     if (!active) return;
     active = false;
     lure = null;
+    drive.stop = null;
     tell('stop');
   }
 
-  /** The fastest comfortable speed here, looking ahead: every bend and every stop allows a certain speed, and the way there is for braking. */
-  function pace(end) {
-    let v = lure ? Math.min(CRUISE, Math.sqrt(lure.slow ** 2 + 2 * BRAKE * .8 * Math.max(lure.s - s, 0))) : CRUISE;
-    for (let d = 0; d < 24; d += 1.5) v = Math.min(v, Math.sqrt(CURVE / Math.max(Math.abs(road.bend(s + d)), .001) + 2 * BRAKE * d));
-    return Math.min(v, Math.sqrt(2 * BRAKE * .8 * Math.max(end - s, 0)) + .25);
-  }
-
-  function steerAndGo(dt, horn) {
-    if (car.carried) return nothing;
-    s = road.nearest(car.x, car.z, s).s;
-    const next = stops[passed], end = next?.s ?? road.length - 5;
-    if (waiting > 0) { waiting -= dt; return { ...nothing, horn }; }
-    if (s > end - .4) {
-      if (!next) { stop(); tell('end'); return { ...nothing, horn }; }
-      passed++; waiting = patience(next);
-      tell('wait', next);
-      return { ...nothing, horn };
-    }
-
-    // Aim at a point on the right side of the road, further away the faster it goes. The arc that leads there gives the angle of the wheels.
-    if (s > lure?.s + PASSES) lure = null;
-    const reach = 3.6 + .65 * Math.abs(car.speed), half = road.width(s + reach) / 2;
-    const aim = road.at(s + reach, lure ? lure.side : Math.min(half / 2, half - CAR.width / 2 - .35)), dx = aim.x - car.x, dz = aim.z - car.z;
-    const aside = dx * Math.cos(car.yaw) - dz * Math.sin(car.yaw), angle = Math.atan(2 * CAR.base * aside / (dx * dx + dz * dz));
-    const wanted = pace(end), more = wanted - car.speed;
-    return {
-      steer: clamp(angle / car.lock, -1, 1),
-      gas: more > -.4 ? clamp(wanted * .065 + more * .5, 0, 1) : 0,
-      brake: more < -.5 ? clamp(-more * .16, 0, 1) : 0,
-      exact: true, hop: false, horn,
-    };
-  }
-
   return {
-    start, stop,
+    /** asks: at the rings it waits until somebody says that it goes on. Behind the last ring there is nothing left to drive. */
+    start(asks = false) {
+      patient = asks;
+      begin();
+      if (next < 0) return;
+      active = true;
+      tell('start');
+    },
+    /** The car is somewhere else now. */
+    again() { if (active) { begin(); if (next < 0) stop(); } },
+    stop,
     get active() { return active; },
-    /** It stands at a stop, and drives on by itself when the time has come. */
-    get waits() { return active && waiting > 0; },
+    /** It stands at a ring, and drives on by itself when the time has come. */
+    get waits() { return active && phase === 'stands'; },
     /** It does not have to wait any longer. */
-    goOn() { waiting = 0; },
+    goOn() { if (phase === 'stands') waits = 0; },
+    /** The chapter whose view belongs in the picture now, because the car is just about to reach its ring or stands there, or null. */
+    get ring() { const ring = chapters[next]; return active && ring && (phase === 'stands' || phase === 'road' && ring.s - s < LOOKS) ? ring : null; },
+    /** At the exit: 'misses', 'sees', 'backs' or 'turns', and null anywhere else. */
+    get detour() { return active && !['road', 'stands'].includes(phase) ? phase : null; },
+    /** The road meter of the car. Beyond the exit, on the wrong way, more than that. */
+    get s() { return this.detour ? exit.at + along - BEFORE : s; },
     /** Something beside the road looks interesting: until it is past road meter s, the car keeps `side` meters to the right of the middle, and there it only goes `slow` m/s. Null: not any more. */
     tempt(spot) { lure = spot; },
     /** Call it every frame with what the visitor does. Returns what the car should do: the same, or its own idea while it drives. */
     read(dt, hands) {
       if (active && (Math.abs(hands.steer) > .1 || hands.gas > .1 || hands.brake > .1 || hands.hop)) stop();
-      return active ? steerAndGo(dt, hands.horn) : hands;
+      if (!active) return hands;
+      if (car.carried) return NOTHING;
+      held = phase === 'road' && (astray || Math.abs(car.speed) < CRAWLS) ? held + dt : 0;
+      if (held > HELD) { held = pace = 0; astray = false; drive.rescue(); return NOTHING; }
+      const own = phase === 'road' ? follow(dt) : phase === 'misses' ? miss(dt) : phase === 'backs' ? back() : wait(dt);
+      return hands.horn ? { ...own, horn: true } : own;
     },
-    /** Calls fn when it starts or stops driving, waits at a stop (with that stop) or reaches the end. Returns a function that ends it. */
-    on(event, fn) { (listeners[event] ??= new Set()).add(fn); return () => listeners[event].delete(fn); },
+    /** `start` and `stop`: the car drives by itself, or not any more. `wait` (chapter): it stands at a ring. `end`: and that was the last one. */
+    on,
   };
+}
+
+/** How fast it may go at each meter: the pace of the story, where a later line counts more than an earlier one, slower in bends, and it slows down for them in time. */
+function limitsOf(road, paces) {
+  const count = Math.ceil(road.length) + 1, list = Float32Array.from({ length: count }, (_, m) => {
+    const wanted = paces.findLast(([from, to]) => m >= from && m < to)?.[2] ?? USUAL, a = Math.max(m - 3, 0), b = Math.min(m + 3, road.length), bend = Math.abs(road.at(a).yaw - road.at(b).yaw) / (b - a);
+    return Math.min(wanted, Math.max(Math.sqrt(SIDEWAYS / Math.max(bend, .001)), SLOWEST));
+  });
+  for (let m = count - 2; m >= 0; m--) list[m] = Math.min(list[m], Math.sqrt(list[m + 1] ** 2 + 2 * EASES));
+  return s => { const m = clamp(s, 0, count - 1.001), i = m | 0; return list[i] + (list[i + 1] - list[i]) * (m - i); };
+}
+
+/** The road up to the exit and then straight on, as somebody drives it who misses the exit. It begins BEFORE meters before the exit. */
+function wrongWay(road, { lane, at }) {
+  const line = road.lanes[lane], points = [];
+  for (let d = -BEFORE; d < 0; d += .5) { const p = road.at(at + d); points.push([p.x, p.z, p.y, road.width(at + d) / 2]); }
+  for (let d = 0; d < Math.min(line.length, 60); d += .5) { const p = line.at(d); points.push([p.x, p.z, p.y, line.width(d) / 2]); }
+  return makeLine(points, [[0, 'asphalt']]);
 }

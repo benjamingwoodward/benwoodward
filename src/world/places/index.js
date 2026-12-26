@@ -4,7 +4,6 @@
 //   tick(dt, near)      in every frame while the car is around. near: 0 far away, 1 right there
 //   enter(), leave()    the car has come to the place, or has left it
 //   begin()             the visitor was in the air, and now flies down to the car, which stands around here
-//   shown()             the drive is over, and the camera is nearly there for the last view, see ../vistas.js. Only the summit is asked
 //   honk(distance)      the horn, heard from this many meters
 //   bump(solid, speed)  the car has hit something that belongs to the place
 //   touch               { 'arm claw': (name, at) => ... }: somebody touches a part whose name begins like one of these. name: which part, at: the point
@@ -13,25 +12,8 @@
 // Life is decoration. If something goes wrong in one place, only this place stands still, and the visit goes on.
 import * as T from 'three';
 import * as animals from './animals.js';
-import * as child from './child.js';
-import * as church from './church.js';
-import * as finish from './finish.js';
-import * as forest from './forest.js';
-import * as hack from './hack.js';
-import * as isles from './isles.js';
-import * as market from './market.js';
-import * as pure from './pure.js';
-import * as redo from './redo.js';
-import * as river from './river.js';
-import * as shed from './shed.js';
-import * as shop from './shop.js';
-import * as start from './start.js';
-import * as top from './top.js';
-import * as town from './town.js';
-import * as valley from './valley.js';
-import * as west from './west.js';
 
-const MODULES = { animals, child, church, finish, forest, hack, isles, market, pure, redo, river, shed, shop, start, top, town, valley, west };
+const MODULES = { animals };                            // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
@@ -108,7 +90,6 @@ export function makeLife(stage, world) {
       }
     },
     begin() { for (const one of lives) if (distanceTo(one.place) < AROUND) ask(one, 'begin'); },
-    shown(name) { for (const one of lives) if (one.place.name === name) ask(one, 'shown'); },
     honk() { for (const one of lives) if (one.distance < AROUND) ask(one, 'honk', one.distance); },
     bump(solid, speed) { for (const one of lives) if (one.place.name === solid.place) ask(one, 'bump', solid, speed); },
     /** What can answer a touch right now, see ../touch.js: { place, node, touch(at) } for a part of a place, { at, r, touch(at) } for a ball. From further away everything is at rest. */

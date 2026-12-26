@@ -1,0 +1,38 @@
+/* The last words, at the summit. First they stand in the view of the last ring. Then the camera rises, and what comes next stands below the whole island.
+   The seconds count from the moment when everything has been said. ../visit.js knows when the camera leaves. */
+.hud {
+  /* the light goes down first, and the line of time leaves. Then the words come */
+  &[data-state="end"] .page { transition: opacity .6s .3s, visibility 0s; }
+  &[data-page] .page { grid-template: "ben ways" auto "thanks ways" auto / minmax(0, 1fr) auto; column-gap: calc(4 * var(--unit)); align-items: end; padding-top: calc(2 * var(--unit)); padding-bottom: calc(3 * var(--unit) + var(--under)); --first: 1s; }
+  &[data-page] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }          /* the name is in the first of them. It stays for those who hear the page */
+  .ben { grid-area: ben; font: 300 calc(5.25 * var(--unit))/1.1 var(--serif); letter-spacing: -.025em; white-space: nowrap; animation: come .8s var(--first) ease-out both; .mark { transform-origin: 50% 100%; animation: drawn .4s calc(var(--first) + .5s) ease-out both; } }
+  .thanks { grid-area: thanks; margin-top: .2em; font: 300 calc(1.875 * var(--unit))/1.4 var(--serif); letter-spacing: -.01em; animation: come .8s calc(var(--first) + 1.8s) ease-out both; }
+  /* beside the next island, which is only drawn yet */
+  .last { --wide: calc(9.5 * var(--unit)); position: absolute; left: min(var(--x, .6) * 100cqw + var(--unit), 100cqw - var(--edge) - var(--wide)); bottom: calc((1 - var(--y, .15)) * 100cqh); font: 300 calc(1.4375 * var(--unit))/1.4 var(--serif); letter-spacing: -.005em; white-space: nowrap; color: var(--deep, #142252); animation: come .8s calc(var(--first) + 13s) ease-out both; }
+  .ways { grid-area: ways; display: flex; flex-direction: column; align-items: flex-start; gap: calc(.375 * var(--unit)); margin-right: calc(var(--small) + 5 * var(--unit)); font: 300 calc(1.5 * var(--unit))/1.4 var(--serif); letter-spacing: -.008em; .word { font: inherit; } }
+  .ending .disc { position: absolute; right: var(--edge); bottom: calc(3 * var(--unit) + var(--under)); width: var(--small); height: var(--small); }
+  .ways, .ending .disc { animation: come .8s calc(var(--first) + 11s) ease-out both; }
+
+  /* ---- upright phones and tablets ---- */
+  @media (orientation: portrait) and (max-width: 62rem) {
+    .ending { --small: calc(5.75 * var(--unit)); }          /* "Explore" is wider than "Drive" */
+    &[data-page] .page { grid-template: "ben" auto "thanks" auto "ways" auto / minmax(0, 1fr); padding-bottom: calc(1.25 * var(--unit) + var(--under)); }
+    .ben { font-size: calc(3.75 * var(--unit)); }
+    .thanks { font-size: calc(1.375 * var(--unit)); }
+    .last { font-size: calc(1.25 * var(--unit)); }
+    .ways { margin: calc(2 * var(--unit)) calc(var(--small) + var(--unit)) 0 0; font-size: calc(1.1875 * var(--unit)); }
+    .ending .disc { right: calc(var(--edge) - .5 * var(--unit)); bottom: calc(1.25 * var(--unit) + var(--under)); }
+  }
+  /* ---- phones on their side ---- */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .ending { --small: calc(4.75 * var(--unit)); }
+    &[data-page] .page { padding-bottom: calc(1 * var(--unit) + var(--under)); }
+    .ben { font-size: calc(3 * var(--unit)); } .thanks { font-size: calc(1.25 * var(--unit)); }
+    .ways { margin-right: calc(var(--small) + 2 * var(--unit)); gap: 0; font-size: calc(1.125 * var(--unit)); }
+    .ending .disc { bottom: calc(1 * var(--unit) + var(--under)); }
+  }
+  /* for visitors who prefer less motion the camera does not rise, and everything stands there at once, except for the words beside the next island: they wait for it */
+  @media (prefers-reduced-motion: reduce) { .ending * { animation: none !important; } .last:not([data-seen]) { visibility: hidden; } }
+}
+
+@keyframes drawn { from { transform: scaleY(0); } }

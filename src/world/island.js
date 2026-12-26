@@ -1,11 +1,13 @@
-// The island as something to drive on: the picture, the car, the camera, loose things, and life in the places.
+// The island as something to drive on: the picture, the car, the camera, loose things, and what moves in the places.
 // All of it hangs on the graphics card, so it is built as one piece, and once more if the browser takes the card away.
-import { readingTime } from './arrival.js';
+import { chapters, detour, pace, START as HOME } from '../data/chapters.ts';
+import { makeActs } from './acts.js';
 import { makeAuto } from './auto.js';
 import { makeBehind } from './behind.js';
 import { makeChase } from './chase.js';
 import { makeDrive } from './drive.js';
-import { makeFilm, TOUR } from './film.js';
+import { makeFilm, tourOf } from './film.js';
+import { glancesAlong } from './glances.js';
 import { createLook } from './look/index.js';
 import { makeLoose } from './loose.js';
 import { makeOverview } from './overview.js';
@@ -14,35 +16,49 @@ import { makeLife } from './places/index.js';
 import { makeQuality } from './quality.js';
 import { makeRoad } from './road.js';
 import { collect } from './solids.js';
-import { ageAt, story } from './story.js';
+import { ageAt } from './story.js';
 import { loadSurface } from './surface.js';
+import { viewOf } from './views.js';
 import { openView } from './view.js';
 
 const BASE = '/world';
-const HOME = { s: 4, side: 1.1 };                      // where the car is parked at the beginning
-const START = 12;                                      // the first so many meters of the road, where the film of the first flight ends
+export const LANE = 1.1;                               // meters from the middle of the road to the middle of a lane
+const LANDS = 14;                                      // meters before a ring where the map puts the car
+const START = 12;                                      // the first so many meters of the road, where the first flight ends
+const PAINTED = 38, PLACE = 54, WIDE = 60;             // meters around the car that are painted: on the road, at a ring, and where the drive begins
+const NEAR = 20;                                       // meters before and after a ring that belong to the place
+const SEEN = [48, 72], EXPECTS = 45;                   // meters around what the view of a place shows that are painted too, on a phone and elsewhere, and so far before the ring that begins
+const LEVEL = 2.2;                                     // meters: a car so far above or below a road is not on it. The road crosses itself twice
+const RESTS = .8, AT = 5;                              // seconds that somebody has to stand, and meters around a ring, until the camera shows the place once more
+const LEAVES = -Infinity;                              // whoever has just left a view does not want it back, until the car has moved
+const SOFT = 8, BACK = [.2, 1.6], HOLDS = 12;          // at the exit that "Drive for me" misses: in so many meters the camera comes to rest, in this time it is behind the car again, and so many meters before the exit it stays
+const DIMS = 8;                                        // meters before and after the border of a chapter in which its lamps go down
+const CALM = .34, TOP = [18, 45];                      // so much light all other lamps give once the car stands on the summit, and so many meters from there it ends
+const summit = chapters.at(-1);
 
-const STOPS = story.slice(1, -1).map(({ id, s }) => ({ id, s, wait: readingTime(id) }));          // "Drive for me" waits at every ring until the card can have been read
+const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /**
  * Resolves when the first picture can be drawn.
  *   phone, calm: a small device, a visitor who prefers less motion
  *   frugal: as little memory as possible, see main.js
  *   lower: so many steps less than the device seems to be able to do, see quality.js
- *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side, toy }, see shortcuts.js
- *   play, hush: lets a sound be heard, lets the music be silent, see sound.js
+ *   clock: see clock.js. It goes on when the island has to be built again
+ *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side }, see shortcuts.js
+ *   play: lets a sound be heard, see sound.js
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, frugal, lower, calm, spot, play, hush = () => {}, ...options }) {
-  const tour = calm || frugal || spot?.s > START ? null : TOUR;                          // no film for those who prefer less motion, where memory is short, and for a car that stands somewhere else
-  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage;
-  const road = makeRoad(ground.info), surface = await loadSurface(BASE, ground.info, road), places = stage.known.map(({ name, entry }) => ({ name, ...entry }));
-  const drive = makeDrive({ ground, road, surface, ...collect(places) }), { car, props, solids } = drive;
-  const chase = makeChase(camera, { ground, solids, road, calm }), overview = makeOverview(camera, { calm }), auto = makeAuto({ road, drive, stops: STOPS });
+export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, ...options }) {
+  const tour = calm || frugal || spot?.s > START ? null : tourOf(chapters[0]);           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
+  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
+  const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
+  const chase = makeChase(camera, { ground, solids, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
+  const acts = makeActs({ stage, clock }), auto = makeAuto({ road, drive, chapters, pace, detour, clock }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
   props.seen = chase.sees;
   look.follow?.({ drive, road });
-  if (spot?.x === undefined) drive.place((spot ?? HOME).s, (spot ?? HOME).side); else drive.put(spot.x, spot.z, spot.yaw, spot.y);
+  if (spot?.x === undefined) drive.place(spot?.s ?? HOME, spot?.side ?? LANE); else drive.put(spot.x, spot.z, spot.yaw, spot.y);
 
   const sees = ({ x, y, z }, radius, far) => chase.sees(x, y, z, radius, far), behind = makeBehind({ camera, floor: drive.floor, solids });
   const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
@@ -61,77 +77,135 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, spot, pla
     chase.shake(speed / 12);
     if (!solid) return;
     life.bump(solid, speed);
-    toys?.bump(solid, speed);
     if (solid.crown) look.shake?.(solid.at, Math.min(speed / 8, 1));
   });
   stage.loadFine(look.dress);
-  const film = makeFilm({ stage, look, road, car, chase, panels });
+  const film = makeFilm({ stage, road, car, chase, harbor: chapters[0].view.look });
 
-  let at = road.nearest(car.x, car.z, spot?.s), jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
-  let toys = null, wakes = null, hour = null, stopped = false, weak = false;           // hour: the road meter whose light toys have borrowed
+  let at = { ...road.nearest(car.x, car.z, spot?.s ?? HOME), on: true }, heard = at, jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
+  let held = null, ring = null, rests = 0;             // the chapter at whose ring the car is held, see arrival.js, the one whose view belongs in the picture, and for how many seconds the visitor has been standing
+  let place = null;                                    // the chapter that the car is at or comes to
   stage.carModel.pose(car);
-  const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => {
-    weak = level < 1;
-    view.quality(level);
-    loose.quality(level);
-    view.resize(size, scale);
-  });
+  const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => { view.quality(level); loose.quality(level); view.resize(size, scale); });
 
-  /** Loads what plays with the visitor, see toys/index.js. say(words): shows a line of words. Resolves when that is there, and what the address of the page names is ready. */
-  const wake = say => wakes ??= import('./toys/index.js').then(({ makeToys }) => {
-    if (stopped) return;
-    toys = makeToys({
-      stage, look, lamplight, sees, behind, add: view.add, renew: view.renew, headlights: view.headlights, panel: panels.borrow, car, road, drive, auto, play, hush, chase, life, calm, say,
-      hour(s) { if (s !== null) look.foresee?.([s]); hour = s; }, weak: () => weak, here: () => at, first: spot?.toy,
+  // ---------------------------------------------------------------- where the car is
+
+  const isOn = ({ s, distance }, spare) => distance < road.width(s) / 2 + spare && Math.abs(road.at(s).y - car.y) < LEVEL;
+  /** Where the car is along the main road. Beside it, that stays what it was, because the light and the words belong to the road, and the road crosses itself. */
+  function whereabouts() {
+    const here = road.nearest(car.x, car.z, at.s);
+    if (Math.abs(here.s - at.s) < 12 && isOn(here, 2.5)) return { ...here, on: true };
+    const other = road.nearest(car.x, car.z);
+    return isOn(other, .3) ? { ...other, on: true } : { s: at.s, side: here.side, distance: here.distance, on: false };
+  }
+
+  // ---------------------------------------------------------------- the views of the places, and the paint
+
+  /** The ring whose view belongs in the picture: that of "Drive for me", the one where the car is held, or the one where the visitor stands and looks. */
+  function ringNow(dt, { steer, gas, brake }) {
+    if (auto.active) { rests = auto.ring ? RESTS + dt : 0; return auto.ring; }                  // at the end of the road the view stays
+    rests = Math.abs(car.speed) < .4 && !steer && gas < .05 && brake < .05 ? rests + dt : 0;
+    return held ?? (rests > RESTS && at.on && chapters.find(({ s }) => Math.abs(s - at.s) < AT) || null);
+  }
+  function showPlace(dt, hands) {
+    const now = ringNow(dt, hands), shown = now && views.get(now.id);
+    if (now !== ring) { ring = now; chase.show(shown); }
+    shown?.fit(size.width / size.height, clock.ring(now.id)?.time ?? 0);
+  }
+
+  // ---------------------------------------------------------------- the exit that "Drive for me" misses
+
+  /* The camera stays where the whole billboard can be seen. The car drives on without it, stands, and comes back. So the camera follows a car that nobody sees and that stops there. */
+  const other = Object.create(car), stay = detour.at - HOLDS;
+  let since = 9, rolled = 0, slower = 0;               // seconds since the car has taken the exit, the road meter of that other car, and how fast it is
+  function followed(dt) {
+    const misses = auto.detour, { s } = auto;
+    if (!misses && since > BACK[1]) return car;
+    if (misses) { if (since > 0) rolled = Math.min(s, stay - SOFT); since = 0; } else since += dt;
+    const before = rolled, goal = s < stay - SOFT ? s : stay - SOFT * Math.exp((stay - SOFT - s) / SOFT), part = misses ? 1 : 1 - smooth(...BACK, since);
+    if (misses) rolled = Math.max(rolled, goal);
+    slower = dt ? (rolled - before) / dt : slower;
+    const there = road.at(rolled, LANE);
+    return Object.assign(other, {
+      x: mix(car.x, there.x, part), y: mix(car.y, there.y, part), z: mix(car.z, there.z, part), yaw: car.yaw + wrap(there.yaw - car.yaw) * part,
+      line: road, s: mix(at.s, rolled, part), side: mix(car.side, LANE, part), speed: mix(car.speed, slower, part), turn: car.turn * (1 - part), carried: true,
     });
-    return toys.ready;
-  }).catch(error => console.warn('The island does not play today:', error));                   // it is as beautiful without
-  drive.on('hop', () => toys?.hop());
+  }
+
+  // ---------------------------------------------------------------- the light that the places themselves switch on and off
+
+  const dims = { light: 1, dark: 0, calm: 1 };
+  function dim() {
+    dims.light = 1; dims.dark = 0;
+    chapters.forEach(({ id, from }, i) => {
+      const to = chapters[i + 1]?.from ?? Infinity, part = (from ? smooth(from - DIMS, from + DIMS, at.s) : 1) * (to < Infinity ? 1 - smooth(to - DIMS, to + DIMS, at.s) : 1);
+      if (part < .001) return;
+      const { light, dark } = acts.light(id);
+      dims.light *= mix(1, light, part); dims.dark = Math.max(dims.dark, dark * part);
+    });
+    dims.calm = mix(1, CALM, smooth(0, 1, clock.ring(summit.id)?.time ?? 0) * (1 - smooth(...TOP, Math.abs(summit.s - at.s))));
+    view.dim(dims);
+  }
 
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, wake,
-    /** What plays with the visitor. Null until it is there, see wake. */
-    get toys() { return toys; },
-    /** Somebody has come for one of the surprises, see shortcuts.js. */
-    named: !!spot?.toy,
-    /** The road meter whose light and weather count now: that of the car, unless a toy has borrowed another one. */
-    get hour() { return hour ?? at.s; },
-    /** Where the car is along the main road, also when it has taken a side lane: { s, side, distance }. */
-    get at() { return at; },
+    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, acts, panels, views,
+    /** What plays with the visitor, see toys/. The surprises of the new island are not there yet. */
+    toys: null,
+    /** Where the car is along the main road: { s, side, distance, on }. on: false beside it, and then s is the last meter that it was on. Beyond the exit that it misses it is still at the exit. */
+    get at() { return heard; },
+    /** The chapter whose view is in the picture instead of the car, or null. */
+    get ring() { return ring; },
     /** Where the car stands, to put it there again later. */
     get spot() { return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, s: at.s }; },
+    /** The car is held at the ring of this chapter, { id }, so its view belongs in the picture. Null: not any more. */
+    hold(chapter) { held = chapter && chapters.find(({ id }) => id === chapter.id); if (!held) rests = LEAVES; },
     /** The size on the page: { width, height, above, below }, see screen.js. */
     resize({ width, height, above, below }) {
       if (width === size.width && height === size.height && above === size.above && below === size.below) return;
       size = { width, height, above, below };
       quality.resize(width, above + height + below);
     },
-    /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. plays: toys may begin something with the car. views: the visitor looks at the view of a place. */
-    move(dt, hands, waits = false, plays = false, views = false) {
+    /** Puts the car shortly before the ring of a chapter, or to road meter s. The camera stays where it is, see fly in chase.js. */
+    goTo(chapter, s = Math.max(chapter.s - LANDS, HOME)) {
+      held = ring = null; since = 9; rests = 0;
+      drive.place(s, LANE);
+      cuts = car.cuts; jumped = true;
+      at = heard = { ...road.nearest(car.x, car.z, s), on: true };
+      clock.jump(chapter, s);
+      auto.again();
+    },
+    /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
+    move(dt, hands, waits = false) {
       drive.step(dt, auto.read(waits ? 0 : dt, hands));
       if (dt > 0) solids.rest();
-      if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; }
-      at = road.nearest(car.x, car.z, jumped || car.held ? undefined : at.s);
+      if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; if (car.line === road) at = { ...at, s: car.s }; }
+      at = whereabouts();
+      heard = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;
+      clock.update(waits ? 0 : dt, heard, !auto.active);
+      acts.update(dt, camera.position);
+      dim();
       stage.carModel.pose(car);
-      if (hands.horn && !honking) { life.honk(); toys?.honk(); }
+      if (hands.horn && !honking) life.honk();
       honking = hands.horn;
       life.tick(dt);
-      toys?.tick(dt, plays, hands, views);
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
+      showPlace(dt, hands);
+    },
+    /** Moves the camera on, after everything else. wish: see chase.js. */
+    follow(dt, wish) { chase.update(dt, followed(dt), wish); },
+    /** Paints what is around the car, and the place that comes next, with the open sea behind it. From the end of the road one sees the whole island. Call it in every frame in which the car is on the road. */
+    paint() {
+      const next = chapters.find(({ s }, i) => at.s > (i ? s - EXPECTS : -1) && at.s < s + NEAR);
+      if (next !== place) { place = next; if (place) { const [x, , z] = place.view.look; panels.expect({ x, z }, EXPECTS); } }
+      if (ring === summit) { look.arrive('all'); return; }
+      look.arrive(car.x, car.z, place && Math.abs(place.s - at.s) < NEAR ? PLACE : at.s < START ? WIDE : PAINTED);
+      if (place && place !== summit) look.arrive('also', place.view.look[0], place.view.look[2], SEEN[phone ? 0 : 1]);
     },
     /** The light of the place where the car stands, at once. That takes a moment, so nobody should be looking. */
     cut() { jumped = true; view.cut(at.s, false, true); },
-    /**
-     * One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning.
-     * scene: where the light comes from if not from the place of the car, { s, soon, haste }, see film.js.
-     */
-    draw(time, dt, lands, ended, { s = hour ?? at.s, soon, haste } = {}) {
-      toys?.settle(camera);
-      view.draw(time, dt, s, jumped, lands, ended, { soon, haste, leaps: chase.jumped });
-      jumped = false;
-      toys?.pictured(stage.renderer.domElement, camera);
-    },
-    stop() { stopped = true; toys?.stop(); view.stop(); },
+    /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning. */
+    draw(time, dt, lands, ended) { view.draw(time, dt, at.s, jumped, lands, ended, { leaps: chase.jumped }); jumped = false; },
+    stop() { view.stop(); },
   };
 }

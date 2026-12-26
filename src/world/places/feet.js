@@ -1,4 +1,4 @@
-// How reindeer and sheep get around: past the trees, never onto the road, and home again. Reindeer walk and trot. Sheep have no legs that move, they hop like toys.
+// How reindeer get around, at a walk or a trot: past the trees, never onto the road, and home again.
 import { outline } from '../solids.js';
 import { smooth } from './motion.js';
 import { away, clamp, heading, wrap } from './senses.js';
@@ -6,7 +6,6 @@ import { away, clamp, heading, wrap } from './senses.js';
 const LEGS = { leg_fl: 1, leg_br: 1, leg_fr: -1, leg_bl: -1 };                  // the legs move in pairs, crosswise
 const BENDS = [0, .5, -.5, 1, -1, 1.5, -1.5];          // radians: which ways it tries when something stands in its way
 const PATIENCE = 5;                                    // seconds longer than twice the time it should take, then it gives up on a goal
-const HOP = { long: .5, high: .18, lasts: .28, tips: .14, turns: .9 };          // meters, meters, seconds, and in radians: how far it tips up and down, and turns
 
 /** Tells whether somebody may stand here: not on the road, on ice or on a bridge (a track of dirt is fine), not at the edge of the water, and not in a tree or in another animal. */
 export function makeWalkable({ stage: { ground, known }, road, solids, list }) {
@@ -24,10 +23,9 @@ export function makeWalkable({ stage: { ground, known }, road, solids, list }) {
 
 /** Moves one animal to `animal.goal`, a point or null. size: compared to a reindeer. trot: m/s, at this speed its legs swing as wide as they can. */
 export function makeFeet(animal, { stage: { ground }, look, walkable }, { size, trot }) {
-  const { at, home, facing, pose } = animal, hops = !pose.leg_fl, raised = home.y - ground.height(home.x, home.z);
+  const { at, home, facing, pose } = animal, raised = home.y - ground.height(home.x, home.z);
   let pace = 0, patience = 0, stands = facing;         // stands: which way it faces where it is now
   let speed = 0, spin = 0, way = 0;                    // way: where the legs are in a step
-  let air = 1, rests = 0, turn = 0, leap = 0;          // of a hop: how much of it is done, seconds until the next one, how far it turns, how long it is
 
   /** Is there room this many meters away? At home there always is. */
   const free = (angle, far) => {
@@ -62,25 +60,6 @@ export function makeFeet(animal, { stage: { ground }, look, walkable }, { size, 
     if (speed > 1.2 && before * Math.sin(way) < 0) look.burst?.('powder', 3 * size, at, { wide: .3, out: .5, up: .9 });        // two hooves come down in the snow
   };
 
-  const hop = (dt, angle, left) => {
-    if (air >= 1) {
-      pose.body.x *= 1 - Math.min(dt * 12, 1);
-      rests -= dt;
-      if (rests > 0 || !left && Math.abs(angle) < .3) return;
-      turn = clamp(angle, -HOP.turns, HOP.turns);
-      leap = Math.abs(angle) > HOP.turns ? 0 : Math.min(HOP.long, left);
-      if (leap && !free(animal.yaw + turn, leap)) { rests = .3; return; }
-      air = 0;
-      rests = left ? Math.max(HOP.long / pace - HOP.lasts, .02) : .25;
-    }
-    const share = Math.min(dt / HOP.lasts, 1 - air);
-    air += share;
-    animal.yaw += turn * share;
-    forward(leap * share);
-    pose.body.shift.y = HOP.high * 4 * air * (1 - air);
-    pose.body.x = HOP.tips * Math.cos(air * Math.PI);
-  };
-
   return {
     get pace() { return pace; },
     /** speed: m/s */
@@ -89,9 +68,9 @@ export function makeFeet(animal, { stage: { ground }, look, walkable }, { size, 
     tick(dt, watch) {
       const { goal } = animal, left = goal ? away(goal, at) : 0, aim = goal ? course(goal, left) : watch ? heading(at, watch) : stands, blocked = Number.isNaN(aim);
       const angle = blocked ? 0 : wrap(aim - animal.yaw);
-      (hops ? hop : walk)(dt, !goal && watch && Math.abs(angle) < 1 ? 0 : angle, blocked ? 0 : left);
+      walk(dt, !goal && watch && Math.abs(angle) < 1 ? 0 : angle, blocked ? 0 : left);
       if (goal && (left < .3 || (patience -= dt) < 0)) { animal.goal = null; stands = goal === home ? facing : animal.yaw; }
     },
-    rest() { animal.goal = null; speed = spin = 0; air = 1; stands = facing; },
+    rest() { animal.goal = null; speed = spin = 0; stands = facing; },
   };
 }

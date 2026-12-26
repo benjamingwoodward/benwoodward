@@ -27,8 +27,9 @@ export const SMALL = .30;
  * rough: the same for rocks, see howOf.
  */
 const HOW = {
-  plain: { along: 'long', accents: ['#8f7fb8', '#d89a6a'], rim: layer(.10, 1.3, .40, [long, loaded], { light: 1.08 }),
-    layers: [layer(.24, 1.4, .55, [long, loaded, soft])] },
+  plain: { along: 'long', accents: ['#8f7fb8', '#d89a6a'], large: 7, rim: layer(.10, 1.3, .40, [long, loaded], { light: 1.08 }),
+    layers: [layer(.24, 1.4, .55, [long, loaded, soft])],
+    broad: { along: 'long', accents: ['#8f8fc0'], rim: layer(.12, 1.4, .40, [long, soft], { light: 1.05 }), layers: [layer(.50, 1.3, .80, [knife, soft], { cross: 1.0, hue: .025, value: .03, over: .01 }), layer(.28, .8, .16, [dry, knife], { cross: 1.3, hue: .08, value: .05, over: .01 })] } },
   wood: { along: 'long', accents: ['#8a5a6a', '#c98a5a'], rim: layer(.09, 1.5, .40, [long, loaded], { light: 1.10 }),
     layers: [layer(.18, 1.7, .55, [loaded, long], { over: .04 })] },
   boards: { along: 'down', pitch: .17, accents: ['#6d2f4a', '#d9702e', '#3f3a72'], rim: layer(.10, 1.6, .55, [long, loaded], { light: 1.12 }),
@@ -41,7 +42,7 @@ const HOW = {
     layers: [layer(.26, .75, .60, [knife], { turn: .06, hue: .18, value: .10 })],
     // rocks: short broad slabs of the palette knife, never longer than twice their width
     rough: { along: 'down', accents: ['#7a6aa6', '#c79a86', '#5b6b8e'], rim: layer(.16, .9, .40, [knife], { light: 1.12 }),
-      layers: [layer(.50, .95, .70, [knife], { turn: .50, hue: .10, value: .06, over: .02 })] } },
+      layers: [layer(.50, 1.5, .85, [knife, loaded, long], { turn: .22, hue: .08, value: .05, over: .30 }), layer(.30, 1.0, .25, [knife], { turn: .3, hue: .12, value: .08, over: .2 })] } },
   metal: { along: 'long', accents: ['#6a78b8'],
     layers: [layer(.20, 1.5, .50, [soft, knife], { value: .08 })] },
   snow: { along: 'down', accents: ['#ffe3d2', '#cdd3f7', '#f6d9ea'], rim: layer(.16, 1.0, .50, [loaded, soft], { light: 1.03 }),
@@ -78,11 +79,11 @@ export const CAR = MATERIALS.map((how, number) => number === 11
 const ROCKS = MATERIALS.map(how => how.rough ?? how);
 
 /** How the materials of a place are painted. */
-export const tableOf = place => (place === 'defender' ? CAR : place === 'rock' || place === 'isles' ? ROCKS : MATERIALS);
+export const tableOf = place => (place === 'defender' ? CAR : place === 'rock' ? ROCKS : MATERIALS);
 
 /** How one face is painted. area: its square meters. up: how far it looks up, -1 to 1. Walls are upright and floors are level, so a stone face that leans is a rock. */
 export function howOf(table, material, area, up) {
   const how = table[material] ?? table[0];
   if (area > (how.large ?? Infinity)) return how.broad;
-  return how.rough && Math.abs(up) > .05 && Math.abs(up) < .97 ? how.rough : how;
+  return how.rough && Math.abs(up) > .004 && Math.abs(up) < .97 ? how.rough : how;
 }

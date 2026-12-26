@@ -4,22 +4,21 @@
 // even if it is quite near: the town across the river until the car is on the bridge, and the hill until it climbs up there. Every spot remembers
 // for how long the paint has been there. That time tells each line when to light up and each stroke when to fly in, so nothing hangs in the air
 // when the car stops.
-import { around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, SEA, STEP, xOf, zOf } from './spread.js';
+import { SIZED } from '../../glsl.js';
+import { setSize, MARGIN, around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, SEA, STEP, xOf, zOf } from './spread.js';
 
 const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
 const DRIES = 1.6, PEELS = 4;                         // how much faster the paint goes than it comes: when the car is far away, and where somebody rubs it out
-const WAVE = 1.05, TIDE = 2.4;                         // seconds that the wave at the end needs to the edge of the map, and from there until all of the open sea is dry. After half of those it is at the horizon
-const EVERYWHERE = HALF * 4, FARTHEST = 170;           // meters: further than anything on the map, and than anything on land from any other place on it
+const WAVE = 1.05;                                     // seconds that the wave at the end needs to the edge of the map
+const TIDE = 2.6, HALFWAY = 160, QUAY = [-104, -126];  // seconds in which the water gets its paint, from the harbor out to the horizon. So many meters from there it begins after a quarter of them, and at the horizon after half. QUAY: x and z of the harbor
+const FARTHEST = 330;                                  // meters: further than anything on the map, and than anything on land from any other place on it
 const SPACING = .5;                                    // meters between two points of the road
 const JUMP = 12;                                       // meters: a car that moves further than this between two frames was put somewhere else
-const PATCH = 20;                                      // meters: a smaller circle is only a patch on the drawing. Then sky and open sea stay paper
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
 const BEHIND = 2.5, STRETCH = 45;                      // meters around a house that belong to it, and meters of road from which on two places are not neighbors any more
 const STEEP = 1.1, RISES = 2.5, SEEN = 36, ABOVE = 4;  // a wall: so many meters up for each meter, so far above the road below it, and at most so far away from there. ABOVE: so far below a road the ground does not belong to it
-const DISTANT = .95, STAYS = 10;                       // how much of the open sea is painted together with the second circle, and for how many seconds after it is not wanted any more
-const COAST = 45, INWARD = 160, EBB = .2;             // meters from the edge of the map: the water in there comes and goes with the open sea, from that edge toward the shore. INWARD: how many meters if all of the open sea came at once. EBB: it goes a little sooner
-const LOW = -4, HIGH = 24;                             // heights of the ground that the map can hold
+const LOW = -4, HIGH = 60;                             // heights of the ground that the map can hold
 const SQUARE = 9;                                      // cells along each side of the square around a spot in which a stroke of the coat may look, see `settled`
 
 /**
@@ -28,23 +27,26 @@ const SQUARE = 9;                                      // cells along each side 
  *   skyArrived(d, rnd)  the same for the sky in direction d. Its paint comes from the horizon upward.
  *   inkAt(P)            x: how much of the drawing is still to be seen, y: how brightly it lights up because the paint is about to come.
  */
-export const ARRIVED = /* glsl */`
+export const ARRIVED = /* glsl */`${SIZED}
 uniform sampler2D uArrival; uniform float uHeaven, uBeyond;
+#define MAP (uIsland * .5 + ${MARGIN}.)
 /* Every stroke asks a slightly different spot, so that the paint ends in single loose strokes. */
 vec2 asked(vec3 P, float rnd) { return P.xz + vec2(sin(rnd * 9.), cos(rnd * 7.)) * 1.3; }
-/* The open sea outside the map gets its paint when the whole island has it. here: what the map says, 0 to 1. */
-float beyond(vec3 P, float here) { float d = length(max(abs(P.xz) - ${HALF - 2}., 0.)); return d > 0. ? clamp(uBeyond * 2. - d / (d + 200.), 0., 1.) : here; }
+/* When the paint comes to this water: 0 at once, 1 last. The same as washes() below. */
+float washes(vec2 p) { float d = distance(p, vec2(${QUAY.map(v => v.toFixed(1))})); return d / (d + ${HALFWAY}.); }
+/* The open sea outside the map. here: what the map says, 0 to 1. */
+float beyond(vec3 P, float here) { float d = length(max(abs(P.xz) - MAP + 2., 0.)); return d > 0. ? clamp(uBeyond * 2. - washes(P.xz), 0., 1.) : here; }
 /* It climbs up the walls: seconds later for a point above the ground. */
 float climbing(vec3 P, float ground) { return clamp(P.y - mix(${LOW}., ${HIGH}., ground), 0., 14.) * .04; }
 float arrived(vec3 P, float rnd) {
-  vec2 here = texelFetch(uArrival, ivec2(clamp(asked(P, rnd) / ${STEP} + ${CELLS / 2}., 0., ${CELLS - 1}.)), 0).rg; here.r = beyond(P, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
+  vec2 here = texelFetch(uArrival, ivec2(clamp((asked(P, rnd) + MAP) / ${STEP}, 0., MAP * 2. / ${STEP} - 1.)), 0).rg; here.r = beyond(P, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
   return clamp((here.r * ${LAST} - .60 - climbing(P, here.g) - rnd * rnd * .75) / .70, 0., 1.);
 }
 /* Is all paint around P dry? Then no stroke there has to look for itself. */
-bool settled(vec3 P) { return max(abs(P.x), abs(P.z)) < ${HALF - 7}. ? textureLod(uArrival, P.xz / ${HALF * 2}. + .5, 0.).r > .9985 : uBeyond >= 1.; }
+bool settled(vec3 P) { return max(abs(P.x), abs(P.z)) < MAP - 7. ? textureLod(uArrival, P.xz / (MAP * 2.) + .5, 0.).r > .9985 : uBeyond >= 1.; }
 float skyArrived(vec3 d, float rnd) { return clamp((uHeaven * 1.7 - max(d.y, 0.) - rnd * .35) / .35, 0., 1.); }
 vec2 inkAt(vec3 P) {
-  float t = beyond(P, texture2D(uArrival, clamp(P.xz / ${HALF * 2}. + .5, .004, .996)).r) * ${LAST};
+  float t = beyond(P, texture2D(uArrival, clamp(P.xz / (MAP * 2.) + .5, .004, .996)).r) * ${LAST};
   return vec2(1. - smoothstep(.9, 1.7, t), smoothstep(0., .25, t) * (1. - smoothstep(.7, 1.5, t)));
 }
 `;
@@ -57,7 +59,7 @@ vec2 inkAt(vec3 P) {
  */
 export const COATED = /* glsl */`
 float grown(vec3 C, float rnd, float x, float edge) {
-  vec2 here = textureLod(uArrival, clamp(asked(C, rnd) / ${HALF * 2}. + .5, .004, .996), 0.).rg; here.r = beyond(C, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
+  vec2 here = textureLod(uArrival, clamp(asked(C, rnd) / (MAP * 2.) + .5, .004, .996), 0.).rg; here.r = beyond(C, here.r); if (here.r >= .995) return 1.; if (here.r <= 0.) return 0.;
   return smoothstep(-edge, edge, (here.r * ${LAST} - .15 - climbing(C, here.g) - rnd * .60) / .45 * 2.7 - 1.2 - x);
 }
 float coated(bool dry, vec3 C, float rnd, vec2 q) {
@@ -90,7 +92,8 @@ function meterOn(road) {
  * kind: see spread.js. low: the height of the ground, as the shaders get it. wobble: so many meters the front is ahead there, or it would be a circle.
  * meters: the meter of the road that each cell belongs to, usually the nearest. But a wall and its foot belong to the road below, where everybody sees them, and not to the one on top.
  */
-export function cellsOf(height, roads, houses = []) {
+export function cellsOf(height, roads, houses = [], size = 160) {
+  setSize(size);
   const kind = kindsOf(height, roads), low = new Uint8Array(COUNT), wobble = new Float32Array(COUNT), meters = new Float32Array(COUNT), meterAt = meterOn(roads[0]);
   const heights = new Float32Array(COUNT);
   for (let i = 0; i < COUNT; i++) {
@@ -129,8 +132,12 @@ export function cellsOf(height, roads, houses = []) {
   return { kind, low, wobble, meters };
 }
 
+/** When the paint comes to the water there, see ARRIVED. */
+const washes = (x, z) => { const d = Math.hypot(x - QUAY[0], z - QUAY[1]); return d / (d + HALFWAY); };
+
 /** cells: from cellsOf. road: the one that the visitor follows. calm: no waves of paint, every change is there at once. */
-export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false) {
+export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false, size = 160) {
+  setSize(size); const EVERYWHERE = HALF * 4;
   const { way, measure, wave } = makeSpread(kind), meterAt = meterOn(road), since = new Float32Array(COUNT), painted = new Uint8Array(COUNT), kept = new Uint8Array(COUNT), bared = new Uint8Array(COUNT);
   const data = new Uint8Array(COUNT * 2), texture = new T.DataTexture(data, CELLS, CELLS, T.RGFormat), uniforms = { uArrival: { value: texture }, uHeaven: { value: 0 }, uBeyond: { value: 0 } };
   texture.minFilter = texture.magFilter = T.LinearFilter;
@@ -138,20 +145,21 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
 
   // Many ask in every picture whether there is paint in some part of the map. So each corner of a cell knows how many cells north and west of it have
   // any, and how many are dry. Then four numbers are enough for a box of any size.
-  const CORNERS = CELLS + 1, wet = new Uint16Array(CORNERS * CORNERS), dry = new Uint16Array(CORNERS * CORNERS);
+  const CORNERS = CELLS + 1, wet = new Uint32Array(CORNERS * CORNERS), dry = new Uint32Array(CORNERS * CORNERS);
   const inBox = (sums, west, north, east, south) => {
     const top = north * CORNERS, bottom = (south + 1) * CORNERS;
     return sums[bottom + east + 1] - sums[bottom + west] - sums[top + east + 1] + sums[top + west];
   };
 
-  // shore: how much of the open sea has to have its paint before that water gets some. Without it a strip of paper would stay in front of a painted sea. 2 is never
-  const shore = Float32Array.from(kind, (what, i) => { const inward = HALF - Math.max(Math.abs(xOf(i)), Math.abs(zOf(i))) + wobble[i]; return what === SEA && inward < COAST ? Math.max(inward, 0) / INWARD : 2; });
+  // shore: from which share of the tide on this water gets its paint. 2 is never
+  const shore = Float32Array.from(kind, (what, i) => (what === SEA ? washes(xOf(i), zOf(i)) / 2 : 2));
 
   measure(0, 0, EVERYWHERE);                           // the first time is slow, and nobody should see that when the paint comes
 
   // The front: where it started, how far it has come (edge) and how far it will go (goal). It either comes or leaves.
   // second: a circle somewhere else that gets painted meanwhile.
-  let front = null, measured = null, leaving = false, busy = true, first = true, second = null;
+  // washed: the water has its paint, or is getting it.
+  let front = null, measured = null, leaving = false, busy = true, first = true, second = null, washed = false;
   const reach = () => {
     const { edge, goal, meter, wide } = front, rough = Math.min(goal / 30, 1), most = leaving ? goal : edge;
     for (let i = 0; i < COUNT; i++) {
@@ -168,7 +176,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     wave(x, z);
     measured = { ...front };
   };
-  const none = () => { front = second = null; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
+  const none = () => { front = second = null; washed = false; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
   const here = (x, z, radius = 38) => {
     measure(x, z, EVERYWHERE);
     front = { x, z, meter: meterAt(x, z), edge: Math.min(way.reduce((most, d) => Math.max(most, d)), FARTHEST), goal: radius, wide: false };
@@ -208,12 +216,11 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
 
   const update = dt => {
     if (calm) dt = 1e3;
-    const { uHeaven, uBeyond } = uniforms, wants = front?.goal > PATCH || second?.wanted, wide = front?.wide;
+    const { uHeaven, uBeyond } = uniforms, wants = uBeyond.value > .4, wide = front?.wide;
     first = false;
     if (wide) front.time += dt;
-    const sea = second?.wanted && second.edge >= second.goal, ebb = second && !leaving ? dt / STAYS : dt, much = uBeyond.value;
-    uBeyond.value = Math.max(sea ? Math.min(uBeyond.value + dt / TIDE, DISTANT) : uBeyond.value - ebb, wide ? Math.min((front.time - WAVE) / TIDE, 1) : 0, 0);
-    if (uBeyond.value !== much && Math.min(uBeyond.value, much) < .5) busy = true;
+    const tide = uBeyond.value = Math.max(washed ? Math.min(uBeyond.value + dt / TIDE, 1) : 0, wide ? Math.min(Math.max(front.time - WAVE, 0) / TIDE, 1) : 0);
+    if (tide && tide < 1) busy = true;
     uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
     if (front) {
       const before = front.edge;
@@ -226,12 +233,12 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     if (second) { if (second.edge < second.goal) spread(dt); second.wanted = false; }
     if (!busy) return;
     busy = false;
-    const fast = dt * 2 * LAST / TIDE, dries = wide ? fast : dt, tide = uBeyond.value - (sea || wide ? 0 : EBB);       // in the wave and on the water as fast as on the open sea, so that there is no seam between them
+    const fast = dt * 2 * LAST / TIDE, dries = wide ? fast : dt;                          // in the wave and on the water as fast as on the open sea, so that there is no seam between them
     for (let i = 0, row = 0; row < CELLS; row++) {
       let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
       for (const end = i + CELLS; i < end; i++) {
-        const washed = tide > shore[i], wants = !bared[i] && (painted[i] || washed);
-        const t = since[i] = wants ? Math.min(since[i] + (washed ? fast : dries), LAST) : Math.max(since[i] - dt * (bared[i] ? PEELS : DRIES), 0);
+        const water = tide > shore[i], wants = !bared[i] && (painted[i] || water);
+        const t = since[i] = wants ? Math.min(since[i] + (water ? fast : dries), LAST) : Math.max(since[i] - dt * (bared[i] ? PEELS : DRIES), 0);
         if (t !== (wants ? LAST : 0)) busy = true;
         data[i * 2] = t < LAST ? t / LAST * 255 : 254;
         if (since[i] > 0) wetHere++;
@@ -246,8 +253,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     }
     texture.needsUpdate = true;
   };
+  const sea = () => { washed = true; };
   const done = () => update(LAST + 1);
-  const orders = { all, none, here, also, bare, done };
+  const orders = { all, none, here, also, sea, bare, done };
 
   return {
     uniforms, meterAt,
@@ -256,7 +264,8 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('all')          a wave that paints the whole island
      * arrive('here', x, z, radius)   exactly this circle is painted from now on, and those that arrive(x, z, radius) adds before the next frame.
      *                        Elsewhere the paint leaves, and what is still a drawing stays one
-     * arrive('also', x, z, radius)   paints this circle too, wherever the car is. As long as somebody calls it in every frame, the open sea has paint as well
+     * arrive('also', x, z, radius)   paints this circle too, wherever the car is
+     * arrive('sea')          from now on all of the water has paint, and so has the sky
      * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins

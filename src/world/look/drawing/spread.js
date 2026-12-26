@@ -1,12 +1,15 @@
 // How far the paint has to run from one spot of the island to every other one. On land it runs freely, water slows it down, and it hardly ever
 // crosses it. So the town on the other side of the river has to wait until the car is on the bridge.
 
-/** The map: so many cells to each side, each so many meters wide. It ends 100 meters from the middle of the island. */
-export const CELLS = 160, STEP = 1.25, HALF = CELLS * STEP / 2, COUNT = CELLS * CELLS;
+/** The map: so many cells to each side, each so many meters wide. It ends 20 meters beyond the island. */
+export const STEP = 1.25, MARGIN = 20;
+export let CELLS = 160, HALF = CELLS * STEP / 2, COUNT = CELLS * CELLS;
+/** Call it before anything else, on the page and in the worker. size: of the island in meters. */
+export function setSize(size) { CELLS = (size + 2 * MARGIN) / STEP; HALF = CELLS * STEP / 2; COUNT = CELLS * CELLS; ROUND = HALF - 40; SQUARE = HALF - 5; }
 export const SEA = 1;
 const LAND = 0, BRIDGE = 2;
 const WATER = 1.5, WADE = 60, BOARD = 16;              // a meter of water counts as so many meters of land, the way out of it as so many more, and the way onto a bridge
-const ROUND = 60, SQUARE = 95;                         // meters from the middle of the island: up to here the wave is a circle, and from here on it has the shape of the map
+let ROUND = 60, SQUARE = 95;                         // meters from the middle of the island: up to here the wave is a circle, and from here on it has the shape of the map
 
 /** The column of a cell at x, or its row at z. Whatever is outside the map counts as its edge. */
 export const cell = v => Math.min(Math.max(Math.floor((v + HALF) / STEP), 0), CELLS - 1);

@@ -10,8 +10,8 @@ const LIFT = .05;                                      // meters above the groun
 const SLACK = .012, SEA_SLACK = .05;                    // a point that changes a line by less than this many meters is left out
 const ALWAYS = 1e3;                                    // the reach of lines that are never too small
 const GAP = .5;                                        // the points of the road are half a meter apart
-const SEA = [2.5, 5.5, 9, 13, 17.5, 22.5, 28, 34, 41, 49, 58];       // meters from the coast to each line on the water
-const CELL = 2, SIDE = 141;                            // how finely distances on the water are measured: a grid of so many meters, with so many points to each side
+const SEA = [4, 9, 15, 22, 30, 39, 49, 60];             // meters from the coast to each line on the water
+const CELL = 2, AROUND = 130;                          // how finely distances on the water are measured: a grid of so many meters, with so many meters more than the island on both sides together
 
 /** Leaves out the points of a line that are not needed. points: [x, y, z, ...] */
 function simplify(points, slack) {
@@ -47,7 +47,7 @@ function shores({ info: { n, size }, heights }) {
 }
 
 /** How far every point of a grid is from the coast, and less than 0 on land. Each point asks its neighbors which piece of the coast is closest to them. */
-function toCoast(coast) {
+function toCoast(coast, SIDE) {
   const middle = (SIDE - 1) / 2, near = new Int32Array(SIDE * SIDE).fill(-1), far = new Float32Array(SIDE * SIDE).fill(Infinity), place = k => (k - middle) * CELL, index = v => Math.round(v / CELL + middle);
   const offer = (i, j, c) => { const x = coast[c][0] - place(i), z = coast[c][1] - place(j), d = x * x + z * z, k = j * SIDE + i; if (d < far[k]) { far[k] = d; near[k] = c; } };
   const ask = (i, j, p, q) => { if (p >= 0 && q >= 0 && p < SIDE && q < SIDE && near[q * SIDE + p] >= 0) offer(i, j, near[q * SIDE + p]); };
@@ -77,8 +77,8 @@ function soften(line, rounds) {
 }
 
 /** Lines on the water, each of them equally far from the coast everywhere, and rounder the further out: for every distance a list of lines of [x, z]. */
-function chartLines({ info: { coast } }) {
-  const { at, place } = toCoast(coast);
+function chartLines({ info: { coast, size } }) {
+  const SIDE = (size + AROUND) / CELL | 1, { at, place } = toCoast(coast, SIDE);
   return SEA.map(away => contour(at, SIDE, SIDE, away).filter(line => line.length > 5).map(line => soften(line.map(p => p.map(place)), 4 + away * 1.2)));
 }
 

@@ -1,18 +1,19 @@
 ---
 // The interface over the island: words that stand in the picture. This is the frame, and what listens from the first moment on. Every part has a file of its own
-// beside this one, and a style sheet in world/ui. ui/hud.js brings everything to life. All words about Ben come from story.ts.
+// beside this one, and a style sheet in world/ui. ui/hud.js brings everything to life. All words about Ben come from chapters.ts and story.ts.
 // Without JavaScript this shows the name, one line and the way to the story.
-import Cards from "./Cards.astro";
 import Drawing from "./Drawing.astro";
 import Driving from "./Driving.astro";
 import Map from "./Map.astro";
 import Page from "./Page.astro";
 import Photos from "./Photos.astro";
+import Prints from "./Prints.astro";
 import "../../world/ui/hud.css";
 import "../../world/ui/drawing.css";
 import "../../world/ui/page.css";
+import "../../world/ui/ending.css";
 import "../../world/ui/driving.css";
-import "../../world/ui/card.css";
+import "../../world/ui/beats.css";
 import "../../world/ui/map.css";
 import "../../world/ui/photos.css";
 ---
@@ -31,7 +32,7 @@ import "../../world/ui/photos.css";
       world.querySelector(".poster img").addEventListener("load", function () { hud.setAttribute("data-still", ""); });
 
       /**
-       * Something else lies under the finger now: the other side of the page, the road after a flight, the map or a photo. "Read it" stands where "Skip" was, for example,
+       * Something else lies under the finger now: the other side of the page, the road after a flight, the map or a photo. "Read my story" stands where "Skip" was, for example,
        * and whoever presses twice does not mean that. So for a moment no finger and no mouse presses anything, but a key, which counts no clicks, always does.
        * A slow device needs long for its first picture, and a press waits as long. So what counts is when somebody pressed, and the moment begins with that picture.
        */
@@ -46,7 +47,7 @@ import "../../world/ui/photos.css";
       }, true);
 
       // ---- The page has two sides: the island, which fills the window, and the story to read. They are turned over like a sheet, and the address says which
-      // one is up: /#story and /#finland are the story, so the browser's "back" works by itself. What is not up cannot be seen or scrolled to, see home.css.
+      // one is up: /#story and /#arctic are the story, so the browser's "back" works by itself. What is not up cannot be seen or scrolled to, see home.css.
       // Where the island cannot run there is no data-view, and both simply stand one below the other. Browsers without findLast could not read the other scripts.
 
       var lacks = !window.WebGL2RenderingContext ? "no webgl2" : ![].findLast && "old browser";
@@ -214,5 +215,5 @@ import "../../world/ui/photos.css";
   <Driving />
   <Map />
   <Photos />
-  <Cards />
+  <Prints />
 </div>

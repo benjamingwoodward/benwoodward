@@ -1,11 +1,8 @@
 // Words that belong together stay on one line: no title ends with a single short word, and no number stands apart from what it counts.
 const TOGETHER = [
-  "Then I built", "Then I started", "Then I won", "Then I moved", "Then I got", "Then I became", "on graph paper", "first business", "three hackathons", "to Finland", "endurance sports", "a company", "and sold it",
-  "a GM", "at Redo", "$1B business line", "20 minutes", "of AI", "five figures", "six figures", "two weeks", "last leg", "to weld", "hours of sun", "hardly got dark",
+  "on graph paper", "six countries", "by nineteen", "by fifteen", "to Finland", "Arctic Circle", "half mile", "52 times", "deferred both", "door to door", "by phone", "an AI agent", "third hackathon", "for you",
+  "$1B business line", "$1.04M annual run rate", "20 minutes", "of AI", "five figures", "six figures", "two weeks", "last leg", "to weld", "joined Redo", "at Redo", "with it",
 ];
-/** Beside the car the titles are set in lines. Each of these begins a new one. */
-const LINES = / (?=on graph|my first|three hackathons|to Finland|endurance|a company|and sold|a GM)/;
 
 const bound = (words: string) => words.replaceAll(" ", "\u00a0");
 export const keep = (text: string) => TOGETHER.reduce((all, words) => all.replaceAll(words, bound(words)), text).replace(/\bI (?=\w)/g, "I\u00a0");
-export const linesOfTitle = (title: string) => title.split(LINES).map(keep);

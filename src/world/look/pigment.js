@@ -22,7 +22,7 @@ export const exactly = hex => pigment(hex).map((v, i) => v - PAPER[i] / EXPOSURE
 export const uniforms = () => ({
   uCool: { value: new T.Vector3() }, uPaper: { value: new T.Vector3() }, uLine: { value: new T.Vector3() }, uPools: { value: new T.Vector3() },
   uSky: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uHour: { value: 0 }, uShineY: { value: 0 },
-  uPx: { value: 1000 }, uAir: { value: 0 }, uFlare: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
+  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
   uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
 });
 
@@ -46,7 +46,7 @@ float mist(vec2 xz) { return uDawn.w > 0. ? mix(uFog, uDawn.w, morning(xz).x) : 
 vec3 veiled(vec3 c, vec3 P) {
   vec3 v = fogged(c, P);
   if (uDawn.w > 0.) v = mix(c, v, mist(P.xz) / max(uFog, 1e-6));
-  if (uAir > 0.) v = mix(v, uHaze, uAir * .6 * smoothstep(80., 170., length(P.xz)) * mix(1., smoothstep(-40., 60., dot(P, cross(uUpward, uRight))), uGold));
+  if (uAir > 0.) v = mix(v, uHaze, uAir * .6 * smoothstep(.5, 1.06, length(P.xz) / uIsland) * mix(1., smoothstep(-.25, .375, dot(P, cross(uUpward, uRight)) / uIsland), uGold));
   return v;
 }
 #define fogged veiled
@@ -131,7 +131,7 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
 float turned(float facing) { return clamp(1. - facing, 0., 1.); }
 /* What glossy paint mirrors in direction d: the sky, a dark line of trees and hills, and the ground around P. */
 vec3 around(vec3 d, vec3 P) {
-  vec3 land = toLinear(textureLod(uColor, vec2(P.x, -P.z) / 160. + .5, 3.).rgb) * (uUp + uSunC * max(uSun.y, 0.)), sky = skyColor(vec3(d.x, max(d.y, 0.), d.z)) + northSheen(d);
+  vec3 land = toLinear(textureLod(uColor, vec2(P.x, -P.z) / uIsland + .5, 3.).rgb) * (uUp + uSunC * max(uSun.y, 0.)), sky = skyColor(vec3(d.x, max(d.y, 0.), d.z)) + northSheen(d);
   float line = .05 + .07 * noise(normalize(d.xz + 1e-4) * 7.);
   return mix(land * mix(.55, 1., smoothstep(0., -.5, d.y)), mix(land * .25 + uHaze * .12, sky, smoothstep(line, line + .05, d.y)), smoothstep(-.03, .01, d.y));
 }
@@ -160,7 +160,7 @@ vec3 darkGlass(vec3 P, vec3 N, vec3 sky, vec3 lamp) {
   return uCool * .006 + above * sky * (.012 + .09 * band + .35 * pow(turned(abs(dot(N, V))), 4.)) + lamplight(lamp) * .02;
 }
 /* How far out at sea a point is, in meters (negative on land). */
-float offshore(vec2 xz) { return (.75 - texture2D(uShore, vec2(xz.x, -xz.y) / 160. + .5).r) * 48. + length(max(abs(xz) - 79., 0.)); }
+float offshore(vec2 xz) { return (.75 - texture2D(uShore, vec2(xz.x, -xz.y) / uIsland + .5).r) * 48. + length(max(abs(xz) - uIsland * .5 + 1., 0.)); }
 `;
 
 /** How one stroke takes its light. For vertex shaders, after MIX. Everything that is made of strokes goes through shade(). */

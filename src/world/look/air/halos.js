@@ -7,7 +7,7 @@ import { BRUSH } from '../materials.js';
 import { float } from './dabs.js';
 import { makeNear } from './near.js';
 
-export const TOWER = 2;                                // a lamp with more halo than this is a lighthouse, see beams.js
+export const TOWER = 2.5;                              // a lamp with more halo than this is a lighthouse, see beams.js
 /** Lanterns are large enough to light up the snow around them. The other lamps are bulbs. */
 export const isLantern = ({ halo, size }) => halo >= .7 && halo <= TOWER && size >= .06;
 /** Strokes in front of a wall look like a target and not like light. So only lamps with nothing but air around them get any, for so many meters. */

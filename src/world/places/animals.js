@@ -156,18 +156,17 @@ function seal(animal, { car, play, look }) {
 }
 
 /** What a finger has to find: the radius of a ball around each kind, in meters. It lies on the ground. */
-const ROUND = { deer: .8, graze: .7, calf: .5, sheep: .5, fox: .35, curl: .3, husky: .45, cat: .25, perch: .3, bird: .2, duck: .3, drake: .3, seal: .7 };
+const ROUND = { deer: .8, calf: .5, fox: .35, curl: .3, husky: .45, cat: .25, perch: .3, bird: .2, duck: .3, drake: .3, seal: .7 };
 
-const LIVES = { deer: grazer, graze: grazer, calf: grazer, sheep: grazer, fox, curl: sleeper, husky: sitter, cat: sitter, perch: sitter, bird, drake: duck, duck, seal };
+const LIVES = { deer: grazer, calf: grazer, fox, curl: sleeper, husky: sitter, cat: sitter, perch: sitter, bird, drake: duck, duck, seal };
 
 export function create(world) {
   const { place, stage, car, add, sees } = world, { nodes } = place, list = [];
-  for (const { spots } of stage.known) for (const { id, kind: named = id.replace(/\d+$/, '').replace('reindeer', 'deer'), p, f } of spots) {
-    const kind = named === 'graze' && nodes.deer_neck ? 'deer' : named;         // a reindeer with a neck can graze by itself
+  for (const { spots } of stage.known) for (const { id, kind = id.replace(/\d+$/, '').replace('reindeer', 'deer'), p, f } of spots) {
     if (!LIVES[kind] || !nodes[`${kind}_body`]) continue;
     const facing = Math.atan2(-f[0], -f[2]);
-    const hungry = named === 'graze' || kind === 'sheep', tame = id === 'reindeer';                                           // the tame one stands behind a fence
-    list.push({ id, kind, home: p.clone(), facing, at: p.clone(), yaw: facing, goal: null, hungry, tame, awake: false, distance: Infinity });
+    const tame = id === 'reindeer';                    // it stands behind a fence
+    list.push({ id, kind, home: p.clone(), facing, at: p.clone(), yaw: facing, goal: null, tame, awake: false, distance: Infinity });
   }
   if (!list.length) return {};
   const herd = makeHerd({ ...world, list }), all = { ...world, list, walkable: makeWalkable({ ...world, list }) };

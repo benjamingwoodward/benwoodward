@@ -6,7 +6,7 @@ import { chapterAt } from '../story.js';
 const LEVELS = 5, EVERY = .2;                          // the glass tubes of the house by the pool, and seconds from one to the next
 const JETS = { x: -.605, z: .796, apart: .6 };         // across the pool, as the camera of that view sees it, and meters from one to the next
 const FLOCK = 6;                                       // the birds leave in so many groups
-const CURTAINS = [58, 69, 80, 91], HIGH = 11, FAR = 280, WIDE = 30;          // the northern lights: where a finger finds them, in degrees around the horizon from east toward north, and above it. In meters: how far away, and how large
+const CURTAINS = [28, 42, 57, 72], HIGH = 17, FAR = 280, WIDE = 30;          // the northern lights: where a finger finds them, in degrees around the horizon from east toward north, and above it. In meters: how far away, and how large
 const TUNE = [0, 4, 7, 12], BEAT = .1875;              // semitones: what they sound like, and seconds from note to note
 
 /**

@@ -105,7 +105,7 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
 
   // points on the ground and above it, to find out which part of the light's view the island fills
   const land = [];
-  for (let x = -76; x <= 76; x += 8) for (let z = -76; z <= 76; z += 8) {
+  const edge = ground.info.size / 2 - 4; for (let x = -edge; x <= edge; x += 8) for (let z = -edge; z <= edge; z += 8) {
     const y = ground.height(x, z);
     if (y > -.5) land.push(new T.Vector3(x, Math.max(y, 0) - .5, z), new T.Vector3(x, y + TALL, z));
   }

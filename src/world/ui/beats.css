@@ -1,0 +1,28 @@
+/* The words beside the road: one line at a time, in the lower left corner, just above the line of time. When they come and go: ui/beats.js. */
+.hud {
+  .beat { position: absolute; left: var(--edge); bottom: calc(var(--under) + 8 * var(--unit)); width: calc(36.25 * var(--unit)); margin: 0; font: 300 calc(1.625 * var(--unit))/calc(2.25 * var(--unit)) var(--serif); letter-spacing: -.005em; text-wrap: pretty;
+    opacity: 0; transform: translateY(6px); transition: opacity .3s, transform 0s .3s;
+    &.on { opacity: 1; transform: none; transition: opacity .45s cubic-bezier(.2, .7, .2, 1), transform .45s cubic-bezier(.2, .7, .2, 1); }
+    &[data-kind="big"] { font-size: calc(3.625 * var(--unit)); line-height: calc(4.125 * var(--unit)); letter-spacing: -.015em; }
+    &[data-kind="title"] { font-size: calc(2.75 * var(--unit)); line-height: calc(3.25 * var(--unit)); letter-spacing: -.015em; }
+  }
+  .beat .years { margin-left: .3em; font: 400 var(--unit)/1 var(--serif); letter-spacing: 0; white-space: nowrap; color: var(--white-soft); &:empty { display: none; } }
+  &:not([data-state="fly"], [data-state="drive"]) .beat, &[data-map] .beat { opacity: 0; transition: opacity .3s; }
+
+  @media (orientation: portrait) and (max-width: 62rem) {
+    .beat { right: var(--edge); bottom: calc(var(--under) + 8.875 * var(--unit)); width: auto; font-size: calc(1.25 * var(--unit)); line-height: calc(1.75 * var(--unit));
+      &[data-kind="big"] { font-size: calc(2.25 * var(--unit)); line-height: calc(2.625 * var(--unit)); }
+      &[data-kind="title"] { font-size: calc(1.875 * var(--unit)); line-height: calc(2.25 * var(--unit)); }
+    }
+    /* so much stays free behind the last word: there stands the disc of a ring. It is free everywhere else as well, so no word jumps when the disc comes */
+    .beat:not([data-kind="title"]) .line { padding-right: calc(var(--small) + .125 * var(--unit)); }
+  }
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .beat { bottom: calc(var(--under) + 5.25 * var(--unit)); width: 46%; font-size: calc(1.125 * var(--unit)); line-height: calc(1.5625 * var(--unit));
+      &[data-kind="big"] { font-size: calc(2 * var(--unit)); line-height: calc(2.25 * var(--unit)); }
+      &[data-kind="title"] { font-size: calc(1.625 * var(--unit)); line-height: calc(2 * var(--unit)); }
+    }
+  }
+  /* for visitors who prefer less motion they only fade */
+  @media (prefers-reduced-motion: reduce) { .beat { transform: none; transition: opacity .3s; } }
+}

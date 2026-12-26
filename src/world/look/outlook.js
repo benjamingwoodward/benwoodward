@@ -8,7 +8,7 @@ const FROM_ABOVE = 80, HIDDEN = 160;                  // tops and backs are seen
 const CLOSE = 7;                                       // the car, the animals and all that has no fixed place: they come this close
 
 /** Strokes for all places together, for computers and for phones. The trees have their own. */
-const ROOM = { computer: 140000, phone: 70000 };
+const ROOM = { computer: 700000, phone: 140000 };
 
 /**
  * What the painter has to know about the whole island: { eyes, thin, rooms }. eyes: places to look from, three numbers each.
@@ -28,7 +28,7 @@ export function islandFacts(info, heights, places, phone) {
       let near = alone ? CLOSE : Infinity;
       if (!alone) for (let i = 0; i < eyes.length; i += 3) near = Math.min(near, Math.hypot(Math.max(lo[0] - eyes[i], 0, eyes[i] - hi[0]), Math.max(lo[2] - eyes[i + 2], 0, eyes[i + 2] - hi[2])));
       const x = hi[0] - lo[0], y = hi[1] - lo[1], z = hi[2] - lo[2];
-      sum += (ni / 3 + 12 * (x * y + y * z + z * x)) * Math.min(1, 25 / (near + 5));
+      sum += (ni / 3 + 12 * Math.min(x * y + y * z + z * x, 400)) * Math.min(1, 25 / (near + 5));
     }
     all += weights[name] = sum;
   }

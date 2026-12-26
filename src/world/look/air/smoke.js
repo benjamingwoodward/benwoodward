@@ -2,7 +2,6 @@
 // Every strand is a row of long pulls with a dry or a soft brush, with gaps between them, so one can see through it. At the bottom it still has the color of
 // the fire, then it takes the light, and at last the color of the sky.
 import * as T from 'three';
-import { VISTAS } from '../../vistas.js';
 import { BRUSH } from '../materials.js';
 import { float } from './dabs.js';
 import { makeNear } from './near.js';
@@ -10,7 +9,6 @@ import { makeNear } from './near.js';
 const STRANDS = 4, PIECES = 8, ALL = STRANDS * PIECES;
 const CURLS = 5;                                       // how far a strand winds around the others on its way up, in radians
 const APART = 8;                                       // chimneys that are closer together than this, in meters, take turns: only one of them smokes
-const CLEAR = 5;                                       // and none does that is so close to the camera of the last view, or its smoke would hang in front of the storefront
 
 /** life: seconds until it is gone. rise: how far it gets. from, to: how wide it is at the beginning and at the end, all in meters. much: how much paint. */
 const KINDS = {
@@ -19,9 +17,8 @@ const KINDS = {
 };
 /** Plumes that are not of the usual size, by the place and the name of the spot, or else by its kind. spread: how far from the middle it rises, in meters, as from a tub. thin: how much less paint. */
 const SPECIAL = {
-  'sauna steam': { size: 2, spread: .6 }, 'sauna smoke': { size: .9, thin: .7 }, 'forest smoke': { size: .6, thin: .6 }, 'pure steam': { size: 1.8, spread: 1.3 },
-  'shop steam': { size: .16 }, 'hack steam': { size: .16 }, 'market steam': { size: .22 }, 'isles smoke': { size: 1.5 },
-  'river smoke-boat': { size: .4, thin: .8 }, 'west smoke-fire': { size: .55, thin: .7 },
+  'ch_arctic smoke-boat': { size: .4, thin: .8 }, 'ch_arctic smoke-fire': { size: .55, thin: .7 }, 'ch_campfire smoke-fire': { size: .55, thin: .7 },
+  'ch_newyork steam1': { size: 1.4, spread: .5 }, 'ch_newyork steam2': { size: 1.4, spread: .5 },
 };
 
 const pick = key => `(steam ? ${float(KINDS.steam[key])} : ${float(KINDS.smoke[key])})`;
@@ -66,7 +63,7 @@ export function makeSmoke(kit) {
       if (name === 'defender') return;                 // the car has its own breath, see trails.js
       for (const { id, p, at, node } of spots) {
         const kind = id.startsWith('steam') ? 'steam' : /^(smoke|chimney)/.test(id) ? 'smoke' : null;
-        if (!kind || kind === 'smoke' && (smoking.some(other => other.distanceTo(p) < APART) || Math.hypot(p.x - VISTAS.top.at[0], p.z - VISTAS.top.at[2]) < CLEAR)) continue;
+        if (!kind || kind === 'smoke' && smoking.some(other => other.distanceTo(p) < APART)) continue;
         const { size = 1, spread = 0, thin = 1 } = SPECIAL[`${name} ${id}`] ?? SPECIAL[`${name} ${kind}`] ?? {}, source = p.clone();
         near.add(source, [[0, 0, 0, size], [count++ * .618034 % 1, +(kind === 'steam'), spread, thin]]);
         if (node === 'static' && kind === 'smoke') smoking.push(p);

@@ -7,7 +7,7 @@
 - People see one of two sides, the island or the story. Crawlers get both on one page, one below the other, because their windows are very high and the browser of Google cannot draw the island. When the page got its two sides, it was compared with the version before: its text, photos, descriptions, captions, structured data and the links of the story are all still there.
 - The first screen is limited in height. Crawlers open pages in windows ten thousand pixels high, and the island would otherwise push the story out of the picture.
 - Title, description, canonical address and link previews come from `src/data/search.ts`. `max-image-preview:large` lets results show the photos large.
-- An address such as `/#finland` opens the story at that chapter. The island does not load for visitors who land there, so it does not slow them down.
+- An address such as `/#arctic` opens the story at that chapter. The names of the chapters from the time before, such as `/#finland`, still lead to the right place (`formerly` in `src/data/story.ts`). The island does not load for visitors who land there, so it does not slow them down.
 - A link to a single sentence, as Google makes them (`/#:~:text=…`), opens the story at that sentence in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there the island opens, and the story is one click away.
 - A wrong address answers with the status 404 and is not listed.
 
@@ -18,7 +18,7 @@
 - `/sitemap.xml` lists every photo and the portrait in three shapes. `robots.txt` names the sitemap. The portrait is cut from the photo by the river in Tampere. The page shows only the portrait, so only the portrait is listed. The whole photo still answers at its address.
 - Old addresses, from the time when the photos lay in the main folder or in `/_astro/`, lead to the new ones for good (`vercel.json`).
 - Photos carry no camera data.
-- The painted views in the story get the same care: a file name and a description that say what they show, and their place in the sitemap and the structured data. Their captions say that they are from the island. Link previews show the town at night as a card of 1200 x 630 pixels.
+- The painted views in the story get the same care: a file name and a description that say what they show, and their place in the sitemap and the structured data. Their captions say that they are from the island. Link previews show the winter town as a card of 1200 x 630 pixels. The addresses of the views that are gone lead to those that took their place.
 
 ## Structured data
 
@@ -29,7 +29,7 @@
 These steps need the live site or an account, so nobody has done them yet. In this order:
 
 1. Open the homepage on a laptop and on a phone, and drive a little.
-2. Open an old address, such as `/marathon.jpg`: it lands on the new photo. Open a wrong one, such as `/nothing-here`: it says that this road isn't on the map.
+2. Open an old address, such as `/marathon.jpg`: it lands on the new photo. The same with an old view of the island, such as `/island/ben-woodward-island-first-shop.webp`. Open a wrong one, such as `/nothing-here`: it says that this road isn't on the map.
 3. Put `https://www.benwoodward.bio/` into the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) and inspect it. It shows the winter night, and LinkedIn forgets the preview it had saved.
 4. Paste the address into a new post on X, look at the preview, and do not send it. X keeps old previews for about a week and has no button to renew them. `https://www.benwoodward.bio/?v=2` shows the new one at once.
 5. Open the property for `benwoodward.bio` in [Google Search Console](https://search.google.com/search-console). If there is none, add it as a domain, with the DNS record that Google shows.

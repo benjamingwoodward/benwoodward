@@ -1,4 +1,5 @@
 // Everything that the page says about visits. Each sentence is put together from what was recorded, and says nothing where nothing was.
+import type { ChapterId } from "../data/story";
 import { FINDS } from "../world/toys/words.js";
 import { between, type Drive } from "./drive";
 import { DIRECT, isRecorded, median, people, READ, SPANS, stops, TOP, type Pick, type Visit } from "./visit";
@@ -6,9 +7,10 @@ import { DIRECT, isRecorded, median, people, READ, SPANS, stops, TOP, type Pick,
 /** A piece of a sentence. pick: pressing it shows only those. open: pressing it opens this visit. here: the red mark stands behind it. */
 export type Part = string | { text: string; pick?: Partial<Pick>; open?: string; here?: boolean };
 
-const NAMES: Record<string, string> = { start: "the start", child: "the graph paper", shed: "the workshop", shop: "the first shop", hack: "the hackathons", finland: "Finland", run: "the marathon", pure: "Pureflow", redo: "Redo", top: "the top" };
-export const at = (stop: number) => { const { id } = stops[Math.max(stop, 0)]; return `${id === "finland" ? "in" : "at"} ${NAMES[id]}`; };
-export const asFar = (stop: number) => stop < 1 ? "a few meters" : stop === TOP ? "all the way to the top" : `as far as ${NAMES[stops[stop].id]}`;
+const NAMES: Record<ChapterId, string> = { harbor: "the harbor", workshop: "the workshop", market: "the marketplace", arctic: "the Arctic Circle", mountains: "the mountains", crossroads: "New York", desert: "Texas", hackathon: "the hackathon", city: "the city", observatory: "the top" };
+const INSIDE: ChapterId[] = ["mountains", "crossroads", "desert", "city"]; // one is in New York, but at the harbor
+export const at = (stop: number) => { if (stop < 0) return "at the start"; const { id } = stops[stop]; return `${INSIDE.includes(id) ? "in" : "at"} ${NAMES[id]}`; };
+export const asFar = (stop: number) => stop < 0 ? "a few meters" : stop === TOP ? "all the way to the top" : `as far as ${NAMES[stops[stop].id]}`;
 
 /** A surprise, in the words that the visitor has read: “Then you came too close”. */
 export const wordsOf = (find: string) => `“${(FINDS as Record<string, string>)[find] ?? find}”`;
@@ -165,7 +167,7 @@ export function sumUp(visits: Visit[]) {
 
 const WITH: Record<string, string> = { iPhone: "an iPhone", iPad: "an iPad", macOS: "a Mac", Windows: "Windows", Linux: "Linux", Android: "an Android phone", ChromeOS: "a Chromebook", iOS: "an iPhone or iPad" };
 const deviceOf = ({ client, size }: Visit) => { const system = client.split(" on ")[1]; return system === "Android" && size === "tablet" ? "an Android tablet" : WITH[system]; };
-const stands = ({ trip }: Visit) => (trip?.reached ?? []).filter(([id]) => id !== "start").sort((a, b) => b[1] - a[1])[0] ?? ["start", 0];
+const stands = ({ trip }: Visit) => [...trip?.reached ?? []].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
 const readSo = (share: number) => share > .93 ? "read the story to the end" : share > .6 ? "read most of the story" : share > .35 ? "read half of the story" : "began to read the story";
 
 const STOOD = 15; // seconds from which on a stop is worth a word

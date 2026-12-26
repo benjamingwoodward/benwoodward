@@ -6,6 +6,7 @@
     "build": "astro build",
     "check": "astro check",
     "photos": "node scripts/photos.mjs",
+    "world": "node scripts/pack-world.mjs",
     "drawing": "node scripts/draw-island.mjs",
     "view": "node scripts/view.mjs",
     "test:page": "node scripts/verify-page.mjs",

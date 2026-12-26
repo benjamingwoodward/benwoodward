@@ -84,6 +84,8 @@ const SKIES = [
 
 /** Skies that come down from above. The others climb up from the sun, see sky.js. */
 export const FROM_ABOVE = SKIES.map(({ below }) => !below);
+/** Where the driver looks in each of them, as an angle from east toward north. */
+export const VIEWS = SKIES.map(({ view }) => -view);
 
 /**
  * Paints the sky of an hour. colors: seven hex colors. light: where the sun or the moon stands, { az, el }.

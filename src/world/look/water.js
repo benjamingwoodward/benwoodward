@@ -11,7 +11,7 @@ const { long, soft, dry } = BRUSH;
 
 /** What water looks like. Works in both kinds of shader. */
 export const WATER = /* glsl */`
-uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShineY, uCalm;
+uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShineY, uCalm, uPath;
 /* What the water mirrors at P (see reflection.js for the picture). wave: how far it is bent, in parts of the picture. Where no land shows in the water it is only the sky.
    A painter's trick: near a bank reflections are pressed together, so that whole houses and their windows fit into a narrow river. */
 vec3 mirrored(vec3 P, vec2 wave, float blur) {
@@ -31,7 +31,7 @@ vec3 waterMix(vec3 P, vec3 mirror, float r) {
 float pathOfLight(vec3 P) {
   vec3 v = normalize(P - cameraPosition);
   float aside = acos(clamp(dot(normalize(v.xz + 1e-4), normalize(uSun.xz + 1e-4)), -1., 1.)), wide = .05 + .55 * abs(v.y) + .75 * uGold, steep = (abs(v.y) - uShineY) / (.32 + .18 * uGold);
-  float share = .85 * exp(-aside * aside / (wide * wide) - steep * steep);
+  float share = .85 * uPath * exp(-aside * aside / (wide * wide) - steep * steep);
   if (uGold > 0.) share = mix(share, min(share * 1.6 + .05, .85) * smoothstep(.30, .75, noise(P.xz * .022 + uTime * .012)), uGold);
   return share * smoothstep(.0, .08, uSun.y) * smoothstep(.02, .5, lum(uSunC));
 }
@@ -47,7 +47,7 @@ vec3 glitter(vec3 P, vec4 r) {
 /* The color of such a dab. In the morning light it is a deep gold, and some are orange. r: a random number. */
 vec3 shining(float r) { return tone(uSunC / (lum(uSunC) + .25) * 1.7 * mix(vec3(1.), mix(vec3(1., .78, .62), vec3(.95, .32, .30), r * r), uGold)); }
 /* Behind the edge of the first daylight, many dabs flash up in gold for a moment. r: a random number of the dab. */
-vec3 gilded(vec3 c, vec3 P, float r) { return mix(c, mix(vec3(1., .47, .16), vec3(1., .74, .36), fract(r * 7.3)), .9 * step(r, .6 * morning(P.xz).y)); }
+vec3 gilded(vec3 c, vec3 P, float r) { return mix(c, mix(vec3(1., .47, .16), vec3(1., .74, .36), fract(r * 7.3)), .9 * float(r < .6 * morning(P.xz).y)); }
 /* From high above one sees the ground through the water along the coast. It lies around the island like a pale ribbon. away: meters from the shore. */
 vec3 shallow(vec3 c, float away) { return uAir > 0. ? mix(c, tone((uUp + uSunC * .15) * vec3(.10, .42, .46) * (1. + .5 * uGold)), uAir * .55 * exp(-max(away, 0.) / (2.4 + uGold))) : c; }
 /* The sea in the morning, as a painter would compose it: rose at the top of the picture, lilac in the middle, and a clear blue at the bottom.
@@ -69,7 +69,7 @@ vec3 openSea(vec3 P, vec4 r) {
 const LEAST = 4.6, ABOVE = 8.5;
 /** How many dabs of one size may lie on each other, and how far they stand up toward the eye. */
 const LAYERS = 1.1, LEAN = .35;
-const EDGE = 118;                                      // meters from the middle of the island. There the dabs have thinned out, and the open sea goes on alone
+const EDGE = 38;                                       // meters beyond the edge of the map. There the dabs have thinned out, and the open sea goes on alone
 
 const STROKE = /* glsl */`
 uniform sampler2D uLand;
@@ -79,13 +79,13 @@ void main() {
   float t = uTime * .10 + r.w * 40.; vec2 p = (id + r.xy) * s + vec2(sin(t), cos(t * .7)) * .25 * s;
   vec3 P = vec3(p.x, 0., p.y), N = vec3(0., 1., 0.), E = cameraPosition - P;
   float dist = length(E), coast = offshore(p), open = uAir * smoothstep(6., 14., coast), much;
-  float share = min(enough(.55, E.y / dist, LEAN, LAYERS), 1.) * smoothstep(EDGE, EDGE - 30., length(p)), least = mix(LEAST, clamp(1.1 * uPx / dist, 5.5, ABOVE), open);
+  float share = min(enough(.55, E.y / dist, LEAN, LAYERS), 1.) * smoothstep(uIsland * .5 + EDGE, uIsland * .5 + EDGE - 30., length(p)), least = mix(LEAST, clamp(1.1 * uPx / dist, 5.5, ABOVE), open);
   /* From high above a small device has to save so many strokes that none would be left on the water around the island. Then a few hundred large ones take over */
   if (s > 4.) { share *= uAir * smoothstep(.9, 1.2, least * uThin * dist / (.15 * s * uPx)); least /= max(uThin, 1.); } else share *= mix(1., .55, open);
   float big = fit(.30 * s * uPx / dist, least, 30., share, cellRank(cell), r.z, much);
   if (big <= 0.) return;
   vec4 seen = projectionMatrix * viewMatrix * vec4(P, 1.); if (seen.w < 0. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.2) return;
-  if (textureLod(uLand, vec2(p.x, -p.y) / 160. + .5, 0.).x > .10 && max(abs(p.x), abs(p.y)) < 79.) return;
+  if (textureLod(uLand, vec2(p.x, -p.y) / uIsland + .5, 0.).x > .10 && max(abs(p.x), abs(p.y)) < uIsland * .5 - 1.) return;
   float here = arrived(P, r.x); if (here <= 0.) return;
   float away = (1. - here) * (1. - here); vec4 q = hash4(vec3(id * 1.3, s * 7.1 + 5.));
   float wid = .30 * s * big * (.7 + .6 * q.z) * mix(1., .75, open), len = (1.1 + 1.6 * q.x) * min(s, 4.) * (q.y > .85 ? .5 : 1.) * mix(big, 1., .35) * mix(1., 2.2, open);
@@ -155,7 +155,7 @@ export function makeWater(kit) {
   const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LEAST, ABOVE, LAYERS, LEAN, EDGE })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${WATER}${GLINTS}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const flat = new T.Mesh(new T.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), under),
-    field = new Field(strokes, { sizes: SIZES, wide: .30, least: LEAST, low: 0, high: 0, edge: EDGE, land: stage.ground, wet: true, share: facing => enough(.55, facing, LEAN, LAYERS), aloft: 4 });
+    field = new Field(strokes, { sizes: SIZES, wide: .30, least: LEAST, low: 0, high: 0, edge: stage.ground.info.size / 2 + EDGE, land: stage.ground, wet: true, share: facing => enough(.55, facing, LEAN, LAYERS), aloft: 4 });
   flat.name = 'water';
   field.group.name = 'water strokes';
   return { flat, field, dispose() { field.dispose(); for (const thing of [under, strokes, flat.geometry]) thing.dispose(); } };

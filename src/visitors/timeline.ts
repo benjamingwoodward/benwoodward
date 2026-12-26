@@ -65,9 +65,9 @@ export function drawOne(box: HTMLElement, visit: Visit, places: string[], head: 
   box.onpointermove = box.onpointerleave = box.onclick = null;
   box.toggleAttribute("data-meant", !!drive && !visit.here);
   if (drive) {
-    const { time, s, count } = drive, all = Math.max(visit.here ? between(time, head) : time[count - 1], 1), far = Math.max(...s, stops[1].s), x = (head: number) => { const i = Math.min(Math.floor(head), count - 1); return (time[i] + ((time[i + 1] ?? time[i]) - time[i]) * (head - i)) / all * width; };
+    const { time, s, count } = drive, all = Math.max(visit.here ? between(time, head) : time[count - 1], 1), far = Math.max(...s, stops[0].s), x = (head: number) => { const i = Math.min(Math.floor(head), count - 1); return (time[i] + ((time[i + 1] ?? time[i]) - time[i]) * (head - i)) / all * width; };
     const { parts, cursor } = twice(width, [el("path.climb", { d: Array.from(s, (meters, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${climb(meters, far).toFixed(1)}`).join("") })], !visit.here);
-    const reached = stops.flatMap((stop, k) => { const i = k ? s.findIndex(meters => meters >= stop.s - 5) : -1; return i > 0 && (!visit.here || i <= head + 1) ? [[x(i), places[k]] as [number, string]] : []; });
+    const reached = stops.flatMap((stop, k) => { const i = s.findIndex(meters => meters >= stop.s - 5); return i > 0 && (!visit.here || i <= head + 1) ? [[x(i), places[k]] as [number, string]] : []; });
     box.replaceChildren(el("svg", { "aria-hidden": "true" }, ...parts, el("path.base", { d: `M0 ${FLOOR + .5}H${width}${reached.map(([at]) => `M${at.toFixed(1)} ${FLOOR}v5`).join("")}` }), ...words(reached, width, visit.here ? "now" : long(all * 1e3))));
     const to = (event: MouseEvent) => seek(headAt(time, Math.min(Math.max((event.clientX - box.getBoundingClientRect().left) / width, 0), 1) * all));
     box.onclick = to;

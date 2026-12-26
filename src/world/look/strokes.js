@@ -37,7 +37,8 @@ void place(vec3 P, vec3 N, vec3 D, float len, float wid, vec2 k, float lift, flo
   vec3 A = P + D * len * k.x + S * wid * k.y, r = A - cameraPosition; float far = length(r); r /= far;
   /* where the ray through this corner would meet the surface */
   float c = dot(r, N), t = dot(P + N * lift - cameraPosition, N) / (abs(c) < 1e-3 ? 1e-3 : c), R = .5 * len + wid;
-  t = t < 0. ? far + R : clamp(t, far - R, far + R);
+  float close = facing > 0. && N.y > .7 ? R : mix(wid, R, smoothstep(.08, .3, facing));    // the side of a board, seen from its edge: its plane goes on toward the viewer, the board does not
+  t = t < 0. ? far + R : clamp(t, far - close, far + R);
   vec4 q = projectionMatrix * viewMatrix * vec4(A, 1.), z = projectionMatrix * viewMatrix * vec4(cameraPosition + r * (t - .012 - lift * .5), 1.);
   q.z = z.z / z.w * q.w; gl_Position = q;
 }

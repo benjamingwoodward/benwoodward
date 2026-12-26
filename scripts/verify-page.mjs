@@ -82,7 +82,7 @@ const countJumps = () => {
   new PerformanceObserver(list => { for (const { value, hadRecentInput } of list.getEntries()) if (!hadRecentInput) window.jumps += value; }).observe({ type: "layout-shift", buffered: true });
 };
 /** The button and the link of the first screen. */
-const start = page => page.getByRole("button", { name: "Start the drive" }), readIt = page => page.getByRole("link", { name: "Read it instead" });
+const start = page => page.getByRole("button", { name: "Start the drive" }), readIt = page => page.getByRole("link", { name: "Or read my story" });
 /** What somebody has asked the island for before it was there. */
 const wish = page => page.locator("#world .hud").getAttribute("data-wish");
 /** The link under the last picture, onto the road. */
@@ -133,7 +133,7 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.equal(await sides(page), "island and story");
   assert.ok(await showsPoster(page), "the picture of the island is shown");
   assert.ok(await readIt(page).isVisible());
-  for (const { id, title, text, numbers, links: ways } of story.slice(1)) {
+  for (const { id, title, text, numbers, links: ways } of story) {
     const part = page.locator(`#story #${id}`), words = oneLine(await part.innerText());
     assert.ok(words.includes(title) && words.includes(text), `${id}: title and text in one piece`);
     for (const { value, label } of numbers) {
@@ -207,7 +207,7 @@ await check("Title, description and link previews are complete", async () => {
   assert.deepEqual([meta["og:image"], format], [site + share.src, "jpeg"]);
   assert.ok(size < 250_000, `the card has ${size} bytes`);
   assert.equal((await (await get(`${base}/site.webmanifest`)).json()).description, now, "the manifest says what the page says");
-  for (const words of [now, meta.description, story[story.length - 1].text]) assert.ok(words.includes(currentRole.title), `"${words}" names the job`);
+  for (const words of [now, meta.description, story.find(({ id }) => id === "city").text]) assert.ok(words.includes(currentRole.title), `"${words}" names the job`);
 });
 
 await check("The structured data is sound and says what the page says", async () => {
@@ -287,7 +287,7 @@ await check("The styles also work in browsers that do not know nested rules", as
 
 await check("Old addresses of photos lead to the new ones", async () => {
   for (const { source, destination } of redirects.filter(({ destination }) => !destination.includes("#"))) {
-    const answer = await get(base + source.replace("(.*)", "B2kQ-x9_Z1abc2.webp"));
+    const answer = await get(base + source.replace(":size(.*)", "-800.webp").replace("(.*)", "B2kQ-x9_Z1abc2.webp"));
     assert.ok(answer.redirected && answer.status === 200 && answer.headers.get("content-type").startsWith(destination === "/" ? "text/html" : "image/"), source);
   }
 });
@@ -297,7 +297,7 @@ await still.close();
 // ---------------------------------------------------------------- the page with a keyboard, and as a screen reader hears it
 
 await check("Headings, landmarks and names make sense to a screen reader", async () => {
-  const everything = [["H1", name], ["H2", "How I got here"], ...story.slice(1).map(({ title }) => ["H3", title]), ["H2", "Get in touch"]];
+  const everything = [["H1", name], ["H2", "How I got here"], ["H2", "The longer version"], ...story.map(({ title }) => ["H3", title]), ["H2", "Get in touch"]];
   for (const [what, options, expected] of [["on one page", { prepare: tooOld }, everything], ["the island", {}, everything.slice(0, 1)], ["the story", { path: "/#story" }, everything.slice(1)]]) {
     const { page, close } = await open(options);
     const outline = await page.locator("main :is(h1, h2, h3, h4), footer :is(h1, h2, h3, h4)").evaluateAll(all => all.filter(title => title.checkVisibility({ visibilityProperty: true })).map(title => `${title.tagName} ${title.textContent}`));
@@ -312,13 +312,8 @@ await check("Headings, landmarks and names make sense to a screen reader", async
   }
 
   const { page, close } = await openStory();
-  const contents = await page.locator('#story a[href^="#"]:not([href="#world"])').evaluateAll(links => links.map(link => {
-    const words = link.cloneNode(true);
-    for (const age of words.querySelectorAll("sup, .sr-only")) age.remove();
-    return [link.hash.slice(1), words.textContent];
-  }));
-  const sentences = story.slice(1).map(({ id, title }) => [id, `${title}.`]);
-  assert.deepEqual(contents.map(([id, words]) => [id, oneLine(words)]), sentences, "The contents lead to the chapters");
+  const contents = await page.locator("#story .contents a").evaluateAll(links => links.map(link => [link.hash.slice(1), link.firstElementChild.textContent]));
+  assert.deepEqual(contents.map(([id, words]) => [id, oneLine(words)]), story.map(({ id, title }) => [id, title]), "The contents lead to the chapters");
   assert.equal(await page.getByRole("main").count(), 1);
   assert.equal(await page.getByRole("contentinfo").count(), 1);
   const double = await page.evaluate(() => [...document.querySelectorAll("[id]")].map(part => part.id).filter((id, i, all) => all.indexOf(id) !== i));
@@ -495,7 +490,7 @@ await check("Crawlers in their very high windows, and browsers that cannot draw 
     // Where the browser only promises 3D, the island has to fail first.
     await within(`Both sides for ${who}`, (async () => { while (await sides(page) !== "island and story") await page.waitForTimeout(50); })());
     assert.ok(await page.locator("h1").isVisible() && await readIt(page).isVisible(), who);
-    const words = oneLine(await page.locator("#story").innerText()), missing = story.slice(1).filter(({ title, text }) => !words.includes(title) || !words.includes(text));
+    const words = oneLine(await page.locator("#story").innerText()), missing = story.filter(({ title, text }) => !words.includes(title) || !words.includes(text));
     assert.deepEqual(missing.map(({ id }) => id), [], `chapters that ${who} does not see`);
     const hidden = await page.locator("#story :is(img, figcaption)").evaluateAll(parts => parts.filter(part => !part.checkVisibility({ visibilityProperty: true })).map(part => part.alt || part.textContent));
     assert.deepEqual(hidden, [], `photos and captions that ${who} does not see`);
@@ -529,9 +524,9 @@ await check("A click turns the page over, the back button turns it back, and who
 
   await page.goBack();
   await turned(page, "island", "");
-  await page.evaluate(() => { location.hash = "#finland"; });          // as if somebody had typed it
-  await turned(page, "story", "#finland");
-  const { y } = await page.locator("#finland").boundingBox();
+  await page.evaluate(() => { location.hash = "#arctic"; });          // as if somebody had typed it
+  await turned(page, "story", "#arctic");
+  const { y } = await page.locator("#arctic").boundingBox();
   assert.ok(y > -1 && y < 300, `the chapter begins at ${y}`);
   await page.getByRole("link", { name: "Back to the island", exact: true }).tap();
   await turned(page, "island", "#world");
@@ -646,7 +641,7 @@ await check("The words over the island fit into every window and stand out from 
     const { page, close } = await open(options), { width, height } = page.viewportSize();
     await page.evaluate(() => document.fonts.ready);
     const words = await wordsInSight(page, "#world .hud"), size = `in a window of ${width} x ${height}`;
-    for (const needed of [name, "Start", "Read it instead"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
+    for (const needed of [name, "Start", "Or read my story"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
     // Words outside of the window have no contrast. Nothing scrolls here, so nobody would ever see them.
     assert.deepEqual(words.filter(({ contrast, needed }) => !(contrast >= needed)).map(({ text, contrast }) => `${contrast?.toFixed(2)}: ${text}`), [], size);
     if (process.env.QA_OUTPUT) await page.screenshot({ path: join(process.env.QA_OUTPUT, `island-${width}.png`), animations: "disabled" });
@@ -743,7 +738,7 @@ await check("What did not arrive is asked for again: photos when the connection 
     const request = route.request(), tries = asked[request.url()] ??= [];
     return tries.push(request.resourceType()) === 1 ? route.abort() : route.continue();
   });
-  const photo = "#finland a[href^='/photos/'] img";
+  const photo = "#arctic a[href^='/photos/'] img";
   await page.locator(photo).first().scrollIntoViewIfNeeded();
   await page.waitForFunction(photo => { const { complete, naturalWidth } = document.querySelector(photo); return complete && !naturalWidth; }, photo);
   broken = false;
@@ -782,10 +777,10 @@ await check("A page that is older than the site makes room for the new one, but 
 });
 
 await check("Whoever comes for the story does not download the island", async () => {
-  const { page, requests, problems, close } = await open({ path: "/#finland", reducedMotion: "no-preference" });
+  const { page, requests, problems, close } = await open({ path: "/#arctic", reducedMotion: "no-preference" });
   await page.waitForTimeout(2500);
   assert.equal(await sides(page), "story");
-  const { y } = await page.locator("#finland").boundingBox();
+  const { y } = await page.locator("#arctic").boundingBox();
   assert.ok(y > -1 && y < 300, `the chapter begins at ${y}`);
   assert.deepEqual([...files(requests), ...requests.filter(path => scripts.test(path))], []);
   assert.deepEqual(problems, []);

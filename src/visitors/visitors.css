@@ -55,7 +55,7 @@
 .across li { padding-top: .875rem; }
 .across li > button { font-size: clamp(.875rem, 1.37vw, 1.0625rem); }                 /* so that ten names have room on a small laptop too */
 .across li::before { content: ""; position: absolute; top: 0; left: 0; height: .5rem; border-left: 1px solid var(--hairline); }
-.across li:last-child { width: 6rem; justify-self: end; text-align: right; }
+.across li:last-child { width: max-content; justify-self: end; text-align: right; }
 .across li:last-child::before { right: 0; left: auto; }
 .across li:last-child > button { padding: 0; text-align: right; }
 .across .opened { margin-top: 1.25rem; padding-right: .5rem; }

@@ -13,7 +13,7 @@
     { "source": "/lightning", "destination": "/#world/lightning", "permanent": false },
     { "source": "/apart", "destination": "/#world/apart", "permanent": false },
     { "source": "/boat", "destination": "/#world/boat", "permanent": false },
-    { "source": "/house", "destination": "/#world/house", "permanent": false },
+    { "source": "/house", "destination": "/#world", "permanent": false },
     { "source": "/bike", "destination": "/#world/bike", "permanent": false },
     { "source": "/ben-child-diagram.jpg", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
     { "source": "/_astro/ben-child-diagram.(.*)", "destination": "/photos/ben-woodward-childhood-engineering-drawing.webp", "permanent": true },
@@ -48,7 +48,12 @@
     { "source": "/pureflow-poster.jpg", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
     { "source": "/_astro/pureflow-poster.(.*)", "destination": "/photos/ben-woodward-pureflow.webp", "permanent": true },
     { "source": "/benjaminwoodward.svg", "destination": "/", "permanent": true },
-    { "source": "/og-image.png", "destination": "/island/ben-woodward-island-town-at-night.jpg", "permanent": true },
-    { "source": "/island/ben-woodward-island-share.jpg", "destination": "/island/ben-woodward-island-town-at-night.jpg", "permanent": true }
+    { "source": "/og-image.png", "destination": "/island/ben-woodward-island-arctic.jpg", "permanent": true },
+    { "source": "/island/ben-woodward-island-share.jpg", "destination": "/island/ben-woodward-island-arctic.jpg", "permanent": true },
+    { "source": "/island/ben-woodward-island-town-at-night:size(.*)", "destination": "/island/ben-woodward-island-arctic:size", "permanent": true },
+    { "source": "/island/ben-woodward-island-first-shop:size(.*)", "destination": "/island/ben-woodward-island-market:size", "permanent": true },
+    { "source": "/island/ben-woodward-island-redo-at-night:size(.*)", "destination": "/island/ben-woodward-island-city:size", "permanent": true },
+    { "source": "/island/ben-woodward-island-storefront:size(.*)", "destination": "/island/ben-woodward-island-city:size", "permanent": true },
+    { "source": "/island/ben-woodward-island-in-the-morning:size(.*)", "destination": "/island/ben-woodward-island-morning:size", "permanent": true }
   ]
 }

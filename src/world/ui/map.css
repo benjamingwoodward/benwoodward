@@ -20,8 +20,8 @@
   .view { position: absolute; left: 50%; height: var(--high); transform: translateX(-50%); }
   .view > svg { width: auto; height: 100%; pointer-events: none; }
   .view:not([data-sized]) > svg { display: none; }          /* first the size, then the drawing: so its many hundred lines get their width and their style only once */
-  .view.wide { aspect-ratio: 1.6; --high: min(62.5vw, (100% - 1.5 * var(--unit)) / .68); top: calc(.5 * (100% - .68 * var(--high)) + .5 * var(--unit) - .12 * var(--high)); }
-  .view.tall { aspect-ratio: .5; --high: min(200vw, (100% - .5 * var(--unit)) / .33); top: calc(100% - .523 * var(--high)); }
+  .view.wide { aspect-ratio: 1.6; --high: min(62.5vw, (100% - 1.5 * var(--unit)) / .87); top: calc(.5 * (100% - .87 * var(--high)) + .25 * var(--unit) - .065 * var(--high)); }          /* the island takes the part from .065 to .935 of the drawing, see CUTS in Map.astro */
+  .view.tall { aspect-ratio: .5; --high: min(200vw, (100% - .5 * var(--unit)) / .41); top: calc(100% - .552 * var(--high)); }          /* here from .142 to .552 */
   .driven { stroke: var(--white); stroke-width: calc(3px * var(--pixel, 1.28)); stroke-linecap: round; stroke-linejoin: round; animation: drive-in .9s var(--ease) backwards; }
 
   /* ---- the places: a point where somebody has been, a ring where not, and the red one is the car ---- */
@@ -74,7 +74,7 @@
     .chart { grid-template: "island tale" minmax(0, 1fr) "island place" auto / 54% minmax(0, 1fr); column-gap: 0; padding-left: 0; --foot: calc(.25 * var(--unit) + var(--under)); --column: calc(46vw - var(--edge)); }
     .chart::after { display: none; }
     .island { margin: 0; }
-    .view.wide { --high: min(36.7vw, (100% - 1.5 * var(--unit)) / .68); }
+    .view.wide { --high: min(36.7vw, (100% - 1.5 * var(--unit)) / .87); }
     .chart .tale { align-self: start; font-size: var(--unit); font-weight: 400; line-height: calc(1.875 * var(--unit)); padding-top: calc(1 * var(--unit)); }
     .chart .name { font-size: calc(1.8125 * var(--unit)); }
   }

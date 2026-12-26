@@ -153,7 +153,7 @@ export async function serveSite(server) {
   const host = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     const move = moves.find(([source]) => source.test(pathname));
-    if (move) return response.writeHead(308, { Location: move[1] }).end();
+    if (move) return response.writeHead(308, { Location: pathname.replace(move[0], move[1]) }).end();
     const file = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
     const data = await readFile(join(output, "static", file)).catch(() => null);
     if (data) response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(data);

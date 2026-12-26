@@ -1,5 +1,5 @@
-// The next island, out on the water toward the sunrise. It is not built yet, so it is nothing but a drawing, and the road to it begins at the summit.
-// It draws itself while the car comes to a stop up there, and it stays a drawing when everything else is painted.
+// The next island, far out on the water behind the summit. It is not built yet, so it is nothing but a drawing, and so is the bridge that leads there from the last boards.
+// It draws itself in the last picture of the visit, beside the last words, and it stays a drawing when everything else is painted.
 //
 // Behind it are a bright sky and painted water. So these lines cover what is there, while those in ribbons.js add light to dark paper. And each of
 // them has a faint twin that trembles in the water.
@@ -9,9 +9,8 @@ import { PAINT_LAYER } from '../crowd.js';
 import { RIBBON } from './pens.js';
 import { ON_SHEET } from './sheet.js';
 
-const HIGH = 10;                                       // meters above the sea: a car up here is on its way to the summit, so the lines get loaded
-const NEAR = 12;                                       // meters from the end of the road: from here on the camera turns to the next island, and the pen begins
-const SECONDS = 3;                                     // so long it takes. Soon after that the camera leaves the summit
+const HIGH = 32;                                       // meters above the sea: a car up here is in the last streets before the summit, so the lines get loaded
+const SECONDS = 3.4;                                   // so long the pen takes
 const PACE = 600, LEAST = .05;                         // meters of line that a pen draws in the whole time, and the smallest share of that time for one line
 const DRY = .3;                                        // meters: a line that is not higher than this has no twin
 
@@ -71,9 +70,9 @@ function rowsOf(lines) {
   return new Float32Array(rows);
 }
 
-/** stage: with its car and its ground. uniforms: those of the look. calm: the visitor prefers less motion. */
-export function makeNext({ base, car, ground }, uniforms, calm) {
-  const share = { value: 0 }, [endX, endZ] = ground.info.road.at(-1), geometry = new T.InstancedBufferGeometry();
+/** stage: with its car. uniforms: those of the look. calm: the visitor prefers less motion. */
+export function makeNext({ base, car }, uniforms, calm) {
+  const share = { value: 0 }, geometry = new T.InstancedBufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3));
   geometry.setIndex([0, 1, 2, 2, 1, 3]);
   geometry.instanceCount = 0;
@@ -83,7 +82,7 @@ export function makeNext({ base, car, ground }, uniforms, calm) {
   }));
   Object.assign(mesh, { name: 'next island', visible: false, frustumCulled: false, renderOrder: 4, userData: { shadow: false } });
   mesh.layers.set(PAINT_LAYER);
-  let loading = null;
+  let loading = null, begun = false;
 
   async function load() {
     const rows = rowsOf(await download(`${base}/next.json`, answer => answer.json())), buffer = new T.InstancedInterleavedBuffer(rows, 12);
@@ -93,12 +92,13 @@ export function makeNext({ base, car, ground }, uniforms, calm) {
 
   return {
     mesh,
+    /** The pen begins. */
+    begin() { begun = true; loading ??= load().catch(() => {}); },
     /** Call once per frame. */
     update(dt) {
-      const { x, y, z } = car.position;
-      if (y > HIGH) loading ??= load().catch(() => {});                                  // without it the view is still good
-      if (!mesh.visible) mesh.visible = geometry.instanceCount > 0 && Math.hypot(x - endX, z - endZ) < NEAR;
-      else if (share.value < 1) share.value = calm ? 1 : Math.min(share.value + dt / SECONDS, 1);
+      if (car.position.y > HIGH) loading ??= load().catch(() => {});                     // without it the view is still good
+      mesh.visible = begun && geometry.instanceCount > 0;
+      if (mesh.visible && share.value < 1) share.value = calm ? 1 : Math.min(share.value + dt / SECONDS, 1);
     },
     dispose() { geometry.dispose(); mesh.material.dispose(); },
   };

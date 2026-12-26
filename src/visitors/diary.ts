@@ -4,21 +4,27 @@ import { coastOn, roadOn, type Paper } from "./ground";
 import { clock, clockThere, dayKey, dayName, number, placeOf, storyOf, sumUp, upper } from "./tell";
 import { isRecorded, type Visit } from "./visit";
 
-const VIEW = "tall";
+const VIEW = "tall", EDGE = 4; // meters
 const path = (at: Paper, cut?: Uint8Array) => { let d = ""; for (let i = 0; i < at.length / 2; i++) d += `${i && !cut?.[i] ? "L" : "M"}${at[i * 2].toFixed(1)} ${at[i * 2 + 1].toFixed(1)}`; return d; };
-let coast = "", road = "";
+let coast = "", road = "", island = "";
+/** What is around this line, with a small edge. */
+const around = (at: Paper) => {
+  const xs = at.filter((_, i) => !(i % 2)), ys = at.filter((_, i) => i % 2), left = Math.min(...xs) - EDGE, top = Math.min(...ys) - EDGE;
+  return [left, top, Math.max(...xs) + EDGE - left, Math.max(...ys) + EDGE - top].map(Math.round).join(" ");
+};
 
 /** The island as small as a stamp, with one drive on it. Or a page as small, with the lines that somebody has read. It stays empty where nothing was recorded. */
 function stamp({ kind, drive, trip }: Visit, head?: number) {
-  const box = { viewBox: "-73 -51 146 104", "aria-hidden": "true" };
-  if (kind === "unknown") return el("svg.stamp", box);
+  const page = { viewBox: "-73 -51 146 104", "aria-hidden": "true" };
+  if (kind === "unknown") return el("svg.stamp", page);
   if (kind !== "read") {
     coast ||= `${path(coastOn(VIEW))}Z`;
     road ||= path(roadOn(VIEW));
-    return el("svg.stamp", box, el("path.land", { d: coast }), el("path.land", { d: road }), drive && el("path.way", { d: path(drive.on(VIEW).subarray(0, head == null ? undefined : Math.ceil(head + 1) * 2), drive.cut) }));
+    island ||= around(coastOn(VIEW));
+    return el("svg.stamp", { ...page, viewBox: island }, el("path.land", { d: coast }), el("path.land", { d: road }), drive && el("path.way", { d: path(drive.on(VIEW).subarray(0, head == null ? undefined : Math.ceil(head + 1) * 2), drive.cut) }));
   }
   const lines = 10, read = Math.max(Math.round((trip?.read ?? 0) * lines), 1), line = (i: number) => `M-24 ${-42 + i * 9.4}h${i === lines - 1 ? 26 : 48 - (i * 7) % 5}`, some = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => line(from + i)).join("");
-  return el("svg.stamp", box, el("path.land", { d: some(read, lines) }), el("path.way", { d: some(0, read) }));
+  return el("svg.stamp", page, el("path.land", { d: some(read, lines) }), el("path.way", { d: some(0, read) }));
 }
 
 type Act = { open: (visit: Visit) => void; more: () => void; /** Where somebody who is here is right now, in words and in their drive. */ where: (visit: Visit) => string; headOf: (visit: Visit) => number | undefined };

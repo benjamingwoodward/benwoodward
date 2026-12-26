@@ -12,7 +12,7 @@ const WIDEST = 46;
 /** What the air knows, for vertex shaders, after GLSL.LIT: the weather, the wind, and the light that small things catch. */
 export const AIR = /* glsl */`
 uniform sampler2D uLamps, uLand; uniform vec3 uAhead, uRush, uWind, uDrift, uLean; uniform float uSnow, uLeaves, uPetals, uDark, uCalm, uPixel;
-vec2 onIsland(vec2 p) { return vec2(p.x, -p.y) / 160. + .5; }
+vec2 onIsland(vec2 p) { return vec2(p.x, -p.y) / uIsland + .5; }
 float landAt(vec2 p) { return textureLod(uLand, onIsland(p), 0.).x; }
 vec3 lampsAt(vec3 P) { return textureLod(uLamps, onIsland(P.xz), 0.).rgb * exp(-max(P.y - landAt(P.xz) - 2., 0.) * .4); }
 /* Light that a small thing in the air at P catches: from the sky, from lamps nearby, and from the headlights. */

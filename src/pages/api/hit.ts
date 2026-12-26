@@ -39,6 +39,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   // Nothing to say back to the browser, whatever it sent.
   const done = () => new Response(null, { status: 204 });
 
+  // Whoever looks at a preview of the site is no visitor. It also shares the list with the live site, which may not understand what a newer page says.
+  if (process.env.VERCEL_ENV === "preview") return done();
+
   const body = await bodyOf(request);
   if (!body) return done();
   const { id } = body;

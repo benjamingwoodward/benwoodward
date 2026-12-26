@@ -4,13 +4,14 @@ import { makeClutter } from './clutter.js';
 import { findLines } from './drawing/lines.js';
 import { FACE, findFaces } from './faces.js';
 import { lay, plan, rimOf, shareOf } from './lay.js';
-import { GLASS, howOf, SMALL, tableOf } from './materials.js';
+import { GLASS, howOf, SIGN, SMALL, tableOf } from './materials.js';
 import { ANYWHERE, capOf, distanceTo, islandFacts } from './outlook.js';
 import { FAR, Strokes } from './pack.js';
 import { dice, rgb } from './wander.js';
 export { dice, FAR, islandFacts, rgb, Strokes };
 
 const LEAST_AREA = SMALL * SMALL / 2;                  // square meters. A face has to have more than this to get strokes
+const BEFORE = .25;                                    // meters: what is farther from a piece does not stand in front of it
 
 /** What the background worker calls first, together with the shapes: how the underpainting runs, and the lines of the drawing. facts: see factsOf in ../place.js. */
 export function drawPiece(piece, { place, number, fine }) {
@@ -24,7 +25,7 @@ export function paintPart(pieces, facts, island = ANYWHERE) {
     const { place, node, windows, panels = [] } = facts[i], table = tableOf(place);
     if (node.startsWith('clear')) return null;
     const found = findFaces(piece, table, LEAST_AREA), faces = wanted(piece, found, table);
-    return { piece, found, node, faces, openings: [...windows, ...panels], far: faces.map(({ f }) => viewOf(piece, found, f, facts[i], island)) };
+    return { piece, found, node, faces, openings: around(piece, [...windows, ...panels]), far: faces.map(({ f }) => viewOf(piece, found, f, facts[i], island)) };
   });
 
   // if that makes more strokes than this place may have, the smallest ones have to be larger
@@ -35,9 +36,41 @@ export function paintPart(pieces, facts, island = ANYWHERE) {
   const clutter = {};
   return jobs.map((job, i) => {
     if (!job?.faces.length) return null;
-    const { piece, found, node, faces, openings, far } = job, { number, fine } = facts[i], before = clutter[node] ??= makeClutter(jobs.filter(other => other?.node === node)), out = new Strokes(faces.length * 4, FAR.models);
+    const { piece, found, node, faces, openings, far } = job, { number, fine } = facts[i], before = clutter[node] ??= makeClutter([...jobs.filter(other => other?.node === node), ...lettersBefore(node, jobs, facts)]), out = new Strokes(faces.length * 4, FAR.models);
     faces.forEach(({ f, how }, k) => lay(out, piece, found, f, how, { caps: capsOf(how, found.faces, f, far[k], thin), seed: number + (fine ? 1000 : 0), openings, clutter: before(piece, found, f) }));
     return out.count ? out.finish() : null;
+  });
+}
+
+/** The lowest and the highest corner of a cloud of points. */
+function boxOf(P, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]) {
+  for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
+  return { lo, hi };
+}
+
+/** Those windows and panels that can lie on this piece. */
+function around({ position }, openings) {
+  const { lo, hi } = boxOf(position);
+  return openings.filter(({ at, w, h }) => at.every((v, k) => v > lo[k] - BEFORE - (w + h) / 2 && v < hi[k] + BEFORE + (w + h) / 2));
+}
+
+/** Letters on other nodes that stand right in front of this one, as pieces in its own meters. */
+function lettersBefore(node, jobs, facts) {
+  const mine = jobs.flatMap((job, i) => job?.node === node ? [i] : []), { matrix: m, place } = facts[mine[0]], { lo, hi } = mine.reduce((box, i) => boxOf(jobs[i].piece.position, box.lo, box.hi), {});
+  return jobs.flatMap((job, i) => {
+    if (!job || job.node === node) return [];
+    const { piece: { position: P, index: I }, found: { faces, start, order, count } } = job, o = facts[i].matrix, position = [];
+    let near = false;
+    for (let f = 0; f < count; f++) if (faces[f * FACE.size + FACE.material] === SIGN) for (let k = start[f]; k < start[f + 1]; k++) for (let c = order[k] * 3, end = c + 3; c < end; c++) {
+      let [x, y, z] = P.subarray(I[c] * 3, I[c] * 3 + 3);
+      if (o) [x, y, z] = [o[0] * x + o[4] * y + o[8] * z + o[12], o[1] * x + o[5] * y + o[9] * z + o[13], o[2] * x + o[6] * y + o[10] * z + o[14]];
+      if (m) { x -= m[12]; y -= m[13]; z -= m[14]; [x, y, z] = [m[0] * x + m[1] * y + m[2] * z, m[4] * x + m[5] * y + m[6] * z, m[8] * x + m[9] * y + m[10] * z]; }
+      position.push(x, y, z);
+      near ||= x > lo[0] - BEFORE && y > lo[1] - BEFORE && z > lo[2] - BEFORE && x < hi[0] + BEFORE && y < hi[1] + BEFORE && z < hi[2] + BEFORE;
+    }
+    if (!near) return [];
+    const piece = { position: Float32Array.from(position), index: Uint32Array.from({ length: position.length / 3 }, (_, n) => n), tint: new Uint8Array(position.length / 3 * 4).fill(SIGN) };
+    return [{ piece, found: findFaces(piece, tableOf(place), LEAST_AREA) }];
   });
 }
 

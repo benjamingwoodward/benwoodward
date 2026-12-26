@@ -17,24 +17,21 @@ const BASE = 30, TOP = 18, RIPPLE = 84, STROKES = BASE + TOP + RIPPLE;          
 const STEPS = 72, LINES = STEPS * 3 + 6;               // pieces of a circle, and all lines of a ring: two circles, the marks between them, and the middle
 const ENTERED = 2.3, LEFT = 12, DROPS = 42;            // the car is in when its middle is this close, and out from here on, in meters. Drops of paint per second
 const PAPERS = [80, 36];                               // pieces of confetti: the first time, and later
-const GAP = [2.18, .945];                              // where the first ring makes room for the 0, see ages.js: its direction from the right side of the road, and the cosine of half its width
 
 /** Three colors for each place: the ring itself, and two that are mixed in. */
 const COLORS = {
-  start: ['#f59a76', '#ffd08a', '#8fb6e6'], child: ['#eebb33', '#3f86c8', '#e2563c'], shed: ['#e8692c', '#f0b03e', '#5c9a47'], shop: ['#2f86a8', '#f0b27a', '#e2563c'], hack: ['#e6a92f', '#c2452f', '#7c4c9e'],
-  finland: ['#bc3a30', '#fff3ea', '#e89a3a'], run: ['#4fcf9a', '#7c6cc8', '#ffd27a'], pure: ['#4aa6dc', '#c4e8f6', '#2b9390'], redo: ['#e2482c', '#fff3ea', '#f7a552'], top: ['#ffcc66', '#ff9e7a', '#fff3ea'],
+  harbor: ['#e2563c', '#3f86c8', '#ffd08a'], workshop: ['#e8692c', '#f0b03e', '#5c9a47'], market: ['#2f86a8', '#f0b27a', '#e2563c'], arctic: ['#bc3a30', '#fff3ea', '#e89a3a'], mountains: ['#4fcf9a', '#7c6cc8', '#ffd27a'],
+  crossroads: ['#d8a53a', '#2f6f5c', '#c4e8f6'], desert: ['#e08a3c', '#f6cf8a', '#a8452f'], hackathon: ['#e6a92f', '#c2452f', '#7c4c9e'], city: ['#e2482c', '#fff3ea', '#f7a552'], observatory: ['#ffcc66', '#ff9e7a', '#fff3ea'],
 };
 const bytes = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), ON_SNOW = ['snow', 'cobble'];
 
 /* uRings: the middle of each ring that is drawn, and the seconds since the brush set down (less than 0: not yet). uRingsBy: where it set down, how much of the ring
-   can be seen, 1 if it lies in the snow and 2 if it is the first one, and the direction to the right side of the road. uRingInks: three colors for each. */
+   can be seen, 1 if it lies in the snow, and the direction to the right side of the road. uRingInks: three colors for each. */
 const RINGS = /* glsl */`
 uniform vec4 uRings[${AT_ONCE}], uRingsBy[${AT_ONCE}]; uniform vec3 uRingInks[${AT_ONCE * 3}]; const float TURN = 6.28319;
 vec3 onRing(vec4 ring, float a, float r) { vec2 p = ring.xz + vec2(cos(a), sin(a)) * r; return vec3(p.x, max(landAt(p), ring.y - 1.2), p.y); }
 /* How long ago the brush came past this direction, in seconds. */
 float since(vec4 ring, vec4 by, float a) { return ring.w - fract((a - by.x) / TURN) * ${float(AROUND)}; }
-/* Is the 0 there? */
-bool taken(vec4 by, float a) { return by.z > 1.5 && cos(a - by.w - ${float(GAP[0])}) > ${float(GAP[1])}; }
 `;
 
 const PAINTED = /* glsl */`
@@ -43,7 +40,7 @@ void main() {
   if (ring.w < 0. || by.y <= 0.) return;
   vec4 r = hash4(vec3(float(n), ring.xz)); vec3 ink = uRingInks[which * 3], P, D, N; float len, wid, up = 0., kind, spin = 0.;
   if (n < ${BASE + TOP}) {
-    bool top = n >= ${BASE}; float k = (top ? float(n - ${BASE}) / ${float(TOP)} : float(n) / ${float(BASE)}) + r.x * .02, a = by.x + k * TURN, grow = smoothstep(0., .26, ring.w - k * ${float(AROUND)}); if (grow <= 0. || taken(by, a + .13)) return;
+    bool top = n >= ${BASE}; float k = (top ? float(n - ${BASE}) / ${float(TOP)} : float(n) / ${float(BASE)}) + r.x * .02, a = by.x + k * TURN, grow = smoothstep(0., .26, ring.w - k * ${float(AROUND)}); if (grow <= 0.) return;
     len = (top ? .75 + .5 * r.y : .90) * grow; wid = top ? .13 + .08 * r.z : .36; a += len * .5 / ${float(RADIUS)};
     P = onRing(ring, a, ${float(RADIUS)} + (top ? (r.w - .5) * .26 : (r.w - .5) * .06)); D = vec3(-sin(a), 0., cos(a)); kind = top ? ${BRUSH.dry}. : ${BRUSH.loaded}.;
     ink = top && r.x < .55 ? uRingInks[which * 3 + (r.x < .3 ? 1 : 2)] : ink * (.92 + .16 * r.z);
@@ -69,7 +66,6 @@ void main() {
   gl_Position = vec4(2., 2., 2., 1.); int which = gl_InstanceID / ${LINES}, n = gl_InstanceID % ${LINES}, part = n / ${STEPS}, i = n % ${STEPS};
   vec4 ring = uRings[which], by = uRingsBy[which]; if (by.y <= 0.) return;
   float a = float(i) / ${float(STEPS)} * TURN, b = a + TURN / ${float(STEPS)}, wide = 1.5, strong = 1., mark = i % 9 == 0 ? .60 : i % 3 == 0 ? .26 : .13; vec3 A, B;
-  if (part < 3 && taken(by, (a + b) * .5)) return;
   if (part == 0) { A = onRing(ring, a, ${float(RADIUS)}); B = onRing(ring, b, ${float(RADIUS)}); wide = 2.6; }
   else if (part == 1) { A = onRing(ring, a, ${float(INNER)}); B = onRing(ring, b, ${float(INNER)}); strong = .55; }
   else if (part == 2) { A = onRing(ring, a, ${float(RADIUS)} + (i % 9 == 0 ? .28 : 0.)); B = onRing(ring, a, ${float(RADIUS)} - mark); strong = i % 9 == 0 ? .95 : .6; }
@@ -100,11 +96,11 @@ void main() {
 
 /** The rings are drawn into `group`. spray: throws the drops of paint, see spray.js. */
 export function makeRings(kit, spray) {
-  const { U, GLSL } = kit, { info } = kit.stage.ground, line = makeLine(info.road, info.surface), before = makeMemory('island-reached').recall() ?? [], vectors = (n, Type) => ({ value: Array.from({ length: n }, () => new Type()) });
+  const { U, GLSL } = kit, { info } = kit.stage.ground, line = makeLine(info.road, info.surface), before = makeMemory('island-rings').recall() ?? [], vectors = (n, Type) => ({ value: Array.from({ length: n }, () => new Type()) });
   Object.assign(U, { uRings: vectors(AT_ONCE, T.Vector4), uRingsBy: vectors(AT_ONCE, T.Vector4), uRingInks: vectors(AT_ONCE * 3, T.Vector3) });
-  const rings = story.map(({ id, s }, i) => {
+  const rings = story.map(({ id, s }) => {
     const { x, y, z, yaw } = line.at(s);
-    return { x, y, z, yaw, form: i ? +ON_SNOW.includes(line.kind(s)) : 2, inks: COLORS[id].map(bytes), begun: before.includes(id) ? -1e3 : null, inside: false, from: 0, away: 0 };
+    return { x, y, z, yaw, form: +ON_SNOW.includes(line.kind(s)), inks: COLORS[id].map(bytes), begun: before.includes(id) ? -1e3 : null, inside: false, from: 0, away: 0 };
   }), order = [...rings];
 
   const painted = makeStrokes(kit, { name: 'painted rings', count: STROKES * AT_ONCE, vertex: RINGS + PAINTED });

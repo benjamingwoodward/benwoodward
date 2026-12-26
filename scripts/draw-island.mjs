@@ -20,7 +20,6 @@ import { ISLETS } from '../src/world/look/drawing/sheet.js';
 import { liesFlat, SNOW } from '../src/world/look/drawing/snow.js';
 import { KIND } from '../src/world/look/drawing/table.js';
 import { plantsOf, sunkIn } from '../src/world/look/trees/planting.js';
-import { story } from '../src/world/story.js';
 import { VIEWS } from '../src/world/ui/air.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { groundOf } from './drawing/ground.mjs';
@@ -32,19 +31,16 @@ const [folder = 'public/world', site = '.'] = process.argv.slice(2);
 const json = async name => JSON.parse(await readFile(`${folder}/${name}`, 'utf8'));
 const open = async name => new Uint8Array(gunzipSync(await readFile(`${folder}/${name.split('?')[0]}`)));
 
-/** Which buildings belong to a chapter, by their names in places.json. */
-const BUILDINGS = { finland: ['town', 'church', 'market', 'river', 'bridge'] };
-const LEVEL = 2.5, SQUARE = 5;                         // meters between two lines of equal height, and between the lines of the grid on the ground
+const LEVEL = 5, SQUARE = 10;                          // meters between two lines of equal height, and between the lines of the grid on the ground, as in src/world/look/drawing/sheet.js
 const DRY = .07;                                       // meters above the water from which on the ground has a grid
 
 const island = await json('island.json'), index = await json('places.json'), land = unpackLand(await open(index.land.file), index.land, island);
 const ground = { info: island, heights: land.heights, height: heightReader(island, land.heights) };
-const places = Object.entries(index.places).filter(([name, place]) => !place.alone && name !== 'isles').map(([name, place]) => ({ name, ...place }));
+const places = Object.entries(index.places).filter(([, place]) => !place.alone).map(([name, place]) => ({ name, ...place }));
 for (const { spots } of places) for (const spot of spots) { const [x, y, z] = spot.at; spot.p = { x, y, z }; }          // as the page hands them to the trees
-const chapterOf = name => story.find(({ id }) => id === name || BUILDINGS[id]?.includes(name))?.id;
-const near = ([x, , z]) => Math.hypot(x, z) < ISLETS;  // everything farther out belongs to other islands
+const near = ([x, , z]) => Math.hypot(x, z) < ISLETS * island.size;        // everything farther out belongs to other islands
 
-/** Everything that can hide a line: { land, chapter, position, index }, and trees: { crown, at, high }. */
+/** Everything that can hide a line: { land, position, index }, and trees: { crown, at, high }. */
 const things = [{ land: true, ...land }];
 /**
  * All lines: { part, kind, weight, reach, left, right, points } in meters of the island. What stands upright on the sheet, trees and letters, has
@@ -64,21 +60,21 @@ const tableOf = (part, fixed) => ({
   },
 });
 
-/* the ground: a grid, and a line for every 2.5 meters of height. As in src/world/look/drawing/sheet.js */
-const { n, size } = island, FEW = 2, meter = size / n, faint = { kind: KIND.plain, reach: 1e3 };
-for (const at of range(-90, 90, SQUARE).flatMap(k => [t => [t, k], t => [k, t]])) {
+/* the ground: a grid, and lines of equal height. As in src/world/look/drawing/sheet.js */
+const { n, size } = island, FEW = 2, meter = size / n, faint = { kind: KIND.plain, reach: 1e3 }, half = Math.floor(size / 2 / SQUARE) * SQUARE;
+for (const at of range(-half, half, SQUARE).flatMap(k => [t => [t, k], t => [k, t]])) {
   let line = null;
-  for (const t of range(-90, 90, .75)) {
+  for (const t of range(-half, half, .75)) {
     const [x, z] = at(t), y = ground.height(x, z), p = [x, y + .05, z];
     if (y < DRY || !near(p)) line = null; else if (line) line.points.push(p); else lines.push(line = { part: 'grid', ...faint, points: [p] });
   }
 }
-for (const level of range(LEVEL, 40, LEVEL)) for (const line of contour((i, j) => land.heights[j * FEW * n + i * FEW], n / FEW, n / FEW, level)) {
+for (const level of range(LEVEL, island.hhi, LEVEL)) for (const line of contour((i, j) => land.heights[j * FEW * n + i * FEW], n / FEW, n / FEW, level)) {
   const points = line.map(([i, j]) => [(i * FEW + .5) * meter - size / 2, level, size / 2 - (j * FEW + .5) * meter]);
   if (near(points[0])) lines.push({ part: 'heights', ...faint, points });
 }
 planOf(tableOf('road', true), ground);
-noteIsland({ add: tableOf('note', true).add, stroke: tableOf('letters', true).stroke }, ground);
+noteIsland({ add: tableOf('note', true).add, stroke: tableOf('letters', true).stroke });
 
 /* what stands on it. The same steps as in dress() of src/world/look/drawing/index.js */
 const outlines = tableOf('outlines'), sunk = sunkIn(places);
@@ -86,7 +82,7 @@ for (const { name, nodes, big, step, spots } of places) {
   const pieces = big ? unpackPieces(await open(big.file), big.pieces, step) : [], tops = [];
   for (const i of nodes.static?.big ?? []) {
     const piece = pieces[i], bodies = bigBodies(piece), solid = bodies.filter(body => !isRock(body)), flat = new Set(solid.filter(({ index, material }) => material === SNOW && liesFlat(piece.position, index, ground)));
-    things.push({ chapter: chapterOf(name), ...piece });
+    things.push({ ...piece, index: piece.index.filter((_, k) => near(piece.position.slice(piece.index[k - k % 3] * 3, piece.index[k - k % 3] * 3 + 3))) });
     for (const { body, from, to, ...look } of outlinesOf(piece, solid, i + 1)) if (!flat.has(body)) outlines.add([...from, ...to], look);
     for (const body of steepOnly(piece, solid.filter(body => !flat.has(body)))) drawFoot(outlines, piece.position, body, ground);
     tops.push(topsOf(piece, bodies.filter(isRock)));

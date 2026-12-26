@@ -3,8 +3,9 @@
 import * as T from 'three';
 import { TRACKS } from './air/tracks.js';
 import { bake } from './brushes.js';
+import { SIZED } from '../glsl.js';
 
-const SIDE = 1024;                                     // points to each side of the maps, 16 centimeters apart
+const SIDE = 2048;                                     // points to each side of the maps, 16 centimeters apart. Phones: half of it
 
 /** Four mixes per material: the broad one, a cooler one, a warmer one, and an odd one that turns up now and then. Grass takes its broad color from the season map. */
 const MIXES = {
@@ -15,10 +16,10 @@ const MIXES = {
 const DRY = '#c0a468', GRIT = '#a08f92';               // grass that looks out of the snow, and what wheels leave in it
 const vec3 = hex => { const { r, g, b } = new T.Color(hex); return `vec3(${[r, g, b].map(v => v.toFixed(3)).join(', ')})`; };
 
-const WORDS = /* glsl */`
+const WORDS = /* glsl */`${SIZED}
 const int GRASS = 0, ROCK = 1, DIRT = 2, ASPHALT = 3, COBBLE = 4, SNOW = 5, SAND = 6;
 mat2 spin(float a) { return mat2(cos(a), -sin(a), sin(a), cos(a)); }
-vec2 onMap(vec2 p) { return vec2(p.x, -p.y) / 160. + .5; }
+vec2 onMap(vec2 p) { return vec2(p.x, -p.y) / uIsland + .5; }
 `;
 
 /** For both kinds of shader. earthAt(p): the ground at x and z. */
@@ -63,7 +64,7 @@ Land landAt(vec2 p) {
 float wild(Land l) { return l.b.y + l.b.z + l.grass; }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / ${SIDE}., p = vec2(uv.x - .5, .5 - uv.y) * 160.;
+  vec2 uv = gl_FragCoord.xy / ${SIDE}., p = vec2(uv.x - .5, .5 - uv.y) * uIsland;
   vec4 r = hash4(vec3(gl_FragCoord.xy, 3.)), slope = textureLod(uLand, uv, 0.), way = textureLod(uWay, uv, 0.);
   Land l = landAt(p), other = landAt(p + (vec2(shapes(p * .11 + 60.), shapes(p * .11 + 75.)) - .5) * 14.);
 
@@ -86,11 +87,14 @@ void main() {
   /* rock breaks into planes of a few meters. In winter snow lies on its ledges, the less the steeper it is */
   vec3 N = normalize(vec3(slope.y, sqrt(max(1. - dot(slope.yz, slope.yz), .01)), slope.z)); float steep = length(N.xz);
   vec2 q = p + 1.3 * vec2(noise(p * .45), noise(p * .45 + 9.)); vec4 facet = hash4(floor(mat2(.8, .6, -.6, .8) * q / vec2(1.5, 2.3)));
-  if (kind == ROCK && winter > .5 && noise(vec2(slope.x * 1.6 + q.x * .15, dot(q, vec2(.18, .13))) + 3.) > mix(.36, .60, smoothstep(.2, .7, steep))) kind = SNOW;
+  if ((kind == SNOW || kind == GRASS || kind == SAND) && lumps < smoothstep(.70, .84, steep)) kind = ROCK;
+  if (kind == ROCK && winter > .5 && noise(vec2(slope.x * mix(1.6, .5, smoothstep(.6, .85, steep)) + q.x * .15, dot(q, vec2(.18, .13))) + 3.) > mix(.36, .60, smoothstep(.2, .7, steep)) + .5 * smoothstep(.72, .88, steep)) kind = SNOW;
 
   /* which way strokes run: along the height lines and along the road. And how the surface is tilted */
   vec2 down = steep > .02 ? N.xz / steep : vec2(.8, .6), level = vec2(-down.y, down.x), road = normalize(way.xy * 2. - 1. + 1e-4), dir;
-  if (kind == ROCK) { N = normalize(N + (facet.yzw - .5) * vec3(.7, .4, .7)); dir = spin((facet.y - .5) * 1.1) * (steep > .55 ? down : level); }
+  /* wall: from 35 degrees on, all of it from 45 degrees. There strokes run straight down, and one plane differs less from the next */
+  float wall = kind == ROCK ? smoothstep(.57, .71, steep) : 0.;
+  if (kind == ROCK) { N = normalize(N + (facet.yzw - .5) * vec3(.7, .4, .7) * (1. - .4 * wall)); dir = normalize(mix(spin((facet.y - .5) * 1.1) * (steep > .55 ? down : level), down, wall)); }
   else if (kind == SNOW) {
     float h = drifts(p); vec2 rise = vec2(drifts(p + vec2(.4, 0.)) - h, drifts(p + vec2(0., .4)) - h) / .4;
     N = normalize(N - vec3(rise.x, 0., rise.y) * .42 * (1. - .7 * way.w));
@@ -106,12 +110,17 @@ void main() {
     season = mix(season, ${vec3(DRY)}, .6 * frost);
     broad = mix(season, season * vec3(.42, .66, .72), lush); cool = mix(broad, cool, .55); warm = mix(broad, warm, .5 - .3 * lush); odd = mix(broad, odd, .4);
   }
-  float calm = kind == SNOW ? .5 : 1., m = r.x * .62 * calm + (shapes(p * .16) * .6 + noise(p * .55 + 7.) * .4) * (1.2 - .5 * calm) - .16;
-  vec3 o = m < .5 ? mix(cool, broad, smoothstep(.08, .46, m)) : mix(broad, warm, smoothstep(.52, .95, m)); if (r.y > .955) o = mix(o, odd, .75);
-  if (kind == ROCK) o *= .66 + .6 * facet.z;
+  float calm = kind == SNOW ? .5 : 1. - .35 * wall, m = r.x * .62 * calm + (shapes(p * .16) * .6 + noise(p * .55 + 7.) * .4) * (1.2 - .5 * calm) - .16;
+  vec3 o = m < .5 ? mix(cool, broad, smoothstep(.08, .46, m)) : mix(broad, warm, smoothstep(.52, .95, m)); if (r.y > .955) o = mix(o, odd, .75 - .5 * wall);
+  if (kind == ROCK) o *= mix(.66 + .6 * facet.z, .77 + .38 * facet.z, wall);
+  /* what stands out of a wall catches the light, what falls back lies in the shade: measured on the height field, a few meters to each side and up and down */
+  if (wall > 0.) {
+    float side = 0., fall = 0.; for (int i = 1; i < 3; i++) { vec2 a = level * 2.2 * float(i), b = down * 1.3 * float(i); side += slope.x * 2. - textureLod(uLand, onMap(p + a), 0.).x - textureLod(uLand, onMap(p - a), 0.).x; fall += slope.x * 2. - textureLod(uLand, onMap(p + b), 0.).x - textureLod(uLand, onMap(p - b), 0.).x; }
+    float stands = clamp((side + fall) * sqrt(1. - steep * steep) * .45, -1., 1.) * wall; o = stands > 0. ? mix(o, o * vec3(1.42, 1.30, 1.16), stands) : mix(o, o * vec3(.52, .54, .68), -stands);
+  }
   if (kind == ASPHALT || kind == DIRT) o = mix(broad, o, .38);
   if (kind == SNOW) o = mix(o * (.95 + .08 * r.z) * mix(vec3(1.), vec3(.62, .68, .82), max(track, .35 * smoothstep(.85, 1., way.w))), ${vec3(GRIT)}, .62 * track);
-  else o *= mix(.90 + .20 * r.z, .95 + .10 * r.z, on) * (1. - .34 * track + .20 * middle);
+  else o *= mix(.90 + .20 * r.z, .95 + .10 * r.z, max(on, .7 * wall)) * (1. - .34 * track + .20 * middle);
 
   /* small strokes gather where materials meet, beside roads and in loose clusters. Everywhere else it stays calm */
   float pure = max(max(max(l.a.x, l.a.y), max(l.a.z, l.b.x)), max(max(l.b.y, l.b.z), l.grass)), verge = smoothstep(.05, .4, way.w) * smoothstep(1., .75, way.w);

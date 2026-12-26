@@ -3,6 +3,7 @@ import { bare, thicket } from './bare.js';
 import { birch } from './birches.js';
 import { bush, oak } from './broadleaf.js';
 import { juniper, pine, spruce } from './conifers.js';
+import { mesquite, palm, poplar } from './south.js';
 import { hollyhock, sunflower } from './garden.js';
 import { fern, grass, heather, parsley, reeds, spire, stalks } from './meadow.js';
 import { withCrowns } from '../drawing/clouds.js';
@@ -44,6 +45,9 @@ export const SPECIES = {
     ['apple', 3.6, height => oak(38, { height, wide: .50, fork: .28, heads: 17, lean: .18, leaf: .32, flowers: .7 })],
     ['apple', 3, height => oak(44, { height, wide: .54, fork: .3, heads: 14, lean: -.16, leaf: .32, flowers: .7, gaps: .2 })],
   ],
+  palm: [['palm', 6.8, height => palm(3, { height })], ['palm', 7.8, height => palm(12, { height, lean: .24 })], ['palm', 5.6, height => palm(21, { height, lean: -.08, fronds: 13, long: .38 })]],
+  poplar: [['poplar', 7.6, height => poplar(4, { height })], ['poplar', 8.8, height => poplar(9, { height, wide: .105 })], ['poplar', 6.4, height => poplar(17, { height, wide: .13 })]],
+  mesquite: [['mesquite', 3.5, height => mesquite(5, { height })], ['mesquite', 4.1, height => mesquite(14, { height, lean: -.22, wide: .58 })], ['mesquite', 2.8, height => mesquite(23, { height, heads: 14, wide: .74 })]],
   juniper: [['juniper', 1.7, height => juniper(3, { height })], ['juniper', 1.1, height => juniper(8, { height, wide: .5, flames: 6 })], ['juniper', 2.3, height => juniper(13, { height, wide: .20, flames: 3 })]],
   sapling: [['spruce', 1.5, height => spruce(64, { height, wide: .30, foot: .04, droop: 0, gaps: 0 })], ['spruce', 0.95, height => spruce(71, { height, wide: .36, foot: .03, droop: 0, gaps: 0 })]],
   bush: [['bush', 1.4, height => bush(3, { height })], ['bush', 1.9, height => bush(9, { height, wide: .46, heads: 9 })], ['bush', 1, height => bush(16, { height, wide: .8, heads: 7 })]],

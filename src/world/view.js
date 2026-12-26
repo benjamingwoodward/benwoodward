@@ -55,6 +55,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
   const shadow = makeShadow(stage, { size: frugal ? 1024 : phone ? 2048 : 4096, casters });
   const sky = new T.Vector3(), lamp = new T.Vector3();
   let first = true;
+  let dims = null;
   let beams = null;                                    // how bright the headlights are, or null: as the light of the place wants them
   stage.on('place', part => { if (!part.fine) shadow.refresh(); });
   stage.on('planted', shadow.refresh);
@@ -75,7 +76,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
   };
 
   /** How much of the light is that of the air. On the way down that of the road is the goal from the first moment, so that its sun and its shadows are there when the camera arrives. */
-  const high = lands => (lands ? 0 : T.MathUtils.smoothstep(camera.position.y, ROAD, AIR));
+  const high = lands => (lands ? 0 : T.MathUtils.smoothstep(stage.aloft(), ROAD, AIR));
 
   /** The light of another place at once, with its shadows. lands: the camera will be on the road in the next picture. */
   const cut = (s, ended, lands) => { light.cut(s, high(lands), ended); shadow.drawAll(light.next[0]); };
@@ -88,6 +89,8 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
     renew() { shadow.refresh(); },
     /** The headlights: 0 to 1, or null, then they come on in the dark by themselves. */
     headlights(strength = null) { beams = strength; },
+    /** How much of its lamplight the place has switched on, how dark it has made itself, and how much light all lamps of the island may give: { light, dark, calm }, 0 to 1. Null: as usual. */
+    dim(how) { dims = how; },
     /** level: 0 to 3, how much the device can do, see quality.js. */
     quality(level) { for (const part of [stage, shadow, look]) part.quality(level); },
     /** The size on the page, see screen.js. dpr: real pixels per pixel of the page. The camera is that of the window, and what lies beyond it is added to its picture, see aim() in chase.js. */
@@ -112,6 +115,8 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
       U.uTime.value = time;
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
       light.update(dt * haste, s, shadow, high(lands), ended, soon);
+      U.uLamp.calm = dims?.calm ?? 1;
+      if (dims) { U.uLamp.value *= dims.light * dims.calm; for (const name of ['uSunC', 'uUp', 'uLow', 'uGround']) U[name].value.multiplyScalar(1 - .8 * dims.dark); }
       if (beams !== null) U.uBeams.value = beams;
       shadow.update(dt, light.next);
       stage.sight.update(camera, jumped || leaps);

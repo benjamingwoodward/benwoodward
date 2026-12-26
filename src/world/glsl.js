@@ -1,7 +1,15 @@
 // Shader code that everything in the world shares: light, shade, sky and haze.
 // Every look builds its materials from COMMON, so that all of them see the same time of day.
 
-export const COMMON = /* glsl */`
+/** How large the island is, for shaders: meters from one edge of the map to the other. Every piece of shader code that needs it begins with this, and only the first one counts. */
+export const SIZED = `
+#ifndef SIZED
+#define SIZED
+uniform float uIsland;
+#endif
+`;
+
+export const COMMON = /* glsl */`${SIZED}
 uniform vec3 uSun, uSunC, uUp, uLow, uGround, uZenith, uHorizon, uHaze; uniform float uFog, uLamp, uTime;
 uniform mat4 uShadowM, uShadowOldM, uShadowCarM; uniform highp sampler2DShadow uShadow, uShadowOld, uShadowCar; uniform float uShadowTexel, uShadowFade, uShadowCarTexel;
 uniform mat4 uCarM; uniform vec3 uCarSky, uCarLamp; uniform float uBeams;

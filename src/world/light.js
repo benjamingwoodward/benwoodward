@@ -43,7 +43,7 @@ export const LIGHTS = [
     zenith: ['#3e5cae', .60], horizon: ['#ffbf92', 1], haze: ['#d8a8b4', .60], fog: .0030, lamp: 1, beams: .3, stars: .12 },
 ];
 
-const SPECIAL = ['name', 'at', 'sun', 'moon'];
+const SPECIAL = ['name', 'at', 'sun', 'moon', 'turn'];
 const SETTLE = .7;                                     // seconds until two thirds of the way to a new light are done
 const CLOUD = .8;                                      // seconds a cloud needs to cover the sun
 const EARLY = .15;                                     // so far on the way to the next light the cloud comes. Then the sun is hidden about half way

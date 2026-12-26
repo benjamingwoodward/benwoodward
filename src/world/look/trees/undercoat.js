@@ -11,7 +11,7 @@ import { KIND, WIDEST } from './plant.js';
 const FULL = [18, 18, 40, 40], CHANGE = 6;             // meters, by quality level: up to here a plant has its full shape, and this long is the way to the simple one
 const EASE = 10;                                       // m/s: when the level changes, the border moves this fast
 const MIRRORED = 80;                                   // meters: trees farther away are not in the mirrored picture
-const CORNERS = 36000, TRIANGLES = 48000;              // of all individuals together
+const CORNERS = 56000, TRIANGLES = 76000;              // of all individuals together
 const MANY = 96;                                       // copies of one individual that share a list of places for their shadows
 
 const VERTEX = /* glsl */`

@@ -12,27 +12,29 @@ function along(list, s) {
   return mix(from, to, (s - a) / (b - a));
 }
 
-/** The hour and the season at a point of the road, 0 to 1. The light tells the same story, see light.js. */
-export const nightAt = s => smooth(285, 308, s) * (1 - smooth(433, 446, s));
-export const winterAt = s => smooth(186, 198, s) * (1 - smooth(352, 366, s));
+/** The hour and the season at a point of the road, 0 to 1. The light tells the same story, see ../look/hours.js. */
+const NIGHT = [[0, .3], [90, 0], [284, 0], [316, 1], [509, 1], [541, 0], [815, 0], [845, .3], [909, .3], [941, 1], [1235, 1], [1255, .6], [1e9, .6]];
+const WINTER = [[284, 0], [316, 1], [509, 1], [541, 0], [1e9, 0]];
+export const nightAt = s => along(NIGHT, s);
+export const winterAt = s => along(WINTER, s);
 /** How much of it there is along the road: [meters, 0 to 1]. */
 const WIND = [
-  [0, .45], [30, .30], [70, .22], [130, .35], [165, .45], [200, .75], [228, .80], [246, .5], [287, .85], [305, .35], [350, .30], [395, .35], [432, .6], [448, 1.1], [1e9, 1.1],
+  [0, .3], [60, .45], [110, .5], [150, .25], [240, .25], [290, .5], [330, .75], [420, .45], [500, .6], [560, .85], [650, .7], [700, .35], [800, .3], [850, .45], [960, .7], [1080, .4], [1160, .45], [1242, .8], [1330, 1.1], [1e9, 1.1],
 ];
-const LEAVES = [[0, .1], [30, .5], [70, .7], [130, .7], [165, 1], [186, .8], [196, 0], [360, 0], [395, .5], [430, .4], [445, .1], [1e9, .1]];
-const GULLS = [[0, 1], [30, .5], [60, .25], [220, .1], [250, .3], [285, .3], [1e9, .3]];
-const BIRDS = [[0, .4], [30, 1], [130, .9], [165, .3], [190, 0], [436, 0], [446, .5], [1e9, .5]];
-const OWLS = [[0, 0], [198, 0], [206, 1], [232, 1], [240, 0], [390, 0], [396, .8], [430, .8], [436, 0], [1e9, 0]];
+const LEAVES = [[0, .5], [60, .2], [120, .3], [160, .7], [230, .6], [285, .3], [300, 0], [530, 0], [600, .3], [690, .6], [800, .5], [840, .05], [930, .1], [1060, .4], [1160, .3], [1250, .1], [1e9, .1]];
+const GULLS = [[0, .5], [60, 1], [120, 1], [170, .3], [250, .3], [300, .1], [1e9, .1]];
+const BIRDS = [[0, 1], [70, .3], [150, 1], [240, .8], [290, 0], [535, 0], [580, .5], [700, .9], [800, .8], [840, .2], [930, 0], [1250, 0], [1335, .5], [1e9, .5]];
+const OWLS = [[0, 0], [310, 0], [325, 1], [400, 1], [430, .3], [500, .3], [525, 0], [940, 0], [960, .6], [1060, .8], [1150, 0], [1e9, 0]];
 
 /**
  * Things that stay where they are. at: names of places. near: this close it does not get louder. far: from here on it cannot be heard. timed: runs with the beat of the music.
  * also: a single sound that comes from there now and then: [name, how many kinds, seconds between them from, to, how loud].
  */
 const SOURCES = [
-  { name: 'lathe', at: ['shed'], near: 8, far: 40, loud: .10, timed: true, also: ['file', 3, 4, 10, .10] },
-  { name: 'belt', at: ['redo', 'shop'], near: 8, far: 42, loud: .15, timed: true },
-  { name: 'fire', at: ['west', 'sauna'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
-  { name: 'market', at: ['market'], near: 8, far: 48, loud: .17 },
+  { name: 'lathe', at: ['workshop'], near: 8, far: 40, loud: .10, timed: true, also: ['file', 3, 4, 10, .10] },
+  { name: 'belt', at: ['city', 'market'], near: 8, far: 42, loud: .15, timed: true },
+  { name: 'fire', at: ['sauna'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
+  { name: 'market', at: ['town'], near: 8, far: 48, loud: .17 },
 ];
 /** Single calls. every: seconds between them. away: meters. where: tells how much of it there is, 0 to 1. */
 const CALLS = [
@@ -54,7 +56,7 @@ export class Around {
     this.quiet.connect(desk.world);
     const long = 8 * BEAT, inTime = () => ((music.beat % 8 * BEAT - (music.next - desk.now)) % long + long) % long;                   // machines run in loops of two bars
     const open = (name, hall, options) => new Loop(desk, name, this.quiet, { hall, ease: .5, ...options });
-    this.water = { sea: open('sea', .10), surf: open('sea', .10), river: open('river', .12), brook: open('brook', .14) };
+    this.water = { sea: open('sea', .10), surf: open('sea', .10), river: open('river', .12) };
     this.air = { wind: open('wind', .10), leaves: open('leaves', .10) };
     this.things = SOURCES.map(source => ({ ...source, sound: open(source.name, .22, source.timed && { from: inTime }), wait: 2, much: 0, side: 0 }));
     this.calls = CALLS.map(call => ({ ...call, wait: mix(...call.every, Math.random()) }));
@@ -64,15 +66,13 @@ export class Around {
   /** What it needs at the start of the road. The rest is made when the car comes near. */
   static get recordings() { return ['sea', 'wind', 'gull:0', 'bird:0', 'bird:1', 'bird:2', 'leaves', 'gull:1', 'gull:2']; }
 
-  /** info: island.json, for the places, the coast and the stream. */
+  /** info: island.json, for the places, the coast and the lakes. */
   settle(info) {
     this.places = info?.places ?? {};
-    // The arm of the sea in the west lies still under its bridge, waves only break on the outside.
-    const calm = ([x, z]) => x > -62 && x < -36 && z > -24 && z < 36, coast = (info?.coast ?? []).filter((_, i) => i % 2 === 0), stream = info?.stream ?? [];
-    this.shores = {
-      sea: coast.filter(point => !calm(point)), river: coast.filter(calm),
-      brook: stream.filter(([x]) => x > -16), ice: stream.filter(([x]) => x < -16),                // higher up it is frozen
-    };
+    // The arm of the sea at the arctic town lies still under its bridge, like the lakes, and waves only break on the outside. The lake in the forest is frozen.
+    const calm = ([x, z]) => x > -5 && x < 21 && z > -12 && z < 49, coast = (info?.coast ?? []).filter((_, i) => i % 2 === 0), lakes = info?.lakes ?? [];
+    const around = ({ at: [x, z], rx }) => [0, 1, 2, 3].map(i => [x + Math.cos(i * Math.PI / 2) * rx * .7, z + Math.sin(i * Math.PI / 2) * rx * .5]);
+    this.shores = { sea: coast.filter(point => !calm(point)), river: [...coast.filter(calm), ...lakes.filter(({ frozen }) => !frozen).flatMap(around)], ice: lakes.filter(({ frozen }) => frozen).flatMap(around) };
   }
 
   /** Direction and distance of a point, for somebody who sits in the car: [meters, -1 left to 1 right]. */
@@ -105,13 +105,12 @@ export class Around {
   listen({ s, night, winter, wind = along(WIND, s), far = 0 }) {
     const { desk, water, air, shores } = this, { y } = this.ear, fade = (d, near, end) => (near / Math.max(d, near)) ** .9 * (1 - smooth(near, end, d));
     const [coast, seaSide] = this.shore(shores.sea), [channel, riverSide] = this.shore(shores.river);
-    const [stream, brookSide] = this.shore(shores.brook), [frozen] = this.shore(shores.ice);
+    const [frozen] = this.shore(shores.ice);
     const below = Math.hypot(coast, 3 * Math.max(0, y - 1.5));                                    // from high up the waves are far away
     const sea = mix(.15, .08, smooth(20, 45, s)) * fade(below, 13, 60) + .045 * far;
     water.sea.set(sea, 1, seaSide * .6);
     water.surf.set(sea * .7, .81, seaSide * .6 - .3);                                             // the same waves once more, slower: together they take minutes to repeat
     water.river.set(.10 * fade(channel, 5, 26), 1, riverSide * .7);
-    water.brook.set(.15 * fade(stream, 4, 30), 1, brookSide * .8);
 
     const gust = clamp(wind * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
     air.wind.set(.15 * gust + .06 * far, mix(.86, 1.12, gust / 1.4), .12 * Math.sin(s / 9));
