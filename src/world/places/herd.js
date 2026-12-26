@@ -3,6 +3,7 @@ import * as T from 'three';
 
 const ONE = new T.Vector3(1, 1, 1);
 const MOVED = .5;                                      // meters. After that the light around an animal is looked up again
+const SEEN = 300;                                      // a part of an animal, such as an ear, is drawn up to so many times its own radius away
 
 /**
  * All parts of a kind, each one after the part it hangs on: deer_body, deer_head, deer_ear_l ... A part turns around the point where it rests.
@@ -19,7 +20,8 @@ function partsOf(kind, nodes, count) {
       mesh.frustumCulled = mesh.visible = false;
       return mesh;
     });
-    const part = { name: node.name.slice(kind.length + 1), up, joint: up ? node.position.clone() : new T.Vector3(), matrix: new T.Matrix4(), meshes };
+    const far = SEEN * Math.max(...meshes.map(({ geometry }) => (geometry.boundingSphere ?? (geometry.computeBoundingSphere(), geometry.boundingSphere)).radius));
+    const part = { name: node.name.slice(kind.length + 1), far, up, joint: up ? node.position.clone() : new T.Vector3(), matrix: new T.Matrix4(), meshes };
     parts.push(part);
     for (const child of node.children) if (!child.isMesh) add(child, part);
   };
@@ -46,19 +48,19 @@ export function makeHerd({ place: { nodes, models }, list, look, lamplight }) {
   /** Nobody is in the picture any more. */
   function clear() { for (const mesh of meshes) { mesh.count = 0; mesh.visible = false; } }
 
-  /** One more animal in the picture, where it is now and how it holds itself. */
-  function show(animal) {
+  /** One more animal in the picture, where it is now and how it holds itself. distance: meters to the eye. If somebody of its kind is close, all of them have their ears. */
+  function show(animal, distance) {
     const { kind, at, yaw, pose, lit } = animal, { parts, drawn } = kinds[kind], number = parts[0].meshes[0].count, fresh = drawn[number] !== animal || !(lit.distanceTo(at) < MOVED);
     if (fresh) { lamplight(at.x, at.z, sky, lamp); lit.copy(at); drawn[number] = animal; }
     stand.makeRotationY(yaw).setPosition(at);
-    for (const { name, up, joint, matrix, meshes } of parts) {
+    for (const { name, up, joint, matrix, meshes, far } of parts) {
       matrix.compose(spot.addVectors(joint, pose[name].shift), turn.setFromEuler(pose[name]), ONE).premultiply(up ? up.matrix : stand);
       for (const mesh of meshes) {
         mesh.setMatrixAt(number, matrix);
         mesh.instanceMatrix.needsUpdate = true;
         if (fresh) mesh.geometry.attributes.lampThere.setXYZ(number, lamp.x, lamp.y, lamp.z).needsUpdate = true;
         mesh.count = number + 1;
-        mesh.visible = true;
+        mesh.visible ||= distance < far;
       }
     }
   }

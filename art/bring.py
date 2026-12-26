@@ -135,8 +135,8 @@ def rough_rock(p, long=3.2, deep=.6, clear=(1.2, 4.)):
 
 # Trees that came along with places of the first island and stand in the middle of a new picture: chapter, x, y, and where to instead (None: gone)
 STEPS = [('arctic', -3.8, -45.0, None),               # the birch in front of the open door
-         ('arctic', -7.0, -44.0, None),               # the spruce in front of her lantern
-         ('arctic', -9.5, -31.2, None), ('arctic', -8.7, -34.6, None)]            # and two beside her way: the snow is empty there
+         ('arctic', -7.0, -44.0, None),               # the spruce in front of a lantern
+         ('arctic', -9.5, -31.2, None), ('arctic', -8.7, -34.6, None)]            # and two beside the way to it: the snow is empty there
 # What a single picture has to do without gets a node of its own: chapter, name, x0, x1, y0, y1. See WITHOUT in paint/acts.mjs
 APART = [('market', 'stall', 41.4, 45.8, 95.2, 99.8)]  # the roof of this stall lies right below the camera of the ring
 # Light that only the painting needs: chapter, x, y, z, how far it reaches, its color, how strong
@@ -162,6 +162,20 @@ def warm_line(p, top='#ffa27d', side='#ff8c58', lamp='#ffb866', step=4.5):
         if not mine: continue
         x, y, z, _ = island.road_at(float(s)); n = min(mine, key=lambda k: np.hypot(*(ways[k] - (x, y)))); at = p.nodes[n]['at']
         p.meta['lamps'].append(dict(node=n, at=[round(float(v), 3) for v in (x - at[0], y - at[1], z + 1.7 - at[2])], r=8.5, c=[round(v, 4) for v in lin(lamp)], p=2.4, size=.01, halo=0, down=0))
+# A chapter that is a whole town comes in two halves. From afar the browser draws a place as one shape (see sight.js), so while the car is in one half, the other half costs hardly anything.
+# there: which bodies belong to the second one (its name). parts: how its moving parts begin that rest nowhere in particular. stay: points that belong to the first one wherever they are
+HALVES = {'arctic': dict(name='snowtown', there=lambda x, y: (y < 12.6) & (x > 9) | (x > 3) & (y < -30.4) & (y > -39), parts=('skate',), stay=('husky',))}
+def halve(id, p):
+    import copy; two = HALVES[id]; there = two['there']; q = copy.deepcopy(p); acts = p.meta.get('acts', []); at = lambda n: np.array(p.nodes[p.top(n)]['rest'])[:3, 3]
+    second = {n for n in p.nodes if n != 'static' and (n.startswith(two['parts']) or np.hypot(*at(n)[:2]) > .01 and bool(there(*at(n)[:2])))}
+    for one, mine, yes in ((p, set(p.nodes) - second, False), (q, second | {'static'}, True)):
+        for n in set(one.nodes) - mine: one.nodes.pop(n); one.data.pop(n, None)
+        d = one.data['static']; of, middle = one.bodies(d['P']); on = np.repeat((there(middle[:, 0], middle[:, 1]) == yes)[of], 3); one.data['static'] = {k: v[on] for k, v in d.items()}
+        def here(t): n = t.get('node', 'static'); return n in mine if n != 'static' else (bool(there(*t['at'][:2])) and not str(t.get('id', '')).startswith(two['stay'])) == yes
+        for key in ('lamps', 'windows', 'panels', 'solids', 'spots', 'floors'): one.meta[key] = [t for t in one.meta[key] if here(t)]
+    p.meta['acts'] = [a for a in acts if a['node'] not in second]; q.meta['acts'] = [{**a, 'when': id if a.get('when') == 'ring' else a.get('when')} for a in acts if a['node'] in second]      # its stop is that of the chapter
+    return two['name'], q
+
 def aside(id, spots):
     import island; out = []
     for s in spots:
@@ -184,13 +198,16 @@ def convert(id):
     if missing: print('  no such trees here:', missing)
     if id in FILLERS: p.meta['spots'] = sight.thin(p.meta['spots'], id); gone = sight.hiding(p.meta['spots']); p.meta['spots'] = [s for i, s in enumerate(p.meta['spots']) if i not in gone]; gone and print('  trees out of the picture:', gone)
     for w in p.meta.get('windows', []): w['lit'] = 1 if w['lit'] >= .95 else w['lit']                            # a single dark pane in a small house is a mistake, in a tower it is life
-    p.meta.pop('later', None); p.meta['later'] = False; p.write('ch_' + id); off = [n for n in p.nodes if n != 'static']; print(f'  {len(off)} parts that move, {len(p.meta.get("acts", []))} acts')
+    p.meta.pop('later', None); p.meta['later'] = False
+    if id in HALVES: name, q = halve(id, p); q.write('ch_' + name)
+    p.write('ch_' + id); off = [n for n in p.nodes if n != 'static']; print(f'  {len(off)} parts that move, {len(p.meta.get("acts", []))} acts')
 
+def halves(ids): return [k for id in ids for k in ((id, HALVES[id]['name']) if id in HALVES else (id,))]
 def occupied(ids):
     """How much of the ground is under a chapter: 1 where something stands or lies, on the grid of the island."""
     import island; from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt
     N, S = island.N, island.SIZE; im = Image.new('L', (N, N)); pen = ImageDraw.Draw(im); at = lambda v: (v + S / 2) / S * N
-    for id in ids:
+    for id in halves(ids):
         A, J = np.load(os.path.join(BUILD, f'ch_{id}.npz')), json.load(open(os.path.join(BUILD, f'ch_{id}.json')))
         for n, info in J['nodes'].items():
             if n + '/P' not in A or n.startswith('clear'): continue
@@ -201,7 +218,7 @@ def occupied(ids):
 if __name__ == '__main__':
     arg = [a for a in sys.argv[1:] if not a.startswith('--')]; now = json.load(open(LIST)) if os.path.exists(LIST) else []; os.makedirs(ASIDE, exist_ok=True)
     if '--out' in sys.argv:
-        for id in arg:
+        for id in halves(arg):
             for f in (f'ch_{id}.npz', f'ch_{id}.json'): os.path.exists(os.path.join(BUILD, f)) and os.remove(os.path.join(BUILD, f))
             for f in (f'ch_{id}.bin', f'ch_{id}.json'): g = os.path.join(WEB, 'models', f); os.path.exists(g) and os.remove(g)
         now = [n for n in now if n not in arg]

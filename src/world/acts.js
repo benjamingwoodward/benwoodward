@@ -57,7 +57,7 @@ function counted({ start = 0, end = 0, seconds = 4, clock, digits = 0, before = 
   return clock ? `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}` : before + String(n).padStart(digits, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + after;
 }
 
-/** stage: see stage.js. clock: see clock.js. calm: the visitor prefers less motion, so what moves only once has moved already. */
+/** stage: see stage.js. clock: see clock.js. calm: the visitor prefers less motion. */
 export function makeActs({ stage, clock, calm }) {
   const places = [], now = { at: new T.Vector3(), turn: new T.Quaternion(), size: 1, shows: true, ink: 1, there: null }, matrix = new T.Matrix4(), more = new T.Matrix4(), scale = new T.Vector3();
   let time = 0, picture = 0;
@@ -66,19 +66,21 @@ export function makeActs({ stage, clock, calm }) {
     const { entry, nodes } = place, own = place.name.replace(/^ch_/, ''), parts = new Map(), glows = new Map(), counts = [], lights = [], moves = id => !!entry.nodes[id]?.moves;
     /**
      * The seconds that count for an act: since it has begun, or, if it never begins, simply the time. until: a road meter. From `when` to there it goes along with the car,
-     * forward and back. still: 'first' for what stays as it was in the beginning if somebody prefers less motion.
+     * forward and back. If somebody prefers less motion, nothing is seen moving: what begins at a ring has happened as soon as the picture changes to its view, and what begins at
+     * a meter of the road has always happened. still: 'first' for what stays as it was in the beginning, or the second after the stop whose picture tells it best.
      */
     const timeOf = ({ when, until, wait = 0, phase = 0, do: what, loop, seconds = 1, still }) => {
       if (until !== undefined) return () => clamp((clock.s - when) / (until - when)) * seconds;
       const begun = when === undefined || when === null ? null : clock.since(own, when, true), once = what === 'count' || what === 'keys' && !loop || what === 'path' && loop === false;
-      if (calm && begun && once) return () => (still === 'first' ? NEVER : LONG);
+      if (calm && begun && once) return still === 'first' ? () => NEVER : typeof when === 'number' ? () => LONG : () => (begun() < 0 ? NEVER : typeof still === 'number' ? still - wait : LONG);
       const t = begun ? () => begun() - wait : () => time + phase;
       return what === 'keys' && loop ? () => Math.max(t(), 0) % loop : t;
     };
     for (const act of entry.acts ?? []) {
-      const { node, keys = [] } = act, t = timeOf(act), light = trackOf(keys, 'light'), dark = trackOf(keys, 'dark');
+      const { node, keys = [] } = act, t = timeOf(act), light = trackOf(keys, 'light'), dark = trackOf(keys, 'dark'), aurora = trackOf(keys, 'aurora');
+      if (act.shadow === false) nodes[node]?.traverse(({ userData }) => { userData.shadow = false; });
       if (act.do === 'count') counts.push({ act, t });
-      else if (node === 'static') lights.push(() => [light ? light(t()) : 1, dark ? dark(t()) : 0]);
+      else if (node === 'static') lights.push(() => [light ? light(t()) : 1, dark ? dark(t()) : 0, aurora ? aurora(t()) : 1]);
       else if (nodes[node]) {
         if (light) glows.set(node, () => light(t()));
         if (!moves(node) || !KINDS[act.do]) continue;
@@ -104,10 +106,15 @@ export function makeActs({ stage, clock, calm }) {
     for (const { node, rest, acts, hands } of parts) {
       now.at.set(0, 0, 0); now.turn.identity(); now.size = now.ink = 1; now.shows = true; now.there = null;
       for (const { change, t } of acts) change(now, t());
+      for (const { size, ink } of hands) { now.ink *= ink; if (size <= 0) now.shows = false; }
       node.visible = now.shows;
       if (node.userData.ink !== now.ink) { node.userData.ink = now.ink; for (const { geometry } of node.children) if (geometry) geometry.userData.ink = now.ink; }
       if (now.there) matrix.copy(node.parent.matrixWorld).invert().multiply(now.there); else matrix.compose(now.at, now.turn, scale.setScalar(now.size)).premultiply(rest);
-      for (const { at, turn } of hands) if (turn.x || turn.y || turn.z || at.x || at.y || at.z) matrix.multiply(more.makeRotationFromEuler(turn).setPosition(at));
+      for (const { at, turn, by, size } of hands) {
+        if (turn.x || turn.y || turn.z || at.x || at.y || at.z) matrix.multiply(more.makeRotationFromEuler(turn).setPosition(at));
+        if (size !== 1) matrix.scale(scale.setScalar(Math.max(size, .001)));
+        if (by.x || by.y || by.z) matrix.premultiply(more.makeTranslation(by));
+      }
       if (matrix.equals(node.matrix)) continue;
       node.matrix.copy(matrix);
       node.matrixWorldNeedsUpdate = true;
@@ -129,14 +136,21 @@ export function makeActs({ stage, clock, calm }) {
       time += dt; picture = (picture + 1) % SELDOM;
       for (const one of places) if (one.turn === picture || one.place.box.distanceToPoint(eye) < FAR) pose(one);
     },
-    /** How much light this chapter has switched on, and how dark it has made itself: { light, dark }, 0 to 1. */
-    light(id) { const list = places.find(({ own }) => own === id)?.lights.map(ask => ask()) ?? []; return { light: Math.min(1, ...list.map(([light]) => light)), dark: Math.max(0, ...list.map(([, dark]) => dark)) }; },
+    /** How much light this chapter has switched on, how dark it has made itself, and how strong its northern lights are: { light, dark, aurora }, 0 to 1. */
+    light(id) {
+      const list = places.find(({ own }) => own === id)?.lights.map(ask => ask()) ?? [];
+      return { light: Math.min(1, ...list.map(([light]) => light)), dark: Math.max(0, ...list.map(([, dark]) => dark)), aurora: list.reduce((all, [, , aurora]) => all * aurora, 1) };
+    },
     /**
-     * For the modules in places/: moves a part by hand, on top of what its model says. Returns { at (meters), turn (radians) }, to be changed whenever they like, in the axes of the browser:
-     * x to the right, y up, z toward somebody who stands in front of it. Undefined if the model has no such part that moves. A part that nothing else moves has the act 'free'.
+     * For the modules in places/: moves a part by hand, on top of what its model says. Returns something to be changed whenever they like:
+     *   at (meters), turn (radians)   in the axes of the browser: x to the right, y up, z toward somebody who stands in front of it
+     *   size                          so many times as large, 0 hides it
+     *   ink                           only this share of its triangles is there, 0 to 1, in the order in which the model has made them
+     *   by (meters)                   the same as `at`, but on the island: x to the east, y up, z to the south, however the part is turned
+     * Undefined if the model has no such part that moves. A part that nothing else moves has the act 'free'.
      */
     hand(place, id) {
-      const part = places.find(one => one.place === place)?.parts.find(one => one.id === id), hand = { at: new T.Vector3(), turn: new T.Euler(0, 0, 0, 'YXZ') };
+      const part = places.find(one => one.place === place)?.parts.find(one => one.id === id), hand = { at: new T.Vector3(), turn: new T.Euler(0, 0, 0, 'YXZ'), by: new T.Vector3(), size: 1, ink: 1 };
       return part && part.hands.push(hand) && hand;
     },
     /** For tests. */

@@ -12,15 +12,15 @@ const LEANS = .9;                                      // of the way that it is 
 const LAST = 4;                                        // meters before a ring from which on the car finds its place there by itself, see `stop` in drive.js
 const LOOKS = 6.5;                                     // meters before a ring where the camera sets off to its view: a good two seconds
 const BRAKES = 5.6, BACKS = 4, EASILY = 2.6, STAYS = .4, SLOW = 6.6, CALMS = 24;                          // at the exit: how hard it brakes, how fast it backs up and how softly that ends, seconds until it sets off again, and then so slowly for so many meters
-const BEFORE = 40, FAR = 8;                            // meters of road before the exit that belong to the wrong way, and how far from the road it cannot find back by itself
+const BEFORE = 40, FAR = 8, LEVEL = 3;                 // meters of road before the exit that belong to the wrong way, and how far beside the road, or above or below it, it cannot find back by itself
 const HELD = 3, CRAWLS = .4, ASTRAY = 2;               // so many seconds slower than this, or so many meters beside the road: then it does not find back by itself, and is put there
 const PASSES = 2, TEMPTED = 1.8;                       // meters after which it forgets what has tempted it, and how it slows down for that, in m/s2
 const LONGER = 3;                                      // seconds that it stays longer at a ring, as long as a line that belongs there still waits to be said
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
-/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. */
-export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock }) {
+/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. leftAt(): the road meter where the car was on the main road last. */
+export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock, leftAt }) {
   const { car } = drive, { on, tell } = makeEvents(), limits = limitsOf(road, paces);
   const wrong = wrongWay(road, exit);                  // the road up to the exit, and then straight on
   let active = false, patient = false, s = 0, next = 0, pace = 0, waits = 0, along = 0, slow = 0;       // patient: at every ring it waits for goOn(). pace: how fast it would like to go. along: meters of the wrong way
@@ -84,11 +84,12 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     return follow(dt);
   }
 
-  /** From where the car is, to the end of the road. */
+  /** From where the car is, to the end of the road. From a side lane, or from far out, it goes back to where it has left the road: another part of the road may pass close by, high above. */
   function begin() {
-    const spot = road.nearest(car.x, car.z);
-    if (spot.distance > FAR || Math.cos(car.yaw - road.at(spot.s).yaw) < 0) drive.rescue();
-    phase = 'road'; held = 0; astray = false; s = spot.s; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
+    const spot = road.nearest(car.x, car.z), there = road.at(spot.s), isFar = spot.distance > FAR || Math.abs(there.y - car.y) > LEVEL;
+    s = isFar ? leftAt() : spot.s;
+    if (isFar || Math.cos(car.yaw - there.yaw) < 0) drive.rescue(s);
+    phase = 'road'; held = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
     turned = s > exit.at - BEFORE / 2;
     next = chapters.findIndex(chapter => chapter.s > s + 1);
   }

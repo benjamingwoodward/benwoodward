@@ -12,12 +12,14 @@ import { createLook } from './look/index.js';
 import { makeLoose } from './loose.js';
 import { makeOverview } from './overview.js';
 import { makePanels } from './panels.js';
+import { makeParcel } from './parcel.js';
 import { makeLife } from './places/index.js';
 import { makeQuality } from './quality.js';
 import { makeRoad } from './road.js';
 import { collect } from './solids.js';
 import { ageAt } from './story.js';
 import { loadSurface } from './surface.js';
+import { makeCopies } from './toys/copies.js';
 import { looksOf, viewOf } from './views.js';
 import { openView } from './view.js';
 
@@ -47,15 +49,15 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
  *   lower: so many steps less than the device seems to be able to do, see quality.js
  *   clock: see clock.js. It goes on when the island has to be built again
  *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side }, see shortcuts.js
- *   play: lets a sound be heard, see sound.js
+ *   play: lets a sound be heard. sound: { hush, still, shelter, lower }, all of them see sound.js
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, ...options }) {
+export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, ...options }) {
   const tour = calm || frugal || spot?.s > START ? null : tourOf(chapters[0]);           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
   const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
-  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
+  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, leftAt: () => at.s }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
   props.seen = chase.sees;
   look.follow?.({ drive, road });
@@ -63,7 +65,8 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   const sees = ({ x, y, z }, radius, far) => chase.sees(x, y, z, radius, far), behind = makeBehind({ camera, floor: drive.floor, solids });
   clock.forget();
-  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  const deal = chapters.find(({ id }) => id === 'market').s, copies = makeCopies({ stage, look, lamplight, sees, add: view.add, renew: view.renew }), parcel = makeParcel({ stage, look, copies, car, drive, chase, play, calm, passed: (spot?.s ?? HOME) > deal });
+  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -85,7 +88,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const film = makeFilm({ stage, road, car, chase });
 
   let at = { ...road.nearest(car.x, car.z, spot?.s ?? HOME), on: true }, heard = at, jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
-  let held = null, ring = null, rests = 0;             // the chapter at whose ring the car is held, see arrival.js, the one whose view belongs in the picture, and for how many seconds the visitor has been standing
+  let held = null, ring = null, quiet = null, rests = 0;             // the chapter at whose ring the car is held, see arrival.js, the one whose view belongs in the picture, a quiet place away from the road that has a view too, and for how many seconds the visitor has been standing
   let place = null, looks = [], looked = 0;            // the chapter that the car is at or comes to, and from where its view looks at it, in a window of which shape
   stage.carModel.pose(car);
   const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => { view.quality(level); loose.quality(level); view.resize(size, scale); });
@@ -110,9 +113,9 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     return held ?? (rests > RESTS && at.on && chapters.find(({ s }) => Math.abs(s - at.s) < AT) || null);
   }
   function showPlace(dt, hands) {
-    const now = ringNow(dt, hands), shown = now && views.get(now.id);
-    if (now !== ring) { ring = now; chase.show(shown); }
-    shown?.fit(size.width / size.height, clock.ring(now.id)?.time ?? 0);
+    const now = ringNow(dt, hands), stand = now || auto.active ? null : life.stands(rests), shown = now ? views.get(now.id) : stand && stand.view;
+    if (now !== ring || stand !== quiet) { ring = now; quiet = stand; chase.show(shown); }
+    shown?.fit(size.width / size.height, now ? clock.ring(now.id)?.time ?? 0 : rests - stand.after);
   }
 
   // ---------------------------------------------------------------- the exit that "Drive for me" misses
@@ -136,21 +139,21 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   // ---------------------------------------------------------------- the light that the places themselves switch on and off
 
-  const dims = { light: 1, dark: 0, calm: 1 };
+  const dims = { light: 1, dark: 0, aurora: 1, calm: 1 };
   function dim() {
-    dims.light = 1; dims.dark = 0;
+    dims.light = dims.aurora = 1; dims.dark = 0;
     chapters.forEach(({ id, from }, i) => {
       const to = chapters[i + 1]?.from ?? Infinity, part = (from ? smooth(from - DIMS, from + DIMS, at.s) : 1) * (to < Infinity ? 1 - smooth(to - DIMS, to + DIMS, at.s) : 1);
       if (part < .001) return;
-      const { light, dark } = acts.light(id);
-      dims.light *= mix(1, light, part); dims.dark = Math.max(dims.dark, dark * part);
+      const { light, dark, aurora } = acts.light(id);
+      dims.light *= mix(1, light, part); dims.dark = Math.max(dims.dark, dark * part); dims.aurora *= mix(1, aurora, part);
     });
     dims.calm = mix(1, CALM, smooth(0, 1, clock.ring(summit.id)?.time ?? 0) * (1 - smooth(...TOP, Math.abs(summit.s - at.s))));
     view.dim(dims);
   }
 
   return {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, acts, panels, views,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, acts, panels, views, parcel,
     /** What plays with the visitor, see toys/. The surprises of the new island are not there yet. */
     toys: null,
     /** Where the car is along the main road: { s, side, distance, on }. on: false beside it, and then s is the last meter that it was on. Beyond the exit that it misses it is still at the exit. */
@@ -174,6 +177,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       cuts = car.cuts; jumped = true;
       at = heard = { ...road.nearest(car.x, car.z, s), on: true };
       clock.jump(chapter, s);
+      if (s < deal) parcel.forget();
       auto.again();
     },
     /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
@@ -190,12 +194,13 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (hands.horn && !honking) life.honk();
       honking = hands.horn;
       life.tick(dt);
+      parcel.update(dt);
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
       showPlace(dt, hands);
     },
     /** Moves the camera on, after everything else. wish: see chase.js. */
-    follow(dt, wish) { chase.update(dt, followed(dt), wish); },
+    follow(dt, wish) { chase.update(dt, followed(dt), wish); copies.update(camera); },
     /** Paints what is around the car, and the place that comes next, with the open sea behind it. From the end of the road one sees the whole island. Call it in every frame in which the car is on the road. */
     paint() {
       const next = chapters.find(({ s }, i) => at.s > (i ? s - EXPECTS : -1) && at.s < s + NEAR);

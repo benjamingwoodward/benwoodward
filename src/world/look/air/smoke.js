@@ -17,7 +17,7 @@ const KINDS = {
 };
 /** Plumes that are not of the usual size, by the place and the name of the spot, or else by its kind. spread: how far from the middle it rises, in meters, as from a tub. thin: how much less paint. */
 const SPECIAL = {
-  'ch_arctic smoke-boat': { size: .4, thin: .8 }, 'ch_arctic smoke-fire': { size: .55, thin: .7 }, 'ch_campfire smoke-fire': { size: .55, thin: .7 },
+  'ch_snowtown smoke-boat': { size: .4, thin: .8 }, 'ch_arctic smoke-fire': { size: .55, thin: .7 }, 'ch_campfire smoke-fire': { size: .55, thin: .7 },
   'ch_newyork steam1': { size: 1.4, spread: .5 }, 'ch_newyork steam2': { size: 1.4, spread: .5 },
   'ch_vancouver steam1': { size: .6, thin: .9 },
 };

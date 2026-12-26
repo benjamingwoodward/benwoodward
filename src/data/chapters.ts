@@ -86,7 +86,7 @@ export const chapters: Chapter[] = [
   {
     id: "market", title: "The first dollar", place: "Marketplace", years: "Ages 10–19", age: "Ages 10 to 19", from: 210, s: 246, seconds: 6.2,
     view: { eye: [42, 13, -95], look: [56.4, 8.6, -112], lens: 44, then: { eye: [43.5, 9.2, -102.8], look: [54.7, 8.7, -112.2], lens: 44, from: 0.2, to: 1.5 }, tall: { eye: [41, 9.6, -99.5], look: [52.5, 9.6, -112.2], lens: 46 } },
-    glances: [{ from: 212, to: 233, at: [39.4, 8.2, -109], much: 0.45 }, { from: 248, to: 264, at: [63.6, 7.6, -101.6], much: 0.6 }],
+    glances: [{ from: 212, to: 233, at: [39.4, 8.2, -109], much: 0.45 }, { from: 248, to: 264, at: [63.6, 7.6, -101.6], much: 0.6 }, { from: 266, to: 298, at: [84, 27, -73], much: 0.35, lens: 56 }],
     beats: [
       { s: 225, text: "My first business operated out of an elementary school backpack. Gummies. Limited inventory. Excellent distribution.", short: "My first business operated out of an elementary school backpack. Gummies. Excellent distribution." },
       { after: 2, text: "At fifteen, I started an e-commerce company and grew it to five figures." },
@@ -97,7 +97,7 @@ export const chapters: Chapter[] = [
   {
     id: "arctic", title: "The Arctic Circle", place: "Arctic", years: "2022–2024", age: "Ages 19 to 21", from: 300, s: 448, seconds: 7.8,
     view: { eye: [-15.5, 3.6, 52.5], look: [-2.6, 5.6, 36], lens: 47, then: { eye: [-8.9, 3.2, 51.8], look: [-2, 4.4, 41.2], lens: 42, from: 2.3, to: 3.5 } },
-    glances: [{ from: 346, to: 371, at: [36, 2.4, -25], much: 0.45 }],
+    glances: [{ from: 346, to: 371, at: [36, 2.4, -25], much: 0.45 }, { from: 392, to: 416, at: [-9, 2.5, 20], much: 0.45 }],
     beats: [
       { s: 320, text: "At nineteen, I gave two years to serve as a missionary. I expected South America. I got Finland." },
       { s: 372, text: "I learned Finnish, lived on the Arctic Circle and spent thousands of hours talking to strangers who generally preferred not to talk to strangers." },

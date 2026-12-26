@@ -8,14 +8,19 @@
 //   bump(solid, speed)  the car has hit something that belongs to the place
 //   touch               { 'arm claw': (name, at) => ... }: somebody touches a part whose name begins like one of these. name: which part, at: the point
 //   things              [{ at, r, touch(at) }]: the same for what is no part of the model. A ball around the point `at`. With photo: 'drawing' instead of touch, this photo opens
+//   stands              [{ at, r, after, view }]: who has been standing still so near to the point `at` (r: in meters) for so many seconds sees this view, like those of the chapters, see ../views.js
 //
 // Life is decoration. If something goes wrong in one place, only this place stands still, and the visit goes on.
 import * as T from 'three';
+import { viewOf } from '../views.js';
 import * as animals from './animals.js';
+import * as arctic from './arctic.js';
 import * as cities from './cities.js';
+import * as market from './market.js';
+import * as snowtown from './snowtown.js';
 import * as workshop from './workshop.js';
 
-const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop };                           // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
@@ -37,8 +42,12 @@ function makeMovable(object) {
 
 /**
  * world: what every module gets, besides the words for its own place below.
- *   car, road, solids   see drive.js, road.js and solids.js
+ *   car, drive, road, solids   see drive.js, road.js and solids.js
+ *   chase               the camera behind the car, see ../chase.js
  *   play(name, { at })  lets a sound be heard from a point
+ *   sound               { hush, still, shelter, lower }: what the music, the machines, the wind and the horn do here, see ../sound.js
+ *   parcel              what rides in the trunk, see ../parcel.js
+ *   copies              small models of packs that nobody has met yet, see ../toys/copies.js
  *   add(object)         puts something new into the picture
  *   look, lamplight     for modules that make copies, see loose.js
  *   sees(point, r)      is a ball of this radius in the picture right now?
@@ -68,7 +77,11 @@ export function makeLife(stage, world) {
       /** Are the parts drawn one by one right now? From further away the whole place is one mesh, and nothing in it moves. */
       apart: () => place.view?.near ?? true,
     };
-    try { lives.push({ place, life: words.life = module.create(words), there: false, distance: Infinity }); } catch (error) { report(place, error); }
+    try {
+      const life = words.life = module.create(words);
+      life.stands = life.stands?.map(one => ({ ...one, view: viewOf(one.view, world) }));
+      lives.push({ place, life, there: false, distance: Infinity });
+    } catch (error) { report(place, error); }
     place.stirred = true;
   }
 
@@ -95,6 +108,11 @@ export function makeLife(stage, world) {
         if (there !== one.there) { one.there = there; ask(one, there ? 'enter' : 'leave'); }
         if (one.distance < AROUND) ask(one, 'tick', dt, 1 - one.distance / AROUND);
       }
+    },
+    /** What somebody sees who has been standing here for so many seconds without doing anything: one of the `stands` of a place, or null. */
+    stands(seconds) {
+      const near = lives.filter(({ life, distance }) => life.stands && distance < CLOSE).flatMap(({ life }) => life.stands);
+      return near.find(({ at, r, after }) => seconds > after && Math.hypot(car.x - at.x, car.z - at.z) < r) ?? null;
     },
     begin() { for (const one of lives) if (distanceTo(one.place) < AROUND) ask(one, 'begin'); },
     honk() {

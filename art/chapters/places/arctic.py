@@ -43,22 +43,30 @@ def drift_at(x, y): return max(ground(x + a, y + b_) for a in (-.35, 0, .35) for
 def top(x, y): return drift_at(x, y) + .03 if y > 30 and x > 25 else ground(x, y) + .05
 
 # ---------------------------------------------------------------- people and what they carry
-def pair(name):
-    """Two young men in dark overcoats with a lantern each, seen from behind, one half a step ahead. They look like everybody who goes from door to door in winter."""
-    with K.part(name, 0, 0, 0), K.at(k=1.08):
-        for x, y, coat, scarf, cap, lit in ((.25, .40, '#33425c', 'red', '#33425c', 1), (-.25, -.40, '#4a4152', 'candle', '#5b4636', 0)):
-            with K.at(x, y, 0):
-                for s, d in ((-1, .13), (1, -.11)): K.box(.15, .30, .13, at=(s * .11, d, 0), col='#3a2a2a', b=.03); K.tube([(s * .10, d - .06, .10), (s * .09, 0, .56)], .075, col='#26323f', n=6, m='cloth')
-                K.lathe([(0, .46), (.28, .43), (.26, .80), (.22, 1.12), (.24, 1.32), (.13, 1.44), (0, 1.46)], col=coat, m='cloth', n=12)
-                K.ball(.15, at=(0, .03, 1.58), k=(1, 1, 1.08), col='rose', n=2); K.ball(.165, at=(0, 0, 1.66), k=(1, 1.02, .82), col=cap, n=2, m='cloth')
-                K.tube([(-.15, .03, 1.40), (0, .17, 1.35), (.15, .03, 1.40), (.02, -.18, 1.38), (-.15, .03, 1.40)], .08, col=scarf, n=6, m='cloth'); K.box(.15, .06, .46, at=(.07, -.23, .92), col=scarf, b=.02, m='cloth')
-                far = 1 if lit else -1
-                K.tube([(far * .19, .02, 1.26), (far * .33, .10, 1.06), (far * .44, .22, .98)], .065, col=coat, n=6, m='cloth'); K.tube([(far * -.20, .02, 1.26), (far * -.30, -.06, 1.00), (far * -.26, .06, .80)], .065, col=coat, n=6, m='cloth')
-                with K.at(far * .48, .24, .36, k=1.5): lantern(lit=lit)
+BIG = 1.08                                                     # they wear winter boots and thick coats
+def walker(name, coat, scarf, cap, tall, knocks=False):
+    """One of the two young men in dark overcoats, seen from behind: they look like everybody who goes from door to door in winter. Legs, arms and lantern are parts of their own, and src/world/places/arctic.js
+    makes them walk. Nose along +y, feet at 0. Their light is not in the light that is worked out beforehand, because nobody knows where they will be."""
+    k = BIG * tall; part = lambda n, x, y, z: K.part(f'{name}{n}', x * k, y * k, z * k)
+    with K.part(name, 0, 0, 0):
+        with K.at(k=k):
+            K.lathe([(0, .46), (.28, .43), (.26, .80), (.22, 1.12), (.24, 1.32), (.13, 1.44), (0, 1.46)], col=coat, m='cloth', n=12)
+            K.ball(.15, at=(0, .03, 1.58), k=(1, 1, 1.08), col='rose', n=2); K.ball(.165, at=(0, 0, 1.66), k=(1, 1.02, .82), col=cap, n=2, m='cloth')
+            K.tube([(-.15, .03, 1.40), (0, .17, 1.35), (.15, .03, 1.40), (.02, -.18, 1.38), (-.15, .03, 1.40)], .08, col=scarf, n=6, m='cloth'); K.box(.15, .06, .46, at=(.07, -.23, .92), col=scarf, b=.02, m='cloth')
+            if not knocks: K.tube([(-.20, .02, 1.26), (-.30, -.06, 1.00), (-.26, .06, .80)], .065, col=coat, n=6, m='cloth')
+        for n, x in (('_l', -.10), ('_r', .10)):
+            with part(n, x, 0, .82), K.at(k=k): K.tube([(0, 0, .06), (0, .02, -.36), (0, -.04, -.70)], .075, col='#26323f', n=6, m='cloth'); K.box(.15, .30, .13, at=(0, .02, -.82), col='#3a2a2a', b=.03)
+        with part('_arm', .19, .02, 1.28):
+            with K.at(k=k): K.tube([(0, 0, 0), (.12, .10, -.22), (.20, .30, -.24)], .065, col=coat, n=6, m='cloth'); K.ball(.06, at=(.21, .34, -.24), col='char', n=1, m='cloth')
+            with part('_lamp', .21, .34, -.26):
+                with K.at(0, 0, -.72 * k, k=1.5 * k): lantern()
+        if knocks:
+            with part('_hand', -.20, .02, 1.28), K.at(k=k): K.tube([(0, 0, 0), (-.09, .02, -.24), (-.05, .10, -.46)], .065, col=coat, n=6, m='cloth'); K.ball(.065, at=(-.05, .12, -.50), col='char', n=1, m='cloth')
+    for n in ['', '_l', '_r', '_arm', '_lamp'] + ['_hand'] * knocks: K.act(name + n, 'free', reach=60)
 def lantern(p=1.0, lit=1):
     K.box(.20, .20, .05, col='char', b=0); K.box(.16, .16, .24, at=(0, 0, .05), col='candle', b=.02, glow=1, m='led'); K.box(.21, .21, .05, at=(0, 0, .29), col='char', b=0); K.tube([(-.08, 0, .33), (0, 0, .48), (.08, 0, .33)], .02, col='char', n=4)
-    if lit: K.lamp(0, 0, .2, 12, 'candle', p * 2.4, .28, 2.4)
-def fellow(x, y, z, rz, coat='#26303f', shirt=False, arm=0, skin='rose', hair=None):
+    if lit: K.lamp(0, 0, .2, 12, 'candle', p * 2.4, .28, 2.4); K.meta['lamps'][-1]['carried'] = 1
+def fellow(x, y, z, rz, coat='#26303f', shirt=False, arm=0, skin='rose', hair=None, bare=False):
     """One of the two: dark overcoat in winter, white shirt and tie in summer."""
     with K.at(x, y, z, rz=rz):
         if shirt:                                                  # on rollerblades: knees a little bent, one skate ahead, wheels one can count
@@ -68,7 +76,7 @@ def fellow(x, y, z, rz, coat='#26303f', shirt=False, arm=0, skin='rose', hair=No
                 for i in range(4): K.cyl(.055, .06, at=(s * .11 - .03, y1 - .22 + .12 * i, .01), rot=(0, 90, 0), col='signal', n=8, b=0)
             with K.at(0, 0, .90, rx=8):
                 K.lathe([(0, 0), (.19, .01), (.21, .30), (.24, .50), (.10, .60), (0, .61)], col='white', m='cloth', n=10); K.tube([(0, -.21, .50), (.03, -.30, .28), (.07, -.42, .10)], .045, col='navy' if arm else 'red', n=5); K.box(.11, .03, .07, at=(.11, -.225, .36), col='char', b=0)
-                for s in (-1, 1): K.tube([(s * .22, 0, .50), (s * .34, s * .10, .26), (s * .30, s * .30, .08)] if not arm else [(s * .22, 0, .50), (s * .44, -.02, .36), (s * .66, -.04, .42)], .058, col='white', n=6, m='cloth'); K.ball(.06, at=(s * .30, s * .30, .06) if not arm else (s * .70, -.04, .43), col='rose', n=1)
+                for s in (-1, 1)[bare:]: K.tube([(s * .22, 0, .50), (s * .34, s * .10, .26), (s * .30, s * .30, .08)] if not arm else [(s * .22, 0, .50), (s * .44, -.02, .36), (s * .66, -.04, .42)], .058, col='white', n=6, m='cloth'); K.ball(.06, at=(s * .30, s * .30, .06) if not arm else (s * .70, -.04, .43), col='rose', n=1)
                 K.ball(.135, at=(0, -.02, .76), col='rose', n=2); K.ball(.145, at=(0, .025, .80), k=(1, 1, .8), col='walnut' if arm else 'hay', n=2)
             return
         for s in (-1, 1): K.box(.15, .17, .84, at=(s * .10, 0, .04), col='#2a2d36', b=.03)
@@ -77,18 +85,18 @@ def fellow(x, y, z, rz, coat='#26303f', shirt=False, arm=0, skin='rose', hair=No
         K.ball(.135, at=(0, 0, 1.60), col=skin, n=2); K.ball(.145, at=(0, .03, 1.64), k=(1, 1, .8), col=hair or ('walnut' if coat != '#26303f' else 'hay'), n=2)
 
 # ---------------------------------------------------------------- footprints
-def print_(x, y, u, v):
-    """One dent, .13 x .32 m: a sole and a heel, a little darker than the snow."""
+def print_(x, y, u, v, m='snow'):
+    """One dent, .13 x .32 m: a sole and a heel, a little darker than the snow. Those that come step by step are flat paint (m='sign'), because brush strokes would be there before the feet."""
     for (d0, a, l) in ((.06, .085, .125), (-.135, .068, .07)):
-        cx_, cy_ = x + u * d0, y + v * d0; K.mesh([(cx_ + u * l * math.cos(t) - v * a * math.sin(t), cy_ + v * l * math.cos(t) + u * a * math.sin(t), snow_at(cx_, cy_) + .028) for t in (i / 7 * 2 * math.pi for i in range(7))], [tuple(range(7))], col='#5c74ad', m='snow')
-def prints(P, step=.62, side=.11):
+        cx_, cy_ = x + u * d0, y + v * d0; K.mesh([(cx_ + u * l * math.cos(t) - v * a * math.sin(t), cy_ + v * l * math.cos(t) + u * a * math.sin(t), snow_at(cx_, cy_) + .028) for t in (i / 7 * 2 * math.pi for i in range(7))], [tuple(range(7))], col='#5c74ad', m=m)
+def prints(P, step=.62, side=.11, m='snow', first=0):
     """Pressed into fresh snow along a line of points, left and right in turn."""
-    n = 0; carry = 0
+    n = first; carry = 0
     for (x0, y0), (x1, y1) in zip(P, P[1:]):
         d = math.hypot(x1 - x0, y1 - y0); u, v = (x1 - x0) / d, (y1 - y0) / d; t = carry
         while t < d:
             s = side if n % 2 else -side; x, y = x0 + u * t - v * s, y0 + v * t + u * s
-            print_(x, y, u, v); t += step * q.uniform(.92, 1.08); n += 1
+            print_(x, y, u, v, m); t += step * q.uniform(.92, 1.08); n += 1
         carry = t - d
 
 # ---------------------------------------------------------------- the cottage on the west bank gets a second door, toward the open snow
@@ -142,43 +150,63 @@ with K.at(DX, DY, FLOOR, rz=CR + 180):                         # front (-y) look
         for s in (-1, 1): K.tube([(s * .22, 0, 1.28), (s * .32, -.10, 1.02), (s * .07, -.29, 1.02)], .07, col='#6b3f33', n=6, m='cloth')
         K.cyl(.05, .10, at=(0, -.31, .99), col='white', n=10, b=.01); K.ball(.14, at=(0, 0, 1.56), col='#a8643f', n=2); K.ball(.15, at=(0, .04, 1.61), k=(1, 1, .8), col='#b9b2a6', n=2)
 K.solid(CX - .55, CY - .6, 3.0, 3.0, 3)
-# the stop, second by second: 0 to 2.3 the wide view, they walk; 1.7 the latch, and the door opens by a hand; 2.3 to 3.5 the picture moves in; 3.3 they stand on the snow in front of it,
-# and somebody looks at them for a moment; then it opens all the way; 4.9 they go in; it stays open while the camera is there
-OPEN, IN = 1.7, 4.9
-K.act('door', 'keys', when='ring', wait=OPEN, keys=[{'t': 0, 'rz': 0}, {'t': .35, 'rz': 24}, {'t': 1.75, 'rz': 27}, {'t': 2.75, 'rz': 112}, {'t': 12, 'rz': 112}, {'t': 13.4, 'rz': 0}])
-K.act('spill', 'keys', when='ring', wait=OPEN + .05, keys=[{'t': 0, 'k': .02, 'show': 0, 'light': 0}, {'t': .1, 'show': 1, 'k': .08, 'light': .2}, {'t': .5, 'k': .28, 'light': .3, 'show': 1}, {'t': 1.7, 'k': .3, 'light': .3, 'show': 1}, {'t': 2.8, 'k': 1, 'light': 1, 'show': 1}, {'t': 12, 'k': 1, 'light': 1, 'show': 1}, {'t': 13.2, 'k': .05, 'light': 0, 'show': 1}, {'t': 13.3, 'k': .02, 'light': 0, 'show': 0}])
-K.act('host', 'keys', when='ring', wait=OPEN, keys=[{'t': 0, 'at': (.12, .55, 0), 'show': 0}, {'t': .1, 'at': (.12, .45, 0), 'show': 1}, {'t': .6, 'at': (.12, 0, 0), 'show': 1}, {'t': 1.9, 'at': (.12, 0, 0), 'show': 1}, {'t': 3.0, 'at': (-.30, .55, 0), 'show': 1}, {'t': 3.5, 'at': (-.34, .85, 0), 'show': 1}, {'t': 12, 'at': (-.34, .85, 0), 'show': 0}])
+# the stop, second by second: 0 to 2.3 the wide view, they come to the door; 1.9 three knocks, small ones. Then nothing, for two long seconds, while the picture moves in. 3.9 the latch, the door opens by a hand,
+# and somebody looks at them; 4.8 it opens all the way, and the northern lights rise; 7 they are let in. It stays open while the camera is there. Who prefers less motion sees second SEEN of it
+OPEN, SEEN = 3.9, 6.4; still_ = dict(when='ring', wait=OPEN, still=SEEN)
+K.act('door', 'keys', keys=[{'t': 0, 'rz': 0}, {'t': .35, 'rz': 24}, {'t': .9, 'rz': 27}, {'t': 1.9, 'rz': 112}, {'t': 11, 'rz': 112}, {'t': 12.4, 'rz': 0}], **still_)
+K.act('spill', 'keys', keys=[{'t': 0, 'k': .02, 'show': 0, 'light': 0}, {'t': .1, 'show': 1, 'k': .08, 'light': .2}, {'t': .45, 'k': .28, 'light': .3, 'show': 1}, {'t': .9, 'k': .3, 'light': .3, 'show': 1}, {'t': 2.0, 'k': 1, 'light': 1, 'show': 1}, {'t': 11, 'k': 1, 'light': 1, 'show': 1}, {'t': 12.2, 'k': .05, 'light': 0, 'show': 1}, {'t': 12.3, 'k': .02, 'light': 0, 'show': 0}], **still_)
+K.act('host', 'keys', keys=[{'t': 0, 'at': (.12, .55, 0), 'show': 0}, {'t': .1, 'at': (.12, .45, 0), 'show': 1}, {'t': .5, 'at': (.12, 0, 0), 'show': 1}, {'t': 1.1, 'at': (.12, 0, 0), 'show': 1}, {'t': 2.2, 'at': (-.24, .10, 0), 'show': 1}, {'t': 2.7, 'at': (-.24, .10, 0), 'show': 1}, {'t': 3.4, 'at': (-.34, .85, 0), 'show': 1}, {'t': 11, 'at': (-.34, .85, 0), 'show': 0}], **still_)
+# the northern lights: none over the canyon, hardly any on the way, all of them when the door opens, and calmer again in the street
+K.act('static', 'keys', when='ring', wait=OPEN, still=SEEN, keys=[{'t': 0, 'aurora': .11}, {'t': .5, 'aurora': .11}, {'t': 3.4, 'aurora': 1}])
+K.act('static', 'keys', when=462, wait=0, keys=[{'t': 0, 'aurora': 1}, {'t': 6, 'aurora': .45}])
+K.act('static', 'keys', when=316, until=380, seconds=1, keys=[{'t': 0, 'aurora': .06}, {'t': 1, 'aurora': 1}])
 
 # their way: out of the canyon, along the bank, always ahead of the car, and to that door
 FAR = [road_at(s, 3.5)[:2] for s in range(312, 429, 3)]; NEAR = [(-8.0, -9.0), (-8.6, -14), (-8.9, -20), (-8.8, -26)] + WAY[:4]; LAST = WAY[3:]
 FAR = [p for p in FAR if p[1] > -7.5] + [NEAR[0]]
-back = lambda L: [(x - .75, y + .1) for x, y in reversed(L)]
-three = lambda L: [(round(x, 2), round(y, 2), round(snow_at(x, y), 2)) for x, y in L]
-STEP = [(*DOOR(1.55, 2.7), round(snow_at(*DOOR(1.55, 2.7)), 2)), (*DOOR(.4, 2.0), FLOOR - .04), (*DOOR(0, 1.0), FLOOR)]
-pair('ahead'); K.act('ahead', 'path', when=316, seconds=16.2, loop=False, points=three(NEAR)); K.act('ahead', 'keys', when='ring', keys=[{'t': 0, 'show': 1, 'light': 1}, {'t': .03, 'show': 0, 'light': 0}])
-pair('arrive'); K.act('arrive', 'path', when='ring', seconds=3.3, loop=False, points=three(LAST)); K.act('arrive', 'keys', when='ring', keys=[{'t': 0, 'show': 0, 'light': 0}, {'t': .03, 'show': 1, 'light': 1}, {'t': IN, 'show': 1, 'light': 1}, {'t': IN + .05, 'show': 0, 'light': 0}])
-pair('enter'); K.act('enter', 'path', when='ring', wait=IN, seconds=1.5, loop=False, points=STEP); K.act('enter', 'keys', when='ring', wait=IN, keys=[{'t': 0, 'show': 0, 'light': 0}, {'t': .05, 'show': 1, 'light': 1}, {'t': 1.5, 'show': 1, 'light': 1}, {'t': 1.55, 'show': 0, 'light': 0}])
-HOME = back(LAST)[:-1] + back(NEAR)[:-1] + [(x, y) for x, y in reversed(FAR) if True]
-pair('return'); K.act('return', 'path', when=488, wait=9, seconds=118, loop=False, points=three([LAST[-1]] + HOME[1:])); K.act('return', 'keys', when=488, wait=9, keys=[{'t': 0, 'show': 0, 'light': 0}, {'t': .03, 'show': 1, 'light': 1}])
+three = lambda L: [[round(float(x), 2), round(float(y), 2), round(float(snow_at(x, y)), 2)] for x, y in L]
+def dense(L, step=1.0):                                        # so many points that somebody who follows them has the snow under their feet
+    out = []
+    for (x0, y0), (x1, y1) in zip(L, L[1:]): n = max(1, round(math.dist((x0, y0), (x1, y1)) / step)); out += [(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n)]
+    return out + [L[-1]]
 def beside(L, far):                                            # the same line, so many meters to the right of it
     out = []
     for i, (x, y) in enumerate(L):
         (x0, y0), (x1, y1) = L[max(i - 1, 0)], L[min(i + 1, len(L) - 1)]; d = math.hypot(x1 - x0, y1 - y0) or 1; out.append((x + (y1 - y0) / d * far, y - (x1 - x0) / d * far))
     return out
-def upto(L, a, b_):                                            # a piece of a line, by its share of the length
-    D = [0]; [D.append(D[-1] + math.dist(p, r)) for p, r in zip(L, L[1:])]; at = lambda t: next(tuple(p[i] + (r[i] - p[i]) * (t * D[-1] - d0) / (d1 - d0) for i in (0, 1)) for p, r, d0, d1 in zip(L, L[1:], D, D[1:]) if t * D[-1] <= d1 + 1e-6); return [at(a + (b_ - a) * i / 12) for i in range(13)]
+walker('ahead', '#33425c', 'red', '#33425c', 1.0, knocks=True); walker('other', '#4a4152', 'candle', '#5b4636', .95)
+WAYS = dict(ahead=dense(NEAR + LAST[1:] + [DOOR(.36, 2.10)]), other=beside(dense(NEAR + LAST[1:-1]), -.62) + dense([DOOR(1.5, 3.9), DOOR(.4, 3.6), DOOR(-.42, 3.25)]))       # the first one knocks, the other one stands on the far side of the light
+HOME = list(reversed(FAR + NEAR[1:] + LAST[1:])); stand = lambda u, v: [round(float(c), 2) for c in (*DOOR(u, v), FLOOR if v < 1.4 else FLOOR - .03 if v < 2.17 and abs(u) < .66 else snow_at(*DOOR(u, v)))]
+for k, (n, L_) in enumerate(WAYS.items()):                     # way: to the door. waits: where he stands while nobody opens. into: over the step into the house. home: the way they came, when their evening is over
+    waits = [stand(1.18, 2.46), stand(-.42, 3.25)][k]; next(a for a in K.meta['acts'] if a['node'] == n).update(way=three(L_)[:-1] + [stand(.36, 2.10) if k == 0 else waits], waits=waits, into=[waits, stand(.25 - .25 * k, 2.05), stand(0, 1.0), stand(.1, .7)], home=three(dense([DOOR(.2, 2.0)] + HOME, 1.5)))
+with K.part('steps', 0, 0, 0):                                 # one print after the other, as they walk: a stretch of the first one, and then the same stretch of the second one
+    A_, B_ = WAYS.values(); n_ = 24; cut = lambda L_, i: L_[len(L_) * i // n_:len(L_) * (i + 1) // n_ + 1]
+    for i in range(n_): prints(cut(A_, i), m='sign', first=i % 2); prints(cut(B_, i), m='sign', first=i % 2)
+K.act('steps', 'free', reach=0)
 for side in (-1, 1): prints(beside(FAR, side * .42))
-for k, (way, start, secs, n) in enumerate(((NEAR, 316, 16.2, 3), (LAST, 'ring', 3.2, 1))):
-    for i in range(n):
-        with K.part(f'steps{k}{i}', 0, 0, 0): [prints(beside(upto(way, i / n, (i + 1) / n), side * .3)) for side in (-1, 1)]
-        K.act(f'steps{k}{i}', 'keys', when=start, wait=secs * (i + .75) / n, keys=[{'t': 0, 'show': 0}, {'t': .05, 'show': 1}])
+
+# ---------------------------------------------------------------- lanterns of snowballs beside their footprints, as children in Finland build them: a cone of rings, a candle inside, and the light comes through
+# the gaps. They stand there dark, and one after another they light up ahead of the car: the small light that nobody ever catches up with, see src/world/places/arctic.js.
+# Their light is not in the light that is worked out beforehand
+ROW = list(range(324, 421, 12)); RINGS = [(.37, .13, 9), (.31, .35, 8), (.23, .56, 6), (.13, .76, 4), (0, .93, 1)]                  # radius of a ring, its height, how many balls
+for s in ROW:
+    with K.along(s, 4.6):
+        x_, y_, z_ = K.point(0, 0, 0); up = snow_at(x_, y_) - z_; q_ = random.Random(s)
+        for k, (r_, h_, n_) in enumerate(RINGS):
+            for i in range(n_): a_ = 6.2832 * (i + .5 * (k % 2)) / n_ + q_.uniform(-.05, .05); K.ball(q_.uniform(.125, .145), at=(r_ * math.cos(a_), r_ * math.sin(a_), up + h_ - .05), rot=(q_.uniform(0, 90), 0, q_.uniform(0, 90)), col=q_.choice(['snow', '#eef3fb', '#e3ebf7']), n=1, m='snow')
+        K.cyl(.25, .74, at=(0, 0, up - .05), col='#2c3e68', n=7, r2=.05, b=0); K.ball(.62, at=(.05, .02, up - .1), k=(1, 1, .28), col='snow', n=2, m='snow')
+        K.lamp(0, 0, up + .42, 8, 'candle', 1.5, .16, 1.9); K.meta['lamps'][-1].update(carried=1, s=float(s))
+with K.part('lights', 0, 0, 0):                                # the light in them, in the order of the road
+    for s in ROW:
+        with K.along(s, 4.6): x_, y_, z_ = K.point(0, 0, 0); up = snow_at(x_, y_) - z_; K.cyl(.325, .40, at=(0, 0, up - .02), col='#ffb347', n=9, r2=.27, b=0, glow=1, m='led'); K.cyl(.27, .46, at=(0, 0, up + .38), col='#ffd27a', n=9, r2=.06, b=0, glow=1, m='led')
+K.act('lights', 'free', reach=0, shadow=False)
 
 # ---------------------------------------------------------------- the snow closes in on both sides of the road: patches first, then everything white up to the walls
 def drifts():
-    """Laid on the ground in one sheet per side, from the edge of the road to the foot of the wall. In the first meters it is torn into patches."""
+    """Laid on the ground in one sheet per side, from the edge of the road to the foot of the wall. The first patches before it are painted on the ground, see between.py."""
     on_lake = lambda x, y: (lambda u, v: (u / lk['rx']) ** 2 + (v / lk['ry']) ** 2 < 1.75)(*(lambda a, b_, c, s_: (a * c + b_ * s_, -a * s_ + b_ * c))(x - lk['at'][0], y - lk['at'][1], math.cos(math.radians(lk['rz'])), math.sin(math.radians(lk['rz']))))
     for side in (-1, 1):
-        n, V, F = 7, [], []; S_ = [311 + 1.5 * j for j in range(42)]; wide = []
+        n, V, F = 7, [], []; S_ = [314 + 1.5 * j for j in range(40)]; wide = []; under = lambda s, i: .42 * (1 - smooth((s - 315 + 1.3 * math.sin(s * .9 + i * 1.7)) / 8))       # in the first meters it comes out of the ground
         for s in S_:                                              # how far it reaches: to where the rock begins to climb, or to the lake
             w, base = 2.6, ground(*road_at(s, side * 2.6)[:2])
             while w < 6.8:
@@ -188,11 +216,9 @@ def drifts():
             wide.append(w)
         wide = [min(max(sum(wide[max(0, j - 2):j + 3]) / len(wide[max(0, j - 2):j + 3]), 2.75), 2.62 + 4.5 * smooth((S_[j] - 310) / 14)) for j in range(len(S_))]
         for s, w1 in zip(S_, wide):
-            for i in range(n): x, y = road_at(s, side * (2.46 + (w1 - 2.46) * i / (n - 1)))[:2]; V.append((x, y, drift_at(x, y) - (.24 if i in (0, n - 1) else .05 if i in (1, n - 2) else 0)))
+            for i in range(n): x, y = road_at(s, side * (2.46 + (w1 - 2.46) * i / (n - 1)))[:2]; V.append((x, y, drift_at(x, y) - (.24 if i in (0, n - 1) else .05 if i in (1, n - 2) else 0) - under(s, i)))
         F = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(S_) - 1) for i in range(n - 1)]
         f0 = F[60]; up = (V[f0[1]][0] - V[f0[0]][0]) * (V[f0[2]][1] - V[f0[0]][1]) - (V[f0[1]][1] - V[f0[0]][1]) * (V[f0[2]][0] - V[f0[0]][0]) > 0; K.mesh(V, F if up else [t[::-1] for t in F], col='snow', m='snow', smooth=180)
-        for s, w, r in ((303, 3.3, .55), (306.5, 3.0, .7), (309, 3.7, .8)) if side < 0 else ((302, 3.1, .5), (305, 3.6, .75), (308.5, 3.1, .9)):       # the first patches
-            x, y, _, a = road_at(s, side * w); m = 9; K.mesh([(x + r * (1.7 * math.cos(t) * math.cos(math.radians(a) + 1.57) - math.sin(t) * math.sin(math.radians(a) + 1.57)) * (1 + .18 * math.sin(t * 3 + s)), y + r * (1.7 * math.cos(t) * math.sin(math.radians(a) + 1.57) + math.sin(t) * math.cos(math.radians(a) + 1.57)) * (1 + .18 * math.sin(t * 3 + s)), drift_at(x, y) - .02) for t in (i / m * 2 * math.pi for i in range(m))], [tuple(range(m))], col='snow', m='snow')
 
 # ---------------------------------------------------------------- black ice that holds the sky
 lk = next(l for l in L['lakes'] if l['id'] == 'frozen')
@@ -218,6 +244,18 @@ with K.at(*lk['at'], lk['h'] + .06, rz=lk['rz']):
     crack(8.6, -1.5, 2.7, 15, .05); crack(6.0, 3.2, 3.6, 9, .04); crack(-2, -5, 1.2, 6, .035)
     for a, r in ((.6, .55), (.75, .34), (2.7, .7), (3.9, .5), (4.05, .3)):
         K.rock(r, at=(rx * 1.07 * math.cos(a), ry * 1.07 * math.sin(a), .1), k=(1.2, 1, .7), col='slate', seed=int(a * 9)); K.ball(r * .85, at=(rx * 1.07 * math.cos(a), ry * 1.07 * math.sin(a), .1 + r * .45), k=(1.2, 1, .4), col='snow', n=2, m='snow')
+
+with K.part('crack', 0, 0, 0):                                 # the one that the car makes: it begins at the wheels, runs REACH meters toward +y, and is drawn in the order in which it is made here
+    REACH = 9.0; bits = []
+    def splits(x, y, a, l, w, t):                              # t: how far the first one is when this piece begins
+        while l > 0:
+            d = min(l, q.uniform(.45, .85)); x1, y1 = x + math.sin(a) * d, y + math.cos(a) * d; c, s_ = math.cos(a) * w, -math.sin(a) * w; e = .82 if l - d > .02 else .1
+            bits.append((t, [(x - c, y - s_), (x + c, y + s_), (x1 + c * e, y1 + s_ * e), (x1 - c * e, y1 - s_ * e)]))
+            if w > .03 and q.random() < .5: splits(x1, y1, a + q.choice((-1, 1)) * q.uniform(.5, 1.0), min(l * .45, 2.4), w * .5, t + d)
+            x, y, l, w, t = x1, y1, l - d, w * .95, t + d; a = -.5 * x / 3 + q.uniform(-.42, .42)
+    splits(0, 0, .15, REACH, .055, 0)
+    for _, Q in sorted(bits, key=lambda b_: b_[0]): K.mesh([(x, y, 0) for x, y in Q], [(0, 1, 2, 3)], col='#dcecff', glow=.25, m='led', keep=True)
+K.act('crack', 'free', reach=int(max(lk['at']) + 12), long=REACH)
 
 # ---------------------------------------------------------------- the station: one lamp, one bench, rails that end in the snow
 def station():
@@ -250,18 +288,19 @@ def station():
         K.box(6.1, 2.8, .34, at=(0, 0, 2.56), col='snow', b=.14, m='snow')
         for x, r, k_ in ((-2.7, .95, .7), (-1.3, .75, .55), (2.5, 1.15, .75), (1.2, .6, .5)): K.ball(r, at=(x, -1.55, -.02), k=(1.35, .8, k_), col='snow', n=2, m='snow')
     P.snow_heap(K, 1.0, at=(6.4, -4.3, -.32), kk=(1.5, 1.3, .6), seed=5); P.snow_heap(K, 1.0, at=(-10.6, -3.6, -.3), kk=(1.3, 1.4, .6), seed=8); P.snow_heap(K, .8, at=(6.9, 1.6, .1), seed=9)
-with K.on(49.0, 23.9, rz=187): station(); K.solid(-1.3, 1.15, 7.6, 3.7, 4); K.solid(4.9, -1.35, .3); K.solid(-9.4, -3.95, .4, 2.0, 1.2)
+with K.on(49.0, 23.9, rz=187): station(); K.spot('clock', 4.9, -1.35, 3.2); K.solid(-1.3, 1.15, 7.6, 3.7, 4); K.solid(4.9, -1.35, .3); K.solid(-9.4, -3.95, .4, 2.0, 1.2)
 # the board that says a whole evening in four lines. Finnish first, then it turns
 LINES = (('HYVÄÄ ILTAA', 'GOOD EVENING'), ('EI KIITOS', 'NO, THANK YOU'), ('KIITOS', 'THANK YOU'), ('NÄKEMIIN', 'GOODBYE'))
 bx, by = road_at(370, -4.9)[:2]; face = math.degrees(math.atan2(40 - by, 57 - bx)) + 90
 with K.on(bx, by, rz=face):
     for s in (-1, 1): K.box(.16, .16, 3.95, at=(s * 2.28, .05, -.4), col='graph', b=.02, m='metal'); K.solid(s * 2.28, .05, .3)
+    K.spot('board', 0, 0, 2.2)
     K.box(4.6, .10, 2.80, at=(0, .20, .74), col='navy', b=.03, m='metal'); K.box(4.8, .34, .10, at=(0, .06, 3.52), col='graph', b=.02, m='metal'); K.box(4.86, .46, .18, at=(0, .06, 3.60), col='snow', b=.08, m='snow')
     for i, (fi, en) in enumerate(LINES):
         with K.part(f'word{i}', 0, 0, 3.14 - i * .68):
             K.box(4.3, .07, .62, at=(0, 0, -.31), col='char', b=0); K.text(fi, .52, d=.09, at=(0, -.09, -.19), col='#fff3d6', font='bold', space=1.1, glow=.6)
             with K.at(rx=180): K.text(en, .52, d=.09, at=(0, -.09, -.19), col='#ffd08a', font='bold', space=1.1, glow=.6)
-        K.act(f'word{i}', 'keys', when=341, wait=1.2 + i * .5, keys=[{'t': 0, 'rx': 0}, {'t': .45, 'rx': 180}])
+        K.act(f'word{i}', 'keys', when=341, shadow=False, wait=1.2 + i * .5, keys=[{'t': 0, 'rx': 0}, {'t': .45, 'rx': 180}])
     for x in (-1.4, 1.4): K.lamp(x, -.7, 3.4, 4.5, 'lamp', .6, .06, .3)
     for s in (-1, 1): K.ball(.42, at=(s * 2.28, 0, 0), k=(1, .9, .55), col='snow', n=2, m='snow')
 
@@ -290,8 +329,16 @@ with K.on(30.5, -43.9, z=.12, rz=-48):
     with K.at(0, 2.35, 0): P.lamppost(K, 3.9, snow=False, r=11, p=2.4); K.solid(0, 0, .3)
     K.lamp(0, -.2, 3.4, 9, 'lamp', 1.8, .02, 0)
     c = K.point(0, 0, .14)
-with K.part('skates', *c): fellow(-.55, .30, .0, 180, shirt=True, arm=1); fellow(.50, -.62, .0, 180, shirt=True)
-with K.at(*c, rz=-48): K.act('skates', 'path', seconds=10, points=[K.point(1.9 * math.cos(a), .5 * math.sin(a), 0) for a in (i / 12 * 2 * math.pi for i in range(12))])
+for n, arm in (('skate0', 1), ('skate1', 0)):                  # two of them, one after the other round and round. Who moves them is src/world/places/arctic.js: they stop for cars
+    with K.part(n, 0, 0, 0):
+        fellow(0, 0, 0, 180, shirt=True, arm=arm, bare=True)
+        with K.part(f'{n}_arm', .22, .06, 1.38): K.tube([(0, 0, 0), (.12, .05, -.22), (.10, .22, -.40)], .058, col='white', n=6, m='cloth'); K.ball(.06, at=(.10, .24, -.42), col='rose', n=1)
+    for m_ in (n, f'{n}_arm'): K.act(m_, 'free', reach=int(math.dist((0, 0), c[:2]) + 5))
+with K.at(*c, rz=-48): next(a for a in K.meta['acts'] if a['node'] == 'skate0')['round'] = [[round(float(v), 2) for v in K.point(1.9 * math.cos(a), .62 * math.sin(a), 0)] for a in (i / 24 * 2 * math.pi for i in range(24))]
+
+K.spot('crossing', *c)
+# where things are heard: the bell of the church, the door, and two huskies that nobody ever sees, one behind the houses and one below the far wall
+K.spot('belfry', 32.8, 1.7, 14.4); K.spot('door', *DOOR(0, 1.5), FLOOR + 1); K.spot('step', *DOOR(0, 3.2), FLOOR + 1); K.spot('husky0', 43, -14, 5); K.spot('husky1', 67, 20, 20)
 
 # ---------------------------------------------------------------- the chapel on its ledge: black boards, one tall window, a door that stands open by a hand's width
 def chapel():
@@ -316,7 +363,7 @@ def chapel():
         with K.at(-W / 2, 0, 0, rz=-90): K.box(3.0, .42, .08, at=(-.9, -.42, .42), col='pine', b=.02, m='wood'); [K.box(.10, .36, .5, at=(-.9 + s * 1.3, -.42, -.06), col='concrete', b=0) for s in (-1, 1)]
     for i in range(3): K.box(2.4 - .1 * i, .42, .16, at=(-.6, -D / 2 - 1.15 - .40 * (2 - i) + .1, -.34 + .16 * i), col='concrete', b=.02, m='stone')
 cx, cy = -52.2, 20.7
-with K.at(cx, cy, 15.12, rz=97): chapel(); K.solid(0, 0, 5.0, 7.8, 6)
+with K.at(cx, cy, 15.12, rz=97): chapel(); K.solid(0, 0, 5.0, 7.8, 6); K.spot('chapel', -.97, -4.2, 1.5); K.spot('eaves', 1.9, -3.9, 2.9)
 def ledge_at(x, y): return ground(x, y)
 snow_low = snow_at; path = [lane_at('chapel', s, 1.15)[:2] for s in range(5, 88, 2)] + [(-46.2, 21.0), (-47.2, 21.3)]
 prints(path)
@@ -363,4 +410,6 @@ def seen(town=.025, own=.009):                                # share of the dis
         for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): getattr(u, key)[i] = getattr(u, key)[i][each]
     print('never seen, left out:', gone, 'triangles, left', int(keep.sum()))
 seen()
+for s_ in K.meta['spots']:                                     # the trees of the first island do not say what time of the year it is, and the nearest garden here has summer
+    if s_['id'].startswith(('tree_', 'bush_')): s_.setdefault('season', 'winter')
 K.save()

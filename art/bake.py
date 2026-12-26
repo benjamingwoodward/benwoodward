@@ -29,6 +29,15 @@ def switched(J):
     def hangs(n): p = J['nodes'][n]['parent']; return n in on or bool(p) and hangs(p)
     return {n for n in J['nodes'] if hangs(n)}
 
+def brief(J):
+    """The nodes whose lamps are out before their moment and out again after it, and what hangs on them. The browser cannot take baked light away again, so what they shine on does not get it."""
+    ends = {}                                           # what is said last about a node: is it there, and does it give light?
+    for a in J.get('acts', []):
+        if a['do'] == 'keys' and not a.get('loop'):
+            for k in a['keys']: ends.setdefault(a['node'], {}).update({x: k[x] for x in ('show', 'light') if x in k})
+    def hangs(n): p = J['nodes'][n]['parent']; return any(ends.get(n, {}).get(x) == 0 for x in ('show', 'light')) or bool(p) and hangs(p)
+    return {n for n in J['nodes'] if hangs(n)}
+
 def world(alone=None):
     """Every triangle on the island, what color it is, and every light. alone: only this one thing, on a plain floor."""
     sys.path.insert(0, HERE); import island
@@ -39,11 +48,11 @@ def world(alone=None):
         for node, info in J['nodes'].items():
             if node + '/P' not in A or node.startswith('clear'): continue      # see-through glass throws no shade
             M = np.array(info['rest']); T.append((A[node + '/P'] @ M[:3, :3].T + M[:3, 3]).reshape(-1, 3, 3)); C.append(A[node + '/C'].reshape(-1, 3, 3).mean(1))
-        rest = lambda q: np.array(J['nodes'].get(q['node'], dict(rest=np.eye(4)))['rest']); can = switched(J); group = lambda q: f"{name}/{q['node']}" if q['node'] in can else ''
+        rest = lambda q: np.array(J['nodes'].get(q['node'], dict(rest=np.eye(4)))['rest']); can = switched(J); gone = brief(J); group = lambda q: f"{name}/{q['node']}" if q['node'] in can else ''
         for l in J['lamps']:
-            if l['p'] > 0: M = rest(l); lights.append((M[:3, :3] @ l['at'] + M[:3, 3], np.array(l['c']) * l['p'] * 2.1, l['r'], np.array([0, 0, -1.]) if l.get('down') else np.zeros(3), max(l.get('size', .1), .06), group(l)))
+            if l['p'] > 0 and not l.get('carried') and l['node'] not in gone: M = rest(l); lights.append((M[:3, :3] @ l['at'] + M[:3, 3], np.array(l['c']) * l['p'] * 2.1, l['r'], np.array([0, 0, -1.]) if l.get('down') else np.zeros(3), max(l.get('size', .1), .06), group(l)))
         for w in J['windows']:
-            if w['spill'] <= 0 or w['room'] == 'dark': continue
+            if w['spill'] <= 0 or w['room'] == 'dark' or w['node'] in gone: continue
             M = rest(w); n = M[:3, :3] @ np.cross(w['r'], w['u']); lights.append((M[:3, :3] @ w['at'] + M[:3, 3] + n * .10, np.array([1., .56, .24]) * w['spill'] * min(w['w'] * w['h'], 3) * 1.15 * (.4 + .6 * w['lit']), 5.5, n, .25, group(w)))
     if alone: q = np.array([[-15, -15, 0], [15, -15, 0], [15, 15, 0], [-15, 15, 0]], 'f4'); T.append(q[[0, 1, 2, 0, 2, 3]].reshape(-1, 3, 3)); C.append(np.full((2, 3), .30)); return np.concatenate(T).astype('f4'), np.clip(np.concatenate(C), 0, 1).astype('f4'), lights
     ground = np.load(os.path.join(BUILD, 'ground-mesh.npz')); V, F = ground['V'], ground['T']; t = V[F]; T.append(t); from PIL import Image
@@ -135,7 +144,7 @@ def pack(name):
             rec = np.zeros(m, dtype=[('p', '<u2', 3), ('x', 'u1', 18)]); rec['p'] = np.round((Q - lo) / span * 65535); rec['x'] = np.concatenate([u8(A[n + '/gloss'][ix])[:, None], u8(A[n + '/glow'][ix])[:, None], (np.round(N * 127).astype('i1')).view('u1'), A[n + '/mat'][ix][:, None], u8(srgb(A[n + '/C'][ix])), np.zeros((m, 1), 'u1'), u8(s[ix]), np.zeros((m, 1), 'u1'), u8(np.sqrt(l[ix] / LAMP_MAX)), np.zeros((m, 1), 'u1')], 1)[:, :18]
             uq, first, inv = np.unique(rec, return_index=True, return_inverse=True); seen = np.empty(len(uq), int); seen[np.argsort(first)] = np.arange(len(uq)); uq = uq[np.argsort(first)]; I = seen[inv.ravel()]; can.update({f'{n}|{a}': b for a, b in shares(G, k0 + ix[np.sort(first)], L).items()}); vb = planes16(uq['p']) + planes8(uq['x']); ib = planes32(I); h.update(nv=len(uq), ni=len(I), far=far, lo=[round(float(v), 4) for v in lo], span=[round(float(v), 5) for v in span], off=sum(map(len, buf))); buf += [vb, ib]
         head[n] = h
-    c = lambda q, *ks: {**q, **{x: flip(q[x]) for x in ks}}; meta = dict(lamps=[c(q, 'at') for q in J['lamps']], windows=[c(q, 'at', 'r', 'u') for q in J['windows']], panels=[c(q, 'at', 'r', 'u', 'n') for q in J['panels']], solids=[c(q, 'at', 'ax') for q in J['solids']], spots=[c(q, 'at', 'f') for q in J['spots']], floors=[c(q, 'at', 'ax') for q in J['floors']])
+    gone = brief(J); c = lambda q, *ks: {**q, **{x: flip(q[x]) for x in ks}}; meta = dict(lamps=[c(q, 'at') | (dict(brief=1) if q['node'] in gone else {}) for q in J['lamps']], windows=[c(q, 'at', 'r', 'u') for q in J['windows']], panels=[c(q, 'at', 'r', 'u', 'n') for q in J['panels']], solids=[c(q, 'at', 'ax') for q in J['solids']], spots=[c(q, 'at', 'f') for q in J['spots']], floors=[c(q, 'at', 'ax') for q in J['floors']])
     if J.get('acts'): meta['acts'] = J['acts']          # what moves, for paint/page.js, still in plan coordinates
     raw = b''.join(buf); os.makedirs(os.path.join(WEB, 'models'), exist_ok=True); z = gzip.compress(raw, 9); open(os.path.join(WEB, 'models', name + '.bin'), 'wb').write(z); np.savez(os.path.join(WEB, 'models', name + '.sw.npz'), groups=np.array(_g['groups'], str), **can); json.dump(dict(nodes=head, **meta), open(os.path.join(WEB, 'models', name + '.json'), 'w'), separators=(',', ':'))
     print(f'{name}: {sum(h.get("ni", 0) for h in head.values()) // 3} triangles, {sum(h.get("nv", 0) for h in head.values())} corners, {len(z) // 1024} KB, {time.time() - t:.0f} s')

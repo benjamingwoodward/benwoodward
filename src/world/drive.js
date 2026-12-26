@@ -517,6 +517,12 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     return !solids.near(x, z).some(solid => !solid.off && atItsHeight(solid) && touching(there, solid, contact) && contact.depth > tight);
   }
 
+  /** Where the end of a side lane that is near s meets the main road, as a road meter. Null if the lane just ends there, like the one to the chapel. */
+  function meets(lane, s) {
+    const end = lane.at(s < lane.length / 2 ? 0 : lane.length), spot = road.nearest(end.x, end.z);
+    return spot.distance < road.width(spot.s) / 2 + lane.width(s) / 2 && Math.abs(road.at(spot.s).y - end.y) < 2 ? spot.s : null;
+  }
+
   /** The closest place to s where the car has room on this road. */
   const roomOn = (line, s) => [0, 3, -3, 6, -6, 9, -9, 14].map(d => clamp(s + d, 3, line.length - 4)).find(s => isFree(line.at(s))) ?? s;
 
@@ -539,16 +545,18 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   /**
    * The way a hand picks up a toy car: up, over to the road, and gently down. If the road is not close by, or if something is in between, there
    * is a cut: the car goes up here and comes down there. Flying over roofs, with a camera that tries to follow, would only make people dizzy.
+   * to: a meter of the main road, for whoever does not want to go back to where the car was on a road or lane last.
    */
-  function rescue() {
+  function rescue(to = null) {
     if (carry?.where) letGo('freed');                  // whoever holds the car gives it back
     if (carry) return;
-    let { line: way, s } = home, p = way.at(s);
-    if (Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
-    // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again.
-    if (way !== road && Math.min(s, way.length - s) < MOUTH) { way = road; ({ s } = road.nearest(now.x, now.z)); }
+    let { line: way, s } = to === null ? home : { line: road, s: to }, p = way.at(s);
+    if (to === null && Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
+    // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again. If the lane just ends there, the car looks back to where it came from.
+    const ends = way !== road && Math.min(s, way.length - s) < MOUTH, main = ends ? meets(way, s) : null;
+    if (main !== null) { way = road; s = main; }
     p = way.at(s = roomOn(way, s));
-    const back = way !== road && Math.abs(wrap(now.yaw - p.yaw)) > 2, turn = wrap(p.yaw + (back ? Math.PI : 0) - now.yaw);
+    const back = way !== road && (ends ? s > way.length / 2 : Math.abs(wrap(now.yaw - p.yaw)) > 2), turn = wrap(p.yaw + (back ? Math.PI : 0) - now.yaw);
     carry = { t: 0, up: 0, time: calm ? STEP : 1.3, from: { ...now }, to: { ...p, yaw: now.yaw + turn } };
     carry.leaps = calm || Math.hypot(p.x - now.x, p.z - now.z) > CLOSE_BY || Math.abs(turn) > 1.6 || isBlocked(carry);
     home = { line: way, s };

@@ -185,7 +185,7 @@ export function create(world) {
         animal.awake = awake;
         animal.distance = away(at, car);
         if (awake) life.tick(dt, animal.distance); else { at.copy(home); animal.yaw = animal.facing; life.rest?.(); }
-        if (awake && (animal.distance < NEAR || sees(at, 1.5))) herd.show(animal);
+        if (awake && (animal.distance < NEAR || sees(at, 1.5))) herd.show(animal, at.distanceTo(stage.camera.position));
       }
     },
     honk() { for (const { awake, distance, life } of list) if (awake && distance < HEARD) life.scare?.(); },

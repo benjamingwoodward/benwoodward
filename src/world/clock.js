@@ -47,6 +47,8 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
     forget() { cues.length = 0; },
     /** The clock of a ring where the visitor was: { time, before }. Null as long as nobody was there. */
     ring: id => find(id)?.clock ?? null,
+    /** The road meter of a ring. */
+    meter: id => find(id).s,
     /** The same for the exit that was missed. */
     get missed() { return missed; },
     /** The car stands at this ring, or behind the missed exit. */

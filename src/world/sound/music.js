@@ -59,7 +59,7 @@ export class Music {
   }
 
   /** yes: the piece goes on, but nobody hears it. */
-  hush(yes) { this.band.hush(yes); }
+  hush(yes, soft) { this.band.hush(yes, soft); }
 
   /** The film of the first flight lasts four bars, and so does the second half of the clearing. So the tune arrives together with the car. */
   score() { Object.assign(this, { part: 0, beat: 16, notes: null, scene: null, star: null, greeting: null, guest: 0 }); }
@@ -96,7 +96,7 @@ export class Music {
     }
     const place = SCENES.find(({ until }) => meters < until);
     if (place !== this.place) { this.place = place; this.gather(); }
-    if (this.greeting) this.greet();
+    if (this.greeting && !this.band.hushed) this.greet();                   // a newcomer waits with the first word until somebody can hear it
     while (this.next < desk.now + AHEAD) {
       if (this.guest && this.next > this.guest && this.beat % 4 === 0) {    // the newcomer has said hello
         this.guest = 0;

@@ -32,11 +32,11 @@ export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
   stage.on('painted', ({ name, models }) => { if (packs[name]) { packs[name].models = models; paint(packs[name], models); } });
 
   /**
-   * Loads a pack and makes copies of its models. counts: { hook: 1, link: 8 }, how many there will be of each node of the pack at most.
+   * Loads a pack and makes copies of its models. counts: { hook: 1, link: 8 }, how many there will be of each node of the pack at most. shadow: whether they throw one.
    * Resolves to { hook: [object], link: [object, ...] }: three.js objects to be put anywhere (position, quaternion, scale), hung one on another (object.add), shown and hidden
    * (visible). In the beginning all of them are hidden. Whoever moves them has nothing else to do.
    */
-  async function bring(name, counts) {
+  async function bring(name, counts, shadow = true) {
     const pack = packs[name] ??= { place: stage.bring(name) }, place = await pack.place;
     const fresh = Object.entries(counts).flatMap(([node, count]) => {
       const things = Array.from({ length: count }, () => Object.assign(new T.Object3D(), { name: node, visible: false, lit: new T.Vector3(Infinity) }));
@@ -44,7 +44,7 @@ export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
         const mesh = new T.InstancedMesh(again(geometry), undefined, count);
         mesh.geometry.setAttribute('lampThere', new T.InstancedBufferAttribute(new Float32Array(count * 3), 3));
         mesh.name = node;
-        mesh.userData = { moves: true, number };
+        mesh.userData = { moves: true, shadow, number };
         mesh.frustumCulled = mesh.visible = false;
         mesh.count = 0;
         return mesh;

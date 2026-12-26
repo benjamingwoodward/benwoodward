@@ -17,6 +17,8 @@ const AIR = 3;
  * count: places in the ring. at: its radius as a share of the halo. much: how strong the strokes are.
  */
 const RINGS = [{ count: 9, at: .30, much: .60 }, { count: 13, at: .52, much: .48 }, { count: 17, at: .76, much: .18 }, { count: 21, at: 1.02, much: .11 }], SKIP = .4;
+/** What a lamp shines on is baked, but not if somebody carries it, or if it burns only for a while. Then a soft pool of light lies below it. wide: times its halo. UNDER: meters from the flame to the ground. */
+const POOL = { wide: 1.25, bright: .5 }, UNDER = .45;
 const first = RINGS.map((_, i) => RINGS.slice(0, i).reduce((sum, { count }) => sum + count, 0)), STROKES = first.at(-1) + RINGS.at(-1).count, list = key => RINGS.map(ring => float(ring[key]));
 
 const SHARED = /* glsl */`
@@ -29,13 +31,13 @@ vec3 fading(vec3 c, float far) {
 float reachOf(float R, float own) { return R * (1. + .4 * uSnow) * (1. + .04 * sin(uTime * 1.2 + own * 40.) * (1. - uCalm)); }
 `;
 const GLOW = /* glsl */`
-attribute vec4 aLight, aShine; attribute float aSeen;     /* aLight: place and radius. aShine: color, and a number of its own */
+attribute vec4 aLight, aShine; attribute float aSeen;     /* aLight: place and radius, below 0 for a pool of light on the ground. aShine: color, and a number of its own */
 void main() {
-  gl_Position = vec4(2., 2., 2., 1.); float own = aShine.w, R = reachOf(aLight.w, own); vec3 E = aLight.xyz - cameraPosition;
-  float px = R * uPx / length(E), strong = uDark * aSeen * (.8 + .7 * uSnow) * smoothstep(250., 120., px) * arrived(aLight.xyz, own); if (strong < .01 || dot(E, uAhead) < 0.) return;
-  float bright = mix(.40, .20, smoothstep(20., 110., px)); vC = fading(aShine.rgb, .08) * bright; vC2 = fading(aShine.rgb, .75) * bright;
+  gl_Position = vec4(2., 2., 2., 1.); bool pool = aLight.w < 0.; float own = aShine.w, R = reachOf(abs(aLight.w), own); vec3 P = aLight.xyz - vec3(0., pool ? ${float(UNDER)} : 0., 0.), E = P - cameraPosition;
+  float px = R * uPx / length(E), strong = uDark * aSeen * (.8 + .7 * uSnow) * (pool ? 1. : smoothstep(250., 120., px)) * arrived(aLight.xyz, own); if (strong < .01 || dot(E, uAhead) < 0.) return;
+  float bright = pool ? ${float(POOL.bright)} : mix(.40, .20, smoothstep(20., 110., px)); vC = fading(aShine.rgb, .08) * bright; vC2 = fading(aShine.rgb, .75) * bright;
   widest = 1e3;
-  dab(aLight.xyz, uRight, R * 2.5, R * 2.5, ${BRUSH.soft}., 1., R * .5); look(strong * .6, 0., 1., 0.);
+  dab(P, uRight, R * 2.5, R * 2.5 * (pool ? clamp(abs(E.y) / length(E), .1, 1.) : 1.), ${BRUSH.soft}., 1., pool ? 1. : R * .5); look(strong * .6, 0., 1., 0.);
 }`;
 const STROKE = /* glsl */`
 attribute vec4 aLight, aShine; attribute float aSeen;
@@ -71,6 +73,7 @@ export function makeHalos(kit) {
         const { p, c, halo } = lamp, shine = [...c, count++ * .618034 % 1];
         if (halo < .05 || halo > TOWER) continue;
         glows.add(p, [[0, 0, 0, halo], shine], lamp);
+        if (lamp.carried) glows.add(p, [[0, 0, 0, -halo * POOL.wide], shine], lamp);
         if (isLantern(lamp) && halo >= .9) waiting.push([p, [[0, 0, 0, halo], shine], lamp]);
       }
     },

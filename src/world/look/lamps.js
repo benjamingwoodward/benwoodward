@@ -5,7 +5,7 @@
  * Returns lampsNear(x, y, z): three numbers from 0 to 255, stored like the lamplight of the models (the square root, 255 means 6).
  */
 export function makeLamps(known) {
-  const lamps = known.filter(({ alone }) => !alone).flatMap(place => place.lamps);
+  const lamps = known.filter(({ alone }) => !alone).flatMap(place => place.lamps).filter(({ carried, brief }) => !carried && !brief);       // like the bake, see brief in art/bake.py
   return (x, y, z) => {
     const sum = [0, 0, 0];
     for (const { p, r: reach, c: color, power } of lamps) {

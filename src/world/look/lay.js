@@ -76,9 +76,9 @@ function pull(u, w, cu, su, long, broad, rank, layer, side, lift, light) {
   const l = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * (roll() < .5 ? -1 : 1);
   d[0] /= l; d[1] /= l; d[2] /= l;
 
-  // the color wanders, and now and then another one is mixed in
+  // the color wanders, and now and then another one is mixed in. On something dark that is a dark one, or it would look like a piece of paper that got stuck there
   const tone = patch(p[0] * .9, p[1] * .9, p[2] * .9), hue = (roll() + roll() - 1 + tone * .9) * layer.hue;
-  if (how.accents.length && roll() < .045) { const other = accent(how), k = .30 + .3 * roll(); for (let i = 0; i < 3; i++) color[i] += (other[i] - color[i]) * k; }
+  if (how.accents.length && roll() < .045) { const other = accent(how), k = .30 + .3 * roll(), as = Math.min(1, (lightness(color) + 26) / lightness(other)); for (let i = 0; i < 3; i++) color[i] += (other[i] * as - color[i]) * k; }
   shift(color, hue, 1 + (roll() - .4) * .22, light * (1 + (roll() + roll() - 1 + tone * .7) * layer.value));
   if (material === SNOW) { const k = (roll() - .5 + tone) * 9; color[0] += k; color[2] -= k * .8; }
 
@@ -144,6 +144,7 @@ export function lay(strokes, shapes, found, f, row, { caps, seed, openings, clut
   if (sides.length) edge(row.rim, faces, at, sides, caps.rim);
 }
 
+const lightness = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
 const known = new Map();
 /** One of the accents of a material, as numbers. */
 function accent({ accents }) {

@@ -50,7 +50,7 @@ export const PHRASES = {
   harbor:     { toy: 'D5:.5 E5:.5 F#5:.5 A5:.5 D6:4' },
   workshop:   { mallet: 'A3:.5 D4:.5 E4:.5 F#4:.5 A4:.5 B4:.5 D5:4', pencil: 'l..l..d.l...' },
   market:     { toy: 'F#6:.5 D6:3', bass: 'D3:1 A2:1 D2:5', ticks: 'r.......t.k.' },
-  arctic:     { kantele: 'D4:.2 E4:.2 F#4:.2 A4:.2 B4:.2 D5:.2 E5:.2 F#5:.2 A5:6', bells: 'B3:8' },
+  arctic:     {},                                      // says nothing. What sounds when the northern lights rise is played from ../places/arctic.js
   mountains:  { strings: 'A3:1.5 D4:1.5 F#4:1 A4:5', drum: 'h.....h...h.h...' },
   crossroads: { glass: 'F#5:1 B5:1 A5:1 D6:5', drops: '0.1.2...3.....1.' },
   desert:     { pulse: 'A3:.5 A3:.5 A3:.5 D4:.5 E4:.5 F#4:.5 A4:.5 B4:.5 D5:2' },
@@ -75,12 +75,11 @@ export const SCENES = [
   // the marketplace
   { until: 262, chords: 'deep bright deep deep bright', tune: ['mallet', 'toy', 'mallet', 'piano', 'toy'], answer: 'mallet',
     mix: { piano: .5, toy: .7, pencil: .5, mallet: .75, ticks: 1, bass: 1 } },
-  // the bridge into the snow: hardly anybody
-  { until: 372, chords: 'deep deep bright deep deep', tune: ['piano', 'piano', 'piano', 'piano', 'piano'], answer: 'kantele',
-    mix: { piano: 1, kantele: .6, bells: .5, bass: .4 } },
-  // the arctic town: a music box in the square
-  { until: 525, chords: 'deep deep bright deep deep', tune: ['toy', 'kantele', 'toy', 'kantele', 'kantele'], answer: 'toy',
-    mix: { piano: .55, kantele: 1, bells: 1, bass: .7, mallet: .3, toy: .5, ticks: .25 } },
+  // behind the last lamp of the market, down to the bridge: one piano
+  { until: 300, chords: 'deep deep bright deep deep', tune: ['piano', 'piano', 'piano', 'piano', 'piano'], answer: '',
+    mix: { piano: .9 } },
+  // the snow: nobody. Only wind, steps and a bell far away. What sounds when the northern lights rise is played from ../places/arctic.js
+  { until: 525, chords: 'deep deep bright deep deep', tune: ['', '', '', '', ''], answer: '', mix: {} },
   // the mountains: one lap after another
   { until: 640, chords: 'deep deep bright deep deep', tune: ['kantele', 'strings', 'kantele', 'strings', 'strings'], answer: 'kantele',
     mix: { piano: .4, kantele: .6, bells: .8, bass: .9, drum: 1, strings: 1 } },

@@ -56,9 +56,8 @@ with K.at(*TOP, rz=HEAD):
     for s in (-1, 1): K.box(.1, .9, .3, at=(s * .68, -run - .4, -drop - .14), col='#f4e3c4', b=0)
     for t in (.36, .78):
         for s in (-1, 1): K.box(.1, .1, drop * (1 - t) + .3, at=(s * .6, -run * t, -drop - .42), col='white', b=0)
-def flat(points, col, z=.04):
-    n = len(points); K.mesh([(x, y, 6 + z) for x, y in points] + [(x, y, 5.6) for x, y in points], [tuple(range(n))] + [(i + n, (i + 1) % n + n, (i + 1) % n, i) for i in range(n)], col=col)
-flat([(47.6, 112.0), (57.6, 109.9), (59.4, 116.8), (50.0, 118.2)], '#d9bd8c'); flat([(52.3, 111.6), (55.3, 111.4), (55.9, 109.6), (51.5, 108.4)], '#ead7ae', .08)
+K.soil('sand', 53.6, 114.0, w=9.6, d=6.4, rz=-10, soft=1.6); K.soil('sand', 53.6, 110.2, r=1.9, soft=1.3)          # light ground, from the shop to the road
+K.spot('door', 53.0, 117.0, 9.6); K.spot('slide', *((TOP + FOOT) / 2)); K.spot('foot', 53.6, 109.3, 6.4)
 
 # ---------- what comes after the first one ----------
 def carton(w, d, h, x, y, z, turn, c):
@@ -95,12 +94,17 @@ with K.on(31.0, 117.6, rz=4):
         with K.at(0, 0, e + rise, rz=s):
             with K.at(rx=math.degrees(math.atan2(rise, d / 2))): K.box(w + .7, math.hypot(rise, d / 2) + .5, .16, at=(0, -(math.hypot(rise, d / 2) + .5) / 2, 0), col='#a8452f', m='shingle', b=0)
     K.box(1.7, 1.7, 1.7, at=(2.9, 0, e + rise - .75), col='white', m='plaster', b=0); K.lathe([(1.35, 0), (0, 1.35)], at=(2.9, 0, e + rise + .95), rot=(0, 0, 45), col='#a8452f', n=4)
-    K.cyl(.56, .1, at=(2.9, -.9, e + rise + .15), rot=(90, 0, 0), col='graph', n=20, b=0); K.cyl(.48, .12, at=(2.9, -.9, e + rise + .15), rot=(90, 0, 0), col='paper', n=20, b=0); K.box(.07, .03, .36, at=(2.9, -1.04, e + rise + .15), col='char', b=0); K.box(.07, .03, .28, at=(2.9, -1.04, e + rise + .15), rot=(0, 70, 0), col='char', b=0)
+    K.cyl(.56, .1, at=(2.9, -.9, e + rise + .15), rot=(90, 0, 0), col='graph', n=20, b=0); K.cyl(.48, .12, at=(2.9, -.9, e + rise + .15), rot=(90, 0, 0), col='paper', n=20, b=0)
+    for name, long, turn in (('minutes', .38, 0), ('hours', .27, 70)):
+        with K.part(name, 2.9, -1.05 - .02 * (long < .3), e + rise + .15): K.box(.07, .03, long, rot=(0, turn, 0), col='char', b=0)
+        K.act(name, 'free')
+    K.spot('school', 2.9, -1.0, e + rise + .2)
     for i in range(4): P.window(K, -4.6 + i * 1.75, .95, 1.2, 1.45, 2, 1, y=-d / 2, frame='white', room='office', lit=.9, sill=False)
     for s in (-1, 1): K.box(.8, .08, 2.2, at=(2.9 + s * .42, -d / 2 - .03, 0), col='teal', b=0)
     K.box(2.2, 1.2, .14, at=(2.9, -d / 2 - .55, 2.4), col='white', b=0); K.solid(0, 0, w, d)
     for i in range(7): K.box(.46, .46, .05, at=(-4.4 + i * .54, -4.4 + (.27 if i in (2, 5) else 0), .0), col='paper', b=0); i in (2, 5) and K.box(.46, .46, .05, at=(-4.4 + i * .54, -4.95, .0), col='paper', b=0)
 with K.on(30.6, 111.0, rz=14):                                                            # swings
+    K.spot('swings', 0, 0, 2.3)
     for s in (-1, 1): K.tube([(s * 1.7, -.8, 0), (s * 1.7, 0, 2.5), (s * 1.7, .8, 0)], .06, col='blue', n=6, round=False)
     K.tube([(-1.62, 0, 2.5), (1.62, 0, 2.5)], .06, col='blue', n=6); K.solid(-1.7, 0, .5); K.solid(1.7, 0, .5)
     with K.part('swing', 0, 0, 2.5):
@@ -125,7 +129,7 @@ def bag(x, y, z, c, r=0):
 SWEETS = ('red', 'mustard', 'leaf', 'orange', 'rose', 'sky')
 with K.on(BX, BY, rz=facing(BX, BY, 28, 99.5), k=1.14):
     K.solid(0, -.1, 3.5, 2.4)
-    Y_, N_ = '#e8622c', 'navy'
+    Y_, N_ = 'red', '#8d251d'
     with K.at(0, 0, -.05):
         K.slab([(-1.35, 0), (1.35, 0), (1.42, .9), (1.4, 2.1)] + [(1.4 * cos(a), 2.1 + 1.35 * sin(a)) for a in np.linspace(.12, math.pi - .12, 11)] + [(-1.4, 2.1), (-1.42, .9)], 1.6, col=Y_, m='cloth', b=.24, seg=2); K.tube([(-1.24, -.8, .7), (-1.22, -.8, 2.1), (-.92, -.82, 2.9), (0, -.82, 3.24), (.92, -.82, 2.9), (1.22, -.8, 2.1), (1.24, -.8, .7)], .05, col='char', n=6)
         K.tube([(-.46, .1, 3.3), (-.42, .1, 3.85), (.42, .1, 3.85), (.46, .1, 3.3)], .1, col=N_, n=8)
@@ -140,26 +144,34 @@ with K.on(BX, BY, rz=facing(BX, BY, 28, 99.5), k=1.14):
         with K.part('flap', 0, -.68, 2.62):
             K.box(2.0, .08, 1.12, at=(0, -.05, -1.1), col=N_, m='cloth', b=.03); K.box(.12, .05, .18, at=(0, -.1, -1.2), col='silver', b=0)
         K.lamp(0, -1.2, 2.4, r=6, p=1)
-x, y = BX - 2.1, BY - 2.7; 
-def kid(x, y, turn, col, k=.74):
-    with K.on(x, y, rz=turn, k=k): K.person(0, 0, 0, col, z=0)
-kid(x, y, facing(x, y, BX, BY), 'teal'); kid(x - 1.3, y - .3, facing(x - 1.3, y - .3, BX, BY), 'rose', .66)
+    K.spot('sweets', 0, -1.2, 2.0)
+def kid(name, x, y, to, col, k, **looks):
+    with K.at(x, y, float(ground(x, y)), facing(x, y, *to)), K.part(name): K.person(0, 0, 0, col, z=0, k=k, **looks)
+    K.act(name, 'free')
+kid('kid0', BX - 2.1, BY - 2.7, (BX, BY), 'teal', .76, trousers='#6a5a4a'); kid('kid1', BX - 3.4, BY - 2.9, (BX, BY), 'rose', .68, trousers='#4a5f86', hair='#b98a52')
+x, y = BX - 2.75, BY - .85; K.person(x, y, facing(x, y, BX - 3.2, BY - 5.5), '#f0c75a', k=.84, trousers='#3f5878', skin='#e8b08f', hair='#8a5a34', wave='seller')      # the boy from the six cities, in the same yellow jacket
 K.act('flap', 'keys', when=206, wait=.4, keys=[dict(t=0, rx=0), dict(t=.9, rx=-108), dict(t=1.2, rx=-98)])
-with K.on(43.4, 109.6, rz=facing(43.4, 109.6, 33, 99)):                                     # vending machine
+with K.on(43.4, 109.6, rz=facing(43.4, 109.6, 33, 99), k=1.2):                               # vending machine
     K.solid(0, 0, 1.2, .9)
     K.box(1.15, .85, 2.15, col='falu', b=.05); K.box(.78, .04, 1.4, at=(-.1, -.42, .58), col='lamp', b=0, glow=.6, m='led')
     for r in range(4):
-        K.box(.78, .08, .03, at=(-.1, -.45, .6 + r * .34), col='white', b=0)
-        for i in range(4): bag(-.37 + i * .18, -.47, .63 + r * .34, SWEETS[(i + 2 * r) % 6])
-    K.box(.16, .04, .5, at=(.42, -.43, 1.15), col='silver', b=0); K.box(.8, .05, .26, at=(-.08, -.43, .2), col='char', b=0); K.lamp(0, -.8, 1.4, r=4, p=.5)
+        K.box(.78, .16, .03, at=(-.1, -.49, .6 + r * .34), col='white', b=0)
+        for i in range(4):
+            x, z, c = -.37 + i * .18, .63 + r * .34, SWEETS[(i + 2 * r) % 6]
+            if r == 2 and i in (1, 2):
+                with K.part(f'sweet{i - 1}', x, -.51, z): K.box(.15, .07, .23, col=c, b=.02, seg=1)
+                with K.part(f'coil{i - 1}', x, -.44, z + .11): K.tube([(.085 * cos(t), -.006 * t, .085 * sin(t)) for t in np.linspace(0, 6.28 * 3, 19)], .011, col='silver', n=3, round=False)
+                K.act(f'sweet{i - 1}', 'free', reach=2); K.act(f'coil{i - 1}', 'free')
+            else: bag(x, -.5, z, c)
+    K.box(.16, .04, .5, at=(.42, -.43, 1.15), col='silver', b=0); K.box(.8, .05, .3, at=(-.08, -.43, .2), col='char', b=0); K.box(.84, .16, .05, at=(-.08, -.49, .17), col='silver', b=0); K.lamp(0, -.8, 1.4, r=4, p=.5); K.spot('vending', -.1, -.5, 1.2)
 
 # ---------- two stands across the road, shut until somebody buys something ----------
 GOODS = (('orange', 'mustard', 'leaf'), ('rose', 'sky', 'mint'), ('red', 'butter', 'teal'))
 for n, s in enumerate((227.4, 231.0)):
     x, y, _, _ = road_at(s, 6.0); tx, ty, _, _ = road_at(s - 7, 0)
     with K.at(x, y, (7.0, 6.25)[n], rz=facing(x, y, tx, ty)):
-        w = 3.0; K.solid(0, 0, w + .1, 2.4); K.box(w, 2.2, 2.6, at=(0, 0, -1.6), col='graph', m='boards', b=.02); K.box(w, .12, 1.7, at=(0, 1.04, 1.0), col='graph', m='boards', b=0)
-        for a in (-1, 1): K.box(.12, 2.2, 1.7, at=(a * (w / 2 - .06), 0, 1.0), col='graph', m='boards', b=0)
+        w = 3.0; K.solid(0, 0, w + .1, 2.4); K.box(w, 2.2, 2.6, at=(0, 0, -1.6), col='oak', m='boards', b=.02); K.box(w, .12, 1.7, at=(0, 1.04, 1.0), col='oak', m='boards', b=0)
+        for a in (-1, 1): K.box(.12, 2.2, 1.7, at=(a * (w / 2 - .06), 0, 1.0), col='oak', m='boards', b=0)
         K.box(w + .5, 2.9, .16, at=(0, -.1, 2.7), col='teal', b=.02); K.box(w - .3, .05, 1.5, at=(0, .94, 1.1), col='lamp', b=0, glow=.45, m='led'); K.box(w + .1, .7, .07, at=(0, -1.2, 1.0), col='pine', m='wood', b=.01)
         for i in range(9):
             c = GOODS[n][i % 3]; bx = -1.15 + (i % 5) * .57; by = -1.15 if i < 5 else .1
@@ -170,7 +182,7 @@ for n, s in enumerate((227.4, 231.0)):
             for i in range(m): K.box((w + .02) / m, .06, 1.68, at=(-w / 2 + (i + .5) * w / m, 0, -1.68), col='white' if i % 2 else ('orange', 'teal', 'mustard')[n], m='cloth', b=0)
         K.lamp(0, -.4, 2.4, r=7, p=1)
     K.act(f'stand{n}', 'keys', when='ring', wait=WAKE + .1 + .25 * n, keys=[dict(t=0, rx=0), dict(t=.55, rx=-92), dict(t=.75, rx=-80)])
-x, y, _, _ = road_at(224.8, 4.2); K.person(x, y, facing(x, y, *road_at(227.4, 6)[:2]), 'cream')
+x, y, _, _ = road_at(224.8, 4.2); K.person(x, y, facing(x, y, *road_at(227.4, 6)[:2]), 'cream', wave='wave')
 
 # ---------- the depot ----------
 DX, DF = 69.6, 116.4; DW, DH = 15.2, 4.7                                                  # middle, front, width, height
@@ -186,6 +198,7 @@ with K.on(DX, DF):
     with K.part('gates', 0, -.03, 3.95):
         for x in (-4.95, 0, 4.95):
             for r in range(3): K.box(3.95, .08, 1.1, at=(x, 0, -3.36 + r * 1.12), col=('teal', '#3f8583')[r % 2], m='metal', b=0)
+    K.spot('gate', 0, -.6, 2.2)
     K.act('gates', 'keys', when='ring', wait=WAKE + .2, keys=[dict(t=0, rx=0), dict(t=.6, rx=-97), dict(t=.85, rx=-88)])
 def van():
     K.box(1.95, 3.0, 2.05, at=(0, -.75, .42), col='white', b=.1); K.box(1.9, 1.45, 1.0, at=(0, 1.4, .42), col='white', b=.12); K.box(1.8, 1.5, .95, at=(0, .95, 1.35), col='glass', b=.05, top=(.9, .45), shift=(0, -.3)); K.box(1.98, 2.4, .22, at=(0, -.75, 1.1), col='orange', b=0)
@@ -205,19 +218,27 @@ def wheel(name, x, keys):
         for e in (-1, 1): V += [(e * (WHEEL / 2 - .03), -R_ * cos(rad(36 * i + 18)), -R_ * sin(rad(36 * i + 18))) for i in range(10)]
         F += [tuple(range(10)), tuple(range(10, 20))] + [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)]; K.mesh(V, F, col='black', smooth=10)
         for d in range(10):
-            with K.at(rx=-36 * d): K.text(str(d), 1.62, d=.26, at=(0, -AP - .03, 0), col='white', glow=1)
+            with K.at(rx=-36 * d): K.text(str(d), 1.56, d=0, at=(0, -AP - .04, 0), col='white', glow=1)
     K.act(name, 'keys', when='ring', keys=keys)
+def plate(w, h, r, at, d, col, hole=None, **kw):
+    """A front with round corners, w x h around `at`, and with a window in it."""
+    K.slab([(x * (w / 2 - r) + r * cos(t), z * (h / 2 - r) + r * sin(t)) for x, z, t0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for t in (rad(t0 + v) for v in (0, 30, 60, 90))], d, at=at, col=col, b=0, mid=False, cut=[cutter('box', size=(hole[0], 4, hole[1]), at=(at[0] + hole[2], at[1], at[2] + hole[3]))] if hole else None, **kw)
 with K.on(66.8, 120.8, rz=-52):
-    W, D, H0, H1 = 9.0, 5.2, 4.98, 8.62; f = -D / 2; lo, hi = HI - .74, HI + .74; b_ = 'black'
-    K.box(W, D, lo - H0, at=(0, 0, H0), col=b_, b=.02); K.box(W, D, H1 - hi, at=(0, 0, hi), col=b_, b=.02); K.box(W, .3, hi - lo, at=(0, D / 2 - .15, lo), col=b_, b=0)
-    x0 = -W / 2; first = 1.72; K.box(first, D, hi - lo, at=(x0 + first / 2, 0, lo), col=b_, b=0); last = W - first - 5 * WHEEL - .34; K.box(last, D, hi - lo, at=(W / 2 - last / 2, 0, lo), col=b_, b=0)
-    K.text('$', 1.62, d=.26, at=(x0 + first * .55, f - .06, HI), col='white', glow=1)
+    W, D, H0, H1 = 9.4, 5.2, 4.98, 8.66; f = -D / 2; lo, hi = HI - .76, HI + .76; CASE, DARK = 'teal', 'black'; MID = (H0 + H1) / 2
+    K.box(W - .3, D - .5, lo - H0, at=(0, .2, H0), col=CASE, b=0, m='metal'); K.box(W - .3, D - .5, H1 - .1 - hi, at=(0, .2, hi), col=CASE, b=0, m='metal'); K.box(W - .3, .3, hi - lo, at=(0, D / 2 - .2, lo), col=DARK, b=0)
+    x0 = -4.15; first = 1.42; last = 8.3 - first - 5 * WHEEL - .34; wide = lambda x, w, c=DARK, y=.1, d=D - .5: K.box(w, d, hi - lo, at=(x, y, lo), col=c, b=0)
+    wide(x0 + first / 2, first); wide(-x0 - last / 2, last); [wide(s * (W / 2 - .2), .1, CASE) for s in (-1, 1)]
+    plate(W, H1 - H0, .5, (0, f, MID), .5, CASE, (8.3, hi - lo, 0, HI - MID), m='metal'); plate(8.66, hi - lo + .36, .16, (0, f - .1, HI), .16, 'cream', (8.3, hi - lo, 0, 0))
+    K.text('$', 1.5, d=.2, at=(x0 + first * .5, f + .28, HI), col='white', glow=1)
     xs = [x0 + first + WHEEL * (i + .5) + (.34 if i > 1 else 0) for i in range(5)]
-    K.box(.34, D - .1, hi - lo, at=(xs[1] + WHEEL / 2 + .17, 0, lo), col=b_, b=0); K.text(',', 1.62, d=.26, at=(xs[1] + WHEEL / 2 + .17, f + .02, HI - .24), col='white', glow=1)
+    K.box(.34, .3, hi - lo, at=(xs[1] + WHEEL / 2 + .17, f + .46, lo), col=DARK, b=0, m='sign'); K.text(',', 1.5, d=.2, at=(xs[1] + WHEEL / 2 + .17, f + .28, HI - .24), col='white', glow=1)
     at = lambda *v: [dict(t=t, rx=36 * n) for t, n in v]; T = (0, 1.25, 1.5, WAKE, 3.1, 3.7, 3.85, 4.25)
     for i, turns in enumerate(((0, 0, 0, 0, 0, 0, 0, 1), (0, 0, 0, 0, 2, 9, 9, 10), (0, 0, 0, 0, 4, 19, 19, 20), (0, 0, 0, 0, 18, 49, 49, 50), (0, 0, 1, 1, 30, 79, 79, 80))): wheel(f'wheel{i}', xs[i], at(*zip(T, turns)))
-    for s in (-1, 1): K.box(.12, .5, .12, at=(s * 3, f - .3, H1 - .02), col='graph', b=0); K.lamp(s * 3, f - .9, H1 + .2, r=6, p=.8)
-    K.box(6.6, .14, .1, at=(0, f - .55, H1 + .06), col='graph', b=0)
+    with K.part('crank', W / 2 - .12, -.9, HI):                                                 # somebody has to turn it
+        K.cyl(.52, .14, rot=(0, 90, 0), col='gold', n=20, b=0, m='metal'); K.box(.12, .2, 1.05, at=(.2, 0, 0), col='silver', b=0); K.cyl(.12, .62, at=(.24, 0, .95), rot=(0, 90, 0), col=RED, n=10, b=0)
+    K.act('crank', 'keys', when='ring', keys=[dict(t=t, rx=-v) for t, v in ((0, 0), (1.25, 0), (1.5, 60), (WAKE, 60), (3.85, 1000), (4.25, 1080))])
+    for s in (-1, 1): K.tube([(s * 2.9, f + .5, H1 - .1), (s * 2.9, f - .2, H1 + .42), (s * 2.9, f - .85, H1 + .3)], .05, col='graph', n=5); K.lathe([(0, .2), (.09, .19), (.3, 0), (0, .02)], at=(s * 2.9, f - .9, H1 + .1), col='cream', n=12); K.lamp(s * 2.9, f - .9, H1 + .08, r=6, p=.8)
+    K.spot('counter', 0, f, HI)
 
 # ---------- the trophy case ----------
 CX, CY = 63.6, 101.6; GOLD = '#ffe39a'
@@ -247,6 +268,7 @@ with K.on(CX, CY, rz=facing(CX, CY, *road_at(249.5)[:2])):
     K.tube([(2.06 + .3 * cos(t), .3 * sin(t), 1.415) for t in np.linspace(0, 6.28, 17)[:-1]], .02, col='graph', closed=True, n=4)
     K.lamp(-2.06, -.2, 2.9, r=6, p=1.3); K.lamp(0, -.2, 2.9, r=6, p=1.3); K.lamp(-2.06, 0, 4.1, r=5, p=.9); K.lamp(0, 0, 4.1, r=5, p=.9)
     K.cyl(.1, .16, at=(2.06, 0, 3.07), col='#b98a4c', n=10, b=0, glow=.4, m='led'); K.lamp(2.06, -.2, 2.8, r=3.4, p=.35)          # dim, but on: the place is empty on purpose
+    K.spot('prize', 2.06, -.3, 2.0)
     with K.part('third', 2.06, 0, 0):
         with K.at(0, 0, 1.4): cup(K, 1.55, GOLD)
         K.cyl(.13, .22, at=(0, 0, 3.02), col='lamp', n=10, b=0, glow=1, m='led'); K.lamp(0, -.2, 2.9, r=16, p=2.6); K.box(.96, .96, .2, at=(0, 0, 3.74), col='lamp', b=0, glow=1, m='led'); K.lamp(0, 0, 4.4, r=18, p=3); digits('22', 0)

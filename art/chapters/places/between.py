@@ -3,6 +3,7 @@ It stands only where no chapter builds: borders, cliffs, coast, sea."""
 import sys, os, time; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from place import *
 K = Place('between')
+smooth = lambda t: (lambda c: c * c * (3 - 2 * c))(max(0, min(1, t)))
 
 # where the chapters stand (from their finished models): trees, stones and rails of this file give way. So this file is built last
 def taken():
@@ -26,7 +27,6 @@ def free(x, y, r=2.2):
 # what the pictures of the chapters need to stay open: nothing of mine stands there
 QUIET = [(*road_at(825)[:2], 11), (41.4, 94.2, 12), (*road_at(1240)[:2], 6)]
 
-CANYON = [(284, -1, 8, 11), (291, -1, 7, 15), (299, -1, 9, 18), (307, -1, 7, 13), (314, -1, 6, 9), (275, 1, 6, 8), (283, 1, 7, 12), (291, 1, 6, 9), (299, 1, 6, 11)]      # road meter, side, width, height
 
 # ---------- rock ----------
 def boulder(k, x, y, z, h, r, col='slate', seed=1, lean=0, n=20, flat=.85):
@@ -47,6 +47,10 @@ for i, (x, y, h, r, c) in enumerate(((-131, 21, 13, 3.0, 'slate'), (-136, 14, 7,
         (100, -152, 9, 2.6, 'sand'), (154, -34, 13, 3, 'stone2'), (149, -44, 7, 2.2, 'stone2'), (156, 30, 11, 2.7, 'slate'), (151, 74, 15, 3.2, 'slate'), (156, 82, 8, 2.2, 'slate'), (118, 102, 9, 2.6, 'stone2'), (104, 124, 6, 2.2, 'stone2'), (34, 141, 4, 1.8, 'stone2'), (39, 146, 2.6, 1.5, 'stone2'))):
     if from_shore(x, y) < -1: crag(x, y, -3, h + 3, r, i + 20, c, (-1) ** i * .8)
     else: print('stack', x, y, 'stands on land', round(from_shore(x, y), 1))
+def hull_of(pts, col, m='stone', j=.05):
+    """The rock around these points."""
+    bm = bmesh.new(); [bm.verts.new(p) for p in pts]; bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7), verts=bm.verts, edges=bm.edges)
+    K.add(K.object(bm, 0, 0, 0), col, m=m, j=j)
 # ribs of rock in the wall above home, darker where the road starts into the canyon: blocks on top of each other that follow the slope, with ledges between them
 RIBS = ('#93859b', '#9f8d9f', '#8b7e93', '#a694a3')
 def column(x, y, h, r, q, c):
@@ -69,27 +73,47 @@ def rib(x, y, h, r, seed):
 for i, (x, y, h, r) in enumerate(((-97, 86, 15, 3.2), (-84, 86.5, 17, 3.6), (-73, 86.5, 15, 3.4), (-61, 87, 16, 3.4), (-52, 88.5, 12, 2.6), (-33.5, 89.6, 13, 2.8), (-24, 91, 11, 2.8), (-12, 88.2, 15, 3.3), (1, 90.5, 12, 3), (12, 88.4, 14, 3.4), (21.5, 89.5, 12, 3))):
     z = min(ground(x + u, y + r * v) for u in (-2, 0, 2) for v in (0, 1, 1.7)) - 1.5; rib(x, y, h, r, i + 60); K.solid(x, y, r * 1.8, h=20, z=z)
 
-# the canyon between market and Finland, the quietest stretch of the road: a few large slabs that lean back into both walls, nothing else. Their feet stand where the slope begins, never closer than 5.5 m
-def slab_rock(x, y, z, w, h, d, turn, lean, col, seed):
-    """One big flat rock: wide, tall, blunt on top, leaning back (toward +y before it is turned)."""
-    q = random.Random(seed); f = lambda a: a * q.uniform(.88, 1.12); bm = bmesh.new()
-    for u, v, t in ((-.5, 0, 0), (.5, 0, 0), (.56, .9, 0), (-.56, .9, 0), (-.46, .1, .62), (.4, .1, .7), (-.4, 1.0, .78), (.38, 1.0, .86), (-.2, .3, .97), (.16, .34, 1.02), (-.14, 1.0, 1.0), (.14, 1.0, 1.04)): bm.verts.new((f(u * w), f(v * d) + lean * t * h, t * h + (q.uniform(-.3, .3) if t else 0)))
-    bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(9), verts=bm.verts, edges=bm.edges)
-    with K.at(x, y, z, turn): K.add(K.object(bm, 0, 0, 0), col, m='stone', j=.03); K.solid(0, d * .55, w * .95, d * .9, h=h)
-for i, (s, side, w, h) in enumerate(CANYON):
-    x0, y0, z0, t0 = road_at(s); foot = next((v for v in np.arange(5.8, 24, .4) if ground(*road_at(s, side * v)[:2]) - z0 > 1.6), None)
-    if foot is None: print('canyon', s, side, 'no wall'); continue
-    x, y = road_at(s, side * foot)[:2]
-    if not free(x, y, .9): print('canyon', s, side, 'taken'); continue
-    x, y = road_at(s, side * max(foot - 1.1, 5.6))[:2]
-    slab_rock(x, y, z0 - .8, w, h, 5.2, t0 - 90 if side > 0 else t0 + 90, .2, ('slate', 'stone2', 'slate', 'granite')[i % 4], i + 5); print('canyon', s, side, 'foot', round(float(foot), 1), 'wall', round(float(ground(*road_at(s, side * (foot + 5))[:2]) - z0), 1))
+# the canyon between market and Finland, the quietest stretch of the road: two dark walls of ribs that follow the slope, and nothing else. No foot is closer than 4.9 m to the middle of the road.
+# Toward the cold there is snow on their ledges, and beside the road the first of it
+def out_at(s, side, z, near=4.0):
+    """So far from the middle of the road the wall is so high above the road, or None."""
+    z0 = road_at(s)[2]; return next((v for v in np.arange(near, 26, .15) if ground(*road_at(s, side * v)[:2]) - z0 > z), None)
+def buttress(s, side, h, r, seed):
+    """Blocks on top of each other, each a little further back than the one below it."""
+    q = random.Random(seed); n = max(2, round(h / 4.2)); z, i, c, cold = -1.2, 0, q.randrange(4), smooth((s - 299) / 14); z0 = road_at(s)[2]
+    while z < h - 1:
+        up = min(h / n * q.uniform(.6, 1.5), h - z + .6); back = out_at(s, side, max(z + up * .5, .8))
+        if back is None: break
+        w = r * q.uniform(.82, 1.16); v0 = max(back - .1 * w, 4.9 + .8 * w); a0, sides = q.uniform(0, 6.28), q.choice((5, 6, 7)); ring = [(a0 + k * math.tau / sides + q.uniform(-.3, .3), q.uniform(.8, 1.14)) for k in range(sides)]; tilt = q.uniform(-.14, .14)
+        def corner(a, d, t, m): x, y = road_at(s + math.cos(a) * w * d * m, side * (v0 + math.sin(a) * w * d * m * .8 + (t - .5) * up * .34))[:2]; zz = z0 + z + up * t + math.cos(a) * w * tilt; return (x, y, zz + q.uniform(-.14, .14) if t > 0 else min(zz, ground(x, y) - .5))
+        hull_of([corner(a, d, t, m) for t, m in ((-.25, 1.12), (.72, 1.0), (1, .76)) for a, d in ring], CANYON[(c + (q.random() < .35)) % 4])
+        if q.random() < cold: hull_of([(x, y, zz + dz) for m, dz in ((.80, -.10), (.66, .20 + .16 * cold)) for x, y, zz in (corner(a, d, 1, m) for a, d in ring)], 'snow', m='snow', j=.02)
+        z += up * q.uniform(.74, .92); i += 1
+CANYON = ('#857a94', '#91839b', '#7b7190', '#9a8aa0')
+for i, (s, side, h, r) in enumerate(((272, 1, 9, 2.4), (278.5, 1, 14, 3.0), (286, 1, 13, 2.6), (293, 1, 17, 3.1), (300.5, 1, 15, 2.5), (307, 1, 20, 3.0), (314.5, 1, 17, 2.4), (322, 1, 14, 2.2), (288, -1, 13, 2.8), (295, -1, 19, 3.0), (302, -1, 15, 2.2), (321, -1, 13, 2.4), (328, -1, 12, 2.6))):
+    foot = out_at(s, side, 1.6)
+    if foot is None or not free(*road_at(s, side * (foot + .6))[:2], .7): print('canyon', s, side, 'no wall' if foot is None else 'taken'); continue
+    for k, (ds, tall, wide) in enumerate(((0, 1, .9), (-1.1, .5 + .2 * (i % 2), .7), (1.05, .72 - .2 * (i % 2), .74))): buttress(s + ds * r, side, h * tall, r * wide, i * 7 + k + 5)
+    x, y = road_at(s, side * (foot + r))[:2]; K.solid(x, y, r * 1.7, h=h, z=road_at(s)[2] - 1)
+# a waterfall that has stopped: where the road leaves the summer, one hangs on the left wall, frozen
+def frozen_fall(s0, side, tall):
+    q = random.Random(8); z0 = road_at(s0)[2]; hug = lambda s, z, off: road_at(s, side * ((out_at(s, side, max(z, .7)) or 9) - off))[:2]
+    for i in range(11):
+        u = (i - 5) / 5; s = s0 + u * 2.2 + q.uniform(-.12, .12); top_ = tall * (1 - .10 * abs(u) - q.uniform(0, .04)); foot = 0 if i % 3 else q.choice((.32, .5, .16)) * tall; n = 9; P, R = [], []
+        for k in range(n + 1):
+            t = k / n; z = top_ + (foot - top_) * t; step_ = .32 * (math.sin(t * 9.4 + i * .9) > .2); x, y = hug(s + .18 * math.sin(t * 5 + i), z, .30 + step_ + .5 * t); P.append((x, y, z0 + z)); R.append(max((.20 + .26 * t + .10 * step_ + q.uniform(-.03, .03)) * (1 if foot == 0 or t < .62 else (1 - t) / .38), .02))
+        K.tube(P, R, col=('#c9e4f4', '#a9cfe9', '#e3f1fa', '#8dbbe0')[i % 4], n=6, round=False, m='ice', gloss=.35, glow=.05)
+    for k, (z, w) in enumerate(((tall * .62, 1.7), (tall * .30, 2.2))):                                        # where it bends over a step: a fringe of icicles
+        for i in range(9): s = s0 + (i - 4) / 4 * w; l = q.uniform(.9, 2.2); x, y = hug(s, z, .95); K.tube([(x, y, z0 + z + .1), (x, y, z0 + z - l * .5), (x, y, z0 + z - l)], [.15, .10, .015], col='#dceefa', n=5, round=False, m='ice', gloss=.35, glow=.05)
+    for u, r in ((-2.5, .8), (-1.3, 1.15), (.1, 1.4), (1.4, 1.1), (2.6, .75)):                               # and it ends in the snow
+        x, y = road_at(s0 + u, side * ((out_at(s0 + u, side, 1.0) or 6) - .35))[:2]; K.ball(r, at=(x, y, ground(x, y) - .12), k=(1.25, 1.1, .42), col='snow', n=2, m='snow')
+        for a in range(3): t = a * 2.1 + u; K.rock(r * .34, at=(x + r * .9 * math.cos(t), y + r * .8 * math.sin(t), ground(x, y) + .06), k=(1, .8, .9), col=('#bcdcf0', '#d9edf8', '#a3cbe6')[a], n=9, seed=int(40 + u * 7 + a))        # blocks that have come down
+frozen_fall(313.2, -1, 22.5)
+for i, (s, v, r) in enumerate(((299.5, -4.4, .5), (302, 4.6, .7), (303.4, -3.8, .8), (305.4, 3.7, 1.0), (306.6, -4.6, 1.1), (308.6, 4.4, 1.3), (309.4, -3.6, 1.2), (311.4, 3.5, 1.4), (312.4, -4.4, 1.6))): K.soil('snow', *road_at(s, v)[:2], r=r, soft=.9)
 
 # ---------- water: five falls over steps of rock, from the rim into a pool beside the road, and on into the duck pond behind home ----------
 fx = -43.2; q_ = random.Random(4); line_ = [(y, ground(fx, y)) for y in np.arange(78, 96.01, .1)]
 def up_to(z): return next(y for y, h in reversed(line_) if h >= z)                       # where the slope is this high
-def hull_of(pts, col, seed=0):
-    bm = bmesh.new(); [bm.verts.new(p) for p in pts]; bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7), verts=bm.verts, edges=bm.edges)
-    K.add(K.object(bm, 0, 0, 0), col, m='stone', j=.05)
 FALLS = []; y_ = 94.7                                                                   # from below: foot (y, z), edge (y, z), middle, width of the rock, width of the water, turn toward the west
 for drop, dx, wide, w, turn in ((3.7, -.2, 5.0, 1.15, 18), (5.9, .55, 6.2, 1.0, 8), (4.6, -.75, 4.4, .85, 20), (6.2, .65, 5.2, .75, -6), (3.4, -.3, 3.4, .6, 10)):
     z0_ = ground(fx, y_) if FALLS else 5.55; top_ = z0_ + drop; FALLS.append((y_, z0_, top_, fx + dx, wide, w, turn)); y_ = up_to(top_)

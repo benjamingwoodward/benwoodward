@@ -48,10 +48,11 @@ const CALLS = [
 const FALLS = [[-43.2, -94.8]];
 
 export class Around {
-  /** music: machines keep time with it. info: see settle(). */
-  constructor(desk, music, info) {
+  /** music: machines keep time with it. info: see settle(). still: names of places whose machines do not run yet. */
+  constructor(desk, music, info, still = new Set()) {
     this.desk = desk;
     this.music = music;
+    this.still = still;
     this.ear = { x: 0, y: 0, z: 0, yaw: 0 };                       // the car, as soon as there is one
     this.settle(info);
 
@@ -96,7 +97,7 @@ export class Around {
     return [Math.sqrt(nearest), sum ? .85 * side / sum : 0];
   }
 
-  /** car: see drive.js. where: { s, night, winter, far, wind }, the last two may be left out. */
+  /** car: see drive.js. where: { s, night, winter, far, wind, sheltered }, the last three may be left out. */
   update(dt, car, where) {
     this.ear = car;
     this.wait -= dt;
@@ -105,7 +106,7 @@ export class Around {
     for (const call of this.calls) if ((call.wait -= dt * (call.much ?? 0)) < 0) this.call(call);
   }
 
-  listen({ s, night, winter, wind = along(WIND, s), far = 0 }) {
+  listen({ s, night, winter, wind = along(WIND, s), sheltered = 1, far = 0 }) {
     const { desk, water, air, shores } = this, { y } = this.ear, fade = (d, near, end) => (near / Math.max(d, near)) ** .9 * (1 - smooth(near, end, d));
     const [coast, seaSide] = this.shore(shores.sea), [channel, riverSide] = this.shore(shores.river);
     const [frozen] = this.shore(shores.ice);
@@ -115,14 +116,14 @@ export class Around {
     water.surf.set(sea * .7, .81, seaSide * .6 - .3);                                             // the same waves once more, slower: together they take minutes to repeat
     water.river.set(.10 * fade(channel, 5, 26), 1, riverSide * .7);
 
-    const gust = clamp(wind * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
+    const gust = clamp(wind * sheltered * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
     air.wind.set(.15 * gust + .06 * far, mix(.86, 1.12, gust / 1.4), .12 * Math.sin(s / 9));
     air.leaves.set(.05 * along(LEAVES, s) * (1 - winter), .92, -.2 * Math.sin(s / 11));
     desk.ease(this.quiet.frequency, mix(12000, 3400, winter * .8), .8);
 
     for (const thing of this.things) {
       thing.much = 0;
-      for (const { at: [x, z], h } of thing.at.map(name => this.places[name]).filter(Boolean)) {
+      for (const { at: [x, z], h } of thing.at.filter(name => !this.still.has(name)).map(name => this.places[name]).filter(Boolean)) {
         const [d, side] = this.bearing(x, z, h), much = fade(d, thing.near, thing.far) * (1 - .6 * far);
         if (much > thing.much) Object.assign(thing, { much, side });
       }

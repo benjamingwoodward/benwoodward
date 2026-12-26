@@ -50,6 +50,31 @@ const CITIES = {
   cablecar: { loud: .20, far: 24, hall: .3 },
   trampoline: { loud: .30, far: 10, hall: .15, loose: true },
 };
+/** The same for the market: a counter, shutters, a slide of tin. And for the snow, where nothing is loud. voice: who plays the notes of the box, if it is not the music box. */
+const STREET = {
+  tally: { loud: .26, far: 18, hall: .25 },
+  counting: { loud: .22, far: 18, hall: .25 },
+  rollover: { loud: .42, far: 26, hall: .4 },
+  chute: { loud: .30, far: 14, hall: .2 },
+  slats: { loud: .27, far: 12, hall: .2, loose: true },
+  rollgate: { loud: .24, far: 14, hall: .3 },
+  register: { loud: .17, far: 14, hall: .35 },
+  coil: { loud: .17, far: 9, hall: .15 },
+  schoolbell: { loud: .15, far: 20, hall: .35 },
+  van: { loud: .22, far: 14, hall: .2, loose: true },
+};
+const SNOW = {
+  knock: { loud: .36, far: 11, hall: .2, loose: true },
+  leaves: { loud: .30, far: 10, hall: .25 },
+  icesong: { loud: .26, far: 24, hall: .6 },
+  floe: { loud: .20, far: 10, hall: .4, loose: true, kinds: 3 },
+  howl: { loud: .16, far: 60, hall: .85, loose: true, kinds: 2 },
+  flump: { loud: .36, far: 12, hall: .2, loose: true },
+  hushed: { loud: .15, far: 12, hall: .5 },
+  second: { loud: .10, far: 6, hall: .3, kinds: 2 },
+  light: { loud: .22, far: 30, hall: .6, box: [[69, 0]], voice: 'kantele' },
+  lights: { loud: .15, far: 60, hall: .7, box: [[69, 0], [74, 3], [76, 6], [78, 9], [81, 14]], voice: 'kantele' },
+};
 /** The same for everything to play with. Nobody meets it before the camera has landed behind the car, so it is recorded after all the rest. */
 const TOYS = {
   boing: { loud: .39, far: 10, hall: .2, loose: true, kinds: 2 },
@@ -91,7 +116,7 @@ const TOYS = {
   ice: { loud: .10, far: 25, hall: .9, loose: true, recording: 'pond' },
   twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]], timed: true },
 };
-const THINGS = { ...PLACES, ...CITIES, ...TOYS };
+const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...TOYS };
 /** The names of all recordings in a table. */
 const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
   if (box) return [];
@@ -107,7 +132,7 @@ export class Spots {
   }
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
-  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(TOYS)]; }
+  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(TOYS)]; }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {
@@ -116,18 +141,18 @@ export class Spots {
     last[thing] = now;
     if (MORE.includes(name)) this[name](at, volume, seconds);
     if (!THINGS[name]) return;
-    const { loud, far, hall, recording = name, kinds, loose, timed, box } = THINGS[name];
+    const { loud, far, hall, recording = name, kinds, loose, timed, box, voice } = THINGS[name];
     if (loose) pitch *= mix(.94, 1.07, Math.random());
     if (name === 'check') pitch *= hertz(ANYWHERE[Math.floor(Math.random() * ANYWHERE.length)]) / 1760;                        // the bell is an A
     const how = { ...this.heard(at, far, volume * loud, pan), pitch, hall, when: timed ? music.soon : now };
-    if (box) for (const [note, late] of box) this.pluck(note, { ...how, when: how.when + late * STEP });
+    if (box) for (const [note, late] of box) this.pluck(note, { ...how, when: how.when + late * STEP }, voice);
     else desk.play(kinds ? `${recording}:${Math.floor(Math.random() * kinds)}` : recording, how);
   }
 
-  /** One note of the music box, from the recordings that the music has of it. What is higher or lower than those is played faster or slower. */
-  pluck(note, how) {
-    const { desk } = this, own = note + 12 * Math.log2(clamp(how.pitch, .25, 4)), from = recorded(clamp(Math.round(own), ...VOICES.toy.range), desk.light);
-    desk.play(`toy:${from}`, { ...how, pitch: 2 ** ((own - from) / 12) });
+  /** One note of the music box, or of another voice, from the recordings that the music has of it. What is higher or lower than those is played faster or slower. */
+  pluck(note, how, voice = 'toy') {
+    const { desk } = this, own = note + 12 * Math.log2(clamp(how.pitch, .25, 4)), from = recorded(clamp(Math.round(own), ...VOICES[voice].range), desk.light);
+    desk.play(`${voice}:${from}`, { ...how, pitch: 2 ** ((own - from) / 12) });
   }
 
   /** Further away means quieter and duller. */

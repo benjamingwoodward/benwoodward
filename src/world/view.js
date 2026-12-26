@@ -89,7 +89,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
     renew() { shadow.refresh(); },
     /** The headlights: 0 to 1, or null, then they come on in the dark by themselves. */
     headlights(strength = null) { beams = strength; },
-    /** How much of its lamplight the place has switched on, how dark it has made itself, and how much light all lamps of the island may give: { light, dark, calm }, 0 to 1. Null: as usual. */
+    /** How much of its lamplight the place has switched on, how dark it has made itself, how strong its northern lights are, and how much light all lamps of the island may give: { light, dark, aurora, calm }, 0 to 1. Null: as usual. */
     dim(how) { dims = how; },
     /** level: 0 to 3, how much the device can do, see quality.js. */
     quality(level) { for (const part of [stage, shadow, look]) part.quality(level); },
@@ -116,7 +116,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
       lightCar(jumped ? 1 : 1 - Math.exp(-dt * 8));
       light.update(dt * haste, s, shadow, high(lands), ended, soon);
       U.uLamp.calm = dims?.calm ?? 1;
-      if (dims) { U.uLamp.value *= dims.light * dims.calm; for (const name of ['uSunC', 'uUp', 'uLow', 'uGround']) U[name].value.multiplyScalar(1 - .8 * dims.dark); }
+      if (dims) { U.uLamp.value *= dims.light * dims.calm; U.uAurora.value *= dims.aurora; for (const name of ['uSunC', 'uUp', 'uLow', 'uGround']) U[name].value.multiplyScalar(1 - .8 * dims.dark); }
       if (beams !== null) U.uBeams.value = beams;
       shadow.update(dt, light.next);
       stage.sight.update(camera, jumped || leaps);

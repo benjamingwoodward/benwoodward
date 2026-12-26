@@ -180,3 +180,19 @@ export function makeCircle(part, { wide, seconds, side = 1, lean = 0, lift = 0 }
     reset() { round.reset(); this.step(0, false); },
   };
 }
+
+/** A line through points of the model, to be walked along: its length, and where somebody is after so many meters. */
+export function lineOf(points) {
+  const list = points.map(([x, y, z]) => new T.Vector3(x, z, -y)), far = [0];
+  for (let i = 1; i < list.length; i++) far.push(far[i - 1] + list[i].distanceTo(list[i - 1]));
+  return {
+    length: far.at(-1),
+    at(d, out) {
+      let i = 1;
+      while (i < list.length - 1 && far[i] < d) i++;
+      return out.lerpVectors(list[i - 1], list[i], T.MathUtils.clamp((d - far[i - 1]) / (far[i] - far[i - 1] || 1), 0, 1));
+    },
+  };
+}
+/** The angle around the vertical axis of somebody who looks from a to b. */
+export const facing = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);

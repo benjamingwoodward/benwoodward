@@ -54,6 +54,8 @@ export function makeSight(ground) {
     join(joined, pieces, distance = nearest(pieces)) { const place = { joined, pieces, distance, near: null }; places.push(place); choose(place); return place; },
     /** level: 0 to 3, how much the device can do. */
     quality(level) { [close, far] = level > 1 ? RICH : PLAIN; thin = THINS[+(level > 1)]; },
+    /** Is the ground between the eye and this point? */
+    hides: blocked,
     forget(object) { const i = list.findIndex(entry => entry.object === object); if (i >= 0) list.splice(i, 1); },
     /** Call once per frame. all: look at everything now, after the camera has jumped. */
     update(camera, all = false) {

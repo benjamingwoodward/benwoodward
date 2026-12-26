@@ -145,6 +145,8 @@ export async function createLook(stage) {
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
     follow: air.follow,
     burst: air.burst, chalk: air.chalk, wave: air.wave,
+    /** A small light that somebody carries, and that shines on whatever is around it: where it is, or null, and how strong. There is one of them, see flame in pigment.js. */
+    flame(at, strength = 1) { const { value } = U.uFlame; if (at) value.set(at.x, at.y, at.z, strength); else value.w = 0; },
     shake: trees.shake, shed: air.shed,
     shade: finish.shade,
 

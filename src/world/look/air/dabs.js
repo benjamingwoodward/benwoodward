@@ -19,6 +19,7 @@ vec3 lampsAt(vec3 P) { return textureLod(uLamps, onIsland(P.xz), 0.).rgb * exp(-
 vec3 caught(vec3 P) {
   vec3 lamp = lampsAt(P), q = (uCarM * vec4(P, 1.)).xyz, warm = lamp * lamp * 10. * uLamp;
   if (uBeams > 0.) warm += worldBeams(q, normalize(vec3(0., .95, -2.05) - q)) * uBeams * 1.9;
+  if (uFlame.w > 0.) warm += vec3(1., .56, .22) * uFlame.w * .8 * smoothstep(7., .6, distance(P, uFlame.xyz));
   return uUp * .85 + uLow * .55 + uSunC * .28 + warm;
 }
 /* Small eddies, so that neighbors do not move alike. */

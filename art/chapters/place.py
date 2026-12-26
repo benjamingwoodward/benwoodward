@@ -10,7 +10,8 @@
                                              A front faces -y: K.along(s, side=8, turn=90) looks back at the road from its right side, side=-8 with turn=-90 from its left
     K.tree('pine', x, y, k=1)                pine spruce birch oak palm poplar mesquite cherry bush. K.trees('spruce', [(x, y), ...]) many of them, each a little different
     K.scatter('spruce', x, y, r, n, away=3)  n trees in a circle, never on a road, a pad of a region or in the water
-    K.person(x, y, turn, col='navy')         a simple figure, 1.75 m
+    K.person(x, y, turn, col='navy')         somebody, 1.75 m. wave='name': with an arm that can be raised
+    K.soil('sand', x, y, r)                  what the ground is made of there, with a soft edge
     K.photo('photo:marathon', w, h, at, rz)  a panel for a photo. Names in ../../src/data/photos.ts
 """
 import math, random
@@ -37,6 +38,7 @@ def _clear(x, y, away):
     return True
 
 class Place(Kit):
+    def __init__(self, *args, **kw): super().__init__(*args, **kw); self.soils = []
     @contextmanager
     def on(self, x, y, z=0, rz=0, k=1):
         with self.at(x, y, ground(x, y) + z, rz, k=k): yield self
@@ -109,10 +111,12 @@ class Place(Kit):
           'spin'   axis=(0, 0, 1), seconds=8, turns=1             turns round and round, so many times in these seconds
           'swing'  axis=(1, 0, 0), by=20, seconds=3, phase=0      swings between -by and +by degrees
           'path'   points=[(x, y, z), ...], seconds=20, loop=True follows these points of the island, nose first (loop=False: once, then it stays there). z above sea level
-          'keys'   keys=[{'t': 0, 'at': (0, 0, 0)}, {'t': 2, 'at': (0, 0, 3)}], loop=0     states in time. Each may have at (offset in the part's own frame), rz, rx, ry (degrees), k (size), show (0 or 1), light (0 to 1: its lamps and windows), dark (0 to 1), ink (0 to 1: how many of its triangles are drawn, in the order in which they were made). flow=1: from this key on it goes evenly to the next one, without a stop. loop: seconds after which it begins again
+          'keys'   keys=[{'t': 0, 'at': (0, 0, 0)}, {'t': 2, 'at': (0, 0, 3)}], loop=0     states in time. Each may have at (offset in the part's own frame), rz, rx, ry (degrees), k (size), show (0 or 1), light (0 to 1: its lamps and windows), dark (0 to 1), aurora (0 to 1, only for 'static': how strong the northern lights are), ink (0 to 1: how many of its triangles are drawn, in the order in which they were made). flow=1: from this key on it goes evenly to the next one, without a stop. loop: seconds after which it begins again
           'count'  start=0, end=2500, seconds=4, before='', after=''   for K.counter(name, ...)
           'free'   reach=1                                         stands still until src/world/places moves it, by so many meters at most
-        until: with a road meter as `when`: from there to here it goes along with the car, forward and back."""
+        until: with a road meter as `when`: from there to here it goes along with the car, forward and back.
+        still: what somebody sees who prefers less motion. Without it, how things end. 'first': how they begin. A number: how they are so many seconds after the stop.
+        shadow: False for a part that throws no shadow, like letters on a board and lights: every shadow that moves costs a phone another drawing."""
         assert do in ('spin', 'swing', 'path', 'keys', 'count', 'free'), do; self.meta.setdefault('acts', []).append(dict(node=name, do=do, when=when, wait=wait, **how))
     def counter(self, name, w, h, at, rz=0): self.panel('num:' + name, w, h, at, rz=rz)
 
@@ -148,8 +152,30 @@ class Place(Kit):
             a, d = q.uniform(0, 2 * math.pi), r * math.sqrt(q.random()); px, py = x + math.cos(a) * d, y + math.sin(a) * d
             if _clear(px, py, away) and all((px - u) ** 2 + (py - v) ** 2 > apart ** 2 for u, v in done): done.append((px, py)); self.tree(kind if isinstance(kind, str) else q.choice(kind), px, py, k)
         return done
-    def person(self, x, y, turn=0, col='navy', z=None, sit=False):
-        with self.at(x, y, ground(x, y) if z is None else z, turn):
-            if not sit: self.box(.34, .22, .82, col='graph', b=.05)
-            self.box(.44, .26, .62, at=(0, 0, .8 if not sit else .45), col=col, b=.09); self.ball(.13, at=(0, 0, 1.6 if not sit else 1.25), col='rose', n=2)
+    def person(self, x, y, turn=0, col='navy', z=None, sit=False, k=1, trousers='#3b4254', skin=None, hair=None, wave=None):
+        """Somebody, 1.75 m: shoes, trousers, a jacket, two arms and hair. Looks to -y. wave: a name. Then the right arm is a part of its own, and src/world/places can raise it."""
+        r = random.Random(round(x * 10) * 7919 + round(y * 10) + round(turn)); skin, hair = skin or r.choice(('#e8b08f', '#c98d66', '#eebf9f', '#9a6546')), hair or r.choice(('#4a3428', '#8a5a34', '#33302f', '#b98a52'))
+        with self.at(x, y, ground(x, y) if z is None else z, turn, k=k):
+            d = -.35 if sit else 0
+            for s in (1, -1):
+                if sit: self.box(.17, .52, .17, at=(s * .11, -.2, .42), col=trousers, b=0); self.box(.15, .16, .46, at=(s * .11, -.42, 0), col=trousers, b=0)
+                else: self.box(.17, .19, .8, at=(s * .11, 0, .05), col=trousers, b=0)
+                self.box(.15, .28, .1, at=(s * .11, -.47 if sit else -.04, 0), col='char', b=0)
+            self.box(.47, .28, .64, at=(0, 0, .8 + d), col=col, b=.07, seg=1, top=(.94, .9))
+            def arm(s):
+                self.box(.13, .15, .56, at=(0, 0, -.52), col=col, b=0); self.ball(.075, at=(0, -.01, -.57), col=skin, n=1)
+            for s in (1, -1):
+                if wave and s < 0:
+                    with self.part(wave, s * .27, -.01, 1.37 + d): arm(s)
+                    self.act(wave, 'free')
+                else:
+                    with self.at(s * .27, -.01, 1.37 + d, rx=-8, ry=s * -8): arm(s)
+            self.ball(.155, at=(0, -.015, 1.6 + d), col=skin, n=2); self.ball(.17, at=(0, .03, 1.65 + d), k=(1, 1, .92), col=hair, n=2)
+    def soil(self, kind, x, y, r=None, w=None, d=None, rz=0, soft=1.2, k=1):
+        """What the ground is made of here, instead of grass: sand, dirt, cobble, rock, snow, asphalt or hay, in a circle or in a box, with a soft and uneven edge."""
+        self.soils.append(dict(kind=kind, at=[float(x), float(y)], soft=soft, k=k, **(dict(r=r) if r else dict(w=w, d=d, rz=rz))))
+    def save(self):
+        Kit.save(self); f = os.path.join(os.path.dirname(_B), '..', 'build', 'plots', f'ch_{self.name}.json')
+        if self.soils: os.makedirs(os.path.dirname(f), exist_ok=True); json.dump(dict(surfaces=self.soils), open(f, 'w'))
+        elif os.path.exists(f): os.remove(f)
     def photo(self, id, w, h, at, rz=0): self.panel(id, w, h, at, rz=rz)

@@ -100,6 +100,9 @@ export function factsOf(name, entry, part, { phone, copies = {} }) {
   return facts;
 }
 
+/** Nobody is at home behind this window. */
+export const isDark = ({ room, seed, lit }) => room === 'dark' || seed >= lit;
+
 /** All windows of a place as one mesh of quads. The attribute `pane` holds: seed, light on (0 or 1), room number, width / height. */
 function windowsOf(list, matrixOf) {
   if (!list.length) return null;
@@ -107,7 +110,7 @@ function windowsOf(list, matrixOf) {
   list.forEach((w, i) => {
     const right = vector(w.r).multiplyScalar(w.w), up = vector(w.u).multiplyScalar(w.h), out = vector(w.r).cross(vector(w.u));
     mesh.setMatrixAt(i, m.copy(matrixOf(w.node)).multiply(new T.Matrix4().makeBasis(right, up, out).setPosition(...w.at)));
-    pane.set([w.seed, w.room !== 'dark' && w.seed < w.lit ? w.power ?? 1 : 0, ROOMS.indexOf(w.room), w.w / w.h], i * 4);
+    pane.set([w.seed, isDark(w) ? 0 : w.power ?? 1, ROOMS.indexOf(w.room), w.w / w.h], i * 4);
   });
   quad.setAttribute('pane', new T.InstancedBufferAttribute(pane, 4));
   mesh.name = 'windows';

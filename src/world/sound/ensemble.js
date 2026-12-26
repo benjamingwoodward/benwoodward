@@ -30,11 +30,11 @@ export class Ensemble {
     this.hall = desk.hall && desk.to(desk.hall);       // and once from the hall
   }
 
-  /** yes: they play on, but nobody hears them any more, not even from the hall. no: a second later they are back. */
-  hush(yes) {
+  /** yes: they play on, but nobody hears them any more, not even from the hall. soft: how gently that begins, in seconds. no: a second later they are back. */
+  hush(yes, soft = .02) {
     if (yes === this.hushed) return;
     this.hushed = yes;
-    for (const all of [this.near, this.hall]) if (all) this.desk.ease(all.gain, yes ? 0 : 1, yes ? .02 : .25);
+    for (const all of [this.near, this.hall]) if (all) this.desk.ease(all.gain, yes ? 0 : 1, yes ? soft : .25);
     if (yes) this.desk.empty?.();
   }
 

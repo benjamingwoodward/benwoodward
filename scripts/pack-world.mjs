@@ -13,8 +13,8 @@ const [from, to = 'public/world'] = process.argv.slice(2);
 if (!from) throw new Error('Which world? npm run world -- <folder with the world of art/split.py>');
 const json = async name => JSON.parse(await readFile(`${from}/${name}`, 'utf8')), kilobytes = bytes => `${Math.round(bytes / 1024)} KB`;
 const PICTURES = ['ground-color', 'ground-mix-a', 'ground-mix-b', 'ground-shade', 'ground-lamps', 'shore'];
-/** What a surprise needs is loaded when somebody comes near it, see src/world/toys. Those that are not on the new island yet stay at home. */
-const TOYS = [];
+/** Packs that are loaded when somebody asks for them: the parcel and the trunk it rides in (src/world/parcel.js), and what the surprises need (src/world/toys). Those that are not on the new island yet stay at home. */
+const LATER = ['trunk'];
 
 const island = await json('island.json'), index = await json('places.json');
 for (const region of island.regions) region.from = chapters.find(({ id }) => id === region.id).from;
@@ -57,7 +57,7 @@ const raw = name => readFile(`${from}/${name.split('?')[0]}`);
 index.land.file = keep('land.bin', await raw(index.land.file));
 const rows = [];
 for (const [name, entry] of Object.entries(index.places)) {
-  if (entry.later && !TOYS.includes(name)) { delete index.places[name]; continue; }
+  if (entry.later && !LATER.includes(name)) { delete index.places[name]; continue; }
   const chapter = name.startsWith('ch_'), moving = chapter ? markMoving(entry) : 0, before = entry.big?.pieces.length;
   for (const part of ['big', 'fine']) {
     if (!entry[part]) continue;

@@ -124,6 +124,8 @@ def build():
         inside = smooth(0, 5, ndimage.distance_transform_edt(m) * step); U, V = to_old(X, Y); ok = (np.abs(U) < 79) & (np.abs(V) < 79); inside = inside * ok
         def take(a, cval=0.): u, v = (V + 80) / 160 * 512 - .5, (U + 80) / 160 * 512 - .5; return ndimage.map_coordinates(a.astype(float), [u, v], order=1, mode='nearest')
         ho, so, eo, Wo = take(A['h']), take(A['shore']), take(A['edge']), np.stack([take(w) for w in A['W']])
+        inside = inside * (1 - smooth(-1.5, 1, I.shore) * smooth(.2, -.8, ho))                                   # but not its sea, where this island has land: the ledge on which one drives to the chapel, and the wall behind it
+        if 'chapel' in I.lanes: R_ = I.lanes['chapel']; D_, i_ = cKDTree(R_[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1)); inside = inside * smooth(.3, 3.2, (D_ - R_[i_, 3]).reshape(X.shape))      # nor its banks, where that lane climbs over them
         h = np.where(inside > 0, mix(h, ho, inside), h)
         w = smooth(2.5, 0, np.maximum(np.abs(X + 4.75) - 9.25, np.abs(Y + 42.5) - 13)); h = np.where(w > 0, np.minimum(h, mix(h, I.h, w)), h); h = h + w * .24 * np.tanh(h / .06)     # around the cabin the chapter lays its own snow with footprints in it: the ground of the plan, which lies a little lower. A small bank of snow at the water
         t_ = np.clip(((X - 25.6) + (Y + 48.3)) / 2 / 4.4, 0, 1); w = smooth(1.9, 1.1, np.hypot(X - 25.6 - 4.4 * t_, Y + 48.3 - 4.4 * t_)); h = np.where((w > 0) & (h > 2.02), mix(h, 2.02, w), h)     # a bank of snow in the alley hid the crosswalk behind the market

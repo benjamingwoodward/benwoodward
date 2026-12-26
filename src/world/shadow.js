@@ -8,6 +8,7 @@ import * as T from 'three';
 
 const FADE = .6;                                       // seconds in which a new map replaces the old one
 const REACH = 13;                                      // meters around the car that the small map covers
+const SMALL = .24;                                     // meters: what moves and is not even twice as long as this throws no shadow, such as the ears of an animal
 const TALL = 14;                                       // hardly anything on the island is higher than this above its ground
 const LIFT = .05;                                      // shadows start this many meters behind what throws them, so that surfaces do not shade themselves
 const FRESH = 4;                                       // sending a shape to the graphics card for the first time takes about as long as drawing it this many times
@@ -110,13 +111,15 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
     if (y > -.5) land.push(new T.Vector3(x, Math.max(y, 0) - .5, z), new T.Vector3(x, y + TALL, z));
   }
 
+  const isSmall = ({ geometry }) => { if (!geometry.boundingSphere) geometry.computeBoundingSphere(); return geometry.boundingSphere.radius < SMALL; };
+
   /** Finds everything that throws a shadow. Glass and small detail do not. Returns what belongs into the large map. */
   const collect = () => {
     const list = ground.parts.map(still.of);
     for (const root of [world, car, ...casters]) root.traverse(object => {
       const { moves, clear, fine, shadow } = object.userData;
       if (!object.isMesh || clear || fine || shadow === false) return;
-      if (moves || root === car) moving.of(object); else list.push(still.of(object));
+      if (root === car || moves && !isSmall(object)) moving.of(object); else if (!moves) list.push(still.of(object));
     });
     return list;
   };
