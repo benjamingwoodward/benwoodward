@@ -88,6 +88,9 @@ class Place(Kit):
                     v = M @ Vector(q['at']); d = dict(q, at=[round(c, 3) for c in v])
                     for a_ in ('ax', 'f', 'r', 'u', 'n'):
                         if isinstance(q.get(a_), (list, tuple)): w = (M.to_3x3() @ Vector(q[a_])).normalized(); d[a_] = [round(c, 4) for c in w]
+                    if key in ('solids', 'floors', 'panels'):                                   # a model that comes smaller brings smaller walls
+                        for size in ('w', 'd', 'h'):
+                            if size in d: d[size] = round(d[size] * M.to_scale().x, 3)
                 elif n in names: d = dict(q, node=names[n])
                 else: continue
                 self.meta[key].append(d)

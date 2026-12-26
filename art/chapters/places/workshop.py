@@ -360,6 +360,18 @@ with K.on(*NOTE, rz=-7, k=NK), K.at(-3.0, 2.0, 2.04 - o_['h'], rz=-3), K.at(0, -
     round_(-.45, 5.02, .36, .1, 12); pen([(-.5, 4.58), (-.55, 4.2)], .1); pen([(-.5, 4.45), (.4, 4.3), (1.4, 4.35)], .1)                                                    # somebody drives it already
     for y, l in ((2.3, .7), (3.1, .5), (3.9, .62)): pen([(-3.75, y), (-3.75 + l, y + .03)], .1)
     pen([(-2.5, .38), (2.6, .42)], .08); pen([(-2.2, .56), (-2.5, .38), (-2.2, .2)], .08); pen([(2.3, .6), (2.6, .42), (2.3, .22)], .08)
+def book(w, d, h, col):
+    """A closed book, its back to the front."""
+    for z in (0, h - .035): K.box(w, d, .035, at=(0, 0, z), col=col, b=0)
+    K.box(w, .04, h, at=(0, -d / 2 + .02, 0), col=col, b=0); K.box(w - .08, d - .09, h - .07, at=(0, 0, .035), col='paper', b=0)
+def beneath(u, v):
+    """A point of the notebook on the plan, in its own meters: u along the lines, v away from the wire."""
+    with K.on(*NOTE, rz=-7, k=NK), K.at(-3.0, 2.0, 0, rz=-3): return K.point(u, v)
+# the lawn falls away toward the road, so the notebook rests on a few thick books
+for (u, v), turn_, cols in (((-3.35, -5.55), 9, ('ochre', 'teal')), ((.1, -5.7), -6, ('brick2', 'putty', 'moss')), ((3.35, -5.6), 5, ('teal', 'mustard', 'brick2')), ((3.7, -2.9), 96, ('putty', 'ochre'))):
+    x, y, _ = beneath(u, v); g_ = float(ground(x, y)) - .03; each = (float(ground(*NOTE)) + .035 - g_) / len(cols)
+    for i, col_ in enumerate(cols):
+        with K.at(x, y, g_ + i * each, rz=-10 + turn_ * (1 - .9 * i)): book(1.25 - .1 * i, .86 - .05 * i, each, col_)
 
 # ---------------------------------------------------------------- lawn, orchard, pond, fences
 rs = random.Random(5)
@@ -389,9 +401,6 @@ for i in range(4, n_, 4):
 # where the grass lane leaves the road: two painted stones that make its mouth narrow, and a small board with the wooden car on it. It is a path, not a fork
 for side_ in (1.75, -1.75):
     x, y, _, _ = lane_at('soapbox', 11.5 if side_ > 0 else 8.2, side_); K.rock(.42, at=(x, y, ground(x, y) + .1), k=(1, 1, .8), col='white', n=10, b=0, seed=3)
-for d_ in np.arange(8.5, 18, .9):
-    x, y, h_, t_ = lane_at('soapbox', float(d_), 0)
-    with K.on(x, y, rz=t_): [K.tube([(u, 0, -.05), (u + .12, .1, .32 + .1 * (i_ % 2))], .035, col='leaf', n=3, round=False) for i_, u in enumerate((-.3, -.1, .1, .3))]
 x, y, _, t_ = lane_at('soapbox', 6.5, -3.0); print('from the road: board', round(float(from_road(x, y)), 1), 'stone', round(float(from_road(*lane_at('soapbox', 11.5, 1.75)[:2])), 1))
 with K.on(x, y, rz=t_ - 12):
     K.box(.12, .12, 1.7, col='walnut', b=0); K.box(1.5, .08, .8, at=(0, -.1, 1.05), col='pine', m='wood', b=0); K.box(.8, .04, .2, at=(0, -.16, 1.35), col='orange', b=0); K.box(.36, .04, .2, at=(-.1, -.16, 1.55), col='orange', b=0); [K.cyl(.13, .05, at=(u, -.15, 1.33), rot=(90, 0, 0), col='char', n=10, b=0) for u in (-.26, .26)]

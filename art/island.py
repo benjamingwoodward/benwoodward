@@ -163,12 +163,12 @@ def build():
     for cx, cy, cr in sight.bare(): near_ground = smooth(cr + .5, cr - .3, np.hypot(X - cx, Y - cy) + fine * .3); green = W[0] + W[1]; paint('snow', near_ground * green * c('winter')); paint('dirt', near_ground * (W[0] + W[1]) * (1 - c('winter')))
     for v in plots().values():
         for q in v.get('surfaces', []): o = inside_box(X, Y, q) if 'w' in q else np.hypot(X - q['at'][0], Y - q['at'][1]) - q['r']; paint(q['kind'], smooth(q.get('soft', .6), 0, o + noise(X, Y, 1.7, 21) * q.get('soft', .6) * .4) * q.get('k', 1))
-    if os.path.exists(os.path.join(BUILD, 'occupied.npz')):      # under chapters that stand on grass there is bare ground, or the blades would grow through their floors
-        far = np.load(os.path.join(BUILD, 'occupied.npz'))['far']; green = W[0] + W[1]; paint('dirt', smooth(.45, 0, far + noise(X, Y, 1.7, 21) * .15) * smooth(.3, .7, green) * (1 - inside)) if far.shape == X.shape else print('occupied.npz belongs to another grid')
     fray = noise(X, Y, 1.6, 17) * .30; at = np.stack([X.ravel(), Y.ravel()], 1)
     for k_, (R, S) in lanes.items():
         D, i = cKDTree(R[:, :2]).query(at, distance_upper_bound=9); ok = np.isfinite(D); i = np.where(ok, i, 0).reshape(N, N); D = np.where(ok, D, 99.).reshape(N, N); names = [min(LANES[k_], key=lambda p: math.hypot(p[0] - a[0], p[1] - a[1]))[4] for a in R]
         for kind in sorted(set(names)): on = np.array([n == kind for n in names])[i]; paint(kind, smooth(.35, -.25, D - R[i, 3] + fray) * on)
+    if os.path.exists(os.path.join(BUILD, 'occupied.npz')):      # under chapters that stand on grass there is bare ground, or the blades would grow through their floors. After the lanes, because some of them are paths of grass
+        far = np.load(os.path.join(BUILD, 'occupied.npz'))['far']; green = W[0] + W[1]; paint('dirt', smooth(.45, 0, far + noise(X, Y, 1.7, 21) * .15) * smooth(.3, .7, green) * (1 - inside)) if far.shape == X.shape else print('occupied.npz belongs to another grid')
     idx = i0; kinds = np.array([road_surface(s) for s in road_s])
     for kind in sorted(set(kinds)): on = blur((kinds == kind).astype(float), 5)[idx]; paint(kind, smooth(.35 if kind != 'dirt' else .6, -.25, edge + fray * (1 if kind == 'dirt' else .25)) * on)
     # the broad color of the ground, in linear light. ground.py adds warm and cool patches
