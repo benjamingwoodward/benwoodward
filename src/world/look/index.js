@@ -149,6 +149,7 @@ export async function createLook(stage) {
     shade: finish.shade,
 
     render(camera, time, dt, jumped, haste) {
+      world.updateMatrixWorld();                       // before the strokes look where the things are that they lie on
       const px = 500 * camera.projectionMatrix.elements[5], e = camera.matrixWorld.elements;          // the lens may be that of a window which shows only a part of the picture
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(stage.aloft(), ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);

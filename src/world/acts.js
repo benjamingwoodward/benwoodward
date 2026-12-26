@@ -109,9 +109,10 @@ export function makeActs({ stage, clock, calm }) {
       node.matrixWorldNeedsUpdate = true;
       place.stirred = true;
     }
+    if (place.stirred && lamps.length) { place.stirred = false; place.group.updateMatrixWorld(); }
     for (const { lamp, node, at, lit } of lamps) {
       lamp.level = shown(node) ? lit.reduce((light, ask) => light * ask(), lamp.beacon ? STRONG : 1) : 0;
-      if (at) lamp.p.copy(at).applyMatrix4(node.matrixWorld);                        // of the last picture, which nobody sees
+      if (at) lamp.p.copy(at).applyMatrix4(node.matrixWorld);
     }
   }
 
