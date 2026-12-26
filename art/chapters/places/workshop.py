@@ -12,7 +12,7 @@ K = Place('workshop'); INK, PAPER, PRINT = C.INK, C.PAPER, '#b9cfe6'; SECOND = '
 arm.TAPE = arm.BLACK = '#4a5668'                                                        # its motors: slate, or they become holes in the painting
 WALL = C.wall(0); sin, cos, rad = math.sin, math.cos, math.radians
 
-def line(pts, w=.09, col=INK, lift=.014, S=WALL): C.ribbon(K, S, pts, w, col, 9, lift)
+def line(pts, w=.09, col=INK, lift=.014, S=WALL, piece=9): C.ribbon(K, S, pts, w, col, piece, lift)
 def ring(x, z, r, w=.07, n=18, col=INK, a0=0, a1=360): line([(x + r * cos(rad(a0 + (a1 - a0) * i / n)), z + r * sin(rad(a0 + (a1 - a0) * i / n))) for i in range(n + 1)], w, col)
 def hand(names, w, at, thick, **kw):
     """The child's own handwriting and drawing, w meters wide, with the middle at `at` on the sheet."""
@@ -26,10 +26,10 @@ def bring(name, middle, to, turn, box=None, parts=(), skip=(), floor=2.4, dz=0):
     o = old(name); a = rad(turn); dx, dy = o['at'][0] - middle[0], o['at'][1] - middle[1]; at = (to[0] + dx * cos(a) - dy * sin(a), to[1] + dx * sin(a) + dy * cos(a))
     K.bring(name, at=at, h=ground(*to) + dz - (floor - o['h']), turn=turn, inside=box, only=('static', *parts), skip=skip)
 
-def rest_in_place(*names):
-    """What never moves here goes into the static model: a part costs a phone as much as a whole town."""
-    st = K.nodes['static']; kids = lambda n: [n] + [k for m, q in K.nodes.items() if q.parent == n for k in kids(m)]; W = {}
-    for n in [k for a in names for k in kids(a)]: W[n] = np.array(K.rest(K.nodes[n]))
+def kids(n): return [k for m, q in list(K.nodes.items()) if q.parent == n for k in [m] + kids(m)]
+def melt(names, into='static'):
+    """What never moves by itself becomes one with another part, or with the static model: every part costs a phone as much as a whole town."""
+    st = K.nodes[into]; home = np.linalg.inv(np.array(K.rest(st))) if into != 'static' else np.eye(4); W = {n: home @ np.array(K.rest(K.nodes[n])) for n in names}
     for n, M in W.items():
         u = K.nodes[n]
         for P_, N_ in zip(u.P, u.N): st.P.append((P_ @ M[:3, :3].T + M[:3, 3]).astype('f4')); st.N.append((N_ @ M[:3, :3].T).astype('f4'))
@@ -37,10 +37,15 @@ def rest_in_place(*names):
         for key in ('lamps', 'windows', 'panels', 'solids', 'spots', 'floors'):
             for q in K.meta[key]:
                 if q.get('node') == n:
-                    q['node'] = 'static'; q['at'] = [round(float(v), 3) for v in M[:3, :3] @ np.array(q['at']) + M[:3, 3]]
+                    q['node'] = into; q['at'] = [round(float(v), 3) for v in M[:3, :3] @ np.array(q['at']) + M[:3, 3]]
                     for a_ in ('ax', 'f', 'r', 'u', 'n'):
                         if isinstance(q.get(a_), (list, tuple)): q[a_] = [round(float(v), 4) for v in M[:3, :3] @ np.array(q[a_])]
     for n in W: del K.nodes[n]
+def rest_in_place(*names): melt([k for n in names for k in [n] + kids(n)])
+def one_piece(top): melt(kids(top), top)
+def on_its_own(name):
+    """Takes a part off what it hangs on, so that this can become one with everything else."""
+    q = K.nodes[name]; M = Matrix(np.array(K.rest(q)).tolist()); q.at, q.rot, q.parent = tuple(M.translation), tuple(math.degrees(v) for v in M.to_3x3().normalized().to_euler()), None
 def shine(name, how=.3):
     """The sun stands behind the arm: its white pieces glow a little of themselves, or the side one sees is gray."""
     u = K.nodes[name]; u.glow = [np.where((c.min(1) > .7) if c.ndim == 2 else False, how, g).astype('f4') for c, g in zip(u.C, u.glow)]
@@ -119,13 +124,28 @@ with K.at(BASE[0], BASE[1], FOOT, rz=TURN):
             with K.at(mast_[0] + boom_[0], 0, mast_[2] + boom_[2]): arm_hand(.035, '#86aed2')
         for a, b in (((1.1, .3), (1.1, 6.5)), ((.95, .3), (1.25, .3)), ((.95, 6.5), (1.25, 6.5)), ((-3.5, 7.35), (.55, 7.35)), ((-3.5, 7.2), (-3.5, 7.5)), ((.55, 7.2), (.55, 7.5))): line([a, b], .05, '#5f86b0')          # how long, how wide
         # the visitor's car, drawn when the arm has a pencil. Large, over the trace
-        CX, CZ, q = -1.3, 3.1, .92; car = lambda pts: [(CX + x * q, CZ + z * q) for x, z in pts]
+        CX, CZ, q = -1.3, 3.1, .92; car = lambda pts: [(CX + x * q, CZ + z * q) for x, z in pts]; PIECE, PEN_DOWN = .16, 7.4
+        round_ = lambda x, r, n, a0=90: [(x + r * cos(rad(a0 + 360 * i / n)), .42 + r * sin(rad(a0 + 360 * i / n))) for i in range(n + 1)]
+        # as a hand draws it: the body in one go, the windows, a line along the side, the spare wheel at the back, the wheels, the ground. Points, width, meters per second.
+        # The browser shows as much of it as is drawn, see `ink` in acts.js, so its triangles have to come in this order
+        STROKES = [([(-2.35, .45), (-2.35, 1.12), (-2.2, 1.95), (1.05, 1.95), (1.35, 1.28), (2.4, 1.18), (2.45, .45), (2.02, .45), (1.86, .86), (1.24, .86), (1.08, .45), (-1.04, .45), (-1.2, .86), (-1.82, .86), (-1.98, .45), (-2.35, .45)], .12, 5.6)]
+        STROKES += [([(a, 1.8), (b, 1.8), (b + (.22 if b > .9 else 0), 1.28), (a, 1.28), (a, 1.8)], .08, 9) for a, b in ((-2.05, -1.15), (-1.0, -.1), (.05, .95))]
+        STROKES += [([(1.35, 1.12), (-2.35, 1.12)], .06, 10), ([(-2.4, 1.5), (-2.62, 1.5), (-2.62, .75), (-2.4, .75)], .1, 6), (round_(-1.51, .43, 14), .12, 6), (round_(-1.51, .2, 8), .07, 6), (round_(1.55, .43, 14), .12, 6), (round_(1.55, .2, 8), .07, 6), ([(2.95, -.02), (-2.85, -.02)], .06, 11)]
         with K.part('car_drawn'):
-            line(car([(-2.35, .45), (-2.35, 1.12), (-2.2, 1.95), (1.05, 1.95), (1.35, 1.28), (2.4, 1.18), (2.45, .45), (2.02, .45), (1.86, .86), (1.24, .86), (1.08, .45), (-1.04, .45), (-1.2, .86), (-1.82, .86), (-1.98, .45), (-2.35, .45)]), .12)
-            for a, b in ((-2.05, -1.15), (-1.0, -.1), (.05, .95)): line(car([(a, 1.28), (a, 1.8), (b, 1.8), (b + (.22 if b > .9 else 0), 1.28), (a, 1.28)]), .08)
-            line(car([(-2.35, 1.12), (1.35, 1.12)]), .06); line(car([(-2.62, .75), (-2.62, 1.5), (-2.4, 1.5)]), .1)
-            for x in (-1.51, 1.55): ring(CX + x * q, CZ + .42 * q, .43 * q, .12); ring(CX + x * q, CZ + .42 * q, .2 * q, .07, 10)
-            line([(CX - 2.55, CZ - .02), (CX + 2.65, CZ - .02)], .06)
+            made = lambda: sum(np.size(p) for p in K.cur.P) // 9; TIP = [(PEN_DOWN - .12, -2.35, .45, .5)]; INKED = [(0, 0), (PEN_DOWN, 0)]; now_ = PEN_DOWN          # TIP: seconds, x, z in the drawing, and how far the pencil is from the paper. INKED: seconds, and how much is drawn
+            for pts, w_, fast in STROKES:
+                x0, z0 = TIP[-1][1:3]; far_ = math.hypot(pts[0][0] - x0, pts[0][1] - z0)
+                if len(TIP) > 1: hop = .10 + .028 * far_; TIP += [(now_ + hop / 2, (x0 + pts[0][0]) / 2, (z0 + pts[0][1]) / 2, .34)]; now_ += hop; INKED.append((now_, made()))
+                TIP.append((now_, *pts[0], .1)); before = made(); line(car(pts), w_, piece=PIECE); drawn = before
+                for (xa, za), (xb, zb) in zip(pts, pts[1:]):
+                    long_ = math.hypot(xb - xa, zb - za); soft = long_ > .6; n_ = max(1, math.ceil(long_ / .85)); took = (.05 if soft else 0) + long_ / fast; quads = max(1, math.ceil(long_ * q / PIECE))
+                    for i in range(1, n_ + 1):
+                        u = i / n_; v = .5 - math.sin(math.asin(1 - 2 * u) / 3) if soft else u           # long lines begin and end softly
+                        TIP.append((now_ + took * v, xa + (xb - xa) * u, za + (zb - za) * u, .1)); INKED.append((now_ + took * v, drawn + 2 * quads * u))
+                    now_ += took; drawn += 2 * quads
+            ALL = made(); INKED.append((now_ + .02, ALL)); DONE = now_
+            print('the car is drawn in', len(STROKES), 'strokes,', ALL, 'triangles, from', PEN_DOWN, 'to', round(DONE, 1), 's,', len(TIP), 'points for the hand')
+        K.spot('sheet', (A0 + A1) / 2, -.3, 3.6)
         with K.part('pencil_draw'):
             with K.at(rx=118): C.pencil(K, 3.8, .24, 'orange', down=True)
         K.stack.pop()
@@ -165,33 +185,37 @@ sc = lambda pts, o=(0, 0): [((x + o[0]) * SIZE, (z + o[1]) * SIZE) for x, z in p
 way = sc([(-.245, .1), (-.245, 1.0), (.245, 1.0), (.245, .1)]) + sc([(-.03, .3), (-.03, 1.6), (.13, 2.2), (-.47, 2.2), (-.31, .4)], B0) + sc([(-.5, -.5), (-.75, -1.4), (-1.0, -1.7), (-.75, -2.9), (-.3, -1.6), (.35, -1.5), (.3, -2.8), (.05, -1.0)], H0)
 K.act('pencil_draw', 'keys', loop=len(way) * .55 + .6, keys=[dict(t=i * .55, at=(float(u), -.07, float(z))) for i, (u, z) in enumerate(way)] + [dict(t=len(way) * .55 + .6, at=(float(way[0][0]), -.07, float(way[0][1])))])
 for n in ('skin_hand', 'claw_l', 'claw_r'): shine(n)
-K.act('pencil_draw', 'keys', when='ring', keys=[dict(t=0, at=(0, 0, 0), rx=0, show=1), dict(t=.5, at=(.8, -1.0, .6), rx=-118, show=1), dict(t=.8, at=(.8, -.24, .12), rx=-118, show=1), dict(t=7.0, at=(.8, -.24, .12), rx=-118, show=1), dict(t=7.05, at=(.8, -.24, .12), rx=-118, show=0)])
+K.act('pencil_draw', 'keys', when='ring', keys=[dict(t=0, at=(0, 0, 0), rx=0, show=1), dict(t=.5, at=(.8, -1.0, .6), rx=-118, show=1), dict(t=.8, at=(.8, -.24, .12), rx=-118, show=1), dict(t=6.8, at=(.8, -.24, .12), rx=-118, show=1), dict(t=6.85, at=(.8, -.24, .12), rx=-118, show=0)])
 
 # the ring: it gets up, becomes real, reaches over the road and waves. Then it takes the pencil and draws the car that stands there
 FLAT = (0, TILT - 90, 0, 0); UP = (0, -6, 24, -120); OVER = (0, 13, 50, -226)
-goals = [(8.0, 1.6, 1.0), (8.6, -2.1, .5), (9.2, -2.0, 1.7), (9.8, 1.0, 1.8), (10.6, 1.9, 1.0), (11.4, -1.8, 1.1), (12.1, .8, 1.6), (12.8, -1.4, .4), (13.6, 1.4, .4), (14.3, -.4, 2.2)]
 seq = [(0, FLAT, 0), (.3, FLAT, 0), (1.25, UP, 0), (1.9, OVER, 9), (2.25, (9, 13, 50, -226), 9), (2.65, (-9, 13, 50, -226), 4), (3.05, (9, 13, 50, -226), 9), (3.45, (-9, 13, 50, -226), 4), (3.85, (7, 13, 50, -226), 9), (4.6, (0, 8, 34, -205), 9), (5.6, (90, -4, 30, -120), 9)]
+from scipy.optimize import least_squares
+def follow(goal, last):
+    """The same for a point close by: the joints turn as little as they can."""
+    r = least_squares(lambda q: np.r_[(tip(*q, PEN) - goal) * 6, .03 * (q[1] + q[2] + q[3] + 18), .012 * (q - last)], last, x_scale=20.); return r.x
 last = np.array((180., 10, 50, -80)); PIN = []
-grab = solve(on_board(.8, 3.6, .9), last); PIN.append((6.8, grab, 9)); PIN.append((7.2, grab, 0)); last = grab
-for t, x, z in goals: q_ = solve(on_board(CX + x, CZ + z * 1.0, .1), last); PIN.append((t, q_, 0)); last = q_; print('reach', t, np.round(q_), 'miss', np.round(np.linalg.norm(tip(*q_, PEN) - on_board(CX + x, CZ + z, .1)), 2))
-away = solve(on_board(.9, 6.4, 1.8), last); print('rest', np.round(away)); PIN += [(15.4, away, 0), (16.2, away + (0, 0, 0, 14), 0), (17.0, away, 0)]
-seq += PIN
-K.act('arm_turn', 'keys', when='ring', keys=[dict(t=t, rz=float(q[0])) for t, q, _ in seq]); K.act('arm_lower', 'keys', when='ring', keys=[dict(t=t, rx=float(q[1])) for t, q, _ in seq]); K.act('arm_upper', 'keys', when='ring', keys=[dict(t=t, rx=float(q[2])) for t, q, _ in seq])
-K.act('arm_wrist', 'keys', when='ring', keys=[dict(t=t, rx=float(q[3]), ry=(0 if t < 2 or t > 4.2 else (22 if q[0] > 0 else -22)), at=((0, -float(boom_[1]) * SIZE, 0) if t < .5 else (0, 0, 0))) for t, q, _ in seq])
-for n, s in (('claw_l', 1), ('claw_r', -1)): K.act(n, 'keys', when='ring', keys=[dict(t=t, ry=float(s * o * 2.0)) for t, _, o in seq])
+grab = solve(on_board(.8, 3.6, .9), last); PIN.append((6.6, grab, 9)); PIN.append((6.95, grab, 0)); last = grab; miss = 0
+for t, x, z, d in TIP: goal = on_board(CX + x * q, CZ + z * q, d); q_ = follow(goal, last) if len(PIN) > 2 else solve(goal, last); PIN.append((t, q_, 0)); last = q_; miss = max(miss, np.linalg.norm(tip(*q_, PEN) - goal))
+print('the pencil misses its line by', round(float(miss), 3), 'm at most, the joints turn between', np.round(np.min([p[1] for p in PIN], 0)), 'and', np.round(np.max([p[1] for p in PIN], 0)))
+away = np.array((262., -28, 24, -90)); PIN += [(DONE + 1.1, away, 0), (DONE + 1.9, away + (0, 0, 0, 14), 0), (DONE + 2.7, away, 0)]
+seq += PIN; flow = lambda t: dict(flow=1) if TIP[0][0] - .01 < t < DONE - .01 else {}; near_ = lambda v: round(float(v), 1)                        # flow: goes on to the next key without a stop
+for n, k_ in (('arm_turn', 0), ('arm_lower', 1), ('arm_upper', 2)): K.act(n, 'keys', when='ring', keys=[dict(t=round(t, 3), **{'rz' if k_ == 0 else 'rx': near_(q[k_])}, **flow(t)) for t, q, _ in seq])
+K.act('arm_wrist', 'keys', when='ring', keys=[dict(t=round(t, 3), rx=near_(q[3]), **flow(t)) for t, q, _ in seq]); K.act('arm_wrist', 'keys', when='ring', keys=[dict(t=t, ry=(0 if t < 2 or t > 4.2 else (22 if q[0] > 0 else -22)), at=((0, -float(boom_[1]) * SIZE, 0) if t < .5 else (0, 0, 0))) for t, q, _ in seq if t < 6])
+for n, s in (('claw_l', 1), ('claw_r', -1)): K.act(n, 'keys', when='ring', keys=[dict(t=t, ry=float(s * o * 2.0)) for t, _, o in seq if t < PEN_DOWN - .2])
 for n, a, b in (('skin_mast', .4, .95), ('skin_boom', .75, 1.3), ('skin_hand', 1.05, 1.6)): K.act(n, 'keys', when='ring', keys=[dict(t=0, k=.001, show=0), dict(t=a, k=.05, show=0), dict(t=a + .02, k=.06, show=1), dict(t=b, k=1, show=1)])
 for n in ('line_mast', 'line_boom', 'line_hand'): K.act(n, 'keys', when='ring', keys=[dict(t=0, show=1), dict(t=1.6, show=1), dict(t=1.63, show=0)])
-K.act('pen_held', 'keys', when='ring', keys=[dict(t=0, show=0), dict(t=7.0, show=0), dict(t=7.05, show=1)])
-for n, t in (('car_drawn', 9.8),): K.act(n, 'keys', when='ring', keys=[dict(t=0, show=0), dict(t=t, show=0), dict(t=t + .03, show=1)])
+K.act('pen_held', 'keys', when='ring', keys=[dict(t=0, show=0), dict(t=6.8, show=0), dict(t=6.85, show=1)])
+K.act('car_drawn', 'keys', when='ring', keys=[dict(t=round(t, 3), ink=round(n / ALL, 4), **(dict(flow=1) if t >= PEN_DOWN else {})) for t, n in INKED])
 
 # ---------------------------------------------------------------- the garage: behind the pond, its back to both roads
 GX, GY, GZ = -31.6, 118.8, 6.02; GW, GD = 7.6, 7.2                                     # long side along x, the door is in the west
 with K.at(GX, GY, GZ):
     ridge = 3.0 + GD / 2 * math.tan(rad(32)); WCOL = '#b4503a'
     K.box(GW + .5, GD + .5, .5, at=(0, 0, -.42), col='concrete', b=0)
-    for s_ in (1, -1): K.box(GW, .16, 3.0, at=(0, s_ * GD / 2, 0), col=WCOL, m='wood', b=0)
+    for s_ in (1, -1): K.box(GW, .16, 3.0, at=(0, s_ * GD / 2, 0), col=WCOL, m='wood', b=0, sub=.85)
     gab = [(-GD / 2, 0), (GD / 2, 0), (GD / 2, 3.0), (0, ridge), (-GD / 2, 3.0)]
-    K.slab(gab, .16, at=(GW / 2, 0, 0), rot=(0, 0, 90), col=WCOL, m='wood', b=0)
+    K.slab(gab, .16, at=(GW / 2, 0, 0), rot=(0, 0, 90), col=WCOL, m='wood', b=0, sub=1.2)
     DW = 2.35                                                                          # half the door
     K.slab([(-GD / 2, 0), (-DW, 0), (-DW, 2.65), (DW, 2.65), (DW, 0), (GD / 2, 0), (GD / 2, 3.0), (0, ridge), (-GD / 2, 3.0)], .16, at=(-GW / 2, 0, 0), rot=(0, 0, 90), col=WCOL, m='wood', b=0)
     L_ = GD / 2 / cos(rad(32)) + .45
@@ -217,7 +241,7 @@ with K.at(GX, GY, GZ):
     for y, h_, c_ in ((-2.95, 1.45, 'orange'), (-2.6, 1.3, 'steel')): K.cyl(.16, h_, at=(1.6, y, 0), col=c_, n=12, b=.05)
     K.box(.6, .5, .5, at=(.8, -2.75, 0), col='falu', b=0); K.cyl(.32, .62, at=(-.6, -2.1, 0), col='bark', n=12, b=0); K.cyl(.14, .4, at=(-.6, -2.1, .62), col='iron', n=12, b=0); K.ball(.17, at=(-.6, -2.1, 1.12), col='signal', m='led', glow=1, n=2)
     K.photo('photo:welding', 1.1, .82, (-.2, -GD / 2 + .12, 1.9), 180); K.photo('ask:f150', 1.6, 1.05, (1.7, GD / 2 - .12, 1.95), 0); K.photo('photo:wooden-car', .8, 1.07, (-1.2, GD / 2 - .12, 1.95), 0)
-    K.lamp(-.4, 0, 2.5, r=8, p=1.3); K.lamp(1.8, 0, 2.6, r=7, p=1.2); [K.cyl(.2, .16, at=(x, 0, 2.62), col='led' if False else 'lamp', m='led', glow=.6, n=12, b=0) for x in (-.4, 1.8)]; K.lamp(-.6, -2.1, 1.2, r=5, color='signal', p=1.3)
+    K.lamp(-.4, 0, 2.5, r=8, p=1.3); K.lamp(1.8, 0, 2.6, r=7, p=1.2); [K.cyl(.2, .16, at=(x, 0, 2.62), col='led' if False else 'lamp', m='led', glow=.6, n=12, b=0) for x in (-.4, 1.8)]; K.lamp(-.6, -2.1, 1.25, r=5, color='signal', p=1.3, size=.16, halo=1.8); K.spot('weld', -.6, -2.1, 1.2)
     # outside: on the wall toward the road a window, tires, a workbench under it
     with K.at(0, -GD / 2 - .08, 0): P.window(K, -1.7, 1.15, 1.3, 1.1, nx=3, nz=2, room='shed'); P.window(K, 1.7, 1.15, 1.3, 1.1, nx=3, nz=2, room='shed')
     with K.at(0, GD / 2 + .08, 0, rz=180): P.window(K, 0, 1.15, 2.2, 1.1, nx=4, nz=2, room='shed')
@@ -260,9 +284,10 @@ with K.at(*p, rz=t_):
     for s_ in (1, -1): K.box(.14, .14, 3.1, at=(s_ * 1.3, 0, -.4), col='white', b=0)
     for i in range(10):
         for j in range(2): K.box(.29, .08, .29, at=(-1.305 + i * .29, 0, 2.15 + j * .29), col='char' if (i + j) % 2 else 'white', b=0)
+    K.spot('finish', 0, 0, 2.6)
 p, t_ = on_way(1.2); woodcar(K, *p, t_, name='racer')                                  # the car of the start, the same model: its nose along +y
-K.act('racer', 'path', points=[tuple(float(v) for v in on_way(d)[0]) for d in np.linspace(1.2, dist[-1] - 1.6, 24)], seconds=5.4, loop=False, when=138)
-for nm in ('racer_f', 'racer_b'): K.act(nm, 'spin', axis=(1, 0, 0), seconds=.55)
+K.act('racer', 'path', points=[tuple(float(v) for v in on_way(d)[0]) for d in np.linspace(1.2, dist[-1] - 1.6, 24)], seconds=5.4, loop=False, when=139, until=164)          # it goes when the visitor goes and waits when they wait, and is always there a little earlier
+for nm in ('racer_f', 'racer_b'): K.act(nm, 'spin', axis=(-1, 0, 0), seconds=5.4, turns=round(float(dist[-1] - 2.8) / (math.tau * .336), 1), when=139, until=164)
 
 # ---------------------------------------------------------------- the machines, each behind its own drawing
 def board(x, y, turn, w=1.7, h=1.25):
@@ -274,13 +299,14 @@ def board(x, y, turn, w=1.7, h=1.25):
 def done(): K.stack.pop(); K.stack.pop()
 # electric car, on its chalk track between table and road
 ECAR = (-3.6, 111.4); bring('shed', (51.4, -10.7), ECAR, -58, box=(48.6, -13.5, 54.4, -7.9), parts=('ecar',), floor=2.4)
-board(-6.0, 109.6, -10); line([(-.55, .42), (-.3, .62), (.25, .66), (.5, .5), (.5, .36), (-.55, .36), (-.55, .42)], .035); [ring(x, .3, .14, .035, 12) for x in (-.36, .34)]; line([(-.05, .66), (-.05, .92), (.28, .92), (.28, 1.06), (-.12, 1.06), (-.12, .92)], .035); line([(-.12, .99), (-.7, 1.1)], .02); line([(-.12, .99), (-.7, .86)], .02); done()
+board(-6.0, 109.6, -10); line([(-.55, .42), (-.3, .62), (.25, .66), (.5, .5), (.5, .36), (-.55, .36), (-.55, .42)], .035); [ring(x, .3, .14, .035, 12) for x in (-.36, .34)]; line([(-.05, .66), (-.05, .92), (.28, .92), (.28, 1.06), (-.12, 1.06), (-.12, .92)], .035); line([(-.12, .99), (-.7, 1.1)], .02); line([(-.12, .99), (-.7, .86)], .02); K.spot('board1', 0, -.1, .6); done()
 # the seismograph, after the ring: its needle draws the hop of the car
 SEIS = (4.6, 110.6); bring('shed', (53.4, 7.9), SEIS, -36, box=(50.4, 5.9, 56.6, 10.2), parts=('drum', 'drum2', 'needle', 'spring', 'mass'), floor=2.4)
-board(1.0, 109.0, -6); ring(-.45, .62, .24, .035, 14); line([(-.45, .86), (.4, .86)], .03); line([(-.45, .38), (.4, .38)], .03); line([(-.4, .6), (-.25, .62), (-.18, .75), (-.1, .45), (0, .8), (.1, .5), (.2, .66), (.4, .62)], .03); line([(.72, 1.1), (.45, .62)], .035); ring(.72, 1.1, .06, .03, 8); done()
+board(1.0, 109.0, -6); ring(-.45, .62, .24, .035, 14); line([(-.45, .86), (.4, .86)], .03); line([(-.45, .38), (.4, .38)], .03); line([(-.4, .6), (-.25, .62), (-.18, .75), (-.1, .45), (0, .8), (.1, .5), (.2, .66), (.4, .62)], .03); line([(.72, 1.1), (.45, .62)], .035); ring(.72, 1.1, .06, .03, 8); K.spot('board2', 0, -.1, .6); done()
 
-rest_in_place(*[n for n, q in list(K.nodes.items()) if n.startswith('shed_') and q.parent in (None, 'static') and n not in ('shed_needle',)])
-K.act('shed_needle', 'keys', when=183, keys=[dict(t=t, ry=float(v)) for t, v in ((0, 0), (.35, 16), (.7, -20), (1.05, 24), (1.4, -18), (1.75, 14), (2.1, -9), (2.5, 6), (2.9, -3), (3.3, 0))])                # it feels the car go by
+one_piece('shed_eye'); on_its_own('shed_eye')
+rest_in_place(*[n for n, q in list(K.nodes.items()) if n.startswith('shed_') and q.parent in (None, 'static') and n not in ('shed_needle', 'shed_eye')])
+K.act('shed_needle', 'free', reach=1); K.act('shed_eye', 'free', reach=1)              # the needle draws what the ground does, and the eye of the electric car looks after whoever drives by, see src/world/places/workshop.js
 
 # the plane: from its ramp on the slope across the road, once around the workshop over the sea, and back
 RAMP = road_at(186, 9.5); RT = -30
@@ -314,10 +340,18 @@ with K.at(HX, HY, 7.0):
     P.chimney(K, 1.6, 1.8, top_ - 1.9, h=2.6, w=.8)
     # his room: the desk lamp in the window and the first paper plane on the sill
     with K.at(-1.15, -HD / 2 - .32, 3.78, rz=30): C.dart(K, .32)
-    with K.at(1.0, -HD / 2 - .02, 3.8): K.tube([(0, 0, 0), (.1, -.06, .5), (-.12, -.1, .8)], .025, col='char', n=5, round=False); K.cyl(.16, .2, at=(-.12, -.12, .68), col='orange', n=12, r2=.05, b=0)
+    with K.at(1.0, -HD / 2 - .02, 3.8): K.tube([(0, 0, 0), (.1, -.06, .5), (-.12, -.1, .8)], .025, col='char', n=5, round=False); K.cyl(.16, .2, at=(-.12, -.12, .68), col='orange', n=12, r2=.05, b=0); K.ball(.07, at=(-.12, -.12, .66), col='lamp', m='led', glow=1, n=2); K.lamp(-.12, -.2, .62, r=3, p=.9, size=.09, halo=1.2); K.spot('desk', -.12, -.2, .62)
 # the notebook on the lawn before it: here the machine is half paper, half plywood
 NOTE = (17.4, 109.5); NK = .66
 with K.on(*NOTE, rz=-7, k=NK): o_ = old('child'); K.bring('child', at=(o_['at'][0] - 42.3, o_['at'][1] + 29.4), h=.04, turn=0, inside=(35.1, -34.3, 49.8, -24.4), only=('static',)); K.solid(0, 1.2, 9.5, 3, h=6)
+with K.on(*NOTE, rz=-7, k=NK), K.at(-3.0, 2.0, 2.04 - o_['h'], rz=-3), K.at(0, -5.9, C.THICK):                # on the page in front: the wooden car, long before there was one
+    pen = lambda pts, w=.13, col=INK: C.ribbon(K, C.LOW, pts, w, col, .7); round_ = lambda x, y, r, w=.12, n=14: pen([(x + r * cos(i * math.tau / n), y + r * 1.25 * sin(i * math.tau / n)) for i in range(n + 1)], w)
+    C.crayon(K, C.LOW, [(-2.55, 2.05), (2.45, 2.10), (2.40, 2.75), (-2.50, 2.70)], '#f8c93f'); C.crayon(K, C.LOW, [(-2.5, 3.72), (1.05, 3.75), (1.0, 4.14), (-2.45, 4.10)], '#f08a5a')
+    pen([(-2.6, 2.0), (2.5, 2.05), (2.46, 2.8), (-2.55, 2.74), (-2.6, 1.95)]); pen([(-2.55, 3.68), (1.1, 3.7), (1.06, 4.2), (-2.5, 4.14), (-2.55, 3.64)]); [pen([(x, 2.78), (x + .04, 3.66)]) for x in (-2.25, -1.05, .2, .85)]
+    pen([(1.5, 2.8), (1.72, 4.35)]); pen([(1.25, 4.1), (1.48, 4.42), (1.98, 4.45), (2.2, 4.62)], .15); round_(-1.6, 1.45, .62); round_(1.65, 1.5, .62); round_(-1.6, 1.45, .18, n=8); round_(1.65, 1.5, .18, n=8)
+    round_(-.45, 5.02, .36, .1, 12); pen([(-.5, 4.58), (-.55, 4.2)], .1); pen([(-.5, 4.45), (.4, 4.3), (1.4, 4.35)], .1)                                                    # somebody drives it already
+    for y, l in ((2.3, .7), (3.1, .5), (3.9, .62)): pen([(-3.75, y), (-3.75 + l, y + .03)], .1)
+    pen([(-2.5, .38), (2.6, .42)], .08); pen([(-2.2, .56), (-2.5, .38), (-2.2, .2)], .08); pen([(2.3, .6), (2.6, .42), (2.3, .22)], .08)
 
 # ---------------------------------------------------------------- lawn, orchard, pond, fences
 rs = random.Random(5)

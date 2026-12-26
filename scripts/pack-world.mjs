@@ -25,15 +25,15 @@ const turn = new T.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1
 const restOf = ({ at, rot }) => new T.Matrix4().makeTranslation(...at).multiply(turn).multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(...rot.map(v => v * Math.PI / 180), 'ZYX'))).multiply(back);
 const restIn = nodes => { const rest = id => restOf(nodes[id]).premultiply(nodes[id].parent ? rest(nodes[id].parent) : new T.Matrix4()); return rest; };
 
-/** Which parts of a place move? Those that an act does more with than change their light, and all that hangs on them. They get `moves`, and `reach`: how many meters they get away from where they rest. */
+/** Which parts of a place move? Those that an act does more with than change their light, and all that hangs on them. They get `moves`, and `reach`: how many meters they get away from where they rest. What is drawn line by line (ink) has to be a shape of its own too. */
 function markMoving({ nodes, acts = [], big }) {
   const rest = restIn(nodes), own = {};
   const radius = id => Math.max(0, ...(nodes[id].big ?? []).map(k => Math.hypot(...[0, 1, 2].map(a => Math.max(Math.abs(big.pieces[k].lo[a]), Math.abs(big.pieces[k].hi[a]))))), ...Object.keys(nodes).filter(other => nodes[other].parent === id).map(other => Math.hypot(...nodes[other].at) + radius(other)));
-  for (const { node, do: what, points, keys = [] } of acts) {
+  for (const { node, do: what, points, keys = [], reach: far = 0 } of acts) {
     if (!nodes[node] || node === 'static' || what === 'count') continue;
-    const goes = key => key.at?.some(v => v), turns = key => key.rz || key.rx || key.ry, hides = key => (key.k ?? 1) !== 1 || (key.show ?? 1) < .5;
+    const goes = key => key.at?.some(v => v), turns = key => key.rz || key.rx || key.ry, hides = key => (key.k ?? 1) !== 1 || (key.show ?? 1) < .5 || key.ink < 1;
     if (what === 'keys' && !keys.some(key => goes(key) || turns(key) || hides(key))) continue;
-    let reach = Math.max(0, ...keys.map(key => Math.hypot(...key.at ?? [0])));
+    let reach = Math.max(far, ...keys.map(key => Math.hypot(...key.at ?? [0])));
     if (what === 'path') { const home = new T.Vector3().setFromMatrixPosition(rest(node)); reach = Math.max(...points.map(([x, y, z]) => home.distanceTo(new T.Vector3(x, z, -y)))); }
     if (what !== 'keys' || keys.some(turns)) reach += 2 * radius(node);
     own[node] = Math.max(own[node] ?? 0, reach);

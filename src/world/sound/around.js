@@ -44,6 +44,9 @@ const CALLS = [
   { name: 'crack', kinds: 3, every: [5, 13], loud: .055, dull: 3000, away: [6, 30], where: ({ frozen }) => smooth(16, 4, frozen) },
 ];
 
+/** Where water falls down the rock beside the road, see art/chapters/places/between.py. It sounds like a river. */
+const FALLS = [[-43.2, -94.8]];
+
 export class Around {
   /** music: machines keep time with it. info: see settle(). */
   constructor(desk, music, info) {
@@ -72,7 +75,7 @@ export class Around {
     // The arm of the sea at the arctic town lies still under its bridge, like the lakes, and waves only break on the outside. The lake in the forest is frozen.
     const calm = ([x, z]) => x > -5 && x < 21 && z > -12 && z < 49, coast = (info?.coast ?? []).filter((_, i) => i % 2 === 0), lakes = info?.lakes ?? [];
     const around = ({ at: [x, z], rx }) => [0, 1, 2, 3].map(i => [x + Math.cos(i * Math.PI / 2) * rx * .7, z + Math.sin(i * Math.PI / 2) * rx * .5]);
-    this.shores = { sea: coast.filter(point => !calm(point)), river: [...coast.filter(calm), ...lakes.filter(({ frozen }) => !frozen).flatMap(around)], ice: lakes.filter(({ frozen }) => frozen).flatMap(around) };
+    this.shores = { sea: coast.filter(point => !calm(point)), river: [...coast.filter(calm), ...FALLS, ...lakes.filter(({ frozen }) => !frozen).flatMap(around)], ice: lakes.filter(({ frozen }) => frozen).flatMap(around) };
   }
 
   /** Direction and distance of a point, for somebody who sits in the car: [meters, -1 left to 1 right]. */

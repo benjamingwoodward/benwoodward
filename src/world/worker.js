@@ -26,7 +26,7 @@ const buffersOf = value => (ArrayBuffer.isView(value) ? [value.buffer] : value &
  * Does one job. Returns a list of plain objects full of arrays, one for each piece in the file.
  *   { url, land, info, places, phone }   the ground, what the painter has to know about the whole island, and what the look has to know about the land
  *   { url, pieces, step, facts, join, light }   the shapes of a place, with the lines of the drawing. join: one more, all of them together.
- *                                        light: each with a shorter list of triangles too. For both see afar.js
+ *                                        light: each with shorter lists of triangles too, for these sizes. For both see afar.js
  *   { ..., facts, island, paint: true }  the brush strokes for the same shapes
  *   { sky } or { plant }                 one of the painted skies, see skies.js, or one tree or flower, see species.js
  * facts: what the painter should know about each piece, see factsOf in place.js. island: comes from the first of these jobs.

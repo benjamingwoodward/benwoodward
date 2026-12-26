@@ -59,14 +59,14 @@ def column(x, y, h, r, q, c):
             for a, d in ring:
                 u, v = x + math.cos(a) * w * d * m, back + math.sin(a) * w * d * m * .8 - .1 * w - (t - .5) * up * .42
                 while from_road(u, v) < 4.1: v -= .3                     # the road stays free
-                bm.verts.new((u, v, z + up * t + math.cos(a) * w * tilt + (q.uniform(-.16, .16) if t > 0 else 0)))
+                zz = z + up * t + math.cos(a) * w * tilt + (q.uniform(-.16, .16) if t > 0 else 0); bm.verts.new((u, v, zz if t > 0 else min(zz, ground(u, v) - .5)))          # and nobody sees a block from below: its foot is in the slope
         bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(8), verts=bm.verts, edges=bm.edges)
         K.add(K.object(bm, 0, 0, 0), RIBS[(c + (q.random() < .35)) % 4], m='stone', j=.05); z += up * q.uniform(.74, .9); x += q.uniform(-.22, .22) * r; i += 1
 def rib(x, y, h, r, seed):
     """Three columns that stand close together and end at different heights."""
     q = random.Random(seed); c = q.randrange(4)
     for k, (u, tall, wide) in enumerate(((0, 1, .84), (-.92, q.uniform(.42, .72), .7), (.86, q.uniform(.5, .84), .72), (q.choice((-1.6, 1.6)), .3, .55))): column(x + u * r, y, h * tall, r * wide, q, c + k % 2)
-for i, (x, y, h, r) in enumerate(((-97, 86, 15, 3.2), (-84, 86.5, 17, 3.6), (-73, 86.5, 15, 3.4), (-61, 87, 16, 3.4), (-52, 88.5, 12, 2.6), (-34.5, 89.6, 13, 2.8), (-24, 91, 11, 2.8), (-12, 88.2, 15, 3.3), (1, 90.5, 12, 3), (12, 88.4, 14, 3.4), (21.5, 89.5, 12, 3))):
+for i, (x, y, h, r) in enumerate(((-97, 86, 15, 3.2), (-84, 86.5, 17, 3.6), (-73, 86.5, 15, 3.4), (-61, 87, 16, 3.4), (-52, 88.5, 12, 2.6), (-33.5, 89.6, 13, 2.8), (-24, 91, 11, 2.8), (-12, 88.2, 15, 3.3), (1, 90.5, 12, 3), (12, 88.4, 14, 3.4), (21.5, 89.5, 12, 3))):
     z = min(ground(x + u, y + r * v) for u in (-2, 0, 2) for v in (0, 1, 1.7)) - 1.5; rib(x, y, h, r, i + 60); K.solid(x, y, r * 1.8, h=20, z=z)
 
 # the canyon between market and Finland, the quietest stretch of the road: a few large slabs that lean back into both walls, nothing else. Their feet stand where the slope begins, never closer than 5.5 m
@@ -84,30 +84,63 @@ for i, (s, side, w, h) in enumerate(CANYON):
     x, y = road_at(s, side * max(foot - 1.1, 5.6))[:2]
     slab_rock(x, y, z0 - .8, w, h, 5.2, t0 - 90 if side > 0 else t0 + 90, .2, ('slate', 'stone2', 'slate', 'granite')[i % 4], i + 5); print('canyon', s, side, 'foot', round(float(foot), 1), 'wall', round(float(ground(*road_at(s, side * (foot + 5))[:2]) - z0), 1))
 
-# ---------- water: a thin fall from the rim into the duck pond, behind home ----------
-fx = -43.2; q_ = random.Random(4); bed = [(y, max(ground(fx + d, y) for d in (-.6, 0, .6))) for y in np.arange(79.5, 96.6, .6)]
-def strand(dx, a, b_, w, col, up):                               # one tongue of water between two heights, thin at both ends, never quite straight
-    V = []; n = max(3, round((b_ - a) / .6)); ph = q_.uniform(0, 6)
-    for i in range(n + 1):
-        y = a + (b_ - a) * i / n; h = w * (.35 + .65 * math.sin(math.pi * min(max(i / n, .12), .88))); x = fx + dx + .13 * math.sin(i * 1.3 + ph); z = float(np.interp(y, [p[0] for p in bed], [p[1] for p in bed])) + up
-        V += [(x - h, y + .3, z), (x + h, y + .3, z)]
-    K.mesh(V, [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(n)], col=col, smooth=70)
-strand(0, 79.6, 96.4, 1.25, '#56535f', .10)                       # the wet rock behind it
-for dx, a, b_, w, col in ((-.55, 79.8, 85.4, .19, 'white'), (-.12, 80.4, 88.6, .26, 'sky'), (.42, 79.7, 84.2, .22, 'white'), (.62, 85.6, 91.8, .20, 'ice'), (-.70, 86.6, 93.2, .22, 'sky'), (.10, 89.4, 95.8, .30, 'white'), (.50, 92.6, 96.2, .24, 'sky'), (-.40, 94.0, 96.4, .22, 'white')): strand(dx, a, b_, w, col, .26)
+# ---------- water: five falls over steps of rock, from the rim into a pool beside the road, and on into the duck pond behind home ----------
+fx = -43.2; q_ = random.Random(4); line_ = [(y, ground(fx, y)) for y in np.arange(78, 96.01, .1)]
+def up_to(z): return next(y for y, h in reversed(line_) if h >= z)                       # where the slope is this high
+def hull_of(pts, col, seed=0):
+    bm = bmesh.new(); [bm.verts.new(p) for p in pts]; bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7), verts=bm.verts, edges=bm.edges)
+    K.add(K.object(bm, 0, 0, 0), col, m='stone', j=.05)
+FALLS = []; y_ = 94.7                                                                   # from below: foot (y, z), edge (y, z), middle, width of the rock, width of the water, turn toward the west
+for drop, dx, wide, w, turn in ((3.7, -.2, 5.0, 1.15, 18), (5.9, .55, 6.2, 1.0, 8), (4.6, -.75, 4.4, .85, 20), (6.2, .65, 5.2, .75, -6), (3.4, -.3, 3.4, .6, 10)):
+    z0_ = ground(fx, y_) if FALLS else 5.55; top_ = z0_ + drop; FALLS.append((y_, z0_, top_, fx + dx, wide, w, turn)); y_ = up_to(top_)
+for i, (y0, z0_, z1, x0, wide, w, turn) in enumerate(FALLS):
+    back = up_to(z1) - 1.2; c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn)); at = lambda u, v, z: (x0 + u * c - v * s_, y0 + u * s_ + v * c, z); jag = lambda a=.22: q_.uniform(-a, a)
+    front = [(-.5, -.55), (-.33, .0), (-.14, .12), (.14, .12), (.30, -.08), (.5, -.7)]; low = lambda u, v: min(z0_ - .7, ground(*at(u, v, 0)[:2]) - .6)
+    pts = [at(u * wide + jag(), v + jag(.10), z1 + (jag(.10) if abs(u) > .2 else -.02)) for u, v in front] + [at(u * wide * 1.06, v + .42, low(u * wide * 1.06, v + .42)) for u, v in front] + [at(u * wide * .9, back - y0, z1 - .05) for u in (-.5, 0, .5)] + [at(u * wide, back - y0 + .8, low(u * wide, back - y0 + .8)) for u in (-.5, .5)]
+    hull_of(pts, RIBS[i % 4])
+    # on both sides rocks in front of each other, every one with a face of its own: broad ones that keep the water between them, and pieces that have come down and lean on them
+    for side in (-1, 1):
+        tall = (i + (side > 0)) % 2; h_ = z1 + (.5 if tall else 1.7) + jag(.3); u0 = side * (w + .5 + q_.uniform(.0, .3)); u1 = side * wide * q_.uniform(.54, .66); o = q_.uniform(.35, .95); mid = (u0 + u1) / 2; zm = z0_ + (z1 - z0_) * q_.uniform(.35, .65)
+        hull_of([at(u, v, z) for u, v, z in ((u0, o - .55, h_ - .6), (mid + jag(.3), o - .35, h_ + jag(.3)), (u1, o - 1.1, h_ - 1.1), (u0, o - 2.4, h_), (u1, o - 2.6, h_ - .5), (mid, o - 2.8, h_ + .3), (u0, o + .25, zm + jag(.4)), (mid + jag(.4), o + .62, zm + jag(.7)), (u1 * 1.08, o - .35, zm - .6))]
+                + [at(u, v, low(u, v)) for u, v in ((u0, o + .4), (mid, o + .8), (u1 * 1.12, o), (u0, o - 2.4), (u1 * 1.1, o - 2.6))], RIBS[(i + 1 + (side > 0)) % 4])
+        for n_ in range(2):
+            uu, vv, hh, rr = side * (w + 1.2 + n_ * 1.3 + jag(.3)), o + .75 + jag(.2) - .5 * n_, (z1 - z0_) * q_.uniform(.18, .44) + .7, q_.uniform(.7, 1.15); x_, y__ = at(uu, vv, 0)[:2]
+            if from_road(x_, y__) > rr + 1.4: a0 = q_.uniform(0, 6); hull_of([(x_ + math.cos(a0 + k * 1.05) * rr * q_.uniform(.8, 1.2), y__ + math.sin(a0 + k * 1.05) * rr * .8, min(z0_, ground(x_, y__)) - 1) for k in range(6)] + [(x_ + math.cos(a0 + .4 + k * 1.4) * rr * .62, y__ - .25 + math.sin(a0 + .4 + k * 1.4) * rr * .5, z0_ - .1 + hh * q_.uniform(.7, 1.08)) for k in range(4)], RIBS[(i + n_) % 4])
+    # the water: it bends over the edge and falls in front of the rock, in tongues of three kinds, and foams where it lands
+    curve = ((-.75, z1 + .10), (.05, z1 + .08), (.30, z1 - .12), (.42, z1 - .7), (.50, (z1 + z0_) / 2), (.56, z0_ - .05))
+    for u, hw, out, end, col in ((0, w, 0, 0, 'sky'), (-.58 * w, .22 * w, .07, .10, 'white'), (.05 * w, .17 * w, .08, .34, 'white'), (.64 * w, .20 * w, .07, 0, 'white'), (-.24 * w, .10 * w, .07, .5, 'ice'), (.34 * w, .11 * w, .07, .18, 'ice')):
+        V = []; stop = z0_ + end * (z1 - z0_)
+        for j, (v, z) in enumerate(curve): z = max(z, stop); k_ = 1 + .10 * j * (hw == w) + jag(.05); V += [at(u - hw * k_, v + out + .10, z + out * (j < 2)), at(u + hw * k_, v + out + .10, z + out * (j < 2))]
+        K.mesh(V, [(j * 2, j * 2 + 1, j * 2 + 3, j * 2 + 2) for j in range(len(curve) - 1)], col=col, smooth=70, m='plain')
+    for u, v, r in ((-.9, .75, .34), (-.35, .95, .44), (.3, .9, .40), (.85, .7, .33)): K.ball(r * (.75 + .25 * w), at=at(u * w, v, z0_ + .05), k=(1.25, .8, .5), col='white', n=2)
+    if i: V = []; x1, y1 = FALLS[i - 1][3], FALLS[i - 1][0]; far_ = [at(0, .6, 0)[:2], ((at(0, .6, 0)[0] + x1) / 2 + jag(.3), (y0 + .6 + y1) / 2), (x1, y1 - .55)]
+    if i:                                                                               # over the step below, to its edge
+        for k_, (hw, col, dz) in enumerate(((1.0, 'sky', .06), (.22, 'white', .10))):
+            V = [p for j, (x, y) in enumerate(far_) for p in ((x - hw * w * (1.1 + .1 * j), y, FALLS[i - 1][2] + dz), (x + hw * w * (1.1 + .1 * j), y, FALLS[i - 1][2] + dz))]; K.mesh(V, [(0, 1, 3, 2), (2, 3, 5, 4)], col=col, smooth=70, m='plain')
+top = FALLS[-1]; K.mesh([(top[3] - .55, top[0] - .6, top[2] + .09), (top[3] + .55, top[0] - .6, top[2] + .09), (top[3] + .45, 76.6, ground(fx, 76.6) + .1), (top[3] - .45, 76.6, ground(fx, 76.6) + .1)], [(0, 1, 2, 3)], col='sky', smooth=70, m='plain')
+# what falls: bright streaks, one length apart, so that they can jump back without anybody seeing it
+LEN = 1.3
+with K.part('fall'):
+    for y0, z0_, z1, x0, wide, w, turn in FALLS:
+        c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        for k_, u in enumerate((-.75, -.15, .42)):
+            z = z1 - .35 - .43 * k_
+            while z - .7 - LEN > z0_ - .5: K.box(.13 * (.7 + .4 * w), .03, .7, at=(x0 + u * w * c - .72 * s_, y0 + u * w * s_ + .72 * c, z - .7), rot=(0, 0, turn), col='white', b=0); z -= LEN
+K.act('fall', 'keys', loop=.46, keys=[{'t': 0, 'at': (0, 0, 0), 'flow': 1}, {'t': .46, 'at': (0, 0, -LEN)}])
+y0, z0_, z1, x0, *_ = FALLS[0]; K.spot('fall', x0, y0 + 1, z0_ + 1.5); K.solid(fx, y0 - 1.2, 6.2, 3.2, h=9, z=3)
 ps = min(range(120, 170), key=lambda s: math.dist(road_at(s)[:2], (fx, 97))); side_ = 1 if math.dist(road_at(ps, 3)[:2], (fx, 90)) < math.dist(road_at(ps, -3)[:2], (fx, 90)) else -1
-px, py = road_at(ps, side_ * 4.5)[:2]; print('the fall ends at road meter', ps, 'pool', round(px, 1), round(py, 1), 'foot of the bed', round(bed[-1][1], 1), 'road', round(road_at(ps)[2], 1))
-pz = min(ground(px + 1.3 * math.cos(t), py + 1.3 * math.sin(t)) for t in np.arange(0, 6.3, .5)) + .22                # the pool lies level in the slope
-K.cyl(1.55, .5, at=(px, py, pz - .5), col='stone', n=11, b=0); K.cyl(1.35, .06, at=(px, py, pz), col='sky', n=11, b=0); K.ball(.75, at=(px - .1, py - .7, pz), k=(1.3, .8, .4), col='white', n=2)
+print('the falls: road meter', ps, [(round(y, 1), round(float(a), 1), round(float(b), 1)) for y, a, b, *_ in FALLS], 'road', round(road_at(ps)[2], 1))
+rim = [(x0 + 2.5 * math.cos(a) * (1 + .08 * math.sin(a * 3)), y0 + .75 + 1.0 * math.sin(a)) for a in (i * math.tau / 14 for i in range(14))]                       # the pool, level, with stones around it
+K.mesh([(x0, y0 + .75, z0_)] + [(x, y, z0_) for x, y in rim], [(0, i + 1, (i + 1) % 14 + 1) for i in range(14)], col='sky', smooth=70, m='plain')
+for i, (x, y) in enumerate(rim):
+    if y > y0 + .3: K.rock(.40 + .14 * (i * 5 % 3), at=(x, y + .12, z0_ - .28), k=(1.25, .8, .8), col=('stone', 'stone2', 'granite')[i % 3], n=10, b=0, seed=i)
 for s_ in (1, -1):                                                # under the road, and over the meadow into the duck pond
     x, y, h, t = road_at(ps, s_ * 3.15)
     with K.at(x, y, h, t): K.box(1.9, .4, .6, at=(0, 0, -.18), col='stone', m='stone', b=.04)
 ex, ey = road_at(ps, -side_ * 3.6)[:2]; brook = [(ex + (-43 - ex) * t + .5 * math.sin(t * 5), ey + (109.6 - ey) * t) for t in (0, .2, .4, .6, .8, 1)]; V = []
 for i, (x, y) in enumerate(brook): V += [(x - .55, y, ground(x - .55, y) + .07), (x + .55, y, ground(x + .55, y) + .07)]
 K.mesh(V, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(brook) - 1)], col='sky', smooth=70)
-for i in range(3):
-    with K.part(f'fall{i}', 0, 0, 0): K.box(.3, .25, 1.9, at=(fx + (-.35, .1, .4)[i], 88.6, ground(fx, 88.6) + 2.4), rot=(-28, 0, 0), col='sky', b=0)
-    K.act(f'fall{i}', 'keys', loop=1.5, wait=-.5 * i, keys=[{'t': 0, 'at': (0, -4.6, 7.5)}, {'t': 1.5, 'at': (0, 2.6, -6.6)}])
-for i, (x, y, r) in enumerate(((-45.1, 94.9, .7), (-41, 94.6, 1.0), (-45.0, 92.6, .8), (-41.4, 92.2, .9))): K.rock(r, at=(x, y, ground(x, y) + .1), k=(1.2, 1, .8), col='slate', n=12, b=0, seed=i)
+for x, y, k_ in ((-46.6, 93.4, .7), (-39.6, 94.2, .8), (-46.3, 88.4, .7), (-39.9, 86.0, .75)): K.tree('bush', x, y, k_, z=ground(x, y))
 
 # ---------- the horizon: the small islands of the first island, taken along. North and west stay empty, there the next island is drawn ----------
 def isle(box, to, turn=0):

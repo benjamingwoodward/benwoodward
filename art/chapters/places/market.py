@@ -108,12 +108,12 @@ with K.on(30.6, 111.0, rz=14):                                                  
             for g in (-.22, .22): K.tube([(a + g, 0, 0), (a + g, 0, -1.95)], .014, col='graph', n=4)
             K.box(.52, .28, .07, at=(a, 0, -2.0), col='char', b=0)
 K.act('swing', 'swing', axis=(1, 0, 0), by=22, seconds=2.6)
-def low_wall(a, b, side, h=.55, col='concrete'):
+def low_wall(a, b, side, h=.55, col='stone2'):
     n = max(2, round((b - a) / 1.5)); V = []
     for i in range(n + 1):
         s = a + (b - a) * i / n; z = road_at(s)[2]
         for o, up in ((-.16, -.5), (-.16, h), (.16, h), (.16, -.5)): x, y, _, _ = road_at(s, side + o); V.append((x, y, z + up))
-    K.mesh(V, [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n) for j in range(4)] + [(0, 1, 2, 3), (n * 4, n * 4 + 3, n * 4 + 2, n * 4 + 1)], col=col, m='stone', smooth=20)
+    K.mesh(V, [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n) for j in range(4)] + [(0, 1, 2, 3), (n * 4, n * 4 + 3, n * 4 + 2, n * 4 + 1)], col=col, m='brick', smooth=20)
 low_wall(211, 221, -4.7, .5)
 for s in (212.5, 216, 219.5):
     with K.along(s, -4.7): K.solid(0, 0, .5, 3.6, 1)

@@ -7,7 +7,7 @@ const ROUND = 8;                                       // everything is looked a
 const EARLY = 1.5;                                     // meters added to the top of things, so that they are there before they can be seen
 const STEP = 2.5, STEPS = 48;                          // how finely a line of sight is checked against the ground
 const RICH = [45, 110], PLAIN = [38, 80];              // meters: up to the first a place is drawn piece by piece, and from the second on with as few triangles as possible
-const THINS = [34, 60], SPECK = 12;                    // meters: farther away than this a shape has fewer triangles, on weak devices and on others. In water it is mirrored up to so many times its size
+const THINS = [[34, 60], [60, 100]], SPECK = 12;       // meters: farther away than this a shape has fewer triangles, and than this fewer still, on weak devices and on others. In water it is mirrored up to so many times its size
 const MIRRORED = 80;                                   // meters: whatever is farther away is not worth a place in a mirror
 
 export function makeSight(ground) {
@@ -26,8 +26,8 @@ export function makeSight(ground) {
   };
   const look = entry => {
     const { object, box, far } = entry, distance = box.distanceToPoint(eye);
-    const { thins, single } = object.userData, short = !!thins && distance > (entry.short ? thin * .9 : thin);
-    if (thins && short !== entry.short) { entry.short = short; chooseList(object.geometry, short); }
+    const { thins, single } = object.userData, { level = 0 } = entry;
+    if (thins) { const wanted = thin.filter((from, k) => distance > (k < level ? from * .9 : from)).length; if (wanted !== entry.level) { entry.level = wanted; chooseList(object.geometry, wanted); } }
     if (single) object.layers.set(distance < Math.min(MIRRORED, SPECK * entry.size) ? 0 : CLOSE_LAYER);
     object.userData.distance = distance;               // for looks that draw less of what is far away
     object.visible = distance < (object.visible ? far * 1.12 : far) && (distance < 12 || !hidden(box));

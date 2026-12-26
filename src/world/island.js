@@ -63,7 +63,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   const sees = ({ x, y, z }, radius, far) => chase.sees(x, y, z, radius, far), behind = makeBehind({ camera, floor: drive.floor, solids });
   clock.forget();
-  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm, cue: clock.cue }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);

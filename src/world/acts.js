@@ -10,21 +10,21 @@ const RAD = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a),
 const fromModel = ([x, y, z]) => new T.Vector3(x, z, -y), UP = new T.Vector3(0, 1, 0), LEVEL = Math.sin(1.12);
 const AXES = [['rz', 'z', [0, 0, 1]], ['rx', 'x', [1, 0, 0]], ['ry', 'y', [0, 1, 0]]];                                          // around these the keys turn things, in degrees, in this order. A key may name another axis
 
-/** One value of a list of keys over time: soft from key to key, and still before the first and after the last. Null if no key has it. */
+/** One value of a list of keys over time: soft from key to key, and still before the first and after the last. From a key with `flow` it goes on evenly, without a stop. Null if no key has it. */
 function trackOf(keys, name) {
-  const list = keys.filter(key => key[name] !== undefined).map(key => ({ t: key.t, v: name === 'at' ? fromModel(key.at) : key[name] }));
+  const list = keys.filter(key => key[name] !== undefined).map(key => ({ t: key.t, v: name === 'at' ? fromModel(key.at) : key[name], ease: key.flow ? t => t : smooth }));
   if (!list.length) return null;
   return (t, out) => {
     let i = 0;
     while (i < list.length && list[i].t <= t) i++;
-    const a = list[Math.max(i - 1, 0)], b = list[Math.min(i, list.length - 1)], q = a === b ? 0 : smooth(clamp((t - a.t) / (b.t - a.t)));
+    const a = list[Math.max(i - 1, 0)], b = list[Math.min(i, list.length - 1)], q = a === b ? 0 : a.ease(clamp((t - a.t) / (b.t - a.t)));
     return out ? out.lerpVectors(a.v, b.v, q) : mix(a.v, b.v, q);
   };
 }
 
-/** Each act becomes a function that changes `now`: { at, turn, size, shows, there (a matrix on the island, or null) }. t: seconds, below 0 before it begins. */
+/** Each act becomes a function that changes `now`: { at, turn, size, shows, ink (how much of its lines is drawn), there (a matrix on the island, or null) }. t: seconds, below 0 before it begins. */
 const KINDS = {
-  spin({ axis = [0, 0, 1], seconds = 8 }) { const around = fromModel(axis).normalize(), q = new T.Quaternion(); return (now, t) => { if (t > 0) now.turn.multiply(q.setFromAxisAngle(around, t / seconds % 1 * 2 * Math.PI)); }; },
+  spin({ axis = [0, 0, 1], seconds = 8, turns = 1 }) { const around = fromModel(axis).normalize(), q = new T.Quaternion(); return (now, t) => { if (t > 0) now.turn.multiply(q.setFromAxisAngle(around, t / seconds * turns % 1 * 2 * Math.PI)); }; },
   swing({ axis = [1, 0, 0], seconds = 3, by = 20 }) { const around = fromModel(axis).normalize(), q = new T.Quaternion(); return (now, t) => { if (t > 0) now.turn.multiply(q.setFromAxisAngle(around, Math.sin(t / seconds * 2 * Math.PI) * by * RAD)); }; },
   path({ points, loop, seconds, flat, rest = 90 }) {
     const once = loop === false, way = new T.CatmullRomCurve3(points.map(fromModel), !once, 'centripetal').getSpacedPoints(Math.max(40, points.length * 12)), last = way.length - 1;
@@ -38,15 +38,17 @@ const KINDS = {
     };
   },
   keys({ keys }) {
-    const at = trackOf(keys, 'at'), size = trackOf(keys, 'k'), show = trackOf(keys, 'show'), v = new T.Vector3(), q = new T.Quaternion();
+    const at = trackOf(keys, 'at'), size = trackOf(keys, 'k'), show = trackOf(keys, 'show'), ink = trackOf(keys, 'ink'), v = new T.Vector3(), q = new T.Quaternion();
     const turns = AXES.map(([name, own, axis]) => [trackOf(keys, name), fromModel(name === 'rz' ? axis : keys.find(key => key[own])?.[own] ?? axis).normalize()]).filter(([track]) => track);
     return (now, t) => {
       if (at) now.at.add(at(t, v));
       for (const [angle, axis] of turns) now.turn.multiply(q.setFromAxisAngle(axis, angle(t) * RAD));
       if (size) now.size *= Math.max(size(t), .001);
       if (show && show(t) < .5) now.shows = false;
+      if (ink) now.ink = ink(t);
     };
   },
+  free: () => () => {},                                // only a module moves it, see `hand` below
 };
 
 /** The text of a sign that counts. */
@@ -57,7 +59,7 @@ function counted({ start = 0, end = 0, seconds = 4, clock, digits = 0, before = 
 
 /** stage: see stage.js. clock: see clock.js. calm: the visitor prefers less motion, so what moves only once has moved already. */
 export function makeActs({ stage, clock, calm }) {
-  const places = [], now = { at: new T.Vector3(), turn: new T.Quaternion(), size: 1, shows: true, there: null }, matrix = new T.Matrix4(), scale = new T.Vector3();
+  const places = [], now = { at: new T.Vector3(), turn: new T.Quaternion(), size: 1, shows: true, ink: 1, there: null }, matrix = new T.Matrix4(), more = new T.Matrix4(), scale = new T.Vector3();
   let time = 0, picture = 0;
 
   function add(place) {
@@ -80,7 +82,7 @@ export function makeActs({ stage, clock, calm }) {
       else if (nodes[node]) {
         if (light) glows.set(node, () => light(t()));
         if (!moves(node) || !KINDS[act.do]) continue;
-        if (!parts.has(node)) parts.set(node, { node: nodes[node], rest: nodes[node].matrix.clone(), acts: [] });
+        if (!parts.has(node)) parts.set(node, { id: node, node: nodes[node], rest: nodes[node].matrix.clone(), acts: [], hands: [] });
         parts.get(node).acts.push({ change: KINDS[act.do](act), t });
       }
     }
@@ -99,11 +101,13 @@ export function makeActs({ stage, clock, calm }) {
   /** Puts everything in a place where it is now. */
   function pose({ place, parts, counts, lamps }) {
     for (const { act, t } of counts) COUNTS[act.node] = counted(act, t());
-    for (const { node, rest, acts } of parts) {
-      now.at.set(0, 0, 0); now.turn.identity(); now.size = 1; now.shows = true; now.there = null;
+    for (const { node, rest, acts, hands } of parts) {
+      now.at.set(0, 0, 0); now.turn.identity(); now.size = now.ink = 1; now.shows = true; now.there = null;
       for (const { change, t } of acts) change(now, t());
       node.visible = now.shows;
+      if (node.userData.ink !== now.ink) { node.userData.ink = now.ink; for (const { geometry } of node.children) if (geometry) geometry.userData.ink = now.ink; }
       if (now.there) matrix.copy(node.parent.matrixWorld).invert().multiply(now.there); else matrix.compose(now.at, now.turn, scale.setScalar(now.size)).premultiply(rest);
+      for (const { at, turn } of hands) if (turn.x || turn.y || turn.z || at.x || at.y || at.z) matrix.multiply(more.makeRotationFromEuler(turn).setPosition(at));
       if (matrix.equals(node.matrix)) continue;
       node.matrix.copy(matrix);
       node.matrixWorldNeedsUpdate = true;
@@ -127,6 +131,14 @@ export function makeActs({ stage, clock, calm }) {
     },
     /** How much light this chapter has switched on, and how dark it has made itself: { light, dark }, 0 to 1. */
     light(id) { const list = places.find(({ own }) => own === id)?.lights.map(ask => ask()) ?? []; return { light: Math.min(1, ...list.map(([light]) => light)), dark: Math.max(0, ...list.map(([, dark]) => dark)) }; },
+    /**
+     * For the modules in places/: moves a part by hand, on top of what its model says. Returns { at (meters), turn (radians) }, to be changed whenever they like, in the axes of the browser:
+     * x to the right, y up, z toward somebody who stands in front of it. Undefined if the model has no such part that moves. A part that nothing else moves has the act 'free'.
+     */
+    hand(place, id) {
+      const part = places.find(one => one.place === place)?.parts.find(one => one.id === id), hand = { at: new T.Vector3(), turn: new T.Euler(0, 0, 0, 'YXZ') };
+      return part && part.hands.push(hand) && hand;
+    },
     /** For tests. */
     places,
   };

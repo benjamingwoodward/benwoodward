@@ -42,8 +42,8 @@ function letGo() {
   if (byteLength === buffer.byteLength) buffer.transfer?.(0);
 }
 
-/** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). whole: see afar.js. */
-export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length }, { lo, hi }) {
+/** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). whole, lists: see afar.js. */
+export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length, lists = [whole, index.length - whole] }, { lo, hi }) {
   const g = new T.BufferGeometry(), attribute = (array, size, normalized) => new T.BufferAttribute(array, size, normalized).onUpload(letGo);
   g.setAttribute('position', attribute(position, 3));
   g.setAttribute('normal', attribute(normal, 4, true));
@@ -53,18 +53,19 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
   if (way) g.setAttribute('way', attribute(way, 4, true));
   if (coat) g.setAttribute('coat', attribute(coat, 2));
   g.setIndex(attribute(index, 1));
-  g.userData.whole = whole;
-  chooseList(g, false);
+  Object.assign(g.userData, { whole: lists[0], lists });
+  chooseList(g, 0);
   g.boundingBox = new T.Box3(vector(lo), vector(hi));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
   return g;
 }
 
-/** A shape can have a second, shorter list of triangles behind the first one, see lighten in afar.js. short: draws that one from now on. */
-export function chooseList(geometry, short) {
-  const { whole } = geometry.userData, rest = geometry.index.count - whole, [start, count] = short && rest ? [whole, rest] : [0, whole];
-  geometry.setDrawRange(start, count);
-  geometry.userData.count = count;
+/** A shape can have shorter lists of triangles behind the first one, see lighten in afar.js. level: draws that one from now on, or the last one that is there. */
+export function chooseList(geometry, level) {
+  const { lists } = geometry.userData;
+  while (level > 0 && !lists[level]) level--;
+  geometry.setDrawRange(lists.slice(0, level).reduce((sum, n) => sum + n, 0), lists[level]);
+  geometry.userData.count = lists[level];
 }
 
 /** Where every node of a place rests on the island. */
@@ -160,11 +161,11 @@ export function makePlace(name, entry, ground) {
 const picture = new T.Frustum(), view = new T.Matrix4(), around = new T.Box3();
 const lookThrough = ({ projectionMatrix, matrixWorldInverse }) => picture.setFromProjectionMatrix(view.multiplyMatrices(projectionMatrix, matrixWorldInverse));
 
-/** For a piece: outside the picture it has no triangles. */
+/** For a piece: outside the picture it has no triangles. ink: only this share of its triangles is there yet, because a pencil is drawing it, see acts.js. */
 function drawIfSeen(renderer, scene, camera) {
-  const { boundingBox, drawRange, userData: { count } } = this.geometry;
+  const { boundingBox, drawRange, userData: { count, ink = 1 } } = this.geometry;
   lookThrough(camera);
-  drawRange.count = picture.intersectsBox(around.copy(boundingBox).applyMatrix4(this.matrixWorld)) ? count : 0;
+  drawRange.count = picture.intersectsBox(around.copy(boundingBox).applyMatrix4(this.matrixWorld)) ? Math.round(count * ink / 3) * 3 : 0;
 }
 
 /**

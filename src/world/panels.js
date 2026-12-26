@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { download } from './download.js';
 import { FINE_LAYER } from './place.js';
-import { FONTS, signFor } from './signs.js';
+import { FONTS, GROUND, signFor, swing } from './signs.js';
 
 const NEAR = 50;                                       // meters between the car and a sign when it begins to load
 const LIVELY = 24, OFTEN = .08;                        // up to here signs may move, unless they have a reach of their own, and this many seconds lie between two of their pictures
@@ -128,7 +128,8 @@ export function makePanels({ stage, look, phone, frugal }) {
     borrow(place, id, guest) { for (const one of list) if (one.place.name === place && one.panel.id === id) Object.assign(one, { guest, shown: null }); },
     /** Call once per frame. car: see drive.js. s: its road meter. */
     update(dt, car, s, age) {
-      Object.assign(now, { s, age, time: now.time + dt, shaking: Math.min(Math.abs(car.speed) / 9, 1) });
+      Object.assign(now, { s, age, time: now.time + dt, shaking: Math.min(Math.abs(car.speed) / 9, 1) + GROUND.shock });
+      GROUND.swing = swing(now.time, now.shaking);
       if ((next -= dt) > 0) return;
       next = OFTEN;
       for (const one of list) {

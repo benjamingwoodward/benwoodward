@@ -18,8 +18,8 @@ import { makeSight } from './sight.js';
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
 const CELLS = [.12, .4], PHONE_CELLS = [.2, .5], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
-const SHORT = { animals: .04, props: .05 };      // the same up close, for weak devices. Only where it saves much, and never where there are letters: nobody could read them any more
-const THIN = .08;                                      // the same for the designers' places, but only from some way off, see sight.js
+const SHORT = { animals: [.04], props: [.05] };  // the same up close, for weak devices. Only where it saves much, and never where there are letters: nobody could read them any more
+const THIN = [.08, .3];                                // the same for the designers' places, but only from some way off and from farther away, see sight.js
 const SCATTERED = 90;                                  // meters: rocks and signposts stand all over the island, so some are always near. As one shape they would be of no use
 const LARGE = 25;                                      // meters: what moves and is smaller than this is not drawn from afar
 const SEEN = 250;                                      // a thing is drawn up to this many times its own size away. Beyond that it is a speck
@@ -227,7 +227,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     let meshes = addPieces(place, part, arrays);
     if (place.name === CAR) meshes = carModel.share(meshes);
     for (const mesh of meshes) mesh.visible = false;
-    if (SHORT[place.name]) for (const { geometry, userData } of meshes) if (!userData.afar) { both.push(geometry); chooseList(geometry, weak); }
+    if (SHORT[place.name]) for (const { geometry, userData } of meshes) if (!userData.afar) { both.push(geometry); chooseList(geometry, +weak); }
     return show(makePart(place, part === 'fine', meshes), dress);
   };
 
@@ -270,7 +270,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     quality(level) {
       mirrors = level > 1;
       weak = level < 2;
-      for (const geometry of both) chooseList(geometry, weak);
+      for (const geometry of both) chooseList(geometry, +weak);
       sight.quality(level);
     },
     /**

@@ -103,12 +103,14 @@ class Place(Kit):
     def act(self, name, do, when=None, wait=0, **how):
         """What a part does. name: a part, a moving part of a brought model (its pack's name + '_' + its own name), or 'static' for everything that does not move.
         when: None = always, a road meter = as soon as the car passes it, 'ring' = as soon as the car stands on this chapter's ring, or the id of another chapter = when it stands there. wait: seconds later.
-          'spin'   axis=(0, 0, 1), seconds=8                      turns round and round
+          'spin'   axis=(0, 0, 1), seconds=8, turns=1             turns round and round, so many times in these seconds
           'swing'  axis=(1, 0, 0), by=20, seconds=3, phase=0      swings between -by and +by degrees
           'path'   points=[(x, y, z), ...], seconds=20, loop=True follows these points of the island, nose first (loop=False: once, then it stays there). z above sea level
-          'keys'   keys=[{'t': 0, 'at': (0, 0, 0)}, {'t': 2, 'at': (0, 0, 3)}], loop=0     states in time. Each may have at (offset in the part's own frame), rz, rx, ry (degrees), k (size), show (0 or 1), light (0 to 1: its lamps and windows), dark (0 to 1). loop: seconds after which it begins again
-          'count'  start=0, end=2500, seconds=4, before='', after=''   for K.counter(name, ...)"""
-        assert do in ('spin', 'swing', 'path', 'keys', 'count'), do; self.meta.setdefault('acts', []).append(dict(node=name, do=do, when=when, wait=wait, **how))
+          'keys'   keys=[{'t': 0, 'at': (0, 0, 0)}, {'t': 2, 'at': (0, 0, 3)}], loop=0     states in time. Each may have at (offset in the part's own frame), rz, rx, ry (degrees), k (size), show (0 or 1), light (0 to 1: its lamps and windows), dark (0 to 1), ink (0 to 1: how many of its triangles are drawn, in the order in which they were made). flow=1: from this key on it goes evenly to the next one, without a stop. loop: seconds after which it begins again
+          'count'  start=0, end=2500, seconds=4, before='', after=''   for K.counter(name, ...)
+          'free'   reach=1                                         stands still until src/world/places moves it, by so many meters at most
+        until: with a road meter as `when`: from there to here it goes along with the car, forward and back."""
+        assert do in ('spin', 'swing', 'path', 'keys', 'count', 'free'), do; self.meta.setdefault('acts', []).append(dict(node=name, do=do, when=when, wait=wait, **how))
     def counter(self, name, w, h, at, rz=0): self.panel('num:' + name, w, h, at, rz=rz)
 
     # ---------- things that are always needed ----------

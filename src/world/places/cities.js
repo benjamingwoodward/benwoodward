@@ -73,10 +73,10 @@ export function create({ car, play, look, calm, cue, spot }) {
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
     },
     /** One city answers the horn: the closest of all. */
-    honk() {
-      if (!answers.length) return;
+    honk(distance, answered) {
+      if (answered || !answers.length) return false;
       const near = all.reduce((best, one) => away(car, one.at) < away(car, best.at) ? one : best);
-      if (answers.includes(near) && away(car, near.at) < HEARS) reply(near);
+      return answers.includes(near) && away(car, near.at) < HEARS && reply(near) !== false;
     },
     things: [...answers.map(one => ({ at: one.at, r: 1.8, touch: () => reply(one) })), ...cameras.map(camera => ({ at: camera.at, r: 1.1, touch: () => snap(camera) }))],
   };

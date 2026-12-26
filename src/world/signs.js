@@ -66,12 +66,14 @@ const scope = {
 };
 
 const LONG = 70;
+/** Where the needle of the seismometer is. shaking: 0 when everything is still, 1 when a car drives by. */
+export const swing = (time, shaking) => shaking * (.65 * Math.sin(time * 10) + .35 * Math.sin(time * 17));
 /** The seismometer draws how the ground shakes under the car. Its newest point is on the right, where the needle is. */
 const trace = {
   line: Array(LONG).fill(0), last: 0,
   show({ time, shaking }) {
     const tick = Math.floor(time * 12);
-    if (tick !== this.last) { this.last = tick; this.line.push(shaking * (.65 * Math.sin(time * 10) + .35 * Math.sin(time * 17))); this.line.shift(); }
+    if (tick !== this.last) { this.last = tick; this.line.push(Math.min(Math.max(swing(time, shaking), -1.12), 1.12)); this.line.shift(); }
     return tick;
   },
   draw(pen, w, h) {
@@ -92,7 +94,7 @@ const trace = {
  *   photo   with corners: only the part between these four points of it (upper left, upper right, lower right, lower left, from 0 to 1)
  *           with ink: only its dark lines, on whatever is behind it
  *   show(now), draw(pen, w, h, shown)   everything else. It is drawn again whenever show returns something new.
- *           now: { time, since (seconds since the car is here), s (road meter), age, shaking (0 to 1), touch (the visitor drives with a finger) }
+ *           now: { time, since (seconds since the car is here), s (road meter), age, shaking (0 to 1, more after a hop), touch (the visitor drives with a finger) }
  *   glow    0 to 1, for screens
  *   href, label   where a click leads, and what the mouse says to that
  */
@@ -104,6 +106,8 @@ const SIGNS = {
 
 /** What the counters of the chapters say right now, see acts.js. */
 export const COUNTS = {};
+/** The ground under the seismometer. shock: how much something has just shaken it, besides the car that rolls by. swing: where its needle is now, -1 to 1 or a little more. */
+export const GROUND = { shock: 0, swing: 0 };
 /** A sheet of graph paper with a pencil sketch, for photos that do not exist yet. */
 const sheet = {
   show: () => 'paper',

@@ -6,6 +6,7 @@
 /** Which kind of number each list holds, and how many of them belong to a corner. */
 const LISTS = { position: [Float32Array, 3], normal: [Int8Array, 4], tint: [Uint8Array, 4], sky: [Uint8Array, 4], lamp: [Uint8Array, 4], way: [Int8Array, 4], coat: [Float32Array, 2] };
 const DIRECTIONS = ['normal', 'way'];
+const SIGN = 16, LETTERS = .08;                        // the material of letters, see materials.js. Nobody could read them any more if larger cells than this swallowed them
 
 /** All pieces in one list of corners and triangles, each where it rests. A piece can be there several times. facts: see factsOf in place.js. */
 function gather(pieces, facts) {
@@ -37,12 +38,12 @@ function move(all, from, count, m) {
   }
 }
 
-/** For every corner the first one that is like it: in the same cell of space, facing the same way, with the same color and material. */
-function twinsOf({ position, normal, tint }, cell) {
+/** For every corner the first one that is like it: in the same cell of space, facing the same way, with the same color and material. letters: the largest cells for the corners of letters. */
+function twinsOf({ position, normal, tint }, cell, letters = cell) {
   const count = position.length / 3, low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < count * 3; i++) { low[i % 3] = Math.min(low[i % 3], position[i]); high[i % 3] = Math.max(high[i % 3], position[i]); }
-  const size = Math.max(cell, ...high.map((h, a) => (h - low[a]) / 1023));              // ten bits per axis have to be enough
-  const step = (i, a) => (position[i * 3 + a] - low[a]) / size | 0, side = v => Math.round(v / 127) + 1;
+  const least = Math.max(...high.map((h, a) => (h - low[a]) / 1023)), size = Math.max(cell, least), small = Math.max(Math.min(cell, letters), least);              // ten bits per axis have to be enough
+  const step = (i, a) => (position[i * 3 + a] - low[a]) / (tint[i * 4 + 3] === SIGN ? small : size) | 0, side = v => Math.round(v / 127) + 1;
   const cells = new Int32Array(count), kinds = new Int32Array(count), first = new Uint32Array(count);
   for (let i = 0, k = 0; i < count; i++, k += 4) {
     cells[i] = step(i, 0) | step(i, 1) << 10 | step(i, 2) << 20;
@@ -72,12 +73,14 @@ function thin({ index, starts = [0, index.length] }, first) {
   return { index: left.subarray(0, n), starts: moved };
 }
 
-/** The same piece with a second, shorter list of triangles behind the first one, for weak devices. `whole` is how many numbers the first one has. */
-export function lighten(piece, cell) {
-  const { index } = piece, light = thin(piece, twinsOf(piece, cell)).index, both = new index.constructor(index.length + light.length);
-  both.set(index);
-  both.set(light, index.length);
-  return { ...piece, index: both, whole: index.length };
+/** The same piece with shorter lists of triangles behind the first one, one for each of these cells. `lists` is how many numbers each of them has. */
+export function lighten(piece, cells) {
+  const lists = [piece.index];
+  for (const cell of cells) lists.push(thin({ index: lists.at(-1) }, twinsOf(piece, cell, LETTERS)).index);
+  const lengths = lists.map(({ length }) => length), index = new piece.index.constructor(lengths.reduce((sum, n) => sum + n));
+  let at = 0;
+  for (const list of lists) { index.set(list, at); at += list.length; }
+  return { ...piece, index, lists: lengths };
 }
 
 /**

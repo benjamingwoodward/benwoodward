@@ -12,6 +12,7 @@ import { KIND, ROW } from './table.js';
 
 /** Where a table of lines is drawn. */
 export const SEEN = { everywhere: 0, near: 1, fromAir: 2 };
+const LEAST = .3;                                      // the lists never get shorter than this share of what they would be
 const BARE = [48, 40, 32, 24, 16, 8];                  // meters around the eye: is any of this without lines, because all of it is painted?
 
 /** uniforms: those of the look, with uLine and uPaper (colors), uPx (see table.js), uGlow, uDrawn (how far the pen is), uSeen (see SEEN), and those of sheet.js. */
@@ -23,6 +24,7 @@ export function makeRibbons(uniforms) {
   const corners = new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0]), 3), triangle = new T.BufferAttribute(new Uint16Array([0, 1, 2]), 1);
   const strip = new T.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0]), 3), index = new T.BufferAttribute(new Uint16Array([0, 1, 2, 2, 1, 3]), 1);
   const all = [], here = new T.Box3(), size = new T.Vector3(), eye = new T.Vector3();
+  let tight = 1;                                       // how much shorter the lists have to be than `dense` alone would have them, so that they fit into the room there is
   const shapeOf = (position, index, buffer, boundingSphere) => {
     const geometry = Object.assign(new T.InstancedBufferGeometry(), { index, boundingSphere });
     geometry.setAttribute('position', position);
@@ -51,12 +53,14 @@ export function makeRibbons(uniforms) {
     },
     /**
      * Shortens every list to what this camera can see. px: uPx. arrival: skips what is painted already. dense: less than 1 for weak devices, but the sheet is always complete.
+     * room: about so many rows at most, but not on the sheet.
      * Things that the camera leaves out (see ../../sight.js) have no lines either. Returns the number of rows drawn.
      */
-    update(camera, px, arrival, dense = 1) {
+    update(camera, px, arrival, dense = 1, room = Infinity) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       const bare = BARE.find(r => arrival.finished(here.setFromCenterAndSize(eye, size.setScalar(r * 2)))) ?? 0;
       const air = uniforms.uSheet.value, never = air >= 1 ? SEEN.near : air <= 0 ? SEEN.fromAir : -1, { x: w, y: h } = uniforms.uView.value, more = SMALLER * Math.max(h / w, 1);
+      dense *= tight;
       let sum = 0;
       for (const { mesh: { parent, matrixWorld }, parts, reach, box, seen } of all) {
         const least = Math.max(here.copy(box).applyMatrix4(matrixWorld).distanceToPoint(eye), bare, .3) / px / (dense + (more - dense) * (seen === SEEN.near ? 0 : seen === SEEN.fromAir ? 1 : air));
@@ -68,6 +72,7 @@ export function makeRibbons(uniforms) {
         }
         sum += low;
       }
+      if (sum) tight += (Math.min(Math.max(tight * Math.sqrt(room / sum), LEAST), 1) - tight) * .15;                  // softly, so that no line comes and goes
       return sum;
     },
     dispose() { for (const one of [material, inside]) one.dispose(); for (const { parts } of all) for (const { geometry } of parts) geometry.dispose(); },
