@@ -5,7 +5,8 @@ import { TRACKS } from './air/tracks.js';
 import { bake } from './brushes.js';
 import { SIZED } from '../glsl.js';
 
-const SIDE = 2048;                                     // points to each side of the maps, 16 centimeters apart. Phones: half of it
+const SIDE = 2048;                                     // points to each side of the maps, 16 centimeters apart. Phones have half as many: that saves them 25 megabytes
+const SMALL = 512;                                     // points to each side of what is left of the season map afterwards
 
 /** Four mixes per material: the broad one, a cooler one, a warmer one, and an odd one that turns up now and then. Grass takes its broad color from the season map. */
 const MIXES = {
@@ -30,7 +31,7 @@ ${WORDS}
 struct Earth { int kind; vec3 N, color; vec2 dir; float frost, road, busy; };
 ${TRACKS}
 Earth earthAt(vec2 p) {
-  ivec2 at = ivec2(clamp(onMap(p), 0., .9999) * ${SIDE}.); vec4 a = texelFetch(uEarthA, at, 0), b = texelFetch(uEarthB, at, 0);
+  ivec2 at = ivec2(clamp(onMap(p), 0., .9999) * vec2(textureSize(uEarthA, 0))); vec4 a = texelFetch(uEarthA, at, 0), b = texelFetch(uEarthB, at, 0);
   vec2 n = b.xy * 2. - 1.; float turn = b.z * 6.2832, what = floor(a.a * 255. + .5), near = floor(b.w * 255. + .5);
   Earth e; e.kind = int(mod(what, 8.)); e.busy = floor(what / 8.) / 31.; e.frost = floor(near / 16.) / 15.; e.road = mod(near, 16.) / 15.;
   e.color = a.rgb * a.rgb; e.N = vec3(n.x, sqrt(max(1. - dot(n, n), .01)), n.y); e.dir = vec2(cos(turn), sin(turn));
@@ -40,7 +41,7 @@ Earth earthAt(vec2 p) {
 
 /* One point of the maps. */
 const POINT = /* glsl */`
-layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; uniform sampler2D uMixA, uMixB, uLand, uWay;
+layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; uniform sampler2D uMixA, uMixB, uLand, uWay; uniform float uSide;
 ${WORDS}
 const vec3 MIXES[28] = vec3[28](${Object.values(MIXES).flat().map(vec3).join(', ')});
 
@@ -64,7 +65,7 @@ Land landAt(vec2 p) {
 float wild(Land l) { return l.b.y + l.b.z + l.grass; }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / ${SIDE}., p = vec2(uv.x - .5, .5 - uv.y) * uIsland;
+  vec2 uv = gl_FragCoord.xy / uSide, p = vec2(uv.x - .5, .5 - uv.y) * uIsland;
   vec4 r = hash4(vec3(gl_FragCoord.xy, 3.)), slope = textureLod(uLand, uv, 0.), way = textureLod(uWay, uv, 0.);
   Land l = landAt(p), other = landAt(p + (vec2(shapes(p * .11 + 60.), shapes(p * .11 + 75.)) - .5) * 14.);
 
@@ -132,7 +133,7 @@ void main() {
 
 /** Adds the maps of the island to the uniforms. uLand, uWay, uRun: see mapsOf in survey.js. uEarthA, uEarthB: see EARTH. */
 export async function makeEarth({ stage, renderer, U, GLSL }) {
-  const { info: { n }, survey: { maps } } = stage.ground, earth = new T.WebGLRenderTarget(SIDE, SIDE, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const { info: { n }, survey: { maps } } = stage.ground, side = stage.phone ? SIDE / 2 : SIDE, earth = new T.WebGLRenderTarget(side, side, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   /** The page forgets the numbers as soon as the graphics card has them. */
   const texture = (data, type, format = T.RGBAFormat) => {
     const t = new T.DataTexture(data, n, n, format, type);
@@ -142,9 +143,13 @@ export async function makeEarth({ stage, renderer, U, GLSL }) {
   };
   const land = texture(maps.land, T.HalfFloatType), way = texture(maps.way, T.UnsignedByteType), run = texture(maps.run, T.HalfFloatType, T.RGFormat);
   Object.assign(U, { uLand: { value: land }, uWay: { value: way }, uRun: { value: run } });
-  await bake(renderer, earth, `${GLSL.COMMON}${GLSL.MIX}${POINT}`, U, { glslVersion: T.GLSL3 });
-  for (const map of [stage.maps.mixA, stage.maps.mixB]) map.dispose();                              // they are in the earth now, and nobody looks at them again
+  await bake(renderer, earth, `${GLSL.COMMON}${GLSL.MIX}${POINT}`, { ...U, uSide: { value: side } }, { glslVersion: T.GLSL3 });
+  // the three pictures they were made from are in the earth now. Only the reflections still ask for the color of the land, and a small one does for them
+  const color = new T.WebGLRenderTarget(SMALL, SMALL, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+  await bake(renderer, color, 'uniform sampler2D uColor; varying vec2 vUv; void main() { gl_FragColor = textureLod(uColor, vUv, 2.); }', { uColor: U.uColor });
+  U.uColor.value = color.texture;                                                                       // the same object: materials that exist already look at it too
+  for (const map of [stage.maps.color, stage.maps.mixA, stage.maps.mixB]) map.dispose();
   U.uEarthA = { value: earth.textures[0] };
   U.uEarthB = { value: earth.textures[1] };
-  return { dispose() { for (const thing of [land, way, run, earth]) thing.dispose(); } };
+  return { dispose() { for (const thing of [land, way, run, earth, color]) thing.dispose(); } };
 }

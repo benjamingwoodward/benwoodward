@@ -22,12 +22,12 @@ export const exactly = hex => pigment(hex).map((v, i) => v - PAPER[i] / EXPOSURE
 export const uniforms = () => ({
   uCool: { value: new T.Vector3() }, uPaper: { value: new T.Vector3() }, uLine: { value: new T.Vector3() }, uPools: { value: new T.Vector3() },
   uSky: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uHour: { value: 0 }, uShineY: { value: 0 },
-  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
+  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uFlame: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
   uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
 });
 
 export const MIX = /* glsl */`
-uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uDawn; uniform float uPx, uAir, uGold; uniform sampler2D uColor, uShore;
+uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uFlame, uDawn; uniform float uPx, uAir, uGold; uniform sampler2D uColor, uShore;
 
 vec4 hash4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 vec4 hash4(vec3 p) { vec4 q = fract(vec4(p.xyzx) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
@@ -95,6 +95,12 @@ void nearCar(vec3 q, vec3 N, inout vec3 sky, inout vec3 lamp) {
 vec3 lamplight(vec3 lamp) { vec3 c = lamp * lamp * 6. * uLamp; return c * mix(.6, 1.7, smoothstep(.10, .85, lum(c))); }
 /* How much brighter than usual the lamps around P burn at this moment, 1 or more. */
 float flare(vec3 P) { return uFlare.w > 0. ? 1. + uFlare.w * smoothstep(9., 2., distance(P, uFlare.xyz)) : 1.; }
+/* A small light that somebody carries (uFlame: where it is, and how strong). Everything else that shines is baked into the models, but this one goes along. It throws no shadows, so it
+   stays small: a pool on the snow, a face, a wall. */
+vec3 flame(vec3 P, vec3 N) {
+  vec3 d = uFlame.xyz - P; float far = length(d), near = smoothstep(9., 1.2, far);
+  return vec3(1., .56, .22) * uFlame.w * near * near * smoothstep(-.45, .75, dot(N, d) / max(far, .01));
+}
 /* Things that shine by themselves. Strong light would bleach a red lamp to pink, so the richer a color is, the less it is driven. */
 vec3 glowing(vec3 a, float glow) {
   vec3 c = a * glow * (1. + 5. * uLamp); float m = max(c.r, max(c.g, c.b)), rich = 1. - min(c.r, min(c.g, c.b)) / max(m, 1e-4);
@@ -116,6 +122,7 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   warm *= smoothstep(.015, soft, dot(N, uSun)) * sun;
   if (dot(lamp, lamp) > 0.) warm += lamplight(lamp) * more;
   if (uBeams > 0.) warm += worldBeams(q, mat3(uCarM) * N) * uBeams;
+  if (uFlame.w > 0.) warm += flame(P, N);
   if (uNorth.g > 0.) cool += northern(N);
   cool *= sky * sky;
   vec3 c = a * (warm + cool);
@@ -131,7 +138,7 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
 float turned(float facing) { return clamp(1. - facing, 0., 1.); }
 /* What glossy paint mirrors in direction d: the sky, a dark line of trees and hills, and the ground around P. */
 vec3 around(vec3 d, vec3 P) {
-  vec3 land = toLinear(textureLod(uColor, vec2(P.x, -P.z) / uIsland + .5, 3.).rgb) * (uUp + uSunC * max(uSun.y, 0.)), sky = skyColor(vec3(d.x, max(d.y, 0.), d.z)) + northSheen(d);
+  vec3 land = toLinear(textureLod(uColor, vec2(P.x, -P.z) / uIsland + .5, 1.).rgb) * (uUp + uSunC * max(uSun.y, 0.)), sky = skyColor(vec3(d.x, max(d.y, 0.), d.z)) + northSheen(d);
   float line = .05 + .07 * noise(normalize(d.xz + 1e-4) * 7.);
   return mix(land * mix(.55, 1., smoothstep(0., -.5, d.y)), mix(land * .25 + uHaze * .12, sky, smoothstep(line, line + .05, d.y)), smoothstep(-.03, .01, d.y));
 }
