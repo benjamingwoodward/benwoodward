@@ -57,11 +57,12 @@ export function makeShade(hud, { page, noted, tell }) {
       return { band: { height: page.offsetHeight + (above - soft) * 16 * unit, soft: soft * 16 * unit, ...layer(AIR.color, AIR.deep) } };
     }
     const colors = LIGHT[chapterAt(s).id], [light, dark] = colors, high = noted();
-    if (tall) return { band: speaks ? band(148 + speaks / unit, 170, colors) : band(high ? 172 : 118, 90, colors) };
-    const edge = side.matches ? [high ? 104 : 64, 40] : [high ? 150 : 96, 72];
+    // a hint stands above the sentence on phones: for as long as it is there, the shade reaches over it
+    if (tall) return { band: speaks ? band((high ? 230 : 148) + speaks / unit, high ? 130 : 170, colors) : band(high ? 172 : 118, 90, colors) };
+    const edge = side.matches ? [high && !speaks ? 156 : 64, 40] : [high ? 150 : 96, 72];
     if (!speaks) return { band: band(...edge, colors) };
     // the lower left corner of the window, where the words stand
-    const [wide, up, across, down] = side.matches ? [.46 * width / unit, 94, 240, 90] : [500, 150, 460, 200];
+    const [wide, up, across, down] = side.matches ? [.46 * width / unit, high ? 156 : 94, 240, 90] : [500, 150, 460, 200];
     return { box: { x: wide * unit - width, y: height - up * unit - speaks, w: width, h: height, soft: [across * unit, down * unit], light, dark }, band: band(...edge, colors) };
   }
   return {
