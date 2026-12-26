@@ -103,7 +103,7 @@ void main() {
     wid = min(wid, len * 1.1);
   }
   float here = arrived(P, r.x); if (here <= 0.) return;
-  float away = (1. - here) * (1. - here); vec3 fly = landing(q, away); D = normalize(D + tumble(q, away));
+  float away = (1. - here) * (1. - here); vec3 fly = landing(q, away); D = normalize(D + tumble(q, away)); float shown = modest(P + fly, away); if (shown < .02) return; len *= shown; wid *= shown;
 
   vec3 S; float flip = q.x < .5 ? 1. : -1.; n += floor(q.w * 4.); vec2 k = corner(position.xy, n, flip);
   /* a corner that hangs in the air comes down to the ground, for example at the edge of a quay */

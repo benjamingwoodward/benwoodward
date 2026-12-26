@@ -46,6 +46,8 @@ void place(vec3 P, vec3 N, vec3 D, float len, float wid, vec2 k, float lift, flo
 /* A stroke flies in from above, turning, and settles where it belongs. away: 1 far, 0 landed. r: random numbers of the stroke. */
 vec3 landing(vec4 r, float away) { return vec3(sin(r.w * 40.) * 1.5, 2. + 3. * r.w, cos(r.w * 40.) * 1.5) * away; }
 vec3 tumble(vec4 r, float away) { return vec3(sin(r.x * 30. + away * 6.), cos(r.y * 30. + away * 5.), sin(r.z * 21.)) * away * 1.5; }
+/* Right in front of the eye a stroke on its way would be a dark bar across the picture. So close it stays small until it lands. Returns its size there, 0 to 1. C: where it is now */
+float modest(vec3 C, float away) { return mix(1., smoothstep(3., 9., distance(cameraPosition, C)), smoothstep(0., .12, away)); }
 #endif
 `;
 
@@ -89,7 +91,7 @@ void main() {
     s.P += normalize(cross(N, s.D)) * s.wid * (from + share * .5 - .5); s.wid *= share * mix(1., 1.2, min(level, 1.));
   }
 
-  float away = (1. - here) * (1. - here), flip = r.z < .5 ? 1. : -1.; vec2 k = corner(position.xy, s.brush, flip); vec3 fly = landing(r, away); s.D = normalize(s.D + tumble(r, away));
+  float away = (1. - here) * (1. - here), flip = r.z < .5 ? 1. : -1.; vec2 k = corner(position.xy, s.brush, flip); vec3 fly = landing(r, away); s.D = normalize(s.D + tumble(r, away)); float shown = modest(s.P + fly, away); if (shown < .02) return; s.len *= shown; s.wid *= shown;
   place(s.P + fly, N, s.D, s.len / .90, s.wid / .74, k, s.lift, .12, s.S);
   vUv = brush(k, s.brush, flip);
   if (leads()) { light(s, away); vRelief *= vec4(1., flip, 1., flip); }
