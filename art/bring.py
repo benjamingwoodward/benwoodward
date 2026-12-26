@@ -183,7 +183,7 @@ def convert(id):
         h = float(island.ground(x, y)); p.spot(name, x, y, max(h, z if z - h < 6 else h) - (.05 if name[0] == 't' else 0), h=round(high * k * float(q.uniform(.93, 1.07)), 2), turn=round(float(turn), 2), **more)
     if missing: print('  no such trees here:', missing)
     if id in FILLERS: p.meta['spots'] = sight.thin(p.meta['spots'], id); gone = sight.hiding(p.meta['spots']); p.meta['spots'] = [s for i, s in enumerate(p.meta['spots']) if i not in gone]; gone and print('  trees out of the picture:', gone)
-    for w in p.meta.get('windows', []): w['lit'] = 1 if w['lit'] >= .95 else w['lit']                            # a single dark pane in a small house is an accident, in a tower it is life
+    for w in p.meta.get('windows', []): w['lit'] = 1 if w['lit'] >= .95 else w['lit']                            # a single dark pane in a small house is a mistake, in a tower it is life
     p.meta.pop('later', None); p.meta['later'] = False; p.write('ch_' + id); off = [n for n in p.nodes if n != 'static']; print(f'  {len(off)} parts that move, {len(p.meta.get("acts", []))} acts')
 
 def occupied(ids):
