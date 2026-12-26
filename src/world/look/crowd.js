@@ -9,7 +9,7 @@ import { BALL, makeCopies } from './copies.js';
 import { FADE, FAR, looseAt, reachCode, SUBJECT } from './pack.js';
 import { fitShapes } from './shapes.js';
 import { makeStore } from './store.js';
-import { firstCornerLeads, strokeMaterial } from './strokes.js';
+import { strokeMaterial } from './strokes.js';
 import { thriftOf } from './thrift.js';
 
 /** Strokes live here, so that the mirrored picture can leave them out. */
@@ -25,7 +25,6 @@ const ARRIVE = .9;                                     // seconds until strokes 
  */
 export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places = 4096, cell, kind = 'models', uniforms = {}, free = 0, ...shader } = {}) {
   const { renderer, U } = kit, store = makeStore(renderer, room), copies = makeCopies(places, free), { balls, whole } = copies, thrift = thriftOf(U);
-  firstCornerLeads(renderer, U);
   const far = FAR[kind] ?? FAR.trees, broad = { value: 1 };
   const { shapes, fitted } = fitShapes(renderer, U.uAtlas.value);
   U.uShapes = { value: shapes };                       // for all that is painted with this atlas, see CORNER in shapes.js

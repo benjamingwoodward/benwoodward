@@ -9,20 +9,19 @@ import { FETCH } from './store.js';
 export const QUAD = new T.PlaneGeometry(1, 1);
 QUAD.setIndex([2, 0, 1, 2, 3, 1]);
 
-/** Lets the first corner of a triangle speak for all of it, where the browser can do that. Most graphics cards prefer it. See `leads` below. */
-export function firstCornerLeads(renderer, U) {
-  if (U.uFirst) return;
+/** Lets the first corner of a triangle speak for all of it, where the browser can do that. Most graphics cards are built that way, and Safari needs a lot of memory for the other one. */
+export function firstCornerLeads(renderer) {
   const more = renderer.getContext().getExtension('WEBGL_provoking_vertex');
   more?.provokingVertexWEBGL(more.FIRST_VERTEX_CONVENTION_WEBGL);
-  U.uFirst = { value: more ? 1 : 0 };
 }
 
 /** Puts one corner of a stroke on the screen. For vertex shaders. Shared by everything that is painted. */
 export const PLACE = /* glsl */`
-varying vec2 vUv; uniform float uFirst;
+varying vec2 vUv;
 ${ATLAS}
-/* Color and light are the same for a whole stroke, and only one of its corners hands them over (flat varyings). True in that corner: the others need not work them out. */
-bool leads() { return uFirst > .5 ? position.x < 0. && position.y < 0. : position.x > 0. && position.y > 0.; }
+/* Color and light are the same for a whole stroke, and one corner of each triangle hands them over (flat varyings): the first or the last. Which of them is up to the graphics card, and what
+   the browser says about it need not be true. A corner without a color makes the stroke black. So both of them work it out, and only the other two need not. */
+bool leads() { return position.x * position.y > 0.; }
 /* Detail where the eye goes: toward the edges of the picture the smallest strokes are broader, and there are fewer of them. 1 in the middle. E: from the stroke to the eye. */
 float loose(vec3 E, float dist) { float c = dot(E, vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) / dist; return 1. + ${LOOSE} * (1. / max(c * c, ${SLANT}) - 1.); }
 /* A stroke takes half a second to grow or to go, no matter how fast the camera moves. Returns its size, 0 to 1. left: how far it is from the edge of the range in which it can be
