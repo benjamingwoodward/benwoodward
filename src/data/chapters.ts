@@ -16,7 +16,7 @@ export interface View {
   /** Up to so many times as far away in a narrow window, where the lens alone would open too much. */
   back?: number;
   /** In a window that is clearly higher than wide it looks somewhere else, or it is a view of its own with an eye and a lens. That lens is so many degrees wide, and without a `then` of its own there is only this one. */
-  tall?: Upright & { then?: Upright };
+  tall?: Upright & { then?: Upright & { from?: number; to?: number } };
 }
 type Upright = { look: Point } | { eye: Point; look: Point; lens: number };
 
@@ -65,8 +65,8 @@ export const chapters: Chapter[] = [
     },
     glances: [{ from: 50, to: 70, at: [-62, 6, -141], much: 0.2 }, { from: 72, to: 91, at: [-94, 12, -132], much: 0.55 }, { from: 101, to: 116, at: [-88, 13, -92], much: 0.5 }, { from: 118, to: 131, at: [-59, 6, -103], much: 0.35 }],
     beats: [
-      { s: 33, text: "I was born in London and had lived in six countries by nineteen." },
-      { s: 63, text: "Some of my favorite memories involve buying dollar movies in Shanghai, hiking through Patagonia, and trying to make sense of how differently people lived around the world.", short: "Some of my favorite memories involve buying dollar movies in Shanghai and hiking through Patagonia." },
+      { s: 18, text: "I was born in London and had lived in six countries by nineteen." },
+      { s: 58, text: "Some of my favorite memories involve buying dollar movies in Shanghai, hiking through Patagonia, and trying to make sense of how differently people lived around the world.", short: "Some of my favorite memories involve buying dollar movies in Shanghai and hiking through Patagonia." },
       { after: 0.3, text: "I spent much of my childhood feeling like a permanent tourist." },
       { after: 4.9, text: "I’ve been curious about almost everything ever since." },
     ],

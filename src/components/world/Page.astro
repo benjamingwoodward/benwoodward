@@ -26,12 +26,21 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
   <div class="opening">
     <p class="first">{first.map((line, i) => <Fragment>{i > 0 && " "}<span>{line}</span></Fragment>)}</p>
     <p class="now">{now}</p>
-    <p class="why"><span>This device can’t draw the island.</span> <span>The whole story is below.</span></p>
+    <p class="why">
+      <span class="unable"><span>This device can’t draw the island.</span> <span>The whole story is below.</span></span>
+      <span class="lost"><span>The island didn’t load. <a class="word" href="/"><span>Try again</span></a>,</span> <span>or read the whole story below.</span></span>
+    </p>
     <style is:inline set:html={`.hud{--clock:${LONG}s;--lead:${LEAD}s}${turns}`} />
     <Dial word={"Start the\u00a0drive"} lines={2} data-tell="drive" aria-label="Start the drive">
       <i class="lit">{[0, 1].map(() => <i><i><i><Ticks /></i></i></i>)}</i>
     </Dial>
-    <a class="word" href="#story" data-tell="read"><span>Or read my story</span></a>
+    <script is:inline>
+      if (location.hash === "#world/ride") (function (disc) {          // the car will drive by itself, see world/shortcuts.js
+        disc.lastElementChild.textContent = "Watch the\u00a0drive";
+        disc.setAttribute("aria-label", "Watch the drive");
+      })(document.currentScript.previousElementSibling);
+    </script>
+    <a class="word" href="#story" data-tell="read"><span><span class="or">Or </span>read my story</span></a>
     <p class="answer" aria-hidden="true">Drawing the road, then we go</p>
   </div>
 

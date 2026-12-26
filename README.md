@@ -41,11 +41,13 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 ## How the first screen starts
 
-The name, one line, the button "Start" and the link "Read it instead" are there at once, over a line drawing of the island. As soon as they can be seen, the island loads behind them. Until it is there, a click on the picture, a swipe, the wheel and the keys that drive mean "Start" as well, and the page remembers it.
+The name, two sentences, the button "Start the drive" and the link "Or read my story" are there at once, over a drawing from childhood: a robotic hand in two versions, with 7.5 volts (`src/data/childhood-drawing.ts`, traced from the photo of the sheet). A pencil finishes it, its last line runs off the paper, the paper slides on, and the same pencil draws the plan of the island, first the coast and then the road. `src/components/world/Lead.astro` keeps the time of all this, and the road grows as far as the island has loaded.
 
-The island waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It does not load for somebody who came for the story, unless they turn the page over, and not in a browser without WebGL 2. There a picture takes its place.
+Meanwhile a click on the picture, a swipe, the wheel and the keys that drive mean "Start" as well, and the page remembers it. Once the island is there and somebody has asked for it, the plan on the page gives way to the same plan in 3D, and that stands up: the hills, the houses, the trees (`src/world/look/drawing/rise.js`). Then the paint comes.
 
-The first "Start" of a visit is a short film: in from the sea, past the towers of Shanghai, through a street in London, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
+The island waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It does not load for somebody who came for the story, unless they turn the page over, and not in a browser without WebGL 2. There the finished drawing takes its place. If the island gets lost on the way, the page says so and offers another try.
+
+The first "Start" of a visit is a short film: in from the sea, past the towers of Shanghai, through a street in London, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data. `/ride` is a short link for people who only want to watch: there the button says "Watch the drive", and the car drives by itself from the landing on.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. When it is `off`, `data-why` says the reason.
 

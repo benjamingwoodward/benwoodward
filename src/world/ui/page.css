@@ -20,7 +20,7 @@
   .first { grid-area: first; font: 300 1.25em/1.4 var(--serif); letter-spacing: -.005em; text-wrap: pretty; > span { display: block; } }
   @container (orientation: landscape) and (max-width: 72em) { .first { text-wrap: balance; > span { display: inline; } } }          /* no room for a line of its own for each sentence */
   .now { grid-area: now; max-width: 26em; margin-top: .625em; font: var(--reading); font-size: 1em; line-height: 1.5; font-variant-numeric: oldstyle-nums; color: var(--white-soft); text-wrap: pretty; }
-  .why { display: none; grid-area: why; margin-top: .4706em; font: var(--reading); font-size: 1.0625em; line-height: 1.4706; color: var(--white-soft); > span { display: inline-block; } }          /* it breaks between its two sentences */
+  .why { display: none; grid-area: why; margin-top: .4706em; font: var(--reading); font-size: 1.0625em; line-height: 1.4706; color: var(--white-soft); > span > span { display: inline-block; } }          /* it breaks between its two sentences */
   .opening > .word, .answer { grid-area: read; justify-self: start; margin-top: .25em; margin-bottom: -.75em; }
   .opening .disc { --large: calc(9.75 * var(--unit)); font-size: calc(1.3125 * var(--unit)); > span { line-height: 1.12; } }
 
@@ -82,8 +82,11 @@
   }
 
   /* ---- where the island cannot run, or no script does, no button is there: reading is the one thing to do. A line says why ---- */
-  [data-state="off"] > & { .page .shade { opacity: 1; visibility: inherit; } .page .disc { display: none; } .why { display: block; } }
-  @media (scripting: none) { .page .disc { display: none; } }
+  .or { text-decoration: none; }
+  [data-state="off"] > & { .page .shade { opacity: 1; visibility: inherit; } :is(.page .disc, .or) { display: none; } .opening > .word > span::first-letter { text-transform: uppercase; } .why { display: block; } }
+  [data-state="off"]:not([data-lost]) > & .lost, [data-state="off"][data-lost] > & .unable { display: none; }
+  .why .word { min-height: 0; font: inherit; &::after { top: -10px; bottom: -10px; } }
+  @media (scripting: none) { :is(.page .disc, .or) { display: none; } .opening > .word > span::first-letter { text-transform: uppercase; } }
 }
 
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.045); } }

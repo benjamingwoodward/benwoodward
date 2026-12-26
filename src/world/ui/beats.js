@@ -88,6 +88,8 @@ export function makeBeats(hud, { chapters, clock, changed, aloud }) {
     say,
     /** The line that stands there now, or null: { text, big, title, chapter }. */
     get now() { return now; },
+    /** Does another one wait for its turn? */
+    get waits() { return waiting.length > 0; },
     /** How high it is, in pixels. 0 if there is none. */
     get height() { return now ? slot.offsetHeight : 0; },
     /** Everything has been said at the end of the road. Once for each time that somebody comes there. */

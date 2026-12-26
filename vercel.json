@@ -9,6 +9,7 @@
     { "source": "/world/:file.webp", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] }
   ],
   "redirects": [
+    { "source": "/ride", "destination": "/#world/ride", "permanent": false },
     { "source": "/arm", "destination": "/#world/arm", "permanent": false },
     { "source": "/lightning", "destination": "/#world/lightning", "permanent": false },
     { "source": "/apart", "destination": "/#world/apart", "permanent": false },

@@ -82,7 +82,7 @@ const countJumps = () => {
   new PerformanceObserver(list => { for (const { value, hadRecentInput } of list.getEntries()) if (!hadRecentInput) window.jumps += value; }).observe({ type: "layout-shift", buffered: true });
 };
 /** The button and the link of the first screen. */
-const start = page => page.getByRole("button", { name: "Start the drive" }), readIt = page => page.getByRole("link", { name: "Or read my story" });
+const start = page => page.getByRole("button", { name: "Start the drive" }), readIt = page => page.locator(".opening > .word");
 /** What somebody has asked the island for before it was there. */
 const wish = page => page.locator("#world .hud").getAttribute("data-wish");
 /** The link under the last picture, onto the road. */
@@ -641,7 +641,7 @@ await check("The words over the island fit into every window and stand out from 
     const { page, close } = await open(options), { width, height } = page.viewportSize();
     await page.evaluate(() => document.fonts.ready);
     const words = await wordsInSight(page, "#world .hud"), size = `in a window of ${width} x ${height}`;
-    for (const needed of [name, "Start", "Or read my story"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
+    for (const needed of [name, "Start", "read my story"]) assert.ok(words.some(({ text }) => text === needed), `${needed} is missing ${size}`);
     // Words outside of the window have no contrast. Nothing scrolls here, so nobody would ever see them.
     assert.deepEqual(words.filter(({ contrast, needed }) => !(contrast >= needed)).map(({ text, contrast }) => `${contrast?.toFixed(2)}: ${text}`), [], size);
     if (process.env.QA_OUTPUT) await page.screenshot({ path: join(process.env.QA_OUTPUT, `island-${width}.png`), animations: "disabled" });

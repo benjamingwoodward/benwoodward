@@ -37,3 +37,9 @@ export function viewOf(view, { calm = false, still = false } = {}) {
     },
   });
 }
+
+/** From where, to where, and how wide a view looks in a window of this shape, for each of its pictures: [{ from: [x, z], to: [x, z], wide }]. wide: half of its width at a distance of 1. */
+export function looksOf(view, shape) {
+  const shown = viewOf(view, { calm: true, still: true });
+  return [0, 1e6].map(seconds => shown.fit(shape, seconds)).map(({ at, look, fov }) => ({ from: [at[0], at[2]], to: [look[0], look[2]], wide: tan(fov) * shape }));
+}

@@ -1,6 +1,6 @@
 // Starts the 3D island behind the drawing, and only where it can run.
 // The state of the section tells the interface and the style sheet what is going on:
-// poster (nothing yet), ask (only after a click), loading, live, off (this visitor keeps the poster, and data-why says the reason).
+// poster (nothing yet), ask (only after a click), loading, live, off (this visitor keeps the poster, and data-why says the reason. data-lost: it was only the connection).
 import { insideApp } from "../world/apps.js";
 
 type World = { start(section: HTMLElement, options: { light: boolean }): Promise<unknown> };
@@ -110,6 +110,7 @@ async function start() {
   } catch (error) {
     await new Promise(done => setTimeout(done, 300));          // Safari stops the downloads of a page that somebody leaves. That is no failure, see below
     section.dataset.why = String(error);
+    if (!navigator.onLine || /is stuck|answered|fetch|load failed|network/i.test(String(error))) section.dataset.lost = "";          // it was the connection, not the device
     section.dataset.state = "off";
   }
 }

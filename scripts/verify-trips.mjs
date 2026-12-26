@@ -318,7 +318,7 @@ await check("Time in which the computer sleeps, or nobody is there, does not cou
 });
 
 await check("It also tells how far the story is read, and which photos are seen", async () => {
-  await page.getByRole("link", { name: "Or read my story" }).click();
+  await page.locator(".opening > .word").click();
   await page.locator("#arctic").scrollIntoViewIfNeeded();
   await page.locator('#arctic a[href*="reindeer"]').click();
   await page.keyboard.press("ArrowRight");

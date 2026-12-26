@@ -18,6 +18,7 @@ const JUMP = 12;                                       // meters: a car that mov
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
 const BEHIND = 2.5, STRETCH = 45;                      // meters around a house that belong to it, and meters of road from which on two places are not neighbors any more
 const STEEP = 1.1, RISES = 2.5, SEEN = 36, ABOVE = 4;  // a wall: so many meters up for each meter, so far above the road below it, and at most so far away from there. ABOVE: so far below a road the ground does not belong to it
+const SIDE = 4;                                        // meters: so much wider than its picture is the strip of land that a view looks over
 const SQUARE = 9;                                      // cells along each side of the square around a spot in which a stroke of the coat may look, see `settled`
 
 /**
@@ -194,13 +195,27 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     Object.assign(front, { x, z, meter: meterAt(x, z), goal: radius, wide: false });
     leaving = false;
   };
-  const also = (x, z, radius) => {
-    if (second?.x !== x || second.z !== z) second = { x, z, last: meterAt(x, z) + radius, edge: 0, goal: radius };
-    second.wanted = true;
+  const also = (x, z, radius, looks = []) => {
+    if (second?.x === x && second.z === z && second.looks === looks) return;
+    let goal = radius;
+    const over = new Uint8Array(COUNT);
+    for (const { from: [a, b], to, wide } of looks) {  // what a view looks over on its way to the place. Its roofs and meadows fill the lower half of the picture, whatever road they belong to
+      const p = to[0] - a, q = to[1] - b, far = Math.hypot(p, q);
+      around(a + p / 2, b + q / 2, far / 2 + SIDE, i => {
+        const u = xOf(i) - a, v = zOf(i) - b, ahead = (u * p + v * q) / far;
+        if (ahead < -SIDE || ahead > far || Math.abs(u * q - v * p) / far > Math.max(ahead, 0) * wide + SIDE) return;
+        over[i] = 1;
+        goal = Math.max(goal, Math.hypot(xOf(i) - x, zOf(i) - z) + 4);
+      });
+    }
+    second = { x, z, looks, over, radius, last: meterAt(x, z) + radius, edge: 0, goal };
   };
   const spread = dt => {
-    const { x, z, goal, last } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
-    around(x, z, edge + 4, i => { if (Math.hypot(xOf(i) - x, zOf(i) - z) < edge + wobble[i] && meters[i] <= last) painted[i] = kept[i] = 1; });
+    const { x, z, goal, radius, last, over } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
+    around(x, z, edge + 4, i => {
+      const far = Math.hypot(xOf(i) - x, zOf(i) - z) - wobble[i];
+      if (far < edge && (over[i] || far < radius && meters[i] <= last)) painted[i] = kept[i] = 1;
+    });
     busy = true;
   };
   /** How many meters the wave has come. For somebody who stands on the hill it moves evenly: that is slowly through the town, and then faster and faster over the water. */
@@ -228,7 +243,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
       if (moved || front.edge !== before) { reach(); busy = true; }
       if (leaving && front.edge <= front.goal) leaving = false;
     }
-    if (second) { if (second.edge < second.goal) spread(dt); second.wanted = false; }
+    if (second && second.edge < second.goal) spread(dt);
     if (!busy) return;
     busy = false;
     const fast = dt * 2 * LAST / TIDE, dries = wide ? fast : dt;                          // in the wave and on the water as fast as on the open sea, so that there is no seam between them
@@ -262,7 +277,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('all')          a wave that paints the whole island
      * arrive('here', x, z, radius)   exactly this circle is painted from now on, and those that arrive(x, z, radius) adds before the next frame.
      *                        Elsewhere the paint leaves, and what is still a drawing stays one
-     * arrive('also', x, z, radius)   paints this circle too, wherever the car is
+     * arrive('also', x, z, radius, looks)   paints this circle too, wherever the car is, and all that lies in front of it in the pictures of a view, see `looksOf` in ../../views.js
      * arrive('sea')          from now on all of the water has paint, and so has the sky
      * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island

@@ -15,6 +15,7 @@ const BRAKES = 5.6, BACKS = 4, EASILY = 2.6, STAYS = .4, SLOW = 6.6, CALMS = 24;
 const BEFORE = 40, FAR = 8;                            // meters of road before the exit that belong to the wrong way, and how far from the road it cannot find back by itself
 const HELD = 3, CRAWLS = .4, ASTRAY = 2;               // so many seconds slower than this, or so many meters beside the road: then it does not find back by itself, and is put there
 const PASSES = 2, TEMPTED = 1.8;                       // meters after which it forgets what has tempted it, and how it slows down for that, in m/s2
+const LONGER = 3;                                      // seconds that it stays longer at a ring, as long as a line that belongs there still waits to be said
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
@@ -24,6 +25,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
   const wrong = wrongWay(road, exit);                  // the road up to the exit, and then straight on
   let active = false, patient = false, s = 0, next = 0, pace = 0, waits = 0, along = 0, slow = 0;       // patient: at every ring it waits for goOn(). pace: how fast it would like to go. along: meters of the wrong way
   let phase = 'road';                                  // or stands, at a ring. At the exit: misses, sees, backs, turns
+  let talks = false;                                   // something waits to be said, see `talks` below
   let turned = false, held = 0, astray = false, lure = null;                                            // turned: it has taken the exit in this drive. held: seconds in which it did not get on. lure: see tempt
 
   const laneAt = (line, at) => { const half = line.width(at) / 2; return line === road && lure ? lure.side : Math.min(half / 2, half - CAR.width / 2 - .35); };
@@ -74,7 +76,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
 
   function wait(dt) {
     waits -= dt;
-    if (waits > 0) return NOTHING;
+    if (waits > 0 || talks && phase === 'stands' && waits > -LONGER) return NOTHING;
     if (phase === 'sees') { phase = 'backs'; return back(); }
     if (phase === 'turns') { turned = true; slow = exit.at + CALMS; }
     if (phase === 'stands') { drive.stop = null; next++; if (!chapters[next]) { stop(); tell('end'); return NOTHING; } }
@@ -115,7 +117,9 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     /** It stands at a ring, and drives on by itself when the time has come. */
     get waits() { return active && phase === 'stands'; },
     /** It does not have to wait any longer. */
-    goOn() { if (phase === 'stands') waits = 0; },
+    goOn() { if (phase === 'stands') waits = -LONGER; },
+    /** Does a line still wait to be said? */
+    set talks(yes) { talks = yes; },
     /** The chapter whose view belongs in the picture now, because the car is just about to reach its ring or stands there, or null. */
     get ring() { const ring = chapters[next]; return active && ring && (phase === 'stands' || phase === 'road' && ring.s - s < LOOKS) ? ring : null; },
     /** At the exit: 'misses', 'sees', 'backs' or 'turns', and null anywhere else. */

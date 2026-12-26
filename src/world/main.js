@@ -8,7 +8,7 @@ import { openIsland } from './island.js';
 import { makeMemory } from './memory.js';
 import { makePace } from './pace.js';
 import { watchScreen } from './screen.js';
-import { shortcut } from './shortcuts.js';
+import { rides, shortcut } from './shortcuts.js';
 import { makeSound } from './sound.js';
 import { makeStory, story } from './story.js';
 import { makeTrip } from './trip.js';
@@ -54,7 +54,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   const stats = new URLSearchParams(location.search).has('stats') ? (await import('./stats.js')).makeStats(section) : null;
   const from = shortcut() ?? parked.recall(), clock = makeClock(chapters, { missesAt: detour.at, s: from?.s ?? START });
   const tale = makeStory(), sound = makeSound({ light: frugal ? 2 : undefined }), input = makeInput(canvas), hud = makeHud(section, { story, chapters, clock, reached: [...tale.reached], touch, reduced: calm });
-  const screen = watchScreen(canvas, section.querySelector('.hud'), change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
+  const screen = watchScreen(canvas, section.querySelector('.hud'), change), visit = makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm, rides: rides() }), pace = makePace(), trip = makeTrip(section, { input, sound, tale, visit }), ears = new AbortController();
   let island = null, frame = 0, last = 0, time = 0, failures = 0, waiting = 0, stopped = false;
   let lost = null;                                     // the graphics card is gone: this is what happens if it does not come back in time
   let since = 0;                                       // when the island began to move, or went on after a break

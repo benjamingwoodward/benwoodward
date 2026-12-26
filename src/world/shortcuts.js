@@ -1,14 +1,19 @@
 // Addresses that lead straight to a place, for whoever wants to show it to a friend. /arm sends the browser to /#world/arm, see vercel.json,
-// and there the car waits on the road just before it, instead of at the start.
+// and there the car waits on the road just before it, instead of at the start. /ride is for whoever would rather watch: the car drives all of the way by itself.
+import { START } from '../data/chapters.ts';
 
 /** s: how many meters along the road. side: how far to the right of its middle, see road.js. Straight ahead is enough from there. */
 export const SHORTCUTS = {
+  ride: { s: START, side: 1.1 },
   arm: { s: 160, side: 1.1 },
   lightning: { s: 160, side: 1.1 },
   apart: { s: 160, side: 1.1 },
   boat: { s: 434, side: 1.1 },
   bike: { s: 557, side: 1.1 },
 };
+
+/** Has somebody sent this address, so that the car drives by itself from the landing on? The button on the first screen says so too, see Page.astro. */
+export const rides = () => location.hash === '#world/ride';
 
 /** The spot that the address of the page names, or null. Whoever loads the page again, or comes back to it, finds the car where they have left it. */
 export function shortcut() {

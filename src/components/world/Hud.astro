@@ -141,7 +141,8 @@ import "../../world/ui/photos.css";
       new MutationObserver(function () {
         if (world.getAttribute("data-state") !== "off") return;
         if (page.getAttribute("data-view") === "island") { page.removeAttribute("data-view"); if (above) scrollTo(0, 0); reach(); }          // the story is read on as it is
-        if (hud.hasAttribute("data-wish")) hud.querySelector("[data-said]").textContent = hud.querySelector(".why").textContent;          // whoever pressed the button hears it. For the eye the style sheet shows the same line
+        if (hud.hasAttribute("data-wish")) hud.querySelector("[data-said]").textContent = hud.querySelector(".why").innerText;          // whoever pressed the button hears it. For the eye the style sheet shows the same line
+        hud.removeAttribute("data-wish");              // nothing is coming anymore
       }).observe(world, { attributes: true, attributeFilter: ["data-state"] });
 
       // ---- The first screen has one button, and whatever somebody does there means it. As soon as the island is there, world/visit.js listens instead.

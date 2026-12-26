@@ -18,7 +18,7 @@ import { makeRoad } from './road.js';
 import { collect } from './solids.js';
 import { ageAt } from './story.js';
 import { loadSurface } from './surface.js';
-import { viewOf } from './views.js';
+import { looksOf, viewOf } from './views.js';
 import { openView } from './view.js';
 
 const BASE = '/world';
@@ -86,7 +86,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   let at = { ...road.nearest(car.x, car.z, spot?.s ?? HOME), on: true }, heard = at, jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
   let held = null, ring = null, rests = 0;             // the chapter at whose ring the car is held, see arrival.js, the one whose view belongs in the picture, and for how many seconds the visitor has been standing
-  let place = null;                                    // the chapter that the car is at or comes to
+  let place = null, looks = [], looked = 0;            // the chapter that the car is at or comes to, and from where its view looks at it, in a window of which shape
   stage.carModel.pose(car);
   const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => { view.quality(level); loose.quality(level); view.resize(size, scale); });
 
@@ -202,7 +202,10 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (next !== place) { place = next; if (place) { const [x, , z] = place.view.look; panels.expect({ x, z }, EXPECTS); } }
       if (ring === summit) { look.arrive('all'); return; }
       look.arrive(car.x, car.z, place && Math.abs(place.s - at.s) < NEAR ? PLACE : at.s < START ? WIDE : PAINTED);
-      if (place && place !== summit) look.arrive('also', place.view.look[0], place.view.look[2], SEEN[phone ? 0 : 1]);
+      if (!place || place === summit) return;
+      const shape = size.width / size.height;
+      if (looked !== shape || looks.of !== place) { looked = shape; looks = Object.assign(looksOf(place.view, shape), { of: place }); }
+      look.arrive('also', place.view.look[0], place.view.look[2], SEEN[phone ? 0 : 1], looks);
     },
     /** The light of the place where the car stands, at once. That takes a moment, so nobody should be looking. */
     cut() { jumped = true; view.cut(at.s, false, true); },

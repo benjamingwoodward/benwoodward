@@ -24,7 +24,7 @@ export const views: View[] = [
   {
     id: "harbor",
     ...painting("harbor"),
-    tone: "#b29498",
+    tone: "#aa928f",
     caption: "Six homes by nineteen, along one short stretch of road.",
     alt: "Painted sunrise on Ben Woodward’s island: small versions of London, Florida, Shanghai, Vancouver, Santiago and Draper around one bend of the road, with Big Ben, a pearl tower, white sails and a cable car, and a black car between them",
   },

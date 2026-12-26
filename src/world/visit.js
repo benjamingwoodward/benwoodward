@@ -45,9 +45,9 @@ const share = v => (v > 0 ? Math.min(v, 1) : 0);
 
 /**
  * canvas: the picture. hud, input, sound, tale, screen, clock: see ui/hud.js, input.js, sound.js, story.js, screen.js and clock.js.
- * calm: the visitor prefers less motion.
+ * calm: the visitor prefers less motion. rides: they have come to watch, so the car drives by itself from the first landing on, see shortcuts.js.
  */
-export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm }) {
+export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm, rides }) {
   let island = null, film = null, touch = null, state = 'loading', free = hud.free(), shade = {}, age = -1, reading = false, charted = false, acts = false;
   let still = 0, driven = 0;                           // seconds at rest and meters by hand, since the car was taken over
   let refused = false;                                 // somebody has switched off that the car drives by itself
@@ -169,7 +169,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     if (!inAir()) return stay();
     if (again) return jump(story[0].id, false, true);
     if (state === 'end') turnRound();
-    fly(descend(), false);
+    fly(descend(), rides && !flown);
   }
 
   /** Does a finger pull on the island from the air? On the first screen it may go anywhere. On the last only to the side, because people look for more to read below it. */
@@ -416,6 +416,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (inAir() && stick && pulls(stick)) begin();
       const wishes = toWheels(input.read()), hands = state === 'end' ? NOTHING : arrival.hands(wishes), moves = hands.gas > .1 || hands.brake > .1;
       acts = moves || Math.abs(hands.steer) > .1;
+      island.auto.talks = beats.waits;
       island.move(dt, hands, reading);
       const { at, auto } = island, now = ageAt(at.s), air = inAir();
 

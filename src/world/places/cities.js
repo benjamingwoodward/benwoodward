@@ -15,7 +15,12 @@ const away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** What each city does when it hears the horn, or when a finger touches it. at: its point. */
 const ANSWERS = {
   1: ({ play, later }, at) => { play('omnibus', { at }); later(1.1, () => play('phone', { at })); },                                           // the red bus, and the telephone box next to it
-  2: ({ play, look }, at) => { play('splash', { at, volume: .6 }); look.burst?.('water', 26, at, { wide: .9, out: 1.4, up: 2.6 }); },          // the flamingo
+  2: ({ play, look, launch }, at) => {                                                        // the flamingo, and the rocket coughs
+    play('splash', { at, volume: .6 });
+    look.burst?.('water', 26, at, { wide: .9, out: 1.4, up: 2.6 });
+    play('fump', { at: launch, pitch: .55 });
+    look.burst?.('billow', 30, launch, { wide: 1.4, out: 5, up: 1.4 });
+  },
   3: ({ play, look, later }, at) => {                                                         // firecrackers at the gate
     play('crackers', { at });
     for (let i = 0; i < 9; i++) later(1.45 * (i / 8) ** .8, () => look.burst?.('spark', i < 8 ? 9 : 26, { x: at.x, y: at.y + i * .28, z: at.z }, { wide: .15, out: 1.8, up: 1.2, colors: FIRE[1] }));
@@ -28,7 +33,7 @@ const ANSWERS = {
 /** For every pack of cities the same: it finds by itself which points its model has. */
 export function create({ car, play, look, calm, cue, spot }) {
   const cameras = [], answers = [], soon = [], all = towns.get(car) ?? towns.set(car, []).get(car);
-  const world = { play, look: calm ? {} : look, later: (seconds, run) => soon.push({ seconds, run }) };
+  const world = { play, look: calm ? {} : look, launch: spot('launch'), later: (seconds, run) => soon.push({ seconds, run }) };
   for (let n = 1; n <= 6; n++) {
     const camera = spot(`flash${n}`), answer = spot(`answer${n}`);
     if (camera) cameras.push({ at: camera, ready: true });
@@ -38,7 +43,7 @@ export function create({ car, play, look, calm, cue, spot }) {
   const reply = one => { if (one.rest > 0) return; one.rest = QUIET; ANSWERS[one.n](world, one.at); };
   const snap = ({ at }) => { play('shutter', { at }); if (!calm) look.burst?.('spark', 7, at, { wide: .05, out: .9, up: .7, colors: LIGHT }); };
 
-  const bell = spot('bell'), launch = spot('launch'), clock = spot('answer4'), rope = spot('answer5'), boat = spot('boat');
+  const bell = spot('bell'), { launch } = world, clock = spot('answer4'), rope = spot('answer5'), boat = spot('boat');
   if (bell) cue(RINGS, .5, () => play('bigben', { at: bell }));
   if (launch && !calm) {
     cue(RINGS, .8, () => play('rocket', { at: launch }));
