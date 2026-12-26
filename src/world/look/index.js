@@ -61,7 +61,7 @@ export async function createLook(stage) {
   await pause();
   const { renderer, U, world, car, groundMesh, phone, frugal } = stage, HOURS = hoursOf(stage.ground.info), scene = new T.Scene(), COMMON = withTable(stage.COMMON);
   // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
-  firstCornerLeads(renderer, U);
+  firstCornerLeads(renderer);
   // the leaves take longest to translate, so they do not wait until it is the trees' turn. If they fail, the trees hear of it
   const width = frugal ? 1024 : 2048, leaves = makeBrushes(renderer, width, LEAF_SHAPE);
   leaves.catch(() => {});

@@ -1,5 +1,5 @@
 // The island stays silent about a name that does not exist: a sound that nobody has recorded, a model that was never built, a surprise without its line. So this looks up everything that
-// the toys call by name.
+// the toys call by name. It says nothing either when two parts of the picture use one name for different things.
 //   npm run test:toys
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -37,6 +37,18 @@ function known(called, list) {
   assert.deepEqual(wrong, []);
 }
 
+/** Every file of the island, with its text. */
+const island = readdirSync(new URL("src/world/", HERE), { recursive: true }).filter(file => file.endsWith(".js")).map(file => ({ file, text: read(`src/world/${file}`) }));
+
+test("no two parts of the picture give a value to the same uniform", () => {
+  const givers = {};
+  for (const { file, text } of island) for (const name of new Set([
+    ...[...text.matchAll(/\bU\.(u[A-Z]\w*)\s*=(?!=)/g)].map(([, name]) => name),
+    ...[...text.matchAll(/Object\.assign\(U,((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)].flatMap(([, given]) => [...given.matchAll(/\b(u[A-Z]\w*)\s*:/g)].map(([, name]) => name)),
+  ])) (givers[name] ??= []).push(file);
+  assert.ok(Object.keys(givers).length > 40, "the names are found at all");
+  assert.deepEqual(Object.entries(givers).filter(([, files]) => files.length > 1), []);
+});
 test("every toy stands in the list", () => {
   const listed = read(`${TOYS}index.js`).match(/^const TOYS = \{([^}]*)\}/m)[1];
   for (const { file, text } of files) if (/^export function create\(/m.test(text)) assert.match(listed, new RegExp(`\\b${file.slice(0, -3)}\\b`), file);

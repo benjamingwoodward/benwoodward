@@ -30,8 +30,8 @@ uniform sampler2D uArrival;
 export const RISEN = /* glsl */`${MAPPED}
 #ifndef RISEN
 #define RISEN
-uniform float uRise; uniform vec2 uFirst;
-float risenBy(vec2 at, float after, float takes) { return clamp((uRise - distance(at, uFirst) / ${FAST}. - after) / takes, 0., 1.); }
+uniform float uRise; uniform vec2 uRiseFrom;
+float risenBy(vec2 at, float after, float takes) { return clamp((uRise - distance(at, uRiseFrom) / ${FAST}. - after) / takes, 0., 1.); }
 float risenLand(float y, float up) { float low = min(y, ${THIN}); return low + (y - low) * up; }
 vec3 risen(vec3 P, float kind, out float own) {
   own = 1.; if (uRise > 9.) return P;
@@ -48,12 +48,12 @@ vec3 risen(vec3 P, float kind) { float own; return risen(P, kind, own); }
 /** calm: the visitor wants less motion, so it never lies. */
 export function makeRise(U, calm) {
   let rises = false;
-  U.uRise = { value: STANDS }; U.uFirst = { value: [0, 0] };
+  U.uRise = { value: STANDS }; U.uRiseFrom = { value: [0, 0] };
   return {
     /** From now on it lies there as flat as its plan. */
     lie() { if (!calm) U.uRise.value = 0; },
     /** It rises, and first of all here. */
-    begin(x, z) { if (U.uRise.value || rises) return; U.uFirst.value = [x, z]; rises = true; },
+    begin(x, z) { if (U.uRise.value || rises) return; U.uRiseFrom.value = [x, z]; rises = true; },
     /** Does the land around the car stand already? There can only be paint on what stands. */
     get stands() { return U.uRise.value > SOLID; },
     update(dt) {
