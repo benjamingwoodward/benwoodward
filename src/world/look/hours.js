@@ -49,7 +49,7 @@ const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
  * toward: where its sun stands, an angle from east toward north. Only for places that lie in the shadow of the high land otherwise.
  */
 export const REGIONS = {
-  harbor: ['spring dawn'], workshop: ['spring morning', { toward: 150 }], market: ['summer morning', { toward: 160 }], arctic: ['northern lights'], mountains: ['sunrise', { toward: -156 }], crossroads: ['summer afternoon', { petals: 0 }],
+  harbor: ['spring dawn', { toward: 38, fog: .0025 }], workshop: ['spring morning', { toward: 150 }], market: ['summer morning', { toward: 160 }], arctic: ['northern lights'], mountains: ['sunrise', { toward: -156 }], crossroads: ['summer afternoon', { petals: 0 }],
   desert: ['autumn evening', { leaves: 0 }], hackathon: ['winter night', { snow: 0, aurora: 0 }], city: ['deep blue night'], observatory: ['blue hour', { snow: 0 }],
 };
 const BLEND = 16;                                      // meters before and after the border of two regions in which their lights blend

@@ -453,6 +453,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       }
 
       touch.update(dt, reading ? null : state);
+      if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera);
       sound.update(dt, car, Object.assign(where, { s: at.s, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },

@@ -30,6 +30,7 @@ const NEAR = 20;                                       // meters before and afte
 const SEEN = [48, 72], EXPECTS = 45;                   // meters around what the view of a place shows that are painted too, on a phone and elsewhere, and so far before the ring that begins
 const LEVEL = 2.2;                                     // meters: a car so far above or below a road is not on it. The road crosses itself twice
 const RESTS = .8, AT = 5;                              // seconds that somebody has to stand, and meters around a ring, until the camera shows the place once more
+const THERE = .85, LATE = 3;                           // by hand, a ring begins when the camera has come so far toward its view, or when the car has stood for so many seconds
 const LEAVES = -Infinity;                              // whoever has just left a view does not want it back, until the car has moved
 const SOFT = 8, BACK = [.2, 1.6], HOLDS = 12;          // at the exit that "Drive for me" misses: in so many meters the camera comes to rest, in this time it is behind the car again, and so many meters before the exit it stays
 const DIMS = 8;                                        // meters before and after the border of a chapter in which its lamps go down
@@ -54,14 +55,15 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
   const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
-  const acts = makeActs({ stage, clock }), auto = makeAuto({ road, drive, chapters, pace, detour, clock }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
+  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
   props.seen = chase.sees;
   look.follow?.({ drive, road });
   if (spot?.x === undefined) drive.place(spot?.s ?? HOME, spot?.side ?? LANE); else drive.put(spot.x, spot.z, spot.yaw, spot.y);
 
   const sees = ({ x, y, z }, radius, far) => chase.sees(x, y, z, radius, far), behind = makeBehind({ camera, floor: drive.floor, solids });
-  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  clock.forget();
+  const life = makeLife(stage, { car, road, solids, play, add: view.add, look, lamplight, sees, calm, cue: clock.cue }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -80,7 +82,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     if (solid.crown) look.shake?.(solid.at, Math.min(speed / 8, 1));
   });
   stage.loadFine(look.dress);
-  const film = makeFilm({ stage, road, car, chase, harbor: chapters[0].view.look });
+  const film = makeFilm({ stage, road, car, chase });
 
   let at = { ...road.nearest(car.x, car.z, spot?.s ?? HOME), on: true }, heard = at, jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
   let held = null, ring = null, rests = 0;             // the chapter at whose ring the car is held, see arrival.js, the one whose view belongs in the picture, and for how many seconds the visitor has been standing
@@ -181,7 +183,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; if (car.line === road) at = { ...at, s: car.s }; }
       at = whereabouts();
       heard = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;
-      clock.update(waits ? 0 : dt, heard, !auto.active);
+      clock.update(waits ? 0 : dt, heard, !auto.active, !held || chase.share > THERE || rests > LATE);
       acts.update(dt, camera.position);
       dim();
       stage.carModel.pose(car);

@@ -1,6 +1,6 @@
 # Ben Woodward
 
-The personal site of Ben Woodward: [benwoodward.bio](https://www.benwoodward.bio/). It opens with a painted 3D island. One road of 1.3 kilometers climbs through ten chapters, from the harbor to the observatory on the summit, and every chapter tells a part of the story. On the other side of the page the same story stands in words and photos, as plain HTML that needs no script.
+The personal site of Ben Woodward: [benwoodward.bio](https://www.benwoodward.bio/). It opens with a painted 3D island. One road of 1.3 kilometers climbs through ten chapters, from the six cities of a childhood by the sea to the observatory on the summit, and every chapter tells a part of the story. On the other side of the page the same story stands in words and photos, as plain HTML that needs no script.
 
 Built with [Astro](https://astro.build) and [three.js](https://threejs.org). It runs on [Vercel](https://vercel.com) with the default settings for Astro.
 
@@ -45,7 +45,7 @@ The name, one line, the button "Start" and the link "Read it instead" are there 
 
 The island waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It does not load for somebody who came for the story, unless they turn the page over, and not in a browser without WebGL 2. There a picture takes its place.
 
-The first "Start" of a visit is a short film: in from the sea, past the ship and the crane of the harbor, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
+The first "Start" of a visit is a short film: in from the sea, past the towers of Shanghai, through a street in London, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. When it is `off`, `data-why` says the reason.
 

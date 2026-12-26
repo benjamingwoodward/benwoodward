@@ -3,8 +3,8 @@ import { ages, chapters } from '../data/chapters.ts';
 import { makeEvents } from './events.js';
 import { makeMemory } from './memory.js';
 
-/** s: where the ring of a chapter lies, in meters along the road. from, to: the stretch of road that belongs to it. age: Ben's age at the ring. */
-export const story = chapters.map(({ id, title, place, s, from }, i) => ({ id, title, place, s, from, to: chapters[i + 1]?.from ?? Infinity, age: ageAt(s) }));
+/** s: where the ring of a chapter lies, in meters along the road. from, to: the stretch of road that belongs to it. age: Ben's age at the ring. looks: for so many seconds everybody gets to see the view there, if more than usual. */
+export const story = chapters.map(({ id, title, place, s, from, looks }, i) => ({ id, title, place, s, from, looks, to: chapters[i + 1]?.from ?? Infinity, age: ageAt(s) }));
 
 export const BEFORE = 9, AFTER = 20, ASIDE = 13;       // the place of a ring begins so many meters before it, ends so many after it, and wants the car near the road
 const memory = makeMemory('island-rings');             // what was reached, until the tab is closed

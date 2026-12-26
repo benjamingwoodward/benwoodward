@@ -12,8 +12,9 @@
 // Life is decoration. If something goes wrong in one place, only this place stands still, and the visit goes on.
 import * as T from 'three';
 import * as animals from './animals.js';
+import * as cities from './cities.js';
 
-const MODULES = { animals };                            // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
@@ -41,6 +42,7 @@ function makeMovable(object) {
  *   look, lamplight     for modules that make copies, see loose.js
  *   sees(point, r)      is a ball of this radius in the picture right now?
  *   calm                the visitor prefers less motion
+ *   cue(when, s, run)   calls run() when something has begun so many seconds ago, see clock.js
  */
 export function makeLife(stage, world) {
   const { car } = world, lives = [], point = new T.Vector3();

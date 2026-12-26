@@ -11,7 +11,7 @@ const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
 const DRIES = 1.6, PEELS = 4;                         // how much faster the paint goes than it comes: when the car is far away, and where somebody rubs it out
 const WAVE = 1.05;                                     // seconds that the wave at the end needs to the edge of the map
-const TIDE = 2.6, HALFWAY = 160, QUAY = [-104, -126];  // seconds in which the water gets its paint, from the harbor out to the horizon. So many meters from there it begins after a quarter of them, and at the horizon after half. QUAY: x and z of the harbor
+const TIDE = 2.6, HALFWAY = 160, QUAY = [-104, -126];  // seconds in which the water gets its paint, from the quay of the first cities out to the horizon. So many meters from there it begins after a quarter of them, and at the horizon after half. QUAY: x and z of the harbor
 const FARTHEST = 330;                                  // meters: further than anything on the map, and than anything on land from any other place on it
 const SPACING = .5;                                    // meters between two points of the road
 const JUMP = 12;                                       // meters: a car that moves further than this between two frames was put somewhere else

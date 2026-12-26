@@ -48,6 +48,8 @@ export interface Chapter {
   s: number;
   /** So long "Drive for me" stands there. */
   seconds: number;
+  /** So many seconds of the view somebody gets to see at least who never lets go of the pedal, because something happens there. See arrival.js. */
+  looks?: number;
   view: View;
   /** From here to there the view behind the car turns a little toward something beside the road: so much of the way there. */
   glances?: { from: number; to: number; at: Point; much: number; lens?: number }[];
@@ -56,12 +58,15 @@ export interface Chapter {
 
 export const chapters: Chapter[] = [
   {
-    id: "harbor", title: "A childhood everywhere", place: "Harbor", years: "2003–2018", age: "Ages 0 to 15", from: 0, s: 98, seconds: 5,
-    view: { eye: [-65.4, 8.8, -97.4], look: [-96.4, 5, -134.5], lens: 43, then: { eye: [-83.6, 7.2, -106.6], look: [-96.6, 6.4, -134], lens: 42, from: 0, to: 1.5 }, tall: { eye: [-87.5, 6.6, -111], look: [-99, 8.2, -135], lens: 46 } },
-    glances: [{ from: 66, to: 106, at: [-97, 4, -131], much: 0.64 }],
+    id: "harbor", title: "A childhood everywhere", place: "Six homes", years: "2003–2018", age: "Ages 0 to 15", from: 0, s: 98, seconds: 6.5, looks: 5.4,
+    view: {
+      eye: [-17, 30, -118], look: [-68, 14, -122], lens: 58,
+      tall: { eye: [-22, 33, -118], look: [-57, 11, -136], lens: 60, then: { eye: [-24, 32, -112], look: [-78, 11, -109], lens: 62, from: 2.8, to: 6.8 } },
+    },
+    glances: [{ from: 50, to: 70, at: [-62, 6, -141], much: 0.2 }, { from: 72, to: 91, at: [-94, 12, -132], much: 0.55 }, { from: 101, to: 116, at: [-88, 13, -92], much: 0.5 }, { from: 118, to: 131, at: [-59, 6, -103], much: 0.35 }],
     beats: [
-      { s: 44, text: "I was born in London and had lived in six countries by nineteen." },
-      { s: 68, text: "Some of my favorite memories involve buying dollar movies in Shanghai, hiking through Patagonia, and trying to make sense of how differently people lived around the world.", short: "Some of my favorite memories involve buying dollar movies in Shanghai and hiking through Patagonia.", aside: true },
+      { s: 33, text: "I was born in London and had lived in six countries by nineteen." },
+      { s: 63, text: "Some of my favorite memories involve buying dollar movies in Shanghai, hiking through Patagonia, and trying to make sense of how differently people lived around the world.", short: "Some of my favorite memories involve buying dollar movies in Shanghai and hiking through Patagonia." },
       { after: 0.3, text: "I spent much of my childhood feeling like a permanent tourist." },
       { after: 4.9, text: "I’ve been curious about almost everything ever since." },
     ],

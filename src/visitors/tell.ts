@@ -7,8 +7,8 @@ import { DIRECT, isRecorded, median, people, READ, SPANS, stops, TOP, type Pick,
 /** A piece of a sentence. pick: pressing it shows only those. open: pressing it opens this visit. here: the red mark stands behind it. */
 export type Part = string | { text: string; pick?: Partial<Pick>; open?: string; here?: boolean };
 
-const NAMES: Record<ChapterId, string> = { harbor: "the harbor", workshop: "the workshop", market: "the marketplace", arctic: "the Arctic Circle", mountains: "the mountains", crossroads: "New York", desert: "Texas", hackathon: "the hackathon", city: "the city", observatory: "the top" };
-const INSIDE: ChapterId[] = ["mountains", "crossroads", "desert", "city"]; // one is in New York, but at the harbor
+const NAMES: Record<ChapterId, string> = { harbor: "the six cities", workshop: "the workshop", market: "the marketplace", arctic: "the Arctic Circle", mountains: "the mountains", crossroads: "New York", desert: "Texas", hackathon: "the hackathon", city: "the city", observatory: "the top" };
+const INSIDE: ChapterId[] = ["harbor", "mountains", "crossroads", "desert", "city"]; // one is in New York, but at the workshop
 export const at = (stop: number) => { if (stop < 0) return "at the start"; const { id } = stops[stop]; return `${INSIDE.includes(id) ? "in" : "at"} ${NAMES[id]}`; };
 export const asFar = (stop: number) => stop < 0 ? "a few meters" : stop === TOP ? "all the way to the top" : `as far as ${NAMES[stops[stop].id]}`;
 

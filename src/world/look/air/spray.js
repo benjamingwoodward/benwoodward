@@ -13,7 +13,7 @@ export const DENSE = [.33, .5, .85, 1];                 // and which share of wh
  * flat: 1 for bits of paper that turn over and over. light: 1 for what shines by itself. thin: how much sun shines through it. Dust is brighter than the road it comes from.
  * most: how long it may be on the screen, in thousandths of the picture's height. The camera drives through all this, and right in front of it a leaf would be a block.
  * veil, foliage and needle come down from a tree and have the time to land, see shaken.js.
- * party and fountain are confetti and water that is seen from afar. bird: how it beats its wings is the same as how paper turns.
+ * party, fountain, billow (smoke) and firework are confetti, water, smoke and sparks that are seen from afar. bird: how it beats its wings is the same as how paper turns.
  */
 export const KINDS = {
   powder: { life: 1.3, fall: 2.0, drag: 2.3, from: .10, to: .50, long: 1.6, fast: .06, spin: 0, much: .66, cover: 1, blur: .50, brush: BRUSH.dab, most: 130 },
@@ -32,6 +32,9 @@ export const KINDS = {
   fountain: { life: 1.9, fall: 9.5, drag: .30, from: .26, to: .14, long: 1.5, fast: .13, spin: 0, much: .95, cover: .9, blur: 0, brush: BRUSH.flick, light: .5, most: 60 },
   bird: { life: 7, fall: -.30, drag: .15, from: .62, to: .62, long: 2.2, fast: 0, spin: .10, much: 1, cover: 1, blur: 0, brush: BRUSH.flick, flat: 1, most: 22 },
   spark: { life: .72, fall: 9, drag: .4, from: .085, to: .035, long: 2, fast: .10, spin: 0, much: 1, cover: .85, blur: .10, brush: BRUSH.drop, light: 1, most: 120 },
+  firework: { life: 1.9, fall: 2.4, drag: 1.6, from: .80, to: .26, long: 2.4, fast: .13, spin: 0, much: 1, cover: .95, blur: .05, brush: BRUSH.drop, light: .8, most: 120 },
+  billow: { life: 5.2, fall: -.20, drag: 1.5, from: 1.2, to: 4.6, long: 1.25, fast: .02, spin: 0, much: .74, cover: 1, blur: .45, brush: BRUSH.dab, thin: 1.2, most: 260 },
+  glare: { life: .55, fall: 0, drag: 1, from: 5, to: 13, long: 1, fast: 0, spin: 0, much: .55, cover: 0, blur: 1, brush: BRUSH.soft, light: 1, most: 900 },
   flash: { life: .20, fall: 0, drag: 1, from: .50, to: .95, long: 1, fast: 0, spin: 0, much: .62, cover: 0, blur: 1, brush: BRUSH.soft, light: 1, most: 900 },
 };
 const NAMES = Object.keys(KINDS), LONGEST = Math.max(...Object.values(KINDS).map(({ life }) => life)) * 1.3;            // seconds until the last stroke is surely gone
@@ -45,7 +48,7 @@ export const COLORS = {
   powder: SNOW, veil: SNOW, dust: rgb('#efcda6', '#dfb893', '#f6e0c2', '#cbaaa0'), sand: rgb('#dcc49c', '#c9ae9a', '#ecd6a4'),
   grass: rgb('#7f9a45', '#b7ad4c', '#4f7f55'), water: WATER, fountain: WATER, leaf: rgb('#e3a02f', '#d9702e', '#b8402e', '#efc24a'), breath: rgb('#e9ebf4', '#d5daec'),
   paint: rgb('#e2563c', '#f0b03e', '#3f86c8', '#fff3ea'), confetti: PAPER, party: PAPER, bird: rgb('#2a2340', '#3b2f4f', '#241d33'), spark: rgb('#fff1cc', '#ffd98a', '#ffc060'),
-  flash: rgb('#fff1cc'), petal: rgb('#ffe3ea', '#f7c3d0', '#fff6f2'), rubber: rgb('#a9a3b4', '#8d8aa2', '#beb6bc'),
+  flash: rgb('#fff1cc'), glare: rgb('#fff1cc'), firework: rgb('#ffd98a', '#ff6a5e', '#fff3d6'), billow: rgb('#fff4ea', '#f6ded0', '#e8d2da', '#ffe4c0'), petal: rgb('#ffe3ea', '#f7c3d0', '#fff6f2'), rubber: rgb('#a9a3b4', '#8d8aa2', '#beb6bc'),
 };
 
 const row = (name, keys, type = `vec${keys.length}`) => `const ${type} ${name}[${NAMES.length}] = ${type}[](${NAMES.map(kind => `${type}(${keys.map(key => float(KINDS[kind][key] ?? 0)).join(', ')})`).join(', ')});`;
@@ -77,6 +80,7 @@ void main() {
   vec3 c = tone(fogged(toLinear(aTint.rgb) * (caught(P) * 1.1 + uSunC * .35 * SORT[kind].z), P));
   if (SORT[kind].x > 0.) { float turned = sin((t - lies) * (6. + 7. * own) + own * 60.); wid *= .18 + .82 * abs(turned); c *= turned > 0. ? 1.12 : .72; }      /* paper shows its bright side, its edge, its dark side */
   if (SORT[kind].y > .9) c = toLinear(aTint.rgb) * mix(vec3(1.5, 1.35, .9), vec3(1.4, .40, .07), smoothstep(.05, .75, age));             /* it cools down from white over gold to orange */
+  else if (SORT[kind].y > .7) c = toLinear(aTint.rgb) * mix(2.4, 1.2, age);      /* and this one keeps the color it was made for */
   else if (SORT[kind].y > 0.) c = max(c, toLinear(aTint.rgb) * vec3(.62, 1.05, 1.2));       /* the water of the warm pool is lit from below */
   if (see.z == 1.) widest = 1e3;                         /* a glow has no edges, so it may be wide */
   vC = c; vC2 = turnHue(c, (own - .5) * .5, 1.1) * (.80 + .3 * own);
@@ -108,13 +112,15 @@ export function makeSpray(kit) {
     group: mesh, put, share,
     /**
      * Throws many at once, in all directions. Everything in the last part can be left out. wide: how far around the point they start, in meters. out, up: how fast
-     * they leave it. vx, vz: how fast all of them move already. colors: each is '#e2563c' or [226, 86, 60]. Nothing happens for visitors who prefer less motion.
+     * they leave it. vx, vz: how fast all of them move already. round: they fly apart like a ball. colors: each is '#e2563c' or [226, 86, 60]. Nothing happens for visitors who prefer less motion.
      */
-    burst(kind, count, { x, y, z }, { wide = .2, out = 1.5, up = 2, vx = 0, vz = 0, colors } = {}) {
+    burst(kind, count, { x, y, z }, { wide = .2, out = 1.5, up = 2, vx = 0, vz = 0, round = false, colors } = {}) {
       const list = colors ? rgb(...colors) : COLORS[kind] ?? COLORS.grass, many = share(count);
       if (many && kind === 'spark') put('flash', x, y, z, vx, 0, vz, COLORS.flash[0]);                           // from afar one sees the light more than the sparks
+      if (many && kind === 'firework') put('glare', x, y, z, vx, 0, vz, list[0]);
       for (let i = 0; i < many; i++) {
-        const a = Math.random() * 2 * Math.PI, r = wide * (.4 + .6 * Math.random()), v = out * (.4 + .8 * Math.random());
+        const a = Math.random() * 2 * Math.PI, r = wide * (.4 + .6 * Math.random()), v = out * (round ? .8 + .3 * Math.random() : .4 + .8 * Math.random()), rise = 2 * Math.random() - 1, side = v * Math.sqrt(1 - rise * rise);
+        if (round) { put(kind, x, y, z, vx + Math.cos(a) * side, up + rise * v, vz + Math.sin(a) * side, any(list)); continue; }
         put(kind, x + Math.cos(a) * r, y, z + Math.sin(a) * r, vx + Math.cos(a) * v, up * (.35 + .9 * Math.random()), vz + Math.sin(a) * v, any(list));
       }
     },

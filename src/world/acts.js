@@ -1,6 +1,7 @@
 // What moves in the places. Their models say it themselves, see `act` in art/kit.py: this part turns, that one swings, follows a path, or goes through a list of keys, as soon as
 // the car has come to the ring or to some meter of the road. When that was, clock.js knows.
 import * as T from 'three';
+import { LONG, NEVER } from './clock.js';
 import { COUNTS } from './signs.js';
 
 const BEACON = .0075, STRONG = 2;                       // the line of light along the road, from the summit: how large the glow of a lamp is at least, as a share of how far away it is, and how strong
@@ -54,16 +55,22 @@ function counted({ start = 0, end = 0, seconds = 4, clock, digits = 0, before = 
   return clock ? `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}` : before + String(n).padStart(digits, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + after;
 }
 
-/** stage: see stage.js. clock: see clock.js. */
-export function makeActs({ stage, clock }) {
+/** stage: see stage.js. clock: see clock.js. calm: the visitor prefers less motion, so what moves only once has moved already. */
+export function makeActs({ stage, clock, calm }) {
   const places = [], now = { at: new T.Vector3(), turn: new T.Quaternion(), size: 1, shows: true, there: null }, matrix = new T.Matrix4(), scale = new T.Vector3();
   let time = 0, picture = 0;
 
   function add(place) {
     const { entry, nodes } = place, own = place.name.replace(/^ch_/, ''), parts = new Map(), glows = new Map(), counts = [], lights = [], moves = id => !!entry.nodes[id]?.moves;
-    /** The seconds that count for an act: since it has begun, or, if it never begins, simply the time. */
-    const timeOf = ({ when, wait = 0, phase = 0, do: what, loop }) => {
-      const begun = when === undefined || when === null ? null : clock.since(own, when), t = begun ? () => begun() - wait : () => time + phase;
+    /**
+     * The seconds that count for an act: since it has begun, or, if it never begins, simply the time. until: a road meter. From `when` to there it goes along with the car,
+     * forward and back. still: 'first' for what stays as it was in the beginning if somebody prefers less motion.
+     */
+    const timeOf = ({ when, until, wait = 0, phase = 0, do: what, loop, seconds = 1, still }) => {
+      if (until !== undefined) return () => clamp((clock.s - when) / (until - when)) * seconds;
+      const begun = when === undefined || when === null ? null : clock.since(own, when, true), once = what === 'count' || what === 'keys' && !loop || what === 'path' && loop === false;
+      if (calm && begun && once) return () => (still === 'first' ? NEVER : LONG);
+      const t = begun ? () => begun() - wait : () => time + phase;
       return what === 'keys' && loop ? () => Math.max(t(), 0) % loop : t;
     };
     for (const act of entry.acts ?? []) {

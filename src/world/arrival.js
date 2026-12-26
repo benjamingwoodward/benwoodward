@@ -8,7 +8,7 @@ const TAKES = 4.5, SPARE = 1, BRAKES = 2.4;            // meters before a ring w
 const ROLLS = .5, LEAST = .5;                          // m/s and meters: slower than this it does not come to a ring, and closer than this it is there already
 const EDGE = .5;                                       // meters beside the road that still count as on the ring
 const STANDS = .05;                                    // m/s
-const LOOKS = 1, FIRST = 2.2;                          // seconds that somebody gets to see of the view who has never let go: usually, and at the first visit
+const LOOKS = 1, FIRST = 2.2;                          // seconds that somebody gets to see of the view who has never let go: usually, and at the first visit, if the place does not ask for more
 const INSISTS = 1;                                     // seconds: a press before the view is there was still meant for the road, unless it lasts so long
 const SHORT = .6, PAUSE = 1, BREATH = .5;              // seconds: who presses only so long and again after less than this pause drives like that, and nobody has really let go for a breath. For the view it is the same as if they pressed all the time
 const GLIMPSE = 1.6;                                   // seconds that everybody gets to see of the last view
@@ -69,7 +69,7 @@ export function makeArrival({ tale }) {
     return down[what] && !was;
   }
 
-  const drives = () => down.gas || down.brake, looked = () => island.chase.there > (isNew ? FIRST : LOOKS);
+  const drives = () => down.gas || down.brake, looked = () => island.chase.there > (isNew ? at.looks ?? FIRST : LOOKS);
 
   /** Finds out what the hands have just pressed: 'pedal', 'wheel' or null. */
   function listen(wishes) {

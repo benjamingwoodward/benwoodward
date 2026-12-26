@@ -128,7 +128,7 @@ export const life = {
 
   // ---------------------------------------------------------------- machines
 
-  /** The big ship in the harbor answers the horn: a low D from two long pipes. They need a moment until they speak, and are never quite in tune with each other. */
+  /** A big ship answers the horn: a low D from two long pipes. They need a moment until they speak, and are never quite in tune with each other. */
   ship: hit(2.4, THIRD, .5, (out, rate, roll) => {
     const mouth = new Filter(rate, 300, .8), air = new Filter(rate, 420, 1), swell = t => Math.min(1, t / .22) ** 1.5 * clamp((2 - t) / .4, 0, 1) ** 1.3;
     for (const own of [1, 1.0045]) {

@@ -2,6 +2,7 @@
 // make('toy:74') gives one recording: { rate, loop, channels: [Float32Array, ...] }. It runs in a worker (worker.js), so it never holds up the picture.
 import { instruments } from './band.js';
 import { beats } from './beats.js';
+import { cities } from './cities.js';
 import { walls } from './hall.js';
 import { hands } from './hands.js';
 import { knocks } from './knocks.js';
@@ -13,7 +14,7 @@ import { toys } from './toys.js';
 import { wheels } from './wheels.js';
 import { wild } from './wild.js';
 
-export const recipes = { ...instruments, ...beats, ...hands, ...wheels, ...knocks, ...nature, ...people, ...life, ...toys, ...wild, walls };
+export const recipes = { ...instruments, ...beats, ...hands, ...wheels, ...knocks, ...nature, ...people, ...life, ...toys, ...wild, ...cities, walls };
 
 /** One recording by name. What follows the colon is a note, a variant or a rate: 'kantele:62', 'line:2', 'walls:48000'. light: a smaller one, for a weak device. */
 export function make(name, light = false) {

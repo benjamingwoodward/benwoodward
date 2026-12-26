@@ -8,7 +8,7 @@ const picture = (name: string, width: number, height: number, smaller: number[])
 
 /** What stands in the place of the island where it cannot run: for screens and, upright, for phones. */
 export const poster = {
-  alt: "The island of Ben Woodward’s life from above, with one road that winds from the harbor up to the summit",
+  alt: "The island of Ben Woodward’s life from above, with one road that winds from the sea up to the summit",
   wide: picture("", 2400, 1500, [1000, 1600]),
   tall: picture("-tall", 1200, 2400, [720]),
 };
@@ -25,8 +25,8 @@ export const views: View[] = [
     id: "harbor",
     ...painting("harbor"),
     tone: "#b29498",
-    caption: "The harbor, where the road begins.",
-    alt: "Painted harbor on Ben Woodward’s island at sunrise: shipping containers with small streets of the cities of a childhood inside them, a crane and a ship at the quay, and a black car on the road",
+    caption: "Six homes by nineteen, along one short stretch of road.",
+    alt: "Painted sunrise on Ben Woodward’s island: small versions of London, Florida, Shanghai, Vancouver, Santiago and Draper around one bend of the road, with Big Ben, a pearl tower, white sails and a cable car, and a black car between them",
   },
   {
     id: "market",
@@ -68,7 +68,7 @@ export const views: View[] = [
     ...picture("-morning", 2400, 1500, [800, 1200, 1800]),
     tone: "#8d84a1",
     caption: "The whole island, early in the morning.",
-    alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: a harbor, a snowy town, a small New York, and one road that climbs past all of them up to the summit",
+    alt: "Ben Woodward’s whole island from above, painted in the first light of the morning: the cities of a childhood by the sea, a snowy town, a small New York, and one road that climbs past all of them up to the summit",
   },
 ];
 export const viewOf = (id: View["id"]) => views.find(view => view.id === id);

@@ -22,7 +22,7 @@ function fitted({ eye, look, lens, upright }, back, shape) {
  */
 export function viewOf(view, { calm = false, still = false } = {}) {
   const { then, tall, back = BACK } = view, shown = { at: [], look: [], lens: view.lens, fov: view.lens, push: 0, far: 0 };
-  const own = (wide, high) => ({ ...wide, ...high, upright: !!high?.eye }), upright = { first: own(view, tall), second: tall?.eye && !tall.then ? null : then && own(then, tall?.then) }, lying = { first: view, second: then };
+  const own = (wide, high) => ({ ...wide, ...high, upright: !!high?.eye }), upright = { first: own(view, tall), second: tall?.eye && !tall.then ? null : (then || tall?.then) && own(then, tall?.then) }, lying = { first: view, second: then };
   return Object.assign(shown, {
     fit(shape, seconds = 0) {
       const { first, second } = shape < HIGH ? upright : lying, a = fitted(first, back, shape);

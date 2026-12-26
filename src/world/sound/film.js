@@ -1,4 +1,4 @@
-// The film of the first flight, see ../film.js: paint runs over the island, the big ship in the harbor is far away and then close, and the morning comes.
+// The film of the first flight, see ../film.js: paint runs over the island, a ship calls on the river, the big clock strikes as the camera passes it, and the morning comes.
 // The music knows its part too, see score() in music.js. The picture never waits: what is not ready for its moment is left out, so nothing comes late.
 import { clamp, mix } from './numbers.js';
 import { BEAT, WAVE } from './song.js';
@@ -6,7 +6,8 @@ import { BEAT, WAVE } from './song.js';
 /** at: the second of the film. A cue comes on the beat that is closest to it. join: this one can also be entered in the middle, for so many seconds. */
 const CUES = [
   { at: .3, name: 'wave', volume: .22, rise: .3, join: WAVE / 2 },
-  { at: 2.3, name: 'ship', volume: .16, dull: 2400, pan: .1 },
+  { at: 2.3, name: 'riverboat', volume: .15, dull: 2400, pan: .1 },
+  { at: 4.9, name: 'bigben', volume: .20, dull: 5200, pan: -.3 },
   { at: 7.4, name: 'dawn', volume: .26 },
 ];
 const WIND = [.6, 1.1], FAST = [12, 125];              // how strong the wind is, and the speeds of the camera in m/s that belong to it
@@ -27,7 +28,7 @@ export class Film {
   }
 
   /** What it needs, in the order it is needed. */
-  static recordings(light) { return [...light > 1 ? [] : ['wave'], 'wind', 'ship', 'dawn']; }
+  static recordings(light) { return [...light > 1 ? [] : ['wave'], 'wind', 'riverboat', 'bigben', 'dawn']; }
 
   /** In every picture of the film. Whoever stops calling this has ended it. camera: see three.js. */
   show(t, { position: { x, y, z }, matrixWorld: { elements } }) {

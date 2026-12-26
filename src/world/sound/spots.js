@@ -36,6 +36,20 @@ const PLACES = {
   ding: { loud: .105, far: 9, hall: .4, timed: true },
   check: { loud: .065, far: 8, hall: .6, recording: 'ding', timed: true },
 };
+/** The same for the six cities of the first chapter. */
+const CITIES = {
+  shutter: { loud: .26, far: 8, hall: .15 },
+  phone: { loud: .15, far: 12, hall: .3 },
+  omnibus: { loud: .19, far: 16, hall: .35 },
+  bigben: { loud: .34, far: 40, hall: .7 },
+  rocket: { loud: .42, far: 40, hall: .45 },
+  crackers: { loud: .32, far: 18, hall: .4 },
+  riverboat: { loud: .20, far: 34, hall: .6 },
+  steamclock: { loud: .16, far: 26, hall: .45 },
+  seaplane: { loud: .17, far: 40, hall: .35 },
+  cablecar: { loud: .20, far: 24, hall: .3 },
+  trampoline: { loud: .30, far: 10, hall: .15, loose: true },
+};
 /** The same for everything to play with. Nobody meets it before the camera has landed behind the car, so it is recorded after all the rest. */
 const TOYS = {
   boing: { loud: .39, far: 10, hall: .2, loose: true, kinds: 2 },
@@ -77,7 +91,7 @@ const TOYS = {
   ice: { loud: .10, far: 25, hall: .9, loose: true, recording: 'pond' },
   twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]], timed: true },
 };
-const THINGS = { ...PLACES, ...TOYS };
+const THINGS = { ...PLACES, ...CITIES, ...TOYS };
 /** The names of all recordings in a table. */
 const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
   if (box) return [];
@@ -93,7 +107,7 @@ export class Spots {
   }
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
-  static get recordings() { return [...needed(PLACES), 'track', ...needed(TOYS)]; }
+  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(TOYS)]; }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {

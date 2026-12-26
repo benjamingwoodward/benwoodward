@@ -19,6 +19,7 @@ const KINDS = {
 const SPECIAL = {
   'ch_arctic smoke-boat': { size: .4, thin: .8 }, 'ch_arctic smoke-fire': { size: .55, thin: .7 }, 'ch_campfire smoke-fire': { size: .55, thin: .7 },
   'ch_newyork steam1': { size: 1.4, spread: .5 }, 'ch_newyork steam2': { size: 1.4, spread: .5 },
+  'ch_vancouver steam1': { size: .6, thin: .9 },
 };
 
 const pick = key => `(steam ? ${float(KINDS.steam[key])} : ${float(KINDS.smoke[key])})`;
