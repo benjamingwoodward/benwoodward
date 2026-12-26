@@ -1,21 +1,33 @@
-"""The next island, and the road that leads there. They are not built yet, so they are only a drawing: light lines over the sea, seen from the summit.
+"""The next island, and the bridge that leads there. They are not built yet, so they are only a drawing: light lines over the sea, seen in the last picture.
 
-    python places/next.py                 writes public/world/next.json
-    python places/next.py look.png        also a picture of the lines as one sees them from the end of the road
+    python next.py                 writes build/world/next.json
+    python next.py look.png        also a picture of the lines as one sees them from the last camera
 
 The file is a list of lines in the order in which a hand would draw them: { weight, begin, points: [x, y, z, ...] } in the coordinates of the browser.
 Weight 1 is an outline, .4 an inner line. begin says when the pen starts, from 0 to 1. Nothing is filled, so what would be hidden is left out here.
 """
 import json, math, os, sys
-sys.path.insert(0, __file__.rsplit('/places', 1)[0])
 import numpy as np
-import island
 
-EYE = np.array(island.road_at(444)[:3]) + (0, 0, 6.8)     # about where the camera hangs when the car stops
-WAY, FAR = math.radians(66), 185                       # it lies to the left of the rising sun, over calm water
-SHARE = .30                                            # this part of the time belongs to the road, the rest to the island
-AWAY, RIGHT = np.array([math.cos(WAY), math.sin(WAY)]), np.array([math.sin(WAY), -math.cos(WAY)])
-MIDDLE = np.array(island.road_at(island.LENGTH)[:2]) + AWAY * FAR
+HERE = os.path.dirname(os.path.abspath(__file__))
+SEEN_FROM = np.array([120., -90., 120.])               # the camera of the last picture, see LAST in src/world/overview.js
+DECK, OUT, TOP = np.array([-109., 52.]), np.array([-.88659, .46256]), 38.25                                         # where the bridge of the summit begins (chapters/places/observatory.py), its direction and its height
+MIDDLE = DECK + OUT * 262                              # of the next island
+K = 2.3                                                # it was drawn at the size of a village, and is so many times as large: from the last camera it is half a kilometer away
+AWAY = MIDDLE - SEEN_FROM[:2]; AWAY = AWAY / np.linalg.norm(AWAY); RIGHT = np.array([AWAY[1], -AWAY[0]])
+small = lambda p: np.array([*(MIDDLE + (np.asarray(p, float)[:2] - MIDDLE) / K), p[2] / K])                           # from the world into the drawing, and back
+large = lambda p: np.array([*(MIDDLE + (np.asarray(p, float)[:2] - MIDDLE) * K), p[2] * K])
+EYE = small(SEEN_FROM)
+SHARE = .34                                            # this part of the time belongs to the bridge, the rest to the island
+
+def spline(P, step):
+    """An even curve through points (Catmull-Rom), and the meters along it."""
+    P = np.asarray(P, float); P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); Q = []
+    for a, b, c, d in zip(P, P[1:], P[2:], P[3:]):
+        for u in np.linspace(0, 1, 60, endpoint=False): Q.append(.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3))
+    Q = np.vstack([Q, P[-2]]); S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; at = np.linspace(0, S[-1], max(2, int(round(S[-1] / step)) + 1))
+    return np.stack([np.interp(at, S, Q[:, k]) for k in range(Q.shape[1])], 1), at
+
 LONG, WIDE = 33., 13.                                  # half its length and half its width
 LINES, SOLID = [], []
 
@@ -56,11 +68,11 @@ def finished():
                 if not run or i in (0, len(T) - 1) or H[i + 1]:
                     p = a + (b - a) * t
                     if not run or np.linalg.norm(run[-1] - p) > .02: run.append(p)
-        out += [dict(weight=weight, begin=round(begin, 3), points=[round(float(c), 2) for x, y, z in r for c in (x, z, -y)]) for r in runs if len(r) > 1 and sum(np.linalg.norm(q - p) for p, q in zip(r, r[1:])) > .5]
+        out += [dict(weight=weight, begin=round(begin, 3), points=[round(float(c), 2) for x, y, z in map(large, r) for c in (x, z, -y)]) for r in runs if len(r) > 1 and sum(np.linalg.norm(q - p) for p, q in zip(r, r[1:])) > .5]
     return out
 def smooth(P, step=1.):
     """An even curve through (u, v) points."""
-    Q, _ = island.spline(np.array(P, float), .25); return Q[::int(step / .25)].tolist() + [Q[-1].tolist()]
+    Q, _ = spline(np.array(P, float), .25); return Q[::int(step / .25)].tolist() + [Q[-1].tolist()]
 
 def shore(f=1., wave=0): return [(LONG * f * math.cos(a) + .9 * math.sin(3 * a + wave), -WIDE * f * abs(math.sin(a)) ** .8 * (1 + .10 * math.sin(5 * a + wave))) for a in np.linspace(math.pi, 0, 34)]
 def skyline():
@@ -111,28 +123,32 @@ for f, begin, gaps in ((1.10, .94, ((2, 13), (16, 31))), (1.24, .96, ((5, 11), (
 
 # ---------- the way there ----------
 def bridge():
-    """From the barrier at the end of the road over the sea: two edges, the dashes between them, and piers where it crosses the water."""
-    x, y, z, t = island.road_at(island.LENGTH); go = np.array([-math.sin(math.radians(t)), math.cos(math.radians(t))]); end = np.array([x, y]); land = place(2.5, -12.4)[:2]
-    # it bends to the left as soon as it is past the barrier: farther out, the rock at the edge of the summit would hide the bend
-    line, S = island.spline(np.array([end + go * 3.4, end + go * 7 + AWAY * 2, end + go * 8 + AWAY * 16, MIDDLE - AWAY * 118 - RIGHT * 6, MIDDLE - AWAY * 66 - RIGHT * 4, MIDDLE - AWAY * 34 + RIGHT * 2, land]), .5)
-    far = S / S[-1]; high = z + .15 + (.8 - z) * (far - .035 * (1 - np.exp(-far / .035))) / (1 - .035); turn = np.gradient(line, axis=0); turn /= np.linalg.norm(turn, axis=1)[:, None]; right = np.stack([turn[:, 1], -turn[:, 0]], 1)
-    high += S * .1 * np.exp(1 - S / 5)                 # it rises a little over our own snow first
-    at = lambda s, side=0, up=0: (lambda i: np.array([*(line[i] + right[i] * side), high[i] + up]))(min(int(s * 2), len(line) - 1)); steps = np.r_[np.arange(0, 40, 1.), np.arange(40, S[-1], 2.5), S[-1]]
-    for side in (-2.3, 2.3): draw([at(s, side) for s in steps], 1, .0 if side < 0 else .04, road=True)
-    s = 11.
-    while s < S[-1] - 6: L = 1.8 + s * .022; draw([at(s), at(s + L)], .4, .25 + .55 * s / S[-1], road=True); s += L * 2.1                               # longer dashes far away, or they become dots
-    for s in np.arange(92, S[-1] - 8, 21.):            # two legs, a beam under the road, and a ring where they stand in the water
-        begin = .35 + .6 * s / S[-1]
-        for side in (-1.5, 1.5): draw([at(s, side), at(s, side) * (1, 1, 0) + (0, 0, .05)], .4, begin, road=True)
-        draw([at(s, -2.3, -.7), at(s, 2.3, -.7)], .4, begin + .02, road=True)
+    """From the last board of the bridge over the sea: two edges, the dashes between them, a tower with its ropes, and piers in the water. In the meters of the world."""
+    begin = DECK + OUT * 20; land = large(place(2.5, -12.4))[:2]
+    line, S = spline(np.array([begin, begin + OUT * 24, begin + OUT * 70 - RIGHT * 7, MIDDLE - AWAY * 92 - RIGHT * 9, land]), .5)
+    far = S / S[-1]; high = 39.6 + (1.9 - 39.6) * far ** 1.12 + 9 * np.sin(far * math.pi) * (1 - far) ** .6; turn = np.gradient(line, axis=0); turn /= np.linalg.norm(turn, axis=1)[:, None]; right = np.stack([turn[:, 1], -turn[:, 0]], 1)
+    def at(s, side=0, up=0): i = min(int(s * 2), len(line) - 1); return np.array([*(line[i] + right[i] * side), high[i] + up])
+    pen = lambda points, weight, begin: draw([small(p) for p in points], weight, begin, road=True); wet = lambda p: p * (1, 1, 0) + (0, 0, .05); steps = np.r_[np.arange(0, S[-1], 2.), S[-1]]
+    for side in (-2.6, 2.6): pen([at(s, side) for s in steps], 1, .0 if side < 0 else .04)
+    s = 4.
+    while s < S[-1] - 6: L = 2.4 + s * .02; pen([at(s), at(s + L)], .4, .25 + .55 * s / S[-1]); s += L * 2.1
+    tower = 34.
+    for side in (-3.3, 3.3):
+        head = at(tower, side, 17); pen([wet(at(tower, side)), head], 1, .12)
+        for way in (-1, 1): pen([at(tower + way * 30 * u, side, 17 * (1 - u) ** 2 + .4) for u in np.linspace(0, 1, 12)], 1, .2)
+        for m in (-20, -13, -7, 7, 13, 20): u = abs(m) / 30; pen([at(tower + m, side, 17 * (1 - u) ** 2 + .4), at(tower + m, side)], .4, .26)
+    pen([at(tower, -3.3, 17), at(tower, 3.3, 17)], 1, .16); pen([at(tower, -3.3, 11), at(tower, 3.3, 11)], .4, .18)
+    for s in np.arange(tower + 34, S[-1] - 40, 32.):
+        for side in (-1.7, 1.7): pen([at(s, side), wet(at(s, side))], .4, .35 + .6 * s / S[-1])
+        pen([at(s, -2.6, -.8), at(s, 2.6, -.8)], .4, .37 + .6 * s / S[-1])
 bridge()
 
 if __name__ == '__main__':
-    out = os.path.join(island.HERE, '..', 'public', 'world', 'next.json'); lines = finished(); json.dump(lines, open(out, 'w'), separators=(',', ':')); print(len(lines), 'lines,', sum(len(l['points']) // 3 for l in lines), 'points,', os.path.getsize(out), 'bytes')
+    out = os.environ.get('NEXT', os.path.join(HERE, 'build', 'world', 'next.json')); lines = finished(); json.dump(lines, open(out, 'w'), separators=(',', ':')); print(len(lines), 'lines,', sum(len(l['points']) // 3 for l in lines), 'points,', os.path.getsize(out), 'bytes')
     if len(sys.argv) > 1:
         from PIL import Image, ImageDraw
         W, H, S = 1500, 760, 2; im = Image.new('RGB', (W * S, H * S), (38, 52, 92)); g = ImageDraw.Draw(im); f = np.r_[AWAY, 0]; r = np.r_[RIGHT, 0]; zoom = W / 2 / math.tan(math.radians(22))
-        def at(x, y, z): d = np.array([x, -z, y]) - EYE; w = d @ f; return (W / 2 + d @ r / w * zoom) * S, (H * .18 - d[2] / w * zoom) * S
+        def at(x, y, z): d = np.array([x, -z, y]) - SEEN_FROM; w = d @ f; return (W / 2 + d @ r / w * zoom) * S, (H * .18 - d[2] / w * zoom) * S
         g.line([0, H * .18 * S, W * S, H * .18 * S], fill=(120, 130, 170), width=S)
         for l in lines: P = np.array(l['points']).reshape(-1, 3); g.line([at(*p) for p in P], fill=(214, 236, 255) if l['weight'] == 1 else (120, 156, 205), width=(4 if l['weight'] == 1 else 2) * S // 2, joint='curve')
         im.resize((W, H), Image.LANCZOS).save(sys.argv[1])

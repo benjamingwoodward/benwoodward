@@ -18,7 +18,7 @@ const LEAPS = .38, UP = 17, FALLS = 13;                // seconds of the leap, t
 const HARD = 5, SHOCK = 12;                            // m/s: when the car comes down so hard, because a robot has thrown it for example, everything so many meters around it jumps
 const FLIES = .62, NOTHING = .25, DOWN = .44;          // seconds until it may have left the picture, until the trunk opens for it, and until it is in there
 const WAY = [[0, 8.6, 3.2], [0, 5, 3.9], [0, 2.3, 3.4]];                                          // how it gets there, as points of the car: from above the picture, and in from behind
-// The trunk, in meters from the middle of the car on the ground: its floor, and how far back it is. There is no room behind the tailgate, so its inside is a picture, see art/places/toys_parcel.py.
+// The trunk, in meters from the middle of the car on the ground: its floor, and how far back it is. There is no room behind the tailgate, so its inside is a picture, see art/first/places/toys_parcel.py.
 // What lies in there gets a little smaller, as if it were further away, and as flat as a picture itself. And so high may all of them be together: they squeeze each other.
 const TRUNK = { floor: .85, back: 2.11, size: .86, flat: .05, high: .78 }, SILL = [0, 1.25, 2.95];                     // SILL: where one is that has leapt out of it
 const OPENS = .32, STAYS_OPEN = .22, SHOWS = .8, WIDE = 1.15;                                      // seconds until the tailgate is open, and until it closes behind somebody, or behind somebody who has not been seen flying. And how far it may swing

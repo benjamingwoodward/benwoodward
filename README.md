@@ -108,16 +108,26 @@ npm run view -- arctic screenshot.png    # a painted view in the story. The one 
 
 ## Changing the island
 
-Everything on the island is modeled in Python with Blender's `bpy`. The models, the plan of the ground and the light that falls on them make a raw world, a folder with one file for each thing. The site gets a smaller version of it:
+Everything on the island is modeled in Python with Blender's `bpy`, in `art/`:
+
+- `layout.py` is the plan: coast, heights, the road, where the ten chapters lie. It writes `layout.json`, and `island.py` makes the ground from that. `places/` holds what belongs to no chapter: lakes, bridges, woods, far islands.
+- `chapters/` holds the ten chapters with all that stands and moves in them, one file each in `chapters/places/`. The cities of the first chapter are in `chapters/cities/`.
+- `first/` is the first island, half as wide. The Finnish town, the workshop and the car still come from there, so it has to be built once.
+
+`kit.py` and `parts.py` are the tools all of them work with, `views.json` lists the cameras that need a free view.
 
 ```sh
-npm run world -- <folder of the raw world>   # packs the ground and all places into public/world/
+export PYTHON=/path/to/python                # 3.13, with bpy, numpy, scipy, trimesh, embreex and Pillow
+
+art/build.sh --first                         # once. It takes long, because of the car
+art/build.sh --all                           # the whole island. About a quarter of an hour
+art/build.sh harbor london                   # only these chapters. About three minutes
+
+npm run world -- art/build/world             # packs the ground and all places into public/world/
 npm run drawing                              # so that the line drawing on the first screen shows the same island
 ```
 
-`scripts/pack-world.mjs` says what it leaves out and why. `src/data/chapters.ts` holds the road: where every chapter begins, where its ring lies, what the camera shows there and what is said on the way.
-
-`art/` still holds the models of the first, smaller island. Those of this one follow.
+`build.sh` leaves a raw world in `art/build/world`, a folder with one file for each thing and with the light that falls on it. The site gets a smaller version: `scripts/pack-world.mjs` says what it leaves out and why. `src/data/chapters.ts` holds the road: where every chapter begins, where its ring lies, what the camera shows there and what is said on the way.
 
 ## Visitors
 

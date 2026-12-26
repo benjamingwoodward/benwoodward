@@ -1,5 +1,5 @@
 // The car as an exploded drawing, like in an old workshop manual: every part has moved away from its place in a straight line, and a blue line shows the way back. It is made of a second car,
-// of the pieces of its body, see pieces.js, and of what nobody ever sees: a frame, an engine and seats, see art/places/toys_apart.py.
+// of the pieces of its body, see pieces.js, and of what nobody ever sees: a frame, an engine and seats, see art/first/places/toys_apart.py.
 import * as T from 'three';
 import { smooth } from '../places/motion.js';
 import { mix } from './moves.js';

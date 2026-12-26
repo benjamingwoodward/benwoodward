@@ -7,4 +7,6 @@ dist
 .env*.local
 __pycache__
 art/build
+art/chapters/build
+art/first/build
 public/world/models

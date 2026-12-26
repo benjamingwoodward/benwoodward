@@ -14,7 +14,7 @@ const HOT = ['#ff8a1f', '#ffc23d', '#ff6a1f', '#ffe6a8'];                       
 const HEARD = .9, QUIET = .16;                         // m/s: landing faster than that can be heard, but not more often than every so many seconds
 const RETURNS = .24;                                   // seconds until it is back in its place
 
-/** pipe: a copy of the model, see art/places/toys_apart.py. */
+/** pipe: a copy of the model, see art/first/places/toys_apart.py. */
 export function makeExhaust({ stage, car, drive, floor, look, play, calm }, pipe) {
   const sways = makeSpring({ period: .45, calm: .3 });
   let waits = Infinity, since = 0, returns = 0;        // seconds: until it drops, since then, and since something has knocked it back

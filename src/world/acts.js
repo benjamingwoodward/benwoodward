@@ -1,4 +1,4 @@
-// What moves in the places. Their models say it themselves, see `act` in art/kit.py: this part turns, that one swings, follows a path, or goes through a list of keys, as soon as
+// What moves in the places. Their models say it themselves, see `act` in art/chapters/place.py: this part turns, that one swings, follows a path, or goes through a list of keys, as soon as
 // the car has come to the ring or to some meter of the road. When that was, clock.js knows.
 import * as T from 'three';
 import { LONG, NEVER } from './clock.js';

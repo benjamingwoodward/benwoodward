@@ -8,7 +8,7 @@ import { clamp, makeWay, mix } from './moves.js';
 
 const DEGREE = Math.PI / 180;
 const FOOT = { x: 28.7, y: 4.4, z: -32.15 }, FALLS = 50 * DEGREE;                      // the middle of its lower edge, and which way it falls from there, from north to the east
-const HALF = 3.5, GAP = 2.6, SILL = .74, HEAD = 3.56, RAISED = .05;                    // meters: the house and its window, as in art/places/toys_front.py, and its lower edge above the stage
+const HALF = 3.5, GAP = 2.6, SILL = .74, HEAD = 3.56, RAISED = .05;                    // meters: the house and its window, as in art/first/places/toys_front.py, and its lower edge above the stage
 const BACK = -2, EDGE = 4.45;                          // from its foot: how far the stage goes behind it and before it
 const MARK = 2.05;                                     // from its foot to the cross
 const UNEVEN = .19;                                    // the spare wheel makes the back of the car longer than its front. So far before the cross its middle has to stop

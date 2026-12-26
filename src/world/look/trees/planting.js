@@ -1,4 +1,4 @@
-// Which plant a spot gets, how tall it is, and what it wears. Blender only says where something stands: tree_spruce, bush_fern, flowers (see art/places/grove.py).
+// Which plant a spot gets, how tall it is, and what it wears. Blender only says where something stands: tree_spruce, bush_fern, flowers (see art/places/woods.py).
 import { rowOf, swayOf } from './dress.js';
 import { pick, SPECIES } from './species.js';
 

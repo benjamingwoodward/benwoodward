@@ -67,7 +67,7 @@ const DROPS = .55, FLOPS = 1.75;                       // seconds after the burs
 
 // ---------------------------------------------------------------- what is drawn on the sheet
 
-/** A child has drawn this, and wrote beside it whether it works. The lines are the same as on the giant sheet beside the road, see DRAWING in art/places/child.py: strokes, and points of a photo. */
+/** A child has drawn this, and wrote beside it whether it works. The lines are the same as on the giant sheet beside the road, see DRAWING in art/first/places/child.py: strokes, and points of a photo. */
 const LINES = {
   machine: [
     '594,0 443,2 360,10 303,21 154,81 120,101 87,128 47,174 20,217 0,299 13,377 34,447 44,465 67,489', '609,75 570,72 441,30 360,37 311,50 240,81 196,113 120,194 101,228 120,226',

@@ -219,7 +219,7 @@ def office_inside():
 # ---------- the roof ----------
 def wordmark(h, d, col, shift=0, **kw):
     """The four letters of the Redo logo as solid shapes, read from the drawing the site already uses. Stands on z = 0, centered, facing -y, moved by `shift` along y. Returns its width."""
-    path = max(re.findall(r'd="([^"]+)"', open(HERE + '/../public/redo-logo-knockout.svg').read()), key=len); word = re.findall(r'[A-Za-z]|-?\d*\.?\d+', path); loops, i, cmd, x, y = [], 0, '', 0., 0.
+    path = max(re.findall(r'd="([^"]+)"', open(HERE + '/../../public/redo-logo-knockout.svg').read()), key=len); word = re.findall(r'[A-Za-z]|-?\d*\.?\d+', path); loops, i, cmd, x, y = [], 0, '', 0., 0.
     take = lambda n: [float(v) for v in word[i:i + n]]
     while i < len(word):
         if word[i].isalpha(): cmd = word[i]; i += 1

@@ -26,7 +26,7 @@ const CRACKS = .7;                                     // seconds that the spark
 const DRIVEN = { drops: 1.6, runs: 1.6, heals: 2.3, turns: 2.7, coughs: 4.6, over: 5.6 }, RIDDEN = { drops: .9, runs: 1.5, heals: .6, turns: .8, coughs: 1.7, over: 2.2 };
 
 const PAD = { s: 64, side: -5.2 }, READER = { s: 54.5, side: 4 };                              // where the pad stands, and from where it is read
-const TOP = 3.576, HIGH = 2.904, CUTS = [1.176, 1.152];                                        // meters: the upper edge of its pages, how high they are, and where the first one bends. See art/places/toys_drawing.py
+const TOP = 3.576, HIGH = 2.904, CUTS = [1.176, 1.152];                                        // meters: the upper edge of its pages, how high they are, and where the first one bends. See art/first/places/toys_drawing.py
 const TAKES = .8, FOLLOWS = .08;                       // seconds in which a page is turned, and how much later than its upper part the lower one comes
 
 const BOLTS = 6, NODES = 8;                            // how many sparks there are at most, and into how many pieces each is broken

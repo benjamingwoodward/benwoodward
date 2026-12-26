@@ -225,7 +225,7 @@ function clothOf(name, nodes, { pieces }) {
   return { m: 'cloth', at: toIsland(nodes, name, [lo[0] + w / 2, lo[1], lo[2] + d / 2], true), ax: toIsland(nodes, name, [1, 0, 0], false), w, d, h };
 }
 
-/** How tall a tree is if its place does not say, and how far its leaves reach, as a share of that. A bare one is mostly air. See art/places/grove.py. */
+/** How tall a tree is if its place does not say, and how far its leaves reach, as a share of that. A bare one is mostly air. See art/places/woods.py. */
 const TREES = { spruce: [7.6, .15], pine: [8, .26], birch: [6.8, .25], oak: [5.8, .42], bare: [6.4, .12] };
 
 /** A tree as a solid. */

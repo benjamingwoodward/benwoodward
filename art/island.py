@@ -1,85 +1,26 @@
-"""The island: where everything is, how high the ground is, and what it is made of.
+"""The island, worked out from a layout: where everything is, how high the ground is, and what it is made of.
 
-    python island.py          works out the ground again and writes build/island.npz and build/plan.png
+    python island.py          writes build/island.npz and build/plan.png
 
-Import it from a place to build on the ground: `from island import ground, road_at, PLACES`.
-Plan coordinates are meters: x east, y north. The island is about 145 x 122 m.
+The layout is layout.json, or what the variable LAYOUT names. layout.py makes it, and lay.py reads it. Import the island from a place: `from island import ground, road_at, region`.
+Plan coordinates are meters: x east, y north, z up. The grid covers -160..160 both ways.
 """
-import glob, json, math, os
+import glob, hashlib, json, math, os, sys
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD = os.path.join(HERE, 'build')
-SIZE, N = 160., 512                                   # the grid covers -80..80 both ways
+HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(HERE, 'build'); sys.path.append(HERE)
+import lay
+SIZE, N = 320., 1024                                   # 31 cm per point, as before
 SEA = 0.
-
-# The coast, counterclockwise from the south. The notch in the west is the river that the town stands on.
-COAST = [(0, -64), (16, -63), (25, -65.2), (33, -67), (41.5, -64), (48, -58.4), (53.6, -53.4), (56.6, -47), (56.4, -40.8), (59.8, -36.6), (65.6, -33.6), (70, -28), (72.6, -19), (72.6, -10), (70.2, -1), (69.6, 8), (71.4, 17), (69.8, 25),
-         (66.6, 31), (67, 37), (70.6, 43), (70.2, 49.6), (65, 52.6), (58.6, 50), (52, 46.8), (45.4, 48.6), (38, 54.6), (30, 57.4), (22.6, 56), (17.4, 52.6), (14.6, 55.8), (11.4, 61.6), (4.4, 65), (-3.6, 62.6), (-10, 58.2), (-19, 56.8), (-28, 55.4), (-36.4, 51.8),
-         (-44, 50.6), (-51.6, 46.6), (-58.2, 39.6), (-65, 30), (-71.5, 16), (-73, 0), (-71, -15), (-66.6, -27), (-67, -35), (-63.4, -42.4), (-59.4, -44), (-57.8, -38.6), (-55.6, -33), (-53.6, -24), (-54, -10), (-54, 4), (-52.5, 15), (-48.5, 23.5), (-44, 25), (-41.3, 18),
-         (-40.6, 6), (-40.6, -8), (-40.6, -20), (-40, -32), (-34, -43), (-24, -51), (-12, -59)]
-
-# The road is a life in order. x, y, height, half width, surface.
-ROAD = [(3, -51.5, 1.8, 2.7, 'dirt'), (12, -52, 1.8, 2.7, 'dirt'), (24, -50.5, 1.8, 2.6, 'dirt'), (36, -45.5, 1.9, 2.6, 'dirt'), (47, -37, 2.0, 2.6, 'dirt'), (55, -25.5, 2.2, 2.6, 'dirt'), (59.5, -11.5, 2.4, 2.6, 'dirt'),
-        (60, 3, 2.6, 2.6, 'dirt'), (56.5, 17, 3.0, 2.6, 'asphalt'), (48.5, 29, 3.4, 2.6, 'asphalt'), (37, 38, 3.9, 2.6, 'asphalt'), (24, 43.5, 4.4, 2.6, 'asphalt'), (9, 46, 4.6, 2.6, 'asphalt'),
-        (-7, 45.5, 4.5, 2.6, 'asphalt'), (-22, 42.5, 4.0, 2.6, 'asphalt'), (-36, 37.5, 3.3, 2.6, 'snow'), (-49, 30, 2.6, 2.6, 'snow'), (-58, 19, 2.1, 2.6, 'snow'), (-61.5, 6, 1.9, 2.6, 'snow'), (-61.5, -6, 1.9, 2.6, 'snow'),
-        (-59.5, -15, 2.1, 2.5, 'snow'), (-54, -21, 2.6, 2.4, 'cobble'), (-47.2, -22.4, 3.0, 2.3, 'cobble'), (-40.5, -21.6, 2.6, 2.4, 'cobble'), (-33, -19, 2.5, 2.4, 'cobble'), (-27, -14.5, 3.1, 2.2, 'cobble'), (-23.6, -7, 4.2, 2.1, 'cobble'),
-        (-22.6, 1.5, 5.5, 2.1, 'cobble'), (-21.4, 10, 7.0, 2.1, 'cobble'), (-15.5, 17.5, 8.4, 2.4, 'cobble'), (-6.5, 22, 9.1, 2.5, 'asphalt'), (4, 23.3, 9.8, 2.5, 'asphalt'), (14, 20, 10.5, 2.5, 'asphalt'), (21, 12, 11.2, 2.5, 'asphalt'),
-        (22.8, 1.5, 11.9, 2.5, 'asphalt'), (18.5, -8.5, 12.6, 2.5, 'asphalt'), (10, -14.5, 13.3, 2.5, 'asphalt'), (-.5, -14.5, 14.0, 2.4, 'asphalt'), (-8, -8, 14.9, 2.4, 'dirt'), (-8.5, .5, 15.7, 2.4, 'dirt'), (-3, 5.6, 16.2, 2.4, 'dirt')]
-# Other lanes. They join the road but are not part of the story's distance.
-LANES = dict(south=[(-31, -23.5, 2.3, 1.7, 'snow'), (-24, -34, 1.9, 1.6, 'snow'), (-14, -42.5, 1.8, 1.6, 'dirt'), (-4, -49, 1.8, 1.8, 'dirt'), (3, -51.5, 1.8, 2, 'dirt')],
-             river=[(-35.6, -18, 2.4, 1.6, 'cobble'), (-35.9, -8, 2.5, 1.5, 'cobble'), (-35.6, 2, 2.7, 1.5, 'cobble'), (-33.5, 9, 3.6, 1.5, 'cobble'), (-28, 11, 5.4, 1.5, 'cobble'), (-22, 9.5, 6.9, 1.6, 'cobble')])
-
-# Melt water runs from the spring to the head of the river. x, y, water level, half width.
-STREAM = [(6.5, 31.2, 4.75, .7), (0, 31, 4.5, .8), (-8, 30.4, 4.0, .8), (-16, 29.6, 3.4, .8), (-24, 28.2, 2.6, .9), (-32, 26.6, 1.5, 1.0), (-39, 25.2, .5, 1.2), (-44.5, 23.5, .02, 1.8)]
-
-# Flat ground for the places: x, y, turn in degrees, width, depth, height, and how far the edge takes to blend out.
-PLACES = dict(
-    start=dict(at=(6, -56.5), rz=0, w=24, d=7, h=1.75, soft=3, age='', season='spring'),
-    child=dict(at=(35, -32), rz=0, w=21, d=13, h=1.95, soft=5, age='0 to 8', season='spring'),
-    shed=dict(at=(47.5, -5), rz=0, w=13, d=22, h=2.4, soft=4, age='8 to 15', season='summer'),
-    shop=dict(at=(42.5, 19), rz=37, w=17, d=10, h=3.2, soft=4, age='15', season='summer'),
-    hack=dict(at=(10, 36), rz=0, w=32, d=8, h=4.6, soft=3, age='15, 19 and 22', season='autumn'),
-    forest=dict(at=(-33, 32.4), rz=24, w=13, d=5, h=3.1, soft=3, age='20 to 22', season='winter'),
-    west=dict(at=(-67, 1), rz=0, w=5, d=32, h=1.7, soft=2, age='20 to 22', season='winter'),
-    river=dict(at=(-38, -5), rz=0, w=6, d=31, h=2.2, soft=1.2, age='20 to 22', season='winter'),
-    market=dict(at=(-31, -20.5), rz=0, w=13, d=9, h=2.45, soft=2.5, age='20 to 22', season='winter'),
-    church=dict(at=(-28.5, 19.5), rz=0, w=14, d=11, h=8.1, soft=3, age='20 to 22', season='winter'),
-    spring=dict(at=(6, 28.2), rz=0, w=17, d=6, h=9.6, soft=3.5, age='22', season='thaw'),
-    redo=dict(at=(21.8, -15.4), rz=38, w=17, d=9, h=12.5, soft=3, age='22', season='autumn'),
-    top=dict(at=(3, -1.5), rz=0, w=12, d=11, h=16.3, soft=3, age='now', season='winter'),
-    sauna=dict(at=(-23, -45), rz=-35, w=11, d=7, h=1.5, soft=3, age='20 to 22', season='winter'))
-
-
-def spline(P, step=.5, closed=False):
-    """Even steps along a smooth curve through P. Extra columns are carried along."""
-    P = np.asarray(P, float); n = len(P); out = []
-    for i in range(n if closed else n - 1):
-        a, b, c, d = (P[(i + j) % n] if closed else P[min(max(i + j, 0), n - 1)] for j in (-1, 0, 1, 2)); t = np.linspace(0, 1, 40, endpoint=False)[:, None]
-        q = .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - 3 * c + d - a) * t ** 3); q[:, 2:] = b[2:] + (c[2:] - b[2:]) * (t * t * (3 - 2 * t)); out.append(q)
-    out.append(P[:1] if closed else P[-1:]); Q = np.concatenate(out); s = np.r_[0, np.cumsum(np.hypot(*np.diff(Q[:, :2], axis=0).T))]; k = np.arange(0, s[-1], step); return np.stack([np.interp(k, s, Q[:, j]) for j in range(Q.shape[1])], 1), k
+lay.N = N
+LAYOUT = os.environ.get('LAYOUT') or os.path.join(HERE, 'layout.json')
+SURFACES = ['grass', 'hay', 'dirt', 'asphalt', 'cobble', 'snow', 'sand', 'rock']
 
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def mix(a, b, t): return a + (b - a) * t
 def blur(v, r):
     k = np.exp(-(np.arange(-3 * r, 3 * r + 1) / r) ** 2 / 2); k /= k.sum(); return np.convolve(np.pad(v, 3 * r, mode='edge'), k, 'valid')
-
-SURFACES = ['grass', 'hay', 'dirt', 'asphalt', 'cobble', 'snow', 'sand', 'rock']
-_numbers = lambda P: [(x, y, h, w) for x, y, h, w, _ in P]
-road, road_s = spline(_numbers(ROAD)); road[:, 2] = blur(road[:, 2], 7); LENGTH = float(road_s[-1])
-_at = [float(road_s[np.argmin(np.hypot(road[:, 0] - p[0], road[:, 1] - p[1]))]) for p in ROAD]
-def road_surface(s): return ROAD[max(i for i, v in enumerate(_at) if v <= s + 1e-6)][4]
-lanes = {k: spline(_numbers(v)) for k, v in LANES.items()}
-stream, _ = spline(STREAM); stream[:, 2] = blur(stream[:, 2], 5)
-
-def road_at(s, side=0):
-    """The road s meters from the start: x, y, height and the turn (degrees) that makes +y point along it. side > 0 is the driver's right."""
-    i = np.clip(s / .5, 0, len(road) - 1.001); j = int(i); f = i - j; p = road[j] * (1 - f) + road[j + 1] * f; a, b = road[max(j - 2, 0)], road[min(j + 3, len(road) - 1)]; t = math.atan2(b[1] - a[1], b[0] - a[0])
-    return float(p[0] + math.sin(t) * side), float(p[1] - math.cos(t) * side), float(p[2]), math.degrees(t) - 90
-
-def plots():
-    """What each place adds to the ground: plots/<place>.json with pads and surfaces."""
-    return {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(os.path.join(HERE, 'plots', '*.json')))}
+spline = lay.spline
 
 def noise(x, y, scale, seed=0, octaves=4):
     """Soft bumps between -1 and 1."""
@@ -88,80 +29,179 @@ def noise(x, y, scale, seed=0, octaves=4):
         g = r.rand(64, 64); u, v = x / scale + 100 + r.rand() * 9, y / scale + 100 + r.rand() * 9; i, j = np.floor(u).astype(int), np.floor(v).astype(int); a, b = u - i, v - j; a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b); G = lambda p, q: g[p % 64, q % 64]
         out = out + amp * (mix(mix(G(i, j), G(i + 1, j), a), mix(G(i, j + 1), G(i + 1, j + 1), a), b) * 2 - 1); scale /= 2.03; amp *= .5
     return out / 1.9
+def inside_box(X, Y, p, grow=0): return lay.box(X, Y, p, grow)
 
-def inside_box(X, Y, p, grow=0):
-    """Distance outside a turned rectangle (0 inside)."""
-    a = math.radians(p.get('rz', 0)); dx, dy = X - p['at'][0], Y - p['at'][1]; u, v = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
-    return np.hypot(np.maximum(np.abs(u) - p['w'] / 2 - grow, 0), np.maximum(np.abs(v) - p['d'] / 2 - grow, 0))
+# ---------- the Finnish block: the west of the first island, moved as one piece ----------
+OLD = json.load(open(os.path.join(HERE, 'old.json')))
+def old(name): return OLD[name]
+_raw = json.load(open(LAYOUT)); _land = {k: v for k, v in _raw.items() if k not in ('name', 'idea', 'discoveries', 'opening', 'start', 'summit')}; _land['regions'] = [{k: v for k, v in r.items() if k not in ('ring', 'name', 'use')} for r in _raw['regions']]
+STAMP = hashlib.md5(json.dumps(_land, sort_keys=True).encode()).hexdigest()[:10]      # which land this is (words and rings do not count): everything measured on the ground has to come from the same one
+BLOCK = next((p for p in _raw['road'] if isinstance(p, dict)), None); BRIDGE = (-47.2, -22.4)      # the point of the old island that the block turns around
+def from_old(x, y):
+    """A point of the Finnish town, from the first island to this one."""
+    a = math.radians(BLOCK.get('turn', 0)); u, v = np.asarray(x, float) - BRIDGE[0], np.asarray(y, float) - BRIDGE[1]; return BLOCK['at'][0] + u * math.cos(a) - v * math.sin(a), BLOCK['at'][1] + u * math.sin(a) + v * math.cos(a)
+def to_old(x, y):
+    a = math.radians(BLOCK.get('turn', 0)); u, v = np.asarray(x, float) - BLOCK['at'][0], np.asarray(y, float) - BLOCK['at'][1]; return BRIDGE[0] + u * math.cos(a) + v * math.sin(a), BRIDGE[1] - u * math.sin(a) + v * math.cos(a)
+FOOTPRINT = [(-90, -62), (-22, -62), (-14.5, -47), (-16, -30), (-15, -16), (-13.5, -4), (-14, 10), (-12, 24), (-17, 34), (-20, 47), (-26, 72), (-90, 72)]          # the part of the old island that comes along, in its own coordinates
 
-def seasons(X, Y):
-    """How much of each season a point has: spring, summer, autumn, winter (adds up to 1)."""
-    wob = noise(X, Y, 15, 5) * 3.4; a = np.degrees(np.arctan2(Y - 1, X - 1)) + wob * 2.2; r = np.hypot(X - 1, Y - 1)            # 0 east, 90 north, -90 south
-    winter = np.maximum(smooth(-13, -21, X + wob * .8 - np.maximum(Y - 30, 0) * .28), smooth(14.8, 12.6, r + wob * .5) * .92); winter = np.maximum(winter, smooth(9, 0, np.hypot(X + 5, Y - 21) - 6 + wob * .5) * .8)
-    spring = smooth(-24, -36, a) * (X > -30); autumn = smooth(38, 52, a) * (Y > 0); mid = smooth(27, 23, r); autumn = np.maximum(autumn, mid * .75); spring = spring * (1 - mid); summer = np.clip(1 - spring - autumn, 0, 1)
-    rest = 1 - winter; t = spring + summer + autumn + 1e-9; return spring / t * rest, summer / t * rest, autumn / t * rest, winter
+def plots():
+    """What each place adds to the ground: build/plots/<place>.json with pads and surfaces, in coordinates of this island."""
+    return {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(os.path.join(BUILD, 'plots', '*.json')))}
+
+L = lay.expand(json.load(open(LAYOUT)))
+_nums = lambda P: [(p[0], p[1], p[2], p[3] if len(p) > 3 else 2.6) for p in P]
+ROAD = [tuple(p[:4]) + ((p[4] if len(p) > 4 else 'asphalt'),) for p in L['road']]; LANES = {k: [tuple(p[:3]) + (p[3] if len(p) > 3 else 1.6, p[4] if len(p) > 4 else 'dirt') for p in v] for k, v in L.get('lanes', {}).items()}
+COAST = [tuple(c[:2]) for c in L['coast']]; LAKES = L.get('lakes', []); REGIONS = L['regions']; ORDER = lay.ORDER
+road, road_s = spline(_nums(ROAD)); road[:, 2] = blur(road[:, 2], 9); LENGTH = float(road_s[-1])
+def _along(P):                                         # where the points of the road lie on it, each after the one before, because the road may come close to itself
+    out, i = [], 0
+    for p in P: d = np.hypot(road[i:, 0] - p[0], road[i:, 1] - p[1]); near = np.flatnonzero(d < d.min() + .6); i += int(near[0]); out.append(float(road_s[i]))
+    return out
+_at = _along(ROAD)
+def road_surface(s): return ROAD[max([i for i, v in enumerate(_at) if v <= s + 1e-6] or [0])][4]
+lanes = {k: spline(_nums(v)) for k, v in LANES.items()}
+for _r, _ in lanes.values(): _r[:, 2] = blur(_r[:, 2], 7)
+def bridges():
+    """Where the main road or a lane is carried over something, as (name, first point, last point of the line). The bridge of the Finnish block is a place of its own."""
+    out = []
+    for b in L.get('bridges', []):
+        R = road if b['on'] == 'road' else lanes[b['on']][0]; i, j = sorted(int(np.argmin(np.hypot(R[:, 0] - b[k][0], R[:, 1] - b[k][1]))) for k in ('from', 'to')); m = R[(i + j) // 2]
+        if not (BLOCK and math.hypot(m[0] - BLOCK['at'][0], m[1] - BLOCK['at'][1]) < 6): out.append((b['on'], i, j))
+    return out
+stream = np.array([[400., 400, -5, .5], [401, 400, -5, .5], [402, 400, -5, .5], [403, 400, -5, .5]])             # this island has no stream yet. The engine wants one, so it lies far out under the sea
+
+def _on(R, s, side):
+    i = np.clip(s / .5, 0, len(R) - 1.001); j = int(i); f = i - j; p = R[j] * (1 - f) + R[j + 1] * f; a, b = R[max(j - 2, 0)], R[min(j + 3, len(R) - 1)]; t = math.atan2(b[1] - a[1], b[0] - a[0])
+    return float(p[0] + math.sin(t) * side), float(p[1] - math.cos(t) * side), float(p[2]), math.degrees(t) - 90
+def road_at(s, side=0):
+    """The road s meters from the start: x, y, height and the turn (degrees) that makes +y point along it. side > 0 is the driver's right."""
+    return _on(road, s, side)
+def lane_at(name, s, side=0): return _on(lanes[name][0], s, side)
+def lane_length(name): return float(lanes[name][1][-1])
+def near(x, y): d = np.hypot(road[:, 0] - x, road[:, 1] - y); i = int(np.argmin(d)); return float(road_s[i]), float(d[i])
+def region(id): return next(r for r in REGIONS if r['id'] == id)
+def ring_s(id): return near(*region(id)['ring'])[0]
+def found(id): return next(f for f in L['discoveries'] if f['id'] == id)['at']
+
+# ---------- what grows and lies in a climate ----------
+# season: which trees and leaves stand there (see look/trees/dress.js). ground: shares of the surfaces. color: from and to, the broad color of grass. The engine takes more than a little blue in it for snow
+CLIMATES = dict(
+    coast=dict(season='spring', ground=dict(grass=.92, hay=.08), color=('#6b9650', '#9cb964')),
+    spring=dict(season='spring', ground=dict(grass=1), color=('#5f8a45', '#93b45c')),
+    summer=dict(season='summer', ground=dict(grass=.6, hay=.4), color=('#8c9a48', '#c6ab58')),
+    winter=dict(season='winter', ground=dict(snow=1), color=('#dfe7f4', '#f6f8fc')),
+    alpine=dict(season='thaw', ground=dict(grass=1), color=('#5e8650', '#8fa85c')),
+    campus=dict(season='autumn', ground=dict(grass=.45, hay=.55), color=('#8a7a3c', '#b98445')),
+    desert=dict(season='autumn', ground=dict(sand=.8, hay=.2), color=('#a5803e', '#c99a55')),
+    night=dict(season='summer', ground=dict(grass=.9, hay=.1), color=('#5d7a48', '#83955a')),
+    city=dict(season='summer', ground=dict(grass=.85, hay=.15), color=('#6f8550', '#a08a4c')),
+    summit=dict(season='late', ground=dict(grass=.7, hay=.3), color=('#7f8350', '#a8915a')))
+KINDS = list(CLIMATES)
+PLACES = {}                                            # what the engine knows about places: a box and a season. One entry per region and one per place of the Finnish block
+for _r in REGIONS: PLACES[_r['id']] = dict(at=tuple(_r['at']), rz=_r.get('rz', 0), w=_r['w'], d=_r['d'], h=_r['h'], soft=_r.get('soft', 4), season=CLIMATES[_r.get('climate', 'spring')]['season'])
+if BLOCK:
+    _t = BLOCK.get('turn', 0)
+    for _k, _v in dict(forest=((-33, 32.4), 24, 13, 5, 3.1), west=((-67, 1), 0, 5, 32, 1.7), river=((-38, -5), 0, 6, 31, 2.2), town=((-26, -2), 0, 16, 36, 4), church=((-28.5, 19.5), 0, 14, 11, 8.1), sauna=((-23, -45), -35, 11, 7, 1.5)).items(): PLACES[_k] = dict(at=tuple(float(v) for v in from_old(*_v[0])), rz=_v[1] + _t, w=_v[2], d=_v[3], h=_v[4], season='winter')
+
+def climates(X, Y, S=None):
+    """How much of each climate a point has (adds up to 1), in the order of KINDS."""
+    from scipy.spatial import cKDTree
+    wob = noise(X, Y, 14, 5) * 3; W = np.zeros((len(KINDS),) + X.shape); D, i = cKDTree(road[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1)); D, S = D.reshape(X.shape), road_s[i].reshape(X.shape)
+    def put(o, kind): W[KINDS.index(kind)] += np.exp(-np.clip(o + wob, -20, 400) / 5.)
+    for r in REGIONS:
+        for p in [r] + r.get('pads', []): put(inside_box(X, Y, p), r.get('climate', 'spring'))
+    order = sorted(((near(*r['ring'])[0], r) for r in REGIONS if 'ring' in r), key=lambda t: t[0]); own = {('market', 'arctic'): 316, ('arctic', 'mountains'): 527, ('mountains', 'crossroads'): 672, ('crossroads', 'desert'): 822, ('desert', 'hackathon'): 934}; cuts = [own.get((a[1]['id'], b[1]['id']), (a[0] + b[0]) / 2) for a, b in zip(order, order[1:])]; k = np.searchsorted(cuts, S)      # where one climate ends, as the pictures want it
+    for n, (_, r) in enumerate(order): put(np.where(k == n, D + 5, 390), r.get('climate', 'spring'))
+    return W / W.sum(0)
 
 def build():
     from scipy import ndimage; from scipy.spatial import cKDTree; from PIL import Image, ImageDraw
-    c = (np.arange(N) + .5) / N * SIZE - SIZE / 2; X, Y = np.meshgrid(c, c)                                                     # row 0 is the south edge
-    k = 4; im = Image.new('L', (N * k, N * k)); coast, _ = spline(COAST, .5, True); ImageDraw.Draw(im).polygon([((x + SIZE / 2) / SIZE * N * k, (y + SIZE / 2) / SIZE * N * k) for x, y in coast], fill=255); m = np.array(im) > 127
-    d = (ndimage.distance_transform_edt(m) - ndimage.distance_transform_edt(~m)) * SIZE / N / k; shore = d.reshape(N, k, N, k).mean((1, 3))      # meters in from the water's edge
-    shore = shore + noise(X, Y, 7, 3) * .7 * smooth(1, 6, np.abs(X + 47))                                                        # the river keeps straight banks
-    # the hill in the middle
-    r = np.hypot((X - 1) / 1.04, (Y - 1) / .97) + noise(X, Y, 13, 1) * 1.5; hill = np.interp(r, [0, 8, 11, 16, 21, 26, 31, 36, 42, 60], [16.3, 16.2, 15.4, 13.3, 10.7, 7.7, 5.0, 3.3, 2.4, 1.9]); hill += 2.4 * smooth(26, 44, Y) * smooth(-34, -16, X) * smooth(46, 30, X)
-    town = 1.75 + .22 * np.maximum(X + 40, 0) * (.3 + np.clip((Y + 24) / 40, 0, 1.05)); w = smooth(-9.5, -17, X) * smooth(-30, -22, Y) * smooth(31, 23, Y); land = mix(hill, town, w)
-    land += noise(X, Y, 9, 2) * .42 * smooth(2, 12, shore) + noise(X, Y, 2.6, 8, 2) * .06
-    cliff = smooth(18, 40, Y) * smooth(-46, -26, X) * smooth(62, 48, X); beach = smooth(26, 40, X) * smooth(-34, -46, Y); quay = smooth(-56.5, -54.5, X) * smooth(-38, -40.2, X) * smooth(-46, -36, Y)
-    ramp = mix(mix(np.interp(shore, [-9, -3, 0, 2.5, 7], [-4.5, -1.6, -.12, .75, 1]), np.interp(shore, [-6, -1.2, 0, 1.6, 3], [-4.5, -2.6, -.6, .92, 1]), cliff), np.interp(shore, [-14, -4, 0, 5, 11], [-4.5, -1.0, -.05, .45, 1]), beach); ramp = mix(ramp, np.interp(shore, [-3.5, -1.2, 0, 1.0, 2], [-3.4, -1.7, -.35, .80, 1]), quay)
-    h = np.where(ramp > 0, land * np.clip(ramp, 0, 1), ramp)
-    # flat ground for places, then the road and lanes cut into it
-    all_plots = plots()
-    for p in list(PLACES.values()) + [q for v in all_plots.values() for q in v.get('pads', [])]: o = inside_box(X, Y, p); h = mix(h, p['h'], smooth(p.get('soft', 3), 0, o) * smooth(-.6, 1.4, shore))
-    def carve(h, R, soft):
-        D, i = cKDTree(R[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1), distance_upper_bound=14); ok = np.isfinite(D); i = np.where(ok, i, 0); D = np.where(ok, D, 99.).reshape(N, N); i = i.reshape(N, N); edge = D - R[i, 3]
-        t = smooth(soft, .25, edge); return mix(h, R[i, 2], t), edge, i
-    over_water = (np.abs(X + 47.2) < 7.0) & (np.abs(Y + 22) < 9)                                                                       # the bridge has its own deck
-    for R, _ in lanes.values(): h2, _, _ = carve(h, R, 3.2); h = np.where(over_water, h, h2)
-    h2, edge, idx = carve(h, road, 5.2); h = np.where(over_water & (shore < 1.2), h, h2)
-    D, i = cKDTree(stream[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1), distance_upper_bound=6); ok = np.isfinite(D); i = np.where(ok, i, 0).reshape(N, N); D = np.where(ok, D, 99.).reshape(N, N) - stream[i, 3]
-    h = np.where(h > stream[i, 2] - .35, mix(h, np.minimum(h, stream[i, 2] - .35 + np.maximum(D, 0) * .9), smooth(2.6, .2, D)), h); wet = smooth(1.0, .1, D)
+    I = lay.Island(LAYOUT); X, Y, h, shore = I.X, I.Y, I.h.copy(), I.shore.copy(); step = SIZE / N
+    # the Finnish block brings its own ground: heights, banks and what lies on them, just as they are today
+    inside = np.zeros((N, N)); A = dict(np.load(os.path.join(HERE, 'first', 'build', 'island.npz')))
+    if BLOCK:
+        k = 2; im = Image.new('L', (N * k, N * k)); ImageDraw.Draw(im).polygon([tuple((v + SIZE / 2) / SIZE * N * k for v in from_old(*p)) for p in FOOTPRINT], fill=255); m = np.array(im).reshape(N, k, N, k).mean((1, 3)) > 127
+        inside = smooth(0, 5, ndimage.distance_transform_edt(m) * step); U, V = to_old(X, Y); ok = (np.abs(U) < 79) & (np.abs(V) < 79); inside = inside * ok
+        def take(a, cval=0.): u, v = (V + 80) / 160 * 512 - .5, (U + 80) / 160 * 512 - .5; return ndimage.map_coordinates(a.astype(float), [u, v], order=1, mode='nearest')
+        ho, so, eo, Wo = take(A['h']), take(A['shore']), take(A['edge']), np.stack([take(w) for w in A['W']])
+        h = np.where(inside > 0, mix(h, ho, inside), h)
+        w = smooth(2.5, 0, np.maximum(np.abs(X + 4.75) - 9.25, np.abs(Y + 42.5) - 13)); h = np.where(w > 0, np.minimum(h, mix(h, I.h, w)), h); h = h + w * .24 * np.tanh(h / .06)     # around the cabin the chapter lays its own snow with footprints in it: the ground of the plan, which lies a little lower. A small bank of snow at the water
+        t_ = np.clip(((X - 25.6) + (Y + 48.3)) / 2 / 4.4, 0, 1); w = smooth(1.9, 1.1, np.hypot(X - 25.6 - 4.4 * t_, Y + 48.3 - 4.4 * t_)); h = np.where((w > 0) & (h > 2.02), mix(h, 2.02, w), h)     # a bank of snow in the alley hid the crosswalk behind the market
+        shore = mix(shore, so, inside * smooth(12, 6, np.abs(so)))
+    # the road as it lies on the ground. Where it is carried by a bridge, there is ground of its own below
+    firm = ~I.skip; near_ = cKDTree(road[firm][:, :2]); lies = np.flatnonzero(firm); D0, i0 = near_.query(np.stack([X.ravel(), Y.ravel()], 1)); i0 = lies[i0].reshape(N, N); edge = D0.reshape(N, N) - road[i0, 3]; gy, gx = np.gradient(h, step); slope = np.hypot(gx, gy)
     # what the ground is made of: eight weights per point
-    W = np.zeros((8, N, N)); sp, su, au, wi = seasons(X, Y); gy, gx = np.gradient(h, SIZE / N); slope = np.hypot(gx, gy)
-    W[0] = sp + su * .55 + au * .35; W[1] = su * .45 + au * .65; W[5] = wi
+    C = climates(X, Y); W = np.zeros((8, N, N))
+    for c, w in zip(KINDS, C):
+        for kind, share in CLIMATES[c]['ground'].items(): W[SURFACES.index(kind)] += w * share
     def paint(kind, t):
         nonlocal W; j = SURFACES.index(kind); W = W * (1 - t); W[j] += t
-    paint('sand', smooth(5.5, 2.0, shore + noise(X, Y, 5, 12) * 1.2) * (1 - cliff) * (1 - .75 * wi) * (1 - quay)); paint('rock', smooth(.72, 1.05, slope + noise(X, Y, 2.2, 13) * .22)); paint('rock', cliff * smooth(3.4, 1.8, shore))
-    paint('rock', wet * .8)
-    for v in all_plots.values():
+    c = lambda name: C[KINDS.index(name)]; rough = noise(X, Y, 9, 41); fine = noise(X, Y, 3.4, 42); broad = noise(X, Y, 22, 43)
+    paint('snow', c('alpine') * smooth(.18, .42, rough + .35 * fine + (h - 15) * .03)); paint('rock', c('alpine') * smooth(.34, .52, noise(X, Y, 6, 44)) * .9)
+    paint('dirt', c('desert') * smooth(.12, .4, broad + .4 * fine)); paint('rock', c('desert') * smooth(.40, .55, noise(X, Y, 5, 45)))
+    paint('rock', c('summit') * smooth(.05, .32, rough + .3 * fine)); paint('snow', c('summit') * smooth(.02, .35, broad + .5 * fine + (h - h.max() + 6) * .06))
+    paint('rock', c('night') * smooth(.30, .5, rough)); paint('dirt', (c('night') + c('city')) * smooth(.28, .5, broad + .3 * fine) * .8); paint('dirt', c('coast') * smooth(.35, .6, rough) * .7)
+    cold = c('winter'); low = smooth(3.2, 1.7, h); beach = smooth(5.5, 2.0, shore + noise(X, Y, 5, 12) * 1.2) * low
+    paint('sand', beach * (1 - .75 * cold)); paint('rock', smooth(.72, 1.05, slope + noise(X, Y, 2.2, 13) * .22)); paint('rock', (1 - low) * smooth(3.4, 1.8, shore))
+    for w in LAKES: o = lay.lake(X, Y, w); paint('sand' if not w.get('frozen') else 'snow', smooth(2.2, .6, o + noise(X, Y, 3, 46) * .8) * .9)
+    for r in REGIONS:                                  # flat ground where a region stands: what people walk on
+        ways = dict(harbor='cobble', city='asphalt', hackathon='asphalt', market='dirt').get(r['id'])
+        if ways:
+            for p in [r] + r.get('pads', []): paint(ways, smooth(1.4, -.4, inside_box(X, Y, p) + noise(X, Y, 1.7, 21) * .5) * (.9 if ways != 'dirt' else .6))
+    # what the pictures ask for: a dark mouth of rock before the snow, closed snow in the whole bowl, dark shoulders along the highway, no tall grass where the climbers stand
+    ds, is_ = cKDTree(road[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1)); ds, sr = ds.reshape(X.shape), road_s[is_].reshape(X.shape); low_ = np.abs(h - road[is_, 2].reshape(X.shape)) < 9
+    deep = np.flatnonzero((road_s > 262) & (road_s < 345)); dc, ic = cKDTree(road[deep, :2]).query(np.stack([X.ravel(), Y.ravel()], 1)); dc, ic = dc.reshape(X.shape), deep[ic].reshape(X.shape); under = (dc < 20) & (np.abs(h - road[ic, 2]) < 11)    # the bridge crosses the canyon: below it the road above is nearer on the plan
+    ds, sr, low_ = np.where(under, dc, ds), np.where(under, road_s[ic], sr), low_ | under; bowl = smooth(300, 330, sr + rough * 5) * smooth(533, 523, sr) * low_ * smooth(48, 40, ds)
+    paint('rock', smooth(292, 301, sr + fine * 3) * smooth(530, 520, sr) * low_ * smooth(20, 14, ds) * (sr < 340)); grit = smooth(294, 302, sr) * smooth(332, 318, sr) * low_ * smooth(9, 5, ds + rough * 3) * smooth(-.1, .3, fine) * smooth(.55, .3, slope) * .8; paint('dirt', grit); paint('asphalt', grit * .55)
+    paint('snow', bowl * smooth(.78, .52, slope + noise(X, Y, 2.2, 13) * .12) * np.clip(smooth(309, 327, sr + 7 * fine + 4 * rough), 0, 1))
+    dark = smooth(921, 927, sr) * smooth(1064, 1058, sr) * smooth(15.5, 13.5, ds + rough * 1.2) * low_; paint('dirt', dark); paint('asphalt', dark * .62); paint('rock', dark * smooth(.0, .35, rough) * .6)
+    g_ = inside_box(X, Y, region('mountains')); tall = (W[0] + W[1]) * smooth(2.5, .5, g_); paint('dirt', tall * smooth(.1, -.25, broad + .3 * fine)); paint('snow', (W[0] + W[1]) * smooth(2.5, .5, g_))
+    camp = next((p for p in region('mountains').get('pads', []) if p.get('name') == 'basecamp'), None)
+    if camp: o = inside_box(X, Y, camp); green = W[0] + W[1]; paint('snow', green * smooth(6, 3.5, o)); paint('dirt', smooth(.7, -.4, o + noise(X, Y, 1.7, 21) * .4))
+    if BLOCK: W = np.where(inside > 0, mix(W, Wo, smooth(.25, .85, inside)), W)
+    import sight                                       # and the circles in which a chapter wants nothing to grow
+    for cx, cy, cr in sight.bare(): near_ground = smooth(cr + .5, cr - .3, np.hypot(X - cx, Y - cy) + fine * .3); green = W[0] + W[1]; paint('snow', near_ground * green * c('winter')); paint('dirt', near_ground * (W[0] + W[1]) * (1 - c('winter')))
+    for v in plots().values():
         for q in v.get('surfaces', []): o = inside_box(X, Y, q) if 'w' in q else np.hypot(X - q['at'][0], Y - q['at'][1]) - q['r']; paint(q['kind'], smooth(q.get('soft', .6), 0, o + noise(X, Y, 1.7, 21) * q.get('soft', .6) * .4) * q.get('k', 1))
-    fray = noise(X, Y, 1.6, 17) * .30
+    if os.path.exists(os.path.join(BUILD, 'occupied.npz')):      # under chapters that stand on grass there is bare ground, or the blades would grow through their floors
+        far = np.load(os.path.join(BUILD, 'occupied.npz'))['far']; green = W[0] + W[1]; paint('dirt', smooth(.45, 0, far + noise(X, Y, 1.7, 21) * .15) * smooth(.3, .7, green) * (1 - inside)) if far.shape == X.shape else print('occupied.npz belongs to another grid')
+    fray = noise(X, Y, 1.6, 17) * .30; at = np.stack([X.ravel(), Y.ravel()], 1)
     for k_, (R, S) in lanes.items():
-        D, i = cKDTree(R[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1), distance_upper_bound=9); ok = np.isfinite(D); i = np.where(ok, i, 0).reshape(N, N); D = np.where(ok, D, 99.).reshape(N, N); names = [min(LANES[k_], key=lambda p: math.hypot(p[0] - a[0], p[1] - a[1]))[4] for a in R]
+        D, i = cKDTree(R[:, :2]).query(at, distance_upper_bound=9); ok = np.isfinite(D); i = np.where(ok, i, 0).reshape(N, N); D = np.where(ok, D, 99.).reshape(N, N); names = [min(LANES[k_], key=lambda p: math.hypot(p[0] - a[0], p[1] - a[1]))[4] for a in R]
         for kind in sorted(set(names)): on = np.array([n == kind for n in names])[i]; paint(kind, smooth(.35, -.25, D - R[i, 3] + fray) * on)
-    kinds = np.array([road_surface(s) for s in road_s]); 
+    idx = i0; kinds = np.array([road_surface(s) for s in road_s])
     for kind in sorted(set(kinds)): on = blur((kinds == kind).astype(float), 5)[idx]; paint(kind, smooth(.35 if kind != 'dirt' else .6, -.25, edge + fray * (1 if kind == 'dirt' else .25)) * on)
-    os.makedirs(BUILD, exist_ok=True); np.savez(os.path.join(BUILD, 'island.npz'), h=h.astype('f4'), shore=shore.astype('f4'), W=W.astype('f4'), edge=edge.astype('f4'), season=np.stack([sp, su, au, wi]).astype('f4'))
+    # the broad color of the ground, in linear light. ground.py adds warm and cool patches
+    os.makedirs(BUILD, exist_ok=True); np.savez(os.path.join(BUILD, 'island.npz'), h=h.astype('f4'), shore=shore.astype('f4'), W=W.astype('f4'), edge=edge.astype('f4'), climate=C.astype('f4'), block=inside.astype('f4'), stamp=STAMP)
     # a plan to look at
     col = np.array([[128, 158, 84], [205, 178, 104], [176, 146, 112], [92, 90, 98], [150, 142, 134], [240, 244, 250], [224, 206, 164], [150, 146, 140]], float); rgb = np.tensordot(W, col, (0, 0)); light = np.clip(.80 + (-gx * .5 - gy * .5) * .55, .45, 1.25); rgb = np.where((h > -.1)[..., None], rgb * light[..., None], np.stack([40 + 20 * np.exp(shore / 6), 70 + 50 * np.exp(shore / 6), 96 + 50 * np.exp(shore / 6)], -1))
-    im = Image.fromarray(np.clip(rgb, 0, 255).astype('u1')[::-1]).resize((1024, 1024), Image.LANCZOS); g = ImageDraw.Draw(im); q = lambda x, y: ((x + SIZE / 2) / SIZE * 1024, (SIZE / 2 - y) / SIZE * 1024)
+    im = Image.fromarray(np.clip(rgb, 0, 255).astype('u1')[::-1]).resize((1536, 1536), Image.LANCZOS); g = ImageDraw.Draw(im); q = lambda x, y: ((x + SIZE / 2) / SIZE * 1536, (SIZE / 2 - y) / SIZE * 1536)
     for n, p in PLACES.items(): a = math.radians(p['rz']); g.polygon([q(p['at'][0] + u * p['w'] / 2 * math.cos(a) - v * p['d'] / 2 * math.sin(a), p['at'][1] + u * p['w'] / 2 * math.sin(a) + v * p['d'] / 2 * math.cos(a)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], outline=(230, 60, 20)); g.text(q(p['at'][0] - 3, p['at'][1] + 1), n, fill=(20, 20, 20))
-    for s in range(0, int(LENGTH), 25): x, y, z, _ = road_at(s); a, b = q(x, y); g.ellipse((a - 3, b - 3, a + 3, b + 3), fill=(244, 81, 30)); g.text((a + 5, b - 5), f'{s}', fill=(0, 0, 0))
-    im.save(os.path.join(BUILD, 'plan.png')); print(f'road {LENGTH:.0f} m, highest {h.max():.1f} m, land {(h > 0).mean() * SIZE * SIZE:.0f} m2')
+    for s in range(0, int(LENGTH), 50): x, y, z, _ = road_at(s); a, b = q(x, y); g.ellipse((a - 3, b - 3, a + 3, b + 3), fill=(244, 81, 30)); g.text((a + 5, b - 5), f'{s}', fill=(0, 0, 0))
+    im.save(os.path.join(BUILD, 'plan.png')); print(f'{os.path.basename(LAYOUT)}: road {LENGTH:.0f} m, highest {h.max():.1f} m, land {(h > 0).mean() * SIZE * SIZE:.0f} m2')
 
 _grid = {}
 def _load():
-    if not _grid: _grid.update(np.load(os.path.join(BUILD, 'island.npz')))
+    if not _grid:
+        _grid.update(np.load(os.path.join(BUILD, 'island.npz')))
+        if str(_grid.get('stamp')) != STAMP and not os.environ.get('ANY'): _grid.clear(); raise SystemExit(f'build/island.npz belongs to another map than {LAYOUT}: run build.sh --all')
     return _grid
 def sample(a, x, y):
     """Read a grid at plan points, smoothly."""
-    u, v = np.clip((np.asarray(x, float) + SIZE / 2) / SIZE * N - .5, 0, N - 1.001), np.clip((np.asarray(y, float) + SIZE / 2) / SIZE * N - .5, 0, N - 1.001); i, j = u.astype(int), v.astype(int); f, g = u - i, v - j
+    n = a.shape[-1]; u, v = np.clip((np.asarray(x, float) + SIZE / 2) / SIZE * n - .5, 0, n - 1.001), np.clip((np.asarray(y, float) + SIZE / 2) / SIZE * n - .5, 0, n - 1.001); i, j = u.astype(int), v.astype(int); f, g = u - i, v - j
     return (a[j, i] * (1 - f) + a[j, i + 1] * f) * (1 - g) + (a[j + 1, i] * (1 - f) + a[j + 1, i + 1] * f) * g
+def _read(k, x, y): v = sample(_load()[k], x, y); return float(v) if np.ndim(v) == 0 else v
 def ground(x, y):
     """Height of the ground at a plan point (numbers or arrays)."""
-    v = sample(_load()['h'], x, y); return float(v) if np.ndim(v) == 0 else v
-def from_shore(x, y): v = sample(_load()['shore'], x, y); return float(v) if np.ndim(v) == 0 else v
+    return _read('h', x, y)
+def from_shore(x, y): return _read('shore', x, y)
 def from_road(x, y):
     """Meters from the edge of the main road. Negative on it."""
-    v = sample(_load()['edge'], x, y); return float(v) if np.ndim(v) == 0 else v
+    return _read('edge', x, y)
+def season_at(x, y):
+    """The season of a point, as look/trees wants it."""
+    C = _load()['climate']; return CLIMATES[KINDS[int(np.argmax([float(sample(c, x, y)) for c in C]))]]['season']
 
-if __name__ == '__main__': build()
+if __name__ == '__main__':
+    if '--stamp' in sys.argv: print(STAMP)
+    else: build()

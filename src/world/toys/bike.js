@@ -9,7 +9,7 @@ const LEANS = { s: 351.2, side: -1.75, tip: .17 };     // where it waits for the
 const CALLS = [345.5, 363];                            // road meters between which the car lets it start
 const ENDS = 456, BESIDE = -1.1;                       // the road meter where it stops, right in front of the barrier, and how far to the right of the middle
 const TALLER = 1.3;                                    // larger than a real one, or nobody would see it from behind the car
-const WHEEL = .35, BASE = 1.06, TILT = 15.7 * Math.PI / 180;                 // meters: the radius of a wheel, and from axle to axle; how far its fork leans back. See art/places/toys_bike.py
+const WHEEL = .35, BASE = 1.06, TILT = 15.7 * Math.PI / 180;                 // meters: the radius of a wheel, and from axle to axle; how far its fork leans back. See art/first/places/toys_bike.py
 const LEAD = 5, FASTER = .25;                          // meters in front of the middle of the car, where it likes to ride, and so much more for each m/s of the car
 const FASTEST = 13.5, STARTS = 4.6, BRAKES = 7;        // m/s and m/s²
 const EDGE = 1.7;                                      // meters: how far to the side it rides, over there where the car is not

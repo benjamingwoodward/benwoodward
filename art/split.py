@@ -11,17 +11,16 @@ A file is a table with one row per corner, written column by column. Neighbors a
 difference from the one before it, which gzip squeezes well. Positions come in steps of 2 mm and baked light in 64 steps:
 the eye cannot tell, and the files get a third smaller.
 
-Writes public/world/places.json, places/<name>.big.bin, places/<name>.fine.bin and land.bin.
+Writes into build/world: places.json, places/<name>.big.bin, places/<name>.fine.bin and land.bin.
 """
 import hashlib, gzip, json, os, sys, zlib
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(HERE, 'build'); WEB = os.path.join(HERE, '..', 'public', 'world')
+HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.path.join(HERE, 'build'); WEB = os.environ.get('WEB') or os.path.join(HERE, 'build', 'world')
 STEP, CLOSE_STEP = .002, .0005                          # positions are multiples of this, in meters. The second is for the car, which is seen from very close
 LIGHT = 63                                              # steps of baked light
 REACH, FULL = 14., 30000                                # a piece is not larger than this many meters or triangles
 WIDE, FEW = 130., 6000                                  # unless it has only a few triangles, like the rocks along the road: every piece costs a call to the graphics card
-EXAMPLE = 'test'                                        # places/test.py only shows how a place is built, it is not part of the island
 
 
 # ---------- reading a pack ----------
@@ -71,7 +70,7 @@ def columns(P, X, F, step):
     out += [b for k in range(9) for b in split_bytes(differences(X[:, k]), 1)]                           # gloss, glow, normal, material, color
     for k in (10, 14):                                  # light from the sky and from lamps: green, then how red and blue differ from it
         c = np.round(X[:, k:k + 3] / 255 * LIGHT).astype(np.int64); out += split_bytes(differences(c[:, 1]), 1) + split_bytes(c[:, 0] - c[:, 1], 1) + split_bytes(c[:, 2] - c[:, 1], 1)
-    r = lambda v: [round(float(a), 4) for a in v]; return out + split_bytes(zig(differences(F.ravel())), 3), dict(nv=len(P), ni=F.size, lo=r(lo), hi=r(P.max(0)))
+    r = lambda v: [round(float(a), 4) for a in v]; return out + split_bytes(zig(differences(F.ravel())), 3), dict(nv=len(P), ni=F.size, lo=r(lo), hi=r(P.max(0))), used
 
 def write(name, data):
     """The old file stays until the new one is complete, because somebody may read it at any moment."""
@@ -92,9 +91,14 @@ def later(name):
     """Does the page load this only when something asks for it?"""
     f = os.path.join(BUILD, name + '.json'); return os.path.exists(f) and bool(json.load(open(f)).get('later'))
 
-def place(name):
+def place(name, step=None):
     J = json.load(open(os.path.join(WEB, 'models', name + '.json'))); u = np.frombuffer(gzip.decompress(open(os.path.join(WEB, 'models', name + '.bin'), 'rb').read()), np.uint8)
-    step = CLOSE_STEP if name == 'defender' else STEP; nodes = {}; found = dict(big=[], fine=[])
+    step = step or (CLOSE_STEP if name == 'defender' else STEP); nodes = {}; found = dict(big=[], fine=[])
+    f = os.path.join(WEB, 'models', name + '.sw.npz'); S = dict(np.load(f)) if os.path.exists(f) else {}; can = {}
+    def share(id, part, k, used):                       # the light that can go out (see shares in bake.py), with the numbers that the corners have in this piece. For state.py
+        if not len(S.get(id + '|at', ())): return
+        new = np.full(max(used.max(), S[id + '|at'].max()) + 1, -1, np.int64); new[used] = np.arange(len(used)); a, b = new[S[id + '|at']], new[S[id + '|row']]
+        if (a >= 0).any(): can.update({f'{part}|{k}|at': a[a >= 0], f'{part}|{k}|base': S[id + '|base'][a >= 0], f'{part}|{k}|row': b[b >= 0], f'{part}|{k}|grp': S[id + '|grp'][b >= 0], f'{part}|{k}|rgb': S[id + '|rgb'][b >= 0]})
     for id, n in J['nodes'].items():
         nodes[id] = {k: n[k] for k in ('at', 'rot', 'parent')}
         if not n.get('nv'): continue
@@ -103,12 +107,13 @@ def place(name):
         for part, on in (('big', ~small), ('fine', small)):
             if not on.any(): continue
             T = F[on]; nodes[id][part] = []; whole = id != 'static' or alone(name)                        # what moves stays in one piece
-            for t in pieces(P[T].mean(1) if whole else middles(P, T, REACH), 1e9 if whole else REACH): cols, head = columns(P, X, T[t], step); nodes[id][part].append(len(found[part])); found[part].append((cols, head))
+            for t in pieces(P[T].mean(1) if whole else middles(P, T, REACH), 1e9 if whole else REACH): cols, head, used = columns(P, X, T[t], step); share(id, part, len(found[part]), used); nodes[id][part].append(len(found[part])); found[part].append((cols, head))
     out = dict(step=step, nodes=nodes, **(dict(alone=True) if alone(name) else {}), **(dict(later=True) if later(name) else {}))
     for part, list_ in found.items():
         if list_: out[part] = dict(save(f'places/{name}.{part}.bin', [b''.join(c) for c in zip(*(cols for cols, _ in list_))]), pieces=[head for _, head in list_])
+    os.makedirs(os.path.join(WEB, 'places'), exist_ok=True); np.savez(os.path.join(WEB, 'places', name + '.sw.npz'), groups=S.get('groups', np.array([], str)), **can)
     say = lambda part: f"{part} {sum(p['ni'] for p in out[part]['pieces']) // 3:7d} triangles in {len(out[part]['pieces']):2d} pieces, {out[part]['bytes'] // 1024:4d} KB" if part in out else f'no {part}'
-    print(f"{name:10s} {say('big')}   {say('fine')}"); return dict(out, **{k: J[k] for k in ('windows', 'lamps', 'panels', 'solids', 'spots', 'floors')})
+    print(f"{name:10s} {say('big')}   {say('fine')}"); return dict(out, **{k: J[k] for k in ('windows', 'lamps', 'panels', 'solids', 'spots', 'floors')}, **(dict(acts=J['acts']) if J.get('acts') else {}))
 
 def curve(x, y, bits=10):
     """Numbers along a Hilbert curve: neighbors on the ground become neighbors in the file."""
@@ -134,6 +139,8 @@ def land():
 def attempt(name):
     """A broken pack must not stop the others: the island also runs without it."""
     try: return place(name)
+    except AssertionError: pass                                                                          # something longer than 131 m, for example the road to the next island: coarser steps carry it
+    try: return place(name, STEP * 8)
     except Exception as problem: print(f'{name:10s} LEFT OUT, it cannot be read: {problem!r}')
 
 def finished():
@@ -142,7 +149,7 @@ def finished():
 
 def main(names):
     """names: the places to do again, all of them if the list is empty."""
-    have = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, 'models')) if f.endswith('.json') and f[:-5] != EXAMPLE); old = finished()
+    have = sorted(f[:-5] for f in os.listdir(os.path.join(WEB, 'models')) if f.endswith('.json')); old = finished()
     new = {n: attempt(n) for n in have if not names or n in names or n not in old}; ground = land()
     places = {**finished(), **new}; places = {n: places[n] for n in have if places.get(n)}               # read again, because somebody else may have finished a place in the meantime
     index = json.dumps(dict(land=ground, places=places), separators=(',', ':')).encode(); write('places.json', index)

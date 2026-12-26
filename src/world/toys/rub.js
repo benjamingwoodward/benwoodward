@@ -9,7 +9,7 @@ import { makeSoft } from '../soft.js';
 import { touching } from '../solids.js';
 import { clamp, mix } from './moves.js';
 
-const WIDE = 2.3, DEEP = 1.16, HIGH = .6;              // meters, see art/places/toys_drawing.py. Its wide side is as wide as the bumper
+const WIDE = 2.3, DEEP = 1.16, HIGH = .6;              // meters, see art/first/places/toys_drawing.py. Its wide side is as wide as the bumper
 const HOME = { s: 48.2, side: 2.9 }, RUBBED = [{ s: 45.9, side: 4.5, r: 1.8 }, { s: 47.2, side: 4.1, r: 2 }];               // where it lies, and what it has rubbed out before anybody came: a stripe that leads from the ring to it
 const FROM = 46.8, TO = 61, LEFT = -6, RIGHT = 5.2;  // the stretch of the road that it stays on, in road meters and in meters to the right of the middle
 const WAKES = 40, SEEN = 22;                           // meters from the car: it is awake, and it shows what it can do

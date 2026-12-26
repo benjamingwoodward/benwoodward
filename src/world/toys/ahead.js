@@ -1,7 +1,7 @@
 // The road to the next island is not built yet. It is drawn in the air behind the barrier at the summit, see ../look/drawing/next.js. This reads where it runs, for those who go on even so.
 import { clamp, mix } from './moves.js';
 
-const ROAD = .3;                                       // the lines that a pen begins before this share of its time are the road, those after it the island, see SHARE in art/places/next.py
+const ROAD = .3;                                       // the lines that a pen begins before this share of its time are the road, those after it the island, see SHARE in art/next.py
 
 /**
  * next: the mesh called `next island`, as soon as it has its lines. Every row of its list is one piece of a line: both ends, each with the meters along the line, and then its weight,
