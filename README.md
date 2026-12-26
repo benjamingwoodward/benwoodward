@@ -57,6 +57,8 @@ The first "Start" of a visit is a short film: in from the sea, past the towers o
 
 There is a ring on the road in every chapter. The first time, the car brakes by itself and stands on it, and the camera leaves it for a view of the place. `src/world/views.js` fits these views to wide and to upright windows, `src/world/scenic.js` finds a way to them past houses and trees, and `src/world/arrival.js` decides when they come and go. A new press on a key, a pull, a tap, the wheel, Escape or "Drive on" drives on, and the camera comes back behind the car.
 
+Most rings have a moment: a drawing gets up, a parcel slides into the trunk, a door opens in the snow. What moves by itself is written beside its model (`K.act` in `art/chapters/place.py`), and `src/world/acts.js` runs it by the clock of the ring, `src/world/clock.js`. What has to know more, such as the two lanterns that keep their distance from the car, has a module in `src/world/places/`. A place somebody has seen stays the way they left it.
+
 "Drive for me" (`src/world/auto.js`) takes the car from the start to the summit in just under five minutes. How fast it goes where, and how long it stands at each ring, is in `src/data/chapters.ts` as well. Whoever touches the keys has the wheel again.
 
 At the summit the whole road lights up in gold behind the car. After the last words the camera rises over the island, and out on the sea a pen draws the next one (`src/world/look/drawing/next.js`).

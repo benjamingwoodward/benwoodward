@@ -31,14 +31,14 @@ export const views: View[] = [
   {
     id: "market",
     ...painting("market"),
-    tone: "#a3a7a4",
+    tone: "#979f9f",
     caption: "The first shop, as it stands on the island.",
     alt: "Painted summer morning on Ben Woodward’s island: a small shop with a striped awning, parcels on a red slide, a depot with a sign that reads $10,000, and a black car on the road",
   },
   {
     id: "arctic",
     ...painting("arctic"),
-    tone: "#696e84",
+    tone: "#606981",
     caption: "The island’s own Finland, on a winter night.",
     alt: "Painted winter night on Ben Woodward’s island: a small wooden town with red houses by the water, lit windows and snow on the roofs, northern lights above it, and a black car on the bridge",
   },

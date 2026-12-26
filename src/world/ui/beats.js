@@ -10,6 +10,8 @@ const ROWS = 4;                                        // a line that takes more
 const NEAR = 10;                                       // meters around the last ring, where the drive ends
 const TITLE = { soon: 1.5, stays: 2.6 };               // seconds: when the name of a chapter stands there, after the car has come into it, and for how long
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+/** The last two words stay together: no word stands alone in the last row. */
+const tied = text => text.replace(/ (\S+)$/, '\u00a0$1');
 
 /** Seconds that a line needs. In a hurry, when others wait already, it is a little less, but still enough to read it once. */
 export const readable = (text, hurry = false) => { const words = text.split(/\s+/).length; return hurry ? clamp(.9 + words * .22, 1.7, 6) : clamp(1.3 + words * .29, 2.6, 8); };
@@ -30,8 +32,8 @@ export function makeBeats(hud, { chapters, clock, changed, aloud }) {
       line.shows = partOf(line, waiting.length > 0);
       slot.dataset.kind = line.title ? 'title' : line.big ? 'big' : 'small';
       years.textContent = line.years ?? '';
-      words.textContent = line.shows;
-      if (line.short && line.shows !== line.short && slot.offsetHeight > (ROWS + .5) * parseFloat(getComputedStyle(slot).lineHeight)) words.textContent = line.shows = line.short;
+      words.textContent = line.title ? line.shows : tied(line.shows);
+      if (line.short && line.shows !== line.short && slot.offsetHeight > (ROWS + .5) * parseFloat(getComputedStyle(slot).lineHeight)) words.textContent = tied(line.shows = line.short);
       if (!line.title) aloud(line.shows);
     }
     slot.classList.toggle('on', !!line);
