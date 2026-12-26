@@ -1,5 +1,6 @@
 // How a line becomes a thin glowing ribbon that keeps its width on the screen: the shaders for ribbons.js, and the inside of the trees on the sheet.
 import { ARRIVED } from './arrival.js';
+import { RISEN } from './rise.js';
 import { ON_SHEET, SHEET } from './sheet.js';
 
 /** On the sheet, outlines are seen when they are so many times smaller than what is seen in the landscape. */
@@ -33,9 +34,9 @@ float closer(float up, float middle) { return up * 1.12 * sqrt(1. - uUpward.y * 
 
 export const VERTEX = /* glsl */`
 attribute vec4 from, to, line;
-uniform vec3 uLine; uniform float uPx, uDrawn, uSeen, uHalo;
+uniform vec3 uLine; uniform float uPx, uDrawn, uSeen, uHalo, uStands;
 varying vec4 vInk, vRibbon, vWay; flat varying float vKind;
-${ARRIVED}${ON_SHEET}${TREE}${RIBBON}
+${ARRIVED}${RISEN}${ON_SHEET}${TREE}${RIBBON}
 vec3 unfold(float n) {
   vec2 e = vec2(mod(n, 64.), floor(n / 64.)) / 31. - 1.; vec3 v = vec3(e.x, 1. - abs(e.x) - abs(e.y), e.y);
   if (v.y < 0.) v.xz = (1. - abs(v.zx)) * vec2(v.x < 0. ? -1. : 1., v.z < 0. ? -1. : 1.);
@@ -46,8 +47,8 @@ void main() {
   float kind = mod(line.z, 8.), rest = floor(line.z / 8.), seed = mod(rest, 128.) / 127.; rest = floor(rest / 128.);
   float weight = mod(rest, 128.) / 127., begin = floor(rest / 128.) / 127., whole = line.x;
   float air = uSeen < .5 ? uSheet : uSeen - 1., shown = uSeen < .5 ? 1. : uSeen < 1.5 ? 1. - uSheet : uSheet * uDrawn * onSheet(from.xyz);   /* air: 1 for a line of the sheet, 0 for one of the landscape */
-  vec3 A = (modelMatrix * vec4(from.xyz, 1.)).xyz, B = (modelMatrix * vec4(to.xyz, 1.)).xyz; vec2 way = vec2(from.w, to.w);
-  if (kind == 4.) { B = A + uRight * to.y + uUpward * to.z; A += uRight * from.w + uUpward * to.x; way = vec2(0., whole); }         /* writing lies in the plane of the sheet */
+  float own; vec3 A = risen((modelMatrix * vec4(from.xyz, 1.)).xyz, uStands, own), B = kind == 4. ? A : risen((modelMatrix * vec4(to.xyz, 1.)).xyz, uStands); vec2 way = vec2(from.w, to.w); if (uStands < .5) own = 1.; if (own <= 0.) return;
+  if (kind == 4.) { B = A + (uRight * to.y + uUpward * to.z) * own; A += (uRight * from.w + uUpward * to.x) * own; way = vec2(0., whole); }         /* writing lies in the plane of the sheet */
 
   /* While a place draws itself, a pen pulls every line from its start to its end. From the air most lines are too short for that, so there they only appear. */
   bool slow = uDrawn < 1. && uSeen < 1.5; float pen = slow ? whole * clamp((uDrawn - begin * .75) / .25, 0., 1.) : whole * 2. + 1.; if (pen <= way.x && slow) return;
@@ -79,7 +80,7 @@ void main() {
   look *= mix(vec2(1.), vec2(.75, .50), smoothstep(45., 150., far));                                  /* the farther away, the finer the pen */
   look = mix(look * vec2(sharp, 1.), page * vec2(uPen, 1.), air);
   float most = max(inkA.x, inkB.x), wide = look.x, strong = look.y * most * shown * smoothstep(1., 1.7, size * mix(1., more * mix(1., ${SMALLER}, outline), air)); if (strong <= 0.) return;
-  strong *= ink.x / most;                                                                            /* where only one end has ink, the line runs out toward the other */
+  strong *= ink.x / most * smoothstep(0., .25, own);                                                                            /* where only one end has ink, the line runs out toward the other */
 
   /* the pen runs a little past every corner */
   vec3 D = normalize(B - A); float past = kind == 0. || kind == 3. ? min(sharp * pixel * 11., whole * .08) * (.3 + .7 * seed) * weight * (1. - air) : 0.;
@@ -117,10 +118,10 @@ export const FILL = {
   vertexShader: /* glsl */`
 attribute vec4 from, to, line;
 uniform float uPx;
-${ARRIVED}${ON_SHEET}${TREE}
+${ARRIVED}${RISEN}${ON_SHEET}${TREE}
 void main() {
   gl_Position = vec4(2., 2., 2., 1.); vec3 P = from.xyz; if (uSheet < .5 || line.w <= 0. || onSheet(P) < .5 || inkAt(P).x < .5 || line.y * uPx * ${SMALLER} * upright() <= distance(P, cameraPosition)) return;
-  vec2 q = position.x < .5 ? vec2(from.w, to.x) : position.x < 1.5 ? to.yz : vec2(0., line.w);
+  float own; P = risen(P, 2., own); if (own <= 0.) return; vec2 q = position.x < .5 ? vec2(from.w, to.x) : position.x < 1.5 ? to.yz : vec2(0., line.w); q *= own;
   vec4 v = viewMatrix * vec4(P + uRight * q.x + uUpward * q.y, 1.), c = projectionMatrix * v, z = projectionMatrix * vec4(v.xy, v.z + closer(q.y, line.w), 1.); c.z = z.z / z.w * c.w; gl_Position = c;
 }`,
   fragmentShader: /* glsl */`uniform float uDrawn; ${SHEET} void main() { gl_FragColor = vec4(fromScreen(sheet(0.)), uDrawn * (uSheet * 2. - 1.)); }`,

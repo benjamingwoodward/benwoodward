@@ -1,0 +1,24 @@
+---
+// The first picture of the page: the sheet that Ben drew as a child, traced in chalk. The island is drawn on the next stretch of the same paper, see Lead.astro.
+// Upright windows show both machines, the sign without its words and the battery, because the rest would be too small. Style: ui/drawing.css.
+import { strokes, words, type Group } from "../../data/childhood-drawing";
+import { drawn, written } from "../../lib/pencil";
+
+/** Lines of the same strength are one path. */
+const paths = (...groups: Group[]) => {
+  const all = new Map<number, string>();
+  for (const [group, strength, d] of [...strokes.map(line => [line[0], line[1], drawn(line)] as const), ...words.map(word => [word[0], word[1], written(word)] as const)])
+    if (groups.includes(group)) all.set(strength, (all.get(strength) ?? "") + d);
+  return [...all].map(([strength, d]) => ({ strength, d }));
+};
+/** box: what the window sees of the sheet, in pixels of the photo. from: the right side of the battery, where the pencil begins. aside: so far the battery has moved, to fit beside the machines. */
+const wide = { box: [130, 40, 1080, 1120], from: [817, 1052] }, tall = { box: [150, 55, 840, 735], aside: [126, -432] }, from = tall.aside.map((v, k) => wide.from[k] + v);
+---
+<div class="sketch">
+  <svg class="wide" viewBox={wide.box.join(" ")} data-from={wide.from.join(" ")}>
+    <g id="sketch-machines">{paths("v1", "v2", "sign").map(({ strength, d }) => <path d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}</g>
+    <g id="sketch-battery">{paths("battery").map(({ strength, d }) => <path d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}</g>
+    {paths("warning", "parts", "wires").map(({ strength, d }) => <path d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}
+  </svg>
+  <svg class="tall" viewBox={tall.box.join(" ")} data-from={from.join(" ")}><use href="#sketch-machines" /><use href="#sketch-battery" x={tall.aside[0]} y={tall.aside[1]} /></svg>
+</div>

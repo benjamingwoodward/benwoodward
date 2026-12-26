@@ -1,5 +1,6 @@
 // Lit windows: the brightest and thickest paint in the picture. A few dabs tell of a room: curtains, a lamp, a plant, or the candles of a Nordic winter.
 import * as T from 'three';
+import { RISEN } from './drawing/rise.js';
 import { BRUSH, GLASS } from './materials.js';
 import { dice, rgb } from './painter.js';
 
@@ -78,9 +79,9 @@ export function makePanes(kit, room = 1600) {
 /** A warm or a dark pane. The water mirrors it too. */
 const paneMaterial = ({ U, GLSL }) => new T.ShaderMaterial({
   uniforms: U,
-  vertexShader: /* glsl */`${GLSL.ARRIVED}
+  vertexShader: /* glsl */`${GLSL.ARRIVED}${RISEN}
     uniform float uSheet; attribute vec4 pane; varying vec4 vPane; varying vec2 vUv; varying vec3 vP, vN;
-    void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * vec3(0., 0., 1.));
+    void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); w.xyz = risen(w.xyz, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * vec3(0., 0., 1.));
       /* on the sheet, a window that is only drawn lies on top of the lines around it, as on the page */
       vec3 e = (viewMatrix * w).xyz; float far = length(e); e *= 1. - uSheet * step(arrived(vP, .5), .5) * (.4 + .003 * far) / far;
       vPane = pane; vUv = uv; gl_Position = projectionMatrix * vec4(e, 1.); }`,

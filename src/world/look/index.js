@@ -164,8 +164,8 @@ export async function createLook(stage) {
     },
     /** Has the skies of these road meters composed before all others, because they will be needed out of order. */
     foresee: meters => { sky.ready([...new Set(meters.flatMap(s => hoursAt(HOURS, s)))]); },
-    /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. next: a pen begins to draw the next island. */
-    arrival, arrive: arrival.arrive, finish: drawing.finish, next: drawing.next,
+    /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. next: a pen begins to draw the next island. rise: see drawing/rise.js. */
+    arrival, arrive: arrival.arrive, finish: drawing.finish, next: drawing.next, rise: drawing.rise,
     dispose() { for (const thing of [drawing, atlas, coat, noise, under, many, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
   };
 }

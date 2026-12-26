@@ -11,6 +11,7 @@ import { opening, START } from '../data/chapters.ts';
 import { makeArrival } from './arrival.js';
 import { across, down, shotOf } from './flights.js';
 import { LANE } from './island.js';
+import { RISES } from './look/drawing/rise.js';
 import { ageAt, story } from './story.js';
 import { makeTouch } from './touch.js';
 
@@ -30,7 +31,7 @@ const HOME = 9;                                        // meters around the star
 const GREETS = 5.8;                                    // seconds after which the first flight has come to the two cars
 const LEAVES = 1.6;                                    // seconds before its end from which on nobody has to skip a flight any more
 const DRAWS = 9;                                       // seconds after the last words begin: a pen starts to draw the next island, while the camera comes to rest
-const RISES = 4.8;                                     // seconds that the view of the last ring stays with the last words, until the camera rises
+const STAYS = 4.8;                                     // seconds that the view of the last ring stays with the last words, until the camera rises
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };                   // hands off
 const FIT = .3;                                        // seconds after a change of the window in which the camera is at its new place at once
 const CRAWL = .05;                                     // m/s: slower than this the car stands
@@ -93,10 +94,13 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     for (const { id, s } of story) if (tale.reached.has(id)) { const { x, z } = road.at(s); look.arrive(x, z, PAINTED); }
   }
 
-  /** The drawing on the sheet has faded away. Until then the island behind it looked exactly the same, so nothing was allowed to move. */
+  /** The plan on the page has faded away. Until then the island behind it lay there just as flat, so nothing was allowed to move. Now it rises. */
   function uncover() {
+    const { rise } = island.look, { x, z } = island.car;
     clear = true;
-    paint();
+    rise.begin(x, z);
+    island.stage.tell('stirs', RISES);
+    if (rise.stands) paint();                          // else see update
     if (!inAir()) island.look.arrive('sea');           // the water has its paint from the first flight on, wherever the car is
   }
 
@@ -161,6 +165,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   /** From the air onto the road. again: from the start of it. */
   function begin(again = false) {
     if (state !== 'island' && state !== 'end') return;
+    if (state === 'island' && !clear) return hud.wish('drive');                                 // the pencil still draws the road. As soon as it is done, this is called again
     if (!inAir()) return stay();
     if (again) return jump(story[0].id, false, true);
     if (state === 'end') turnRound();
@@ -179,6 +184,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   /** To another chapter: from the map, or once more to the start. The car stands a little before the ring, and the camera flies behind it. */
   function jump(id, itself = alone, home = false) {
     if (state === 'loading') return;
+    if (!clear) return hud.wish(`jump ${id}`);
     const { auto, camera, car, overview } = island, air = inAir();
     auto.stop();
     arrival.leave();
@@ -388,7 +394,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       letDrive(false);
       island.auto.on('start', () => { letDrive(true); tell('auto'); });
       island.auto.on('stop', () => letDrive(false));
-      if (state === 'loading') { island.stage.complete.then(whole); return; }                  // also when the graphics card was away for a moment: the island that is there now counts
+      if (state === 'loading') { island.look.rise.lie(); island.stage.complete.then(whole); return; }                  // also when the graphics card was away for a moment: the island that is there now counts
       island.look.finish?.();                          // the drawing was complete already
       if (state === 'fly') go('drive'); else if (state === 'end') island.overview.rise(shotOf(island.camera));
       if (clear) uncover();
@@ -426,8 +432,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       hud.rests(arrival.holds && chase.there > 0 && tale.current !== summit && !auto.active);
       beats.update(state === 'end' ? 0 : dt, at, { quiet: state !== 'drive' && !(state === 'fly' && greeted) || reading, auto: auto.active, speed: Math.abs(car.speed) });
       if (state === 'drive' && !reading && (beats.done || arrival.enough)) finish();
-      if (state === 'end' && (over += dt) > RISES && !risen) rise();
-      if (state === 'end' && over > (calm ? RISES : DRAWS)) island.look.next();
+      if (state === 'end' && (over += dt) > STAYS && !risen) rise();
+      if (state === 'end' && over > (calm ? STAYS : DRAWS)) island.look.next();
 
       hud.where(at.s);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
@@ -440,7 +446,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       island.follow(dt, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active, air }));
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
-      if (!finished && !inAir()) {
+      if (clear && finished === null && island.look.rise.stands) paint();
+      if (!finished && !inAir() && island.look.rise.stands) {
         island.paint();
         if (at.s > newest + TOUCH) { newest = at.s; sound.play('paint', { amount: .3 }); }
       }

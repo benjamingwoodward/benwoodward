@@ -8,18 +8,21 @@
 
   /* the shade under the words. How high it is and its curve are in the markup */
   .page .shade { position: absolute; z-index: -1; inset: 0; top: calc(var(--over) * -1); bottom: calc(-1 * var(--beyond-end)); --soft: var(--wide); }
-  &[data-live] .shade { opacity: 0; visibility: hidden; transition: opacity .6s ease-in-out, visibility 0s .6s; }          /* it lags a little behind the drawing. So at any moment both together are as dark as the island below them */
+  &[data-live] .shade { opacity: 0; visibility: hidden; transition: opacity .4s ease-in-out, visibility 0s .4s; }          /* it lags a little behind the drawing. So at any moment both together are as dark as the island below them */
 
   h1 { grid-area: name; font: var(--name); letter-spacing: -.02em; white-space: nowrap; }
   .page .disc { grid-area: disc; }
 
-  /* ---- the opening: the name, one button, one line and one way out. "Start" can be pressed from the first picture on, even while everything else is still loading ---- */
-  .page { grid-template: "name disc ." 1fr "name disc first" auto "name disc now" auto "name disc why" auto "name disc read" auto "name disc ." 1fr "soon soon soon" auto / minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 2.5em; }
+  /* ---- the opening: the name, one button, two sentences, what Ben does today, and one way out. The button can be pressed from the first picture on, even while everything else is still loading ---- */
+  .page { grid-template: "name disc ." 1fr "name disc first" auto "name disc now" auto "name disc why" auto "name disc read" auto "name disc ." 1fr / minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 2.5em; }
+  &:not([data-page]) .page { padding-bottom: calc(3em + var(--under)); }
   h1 { place-self: center end; margin-top: -.08em; font-size: min(5.25em, (50cqw - 11em) / 6.45); }          /* it has half of the window without the margin, the gap and half of the disc */
-  .first { grid-area: first; max-width: 21em; font: 300 1.5em/1.4167 var(--serif); letter-spacing: -.008em; text-wrap: pretty; > span { display: block; } }
-  .now { grid-area: now; max-width: 26em; margin-top: .75em; font: var(--reading); font-size: 1em; line-height: 1.5; font-variant-numeric: oldstyle-nums; color: var(--white-soft); text-wrap: pretty; }
+  .first { grid-area: first; font: 300 1.25em/1.4 var(--serif); letter-spacing: -.005em; text-wrap: pretty; > span { display: block; } }
+  @container (orientation: landscape) and (max-width: 72em) { .first { text-wrap: balance; > span { display: inline; } } }          /* no room for a line of its own for each sentence */
+  .now { grid-area: now; max-width: 26em; margin-top: .625em; font: var(--reading); font-size: 1em; line-height: 1.5; font-variant-numeric: oldstyle-nums; color: var(--white-soft); text-wrap: pretty; }
   .why { display: none; grid-area: why; margin-top: .4706em; font: var(--reading); font-size: 1.0625em; line-height: 1.4706; color: var(--white-soft); > span { display: inline-block; } }          /* it breaks between its two sentences */
-  .opening > .word { grid-area: read; justify-self: start; margin-top: .25em; margin-bottom: -.75em; }
+  .opening > .word, .answer { grid-area: read; justify-self: start; margin-top: .25em; margin-bottom: -.75em; }
+  .opening .disc { --large: calc(9.75 * var(--unit)); font-size: calc(1.3125 * var(--unit)); > span { line-height: 1.12; } }
 
   /* the ticks light up while the island loads, see Page.astro. --told: for those who want nothing to move */
   .opening .disc > svg { opacity: .38; transition: opacity .4s; }
@@ -35,69 +38,52 @@
   .opening .disc::after { content: ""; position: absolute; z-index: -1; top: 11%; right: 11%; bottom: 11%; left: 11%; border-radius: 50%; background: var(--white); transform: scale(.9); }
   &[data-ready] .opening .disc:not([data-chosen]):not(:active)::after { animation: breathe 2.4s ease-in-out 12; }
 
-  /* below them the sentence runs under its mark, like a film through its gate. Its place is always there, so nothing ever moves */
-  .soon { grid-area: soon; position: relative; --gate: 50%; --ends: 9.375em; height: 2.75em; margin: 1.375em calc(var(--edge) * -1) calc(1.375em + var(--under)); white-space: nowrap; pointer-events: none; }
-  .film { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: var(--fade); mask-image: var(--fade); --fade: linear-gradient(90deg, rgb(0 0 0 / 0), #000 var(--ends), #000 calc(100% - var(--ends)), rgb(0 0 0 / 0)); }
-  .film > div { position: absolute; inset: 0; opacity: .62; &:nth-child(2) { right: auto; width: var(--gate); overflow: hidden; opacity: 1; } }
-  .film .tale { position: absolute; top: 0; left: var(--gate); font-size: 1.375em; line-height: 2; text-wrap: nowrap; animation: told var(--clock) linear both; }
-  .film > :nth-child(2) .tale { left: 100%; }
-  .film sup { font-size: calc(.8125 * var(--unit)); }
-  .film .mark { position: absolute; top: .8125em; left: var(--gate); height: 1.5625em; margin: 0; }
-  /* the island is there: the road and the ticks run to their end (see opening.js), and the sentence goes */
-  &[data-loaded] .soon { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; }
-  &[data-ready] :is(.film, .lit, .routes) { display: none; }
+  /* the island is there: the road and the ticks have run to their end, see opening.js */
+  &[data-ready] :is(.lit, .routes) { display: none; }
 
   /* pressed while it is still loading: only the outline of the disc is left, and what happens next stands there until the drive begins by itself */
-  .answer { position: absolute; inset: 0; font: 300 1.375em/2 var(--serif); letter-spacing: -.005em; text-align: center; opacity: 0; }
+  .answer { visibility: hidden; opacity: 0; font: 300 1.125em/2.4445 var(--serif); letter-spacing: -.005em; transition: opacity .3s, visibility 0s .3s; }
   .opening .disc { transition: color .3s; &::before { border: 1.25px solid var(--white); transition: transform .4s var(--ease), background-color .3s; } }
   .opening .disc[data-chosen] { color: var(--white); &::before { background-color: transparent; transform: scale(.96); } &::after { opacity: 0; } }
-  &[data-wish] { .answer { opacity: 1; animation: come .3s; } .film { opacity: 0; } }
+  .opening > .word { transition: opacity .3s, visibility 0s; }
+  &[data-wish] { .answer { visibility: visible; opacity: 1; transition: opacity .3s; } .opening > .word { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; } }
   /* some visitors are asked first. Nothing is loaded for them until they say yes */
-  [data-state="ask"] > & :is(.lit, .film) { display: none; }
-  /* where nothing may move the ticks go by what has arrived */
-  @media (prefers-reduced-motion: reduce) { .film { display: none; } }
+  [data-state="ask"] > & .lit { display: none; }
 
   /* ---- upright phones and tablets ---- */
   @media (orientation: portrait) and (max-width: 62rem) {
     .page .shade { --soft: var(--tall); }
-    /* The opening is one column, like the title of a film. The island keeps 38 % of the window: --spare is what the words leave of the rest. The disc takes it, and what is more than the disc
-       needs goes into the gaps. So in low windows first the gaps give way, then the disc, and at last the sentence. --lines: so many has the line below the name */
-    &:not([data-page]) .page { grid-template: "name" auto "first" auto "now" auto "why" auto "disc" auto "read" auto "soon" auto / minmax(0, 1fr); justify-items: center; text-align: center;
-      --lines: 5.6; --below: 3.125; --spare: calc(62cqh - (100cqw - 2 * var(--edge)) / 6.6 - (1.5625 * var(--lines) + 3.5 + var(--below)) * var(--unit)); --air: clamp(0px, var(--spare) - 8.5 * var(--unit), 2 * var(--unit)); }
+    /* The opening is one column, like the title of a film. The picture keeps 38 % of the window: --spare is what the words leave of the rest. The disc takes it, and what is more than the disc
+       needs goes into the gaps. So in low windows first the gaps give way, then the disc, and at last the sentences. --lines: so high are they together */
+    &:not([data-page]) .page { grid-template: "name" auto "first" auto "now" auto "why" auto "disc" auto "read" auto / minmax(0, 1fr); justify-items: center; text-align: center; padding-bottom: calc(.5 * var(--unit) + .4 * var(--air) + var(--under));
+      --lines: 8.25; --spare: calc(62cqh - (100cqw - 2 * var(--edge)) / 6.6 - (var(--lines) + 4.75) * var(--unit)); --air: clamp(0px, var(--spare) - 7.875 * var(--unit), 2 * var(--unit)); }
     h1 { justify-self: center; margin: 0; font-size: min(4.5em, (100cqw - 2 * var(--edge)) / 6.6); }
-    .first { max-width: none; margin-top: calc(.35 * var(--unit) + .125 * var(--air)); font-size: 1.125em; line-height: 1.4444; text-wrap: balance; }
-    .now { max-width: 22em; margin-top: .5em; font-size: .9375em; line-height: 1.4667; text-wrap: balance; }
+    .first { margin-top: calc(.375 * var(--unit) + .125 * var(--air)); font-size: 1.1875em; line-height: 1.4211; text-wrap: balance; > span { display: inline; } }
+    .now { max-width: 22em; margin-top: .6em; font-size: .9375em; line-height: 1.5; text-wrap: balance; }
     .why { margin-top: .5em; font-size: 1em; line-height: 1.4375; }
-    .opening .disc { --large: clamp(6 * var(--unit), var(--spare), 8.5 * var(--unit)); margin-top: calc(.4 * var(--unit) + .425 * var(--air)); }
-    .opening > .word { justify-self: center; margin: calc(.125 * var(--air)) 0 0; }
-    .soon { --gate: 50%; --ends: 3.5em; justify-self: stretch; margin-top: calc(.125 * var(--air)); margin-bottom: calc(.375em + .2 * var(--air) + var(--under)); }
-    .film .tale, .answer { font-size: 1.25em; line-height: 2.2; }
+    .opening .disc { --large: clamp(5.75 * var(--unit), var(--spare), 7.875 * var(--unit)); margin-top: calc(.5 * var(--unit) + .4 * var(--air)); font-size: calc(var(--large) * .147); }
+    .opening > .word, .answer { justify-self: center; margin: calc(.125 * var(--air)) 0 0; }
   }
-  @container (orientation: portrait) and (max-width: 18em) { &:not([data-page]) .page { --lines: 8; } }
-  /* no room for the sentence. Whoever presses too early is answered where the line below the name stands */
-  @container (orientation: portrait) and (max-height: 33em) {
-    &:not([data-page]) .page { --below: .375; padding-bottom: calc(.375em + var(--under)); }
-    .film { display: none; }
-    .soon { grid-area: now; align-self: center; margin-top: 0; margin-bottom: 0; }
-    &[data-wish] .now { opacity: 0; }
-  }
-  @container (orientation: portrait) and (max-height: 27.5em) { &:not([data-page]) .page { --lines: 0; } .first, .now, .soon { display: none; } }
+  @container (orientation: portrait) and (max-width: 22.5em) { .first { font-size: 1.0625em; } .now { font-size: .875em; } }
+  @container (orientation: portrait) and (max-width: 18em) { &:not([data-page]) .page { --lines: 11; } }
+  /* no room for all of them: first today goes, then the sentences */
+  @container (orientation: portrait) and (max-height: 33em) { &:not([data-page]) .page { --lines: 5; } .now { display: none; } }
+  @container (orientation: portrait) and (max-height: 27.5em) { &:not([data-page]) .page { --lines: 0; } .first { display: none; } }
   /* ---- phones on their side ---- */
   @media (orientation: landscape) and (max-height: 30rem) {
     .page { column-gap: 1.5em; }
     .page .shade { top: calc(var(--side-over) * -1); --soft: var(--side); }
     h1 { font-size: min(5.25em, (50cqw - var(--edge) - 4.5em) / 6.7); }
-    .first { font-size: 1.125em; line-height: 1.3333; }
+    &:not([data-page]) .page { padding-bottom: calc(1em + var(--under)); }
+    .first { font-size: 1.0625em; line-height: 1.3333; }
     .now, .why { margin-top: .4em; font-size: .875em; line-height: 1.4286; }
-    .soon { --ends: 3.5em; height: 2.25em; margin-top: .25em; margin-bottom: calc(.5em + var(--under)); }
-    .film .tale, .answer { font-size: 1.125em; }
-    .film .mark { top: .5em; height: 1.25em; }
+    .opening .disc { --large: calc(6 * var(--unit)); font-size: calc(.9375 * var(--unit)); }
+    .opening > .word, .answer { margin-top: 0; margin-bottom: -.625em; font-size: 1em; }
   }
-  @media (orientation: landscape) and (max-height: 18.75rem) { .film { display: none; } }
 
   /* ---- where the island cannot run, or no script does, no button is there: reading is the one thing to do. A line says why ---- */
-  [data-state="off"] > & { .page .shade { opacity: 1; visibility: inherit; } .page .disc, .film { display: none; } .why { display: block; } }
-  @media (scripting: none) { .page .disc, .film { display: none; } }
+  [data-state="off"] > & { .page .shade { opacity: 1; visibility: inherit; } .page .disc { display: none; } .why { display: block; } }
+  @media (scripting: none) { .page .disc { display: none; } }
 }
 
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.045); } }

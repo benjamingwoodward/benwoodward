@@ -1,0 +1,106 @@
+---
+// The pencil. It sets off from the battery on the first sheet and draws a line to the right, and the paper slides along with it, until the line arrives at the road of
+// the island. From there it goes on along the road, see Road.astro. What it does here is worked out for the window of the visitor as soon as the page has both sheets.
+// Only transforms move, so all of it goes on while the scripts are busy with the island. Style: ui/drawing.css.
+import { LEAD } from "../../world/ui/telling.js";
+interface Props { /** Where the road begins on the plan, for wide and for upright windows: shares of its width and height, and how many meters it is wide. */ starts: Record<"wide" | "tall", [x: number, y: number, meters: number]> }
+const { starts } = Astro.props;
+---
+<i class="lead"><svg><path /></svg></i>
+<svg class="pencil" viewBox="0 0 100 100"><path id="pencil" d="M0 0L6-20 43-72.500 48.500-80.500Q57-83 59-73L53.500-65 17-12.500ZM6-20L17-12.500M43-72.500L53.500-65M2-7L6-4.500M11.500-16.500L48-69" /></svg>
+<script is:inline define:vars={{ starts, LEAD }}>
+  // Old browsers have to understand this as well, see Hud.astro.
+  (function () {
+    var world = document.getElementById("world"), drawing = world.querySelector(".drawing"), paper = drawing.querySelector(".paper"), lead = drawing.querySelector(".lead"), line = lead.firstChild, pencil = drawing.querySelector(".pencil");
+    var APPEARS = 0.9, BEGINS = 1.2, SLIDES = 1.75, TURNS = LEAD - 0.28;        // seconds: the pencil is there, it draws, the paper starts to slide, the line turns into the road
+    var AHEAD = 0.62;                                      // of the width of the window: here the tip waits while the paper slides
+    var BEND = 9;                                          // meters: how wide the turn into the road is
+    var moves = [], waits = null, size = "", still = matchMedia("(prefers-reduced-motion: reduce)").matches || !paper.animate;          // waits: from which moment on it goes on as soon as somebody sees it
+
+    function soft(t) { t = Math.min(Math.max(t, 0), 1); return t * t * t * (t * (t * 6 - 15) + 10); }
+    function levels(t) { return 1 - Math.pow(1 - Math.min(t, 1), 2.4); }          // the line leaves the battery upward and becomes level
+    function visible(all) { return [].filter.call(all, function (one) { return one.getBoundingClientRect().width; })[0]; }
+    function stop() { moves.forEach(function (move) { move.onfinish = null; move.cancel(); }); moves = []; }
+
+    /** Where everything is in this window. All points are counted from the corner of the plan when the paper has stopped. */
+    function measure() {
+      var sheet = visible(drawing.querySelectorAll(".sketch svg")), route = visible(drawing.querySelectorAll(".route"));
+      if (!sheet || !route) return null;
+      var frame = drawing.getBoundingClientRect(), from = sheet.createSVGPoint(), spot = sheet.getAttribute("data-from").split(" "), road = route.getBoundingClientRect(), tall = route.classList.contains("tall"), start = starts[tall ? "tall" : "wide"];
+      from.x = +spot[0]; from.y = +spot[1];
+      from = from.matrixTransform(sheet.getScreenCTM());
+      var meter = road.width / start[2], ax = from.x - frame.left, ay = from.y - frame.top, bx = road.left - frame.left + start[0] * road.width, by = road.top - frame.top + start[1] * road.height, r = BEND * meter, slide = parseFloat(getComputedStyle(drawing).getPropertyValue("--slide"));
+      return { slide: slide, wide: frame.width, meter: meter, ax: ax, ay: ay, bx: bx, by: by, r: r, flat: bx - r, height: function (x) { return ay + (by - r - ay) * levels((x - ax) / Math.min(700, (bx - r - ax) * 0.8)); } };
+    }
+
+    /** The whole line. Returns the measures, or null while nobody sees it. */
+    function draw() {
+      var w = measure(), points = [], i, t;
+      if (!w) return null;
+      for (i = 0; i <= 48; i++) { t = w.ax + (w.flat - w.ax) * i / 48; points.push([t, w.height(t)]); }
+      for (i = 1; i <= 8; i++) { t = i / 8 * Math.PI / 2; points.push([w.flat + w.r * Math.sin(t), w.by - w.r * Math.cos(t)]); }
+      var top = Math.min.apply(null, points.map(function (p) { return p[1]; })) - 6;
+      lead.style.cssText = "left:" + (w.ax - 2) + "px;top:" + top + "px;width:" + (w.bx - w.ax + 4) + "px;height:" + (Math.max(w.ay, w.by) - top) + "px";
+      line.firstChild.setAttribute("d", "M" + points.map(function (p) { return (p[0] - w.ax + 2).toFixed(1) + " " + (p[1] - top).toFixed(1); }).join("L"));
+      return w;
+    }
+
+    /** Where the tip is after so many seconds, and how far the paper has come. */
+    function tipOf(w) {
+      var first = w.ax + w.slide, ahead = Math.max(w.wide * AHEAD, first + Math.min(60, (w.wide - first) * 0.3)), takes = SLIDES + 0.35 - BEGINS, T = TURNS - SLIDES;
+      var u0 = (SLIDES - BEGINS) / takes, x0 = first + (ahead - first) * u0 * u0 * (3 - 2 * u0), v0 = (ahead - first) * 6 * u0 * (1 - u0) / takes;          // seen from the window, when the paper begins to move
+      return function (s) {
+        var u, u2, u3, slid = w.slide * soft((s - SLIDES) / T);
+        if (s <= SLIDES) { u = Math.max((s - BEGINS) / takes, 0); return { x: first + (ahead - first) * u * u * (3 - 2 * u) - w.slide, slid: 0 }; }
+        if (s >= TURNS) { u = Math.min((s - TURNS) / (LEAD - TURNS), 1) * Math.PI / 2; return { x: w.flat + w.r * Math.sin(u), y: w.by - w.r * Math.cos(u), slid: w.slide }; }
+        u = (s - SLIDES) / T; u2 = u * u; u3 = u2 * u;          // one curve, from there to the bend, and into that with the speed that it has on the road
+        return { x: (2 * u3 - 3 * u2 + 1) * x0 + (u3 - 2 * u2 + u) * T * v0 + (3 * u2 - 2 * u3) * w.flat + (u3 - u2) * T * 55 * w.meter - w.slide + slid, slid: slid };
+      };
+    }
+
+    /** Lets everything move, from this moment on, in milliseconds. */
+    function begin(at) {
+      var w = draw(), tip = w && tipOf(w), frames = [[], [], [], []], i, p, back, y;
+      waits = w ? null : at;
+      if (!w) return;
+      for (i = 0; i <= 64; i++) {
+        p = tip(i / 64 * LEAD); back = w.bx + 2 - p.x; y = p.y === undefined ? w.height(p.x) : p.y;
+        // a box shows as much of the line as lies left of the tip: it moves, and the line in it moves back by as much
+        [[w.slide - p.slid, 0], [-back, 0], [back, 0], [p.x, y]].forEach(function (move, k) { frames[k].push({ transform: "translate(" + move[0].toFixed(1) + "px," + move[1].toFixed(1) + "px)" }); });
+      }
+      moves = [paper, lead, line, pencil].map(function (one, k) { return one.animate(frames[k], { duration: LEAD * 1000, fill: "both" }); });
+      moves.push(pencil.animate([{ opacity: 0 }, { opacity: 0, offset: APPEARS / LEAD }, { opacity: 1, offset: BEGINS / LEAD }, { opacity: 1 }], LEAD * 1000));
+      [].forEach.call(drawing.querySelectorAll(".part, .part svg, .spot, .spot svg"), function (one) { if (one.getAnimations) one.getAnimations().forEach(function (hand) { hand.currentTime = at; }); });          // the pencil on the road begins when this one ends
+      moves.forEach(function (move) { move.currentTime = at; });
+      moves[0].onfinish = finish;
+    }
+
+    /** The paper lies still, and the pencil is on the road. */
+    function finish() {
+      stop();
+      draw();
+      drawing.setAttribute("data-slid", "");
+    }
+
+    /** What the rest of the page knows about it, see ui/opening.js and Hud.astro. */
+    drawing.lead = {
+      /** So many milliseconds of it have passed. */
+      time: function () { return moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
+      /** Somebody wants to go. For those who want nothing to move the plan simply takes the place of the sheet, see drawing.css. */
+      begin: function () { if (still) finish(); else if (!moves.length && !drawing.hasAttribute("data-slid")) begin(APPEARS * 1000); },
+      /** Nothing moves until somebody asks for it. */
+      wait: function () { waits = null; if (this.time() < BEGINS * 1000) stop(); },
+      /** Right away to the plan. */
+      skip: finish,
+    };
+    // the window has another size, or it is seen for the first time, or the letters have come and the words need more room now
+    if (window.ResizeObserver) new ResizeObserver(function () {
+      var now = drawing.offsetWidth + " " + drawing.offsetHeight, at = moves.length ? moves[0].currentTime : waits;
+      if (now === size) return;
+      size = now;
+      if (drawing.hasAttribute("data-slid")) return draw();
+      if (at !== null) { stop(); begin(at); }
+    }).observe(drawing);
+    if (!still && world.getAttribute("data-state") !== "off") begin(0);
+  })();
+</script>

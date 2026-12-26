@@ -1,16 +1,37 @@
-/* While the island loads, a line drawing of it is made on blue paper. Then the island itself takes its place and looks just the same. */
+/* While the island loads: a strip of blue paper with two sheets. The first is a drawing that Ben made as a child, the second the plan of the island, which draws itself, line by line.
+   Then the island itself takes its place and looks just the same. */
 .hud {
   /* It lies in the part of the window that the words leave free, and so will the island, see free() in hud.js */
   .drawing { grid-area: 1 / 1; position: relative; --drawn: 0; --pen: 1.9; z-index: -1; }          /* --drawn runs from 0 to 1, and every group of lines knows when it is its turn. --pen: how wide a line is, in decimeters of the island. ui/opening.js knows it exactly */
-  .drawing::before { content: ""; position: absolute; inset: calc(-1 * var(--beyond-top)) 0 calc(-100cqh - var(--beyond-end)); background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% calc(100cqh + var(--beyond-top) + var(--beyond-end)) no-repeat, var(--blue); }          /* the paper fills the window, also under the words */
+  .drawing::before { content: ""; position: absolute; inset: calc(-1 * var(--beyond-top)) 0 calc(-100cqh - var(--beyond-end)); background: linear-gradient(var(--blue-deep), var(--blue) 60%) 0 0 / 100% calc(100cqh + var(--beyond-top) + var(--beyond-end)) no-repeat, var(--blue); }          /* the blue fills the window, also under the words, and stands still. The squares go with the paper */
   @media (forced-colors: active) { .drawing { forced-color-adjust: none; } }          /* the island that takes its place keeps its colors as well */
+  /* The strip lies as it does at the end: the plan in the window, the first sheet to the left of it. At the beginning it is moved to the right by --slide, see Lead.astro. That is at least as wide as the window, in whole squares */
+  .paper, .plan, .sketch { position: absolute; inset: 0; }
+  .paper::before { content: ""; position: absolute; inset: calc(-1 * var(--beyond-top)) 0 calc(-100cqh - var(--beyond-end)) calc(-1 * var(--slide, 0px)); background: var(--squares); }
+  .sketch { right: auto; left: calc(-1 * var(--slide, 0px)); width: 100%; }
+  .sketch svg { position: absolute; inset: 1.75em 0 1em; width: 100%; height: calc(100% - 2.75em); stroke: var(--chalk); stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; }
+  .sketch .wide { left: -3%; }
+  .drawing[data-slid] .sketch { display: none; }
+
+  /* the pencil and its line */
+  .lead { position: absolute; z-index: 1; overflow: hidden; svg { position: absolute; inset: 0; width: 100%; height: 100%; } path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; } }
+  .pencil, .spot svg { width: 4.25em; height: 4.25em; stroke: var(--white); fill: var(--blue); stroke-linejoin: round; stroke-linecap: round; path, use { stroke-width: 1.5px; vector-effect: non-scaling-stroke; } }
+  .pencil { position: absolute; z-index: 2; top: 0; left: 0; opacity: 0; }
   .draft, .routes { position: absolute; inset: 0; width: 100%; height: 100%; }
   @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */
   @container (orientation: portrait) { .wide { display: none; } .draft, .routes { left: 5%; width: 90%; } }          /* water on both sides, as in free() */
-  &[data-state="loading"] .drawing { animation: draw 3s ease-out both; }
-  [data-state="ask"] > & .drawing, &[data-asked] .drawing { animation: none; --drawn: 1; }          /* some visitors are asked first. For them it is there at once */
-  @media (prefers-reduced-motion: reduce) { .drawing { --drawn: 1; } }
-  /* the road, white as far as the sentence below is told, and the mark at its end. It lies on the drawing like the plan in map.css. See components/world/Road.astro */
+  @container (orientation: landscape) and (max-height: 30em) { .sketch { .wide { display: none; } .tall { display: block; } svg { inset: .75em 0 .25em; height: calc(100% - 1em); } } }
+  @container (orientation: portrait) { .sketch svg { inset: 2.5em .875em 0; width: calc(100% - 1.75em); height: calc(100% - 2.5em); max-height: 19em; margin: auto 0; } .pencil, .spot svg { width: 3em; height: 3em; } }
+  &[data-state="loading"] .drawing { animation: draw 2.6s 1.9s ease-out both; }          /* it begins with the slide */
+  /* Where nothing may move, the plan takes the place of the sheet when somebody has pressed the button. It is complete at once */
+  @media (prefers-reduced-motion: reduce) {
+    .drawing { --drawn: 1; animation: none !important; }
+    .sketch { left: 0; }
+    .sketch, .plan { transition: opacity .6s; }
+    .drawing:not([data-slid]) .plan, .drawing[data-slid] .sketch { display: block; opacity: 0; }
+    .lead, .pencil { display: none; }
+  }
+  /* the road, white as far as the pencil has come. It lies on the drawing like the plan in map.css. See components/world/Road.astro */
   .routes { z-index: 1; container-type: size; }
   .route { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
   .route.wide { width: min(100cqw, 100cqh * 320 / 186); aspect-ratio: 320 / 186; }
@@ -19,16 +40,16 @@
   .part svg { width: 100%; height: 100%; --way: -1; }
   .part path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .spot { position: absolute; inset: 0; }
-  .spot::before { content: ""; position: absolute; left: 50%; top: 50%; width: .6875em; height: .6875em; margin: -.34375em; border-radius: 50%; background: var(--mark); }
-  .part, .part svg, .spot { animation: var(--clock) linear both; }
-  [data-state="ask"] > & .routes { display: none; }
+  .spot svg { position: absolute; left: 50%; top: 50%; animation: appear 1ms var(--lead) both; }          /* it takes over from the one that has drawn the line to here */
+  .drawing[data-lifts] .spot { svg { transform: translateY(-.75em); transition: transform .35s var(--ease); } use { opacity: 0; transition: opacity .25s; } }          /* the road is complete */
+  .part, .part svg, .spot { animation: var(--clock) linear var(--lead) both; }
   @supports not (width: 1cqw) { .routes { display: none; } }
   @media (prefers-reduced-motion: reduce) { .routes { display: none; } }
 
   /* the island itself is there. Or it cannot run, and the picture that stands here instead has come (see World.astro) */
-  &[data-live] .drawing, [data-state="off"] > &[data-still] .drawing { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+  &[data-live] .drawing, [data-state="off"] > &[data-still] .drawing { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
 
-  @media (scripting: none) { .drawing { display: none; } }
+  @media (scripting: none) { .plan, .lead, .pencil { display: none; } .sketch { left: 0; } }
 
   @media (orientation: portrait) and (max-width: 62rem) { .drawing { --pen: 7; } }
   @media (orientation: landscape) and (max-height: 30rem) { .drawing { --pen: 3.7; } }
@@ -40,6 +61,7 @@
 .island-lines path { stroke: var(--chalk); stroke-width: calc(var(--weight) * var(--pen) * 1px); stroke-opacity: var(--strong); stroke-dasharray: calc(var(--long) * 1px) 9999px; stroke-dashoffset: calc(var(--long) * 1px * (1 - clamp(0, (var(--drawn) - var(--from)) / var(--span), 1))); opacity: calc((var(--drawn) - var(--from)) * 9999); }
 .island-lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
 
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 @property --drawn { syntax: "<number>"; inherits: true; initial-value: 0; }
-/* The coast is drawn at once, while the page still loads the rest. After that ui/opening.js draws on. */
+/* The coast is drawn while the paper slides, also without a script. After that ui/opening.js draws on. */
 @keyframes draw { to { --drawn: .3; } }

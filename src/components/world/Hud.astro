@@ -66,6 +66,7 @@ import "../../world/ui/photos.css";
         above = Math.ceil(Math.min(bars, (bars > 130 * pixel && bars < 166 * pixel ? 70 : 120) * pixel));
         page.style.setProperty("--beyond-top", above + "px");
         page.style.setProperty("--beyond-end", Math.ceil(Math.max(bars - clock, 0)) + "px");
+        page.style.setProperty("--slide", Math.ceil(Math.max(innerWidth, 640) / 22) * 22 + "px");          // from the first sheet to the plan, in whole squares of the paper, see drawing.css
         if (above) page.setAttribute("data-beyond", ""); else page.removeAttribute("data-beyond");
       }
       /** Keeps the window where it belongs. A tap on the clock, for example, scrolls to the very top. If that does not work, or never comes to an end, the island ends where the window does. */
@@ -166,7 +167,7 @@ import "../../world/ui/photos.css";
         hud.querySelector(".opening .disc").setAttribute("data-chosen", "");
         hud.setAttribute("data-wish", "drive");
         hud.querySelector("[data-said]").textContent = hud.querySelector(".answer").textContent;
-        if (asks()) hud.setAttribute("data-asked", "");
+        if (asks()) hud.querySelector(".drawing").lead.begin();          // see Lead.astro
         allowSound();
         world.dispatchEvent(new Event("start"));
       }

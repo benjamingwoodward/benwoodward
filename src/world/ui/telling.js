@@ -1,7 +1,8 @@
-// While the island loads, the story is told in one breath: the sentence runs under its mark, the road grows on the drawing, the ticks of the dial light up. All of it goes
-// by one clock. It begins at the pace of reading and then gets slower and slower: so it never stands still, and only the island itself brings it to its end.
+// The clock of the first screen. First the paper slides from the sheet of the child to the plan of the island. Then, for as long as the island loads, the pencil goes along
+// the road and the ticks of the dial light up. It is quick at first and then gets slower and slower: so it never stands still, and only the island itself brings it to its end.
 
-const HALF = 20;                                       // seconds after which half of it is told
+export const LEAD = 3.6;                               // seconds until the pencil arrives at the road, see components/world/Lead.astro
+const HALF = 20;                                       // seconds after which half of the road is drawn
 export const LONG = 1200;                              // seconds: here the clock ends. Nobody waits that long
 const MOST = LONG / (LONG + HALF);
 

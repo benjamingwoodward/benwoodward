@@ -2,8 +2,9 @@
 // The first screen draws these lines while the island itself is loading, and the map is made of them. There are two drawings, one for wide
 // screens and one for upright ones, see src/world/ui/air.js. When the island is there, its own drawing takes the place of this one. Nobody should
 // see that, so both are made of the same lines (src/world/look/drawing). Where the island cannot run, a still picture of them stays.
-// This makes src/data/island-lines.json, the pictures in public/island, and src/data/island-ground.json, with which the page with the visitors puts
-// their drives onto the same drawing. Run it again when something on the island has moved:
+// While the island loads, the first screen only draws its plan: what lies on the ground, as flat as paper. The island begins like that as well, and then it stands up (rise.js).
+// This makes src/data/island-lines.json, src/data/island-plan.json, the pictures in public/island, and src/data/island-ground.json, with which the page with the visitors
+// puts their drives onto the same drawing. Run it again when something on the island has moved:
 //   npm run drawing [-- <folder with the world files> [<folder of the site, to write somewhere else>]]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -16,6 +17,7 @@ import { drawHill, topsOf } from '../src/world/look/drawing/hill.js';
 import { noteIsland } from '../src/world/look/drawing/notes.js';
 import { outlinesOf } from '../src/world/look/drawing/outlines.js';
 import { planOf } from '../src/world/look/drawing/plan.js';
+import { THIN } from '../src/world/look/drawing/rise.js';
 import { ISLETS } from '../src/world/look/drawing/sheet.js';
 import { liesFlat, SNOW } from '../src/world/look/drawing/snow.js';
 import { KIND } from '../src/world/look/drawing/table.js';
@@ -96,8 +98,12 @@ for (const { name, nodes, big, step, spots } of places) {
 /** ground: the land as closed shapes. lines: [part, width, strength, path data], where width and strength are shares of a full line. All numbers in paths are decimeters. */
 const windows = places.flatMap(place => place.windows).filter(({ at }) => near(at));
 const drawings = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, drawSheet(name, view, { ground, things, lines, windows })]));
+/** The same, as flat as the island is before it rises: only what lies on the ground or on the sheet. */
+const lie = ([x, y, z]) => [x, Math.min(y, THIN), z], flat = { ...land, position: land.position.map((v, i) => i % 3 === 1 ? Math.min(v, THIN) : v), land: true };
+const drawn = lines.filter(({ part }) => !['outlines', 'cliffs', 'crowns'].includes(part)).map(line => ({ ...line, points: line.points?.map(lie) }));
+const plans = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, drawSheet(name, view, { ground: { ...ground, lie }, things: [flat], lines: drawn, windows: [] })]));
 const kilobytes = bytes => `${(bytes / 1024).toFixed(1)} KB`;
-const files = { 'src/data/island-lines.json': JSON.stringify(drawings), 'src/data/island-ground.json': JSON.stringify(groundOf(island, ground.height)) };
+const files = { 'src/data/island-lines.json': JSON.stringify(drawings), 'src/data/island-plan.json': JSON.stringify(plans), 'src/data/island-ground.json': JSON.stringify(groundOf(island, ground.height)) };
 for (const [name, drawing] of Object.entries(drawings)) {
   const parts = Object.entries(Object.groupBy([['ground', drawing.ground], ['map', drawing.map], ...drawing.lines], ([part]) => part)).map(([part, all]) => `${part} ${kilobytes(JSON.stringify(all).length)}`);
   console.log(`${name}: ${kilobytes(JSON.stringify(drawing).length)}, that is ${parts.join(', ')}`);

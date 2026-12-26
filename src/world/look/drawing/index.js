@@ -9,6 +9,7 @@
 //   grove.js     the plants beside the road                clouds.js    the outlines of their crowns
 //   paper.js     what things are drawn on, as a shader     sheet.js     the same from the air: the sheet of the page
 //   next.js      the next island, which is only a drawing
+//   rise.js      how the island stands up from its plan
 //   arrival.js   where the paint has arrived, for everybody. spread.js finds the way that it takes
 import * as T from 'three';
 import { plantsOf, sunkIn } from '../trees/planting.js';
@@ -20,6 +21,7 @@ import { drawHill } from './hill.js';
 import { makeNext } from './next.js';
 import { noteIsland } from './notes.js';
 import { makeRibbons, SEEN } from './ribbons.js';
+import { makeRise } from './rise.js';
 import { HIGH, LOW, sheetUniforms, updateSheet } from './sheet.js';
 import { liesFlat, withoutLow } from './snow.js';
 import { LineTable } from './table.js';
@@ -40,7 +42,8 @@ function seenFrom(mesh, other) {
 export function makeDrawing({ stage, U }) {
   const { ground } = stage, { info } = ground, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const arrival = makeArrival(T, ground.survey.cells, info.road, calm, info.size);
-  Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 }, uHalo: { value: 1 } });
+  Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 }, uHalo: { value: 1 }, uStands: { value: 0 } });
+  const rise = makeRise(U, calm);
 
   const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), eye = new T.Vector3(), pens = [];
   let dense = 1, complete = false, begun = false, flat = 1;
@@ -49,10 +52,10 @@ export function makeDrawing({ stage, U }) {
   group.name = 'drawing';
   group.add(next.mesh);
 
-  /** Shows a finished table of lines. A pen draws them from now on, within so many seconds. parent: what they move with. seen, filled: see ribbons.js. */
-  const show = (rows, parent, seconds, seen = SEEN.everywhere, filled = false) => {
+  /** Shows a finished table of lines. A pen draws them from now on, within so many seconds. parent: what they move with. seen, filled: see ribbons.js. stands: 0 for lines on the ground, 1 for those of things, 2 for trees, see rise.js. */
+  const show = (rows, parent, seconds, seen = SEEN.everywhere, filled = false, stands = filled ? 2 : 1) => {
     const mesh = ribbons.mesh(rows, seen, filled), pen = { drawn: calm ? 1 : 0, seconds, mesh };
-    mesh.traverse(each => { each.onBeforeRender = () => { U.uDrawn.value = pen.drawn; U.uSeen.value = seen; each.material.uniformsNeedUpdate = true; }; });
+    mesh.traverse(each => { each.onBeforeRender = () => { U.uDrawn.value = pen.drawn; U.uSeen.value = seen; U.uStands.value = stands; each.material.uniformsNeedUpdate = true; }; });
     parent.add(mesh);
     mesh.updateMatrixWorld(true);
     pens.push(pen);
@@ -77,11 +80,11 @@ export function makeDrawing({ stage, U }) {
 
   const lettering = new LineTable();
   noteIsland(lettering);
-  show(ground.survey.plan, group, DRAW_PLAN);
-  const notes = show(lettering.done(), group, WRITE);
+  show(ground.survey.plan, group, DRAW_PLAN, SEEN.everywhere, false, 0);
+  const notes = show(lettering.done(), group, WRITE, SEEN.everywhere, false, 0);
 
   return {
-    group, arrival, inside: ribbons.inside, next: next.begin,
+    group, arrival, rise, inside: ribbons.inside, next: next.begin,
     /**
      * Adds the lines of new meshes, see findLines. What moves keeps its own ones while it is near. From afar a place is one shape with everything at rest
      * (see ../../afar.js), and one list has the lines of all that could move. From the air it is too small to be seen.
@@ -133,7 +136,7 @@ export function makeDrawing({ stage, U }) {
       notes.mesh.visible = notes.drawn > 0 && U.uView.value.x > U.uView.value.y;           // an upright sheet has no room for them
       if (begun) flat = calm ? 0 : Math.max(flat - dt / LIGHTS, 0);
       updateSheet(U, eye.y, U.uPx.value, flat);
-      arrival.update(dt); next.update(dt);
+      arrival.update(dt); next.update(dt); rise.update(dt);
       return ribbons.update(camera, U.uPx.value, arrival, dense);
     },
     quality(level) { dense = [.36, .5, .9, 1][level]; U.uHalo.value = HALO[level]; },

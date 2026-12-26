@@ -12,6 +12,7 @@ import { groundOf, makeShade, UPRIGHT } from './shade.js';
 const DRIVING = ['fly', 'drive'];                      // somebody is on the road
 const MEMORY = 'island-hints';
 const TALL = 15.875;                                   // em: so high the words of the story reach on upright windows
+const PREPARES = 6000;                                 // milliseconds after the landing until the map fetches its drawing, so that it is there when somebody opens it
 const PULL = 12;                                       // pixels after which a finger shows that it does not want to press
 const BESIDE = .05;                                    // of the width of an upright window stays free on both sides of the island from the air, as in ui/drawing.css
 
@@ -57,7 +58,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   }
   /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
-  const opening = makeOpening(section, hud, { reduced, clear: () => tell('clear') }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
+  const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
   const line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told, tell });
   const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), upright = matchMedia(UPRIGHT), prints = makePrints(hud);
   /** Where words stand the picture gets darker. */
@@ -92,6 +93,20 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   /** The button that somebody pressed while the island was still loading comes up again. */
   const release = () => find('[data-chosen]')?.removeAttribute('data-chosen');
 
+  /** Somebody wants to drive, or go to a place, and the plan still lies over the island. what: an event and its details, as one text. */
+  function wish(what) {
+    hud.dataset.wish = what;
+    find('.opening .disc').dataset.chosen = '';
+    say(find('.answer').textContent);
+  }
+  /** Now the plan is complete, and it goes. */
+  function grant() {
+    const { wish } = hud.dataset;
+    if (state !== 'island' || !wish) return;
+    delete hud.dataset.wish;
+    if (seen()) tell(...wish.split(' ')); else release();                      // else they have turned to the story meanwhile
+  }
+
   function show(next) {
     if (next === state) return;
     const before = state;
@@ -100,16 +115,11 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     if (before !== 'loading') { rest(); if (next !== 'fly') ignore(); }
     if (next !== 'drive') rests(false);
     if (!isOpen()) { map(false); hint(null); label(null); }
-    const { wish } = hud.dataset;                      // somebody wanted to drive, or go to a place, while the island was still loading
-    if (next === 'island' && before === 'loading') { opening.begin(); if (!wish) say(`The island is ready.${touch ? '' : ' Press Enter to start.'}`); }
+    if (next === 'island' && before === 'loading') { opening.begin(); if (!hud.dataset.wish) say(`The island is ready.${touch ? '' : ' Press Enter to start.'}`); }
     if (before === 'island' && isOpen()) opening.finish();
     if (next === 'end') { hud.dataset.page = 'ending'; delete last.dataset.seen; }
     if (next === 'still') { delete hud.dataset.page; note(null); }             // the island is gone for good, and what belongs to it goes as well
-    if (next === 'drive') release();
-    if (next === 'island' && wish) {
-      delete hud.dataset.wish;
-      if (seen()) tell(...wish.split(' ')); else release();                    // else they have turned to the story meanwhile
-    }
+    if (next === 'drive') { release(); setTimeout(chart.prepare, PREPARES); }
     moved(before === 'loading');
   }
 
@@ -280,7 +290,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   for (const id of reached) line.reach(id);
   if (reached.length) delete hud.dataset.new;          // who has been on the road before knows where it starts
   return {
-    on, show, where, sound, hint, note, remark, label, free, beats, rests, loading: opening.loading, car: chart.car,
+    on, show, where, sound, hint, note, remark, label, free, beats, rests, wish, loading: opening.loading, car: chart.car,
     /** The car was at this place, now or on an earlier visit. */
     stamp: line.reach,
     /** Does the car drive by itself? Then the switch for it is on. */

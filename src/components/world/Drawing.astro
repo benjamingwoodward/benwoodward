@@ -1,54 +1,35 @@
 ---
-// The drawing of the island, line by line, while the island itself is loading. The island looks the same when it takes its place.
-// There is one for wide screens and one for upright ones. All numbers in paths are decimeters. Style: ui/drawing.css, motion: ui/opening.js.
+// What the visitor looks at while the island is loading: one long strip of blue paper. On its first sheet is a drawing that Ben made as a child, on the next one the plan
+// of the island draws itself, line by line. A pencil line leads from one to the other. The island looks the same as its plan when it takes its place.
+// There is one plan for wide screens and one for upright ones, with what lies on the ground: everything else rises from it when the island itself is there (world/look/drawing/rise.js). Style: ui/drawing.css, motion: Lead.astro and ui/opening.js.
+import Lead from "./Lead.astro";
 import Road from "./Road.astro";
-import island from "../../data/island-lines.json";
+import Sketch from "./Sketch.astro";
+import island from "../../data/island-plan.json";
+import { boxOf, numbers, strokes, type Line, type View } from "../../lib/lines";
 import { VIEWS } from "../../world/ui/air.js";
 
-type Line = [part: string, width: number, strength: number, path: string];
-type View = keyof typeof VIEWS;
-const numbers = (path: string) => path.match(/-?\d+/g)!.map(Number);
-
-/** When each part is drawn, from 0 to 1, and in how many groups. */
-const turns: Record<string, [from: number, to: number, groups: number]> = {
-  coast: [0, 0.3, 1], sea: [0.08, 0.38, 3], road: [0.12, 0.5, 6], middle: [0.3, 0.55, 4], tick: [0.4, 0.55, 1], lane: [0.45, 0.6, 1], grid: [0.2, 0.6, 12], heights: [0.3, 0.6, 4],
-  cliffs: [0.45, 0.7, 6], outlines: [0.4, 0.85, 24], folds: [0.48, 0.9, 16], crowns: [0.62, 0.95, 12], note: [0.6, 0.8, 1], letters: [0.7, 1, 5], windows: [0.85, 1, 8],
-};
-
-/** How long a line is: relative steps after its first point. */
-const lengthOf = (line: string) => numbers(line.split("l")[1]).reduce((sum, _, i, moves) => i % 2 ? sum + Math.hypot(moves[i - 1], moves[i]) : sum, 0);
-/** A group of lines as one path. After the first, each line begins as far away as it is from the end of the one before, because small numbers are shorter. */
-const pathOf = (group: string[]) => {
-  let [x, y] = [0, 0];
-  return group.map((line, i) => {
-    const [a, b, ...moves] = numbers(line), start = i ? `m${a - x} ${b - y}` : `M${a} ${b}`;
-    [x, y] = moves.reduce(([x, y], v, k) => k % 2 ? [x, y + v] : [x + v, y], [a, b]);
-    return start.replace(" -", "-") + line.slice(line.indexOf("l"));
-  }).join("");
-};
-/** Groups of lines that are drawn at the same time. The lines on the water follow each other, away from the coast. */
-const strokes = (lines: Line[]) => lines.flatMap(([part, width, strength, path], k) => {
-  const [first, last, groups] = turns[part], later = part === "sea" ? lines.slice(0, k).filter(([other]) => other === part).length * 0.09 : 0, from = first + later, to = last + later;
-  const all = path.split(/(?=M)/), size = Math.ceil(all.length / groups), count = Math.ceil(all.length / size), span = count > 1 ? (to - from) / (count + 1) * 2 : to - from;
-  return Array.from({ length: count }, (_, i) => {
-    const group = all.slice(i * size, (i + 1) * size), begin = count > 1 ? from + (to - from - span) * i / (count - 1) : from;
-    return { part, d: pathOf(group), style: `--from:${+begin.toFixed(3)};--span:${+span.toFixed(3)};--long:${Math.ceil(Math.max(...group.map(lengthOf)))};--weight:${width};--strong:${strength}` };
-  });
-});
+const styleOf = ({ from, span, long, weight, strong }: ReturnType<typeof strokes>[number]) => `--from:${from};--span:${span};--long:${long};--weight:${weight};--strong:${strong}`;
 const written = ["note", "letters"];
 const views = (Object.keys(VIEWS) as View[]).map(view => {
-  const { ground, lines } = island[view], { wide, high } = VIEWS[view], all = lines as Line[];
-  return { view, ground, box: [-wide, -high, wide * 2, high * 2].map(meters => meters * 5).join(" "), lines: strokes(all.filter(([part]) => !written.includes(part))), notes: strokes(all.filter(([part]) => written.includes(part))) };
+  const { ground, lines } = island[view], all = lines as Line[];
+  return { view, ground, box: boxOf(view), lines: strokes(all.filter(([part]) => !written.includes(part))), notes: strokes(all.filter(([part]) => written.includes(part))) };
 });
+/** Where the road begins, see Lead.astro. */
+const startOf = (view: View): [number, number, number] => {
+  const { wide, high } = VIEWS[view], [x, y] = numbers(island[view].map.way);
+  return [+(x / wide / 10 + 0.5).toFixed(4), +(y / high / 10 + 0.5).toFixed(4), wide];
+};
 ---
-{/* the one for phones comes first, because it is the one that has to be there soon. The road comes before both, because it goes along with the sentence, and that is there already */}
-<div class="drawing" aria-hidden="true">
-  <Road />
-  {[...views].reverse().map(({ view, box, ground, lines, notes }) => (
+{/* the plan for phones comes first, because it is the one that has to be there soon */}
+<div class="drawing" aria-hidden="true"><div class="paper">
+  <Sketch />
+  <div class="plan"><Road />{[...views].reverse().map(({ view, box, ground, lines, notes }) => (
     <svg class={`draft ${view}`} viewBox={box}>
-      <path id={`land-${view}`} class="island-land" d={ground} />
-      <g id={`lines-${view}`} class="island-lines">{lines.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>
-      {notes.length > 0 && <g id={`notes-${view}`} class="island-lines">{notes.map(({ part, d, style }) => <path class={part} d={d} style={style} />)}</g>}
+      <path class="island-land" d={ground} />
+      <g class="island-lines">{lines.map(line => <path class={line.part} d={line.d} style={styleOf(line)} />)}</g>
+      {notes.length > 0 && <g class="island-lines">{notes.map(line => <path class={line.part} d={line.d} style={styleOf(line)} />)}</g>}
     </svg>
-  ))}
-</div>
+  ))}</div>
+  <Lead starts={{ wide: startOf("wide"), tall: startOf("tall") }} />
+</div></div>

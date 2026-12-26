@@ -4,17 +4,15 @@ import Dial from "./Dial.astro";
 import Ticks from "./Ticks.astro";
 import { ending, last } from "../../data/chapters";
 import { first, links, name, now } from "../../data/story";
-import { tale } from "../../lib/tale";
 import { AIR } from "../../world/ui/shade.js";
-import { frame, LONG } from "../../world/ui/telling.js";
+import { frame, LEAD, LONG } from "../../world/ui/telling.js";
 
 /** The shade under the words, from the upper edge of the element down. The island makes the same one in its own picture, see world/ui/shade.js. */
 const over = `--over:${AIR.above}em;--wide:${AIR.soft}em;--tall:${AIR.softTall}em;--side-over:${AIR.side.above}em;--side:${AIR.side.soft}em`;
 const shade = Array.from({ length: 21 }, (_, i) => i / 20).map(t => `${AIR.color}${Math.round(255 * AIR.deep * t * t * (3 - 2 * t)).toString(16).padStart(2, "0")} calc(var(--soft)*${t})`).join(",");
 
-/** What tells the story while the island loads, see world/ui/telling.js. Only transforms move, so it goes on while the scripts are busy with the island. */
+/** What shows that the island is on its way, see world/ui/telling.js. Only transforms move, so it goes on while the scripts are busy with the island. */
 const shares = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
-const told = shares(0, 1, 40).map(share => frame(share, `translateX(${+(-100 * share).toFixed(2)}%)`)).join("");
 /** The ticks: two halves turn into their place, and what is in them turns back by the same angle. So nothing seems to turn. */
 const turns = [0, 0.5].map((half, i) => `@keyframes told-ticks-${i}{${shares(half, half + 0.5, 12).map(share => frame(share, `rotate(calc(var(--way)*${+(360 * (half + 0.5 - share)).toFixed(1)}deg))`)).join("")}100%{transform:none}}`).join("");
 
@@ -29,19 +27,12 @@ const elsewhere = { target: "_blank", rel: "noopener noreferrer" };
     <p class="first">{first.map((line, i) => <Fragment>{i > 0 && " "}<span>{line}</span></Fragment>)}</p>
     <p class="now">{now}</p>
     <p class="why"><span>This device can’t draw the island.</span> <span>The whole story is below.</span></p>
-    <style is:inline set:html={`.hud{--clock:${LONG}s}@keyframes told{${told}}${turns}`} />
-    <Dial word="Start" data-tell="drive" aria-label="Start the drive">
+    <style is:inline set:html={`.hud{--clock:${LONG}s;--lead:${LEAD}s}${turns}`} />
+    <Dial word={"Start the\u00a0drive"} lines={2} data-tell="drive" aria-label="Start the drive">
       <i class="lit">{[0, 1].map(() => <i><i><i><Ticks /></i></i></i>)}</i>
     </Dial>
     <a class="word" href="#story" data-tell="read"><span>Or read my story</span></a>
-    {/* the sentence twice: bright as far as the mark, dim after it */}
-    <div class="soon" aria-hidden="true">
-      <div class="film">
-        {[0, 1].map(() => <div><p class="tale">{tale.map(({ text }) => <Fragment>{text}{" "}</Fragment>)}</p></div>)}
-        <i class="mark"></i>
-      </div>
-      <p class="answer">Drawing the road, then we go</p>
-    </div>
+    <p class="answer" aria-hidden="true">Drawing the road, then we go</p>
   </div>
 
   <div class="ending">

@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { DAB } from './brushes.js';
 import { EARTH, makeEarth } from './earth.js';
+import { RISEN } from './drawing/rise.js';
 import { CELL, define, Field } from './field.js';
 import { BRUSH, TILE } from './materials.js';
 import { CORNER } from './shapes.js';
@@ -129,9 +130,9 @@ const PULL = [ALONG, 1.5];                             // the strokes of the coa
 /* What changes slowly from place to place is worked out at the corners of the ground, not in every pixel: the haze, the studio light,
    the shadows of the clouds (vSlow.x), and whether all paint here is dry (vSlow.y). */
 const SLOW = 'varying vec3 vP, vN, vStudio; varying vec4 vHaze; varying vec2 vSlow;';
-const CORNERS = /* glsl */`${SLOW}
+const CORNERS = /* glsl */`${RISEN}${SLOW}
 void main() {
-  vP = position; vP.y -= .03; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  vP = position; vP.y -= .03; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(risen(vP, 0.), 1.);
   vHaze = hazeAt(vP); vStudio = studioAt(vP); vSlow = vec2(pools(vP.xz), settled(vP));
 }`;
 const UNDER = /* glsl */`${SLOW} uniform sampler2D uRun;

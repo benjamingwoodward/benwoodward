@@ -1,4 +1,4 @@
-// The map: which part of the road was driven, which places were reached, and where the car is. Whoever points at a place sees its part of the sentence, and the other
+// The map: the drawing of the island, which part of the road was driven, which places were reached, and where the car is. Whoever points at a place sees its part of the sentence, and the other
 // way round. A press on either of them drives there.
 import { onPaper, VIEWS } from './air.js';
 import { chapterAt, story } from '../story.js';
@@ -20,6 +20,17 @@ export function makeMap(hud, { line, rest, early } = {}) {
     return { sheet, points, view: VIEWS[sheet.classList.contains('tall') ? 'tall' : 'wide'], box: sheet.querySelector('svg').viewBox.baseVal, driven: sheet.querySelector('.driven'), here: sheet.querySelector('.here'), way: Array.from({ length: numbers.length / 2 }, (_, i) => numbers.slice(i * 2, i * 2 + 2)) };
   });
   const shown = () => plans.find(({ sheet }) => sheet.clientHeight) ?? plans[0];
+  /** The drawing is a file of its own, because nobody needs it before the drive. Without it the map still has the road and the places. */
+  async function fetchLines(plan) {
+    if (plan.asked) return;
+    plan.asked = true;
+    try {
+      const answer = await fetch(`/island/lines-${plan.view === VIEWS.tall ? 'tall' : 'wide'}.svg`);
+      if (!answer.ok) throw new Error(answer.status);
+      const drawing = new DOMParser().parseFromString(await answer.text(), 'image/svg+xml').documentElement;
+      plan.sheet.querySelector('.sheet').replaceChildren(...drawing.childNodes);
+    } catch { plan.asked = false; }                    // the next time that the map is opened there is another try
+  }
   let isOpen = false, leaves = 0, before = null;       // before: what had the focus when the map was opened
   let car = [0, 2, 0], at = 0, drawn = 0;              // where the car is, in meters: on the island, along the road, and up to where the road is white already
   let here = '', lit = null;                           // the place that the car is at, and the one that somebody points at
@@ -144,11 +155,14 @@ export function makeMap(hud, { line, rest, early } = {}) {
       here = '';
       drawn = -9;
       chart.hidden = false;
+      fetchLines(shown());
       follow(s);
       measure();
       tale.scrollTop = (parts.find(part => part.dataset.jump === here)?.offsetTop ?? 0) - tale.clientHeight / 2;
       chart.focus({ preventScroll: true });
     },
-    measure,
+    measure() { measure(); if (isOpen) fetchLines(shown()); },
+    /** Somebody drives, so the map will be wanted soon. */
+    prepare() { fetchLines(plans.find(({ view }) => (view === VIEWS.tall) === matchMedia('(orientation: portrait)').matches)); },
   };
 }

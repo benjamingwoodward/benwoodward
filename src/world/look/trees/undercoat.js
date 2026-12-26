@@ -4,6 +4,7 @@
 // Every plant is there twice: as a full shape for close by and as a simple one for far away. On the way from one to the other nothing jumps. First the
 // parts of the simple shape grow out of their hearts, hidden by the others, and then the parts of the full shape shrink into theirs.
 import * as T from 'three';
+import { RISEN } from '../drawing/rise.js';
 import { underMaterial } from '../under.js';
 import { MOTION } from './motion.js';
 import { KIND, WIDEST } from './plant.js';
@@ -14,7 +15,7 @@ const MIRRORED = 80;                                   // meters: trees farther 
 const CORNERS = 56000, TRIANGLES = 76000;              // of all individuals together
 const MANY = 96;                                       // copies of one individual that share a list of places for their shadows
 
-const VERTEX = /* glsl */`
+const VERTEX = /* glsl */`${RISEN}
 attribute vec4 tint, way, heart; attribute vec2 coat; attribute float sky; varying vec3 vWay; varying vec2 vCoat; varying float vSlim; uniform float uTime; uniform vec3 uChange;
 #include <batching_pars_vertex>
 ${MOTION}
@@ -26,7 +27,7 @@ void main() {
   vN = normalize(mat3(place) * normal); vWay = mat3(place) * way.xyz; vCoat = coat * length(place[0].xyz);
   vTint = colorOf(row, code.x, tint.y / 255.); if (snow) vTint = mix(colorOf(row, 4, .4), vTint, smoothstep(.2, .7, p.snow.z));
   vSky = vec3(sky); vLamp = p.lamp; vMat = vGloss = vGlow = vSlim = 0.;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vP + bent(vP, p), 1.);
+  gl_Position = projectionMatrix * viewMatrix * vec4(risen(vP + bent(vP, p), 2.), 1.);
 }`;
 
 function materialOf(kit, uniforms) {

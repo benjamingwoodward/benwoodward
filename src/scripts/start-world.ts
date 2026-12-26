@@ -123,7 +123,10 @@ if (!able || falls > 1) {
   section.addEventListener("start", start);
   if (section.querySelector<HTMLElement>(".hud")!.dataset.wish) start();          // somebody was faster than this script, see Hud.astro
   else {
-    if (quiet || slow || falls) section.dataset.state = "ask";
+    if (quiet || slow || falls) {
+      section.dataset.state = "ask";
+      section.querySelector<HTMLElement & { lead: { wait(): void } }>(".drawing")!.lead.wait();          // the first sheet stays until then, see Lead.astro
+    }
     // Whoever came for the story never downloads the island, unless they turn the page over.
     const seen = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;

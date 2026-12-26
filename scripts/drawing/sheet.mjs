@@ -38,7 +38,7 @@ function dashesOf(points, dots) {
     .map(([a, b]) => [at(a), ...points.filter((_, i) => ways[i] > a && ways[i] < b), at(b)]);
 }
 
-/** things, lines: see draw-island.mjs. windows: from places.json. Returns { ground, lines, map } as it is stored for the page. */
+/** things, lines: see draw-island.mjs. ground.lie(point): only for the plan, where a point of the road lies there. windows: from places.json. Returns { ground, lines, map } as it is stored for the page. */
 export function drawSheet(name, view, { ground, things, lines, windows }) {
   const { left, top, width, height, fine, slack, short, px, notes } = SHEETS[name], W = width * fine, H = height * fine;
   const { look, up, ahead } = eyeOf(view), eye = look.map((v, k) => v - ahead[k] * AWAY), down = -ahead[1], put = p => onPaper(p, view), onSheet = ([x, y]) => [x / fine + left, y / fine + top];
@@ -54,7 +54,7 @@ export function drawSheet(name, view, { ground, things, lines, windows }) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area, v = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area;
       if (u < -.01 || v < -.01 || u + v > 1.01) continue;
-      const far = u * a[2] + v * b[2] + (1 - u - v) * c[2], i = y * W + x;
+      const far = 1 / (u / a[2] + v / b[2] + (1 - u - v) / c[2]), i = y * W + x;                    // that is how distances grow in a picture
       if (far < depth[i]) { depth[i] = far; seen[i] = id; }
     }
   }
@@ -134,7 +134,7 @@ export function drawSheet(name, view, { ground, things, lines, windows }) {
   const shapeOf = (belongs, slack) => write(outline(i => depth[i] < water[Math.floor(i / W)] - 1e-3 && !!things[seen[i]] && belongs(things[seen[i]]), W, H, slack * fine).map(ring => ring.map(onSheet)));
 
   // ---- for the map: the middle of the road, a point every few meters
-  const { road, length } = ground.info, last = road.length - 1, onRoad = i => put(beside(road, i, 0, ground));
+  const { road, length } = ground.info, last = road.length - 1, onRoad = i => put((ground.lie ?? (p => p))(beside(road, i, 0, ground)));
   const way = range(0, length + STEP - .01, STEP).map(s => deci(onRoad(Math.min(Math.round(s / length * last), last))).join(' ')).join(' ');
   return {
     ground: shapeOf(({ crown }) => !crown, slack * 2.2), lines: [...drawn, ['windows', 0, 1, write(lights)]].filter(([, , , path]) => path),

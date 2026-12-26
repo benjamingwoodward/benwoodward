@@ -1,13 +1,9 @@
 // Shader code that everything in the world shares: light, shade, sky and haze.
 // Every look builds its materials from COMMON, so that all of them see the same time of day.
+import { RISEN } from './look/drawing/rise.js';
+import { SIZED } from './sized.js';
 
-/** How large the island is, for shaders: meters from one edge of the map to the other. Every piece of shader code that needs it begins with this, and only the first one counts. */
-export const SIZED = `
-#ifndef SIZED
-#define SIZED
-uniform float uIsland;
-#endif
-`;
+export { SIZED };
 
 export const COMMON = /* glsl */`${SIZED}
 uniform vec3 uSun, uSunC, uUp, uLow, uGround, uZenith, uHorizon, uHaze; uniform float uFog, uLamp, uTime;
@@ -60,17 +56,20 @@ vec3 worldBeams(vec3 q, vec3 N) {
 `;
 
 /** What a vertex shader needs to hand over for models from Blender. Loose things are drawn many at once, and carry the lamplight of where they lie. */
-export const VERTEX = /* glsl */`
+export const VERTEX = /* glsl */`${RISEN}
 attribute vec4 tint, sky, lamp; varying vec3 vP, vN, vTint, vSky, vLamp; varying float vMat, vGloss, vGlow;
 #ifdef USE_INSTANCING
 attribute vec3 lampThere;
+#define STANDS 2.
+#else
+#define STANDS 1.
 #endif
 void carry() {
   mat4 place = modelMatrix; vLamp = lamp.rgb;
   #ifdef USE_INSTANCING
   place = modelMatrix * instanceMatrix; vLamp = max(vLamp, lampThere);
   #endif
-  vP = (place * vec4(position, 1.)).xyz; vN = normalize(mat3(place) * normal);
+  vP = risen((place * vec4(position, 1.)).xyz, STANDS); vN = normalize(mat3(place) * normal);
   vTint = tint.rgb; vMat = tint.a * 255.; vSky = sky.rgb; vGloss = sky.a; vGlow = lamp.a;
 }`;
 export const VARYING = /* glsl */`varying vec3 vP, vN, vTint, vSky, vLamp; varying float vMat, vGloss, vGlow;`;

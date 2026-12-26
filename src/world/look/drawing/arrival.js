@@ -4,7 +4,7 @@
 // even if it is quite near: the town across the river until the car is on the bridge, and the hill until it climbs up there. Every spot remembers
 // for how long the paint has been there. That time tells each line when to light up and each stroke when to fly in, so nothing hangs in the air
 // when the car stops.
-import { SIZED } from '../../glsl.js';
+import { HIGH, LOW, MAPPED } from './rise.js';
 import { setSize, MARGIN, around, cell, CELLS, COUNT, HALF, kindsOf, makeSpread, SEA, STEP, xOf, zOf } from './spread.js';
 
 const COMES = 25, LEAVES = 70;                         // meters per second
@@ -18,7 +18,6 @@ const JUMP = 12;                                       // meters: a car that mov
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
 const BEHIND = 2.5, STRETCH = 45;                      // meters around a house that belong to it, and meters of road from which on two places are not neighbors any more
 const STEEP = 1.1, RISES = 2.5, SEEN = 36, ABOVE = 4;  // a wall: so many meters up for each meter, so far above the road below it, and at most so far away from there. ABOVE: so far below a road the ground does not belong to it
-const LOW = -4, HIGH = 60;                             // heights of the ground that the map can hold
 const SQUARE = 9;                                      // cells along each side of the square around a spot in which a stroke of the coat may look, see `settled`
 
 /**
@@ -27,13 +26,12 @@ const SQUARE = 9;                                      // cells along each side 
  *   skyArrived(d, rnd)  the same for the sky in direction d. Its paint comes from the horizon upward.
  *   inkAt(P)            x: how much of the drawing is still to be seen, y: how brightly it lights up because the paint is about to come.
  */
-export const ARRIVED = /* glsl */`${SIZED}
-uniform sampler2D uArrival; uniform float uHeaven, uBeyond;
-#define MAP (uIsland * .5 + ${MARGIN}.)
+export const ARRIVED = /* glsl */`${MAPPED}
+uniform float uHeaven, uBeyond;
 /* Every stroke asks a slightly different spot, so that the paint ends in single loose strokes. */
 vec2 asked(vec3 P, float rnd) { return P.xz + vec2(sin(rnd * 9.), cos(rnd * 7.)) * 1.3; }
-/* When the paint comes to this water: 0 at once, 1 last. The same as washes() below. */
-float washes(vec2 p) { float d = distance(p, vec2(${QUAY.map(v => v.toFixed(1))})); return d / (d + ${HALFWAY}.); }
+/* When the paint comes to this water: 0 at once, 1 last. Its front is not a circle, but as uneven as one that a hand would paint. The same as washes() below. */
+float washes(vec2 p) { float d = distance(p, vec2(${QUAY.map(v => v.toFixed(1))})) * (1. + .07 * (sin(p.x * .045 + sin(p.y * .031) * 1.7) + sin(p.y * .053 + sin(p.x * .027 + 2.) * 1.9))); return d / (d + ${HALFWAY}.); }
 /* The open sea outside the map. here: what the map says, 0 to 1. */
 float beyond(vec3 P, float here) { float d = length(max(abs(P.xz) - MAP + 2., 0.)); return d > 0. ? clamp(uBeyond * 2. - washes(P.xz), 0., 1.) : here; }
 /* It climbs up the walls: seconds later for a point above the ground. */
@@ -133,7 +131,7 @@ export function cellsOf(height, roads, houses = [], size = 160) {
 }
 
 /** When the paint comes to the water there, see ARRIVED. */
-const washes = (x, z) => { const d = Math.hypot(x - QUAY[0], z - QUAY[1]); return d / (d + HALFWAY); };
+const washes = (x, z) => { const d = Math.hypot(x - QUAY[0], z - QUAY[1]) * (1 + .07 * (Math.sin(x * .045 + Math.sin(z * .031) * 1.7) + Math.sin(z * .053 + Math.sin(x * .027 + 2) * 1.9))); return d / (d + HALFWAY); };
 
 /** cells: from cellsOf. road: the one that the visitor follows. calm: no waves of paint, every change is there at once. */
 export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false, size = 160) {
