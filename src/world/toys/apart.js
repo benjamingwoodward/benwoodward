@@ -6,10 +6,10 @@ import { makeSpring, smooth, wrap } from '../places/motion.js';
 import { makeExploded } from './exploded.js';
 
 const clamp = (v, low = 0, high = 1) => Math.min(Math.max(v, low), high), mix = (a, b, t) => a + (b - a) * t;
-const YAW = -Math.PI / 2, INSIDE = 1.7, TURNED = .75;  // the outline looks toward the garage. So many meters and radians beside it still count
+const YAW = -Math.PI / 2, INSIDE = 2.7, TURNED = .8;   // the outline looks toward the garage. So many meters and radians beside it still count, because nobody parks on a line
 const LOADS = 34;                                      // meters from it to the car: from here on its parts get ready
 const STANDS = 1.1, LOOKS = 7.5;                       // seconds that the car has to stand there, and that the garage has been open: that comes first, with its sentence
-const PARKS = .8;                                      // seconds in which the car is put straight into the outline
+const PARKS = .95;                                     // seconds in which the car is put straight into the outline
 const LEAVES = .25, BEATS = .075, SLIDES = .9;         // seconds until the first part leaves, between two of them, and until one is out there
 const HANGS = .42;                                     // meters: what has no wheels under it any more hangs this high
 const STAYS = 9, LONGER = 5;                           // seconds that everything hangs in the air, and at least so many after the last touch: whoever wants to know what a part is called is not hurried
@@ -17,7 +17,7 @@ const FIRST = .17, FASTER = .87, LID = .36, HURRIES = .45;                      
 const SHAKES = [.1, .65], LOSES = .8, OVER = 1.7;      // seconds after the lid: the car shakes itself, something falls out, and it is free again
 const SCREW = { from: [-.9, .5, 1.2], to: [-1.62, 1.75], yaw: .7 }, FALLS = 13, ROLLS = 1.1; // where the screw falls out of the car and where it comes to rest, in meters from the middle of the outline, in m/s², and seconds until it lies still
 const PAVED = .1;                                      // meters from the ground to the top of the pavers
-/** world: see yard.js. stand: the outline, { at: { x, z }, after }, and the view that the camera has as long as `after` is 0, see `stands` in ../places/index.js. */
+/** world: see yard.js. stand: the outline, { at: { x, z }, after }, and the view that the camera has as long as `after` is below 0, see `stands` in ../places/index.js. */
 export function makeApart({ car, drive, ground, stage, chase, play, put, bring, calm, hands, note, stand }) {
   const OUTLINE = { ...stand.at, yaw: YAW };
   const jolt = makeSpring({ period: .24, calm: .32 }), cos = Math.cos(OUTLINE.yaw), sin = Math.sin(OUTLINE.yaw), point = new T.Vector3();
@@ -47,7 +47,7 @@ export function makeApart({ car, drive, ground, stage, chase, play, put, bring, 
     }, { loose: 0, stands: true, keeps: Infinity, ends: how => { if (how !== 'dropped' && phase) end(); } });
     if (!held) return;
     armed = false;
-    stand.after = 0;                                   // the camera goes to its place, see `stands` in ../places/index.js
+    stand.after = -1;                                  // the camera goes to its place, see `stands` in ../places/index.js, and does not wait until the car stands in its
     go('parks');
   }
 

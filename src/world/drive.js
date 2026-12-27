@@ -566,8 +566,9 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
    * to: a meter of the main road, for whoever does not want to go back to where the car was on a road or lane last.
    */
   function rescue(to = null) {
-    if (carry?.where) letGo('freed');                  // whoever holds the car gives it back
-    if (carry) return;
+    const held = !!carry?.where;
+    if (held) letGo('freed');                          // whoever holds the car gives it back
+    if (carry && !(held && to !== null)) return;       // from out at sea that has already sent it on its way, but to the shore it came from, and somebody may want it elsewhere
     let { line: way, s } = to === null ? home : { line: road, s: to }, p = way.at(s);
     if (to === null && Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
     // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again. If the lane just ends there, the car looks back to where it came from.
