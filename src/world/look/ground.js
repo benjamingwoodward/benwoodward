@@ -1,6 +1,7 @@
 // The ground: snow, grass, rock, dirt, asphalt, cobbles and sand, each painted in its own way. Strokes run along the height lines and along the road.
 // See earth.js for what lies where.
 import * as T from 'three';
+import { GUSTS } from './air/wind.js';
 import { DAB } from './brushes.js';
 import { EARTH, makeEarth } from './earth.js';
 import { RISEN } from './drawing/rise.js';
@@ -85,11 +86,12 @@ void main() {
   if (big <= 0.) return;
   wid = min(wid * big, BROAD); len = min(len * mix(big, 1., .25), LONG[kind] * (1. + .5 * wall));
 
+  float blown = kind == GRASS ? gust(p) * (1. - .6 * e.frost) : 0.;
   vec2 dir = spin((q.z - .5) * 2. * turn) * e.dir; vec3 F = N, D = normalize(vec3(dir.x, 0., dir.y) - N * dot(vec3(dir.x, 0., dir.y), N)); D = normalize(D + cross(N, D) * (q.z - .5) * .42 * wall);              // 12 degrees to each side, on the wall itself
   if (blade || flower) {
-    float sway = sin(uTime * 1.4 + p.x * .7 + p.y * .4) * .08; D = normalize(vec3((q.x - .5) * .9 + sway, 1., (q.w - .5) * .9));
+    vec2 blow = WINDWARD * ((blade ? .75 : .30) * blown + sin(uTime * 1.4 + p.x * .7 + p.y * .4) * (.08 + .10 * blown)); D = normalize(vec3((q.x - .5) * .9 + blow.x, 1., (q.w - .5) * .9 + blow.y));
     F = normalize(vec3(V.x, .15, V.z));
-    if (blade) P.y += len * .42; else { P.y += .10 + .25 * q.y; F = V; }
+    if (blade) P += D * len * .42; else { P.y += .10 + .25 * q.y; F = V; }
   }
   else if (len > .6) {
     float loose = (.06 + .12 * wid) / max(N.y, .2), a = held(P, -D, len * .5, loose), b = held(P, D, len * .5, loose); P += D * (b - a) * .5;
@@ -116,6 +118,7 @@ void main() {
 
   vec3 color = e.color; bool road = kind == ASPHALT || kind == DIRT;
   if (blade) color *= mix(vec3(.75, .85, .8), vec3(1.35, 1.25, .9), r.w);
+  color *= 1. + (blade ? .60 : .24) * blown;                                 // grass that lies down shows its pale side
   if (flower) {
     float f = fract(noise(p * .12) * 3. + q.w * .35);
     color = f < .3 ? vec3(.95, .93, .85) : f < .55 ? vec3(.95, .68, .08) : f < .75 ? vec3(.86, .24, .30) : f < .9 ? vec3(.42, .36, .85) : vec3(.95, .55, .62);
@@ -152,6 +155,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
   vec2 uv = onMap(C.xz); Earth e = earthAt(C.xz); float along = (floor((4. * k.off.y * k.off.y - k.off.x) / .54) + .5) * .54;
   float sun = sunOn(C + vec3(X.x, -dot(X.xz, N.xz) / max(N.y, .3), X.z) * along, N) * vSlow.x;
   vec3 a = richer(e.color, 1.12) * (e.kind == SNOW ? .90 : .74), M = normalize(e.N + (k.id.x - .5) * .16 * X + (k.id.y - .5) * .16 * Y);
+  if (e.kind == GRASS) a *= 1. + .20 * gust(C.xz) * (1. - .6 * e.frost);
   float h = embossed(k.slope, vStudio, X, Y, sun);
   float wet = wetness(e.kind, e.road); vec3 c = mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.);
   if (wet > .01) { float pool = puddle(C.xz); wet *= mix(.4, 1., pool); c = c * (1. - .42 * wet) + mirroredOn(C, normalize(cameraPosition - C), vec4(k.id, k.id.yx), pool) * wet; }
@@ -180,10 +184,10 @@ const SIZES = [.16, .32, .64, 1.28, 2.56];             // meters from one stroke
 export async function makeGround(kit) {
   const { stage, U, GLSL } = kit;
   const earth = await makeEarth(kit);
-  const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${WET}${STROKE}`,
+  const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${WET}${GUSTS}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const under = new T.ShaderMaterial({
-    uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${WET_COAT}${UNDER}`,
+    uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${WET_COAT}${GUSTS}${UNDER}`,
     vertexShader: GLSL.LIT + CORNERS,
   });
   const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: stage.ground.info.hhi, edge: stage.ground.info.size / 2, land: stage.ground });
