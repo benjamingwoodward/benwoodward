@@ -681,7 +681,8 @@ await check("The opening comes to its end, and its road lies on its plan in wind
     await route.fulfill({ response: answer, body: (await answer.text()).replace(/cq([wh])\b/g, "xq$1").replaceAll("@container", "@unknown").replaceAll("container-type", "unknown") });
   };
   for (const old of [false, true]) {
-    const { page, close } = await open({ loads: true, viewport: { width: 768, height: 1024 }, before: old ? context => context.route(/\/$|\.css$/, older) : undefined }), wrong = [];
+    const { page, close } = await open({ loads: true, viewport: { width: 768, height: 1024 }, prepare: old ? "delete window.OffscreenCanvas" : undefined, before: old ? context => context.route(/\/$|\.css$/, older) : undefined }), wrong = [];
+    assert.equal(await page.locator("#world .drawing[data-alive]").count(), old ? 0 : 1, "old browsers get the pencil, the others the drawing that comes alive");
     await page.locator("#world .drawing[data-slid]").waitFor({ state: "attached" });
     for (const [width, height] of [[768, 1024], [1000, 1100], [390, 844], [844, 390], [1280, 800]]) {
       await page.setViewportSize({ width, height });
