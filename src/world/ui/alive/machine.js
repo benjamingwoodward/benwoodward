@@ -1,5 +1,5 @@
 // The sheet of the child, and how its machine stands up from it. All points of the drawing are pixels of the photo, see data/childhood-drawing.ts.
-import { CHALK, EMBER, HOT, K, LAND, PAPER, WARM, X, Y, band, chance, clamp, ctx, curve, fill, glow, line, mix, over, part, put, quick, rough, shape, shining, soft, sparks, spot } from './pen.js';
+import { CHALK, EMBER, HOT, K, LAND, PAPER, WARM, X, Y, band, chance, clamp, ctx, curve, fill, glow, halo, line, mix, over, part, put, quick, rough, shape, shining, soft, sparks, spot } from './pen.js';
 import { EACH, FIRES, FLOWS, HOLDS, LIGHTS, STANDS, TOUCHES, near } from './times.js';
 
 const { cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math;
@@ -99,8 +99,14 @@ export function makeMachine(strokes, [x0, y0]) {
       return () => {
         glow(stand([-60, FOOT[1] - AXIS, 0]), mix(130, 230, holds), .46 * lit); glow([...stand([-60, 0, 0]).slice(0, 2), 0], mix(150, 260, holds), .34 * lit, .4); glow(muzzle(), mix(18, 56, holds), lit * mix(.35, 1, holds), 1, 1);
         // the current: along the wire, up through the grip and around every ring
-        if (power > 0 && spent > .02) for (const [w, s, c, halo] of [[9, .2, EMBER, 1], [4.4, .3, EMBER, 1], [2.6, .95, WARM], [1.1, .9, HOT]]) (halo ? shining : draw => draw())(() => fill(c, s * spent, () => { band(way, wide * w, 0, front); band(path, wide * w, 0, front - way.long); }));
-        for (const [w, s, c, halo] of [[14, .13, EMBER, 1], [6, .28, EMBER, 1], [2.5, 1, WARM], [1.1, .85 * holds, HOT]]) (halo ? shining : draw => draw())(() => loops.forEach((one, i) => fill(c, s * lights[i] * (halo ? 1 + 1.6 * near(t, LIGHTS + i * EACH + .05, .09) : 1) * (.88 + .12 * sin(t * 44 + i * 1.7)), () => band(one, wide * w))));
+        const wire = (w, most) => { band(way, wide * w, 0, front, 0, most); band(path, wide * w, 0, front - way.long, 0, most); };
+        if (power > 0 && spent > .02) {
+          shining(() => { for (const [w, s] of halo(11, .62)) fill(EMBER, s * spent, () => wire(w)); });
+          fill(WARM, .95 * spent, () => wire(2.4, 5)); fill(HOT, .95 * spent, () => wire(1.1, 2.4));
+        }
+        const flicker = i => lights[i] * (.88 + .12 * sin(t * 44 + i * 1.7));
+        shining(() => { for (const [w, s] of halo(15, .62)) loops.forEach((one, i) => fill(EMBER, s * flicker(i) * (1 + 1.6 * near(t, LIGHTS + i * EACH + .05, .09)), () => band(one, wide * w))); });
+        for (const [w, s, c] of [[2.5, 1, WARM], [2.5, t > FIRES ? exp((FIRES - t) * 5) : 0, HOT], [1.1, .85 * holds, HOT]]) loops.forEach((one, i) => fill(c, s * flicker(i), () => band(one, wide * w)));
         if (power > 0 && power < 1) glow(front < way.long ? spot(way, front) : spot(path, front - way.long), 30, .9, 1, 1);
         // the wire has touched it
         const foot = spot(way, Infinity); if (t > TOUCHES) glow(foot, 46, 1.2 * exp((TOUCHES - t) * 9), 1, 1); sparks(foot, t - TOUCHES, 12, 130, 5);

@@ -121,6 +121,8 @@ export function fill(color, strong, draw, light) {
 export function shape(points) { points.forEach((p, i) => { if (put(...p)) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); }
 /** What draw() does adds light to what is there. */
 export function shining(draw) { ctx.globalCompositeOperation = 'lighter'; draw(); ctx.globalCompositeOperation = 'source-over'; }
+/** The light around a line, as [width, strength] of six bands on top of each other: so it becomes less softly. With one or two of them it looks like a tube. */
+export const halo = (wide, strong) => [6, 5, 4, 3, 2, 1].map(i => [wide * i / 6, strong * (13 - 2 * i) / 36]);
 
 // ---------------------------------------------------------------- light and grain
 

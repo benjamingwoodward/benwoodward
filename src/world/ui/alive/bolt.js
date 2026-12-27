@@ -1,5 +1,5 @@
 // The bolt: from the machine down to the paper, over it to the next sheet, and there into the road. Behind it lies the white line of the page, see components/world/Lead.astro.
-import { EMBER, HOT, K, WARM, band, chance, clamp, fill, free, glow, line, mix, part, put, quick, rough, shining, soft, sparks } from './pen.js';
+import { EMBER, HOT, K, WARM, band, chance, clamp, fill, free, glow, halo, line, mix, part, put, quick, rough, shining, soft, sparks } from './pen.js';
 import { lit } from './sheet.js';
 import { FIRES, LANDS } from './times.js';
 
@@ -17,7 +17,7 @@ export function makeBolt(bend, strike, foot) {
     const far = strike[0] - muzzle[0], u = part(t, FIRES, LANDS), head = far * mix(u, soft(u), .3), since = t - LANDS;
     if (t < FIRES) return null;
     const drawn = t < LANDS ? head - 330 : trace.long;
-    fill('#fff', 1, () => band(trace, 3, 0, drawn, 0, 5)); fill(WARM, exp(-max(since, 0) * 7), () => band(trace, 3, drawn - 260, drawn, 200, 5));
+    fill('#fff', 1, () => band(trace, 3, 0, drawn, 0, 5)); fill(HOT, exp(-max(since, 0) * 7), () => band(trace, 3, drawn - 260, drawn, 200, 5));          // not golden: with all the light on top that would become yellow
     return since < .55 && (() => light(t, far, u, head, since, unit));
   };
 
@@ -37,7 +37,7 @@ export function makeBolt(bend, strike, foot) {
     };
     if (tail < head && gone > .02) {
       for (let i = 0; i < 9; i++) { const w = head - (head - tail) * i / 9, p = at(w); if (put(...p)) { const r = min(74, 190 / K); glow(p, r, .34 * gone * (1 - i / 11)); glow([p[0], p[1], 0], r * 1.7, .22 * gone * (1 - i / 11), .4); } }
-      shining(() => { fill(EMBER, .22 * gone, () => arc(8 * unit, seed, 17, 26)); fill(EMBER, .4 * gone, () => arc(4 * unit, seed, 17, 13)); });
+      shining(() => { for (const [w, s] of halo(10, .75)) fill(EMBER, s * gone, () => arc(w * unit, seed, 17, w * 3.2)); });
       fill(WARM, .8 * gone, () => { arc(.8 * unit, seed + 400, 30, 3); forks(1.5 * unit, 4); });
       fill(WARM, gone, () => arc(2.4 * unit, seed, 17, 9));
       fill('#fffaf0', gone, () => { arc(1.3 * unit, seed, 17, 5); forks(.7 * unit, 2); });
