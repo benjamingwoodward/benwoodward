@@ -6,7 +6,7 @@ const BREEZE = .5, GUST = 2.1;                         // m/s
 const JUMP = 60;                                       // a camera that is faster than this did not fly, it was put somewhere else
 
 /**
- * For any shader. A gust is a wave that runs over the land: grass lies down in it and shows its pale side, plants bend further, water gets dark. 1 in the middle
+ * For any shader. A gust is a wave that runs over the land: grass lies down in it and shows its pale side, plants bend further, water gets darker. 1 in the middle
  * of a wave, a little less than 0 between two of them. It is made of a few sines, so everything can afford it, and it travels with uDrift, so it never jumps.
  */
 export const GUSTS = /* glsl */`
