@@ -134,8 +134,8 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.ok(await shows(page, ".sketch"), "the drawing is shown");
   assert.ok(await readIt(page).isVisible());
   for (const text of minute) assert.ok(oneLine(await page.locator("#story .intro").innerText()).includes(text.replace(/\[([^\]]+)\]\(#\w+\)/g, "$1")), text);
-  for (const { name, asks, chapters } of parts) {
-    const said = page.locator("#story > .act", { hasText: asks }), next = said.locator("xpath=following-sibling::section[1]");
+  for (const { name, ages, chapters } of parts) {
+    const said = page.locator("#story > .act", { hasText: ages }), next = said.locator("xpath=following-sibling::section[1]");
     assert.ok(oneLine(await said.innerText()).includes(name) && await next.getAttribute("id") === chapters[0].id, `${name} stands above its first chapter`);
   }
   for (const { id, title, paragraphs, numbers, links: ways } of story) {
@@ -347,6 +347,24 @@ for (const [device, options] of [["laptop", { viewport: { width: 1280, height: 1
     await close();
   });
 }
+
+await check("The portrait goes along beside the words, and never over the photos below them", async () => {
+  for (const [width, height] of [[1280, 800], [744, 1000]]) {
+    const { page, close } = await openStory({ viewport: { width, height } });
+    const { over, along } = await page.evaluate(async () => {
+      const portrait = document.querySelector("#story .intro figure"), photos = document.querySelector("#story .intro .photos"), top = parseFloat(getComputedStyle(portrait).top);
+      let over = 0, along = 0;
+      for (let y = 0; y < 2400; y += 60) {
+        scrollTo(0, y); await new Promise(done => requestAnimationFrame(done));
+        const { y: high, bottom } = portrait.getBoundingClientRect();
+        over = Math.max(over, bottom - photos.getBoundingClientRect().top); if (Math.abs(high - top) < 1) along++;
+      }
+      return { over, along };
+    });
+    assert.ok(over <= 0, `${width}: ${Math.round(over)} pixels over the photos`); assert.ok(along > 5, `${width}: it goes along`);
+    await close();
+  }
+});
 
 await check("The keyboard reaches the story, the island again, and the photos", async () => {
   const { page, close } = await open();

@@ -1,4 +1,4 @@
-// The passport: whose it is, three questions with the stamps of the places where somebody has been, and at the end the way they went. An empty page is just paper: nothing here counts anything, and
+// The passport: whose it is, the three parts of the story with the stamps of the places where somebody has been, and at the end the way they went. An empty page is just paper: nothing here counts anything, and
 // nothing says what is missing. Two pages lie side by side, on upright phones one. The words turn them, the arrow keys, and a finger.
 import { chapters } from '../../data/chapters.ts';
 import { finds } from '../../data/finds.ts';
@@ -37,9 +37,9 @@ export function makeBook(hud, { reduced, trip, tell }) {
   sheets.append(
     leaf('holder', 'Passport', 'This passport belongs to', `<div class="pad"><svg viewBox="0 0 ${SHEET.join(' ')}" aria-hidden="true"><path/></svg></div><div class="below"><p class="small"><span>Sign here, if you like. </span>It stays on this device.</p><button type="button" class="word" data-wipe hidden><span>Wipe it off</span></button></div>
       <div class="crest"><svg viewBox="${ISLE}" aria-hidden="true"><path d="${data.coast}" stroke-width="4.5"/><image href="/island/heights.svg" x="-340" y="-340" width="680" height="680"/></svg><p class="small"></p></div>`),
-    ...leaves.map(({ id, title, question }) => leaf(id, title, question, '<ul class="stage"></ul>')),
+    ...leaves.map(({ id, title, name }) => leaf(id, title, name, '<ul class="stage"></ul>')),
     leaf('medal', '52 laps', '', '<div class="stage"></div>'),
-    leaf('laps', '52 laps', 'It also changed my understanding of what I was capable of.', '<p class="said-so"></p><div class="stage"></div>'),
+    leaf('laps', '52 laps', 'I found a half-mile loop and ran around it 52 times.', '<p class="said-so"></p><div class="stage"></div>'),
     leaf('way', 'This visit', ' ', `<svg class="trace" viewBox="${ISLE}" aria-hidden="true"><image href="/island/heights.svg" x="-340" y="-340" width="680" height="680"/><path d="${data.coast}" stroke-width="1.5"/><path class="road" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/><path class="own" stroke-width="2.2"/><circle class="here" r="8"/></svg><button type="button" class="word foot" data-keep><span>Keep this page</span></button>`),
     leaf('remarks', 'Remarks', 'Valid for one island. The next one is still being drawn.', `<ul class="remarks"></ul><div class="next-one" aria-hidden="true">${picture({ box: [0, 0, data.next.w, data.next.h], svg: `<rect x="1.5" y="1.5" width="301" height="185" stroke-width="1.6" stroke-dasharray="7 6"/><path transform="scale(.5)" d="${data.next.lines}" stroke-width="2.2"/><path d="${onLine('THE NEXT ISLAND', { x: 152, y: 168, size: 11, apart: .42 })}" stroke-width="1.3"/>` })}</div><button type="button" class="word foot" data-tear><span>Tear out the pages</span></button>`),
   );

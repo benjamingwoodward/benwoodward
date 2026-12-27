@@ -28,7 +28,7 @@ test("the twelve places are the ones that the island was planned with, and each 
 
 test("their words sound like the story: whole sentences, no exclamation marks", () => {
   for (const { id, words } of finds) if (words !== null) assert.match(words, /^[A-Z“].*[.?]$/, id);
-  assert.equal(finds.find(({ id }) => id === "campfire").words, null);          // nobody says anything at the fire
+  for (const id of ["campfire", "chapel"]) assert.equal(finds.find(find => find.id === id).words, null);          // nobody says anything at the fire, or before the chapel
 });
 
 test("a place is found by standing there, not by driving past, and only once in a visit", () => {

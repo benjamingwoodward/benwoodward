@@ -212,6 +212,9 @@ async function readOne(is) {
 }
 await check("A drive tells its chapters, the places off the road that it found, and its stamps", async () => {
   await open();
+  await page.locator(".bar .spans button", { hasText: "30 days" }).click();          // early in the day nobody may have found two of them yet
+  const more = page.locator("[data-key=more]");
+  while (await more.count()) await more.click();
   const { trip: { reached, found }, story, facts } = await readOne(({ v, found }) => v === 2 && found?.length > 1), name = id => finds.find(find => find.id === id).name;
   for (const [id] of reached) assert.ok(facts.includes(chapters.find(chapter => chapter.id === id).place), `${id} is missing in: ${facts}`);
   for (const id of found) assert.ok(facts.includes(name(id)), `${name(id)} is missing in: ${facts}`);

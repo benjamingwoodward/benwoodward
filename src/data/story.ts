@@ -163,33 +163,31 @@ const told: Record<ChapterId, Told> = {
   harbor: {
     short: "I was born in London and had lived in six countries by nineteen.",
     paragraphs: [
-      "I was born in London and had lived in six countries by nineteen. Some of my favorite memories involve buying dollar movies in Shanghai, hiking through Patagonia, and trying to make sense of how differently people lived around the world.",
-      "I spent much of my childhood feeling like a permanent tourist. I’ve been curious about almost everything ever since.",
+      "I was born in London, and by nineteen I’d lived in six countries. I felt like a tourist in most of them.",
+      "I bought dollar movies in Shanghai and walked on a glacier in Patagonia.",
     ],
   },
   workshop: {
     short: "I drew machines on graph paper, and by fifteen I’d built robotic arms, planes and electric car prototypes.",
     paragraphs: [
-      "Before I knew how to build anything, I drew everything. Cars, machines, electrical systems. Complete with operating instructions, voltage requirements and occasionally questionable safety warnings.",
-      "Eventually, paper wasn’t enough. By fifteen, I’d built robotic arms, planes, electric car prototypes and a homemade seismometer.",
-      "Most of my childhood was spent trying to close the distance between something I could imagine and something I could make.",
+      "As a kid, I drew machines on graph paper, with instructions, voltages and my own safety warnings.",
+      "Then I started building them. By fifteen, I’d built robotic arms, planes, electric car prototypes and a homemade seismometer. I learned to weld, too.",
     ],
     photos: ["drawing", "warning", "wooden-car", "welding", "robot-arm", "electric-car", "seismometer"],
   },
   market: {
     short: "At fifteen, I started an e-commerce company and grew it to five figures.",
     paragraphs: [
-      "My first business operated out of an elementary school backpack. Gummies. Limited inventory. Excellent distribution.",
-      "At fifteen, I started an e-commerce company and grew it to five figures. Building something was fun. Discovering that strangers found it valuable enough to pay for was considerably more interesting.",
-      "Around the same time, I discovered hackathons. A room full of people, an unreasonable deadline and an excuse to build something from scratch. I was hooked.",
+      "My first business was selling gummies out of my backpack in elementary school.",
+      "At fifteen, I started an e-commerce company and grew it to five figures. The best part was strangers paying for it. That year, I also won my first hackathon.",
     ],
   },
   arctic: {
-    short: "At nineteen, I gave two years to Finland, part of it on the Arctic Circle.",
+    short: "At nineteen, I went to Finland as a missionary for two years, part of it on the Arctic Circle.",
     paragraphs: [
-      "At nineteen, I gave two years to serve as a missionary. I expected South America. I got Finland.",
-      "I learned Finnish, lived on the Arctic Circle and spent thousands of hours talking to strangers who generally preferred not to talk to strangers.",
-      "I went to Finland believing I could accomplish almost anything if I worked hard enough. I came home with a much greater appreciation for humility, patience, faith and the things outside my control.",
+      "At nineteen, I went to Finland as a missionary for two years. All I knew about it was the Olympic biathlon.",
+      "I learned Finnish, lived on the Arctic Circle and talked to strangers all day. In winter, it got close to minus forty.",
+      "I went there thinking hard work could get me anything. I came home with more patience and more faith.",
     ],
     photos: ["reindeer", "tampere", "snow", "temple", "rollerblades"],
     numbers: [
@@ -200,9 +198,8 @@ const told: Record<ChapterId, Told> = {
   mountains: {
     short: "I ran a marathon without training, 52 times around the same half mile.",
     paragraphs: [
-      "I’ve always been curious about how much of a person’s limit is real and how much of it is negotiated. I wanted to know where my limit was.",
-      "So I ran a marathon without training. I found a half-mile loop and ran around it 52 times. It was a spectacularly inefficient way to see half a mile. It also changed my understanding of what I was capable of.",
-      "Another time I ran a race in Helsinki, with other people and a finish line. Now I’m training for an Ironman, where a marathon is just the last leg.",
+      "At twenty-two, I ran a marathon without training for it. I found a half-mile loop and ran around it 52 times.",
+      "I also ran a race in Helsinki. Now I’m training for an Ironman.",
     ],
     photos: ["marathon"],
     numbers: [
@@ -214,36 +211,36 @@ const told: Record<ChapterId, Told> = {
   crossroads: {
     short: "I had internships lined up in private equity and investment banking, and deferred both.",
     paragraphs: [
-      "When I came home from Finland, I had a plan. Study finance at BYU. Work in investment banking. Break into venture capital. Eventually invest in extraordinary technology companies.",
-      "I spent my mornings studying businesses, my afternoons applying for internships and most of my evenings trying to start one. It was working. I had internships lined up in private equity and investment banking.",
-      "I deferred both. I was far more interested in building the companies than analyzing them.",
-      "I’d already started one, Pureflow, which turned the quality of your water into a personal health report. Building it was the part I knew. Selling it was the part I wanted to get better at.",
+      "When I came home from Finland, I had a plan. Study finance at BYU. Work in investment banking. Break into venture capital.",
+      "I studied in the mornings, applied for internships in the afternoons and worked on my own company at night. It was working. I had internships lined up in private equity and investment banking.",
+      "I deferred both. I wanted to build companies, not analyze them.",
+      "I’d already started one, Pureflow, which turned the quality of your water into a personal health report. Now I wanted to get better at selling.",
     ],
     photos: ["pureflow"],
   },
   desert: {
     short: "I went to Texas to learn how to sell, door to door, and built an AI agent that could do it by phone.",
     paragraphs: [
-      "So I went to Texas to sell pest control, door to door. There are easier ways to learn how to sell. I wanted the one where nobody is waiting for you. I already knew how to knock. Finland had taken care of that.",
-      "After a while I saw that a good sale has steps: explain, answer the objections, follow up, close. So I built an AI agent that could take those steps over the phone. In under two weeks, I scaled it to a $1.04M annual run rate.",
-      "If AI could sell pest control, what else could it do? I went back to Utah to find out. That became Valum, an AI voice for businesses.",
+      "So I went to Texas to sell pest control, door to door. After two years in Finland, I was used to knocking on doors.",
+      "A good sale always had the same steps: explain it, answer the objections, follow up, close. So I built an AI agent that could do that by phone. In under two weeks, I scaled it to a $1.04M annual run rate.",
+      "I’d seen what AI could do, so I went back to Utah to build more with it. That became Valum, an AI voice for businesses.",
     ],
     numbers: [{ value: "$1.04M", label: "annual run rate, in under two weeks" }],
   },
   hackathon: {
     short: "I built an AI agent that books medical appointments, and won my third hackathon with it.",
     paragraphs: [
-      "A billboard for an AI hackathon. Exactly what I’d come back for. I built MedBook, an AI agent that calls medical offices, finds the earliest appointment and keeps the next ones in order.",
-      "Minutes before the deadline, the entire thing stopped working. I could have packed up and gone home. I tried again.",
-      "I presented last. I won. The prize included a meeting with the CEO of Redo. I followed up with a proposal.",
+      "Then I saw a billboard for an AI hackathon and entered alone. I built MedBook, an AI agent that calls doctors’ offices, finds the earliest appointment and keeps track of the next ones.",
+      "A few minutes before the deadline, it stopped working. I got it running again and presented last. I won.",
+      "Part of the prize was a meeting with the CEO of Redo. I followed up with a proposal.",
     ],
     photos: ["billboard", "first-place"],
   },
   city: {
     short: "At twenty-two, I sold Pureflow, my first software company, and joined Redo.",
     paragraphs: [
-      "By then I had a 4.0 at BYU, internships waiting in banking and venture capital, and a full-time offer from a cybersecurity startup. At twenty-two, I sold Pureflow, my first software company, for six figures, and left the rest for Redo.",
-      "I wanted to learn what it took to build a technology company from the inside. I started with AI infrastructure. Then onboarding, acquisition, attribution, payments, fraud and product development. I kept asking for bigger problems.",
+      "By then I had a 4.0 at BYU, internships waiting in banking and venture capital, and a full-time offer from a cybersecurity startup. At twenty-two, I sold Pureflow, my first software company, for six figures, and left the rest to join Redo.",
+      "I wanted to see how a company grows from the inside. I started with AI infrastructure, then took on onboarding, acquisition, payments and fraud.",
       "Onboarding a merchant took more than a week, so I rebuilt it as an automated pipeline that does it in about 20 minutes.",
       "I scaled the financial and fraud systems for merchants with more than $500M in combined sales.",
       "Today, I’m GM of Storefront, running a $1B business line.",
@@ -258,8 +255,8 @@ const told: Record<ChapterId, Told> = {
   observatory: {
     short: "Today, I’m GM of Storefront at Redo, running a $1B business line.",
     paragraphs: [
-      "For most of my life, I’ve been curious about what I could build. Lately, I’ve become more interested in what is worth building.",
-      "I want to build companies that matter, see more of the world, do difficult things, deepen my faith and spend my life with people I love. I’m still learning how to do all of that well.",
+      "That’s the road so far. I’m twenty-three.",
+      "I want to keep building companies, see more of the world and finish an Ironman. And stay close to my faith and the people I love.",
     ],
     links,
   },
@@ -269,11 +266,11 @@ export const story: Chapter[] = chapters.map(({ id, place, title, years, age }) 
   return { id: id as ChapterId, place, age, stamp: years, title, ...words, photos: photos.map(photo), numbers, links };
 });
 
-/** The three parts of the road, and what each of them asks. `from` is its first chapter. */
-export const acts: { name: string; asks: string; from: ChapterId }[] = [
-  { name: "Curiosity", asks: "How does the world work?", from: "harbor" },
-  { name: "Possibility", asks: "What am I capable of?", from: "arctic" },
-  { name: "Purpose", asks: "What is worth building?", from: "city" },
+/** The three parts of the road. `from` is the first chapter of each. */
+export const acts: { name: string; ages: string; from: ChapterId }[] = [
+  { name: "Growing up", ages: "Ages 0 to 19", from: "harbor" },
+  { name: "Starting out", ages: "Ages 19 to 22", from: "arctic" },
+  { name: "Now", ages: "Age 22 to today", from: "city" },
 ];
 /** The chapters of each part. */
 export const parts = acts.map((act, i) => {
@@ -283,15 +280,14 @@ export const parts = acts.map((act, i) => {
 
 /** All of it in a minute, for those who would rather read. [words](#arctic) leads to a chapter. */
 export const written = [
-  "I grew up drawing machines on graph paper, and I’ve been learning how to build them ever since. By nineteen, I had lived in [six countries](#harbor).",
-  "By fifteen, I’d built [robotic arms, electric car prototypes, a homemade seismometer](#workshop) and my first [five-figure business](#market).",
-  "At nineteen, I gave two years to serve as a missionary in [Finland](#arctic), part of it on the Arctic Circle. I learned Finnish, developed an unreasonable tolerance for cold and came home with a considerably different understanding of what matters.",
-  "[At BYU](#crossroads), I studied finance and had internships lined up in private equity and investment banking. I deferred both. I was more interested in building companies than analyzing them, and to build one, I had to know how to sell. So I went to [Texas to sell pest control](#desert), door to door.",
-  "I learned to sell. Then I built an AI agent that could sell by phone, and in under two weeks I scaled it to a $1.04M annual run rate. If AI could sell pest control, what else could it do? I went back to Utah to find out. That August, I built an AI agent that books medical appointments and [won my third hackathon](#hackathon) with it. The prize included a meeting with the CEO of Redo.",
-  "By then I had a 4.0, internships waiting in banking and venture capital, and a full-time offer from a cybersecurity startup. At twenty-two, I [sold Pureflow, my first software company](#pure), and left the rest for [Redo](#city), to learn what it takes to build a technology company from the inside.",
+  "I grew up drawing machines on graph paper, and I’ve been learning how to build them ever since. By nineteen, I’d lived in [six countries](#harbor).",
+  "By fifteen, I’d built [robotic arms, electric car prototypes and a homemade seismometer](#workshop), grown an [e-commerce company](#market) to five figures and won my first hackathon.",
+  "At nineteen, I went to [Finland](#arctic) as a missionary for two years, part of it on the Arctic Circle. I learned Finnish and talked to strangers all day.",
+  "[At BYU](#crossroads), I studied finance and had internships lined up in private equity and investment banking. I deferred both, because I wanted to build companies, not analyze them. I also wanted to get better at selling, so I went to [Texas to sell pest control](#desert), door to door.",
+  "There I built an AI agent that could sell by phone, and in under two weeks I scaled it to a $1.04M annual run rate. I’d seen what AI could do, so I went back to Utah to build more with it. That August, I [won my third hackathon](#hackathon) with an AI agent that books medical appointments. Part of the prize was a meeting with the CEO of Redo.",
+  "By then I had a 4.0, internships waiting in banking and venture capital, and a full-time offer from a cybersecurity startup. At twenty-two, I [sold Pureflow, my first software company](#pure), and left the rest to join [Redo](#city).",
   "Today, I’m [GM of Storefront](#top), running a $1B business line.",
-  "Outside of work, I’m usually building something, somewhere in [the mountains](#mountains), or finding increasingly unreasonable ways to test my endurance.",
-  "I’m interested in ambitious ideas, exceptional people, difficult problems and building a life I genuinely enjoy.",
+  "Outside of work, I’m usually building something, out in [the mountains](#mountains) or training for an Ironman.",
   "[Still drawing.](#observatory)",
 ];
 /** Addresses from before the island grew. Each of them still leads to its chapter. */

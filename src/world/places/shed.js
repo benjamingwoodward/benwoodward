@@ -39,7 +39,7 @@ export function makeShed({ car, solids, place, play, calm, spot, hand, say, repl
       begins() {
         if (time - told < 60) return;
         told = time;
-        later(.7, () => { say(findOf('warehouse').words, { aside: true }); say('The empty one is for whatever I try next.', { aside: true }); });
+        later(.7, () => { say(findOf('warehouse').words, { aside: true }); say('The empty crate is for the next one.', { aside: true }); });
       },
     }],
   };

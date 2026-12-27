@@ -44,20 +44,20 @@ export const finds: Find[] = [
       eye: [-111.7, 7.3, -117.6], look: [-113.2, 7.7, -136], lens: 42, then: { eye: [-113.8, 7.5, -126.2], look: [-114.3, 7.05, -137], lens: 40, from: 1.6, to: 4.2 },
       tall: { eye: [-112.6, 7.0, -116.2], look: [-113.8, 7.4, -135], lens: 32, then: { eye: [-114.1, 7.4, -124.8], look: [-114.3, 7.0, -137], lens: 33, from: 1.6, to: 4.2 } },
     } },
-    words: "Every pin is a place that was home for a while.",
+    words: "Every pin is a place I’ve lived.",
     frame: OVAL, turn: -6, sign: "M27 48a21 21 0 1 0 42 0a21 21 0 1 0-42 0M58 35l-6.5 16.5l-13.5 9.5l6.5-16.5zM44.5 44.5l7 7M48 27v4M48 65v4M27 48h4M65 48h4",
   },
   {
     id: "garage", name: "Garage", chapter: "workshop", at: [-38.5, 6, -120.3], reach: 3.4,
     stand: { after: 1, view: { eye: [-45.0, 9.3, -122.7], look: [-36.4, 7.3, -119.1], lens: 46, tall: { eye: [-46.4, 9.6, -122.6], look: [-36.6, 8.0, -119.3], lens: 40 } } },
-    words: "First I drew the machines. Much later I got to drive one.",
+    words: "This is the car I drive in real life.",
     frame: WIDE, turn: 4, sign: "M66 30l-7.5 7.5l.5 6l6 .5l7.5-7.5c2 6-.5 11.5-5 14.5c-3.5 2-7 2.5-10.5 1.5l-17 16c-2.5 2-5.5 2-7.5 0s-2-5 0-7.5l16.5-17c-1-3.5-.5-7.5 1.5-10.5c3.5-4.5 9.5-6 15.5-3.5zM35.5 64.5l.2.2",
   },
   {
     // a small window as somebody draws it who has seen it from outside, in the snow. It has no frame, and the passport writes neither a name nor a day below it
     id: "chapel", name: "Chapel", chapter: "arctic", at: [-45.4, 15, -20.6], reach: 2.9,
     stand: { after: 1.5, view: { eye: [-41.8, 17, -24.3], look: [-48.4, 16.9, -20.2], lens: 46, then: { eye: [-31, 20.5, -19.5], look: [-52, 19.6, -17.6], lens: 50, from: 3, to: 11 } } },
-    words: "I came home with a considerably different understanding of what matters.", says: 4.5, quiet: true,
+    words: null, quiet: true,
     frame: null, turn: 0, sign: "M32 76v-34c0-10 7-18 16-22c9 4 16 12 16 22v34zM48 22v54M32.5 50h31M27 80.5h42",
   },
   {
@@ -68,7 +68,7 @@ export const finds: Find[] = [
   {
     id: "expedition", name: "Expedition base", chapter: "mountains", at: [83.6, 20.4, -37.2], reach: 6,
     stand: { after: 1.6, paints: 62, view: { eye: [80.6, 22, -40.4], look: [83.3, 23.7, -30.4], lens: 42, back: 1.3, tall: { look: [86.2, 23.4, -31.6] } } },
-    words: "In 2017, I spent a week on foot in Patagonia. Steep climbs, remote lakes, and a glacier that I walked on.",
+    words: "In 2017, I spent a week hiking in Patagonia and walked on a glacier.",
     frame: TALL, turn: -5, sign: "M27 65l20.5-32l21.5 32zM47.5 33l-4-5.5M47.5 33l3.5-5.5M47.5 42l-7.5 23M47.5 42l8 23M24 65h48",
   },
   {
@@ -84,13 +84,13 @@ export const finds: Find[] = [
   {
     id: "notebook", name: "Notebook", chapter: "crossroads", at: [-6.4, 20, 77.2], reach: 7,          // a car that stays in its lane passes 7.6 meters away
     stand: { after: 0.9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 } },
-    words: "This is where I wrote down what I wanted from my life.",
+    words: "The notebook where I wrote down my goals.",
     frame: TALL, turn: 5, sign: "M31 67l3.5-12.5l23.5-27l9.5 8l-23.5 27.5zM34.5 54.5l9.5 8.5M54 32l9.5 8.3M33.5 60l5 4.5M30 74c8-3 13 2 20-.5s10-1.5 16-1",
   },
   {
     id: "warehouse", name: "Warehouse", chapter: "desert", at: [120.2, 20.5, 108.7], reach: 3.6,
     stand: { after: 1, view: { eye: [115.3, 24.2, 113], look: [124.2, 21.9, 104], lens: 38, back: 1.1 } },
-    words: "Not everything I started is still running. I kept the crates.",
+    words: "Things I started that didn’t work out.",
     frame: OCTAGON, turn: -4, sign: "M27 43.5h32v25h-32zM27 43.5l10-11h32l-10 11M69 32.5v25l-10 11M27 52h32M27 60.3h32M37 32.5v11M64 38v25",
   },
   {
@@ -106,7 +106,7 @@ export const finds: Find[] = [
   },
   {
     id: "bookshelf", name: "Bookshelf", chapter: "observatory", at: [-79, 43, -39.6], reach: 3.3,
-    words: "The shelf I keep coming back to.", says: 2.2,
+    words: "Books I keep coming back to.", says: 2.2,
     frame: TALL, turn: -6, sign: "M48 36c-5.5-5-13-6.5-20-5v31c7-1.5 14.5 0 20 5c5.5-5 13-6.5 20-5v-31c-7-1.5-14.5 0-20 5zM48 36v31M33.5 39.5c3.5-.5 6.5 0 9.5 1.5M33.5 47c3.5-.5 6.5 0 9.5 1.5M62.5 39.5c-3.5-.5-6.5 0-9.5 1.5",
   },
   {

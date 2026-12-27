@@ -53,7 +53,7 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     play('clack', { at: spots.board, volume: .8 });
     if (laps <= LAPS) writes = { n: laps - 1, t: 0 };
     if (laps === 10) falls();
-    if (middle) say('Halfway. Stopping here would have been reasonable.');
+    if (middle) say('Halfway. 26 to go.');
     if (laps === LAPS - 1) { sound?.hush(silent = true, 1.2); say('One more lap.'); }
     if (laps === LAPS) ends();
     if (laps > LAPS) later(.4, cheers);
@@ -62,8 +62,7 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     torn = 0;
     gets = false;
     play('rip', { at: new T.Vector3(cx + Math.cos(LINE) * wide, floor + 1.2, cz - Math.sin(LINE) * wide) });
-    later(3.2, () => say('Questionable judgment.', { big: true, hold: 2.4 }));
-    later(3.3, () => say('Excellent persistence.', { big: true, hold: 3.6 }));
+    later(3.2, () => say('That’s 52. You can stop now.', { hold: 3.6 }));
     later(3.4, () => say(`Your 52 laps took ${spoken(seconds)}. Mine took a little longer.`));
     later(11, loud);
     later(12, () => holder.ran(seconds));          // from now on there is one more page in the passport
