@@ -144,7 +144,7 @@ export async function createLook(stage) {
     },
 
     resize(w, h, dpr, beyond) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr, beyond); air.resize(w, h); reflection.resize(w, h); },
-    quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air]) thing.quality(level); },
+    quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air, gleams]) thing.quality(level); },
     follow: air.follow,
     burst: air.burst, chalk: air.chalk, wave: air.wave,
     /** A small light that somebody carries, and that shines on whatever is around it: where it is, or null, and how strong. There is one of them, see flame in pigment.js. */
@@ -158,7 +158,7 @@ export async function createLook(stage) {
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(stage.aloft(), ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);
-      flare(); gleams(camera); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
+      flare(); gleams.update(camera); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
       trees.update(camera, time, dt); air.update(camera, time, dt);
 

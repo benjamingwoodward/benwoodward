@@ -61,7 +61,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
   if (vGloss > .3 && !lacquered && !dark) c += around(reflect(-V, N), vP) * vSky * (vGloss - .3) * (.10 + 1.1 * pow(turned(dot(N, V)), 4.));
   if (car) {
     c *= 1. - .75 * seam;
-    if (lacquered || dark) c += gleamsIn(vP, reflect(-V, N)) * clean * (dark ? .55 : .35);                 // lamps and windows glide over it as it drives by
+    if (lacquered || dark) c += gleamsIn(vP, reflect(-V, N)) * clean * (dark ? .40 : .35);                 // lamps and windows glide over it as it drives by
     // by night its outline stands out against the dark road
     c += onBlack(uHorizon) * uLamp * smoothstep(.6, .3, lum(uSunC)) * .5 * pow(turned(dot(N, V)), 5.) * (.15 + .85 * max(N.y, 0.)) * smoothstep(.99, .9, N.y) * clean;
   }
