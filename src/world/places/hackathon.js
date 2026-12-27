@@ -59,7 +59,7 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
     if (t < 0 || t > LIGHT) { eager = pressed = false; return; }
     if (eager && t > ASKS + .3) { eager = false; press(); }
     if (pressed && t < PRESS && t > STEADY && began - went > .3) clock.hurry(RING, PRESS);
-    if (t > CUT && Math.abs(car.speed) > 1 && Math.abs(clock.s - clock.meter(RING)) > LEAVES) clock.hurry(RING, LIGHT);         // nobody has to drive on in the dark
+    if (t > CUT && Math.abs(car.speed) > 1 && Math.abs(clock.s - clock.meter(RING)) > LEAVES) { clock.hurry(RING, LIGHT); play('floodlight', { at: middle, volume: .7 }); }    // nobody has to drive on in the dark
   }
 
   /** After the win everybody may see how it works: a tap, somebody calls, and one more day is taken. */
@@ -129,13 +129,13 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
     if (calm) for (const one of [...prizes, ...speaker]) if (one) one.time = t < STAGE ? 0 : AFTER;
   }
 
+  // ---------------------------------------------------------------- what answers
+
+  const always = [{ at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else play('key', { at: laptop }); } }, { at: board, r: 4.5, touch: flare }];
+  const won = [...always, { at: screen, r: 3.4, stays: true, touch: demo }, { at: shelf, r: 1.6, stays: true, photo: 'first-place' }, { at: spot('winner'), r: 5, photo: 'billboard' }];
   drive.on('hop', () => { if (waits(time())) press(); });
   return {
-    things: [
-      { at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else if (time() > OVER || time() < 0) play('key', { at: laptop }); } },
-      { at: screen, r: 3.4, stays: true, touch: () => { if (time() > OVER) demo(); else if (waits(time())) press(); } },
-      { at: shelf, r: 1.6, stays: true, photo: 'first-place' }, { at: spot('winner'), r: 5, photo: 'billboard' }, { at: board, r: 4.5, touch: flare },
-    ],
+    get things() { return time() > OVER ? won : always; },
     tick(dt) {
       const t = time();
       began += dt;

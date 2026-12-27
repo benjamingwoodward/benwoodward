@@ -89,7 +89,8 @@ for side in (-2.4, 2.4):
 
 # ---------- the ground in front of the hall ----------
 def sheet(pts, z, col, d=.05): K.slab(pts, d, (0, 0, z), (-90, 0, 0), col=col, b=0, mid=False)
-near_, far_ = [road_at(s, 3.55)[:2] for s in range(1072, 1091, 3)], [(105.4, 81.6), (111, 81.4), (120.6, 74.4), (121.4, 69.0)]
+with hall(): far_ = [K.point(x, y)[:2] for x, y in ((7.7, -28.6), (6.6, -30.0), (-9.4, -30.2), (-11.6, -28.4))]                     # as far as the ground is level
+near_ = [road_at(s, 3.55)[:2] for s in range(1075, 1094, 3)]
 sheet(near_ + far_, 29.54, 'asphalt')
 court = [road_at(s, -3.5)[:2] for s in range(1070, 1095, 3)]
 with hall(): c = [K.point(x, y)[:2] for x, y in ((12.6, -9.5), (12.6, -5), (-10, -5))]
@@ -98,12 +99,12 @@ def parked(col, roof=None, van=0):
     """One of the cars that wait outside. Nose toward +y."""
     K.box(1.86, 4.4, .56, at=(0, 0, .34), col=col, b=.10, seg=1); K.box(1.64, 2.5 + van, .62 + van * .4, at=(0, -.25 - van * .3, .88), col='glass', b=.08, seg=1, top=(.86, .76 + van * .2)); K.box(1.44, 1.6 + van, .06, at=(0, -.25 - van * .3, 1.48 + van * .4), col=roof or col, b=0)
     for x in (.84, -.84): [K.cyl(.33, .22, at=(x, y, .33), rot=(0, 90, 0), col='rubber', n=8, b=0, mid=True) for y in (1.38, -1.38)]; K.box(.34, .06, .14, at=(x * .8, 2.2, .62), col='white', b=0); K.box(.26, .06, .14, at=(x * .84, -2.2, .66), col='tail', b=0)
-PARKED = ((-13.2, -22.2, 176, 'silver', 0), (-16.0, -21.0, 178, 'teal', .8), (-10.4, -25.4, 181, 'sage', 0), (10.6, -25.0, 180, 'falu', 0))
+PARKED = ((-9.9, -24.2, 176, 'silver', 0), (-7.1, -24.5, 181, 'teal', .8), (-1.5, -24.4, 178, 'sage', 0), (4.1, -24.6, 183, 'falu', 0))
 with hall():
     for x, y, rz, col, van in PARKED:
-        with K.at(x, y, .02, rz): parked(col, van=van)
-    for i in range(7): K.box(.1, 4.6, .03, (-17.5 + i * 2.8, -23.2, .05), col='white', b=0)
-    for x, y in ((-11.5, -18.8), (9.6, -19.2)):                                                                    # the lamps of the lot
+        with K.at(x, y, .08, rz): parked(col, van=van)
+    for i in range(7): K.box(.1, 4.6, .03, (-11.3 + i * 2.8, -24.4, .09), col='white', b=0)
+    for x, y in ((-10.9, -19.4), (7.5, -20.2)):                                                                    # the lamps of the lot
         K.box(.16, .16, 5.6, (x, y, 0), col='char', b=0); K.box(.16, 1.7, .1, (x, y + .7, 5.5), col='char', b=0); K.box(.34, .8, .07, (x, y + 1.2, 5.44), col='lamp', m='led', b=0, glow=1); K.lamp(x, y + 1.2, 5.2, r=10, p=1.1)
 
 # ---------- the hall: a heavy lid of concrete on a warm room of wood, open to the road ----------
@@ -131,8 +132,6 @@ with hall():
     for x in np.linspace(X0 + .4, X1 - .5, 9): K.box(.20, Y1 - Y0 + 3.6, .36, (x, MY - 1.6, TOP - .36), col=BEAM, b=0, sub=2.4)
     K.box(X1 - X0 + 2.2, .10, .10, (MX, Y0 - 3.78, TOP + .02), col='lamp', m='led', b=0, glow=1)                             # one fine line of light under its edge
     words('HACKATHON', .92, 0, (-.35, -10.21, 7.36), glow=1, space=1.2)
-    for i in range(4):                                                                                              # along the outer wall small lights at the height of a knee lead out onto the bridge
-        y = -6.6 + i * 3.3; K.box(.10, .62, .12, (X1 + 1.33, y, .52), col='lamp', m='led', b=0, glow=1); K.box(.22, .80, .05, (X1 + 1.36, y, .68), col='graph', b=0); K.lamp(X1 + 1.75, y, .5, r=3.6, p=.75, halo=0)
     # the stage
     K.box(13, 3.7, .84, (-1.4, 5.5, FL), col=BEAM, m='boards', b=0, sub=1.4); K.box(13.2, 3.86, .08, (-1.4, 5.46, FL + .82), col=PLANKS, m='boards', b=0, sub=1.4); K.box(12.8, .06, .07, (-1.4, 3.62, FL + .01), col='lamp', m='led', b=0, glow=1)
     for i in range(3): K.box(1.9, .36, .30 * (3 - i), (-6.7, 3.42 - i * .34, FL), col=PLANKS, m='boards', b=0)
