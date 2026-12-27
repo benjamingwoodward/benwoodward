@@ -14,6 +14,7 @@ import { makeDrawing } from './drawing/index.js';
 import { PAPER } from './drawing/paper.js';
 import { CELL } from './field.js';
 import { makeFinish } from './finish.js';
+import { gradeOf } from './grade.js';
 import { makeGround } from './ground.js';
 import { AIR, hoursOf, MORNING, skiesOf } from './hours.js';
 import { makeFlare, makeLamps } from './lamps.js';
@@ -90,7 +91,7 @@ export async function createLook(stage) {
   await pause();
   const water = makeWater(kit);
   await pause();
-  const sea = makeSea(kit), sky = makeSky(kit, skiesOf(HOURS)), finish = makeFinish(renderer, U.uFlat, canvasFor(phone, frugal));
+  const sea = makeSea(kit), sky = makeSky(kit, skiesOf(HOURS)), finish = makeFinish(renderer, U.uFlat, { ...canvasFor(phone, frugal), grade: gradeOf(U) });
   await pause();
   const trees = await makeTrees(kit), dawn = makeDawn(U);
   scene.add(drawing.group, sky.dome, sky.strokes, air.sky, groundMesh, world, car, panes.mesh, water.flat, sea.strokes,

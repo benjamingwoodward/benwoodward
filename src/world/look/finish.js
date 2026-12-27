@@ -1,6 +1,7 @@
 // The last step: a soft glow around the brightest paint, the weave of the canvas, a gentle grade, and less light where words stand.
 import * as T from 'three';
 import { drawable, smaller } from './drawable.js';
+import { GRADED } from './grade.js';
 import { makeShade, SHADED } from './shade.js';
 
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -25,7 +26,7 @@ void main() {
   }
   gl_FragColor = vec4(c * .82, 1.);
 }`;
-const LAST = /* glsl */`${SHADED}
+const LAST = /* glsl */`${SHADED}${GRADED}
 uniform sampler2D uPicture, uGlow; uniform vec2 uSize; uniform float uFlat; varying vec2 vUv;
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -35,15 +36,15 @@ void main() {
   /* lamps glow golden, cold lights keep their color */
   vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
   float grain = hash(floor(p / 1.5)) - .5, weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + grain * .5;
-  c = clamp(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
+  c = clamp(graded(toSRGB(clamp(c, 0., 1.)), 1. - uFlat) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
   gl_FragColor = vec4(shaded(c, vUv, grain / 255.), 1.);
 }`;
 
 /**
  * Draw the scene into `picture`, then call show(). uFlat: a uniform, 1 while the picture has to equal the sheet of paper on the page exactly, see drawing/sheet.js. Then nothing glows.
- * samples: how often the edges of a pixel are looked at. small: the picture takes about half the memory, if the card can do that.
+ * samples: how often the edges of a pixel are looked at. small: the picture takes about half the memory, if the card can do that. grade: uniforms, see grade.js.
  */
-export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {}) {
+export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade = {} } = {}) {
   const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { ...drawable(renderer), depthBuffer: false, ...options });
   // nobody reads the depth of the finished picture, so it is not worked out from the samples
   const picture = target({ ...(small && smaller(renderer, samples) || drawable(renderer, samples)), depthBuffer: true, resolveDepthBuffer: false });
@@ -51,7 +52,7 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
   const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
-  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat, ...shade.uniforms });
+  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat, ...grade, ...shade.uniforms });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);
