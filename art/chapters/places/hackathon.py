@@ -118,7 +118,8 @@ def sheet4(a, b, c, d, step, col, m='boards'):
 def plane(x0, x1, y0, y1, z, step, col, up=True): ring = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; sheet4(*(ring if up else ring[::-1]), step, col)
 with hall():
     K.box(X1 - X0 + 1, Y1 - Y0 + .6, 1.77, (MX, MY, -1.68), col='granite', b=0); plane(X0 - .5, X1 + .5, Y0 - .3, Y1 + .3, FL, 1.25, PLANKS)       # floor
-    K.mesh([(3.5, -8.6, -.06), (X1 + 1.35, -8.6, -.06), (X1 + 1.35, Y1 + .75, -.06), (3.5, Y1 + .75, -.06), (4.5, -7.6, -12), (X1 + .5, -7.6, -12), (X1 + .5, Y1 - .4, -12), (4.5, Y1 - .4, -12)], [(0, 1, 2, 3), (4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)], col='stone2', m='stone', b=0)      # it stands on the rock of the canyon, not on air
+    K.mesh([(3.5, -8.49, -1.35), (X1 + 1.258, -8.49, -1.35), (X1 + 1.258, -5.46, -1.35), (X1 + 1.35, -5.2, -.06), (X1 + 1.35, Y1 + .75, -.06), (3.5, Y1 + .75, -.06), (4.5, -7.6, -12), (X1 + .5, -7.6, -12), (X1 + .5, Y1 - .4, -12), (4.5, Y1 - .4, -12)],
+           [(6, 7, 1, 0), (7, 2, 1), (7, 8, 4, 3), (8, 9, 5, 4)], col='stone2', m='stone', b=0)      # it stands on the rock of the canyon, not on air. In front it ends inside the thick floor of the court, or its strokes would come up through it
     for i in range(2): K.box(X1 - X0 - 2 + i, .5, .06, (MX, Y0 - .55 + i * .28, .02 + i * .05), col='granite', b=0)
     K.mesh([(X1, Y0 - 1.6, 0), (X1 + 1.3, Y0 - 1.6, 0), (X1 + 1.3, Y1 + .6, 0), (X1, Y1 + .6, 0), (X1, Y0 - 3.6, TOP), (X1 + .9, Y0 - 3.6, TOP), (X1 + .9, Y1 + .6, TOP), (X1, Y1 + .6, TOP)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], col='concrete', b=0)          # it leans toward the road, like the page of an open book
     sheet4((X1 - .04, Y1 + .1, FL), (X1 - .04, Y0 - 1.55, FL), (X1 - .04, Y0 - 3.5, TOP), (X1 - .04, Y1 + .1, TOP), 1.6, PLASTER, 'plaster')                    # and inside it takes the light of the lamps
