@@ -9,7 +9,7 @@
   }
   &[data-state="drive"]:not([data-map]) button.mark.on { visibility: visible; opacity: 1; animation: stamped .12s cubic-bezier(.3, 0, .8, .4); transition: opacity .08s; }
   &[data-ring] button.mark { bottom: calc(var(--under) + 9.5 * var(--unit)); }          /* above the disc that stands there at a ring */
-  @media (orientation: portrait) and (max-width: 62rem) { button.mark { width: 72px; height: 72px; bottom: calc(var(--under) + 8.5 * var(--unit)); } }          /* there the words beside the road leave room for it, see .line in beats.css */
+  @media (orientation: portrait) and (max-width: 62rem) { button.mark, &[data-ring] button.mark { width: 72px; height: 72px; bottom: calc(var(--under) + 16.25 * var(--unit)); } }          /* there the words of the story go from edge to edge, so it stands above them, see TALL in hud.js */
   @media (orientation: landscape) and (max-height: 30rem) { button.mark { width: 72px; height: 72px; bottom: calc(var(--under) + 5 * var(--unit)); } }
   @media (prefers-reduced-motion: reduce) { &[data-state="drive"]:not([data-map]) button.mark.on { animation: none; transition: opacity .3s; } }
 }

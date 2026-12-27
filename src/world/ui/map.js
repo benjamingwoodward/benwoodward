@@ -18,7 +18,7 @@ const LETTER = { place: 8.6, find: 6.6, years: 6.4 }, LINE = 5.5, EM = 16;      
 const USUAL = 2.9;                                     // decimeters of the island in one pixel of a usual window
 /** On which side of its point a name stands, and how many pixels farther to the right and down, on the wide sheet. On the tall one a name only comes when somebody points at it, and stands above. */
 const SIDES = {
-  harbor: ['below', 6, 2], workshop: ['right'], market: ['right'], arctic: ['left', 0, 6], mountains: ['above'], crossroads: ['right'], desert: ['above'], hackathon: ['above'], city: ['right'], observatory: ['right', 0, 9],
+  harbor: ['below', 6, 2], workshop: ['right'], market: ['right'], arctic: ['right', 26, 17], mountains: ['above'], crossroads: ['right'], desert: ['above'], hackathon: ['above'], city: ['right'], observatory: ['below', -26, 31],
   telescope: ['left', 0, -2], notebook: ['left'],
 };
 const known = new Map([...chapters.map(({ id, place, years }) => [id, { id, name: place, years }]), ...finds.map(({ id, name, at, chapter }) => [id, { id, name, at, chapter }])]);
