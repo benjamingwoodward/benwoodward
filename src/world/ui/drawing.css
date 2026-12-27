@@ -22,8 +22,8 @@
   .pencil, .spot svg { width: 4.25em; height: 4.25em; stroke: var(--white); fill: var(--blue); stroke-linejoin: round; stroke-linecap: round; path, use { stroke-width: 1.5px; vector-effect: non-scaling-stroke; } }
   .pencil { position: absolute; z-index: 2; top: 0; left: 0; opacity: 0; }
   .draft, .routes { position: absolute; inset: 0; width: 100%; height: 100%; }
-  @container (orientation: landscape) { .tall { display: none; } }          /* the same rule as in ../overview.js */
-  @container (orientation: portrait) { .wide { display: none; } .draft, .routes { left: 5%; width: 90%; } }          /* water on both sides, as in free() */
+  @container (orientation: landscape) { .tall { display: none; } .routes { --tall: none; } }          /* the same rule as in ../overview.js. The roads lie in a container of their own, which can be wide in an upright window. So they hear from it which one belongs to the plan */
+  @container (orientation: portrait) { .wide { display: none; } .routes { --wide: none; } .draft, .routes { left: 5%; width: 90%; } }          /* water on both sides, as in free() */
   @container (orientation: landscape) and (max-height: 30em) { .sketch { .wide { display: none; } .tall { display: block; } svg { inset: .75em 0 .25em; height: calc(100% - 1em); } } }
   @container (orientation: portrait) { .sketch svg { inset: 2.5em .875em 0; width: calc(100% - 1.75em); height: calc(100% - 2.5em); max-height: 19em; margin: auto 0; } .pencil, .spot svg { width: 3em; height: 3em; } }
   &[data-state="loading"] .drawing { animation: draw 2.6s 1.9s ease-out both; }          /* it begins with the slide */
@@ -38,8 +38,8 @@
   /* the road, white as far as the pencil has come. It lies on the drawing like the plan in map.css. See components/world/Road.astro */
   .routes { z-index: 1; container-type: size; }
   .route { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-  .route.wide { width: min(100cqw, 100cqh * 320 / 186); aspect-ratio: 320 / 186; }
-  .route.tall { width: min(100cqw, 100cqh * 290 / 230); aspect-ratio: 290 / 230; }
+  .route.wide { display: var(--wide, block); width: min(100cqw, 100cqh * 320 / 186); aspect-ratio: 320 / 186; }          /* where these units are not known Lead.astro says how large they are */
+  .route.tall { display: var(--tall, block); width: min(100cqw, 100cqh * 290 / 230); aspect-ratio: 290 / 230; }
   .part { position: absolute; overflow: hidden; --way: 1; }
   .part svg { width: 100%; height: 100%; --way: -1; }
   .part path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -48,7 +48,6 @@
   .drawing[data-lifts] .spot { svg { transform: translateY(-.75em); transition: transform .35s var(--ease); } use { opacity: 0; transition: opacity .25s; } }          /* the road is complete */
   .drawing[data-alive] .spot svg { animation: set-down .28s var(--lead) var(--ease) both; }
   .part, .part svg, .spot { animation: var(--clock) linear var(--lead) both; }
-  @supports not (width: 1cqw) { .routes { display: none; } }
   @media (prefers-reduced-motion: reduce) { .routes { display: none; } }
 
   /* the island itself is there. Or it cannot run, and the picture that stands here instead has come (see World.astro) */

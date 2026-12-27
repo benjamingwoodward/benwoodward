@@ -14,7 +14,7 @@ const { starts } = Astro.props;
 <script is:inline define:vars={{ starts, LEAD, ENDS }}>
   // Old browsers have to understand this as well, see Hud.astro.
   (function () {
-    var world = document.getElementById("world"), drawing = world.querySelector(".drawing"), paper = drawing.querySelector(".paper"), lead = drawing.querySelector(".lead"), line = lead.firstChild, pencil = drawing.querySelector(".pencil");
+    var world = document.getElementById("world"), drawing = world.querySelector(".drawing"), paper = drawing.querySelector(".paper"), lead = drawing.querySelector(".lead"), line = lead.firstChild, pencil = drawing.querySelector(".pencil"), routes = drawing.querySelector(".routes");
     var APPEARS = 0.9, BEGINS = 1.2, SLIDES = 1.75, TURNS = LEAD - 0.28;        // seconds: the pencil is there, it draws, the paper starts to slide, the line turns into the road
     var AHEAD = 0.62;                                      // of the width of the window: here the tip waits while the paper slides
     var BEND = 9;                                          // meters: how wide the turn into the road is
@@ -25,8 +25,16 @@ const { starts } = Astro.props;
     function visible(all) { return [].filter.call(all, function (one) { return one.getBoundingClientRect().width; })[0]; }
     function stop() { moves.forEach(function (move) { move.onfinish = null; move.cancel(); }); moves = []; }
 
+    /** Browsers that do not know the units cqw and cqh take the window for the container of the road, see scripts/older-browsers.mjs. So they hear here how large one percent of it is. */
+    function fit() {
+      if (window.CSS && CSS.supports("width", "1cqw")) return;
+      var box = routes.getBoundingClientRect();
+      routes.style.setProperty("--cqw", box.width / 100 + "px"); routes.style.setProperty("--cqh", box.height / 100 + "px");
+    }
+
     /** Where everything is in this window. All points are counted from the corner of the plan when the paper has stopped. */
     function measure() {
+      fit();
       var sheet = visible(drawing.querySelectorAll(".sketch svg")), route = visible(drawing.querySelectorAll(".route"));
       if (!sheet || !route) return null;
       var frame = drawing.getBoundingClientRect(), from = sheet.createSVGPoint(), spot = sheet.getAttribute("data-from").split(" "), road = route.getBoundingClientRect(), tall = route.classList.contains("tall"), start = starts[tall ? "tall" : "wide"];

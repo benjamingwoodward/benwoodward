@@ -675,6 +675,30 @@ await check("The words over the island fit into every window and stand out from 
   }
 });
 
+await check("The opening comes to its end, and its road lies on its plan in windows of every shape, also in browsers that do not know container queries", async () => {
+  const older = async route => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(/cq([wh])\b/g, "xq$1").replaceAll("@container", "@unknown").replaceAll("container-type", "unknown") });
+  };
+  for (const old of [false, true]) {
+    const { page, close } = await open({ loads: true, viewport: { width: 768, height: 1024 }, before: old ? context => context.route(/\/$|\.css$/, older) : undefined }), wrong = [];
+    await page.locator("#world .drawing[data-slid]").waitFor({ state: "attached" });
+    for (const [width, height] of [[768, 1024], [1000, 1100], [390, 844], [844, 390], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(200);
+      const off = await page.evaluate(() => {
+        const [plans, roads] = [".draft", ".route"].map(css => [...document.querySelectorAll(`#world .drawing ${css}`)].filter(part => part.getBoundingClientRect().width)), [[plan], [road]] = [plans, roads];
+        if (plans.length !== 1 || roads.length !== 1) return `${plans.length} plans and ${roads.length} roads`;
+        const { width, height } = plan.viewBox.baseVal, here = plan.getBoundingClientRect(), way = road.getBoundingClientRect(), scale = Math.min(here.width / width, here.height / height);
+        return Math.round(Math.max(Math.abs(way.width - width * scale), Math.abs(way.height - height * scale), Math.abs(way.x + way.width / 2 - here.x - here.width / 2), Math.abs(way.y + way.height / 2 - here.y - here.height / 2)));
+      });
+      if (off) wrong.push(`${old ? "old" : "new"}, ${width} x ${height}: ${off}`);
+    }
+    assert.deepEqual(wrong, []);
+    await close();
+  }
+});
+
 await check("Visitors who prefer less motion, save data or have a slow connection get the island only when they ask for it", async () => {
   const on = connection => ({ reducedMotion: "no-preference", prepare: `Object.defineProperty(navigator, "connection", { value: ${JSON.stringify(connection)} })` });
   for (const visitor of [{}, on({ effectiveType: "2g" }), on({ effectiveType: "4g", saveData: true }), on({ effectiveType: "3g" })]) {
