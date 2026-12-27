@@ -3,6 +3,7 @@
 import { closeWithBack } from '../../lib/back.ts';
 import { makeEvents } from '../events.js';
 import { makeBeats } from './beats.js';
+import { makeReplies } from './replies.js';
 import { makeLine } from './line.js';
 import { makeMap } from './map.js';
 import { makeOpening } from './opening.js';
@@ -60,7 +61,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
   const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
   const line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told, tell });
-  const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), upright = matchMedia(UPRIGHT), prints = makePrints(hud);
+  const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), upright = matchMedia(UPRIGHT), prints = makePrints(hud);
   /** Where words stand the picture gets darker. */
   function darken(atOnce = reduced) {
     const { height } = beats;
@@ -290,7 +291,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   for (const id of reached) line.reach(id);
   if (reached.length) delete hud.dataset.new;          // who has been on the road before knows where it starts
   return {
-    on, show, where, sound, hint, note, remark, label, free, beats, rests, wish, loading: opening.loading, car: chart.car,
+    on, show, where, sound, hint, note, remark, label, free, beats, replies, rests, wish, loading: opening.loading, car: chart.car,
     /** The car was at this place, now or on an earlier visit. */
     stamp: line.reach,
     /** Does the car drive by itself? Then the switch for it is on. */

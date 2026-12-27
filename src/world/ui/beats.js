@@ -17,6 +17,9 @@ const tied = text => text.replace(/ (\S+)$/, (all, last) => (text.length - text.
 /** Seconds that a line needs. In a hurry, when others wait already, it is a little less, but still enough to read it once. */
 export const readable = (text, hurry = false) => { const words = text.split(/\s+/).length; return hurry ? clamp(.9 + words * .22, 1.7, 6) : clamp(1.3 + words * .29, 2.6, 8); };
 
+/** How long a line is told to stay. A question stays until it is answered, so its `hold` is a function, see replies.js. */
+const held = ({ hold }) => (typeof hold === 'function' ? hold() : hold);
+
 /** clock: see ../clock.js. changed(): another line stands there, or none. aloud(text): for those who hear the page. */
 export function makeBeats(hud, { chapters, clock, changed, aloud }) {
   const slot = hud.querySelector('.beat'), words = slot.querySelector('.line'), years = slot.querySelector('.years'), waiting = [], left = new Map(), told = new Map(), asides = [];
@@ -48,18 +51,21 @@ export function makeBeats(hud, { chapters, clock, changed, aloud }) {
   /** Seconds that everything needs which still has to be said. */
   const queue = () => waiting.reduce((sum, line) => sum + GAP + readable(partOf(line, true), true), now ? Math.max(readable(now.shows, true) - shown, 0) : 0);
   /** Seconds that whoever drives needs to read everything in peace, the line that stands there now and those behind it. */
-  const rest = () => waiting.reduce((sum, line) => sum + GAP + readable(partOf(line, waiting.length > 1), waiting.length > 1), now ? Math.max((now.hold ?? readable(now.shows)) - shown, 0) + GAP : 0);
+  const rest = () => waiting.reduce((sum, line) => sum + GAP + readable(partOf(line, waiting.length > 1), waiting.length > 1), now ? Math.max((held(now) ?? readable(now.shows)) - shown, 0) + GAP : 0);
   /** Seconds until the next chapter begins to speak. The few large words of a chapter have to come before that, also for somebody who drives fast: small lines that do not fit any more are left out. */
   const until = chapter => (Math.min(...(chapters[chapters.indexOf(chapter) + 1]?.beats ?? []).filter(beat => beat.s !== undefined && !beat.aside).map(beat => beat.s)) - meter) / Math.max(pace, 3);
 
   /** The clock that a line waits for, if that has begun: { time, before }. */
   const clockOf = ({ after, missed, chapter }) => (after !== undefined ? clock.ring(chapter.id) : missed !== undefined ? clock.missed : null);
 
+  /** Has it been said a moment ago? A line of a stop also counts as said as long as the car has been standing there. */
+  const known = one => total - told.get(one) < Math.max(TOLD, (clockOf(one)?.time ?? 0) + 1);
+
   /** Says a line of a chapter, and before it those that belong before it and have not come yet, because somebody drives fast. */
   function tell(beat) {
     for (const one of beats) {
       if (one.chapter !== beat.chapter || one !== beat && (!clockOf(one) || one.aside)) continue;
-      if (!(total - told.get(one) < TOLD)) { if (one.aside) { if (!asides.includes(one)) asides.push(one); } else { asides.length = 0; told.set(one, total); say(one.text, one); } }
+      if (!(one === beat ? total - told.get(one) < TOLD : known(one))) { if (one.aside) { if (!asides.includes(one)) asides.push(one); } else { asides.length = 0; told.set(one, total); say(one.text, one); } }
       if (one === beat) return;
     }
   }
@@ -80,7 +86,8 @@ export function makeBeats(hud, { chapters, clock, changed, aloud }) {
 
   /** The seconds that the line which stands there now may stay. */
   function stays() {
-    if (now.hold) return now.hold;
+    const own = held(now);
+    if (own !== undefined && own !== null) return own;
     if (!waiting.length) return readable(now.shows) * (soon() ? 1 : 1.5);
     return !rides && (now.aside || waiting.length > 1 || waiting[0].chapter !== now.chapter) ? readable(now.shows, true) : readable(now.shows);
   }

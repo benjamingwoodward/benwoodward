@@ -57,7 +57,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
  *   say(text, how): puts a sentence into the picture, see ui/beats.js
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, say = () => {}, ...options }) {
+export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, say = () => {}, talk = null, ...options }) {
   const tour = calm || frugal || spot?.s > START ? null : tourOf(chapters[0]);           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
   const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
@@ -74,7 +74,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   let borrowed = null, borrows = 0;                    // the road meter whose light a place wants to have instead, see hour in places/index.js, and seconds until the light changes at its usual pace again
   const lend = s => { if (s !== borrowed) { borrowed = s; borrows = LENDS; } };
   const indicator = makeIndicator({ car, model: stage.carModel, play });
-  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say, hour: lend, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say, talk, hour: lend, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
