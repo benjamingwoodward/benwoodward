@@ -19,7 +19,7 @@ export function makePencil({ car, drive, road, place, play, look, calm, hand, sp
   const p = new T.Vector3(), q = new T.Vector3(), burst = calm ? () => {} : (...how) => look.burst?.(...how);
   /** A point of the bridge: meters from where the lines begin, and to the left. */
   const deck = (m, left = 0) => p.set(from.x + out.x * m + out.z * left, mix(from.y, to.y, m / long) + 4 * bow * (m / long) * (1 - m / long), from.z + out.z * m - out.x * left);
-  let drawn = 0, time = 0, scratches = 0, flies = null;
+  let drawn = 0, time = 0, scratches = 0, aside = 0, flies = null;                                       // aside: 0 to 1, how far it has stepped to the side
   plane.size = 0; lines.ink = 0;
 
   function takes() {
@@ -53,7 +53,9 @@ export function makePencil({ car, drive, road, place, play, look, calm, hand, sp
       const draws = drawn > before + 1e-4, sways = draws ? drawn / STROKE * Math.PI : 0;
       deck(drawn, WIDE * Math.sin(drawn / STROKE * Math.PI));
       pen.by.subVectors(p, stands).setY(p.y - from.y + (draws || calm ? 0 : .12 + .10 * Math.sin(time * 1.3)));                                 // while nobody comes it waits a little above the paper
-      const yields = here ? smooth(clamp((m + AHEAD - long) / 5)) : 0; pen.by.x += out.z * YIELDS * yields; pen.by.z -= out.x * YIELDS * yields; pen.by.y += 1.6 * yields;      // nobody shall drive through it
+      const comes = beside < 9 && m > 0 && m < long + 16 ? clamp((m + AHEAD - long) / 5) : 0;                                                                    // nobody shall drive through it, and it comes back only when they are gone
+      aside += clamp(comes - aside, -.6 * dt, 5 * dt);
+      const yields = smooth(aside); pen.by.x += out.z * YIELDS * yields; pen.by.z -= out.x * YIELDS * yields; pen.by.y += 1.6 * yields;
       const heads = Math.atan2(-out.x, -out.z); pen.turn.set(.16 * Math.cos(sways) * (draws ? 1 : 0), 0, (draws ? .22 * Math.cos(drawn / STROKE * Math.PI) : .05 * Math.sin(time * .9)) * Math.cos(heads));
       if (draws && (scratches -= dt) < 0) { scratches = .42; play('pencil', { at: deck(drawn).clone(), volume: 1, pitch: .8 + .25 * Math.random() }); burst('dust', 2, p, { wide: .5, out: .5, up: .4, colors: ['#e9eef8', '#b9c6e4'] }); }
 

@@ -185,7 +185,7 @@ for n, (k, a, b) in enumerate(LINE):
             x, y, z, t = road(s, (half(s) + .35) * (1 if i % 2 else -1)); d = far(x, y, z); r = bulb(d); p = (x - m[0], y - m[1], z - m[2] + .35 + r); K.ball(r, p, col='candle', n=1, glow=1, m='led'); K.lamp(*p, r=9 if d < 80 else 13, p=2.0 if d < 80 else 3.0); s += 5 if d < 80 else 7; i += 1
         if k == 'observatory': K.ball(.16, (LAMP[0] - m[0], LAMP[1] - m[1], LAMP[2] + .08 - m[2]), col='lamp', n=2, glow=1, m='led'); K.lamp(LAMP[0] - m[0], LAMP[1] - m[1], LAMP[2] + .08 - m[2], r=9, p=1.2)
     on, off = reach((a + b) / 2) - .05, 90.0 + n * .32
-    K.act(name, 'keys', when='ring', keys=[{'t': 0, 'show': 0, 'light': 0}, {'t': on, 'show': 0, 'light': 0}, {'t': on + .02, 'show': 1, 'light': .3}, {'t': on + .3, 'light': 1}, {'t': off, 'show': 1, 'light': 1}, {'t': off + 1.2, 'light': 0}, {'t': off + 1.25, 'show': 0, 'light': 0}])
+    K.act(name, 'keys', when='ring', still=20.0, keys=[{'t': 0, 'show': 0, 'light': 0}, {'t': on, 'show': 0, 'light': 0}, {'t': on + .02, 'show': 1, 'light': .3}, {'t': on + .3, 'light': 1}, {'t': off, 'show': 1, 'light': 1}, {'t': off + 1.2, 'light': 0}, {'t': off + 1.25, 'show': 0, 'light': 0}])
     print(name, round(a), round(b), 'on', round(on, 2))
 way = [road(float(s)) for s in np.linspace(2, END, 300)]
 with K.part('head', *way[0][:3]):
