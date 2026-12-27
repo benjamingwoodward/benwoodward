@@ -77,14 +77,15 @@ function scenesOf({ road, car, nodes, wide }) {
       ],
     },
     {
-      id: 'sunset', needs: ['ch_desert'], s: 876, paints: [58, 117, 62], lasts: 2.25, plays: { id: 'desert', time: 4.4, s: 872 }, looks: [58, 118],
+      id: 'sunset', needs: ['ch_desert'], s: 876, paints: [14, 110, 118], lasts: 2.25, plays: { id: 'desert', time: 4.4, s: 872 }, looks: [58, 118],
       // down the street, while one phone after the other rings
       keys: () => [
-        { at: on(912, 11), look: on(870, 3), lens: lens(46), dt: .75 },
-        { at: on(893, 5.4, .6), look: on(858, 2.8), lens: lens(49), dt: .85 },
-        { at: on(870, 2.2, -.4), look: on(838, 3.8), lens: lens(54), dt: .85 },
-        { at: on(849, 2.8, -.4), look: on(815, 7), lens: lens(54), dt: .8 },
-        { at: on(830, 7), look: on(790, 16), lens: lens(52) },
+        { at: on(910, 10), look: on(872, 2.6), lens: lens(46), dt: .7 },
+        { at: on(893, 5.2, .6), look: on(860, 2.8), lens: lens(49), dt: .8 },
+        { at: on(875, 2.3, -.4), look: on(842, 3.6), lens: lens(53), dt: .9 },
+        { at: on(859, 2.5, -.4), look: on(822, 6.4), lens: lens(51), dt: .8 },
+        // the towers of the plan lie in the last sun at the end of the street
+        { at: on(846, 4.4), look: on(800, 12), lens: lens(44) },
       ],
     },
     {
