@@ -115,6 +115,11 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   let at = { ...road.nearest(car.x, car.z, spot?.s ?? HOME), on: true }, heard = at, jumped = true, cuts = car.cuts, honking = false, size = { width: 0, height: 0, above: 0, below: 0 };
   let held = null, ring = null, quiet = null, rests = 0;             // the chapter at whose ring the car is held, see arrival.js, the one whose view belongs in the picture, a quiet place away from the road that has a view too, and for how many seconds the visitor has been standing
+  /* What the sea does with whoever drives into it. Most visitors never leave the road, so it is loaded for the first one who does. */
+  let sea = null, seas = null, coast = null;           // coast: around this point everything is painted now
+  const wakeSea = () => seas ??= import('./sea/index.js').then(({ makeSea }) => {
+    sea = makeSea({ car, drive, road, ground, solids, look, stage, chase, play, sound, lamplight, calm, put: copies.put, rings: chapters.map(({ s }) => s), last: () => at.s, found: passport.stamp });
+  }).catch(() => {});                                  // without it, a hand brings the car back to the road, see rescue in drive.js
   let place = null, looks = [], looked = 0;            // the chapter that the car is at or comes to, and from where its view looks at it, in a window of which shape
   stage.carModel.pose(car);
   const quality = makeQuality(stage.renderer.getContext(), { frugal, lower }, ({ level, scale }) => { view.quality(level); loose.quality(level); view.resize(size, scale); });
@@ -135,7 +140,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   /** The ring whose view belongs in the picture: that of "Drive for me", the one where the car is held, or the one where the visitor stands and looks. */
   function ringNow(dt, { steer, gas, brake }) {
     if (auto.active) { rests = auto.ring ? RESTS + dt : 0; return auto.ring; }                  // at the end of the road the view stays
-    rests = Math.abs(car.speed) < .4 && !steer && gas < .05 && brake < .05 ? rests + dt : 0;
+    rests = Math.abs(car.speed) < .4 && !sea?.busy && !steer && gas < .05 && brake < .05 ? rests + dt : 0;
     return held ?? (rests > RESTS && at.on && chapters.find(({ s }) => Math.abs(s - at.s) < AT) || null);
   }
   function showPlace(dt, hands) {
@@ -190,7 +195,8 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   const island = {
     view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, finds, quality, film, acts, panels, views, parcel,
-    /** What plays with the visitor, see toys/. The surprises of the new island are not there yet. */
+    /** What happens in the water, see sea/index.js. Null until the car has left the road once. */
+    get sea() { return sea; },
     toys: null,
     /** Set by visit.js: is somebody still reading what was said on the way to the stop of this chapter? */
     reads: () => false,
@@ -211,6 +217,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     /** Puts the car shortly before the ring of a chapter, or to road meter s. The camera stays where it is, see fly in chase.js. */
     goTo(chapter, s = Math.max(chapter.s - LANDS, HOME)) {
       held = ring = null; since = 9; rests = 0;
+      sea?.rest();
       drive.place(s, LANE);
       cuts = car.cuts; jumped = true;
       at = heard = { ...road.nearest(car.x, car.z, s), on: true };
@@ -230,11 +237,13 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       dim();
       indicator.tick(dt);
       stage.carModel.pose(car);
-      if (hands.horn && !honking) life.honk();
+      if (hands.horn && !honking) { life.honk(); sea?.honk(); }
       honking = hands.horn;
       finds.update(dt);
       if (!film?.scene) calls.update(dt, at);
       life.tick(dt);
+      if (!at.on || car.wet) wakeSea();
+      sea?.tick(dt, hands, !!film?.scene);
       parcel.update(dt);
       loose.update(camera);
       panels.update(dt, car, at.s, ageAt(at.s));
@@ -248,6 +257,12 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (next !== place) { place = next; if (place) { const [x, , z] = place.view.look; panels.expect({ x, z }, EXPECTS); } }
       if (ring === summit) { look.arrive('all'); return; }
       look.arrive(car.x, car.z, quiet?.paints ?? (place && Math.abs(place.s - at.s) < NEAR ? PLACE : at.s < START ? WIDE : PAINTED));
+      if (sea?.paints) {                               // where the sea ends, the island begins, whatever part of the road that belongs to
+        const x = car.x - Math.sin(car.yaw) * 9, z = car.z - Math.cos(car.yaw) * 9;
+        if (!coast || Math.hypot(coast.x - x, coast.z - z) > 15) look.arrive('over', (coast = { x, z }).x, z, 40);
+        return;
+      }
+      coast = null;
       if (film?.scene || !place || place === summit) return;
       const shape = size.width / size.height;
       if (looked !== shape || looks.of !== place) { looked = shape; looks = Object.assign(looksOf(place.view, shape), { of: place }); }

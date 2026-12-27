@@ -100,11 +100,12 @@ export function makeLine(points, kinds, round = false) {
 }
 
 const RIGHT = { wallstreet: 1.25 };                    // meters from the middle where whoever does not steer is led to, because somebody comes the other way
+const OPEN = { jump: true };                           // this lane does not end where it ends: whoever wants to drives on, over the edge of the cliff
 /** The main road, with the side lanes in `lanes`. info is island.json. */
 export function makeRoad(info) {
   const road = makeLine(info.road, info.surface), lanes = {};
   const closed = line => line.length > 20 && Math.hypot(line[0][0] - line.at(-1)[0], line[0][1] - line.at(-1)[1]) < GAP;
-  for (const [name, lane] of Object.entries(info.lanes)) lanes[name] = Object.assign(makeLine(lane.line, [[0, lane.kind]], closed(lane.line)), { right: RIGHT[name] });
+  for (const [name, lane] of Object.entries(info.lanes)) lanes[name] = Object.assign(makeLine(lane.line, [[0, lane.kind]], closed(lane.line)), { right: RIGHT[name], open: OPEN[name] });
 
   /** The closest of all lines: { line, name, s, side, distance }. The main road is called 'road'. */
   const closest = (x, z) => {

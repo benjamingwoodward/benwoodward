@@ -283,7 +283,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const aside = way * spot.side, askew = way > 0 ? off : wrap(off + Math.PI), comesBack = askew * aside > 0;
     const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015;                              // who steers into a bend wants to follow it
     const fork = forks.choose({ line, s: spot.s, way, steers, bends: intoBend && v > 1, dt: STEP }), toFork = fork ? forks.left(fork, spot.s) : Infinity;
-    if (v < 1) { leaves = 1; return; }
+    if (v < 1 || line.open && line.length - spot.s < 4) { leaves = 1; return; }
     const close = fork ? 1 : 1 - smooth(half + .1, half + (comesBack ? 4 : 1.5), spot.distance), along = fork ? 1 : 1 - smooth(.5, 1, Math.abs(askew));
     const trust = smooth(1.2, 3.5, v) * close * along * (1 - clamp((back ? input.gas : input.brake) * 4));
     if (!trust) { leaves = 1; return; }
@@ -293,7 +293,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (fork) leaves = 0; else leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(steers)) - leaves, -STEP / .3, STEP / .1);
 
     // Slower before bends, before the end of the line and before a ring, as slow as passengers would like it.
-    const limit = Math.min(7 * help, under.grip * .62 * mood.brisk), left = line.round ? Infinity : way > 0 ? line.length - spot.s : spot.s;
+    const limit = Math.min(7 * help, under.grip * .62 * mood.brisk), left = line.round || line.open && way > 0 ? Infinity : way > 0 ? line.length - spot.s : spot.s;
     let bend = .002;
     for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
     const nextRing = line === road ? toRing(spot.s, way) : Infinity, ahead = nextRing > toFork ? Infinity : nextRing;
