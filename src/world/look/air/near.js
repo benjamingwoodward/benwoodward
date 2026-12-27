@@ -1,6 +1,7 @@
 // Things that stay where they are, such as lamps, chimneys and fires. Only those near the camera are drawn, the farthest first,
 // because paint that lies closer has to come later. Each thing is made of a few strokes that share its numbers.
 import * as T from 'three';
+import { powerAt } from '../power.js';
 import { makeDabs } from './dabs.js';
 
 const BEACON = 600;                                    // meters
@@ -10,9 +11,9 @@ const smooth = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0),
  * numbers: names of the attributes that every thing brings along, four numbers each. The first one begins with its place (x, y, z).
  *          The shader gets one more, aSeen: how strong the thing is now. It fades to 0 where it is about to be left out.
  * strokes: how many each thing is made of. most: how many things there can be at the same time. reach: how far away they are seen, in meters, by quality.
- * The other options go to makeDabs.
+ * plugged: these are lamps, so they go out in a power cut. The other options go to makeDabs.
  */
-export function makeNear(kit, { numbers, strokes, most, reach, ...options }) {
+export function makeNear(kit, { numbers, strokes, most, reach, plugged = false, ...options }) {
   const shared = size => new T.InstancedBufferAttribute(new Float32Array(most * size), size, false, strokes).setUsage(T.DynamicDrawUsage);
   const attributes = Object.fromEntries([...numbers.map(name => [name, shared(4)]), ['aSeen', shared(1)]]), lists = Object.values(attributes), ranges = lists.map(() => ({ start: 0, count: 0 }));
   const mesh = makeDabs(kit, { ...options, count: 0, attributes }), all = [], near = Array(most).fill(null), { aSeen } = attributes;
@@ -45,7 +46,7 @@ export function makeNear(kit, { numbers, strokes, most, reach, ...options }) {
         lists[0].array[k * 4] = place.x; lists[0].array[k * 4 + 1] = place.y; lists[0].array[k * 4 + 2] = place.z;
         const beacon = strokes === 1 && source.beacon;
         if (beacon) lists[0].array[k * 4 + 3] = Math.max(rows[0][3], away * beacon);
-        aSeen.array[k] = (beacon ? 1 : 1 - smooth(.7, 1, away / far)) * (source.level ?? 1) * (source.own ? 1 : kit.U.uLamp.calm ?? 1);
+        aSeen.array[k] = (beacon ? 1 : 1 - smooth(.7, 1, away / far)) * (source.level ?? 1) * (source.own ? 1 : kit.U.uLamp.calm ?? 1) * (plugged ? powerAt(kit.U, place) : 1);
       }
       mesh.geometry.instanceCount = count * strokes;
       mesh.visible = count > 0;

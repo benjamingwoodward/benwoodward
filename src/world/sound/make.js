@@ -11,6 +11,7 @@ import { mountain } from './mountain.js';
 import { nature } from './nature.js';
 import { newyork } from './newyork.js';
 import { texas } from './texas.js';
+import { hackathon } from './hackathon.js';
 import { people } from './people.js';
 import { snow } from './snow.js';
 import { street } from './street.js';
@@ -19,7 +20,7 @@ import { toys } from './toys.js';
 import { wheels } from './wheels.js';
 import { wild } from './wild.js';
 
-export const recipes = { ...instruments, ...beats, ...hands, ...wheels, ...knocks, ...nature, ...people, ...life, ...toys, ...wild, ...cities, ...street, ...snow, ...mountain, ...newyork, ...texas, walls };
+export const recipes = { ...instruments, ...beats, ...hands, ...wheels, ...knocks, ...nature, ...people, ...life, ...toys, ...wild, ...cities, ...street, ...snow, ...mountain, ...newyork, ...texas, ...hackathon, walls };
 
 /** One recording by name. What follows the colon is a note, a variant or a rate: 'kantele:62', 'line:2', 'walls:48000'. light: a smaller one, for a weak device. */
 export function make(name, light = false) {

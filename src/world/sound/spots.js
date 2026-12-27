@@ -140,7 +140,22 @@ const TEXAS = {
   sheet: { loud: .30, far: 14, hall: .35, loose: true, kinds: 3 },
   hello: { loud: .30, far: 12, hall: .12 }, no: { loud: .30, far: 12, hall: .12 }, goodbye: { loud: .30, far: 12, hall: .12 }, tuesday: { loud: .30, far: 12, hall: .12 }, ants: { loud: .30, far: 10, hall: .12 },
 };
-const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...HEIGHTS, ...TEXAS, ...TOYS };
+/** The hall beside the road, its power, and the billboard before it. */
+const HALL = {
+  goesout: { loud: .17, far: 22, hall: .3 },
+  blackout: { loud: .44, far: 60, hall: .5 },
+  asks: { loud: .15, far: 14, hall: .5 },
+  comesback: { loud: .20, far: 22, hall: .35 },
+  presents: { loud: .26, far: 40, hall: .5 },
+  booked: { loud: .13, far: 34, hall: .5 },
+  trophy: { loud: .20, far: 26, hall: .45 },
+  floodlight: { loud: .42, far: 60, hall: .5 },
+  applause: { loud: .42, far: 40, hall: .4 },
+  key: { loud: .26, far: 8, hall: .15, loose: true, kinds: 3 },
+  lamp: { loud: .20, far: 26, hall: .35, kinds: 5 },
+  brakes: { loud: .16, far: 14, hall: .2 },
+};
+const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...HEIGHTS, ...TEXAS, ...HALL, ...TOYS };
 /** The names of all recordings in a table. */
 const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
   if (box) return [];
@@ -156,7 +171,7 @@ export class Spots {
   }
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
-  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(HEIGHTS), ...needed(TEXAS), ...needed(TOYS)]; }
+  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(HEIGHTS), ...needed(TEXAS), ...needed(HALL), ...needed(TOYS)]; }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {

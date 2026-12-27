@@ -1,6 +1,7 @@
 // How this painting is mixed: from the light that arrives on a surface to a color on the palette.
 // A painter does not add up light. They decide whether a spot belongs to the warm family or to the cool one, and mix for that.
 import * as T from 'three';
+import { POWER, powerUniforms } from './power.js';
 
 const EXPOSURE = 1.5, PAPER = [.010, .009, .020];      // PAPER lies under every color that `tone` mixes, so that no black is empty
 
@@ -22,13 +23,13 @@ export const exactly = hex => pigment(hex).map((v, i) => v - PAPER[i] / EXPOSURE
 export const uniforms = () => ({
   uCool: { value: new T.Vector3() }, uPaper: { value: new T.Vector3() }, uLine: { value: new T.Vector3() }, uPools: { value: new T.Vector3() },
   uSky: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uHour: { value: 0 }, uShineY: { value: 0 },
-  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uFlame: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
+  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uFlame: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 }, ...powerUniforms(),
   uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
 });
 
 export const MIX = /* glsl */`
 uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uFlame, uDawn; uniform float uPx, uAir, uGold; uniform sampler2D uColor, uShore;
-
+${POWER}
 vec4 hash4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 vec4 hash4(vec3 p) { vec4 q = fract(vec4(p.xyzx) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 float lum(vec3 c) { return dot(c, vec3(.25, .65, .10)); }
@@ -98,8 +99,8 @@ float flare(vec3 P) { return uFlare.w > 0. ? 1. + uFlare.w * smoothstep(9., 2., 
 /* A small light that somebody carries (uFlame: where it is, and how strong). Everything else that shines is baked into the models, but this one goes along. It throws no shadows, so it
    stays small: a pool on the snow, a face, a wall. */
 vec3 flame(vec3 P, vec3 N) {
-  vec3 d = uFlame.xyz - P; float far = length(d), near = smoothstep(9., 1.2, far);
-  return vec3(1., .56, .22) * uFlame.w * near * near * smoothstep(-.45, .75, dot(N, d) / max(far, .01));
+  vec3 d = uFlame.xyz - P; float far = length(d), near = smoothstep(uFlamed.w, uFlamed.w * .1333, far);
+  return uFlamed.rgb * uFlame.w * near * near * smoothstep(-.45, .75, dot(N, d) / max(far, .01));
 }
 /* Things that shine by themselves. Strong light would bleach a red lamp to pink, so the richer a color is, the less it is driven. */
 vec3 glowing(vec3 a, float glow) {
@@ -116,12 +117,13 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   sky = max(sky, .55 + .31 * sky * sky);              // a crack or a crease is deep, never black: below .7 it gets darker much more slowly
   vec3 q = (uCarM * vec4(P, 1.)).xyz; nearCar(q, N, sky, lamp);
 
-  float more = flare(P), soft = .56; vec3 warm = uSunC, cool = skylight(N);
+  float more = flare(P), soft = .56; vec3 on = power(P, N), warm = uSunC, cool = skylight(N);
   if (uDawn.w > 0.) {                                  // the first light is redder, and it lies on everything that is not turned away
     float gold = morning(P.xz).y; warm *= mix(vec3(1.), vec3(1.2, .66, .28), gold); soft = mix(.56, .26, gold);
   }
   warm *= smoothstep(.015, soft, dot(N, uSun)) * sun;
-  if (dot(lamp, lamp) > 0.) warm += lamplight(lamp) * more;
+  if (dot(lamp, lamp) > 0.) warm += lamplight(lamp) * more * on.x;
+  warm += vec3(.30, .52, .80) * on.z;
   if (uBeams > 0.) warm += worldBeams(q, mat3(uCarM) * N) * uBeams;
   if (uFlame.w > 0.) warm += flame(P, N);
   if (uNorth.g > 0.) cool += northern(N);
@@ -130,7 +132,7 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   float w = lum(warm), f = w / (w + lum(cool) + 1e-4), l = lum(c);
   c = mix(c, l * uCool / (lum(uCool) + .22), mix(.20, .36, uGold) * (1. - f));            // deep shadows lean toward one common blue
   c = mix(vec3(lum(c)), c, 1.06 + .28 * f * (1. - f));                   // and color is strongest where light turns into shade
-  c = max(c, 0.); if (glow != 0.) c += glowing(a, glow * more);
+  c = max(c, 0.); if (glow != 0.) c += glowing(a, glow * more * (glow > .9 ? on.x : on.y));
   return c;
 }
 
@@ -157,7 +159,8 @@ vec3 lacquer(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float r, fl
   vec3 c = a * (day + skylight(N) * sky * sky) * .8 + uCool * .010;
   vec3 shine = sky * (above * (up * mix(.03, .13, r * r) + .07 * edge * smoothstep(-.3, .3, N.y)) + bevel * mix(onBlack(uHorizon) * .05, uHorizon * .20, toSun));
   shine += rays * pow(max(dot(R, uSun), 0.), 120.) * mix(.4, 1.6, smoothstep(.4, 1.2, lum(uSunC))) * smoothstep(-.1, .3, N.y) * (1. - .93 * up);
-  return c + (shine + lamplight(lamp) * (.006 + .08 * edge + .04 * bevel) * smoothstep(-.6, .3, N.y)) * clean;
+  vec3 lamps = lamplight(lamp) * power(P); if (uFlame.w > 0.) lamps += flame(P, N) * 2.;
+  return c + (shine + lamps * (.006 + .08 * edge + .04 * bevel) * smoothstep(-.6, .3, N.y)) * clean;
 }
 /* Dark window glass: deeper and cooler than the paint around it, with one soft slanting reflection. */
 vec3 darkGlass(vec3 P, vec3 N, vec3 sky, vec3 lamp) {
@@ -165,7 +168,7 @@ vec3 darkGlass(vec3 P, vec3 N, vec3 sky, vec3 lamp) {
   bool car = abs(q.x) < 1.2 && abs(q.z) < 2.6 && q.y > 0. && q.y < 2.4; nearCar(q, N, sky, lamp);
   vec3 o = car ? q : P, above = onBlack(skyColor(normalize(vec3(R.x, abs(R.y) + .06, R.z)))) + northSheen(R);
   float band = smoothstep(.13, .03, abs(fract((o.y * .8 + o.x * .45 + o.z * .3) * .8 + .15) - .5));
-  return uCool * .006 + above * sky * (.012 + .09 * band + .35 * pow(turned(abs(dot(N, V))), 4.)) + lamplight(lamp) * .02;
+  return uCool * .006 + above * sky * (.012 + .09 * band + .35 * pow(turned(abs(dot(N, V))), 4.)) + lamplight(lamp) * .02 * power(P);
 }
 /* How far out at sea a point is, in meters (negative on land). */
 float offshore(vec2 xz) { return (.75 - texture2D(uShore, vec2(xz.x, -xz.y) / uIsland + .5).r) * 48. + length(max(abs(xz) - uIsland * .5 + 1., 0.)); }
@@ -195,7 +198,7 @@ void shade(Stroke s, float away) {
   /* glossy paint: a few strokes carry the reflection, the others stay deep */
   if (s.mat == 11.) c = lacquer(a, s.P, s.N, s.sky, s.lamp, sun, r.w, 1.);
   else if (s.gloss > .3) c += around(reflect(-V, normalize(s.N + (r.yzw - .5) * .06)), s.P) * s.sky * (s.gloss - .3) * (.10 + 1.1 * pow(turned(dot(s.N, V)), 4.)) * (r.w < .35 ? 2.2 : .6);
-  c = s.mat == 10. ? a * s.glow * 4. * (.45 + .55 * uLamp) : tone(fogged(c, s.P));                             // lit windows keep their full strength
+  c = s.mat == 10. ? mix(vec3(.02, .03, .08), a * s.glow * 4. * (.45 + .55 * uLamp), power(s.P)) : tone(fogged(c, s.P));                             // lit windows keep their full strength
   vC = c; vC2 = turnHue(c, (r.x - .5) * .36, 1.08) * (.84 + .34 * r.y); vDry = .30 + .28 * r.w + away * .5;
   relief(s.P, s.N, s.D, s.S, sun * smoothstep(-.05, .2, dot(s.N, uSun)), s.gloss, c);
 }

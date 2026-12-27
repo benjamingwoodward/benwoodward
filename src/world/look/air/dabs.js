@@ -17,9 +17,9 @@ float landAt(vec2 p) { return textureLod(uLand, onIsland(p), 0.).x; }
 vec3 lampsAt(vec3 P) { return textureLod(uLamps, onIsland(P.xz), 0.).rgb * exp(-max(P.y - landAt(P.xz) - 2., 0.) * .4); }
 /* Light that a small thing in the air at P catches: from the sky, from lamps nearby, and from the headlights. */
 vec3 caught(vec3 P) {
-  vec3 lamp = lampsAt(P), q = (uCarM * vec4(P, 1.)).xyz, warm = lamp * lamp * 10. * uLamp;
+  vec3 lamp = lampsAt(P), q = (uCarM * vec4(P, 1.)).xyz, warm = lamp * lamp * 10. * uLamp * power(P);
   if (uBeams > 0.) warm += worldBeams(q, normalize(vec3(0., .95, -2.05) - q)) * uBeams * 1.9;
-  if (uFlame.w > 0.) warm += vec3(1., .56, .22) * uFlame.w * .8 * smoothstep(7., .6, distance(P, uFlame.xyz));
+  if (uFlame.w > 0.) warm += uFlamed.rgb * uFlame.w * .8 * smoothstep(uFlamed.w * .78, .6, distance(P, uFlame.xyz));
   return uUp * .85 + uLow * .55 + uSunC * .28 + warm;
 }
 /* Small eddies, so that neighbors do not move alike. */
