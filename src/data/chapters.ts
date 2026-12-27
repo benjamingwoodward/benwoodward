@@ -137,7 +137,7 @@ export const chapters: Chapter[] = [
     beats: [
       { s: 827, text: "So I went to Texas to sell pest control, door to door." },
       { s: 849, text: "After two years in Finland, I was used to knocking on doors.", aside: true },
-      { after: 0.4, text: "Then I built an AI agent that could do it by phone. It called homeowners, handled objections and booked appointments.", short: "Then I built an AI agent that could sell by phone." },
+      { after: 0.4, text: "Then I built an AI agent that called homeowners, handled objections and booked appointments." },
       { after: 6.1, text: "In under two weeks, I scaled it to a $1.04M annual run rate." },
       { s: 886, text: "I’d seen what AI could do, so I went back to Utah to build more with it." },
       { s: 908, text: "That became Valum, an AI voice for businesses.", aside: true },
