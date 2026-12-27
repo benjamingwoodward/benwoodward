@@ -11,8 +11,9 @@ const RISES = .42;                                     // seconds that the land 
 const SQUARE = 80, HIGH = 15;                          // decimeters, as in lib/relief.ts
 const FLAT = ['coast', 'sea', 'note', 'letters'];
 
-/** lines: [part, width, strength, points in decimeters of the island], many of each. land: its shape. way: the road. relief: how high the land is. place: { plan: [x, y, scale], pen, strike }. */
-export function makeIsland({ lines, land, way, relief: [columns, digits], box }, { plan: [px, py, scale], pen, strike }) {
+/** lines: [part, width, strength, points in decimeters of the island], many of each. land: its shape. way: the road. relief: how high the land is. place: { plan: [x, y, scale], pen, strike }.
+    This is a lot of work, so it comes in small pieces, one for each line, see index.js. The last one is the function that draws. */
+export function* makeIsland({ lines, land, way, relief: [columns, digits], box }, { plan: [px, py, scale], pen, strike }) {
   const here = ([x, y]) => [px + x * scale, py + y * scale], rows = digits.length / columns;
   /** How high the land is, in pixels. */
   const height = (x, y) => {
@@ -31,6 +32,7 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
 
   const groups = new Map(), floors = [];               // lines of one kind, and those around the land from one height on
   for (const [of, wide, strong, points] of lines) {
+    yield;
     const fine = [];                                   // x and y on the page, and how high
     points.forEach((p, i) => {
       const from = points[i - 1], n = i ? ceil(hypot(p[0] - from[0], p[1] - from[1]) * scale / STEP) : 1;

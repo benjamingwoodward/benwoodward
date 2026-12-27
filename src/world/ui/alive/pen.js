@@ -60,18 +60,17 @@ export function curve(points, count = 6) {
   }));
 }
 
-const MOST = 4096, sx = new Float32Array(MOST), sy = new Float32Array(MOST), sw = new Float32Array(MOST);
+const MOST = 4096, sx = new Float32Array(MOST), sy = new Float32Array(MOST), sw = new Float32Array(MOST), bx = new Float32Array(MOST), by = new Float32Array(MOST);
 let count = 0, widest = Infinity;
 /** The points so far become a band, which belongs to the path. */
 function close() {
   if (count > 1) {
-    const back = [];
     for (let i = 0; i < count; i++) {
-      const a = max(i - 1, 0), b = min(i + 1, count - 1), dx = sx[b] - sx[a], dy = sy[b] - sy[a], d = hypot(dx, dy) || 1, x = -dy / d * sw[i], y = dx / d * sw[i];
+      const a = i ? i - 1 : 0, b = i < count - 1 ? i + 1 : i, dx = sx[b] - sx[a], dy = sy[b] - sy[a], d = sqrt(dx * dx + dy * dy) || 1, x = -dy / d * sw[i], y = dx / d * sw[i];
       if (i) ctx.lineTo(sx[i] + x, sy[i] + y); else ctx.moveTo(sx[i] + x, sy[i] + y);
-      back.push(sx[i] - x, sy[i] - y);
+      bx[i] = sx[i] - x; by[i] = sy[i] - y;
     }
-    for (let i = back.length - 2; i >= 0; i -= 2) ctx.lineTo(back[i], back[i + 1]);
+    for (let i = count - 1; i >= 0; i--) ctx.lineTo(bx[i], by[i]);
     ctx.closePath();
   }
   count = 0;
@@ -80,22 +79,25 @@ function add(x, y, z, half) {
   if (!put(x, y, z)) return close();
   if (count === MOST) close();
   if (count > 1) {                                     // at a sharp corner another band begins
-    const l = count - 1, ax = sx[l] - sx[l - 1], ay = sy[l] - sy[l - 1], bx = X - sx[l], by = Y - sy[l];
-    if (ax * bx + ay * by < .3 * hypot(ax, ay) * hypot(bx, by)) { const x0 = sx[l], y0 = sy[l], w0 = sw[l]; close(); sx[0] = x0; sy[0] = y0; sw[0] = w0; count = 1; }
+    const l = count - 1, ax = sx[l] - sx[l - 1], ay = sy[l] - sy[l - 1], cx = X - sx[l], cy = Y - sy[l];
+    if (ax * cx + ay * cy < .3 * sqrt((ax * ax + ay * ay) * (cx * cx + cy * cy))) { const x0 = sx[l], y0 = sy[l], w0 = sw[l]; close(); sx[0] = x0; sy[0] = y0; sw[0] = w0; count = 1; }
   }
   sx[count] = X; sy[count] = Y; sw[count++] = clamp(half * K, .2, widest);
 }
+/** How hard the hand presses there. It is the same in every picture, so each line remembers it, see band. */
+const pressure = (w, seed) => 1 + .2 * rough(w / 21, seed);
 /** Adds a line to the path. wide: on the sheet. from, to: only this part of it. hand: over how much of it the chalk is set down and lifted. Then its pressure is not even either. most: see free(). */
-export function band({ p, way, long }, wide, from = 0, to = long, hand = 0, most = Infinity) {
+export function band(one, wide, from = 0, to = one.long, hand = 0, most = Infinity) {
+  const { p, way, long } = one, press = hand && (one.press ||= way.map(w => pressure(w, long)));
   to = min(to, long);
   if (to <= from) return;
   widest = most / 2;
-  const half = w => wide / 2 * (hand ? mix(.3, 1, sqrt(clamp(min(w - from, to - w) / min(hand, (to - from) / 2 + .01)))) * (1 + .2 * rough(w / 21, long)) : 1);
-  const between = (i, w) => { const t = (w - way[i - 1]) / (way[i] - way[i - 1] || 1), k = i * 3; add(mix(p[k - 3], p[k], t), mix(p[k - 2], p[k + 1], t), mix(p[k - 1], p[k + 2], t), half(w)); };
+  const half = (w, pressed) => wide / 2 * (hand ? mix(.3, 1, sqrt(clamp(min(w - from, to - w) / min(hand, (to - from) / 2 + .01)))) * pressed : 1);
+  const between = (i, w) => { const t = (w - way[i - 1]) / (way[i] - way[i - 1] || 1), k = i * 3; add(mix(p[k - 3], p[k], t), mix(p[k - 2], p[k + 1], t), mix(p[k - 1], p[k + 2], t), half(w, pressure(w, long))); };
   for (let i = 0; i < way.length; i++) {
     const w = way[i];
     if (i && way[i - 1] < from && w > from) between(i, from);
-    if (w >= from && w <= to) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], half(w));
+    if (w >= from && w <= to) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], half(w, press[i]));
     if (w > to) { between(i, to); break; }
   }
   close(); widest = Infinity;
@@ -117,8 +119,12 @@ export function fill(color, strong, draw, light) {
   ctx.globalAlpha = min(strong, 1); ctx.fillStyle = color; ctx.beginPath(); draw(); ctx.fill();
   if (light) { ctx.fillStyle = light; ctx.fill(); }
 }
-/** A closed shape. */
-export function shape(points) { points.forEach((p, i) => { if (put(...p)) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); }
+/** A closed shape: points, or a line. */
+export function shape(points) {
+  const p = points.p || points.flat();
+  for (let i = 0; i < p.length; i += 3) if (put(p[i], p[i + 1], p[i + 2])) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+  ctx.closePath();
+}
 /** What draw() does adds light to what is there. */
 export function shining(draw) { ctx.globalCompositeOperation = 'lighter'; draw(); ctx.globalCompositeOperation = 'source-over'; }
 /** The light around a line, as [width, strength] of six bands on top of each other: so it becomes less softly. With one or two of them it looks like a tube. */
@@ -126,7 +132,7 @@ export const halo = (wide, strong) => [6, 5, 4, 3, 2, 1].map(i => [wide * i / 6,
 
 // ---------------------------------------------------------------- light and grain
 
-let spots, tile;
+let spots, dust, tile, large = 0;
 /** A soft light. large: how far it reaches. flat: how high it is for its width. color: 0 warm, 1 almost white, and 2 is a shadow. */
 export function glow([x, y, z], large, strong, flat = 1, color = 0) {
   if (strong < .004 || !put(x, y, z)) return;
@@ -150,17 +156,22 @@ export function sparks([x, y, z], since, count, fast, seed) {
   }));
 }
 /** Chalk never covers all of the paper: takes small holes out of what has been drawn. It is a little different twelve times a second, as if somebody drew every picture anew. */
-export function grain(t, [w, h], strong) {
+export function grain(t, strong) {
   if (strong < .02) return;
-  if (!tile) {
-    const size = 160, one = new OffscreenCanvas(size, size), g = one.getContext('2d'), dots = g.createImageData(size, size);
-    for (let i = 0; i < size * size; i++) { const c = Math.random(); dots.data[i * 4 + 3] = c < .5 ? 0 : c < .86 ? 110 * (c - .5) / .36 : 235; }
-    g.putImageData(dots, 0, 0);
+  const { width, height } = ctx.canvas, size = Math.round(160 * ctx.getTransform().a);
+  if (size !== large) {                                // made once in just the size that it has on the screen. So it can be laid down point upon point, which is much quicker
+    const canvas = size => { const one = new OffscreenCanvas(size, size); return [one, one.getContext('2d')]; }, [one, g] = canvas(large = size);
+    if (!dust) {
+      const [raw, r] = canvas(160), dots = r.createImageData(160, 160);
+      for (let i = 0; i < 160 * 160; i++) { const c = Math.random(); dots.data[i * 4 + 3] = c < .5 ? 0 : c < .86 ? 110 * (c - .5) / .36 : 235; }
+      r.putImageData(dots, 0, 0); dust = raw;
+    }
+    g.fillStyle = g.createPattern(dust, 'repeat'); g.setTransform(size / 160, 0, 0, size / 160, .3, .3); g.fillRect(-1, -1, 162, 162);          // a little aside, which takes its sharpness
     tile = ctx.createPattern(one, 'repeat');
   }
-  const n = floor(t * 12);
+  const n = floor(t * 12), x = -floor(size * chance(n)), y = -floor(size * chance(n + .5));
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = strong; ctx.fillStyle = tile;
-  ctx.translate(-160 * chance(n), -160 * chance(n + .5)); ctx.fillRect(0, 0, w + 160, h + 160);
+  ctx.setTransform(1, 0, 0, 1, x, y); ctx.fillRect(0, 0, width - x, height - y);
   ctx.restore();
 }

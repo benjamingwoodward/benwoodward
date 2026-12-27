@@ -23,7 +23,7 @@ export function makeMachine(strokes, [x0, y0]) {
   const all = strokes.map(([of, strong, points]) => {
     const coil = of === 'v1' && points.every(([u, v]) => u >= 500 && v <= 540), label = of === 'v1' && points.every(([u, v]) => u > 500 && v > 670), main = of === 'v1' && !label;
     const one = onSheet(points), far = hypot(points[0][0] - 430, points[0][1] - 590);
-    return { of, strong, line: one, begins: main ? .02 + .5 * (n++ / 40) ** .8 : .34 + .42 * clamp(far / 800), takes: mix(.14, .5, clamp(one.long / 330)), stands: main && !coil, solid: main && !coil && points.map(p => [...own(p), depth(p)]) };
+    return { of, strong, line: one, begins: main ? .02 + .5 * (n++ / 40) ** .8 : .34 + .42 * clamp(far / 800), takes: mix(.14, .5, clamp(one.long / 330)), stands: main && !coil, solid: main && !coil && [-1, 1].map(side => points.map(p => [...own(p), depth(p) * side])) };
   });
 
   // what the machine gets when it stands: rings, and strokes that follow the round of its back
@@ -38,12 +38,14 @@ export function makeMachine(strokes, [x0, y0]) {
   const wires = all.filter(({ of }) => of === 'wires').map((_, i) => onSheet(curve(WIRES[i]))), way = onSheet([...strokes.find(([of]) => of === 'wires')[2], ...curve(WIRES[0]).slice(1)]), inside = curve(INSIDE).map(p => [...own(p), 0]);
 
   let rise = 0, turn = 0, kick = 0, boil = 0;          // how much of it stands: its breadth, and its angle. Twelve times a second each line lies a little different, as if somebody drew every picture anew
+  let s = 0, k = 1;                                    // sine and cosine of the angle
   const stand = ([a, b, c], i = 0) => {
-    const s = sin(turn), k = cos(turn);
     a += 1.3 * rough(i * .23 + b * .013, boil) - kick; b += 1.3 * rough(i * .23 + a * .013, boil + 40); c *= rise;
     return [x0 + a * SCALE, y0 - b * SCALE * k + c * SCALE * s, max(b * SCALE * s + c * SCALE * k, 0)];
   };
-  const lineOf = points => line(points.flatMap(stand)), muzzle = () => stand([MUZZLE[0], MUZZLE[1], 0]);
+  // while nothing of that changes, the lines are kept
+  const kept = new Map(), muzzle = () => stand([MUZZLE[0], MUZZLE[1], 0]), lineOf = points => { let one = kept.get(points); if (!one) kept.set(points, one = line(points.flatMap(stand))); return one; };
+  let state = '';
 
   return {
     muzzle,
@@ -51,6 +53,7 @@ export function makeMachine(strokes, [x0, y0]) {
     draw(t, wide) {
       turn = PI / 2 * over(part(t, ...STANDS)); rise = over(part(t, STANDS[0] + .12, STANDS[1] + .12)); boil = floor(t * 12) * 13;
       kick = t > FIRES ? 30 * exp((FIRES - t) * 8) * cos((t - FIRES) * 20) : 0;
+      s = sin(turn); k = cos(turn); if (state !== (state = [turn, rise, kick, boil].join())) kept.clear();
       const up = soft(part(t, STANDS[0] - .02, STANDS[0] + .1)), power = part(t, ...FLOWS), spent = t > FIRES ? exp((FIRES - t) * 6) : 1, lit = part(t, LIGHTS, LIGHTS + COIL.length * EACH) * spent, holds = soft(part(t, HOLDS, FIRES)) * spent;
       const calm = 1 - .45 * holds;                    // before the discharge everything else becomes darker
       // the light of the coil falls onto all lines around it
@@ -87,14 +90,14 @@ export function makeMachine(strokes, [x0, y0]) {
 
       if (up <= 0) return null;
       // the machine
-      const solid = all.filter(({ stands }) => stands), sides = [-1, 1].map(side => solid.map(({ solid, strong }) => [lineOf(solid.map(([a, b, c]) => [a, b, c * side])), strong])), loops = rings.map(lineOf);
+      const solid = all.filter(({ stands }) => stands), sides = [0, 1].map(side => solid.map(({ solid, strong }) => [lineOf(solid[side]), strong])), loops = rings.map(lineOf);
       chalk(.3 * up, () => { for (const [one, strong] of sides[0]) band(one, wide * strong, 0, one.long, 6); });
-      for (const points of bodies) for (const [color, strong] of [[PAPER, .62], [LAND, .28]]) fill(color, strong * up, () => shape(points.map(stand)));
+      for (const points of bodies) for (const [color, strong] of [[PAPER, .62], [LAND, .28]]) fill(color, strong * up, () => shape(lineOf(points)));
       chalk(.55 * up * clamp(rise), () => { for (const { points, side } of hatch) { const one = lineOf(points); band(one, wide * (side > 0 ? .95 : .7), 0, one.long * soft(part(t, STANDS[0] + .2 + points[0][0] * -.0004, STANDS[1] + .2)), 9); } });
       chalk(up, () => { for (const [one, strong] of sides[1]) band(one, wide * (.8 + strong * .9), 0, one.long, 6); });
 
       const path = lineOf(inside), whole = way.long + path.long, front = whole * power, lights = loops.map((_, i) => quick(part(t, LIGHTS + i * EACH, LIGHTS + i * EACH + .1)) * spent);
-      loops.forEach((one, i) => { fill(PAPER, .42 * up, () => shape(rings[i].map(stand))); fill(CHALK, up * (1 - lights[i]), () => band(one, wide * 1.5, 0, one.long, 5), light); });
+      loops.forEach((one, i) => { fill(PAPER, .42 * up, () => shape(one)); fill(CHALK, up * (1 - lights[i]), () => band(one, wide * 1.5, 0, one.long, 5), light); });
 
       return () => {
         glow(stand([-60, FOOT[1] - AXIS, 0]), mix(130, 230, holds), .46 * lit); glow([...stand([-60, 0, 0]).slice(0, 2), 0], mix(150, 260, holds), .34 * lit, .4); glow(muzzle(), mix(18, 56, holds), lit * mix(.35, 1, holds), 1, 1);

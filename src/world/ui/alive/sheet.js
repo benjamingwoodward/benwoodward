@@ -5,7 +5,7 @@ import { LANDS } from './times.js';
 const SQUARE = 22;                                     // as --grid in styles/base.css
 const { ceil, cos, exp, floor, hypot, max, min, sqrt } = Math;
 
-let ring = 0, high = 0, broad = 60, from = [0, 0];
+let ring = 0, high = 0, broad = 60, from = [0, 0], page = [0, 0];
 /** Once for every picture: where the wave is now. size: 1 in a large window. */
 export function ripple(t, strike, size) {
   const since = t - LANDS;
@@ -21,14 +21,18 @@ export function lift(x, y) {
 
 /** How far away the squares are too small to be seen. */
 const last = () => sqrt(lens * eye().z * SQUARE / 2.4);
-/** A color, that of the chalk if no other is given, which gets lost in the distance. */
-export function haze(rgb = '207,227,255') {
+/** Where on the page the distance is in which things get lost: from where on nothing can be seen any more, and from where on all of it. Nothing if the eye does not look that far. */
+function distance() {
   const { x, y, ahead: [a, b] } = eye(), d = hypot(a, b), [u, v] = d > 1e-3 ? [a / d, b / d] : [0, -1], to = far => { put(x + u * far, y + v * far, 0); return Y; }, far = last(), y0 = to(far), y1 = to(far * .3);
-  if (!(y1 - y0 > 1) || y1 < 0) return `rgb(${rgb})`;
+  return y1 - y0 > 1 && y1 >= 0 && [y0, y1];
+}
+function between([y0, y1], rgb, seen) {
   const color = ctx.createLinearGradient(0, y0, 0, y1);
-  for (const s of [0, .25, .5, .75, 1]) color.addColorStop(s, `rgba(${rgb},${(s * s * (3 - 2 * s)).toFixed(3)})`);
+  for (const s of [0, .25, .5, .75, 1]) color.addColorStop(s, `rgba(${rgb},${seen(s * s * (3 - 2 * s)).toFixed(3)})`);
   return color;
 }
+/** A color, that of the chalk if no other is given, which gets lost in the distance. */
+export function haze(rgb = '207,227,255') { const far = distance(); return far ? between(far, rgb, s => s) : `rgb(${rgb})`; }
 
 /** Adds the lines of the squares between a and b that go down the sheet (or across it) to the path, as far as they are in front of the eye. */
 function grid(down, a, b, start, end, each = 1) {
@@ -38,24 +42,31 @@ function grid(down, a, b, start, end, each = 1) {
     let from = start, to = end;
     if (slope > 1e-6) from = max(from, .1 - base / slope); else if (slope < -1e-6) to = min(to, -.1 - base / slope); else if (base < 0) continue;
     if (to <= from) continue;
-    point(at, from); ctx.moveTo(X, Y);
+    point(at, from); const x0 = X, y0 = Y; point(at, to);
+    const room = waves ? 150 : 2;                      // most lines are beside the page: they are left out
+    if (max(x0, X) < -room || min(x0, X) > page[0] + room || max(y0, Y) < -room || min(y0, Y) > page[1] + room) continue;
+    ctx.moveTo(x0, y0);
     if (waves) for (let w = ceil(from / SQUARE + .01) * SQUARE; w < to; w += SQUARE) { point(at, w); ctx.lineTo(X, Y); }
     point(at, to); ctx.lineTo(X, Y);
   }
 }
-/** Draws the squares. strong: how well they can be seen. fast: how many of them go by in one picture. Then nobody can tell those across the way apart. */
+/** Draws the squares on the empty page. strong: how well they can be seen. fast: how many of them go by in one picture. Then nobody can tell those across the way apart. */
 export function squares([w, h], strong, fast) {
+  page = [w, h];
   const { x, y, z, ahead, right, up, cx, cy } = eye(), far = last(), xs = [], ys = [];
   for (const [px, py] of [[0, 0], [w, 0], [0, h], [w, h]]) {
-    const u = (px - cx) / lens, v = (cy - py) / lens, way = [0, 1, 2].map(i => ahead[i] + right[i] * u + up[i] * v), most = far / (hypot(way[0], way[1]) || 1), d = way[2] < 0 ? min(z / -way[2], most) : most;
+    const u = (px - cx) / lens, v = (cy - py) / lens, way = [0, 1, 2].map(i => ahead[i] + right[i] * u + up[i] * v), most = .85 * far / (hypot(way[0], way[1]) || 1), d = way[2] < 0 ? min(z / -way[2], most) : most;
     xs.push(x + way[0] * d); ys.push(y + way[1] * d);
   }
   const [x0, x1, y0, y1] = [min(...xs) - SQUARE, max(...xs) + SQUARE, min(...ys) - SQUARE, max(...ys) + SQUARE];
-  ctx.strokeStyle = haze(); ctx.lineWidth = 1;
+  ctx.strokeStyle = CHALK; ctx.lineWidth = 1;
   for (const down of [false, true]) {
     ctx.globalAlpha = strong * (down ? 1 / (1 + 5 * fast * fast) : 1 + .4 * min(fast, 1));
     ctx.beginPath(); if (down) grid(true, x0, x1, y0, y1); else grid(false, y0, y1, x0, x1); ctx.stroke();
   }
+  // they get lost in the distance, too. So many lines with haze() as their color would take nine times as long as this
+  const lost = distance();
+  if (lost) { ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1; ctx.fillStyle = between(lost, '0,0,0', s => 1 - s); ctx.fillRect(0, 0, w, lost[1]); ctx.globalCompositeOperation = 'source-over'; }
 }
 /** The squares around a light are lit by it. */
 export function lit([x, y], reach, strong) {

@@ -9,7 +9,7 @@ import { makeMachine } from './machine.js';
 import { ripple, squares, streaks } from './sheet.js';
 import { ENDS, FIRES, FLOWS, LANDS, flight, lowOf } from './times.js';
 
-let canvas, context, scene, began = 0, held = null, share = 1, last = 0, slow = 0, speed = 1;
+let canvas, context, scene, began = 0, held = null, share = 1, last = 0, slow = 0, busy = 0, every = 1, speed = 1;
 const ink = {}, later = self.requestAnimationFrame ? f => requestAnimationFrame(f) : f => setTimeout(f, 16), now = () => performance.timeOrigin + performance.now();
 
 /** So many seconds of the film have passed. */
@@ -23,40 +23,52 @@ function build({ size, ratio, middle, wide, high, plan, pen, bend, strike }) {
     size, ratio, strike, unit: Math.min(1, wide / 900 + .35),
     fly: flight({ wide, high, middle, foot, strike }),
     machine: makeMachine(ink.sketch, foot),
-    island: makeIsland(ink, { plan, pen, strike }),
+    making: makeIsland(ink, { plan, pen, strike }), island: null,
     bolt: makeBolt(bend, strike, foot),
   };
 }
 
+/** The island takes a while to make and is only seen later. So it is made between the pictures, a little each time, and the film can begin at once. */
+function make(milliseconds) {
+  for (const end = performance.now() + milliseconds; !scene.island && performance.now() < end;) scene.island = scene.making.next().value;
+}
+
 function draw(t) {
+  if (t > LANDS - .3) make(Infinity);
   const { size, strike, fly, machine, island, bolt, unit } = scene, ratio = scene.ratio * share, [w, h] = size.map(v => Math.round(v * ratio));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.globalCompositeOperation = 'source-over'; context.globalAlpha = 1; context.lineCap = 'butt'; context.lineJoin = 'round';
   context.clearRect(0, 0, ...size);
   const { x, large, down } = fly(t), low = lowOf(down), fast = t > FIRES && t < LANDS + .15 ? Math.sin(Math.PI * part(t, FIRES, LANDS + .15)) : 0;
-  // around the light it becomes darker for a while
-  const dusk = .5 * soft(part(t, FLOWS[0], FIRES)) * (1 - soft(part(t, LANDS + .1, 3.7)));
-  if (dusk > 0) { context.globalAlpha = dusk; context.fillStyle = '#050d2c'; context.fillRect(0, 0, ...size); }
   ripple(t, strike, unit);
-  squares(size, soft(t / .25) * (.07 + .15 * low), 1.6 * fast);
-  streaks(x, strike[1], 60 * fast, .5 * fast);
-  const lights = [t < LANDS + .1 && machine.draw(t, 1.15), island(t, large), bolt(t, t < LANDS ? machine.muzzle() : null, unit)];
-  grain(t, size, .5 * (1 - soft(part(t, 3.5, ENDS - .15))));          // chalk has it, light has not
+  squares(size, soft(t / .25) * (.07 + .15 * low), 1.6 * fast * every);
+  // around the light it becomes darker for a while. This lies under the squares
+  const dusk = .5 * soft(part(t, FLOWS[0], FIRES)) * (1 - soft(part(t, LANDS + .1, 3.7)));
+  if (dusk > 0) { context.globalCompositeOperation = 'destination-over'; context.globalAlpha = dusk; context.fillStyle = '#050d2c'; context.fillRect(0, 0, ...size); context.globalCompositeOperation = 'source-over'; }
+  streaks(x, strike[1], 60 * fast * every, .5 * fast);
+  const lights = [t < LANDS + .1 && machine.draw(t, 1.15), island?.(t, large), bolt(t, t < LANDS ? machine.muzzle() : null, unit)];
+  grain(t, .5 * (1 - soft(part(t, 3.5, ENDS - .15))));          // chalk has it, light has not
   for (const light of lights) if (light) light();
 }
 
-/** Where pictures take too long they get fewer pixels. The last ones have all of them again. */
-function pace(t) {
-  const takes = now() - last; last = now();
+/** Says whether it is time for the next picture. at: milliseconds. There are 60 of them in a second, and never more. Where they come too late, or keep the worker busy for too long, there are 30, evenly. Then the
+    computer has more time for the island. Where even that is too much they get fewer pixels. The last ones have all of them again. */
+function due(t, at) {
+  const takes = at - last;
+  if (takes < (every > 1 ? 26 : 10)) return false;
+  last = at;
   if (takes < 500) slow = slow * .85 + takes * .15;
-  if (slow > 27 && share > .5 && t > .3) { share = Math.max(share * .75, .5); slow = 17; }
+  if (t > .3 && (slow > (every > 1 ? 45 : 22) || busy > (every > 1 ? 18 : 10))) { if (every > 1) share = Math.max(share * .75, .5); every = 2; slow = 33; busy = 8; }
   if (t > ENDS - .2) share = 1;
+  return true;
 }
-function next() {
+/** Hears of a picture when it has been painted, because some browsers only do that after draw(). */
+const done = new MessageChannel();
+done.port1.onmessage = ({ data }) => { busy = busy * .8 + (performance.now() - data) * .2; make(2); };
+function next(at = performance.now()) {
   const t = held ?? clock();
-  if (held === null) pace(t);
-  draw(Math.min(t, ENDS));
+  if (held !== null || t >= ENDS || due(t, at)) { const since = performance.now(); draw(Math.min(t, ENDS)); done.port2.postMessage(since); }
   if (held !== null) postMessage({ held }); else if (t < ENDS) later(next);
 }
 
@@ -69,5 +81,5 @@ onmessage = ({ data }) => {
   if (data.lines) Object.assign(ink, { lines: linesOf(data.lines), land: read(data.land), way: read(data.way).flat(), relief: data.relief, box: data.box });
   if (data.size) build(data);
   if (data.held !== undefined) held = data.held;
-  if (!began) { began = last = now(); next(); postMessage({ began }); } else if (held !== null) next(); else draw(Math.min(clock(), ENDS));
+  if (!began) { began = now(); next(); postMessage({ began }); } else if (held !== null) next(); else draw(Math.min(clock(), ENDS));
 };
