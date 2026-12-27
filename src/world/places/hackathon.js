@@ -139,6 +139,7 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
     tick(dt) {
       const t = time();
       began += dt;
+      if (t < 0) pressed = eager = false;                // the map has taken somebody back to before it, and everything happens once more
       hurries(t); look.power?.(laptop, grid(t)); shines(t); screens(t, dt); listens(t); stands(t); shows(); stops(dt);
     },
     leave() { look.power?.(null); if (lit) look.flame?.(null); if (silent) sound?.hush(false, .5); lit = silent = false; },

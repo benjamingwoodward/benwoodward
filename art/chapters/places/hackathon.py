@@ -20,14 +20,14 @@ def words(text, size, d, at, col='white', font='bold', align='CENTER', space=1, 
 hall = lambda: K.at(HX, HY, HZ, HT)
 GO, AGAIN = 1.8, 6.0                                                 # the first row fails, the key is pressed
 
-def beam(pts, w, h, col='concrete', **kw):
-    """A bar of w x h along points (its top at the points)."""
+def beam(pts, w, h, col='concrete', ends=True, **kw):
+    """A bar of w x h along points (its top at the points). ends: with its two end faces."""
     V, F = [], []
     for i, p in enumerate(pts):
         a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]; dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy) or 1; nx, ny = -dy / l * w / 2, dx / l * w / 2
         V += [(p[0] + nx, p[1] + ny, p[2]), (p[0] - nx, p[1] - ny, p[2]), (p[0] - nx, p[1] - ny, p[2] - h), (p[0] + nx, p[1] + ny, p[2] - h)]
     for i in range(len(pts) - 1): a, b = i * 4, i * 4 + 4; F += [(a + k, a + (k + 1) % 4, b + (k + 1) % 4, b + k) for k in range(4)]
-    n = len(V); F += [(3, 2, 1, 0), (n - 4, n - 3, n - 2, n - 1)]; K.mesh(V, F, col=col, b=0, **kw)
+    n = len(V); F += [(3, 2, 1, 0), (n - 4, n - 3, n - 2, n - 1)] if ends else []; K.mesh(V, F, col=col, b=0, **kw)
 def way(a, b, step, side=0, up=0): return [(lambda r: (r[0], r[1], r[2] + up))(road_at(s, side)) for s in np.arange(a, b + .01, step)]
 
 # ---------- the highway: nothing but its own edges, and small lights that run together at the board ----------
@@ -78,7 +78,7 @@ K.act('winner', 'keys', when='ring', keys=[dict(t=0, show=0, light=0), dict(t=9.
 
 # ---------- the bridge over the canyon: one flat arch of concrete ----------
 A0, A1 = 1091.5, 1123.5
-beam(way(A0, A1, 2, 0, -.05), 7.4, .7)
+beam(way(A0, A1, 2, 0, -.05), 7.4, .7, ends=False)                      # its ends lie in the rock, and their strokes would come up through the road
 for side, a in ((-3.45, A0 + 4), (3.45, A0 + 4)): beam(way(a, A1 + 1, 2, side, .85), .28, 1.35, 'granite')
 def arch(s): u = (s - 1093.5) / (1121.5 - 1093.5); return 17.5 + 11.2 * (1 - (2 * u - 1) ** 2)
 for side in (-2.4, 2.4):
