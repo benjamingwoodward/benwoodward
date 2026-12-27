@@ -2,6 +2,7 @@
 // Here is what one hears of it, and everything that answers: the runner, who has earned a rest, the loop for whoever drives it (laps.js), the lift and the run (lift.js), a bicycle that wins
 // by half a wheel, a swimmer, six medals, and the peak, which gives back every horn.
 import * as T from 'three';
+import { findOf, standOf } from '../../data/finds.ts';
 import { makeLaps } from './laps.js';
 import { makeLift } from './lift.js';
 import { breeze, makeSpring, makeSwing, smooth } from './motion.js';
@@ -17,7 +18,7 @@ const HALF = .36, FRONT = 1.55, ALONE = 2.45, SIDE = 1.55, EDGE = 2.95, PERIOD =
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function create(world) {
-  const { car, road, place, play, look, calm, cue, clock, hand, sees, say } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
+  const { car, road, place, play, look, calm, cue, clock, hand, sees, say, finds, note } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
   const time = clock.since(RING, 'ring', true), over = () => time() > ENDS + 1, burst = calm ? () => {} : (...how) => look.burst?.(...how);
   const rest = name => new T.Vector3().setFromMatrixPosition(nodes[name].userData.rest), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const middle = rest('mate'), board = entry.panels.find(({ id }) => id === 'num:laps'), spots = { board: board ? new T.Vector3(...board.at) : middle, cup: rest('cup') };
@@ -79,6 +80,7 @@ export function create(world) {
     if (!rides && on && level > from && s > from - 20 && s < from + 8) { rides = true; play('bicycle', { at: start, volume: .8 }); }
     if (rides && s < from - 45 && !sees(at('bicycle'), 1.5) || rides && pace.value > to - .2 && Math.abs(s - to) > 70 && !sees(at('bicycle'), 1.5)) { rides = false; pace.set(from); aside.set(ALONE); }
     const before = pace.value, goal = !rides ? from : clamp((on ? level : before) + (narrow ? 2.6 : 0), before, to);                     // it never goes back. Who reverses is waited for
+    if (rides && on && before < to - 1 && level >= to - 1) note('bike');                          // half a wheel ahead, below the arch
     const now = pace.step(dt, goal), p = road.at(now, aside.step(dt, rides && on ? clamp(car.side + SIDE, ALONE, EDGE) : ALONE)), fast = (now - before) / dt, slope = Math.atan2(road.at(now + .6).y - road.at(now - .6).y, 1.2);
     kicks += dt * clamp(fast * .28, 0, 2.1);
     const sways = smooth(.6, 3, fast), waits = rides ? 1 - sways : 0;
@@ -120,6 +122,9 @@ export function create(world) {
 
   const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(x, h, -y), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
   const tent = lamps.filter((_, i) => { const [x, , z] = entry.lamps[i].at; return Math.hypot(x - 80, z + 34) < 2.5; });
+  let burnt = 0;
+  /** The lamp in the tent is what calls whoever is still down on the road. */
+  function burns(dt) { burnt += dt; const much = .55 + .75 * finds.calls('expedition'); for (const lamp of tent) lamp.level = much * (calm ? 1 : 1 + .1 * Math.sin(burnt * 2.3) + .05 * Math.sin(burnt * 7.1)); }
   const lights = () => reply('tent', 2.4, u => { for (const lamp of tent) lamp.level = 1 + 1.6 * hump(u); }) && play('cloth', { at: tent[0]?.p ?? car, volume: .9 });
   const things = [
     thing(79.8, 21.6, 31.2, 2.6, lights), thing(83.7, 20.6, 34.5, 1.3, tap('rustle')), thing(86.2, 21.2, 41.9, 1, tap('clack', .8, .8)), thing(83.2, 22, 43, 1.3, tap('creak', .8)),
@@ -132,14 +137,15 @@ export function create(world) {
     things,
     /** Who stands on the ledge for a moment looks past the camp and down to the loop, and the sun comes up. */
     stands: [{
-      at: { x: 83.6, z: -37.2 }, r: 6, after: 1.6, view: { eye: [80.6, 22, -40.4], look: [83.3, 23.7, -30.4], lens: 42, back: 1.3, tall: { look: [86.2, 23.4, -31.6] } }, paints: 62,
-      begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; last = 'camp'; say('In 2017, I spent a week on foot in Patagonia. Steep climbs, remote lakes, and a glacier that I walked on.', { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
+      ...standOf('expedition'),
+      begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; groans = Math.min(groans, 4.5); last = 'camp'; say(findOf('expedition').words, { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
     }],
     touch: {
       'done chest thumb': cheers, 'chair': () => lift.claps(), 'trolley sling rope': () => lift.calls(), cup: () => laps.falls(), medals: () => { hang.push(1.6); play('medals', { at: at('medals') }); },
       'swimmer hail': waves, bicycle: () => play('bicycle', { at: at('bicycle'), volume: .8 }), boarder: () => play('whoosh', { at: at('boarder'), volume: .5 }), 'pencil': () => play('pencil', { at: middle, volume: 1, pitch: .8 }),
     },
     tick(dt) {
+      burns(dt);
       steps(dt); rests(dt); laps.tick(dt); lift.tick(dt); cycles(dt); chimes(dt);
       if (!answers.has('hail')) hail.size = 0;
       sprinter.size = !over() && (laps.on || away(car, middle) < 14.4) ? 0 : 1;

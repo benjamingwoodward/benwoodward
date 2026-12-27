@@ -33,7 +33,7 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 | `src/data/search.ts` | Title, description and structured data for search engines. |
 | `src/components/Article.astro`, `Chapter.astro` | The written story. `src/scripts/album.ts` shows its photos large. |
 | `src/components/World.astro` | The first screen. `src/scripts/start-world.ts` decides when the island starts. |
-| `src/components/world/`, `src/world/ui/` | The interface over the island: the opening, the words on the road, the line of time, the map, the ending. |
+| `src/components/world/`, `src/world/ui/` | The interface over the island: the opening, the words on the road, the line of time, the three sheets of paper (map, passport, a closer look), the ending. |
 | `src/world/`, `public/world/` | The island and its files. The scripts in `art/` model it. |
 | `src/styles/base.css` | Colors, lettering and spacing, shared by the article and the island. |
 | `scripts/older-browsers.mjs` | Part of the build: writes some styles a second time for browsers that are a few years old. |
@@ -68,15 +68,25 @@ Side roads need no button. Whoever turns the wheel a little in front of one has 
 
 At the summit the whole road lights up in gold behind the car. After the last words the camera rises over the island, and out on the sea a pen draws the next one (`src/world/look/drawing/next.js`).
 
+Three sheets of paper can lie over the picture (`src/world/ui/papers.js`). The map (M) shows the road that was driven, and a tap travels to a chapter. The passport (P) gets a stamp for every place where somebody has been. It stays on the visitor's own device, and nothing in it is counted or missing. At a ring and beside some places off the road, "Look closer" (L) shows the photos there, or a drawing. Everything on these sheets is drawn from the models of the island, so run these again when a building has changed:
+
+```sh
+npm run map                              # the island on the map, wide and tall
+npm run stamps                           # the stamps in the passport
+npm run plates                           # the places without a photo, large
+```
+
 In reverse the camera swings around to the front of the car and looks where it is going. Left stays left in the picture.
 
 Every chapter has its own hour and weather, see `src/world/light.js`. Whoever leaves the road finds lakes, one of them frozen, and lanes to places that the story only mentions.
 
 For visitors who prefer less motion, the camera cuts instead of moving.
 
-## Surprises along the road
+## Off the road
 
-`src/world/toys/` holds the surprises of the first, smaller island. They are switched off (`toys: null` in `src/world/island.js`) until each of them has found its place on the new one. `index.js` says what a module may return and what it gets.
+Whoever leaves the road finds twelve small places. `src/data/finds.ts` is their table: where each of them is, what the camera shows there, and what it says. The browser remembers them (`src/world/passport.js`).
+
+What can happen to somebody besides has one line in `src/data/notes.ts`. The surprises of the workshop are in `src/world/toys/`, and only load when a car comes near: `yard.js` holds them together. What waits in the water is in `src/world/sea/`.
 
 ## The two sides of the page
 
@@ -96,7 +106,7 @@ The originals are in `src/assets/photos/`. To add one:
 
 1. Save it there under a name that says what it shows, such as `ben-woodward-helsinki-marathon.jpg`. The name becomes its address and should never change.
 2. Add it to the list at the top of `scripts/photos.mjs` and run `npm run photos`. This writes every size to `public/photos/`, without the private data that cameras store in a photo, such as time, place and phone.
-3. Give it a caption and a description in `src/data/story.ts`, and place it in a chapter. It appears on the page, at that place on the island, in the image sitemap and in the structured data.
+3. Give it a caption and a description in `src/data/story.ts`, and place it in a chapter. It appears on the page, at that place on the island, in the closer look at that place, in the image sitemap and in the structured data. Which sentences stand beside it there: `src/data/closer.ts`.
 
 The portrait at the top of the page is cut from the photo by the river in Tampere. So that photo is not shown again in its chapter. A photo can also have a second version without its ground, for the island: the list `cutouts` in `scripts/photos.mjs` names them, and their originals are PNG files with a transparent ground.
 

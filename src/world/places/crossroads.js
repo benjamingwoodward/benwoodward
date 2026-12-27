@@ -2,15 +2,17 @@
 // What happens by itself is in the model, see ../acts.js: the sheets on the site fall, and Pureflow stands there. Here is what one hears of it, and what answers: the pages, which come back to
 // the notebook for whoever stops at the desk, the lamps on the two signs, which blink along with the car, the room where the light is still on, the old pickup, and the crane.
 import * as T from 'three';
-import { smooth } from './motion.js';
+import { findOf, standOf } from '../../data/finds.ts';
+import { facing, lineOf, smooth, wrap } from './motion.js';
 
 const RING = 'crossroads', SITE = 749, RACES = 7, RACE = 7.5;                                   // the chapter, the road meter where the site shows what it is, and the seconds after the stop in which the wooden car rolls by
 const DECIDES = 10.4, PASSED = 742, BEAT = .5;         // from this second after the stop on the sign without a name blinks, up to this road meter, on and off for so many seconds
-const DESK = { x: -6.4, z: 77.2 }, STANDS = 7.6, LETS = 14;                                                          // where the notebook lies, how near one has to stop, and from how far away the pages get up again
+const { at: DESK } = standOf('notebook'), LETS = 14;                                                          // where the notebook lies, and from how far away the pages get up again
 const COMES = 2, LATER = .55;                          // seconds that a page needs to come back, and how much later than the first one the second does
 const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]];                                    // x, height and z of the two open pages
 const SLAPS = [687, 706], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
 const PASSES = { from: 20, beside: 5, until: 17, turns: 9 }, HALF = [1, 2.4], RACER = 1.4;      // meters: how far behind the Defender the wooden car moves over, how far it stays there, and when it is back; half the Defender; half the wooden car and the gap between the two
+const LEADS = { from: 676, until: 692, ahead: 24, fast: 13, joins: 2 };                          // the road meters between which it leads somebody, how many meters ahead, m/s, and the seconds in which it goes back to its own way
 const PARKS = { at: [-30.4, 21.27, 127.9], ax: [.928, 0, -.371] };                              // where it stands in the end
 const SHUT = 1.62, CLAPS = .4, HEARS = 40;             // radians: the tailgate; seconds between two books; meters from which the crane hears the horn
 const RAD = Math.PI / 180;
@@ -18,7 +20,7 @@ const RAD = Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const FLAT = new T.Quaternion(), UPRIGHT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
 
-export function create({ car, drive, road, chase, solids, place, play, look, calm, cue, clock, hand, spot, say }) {
+export function create({ car, drive, road, chase, solids, place, play, look, calm, cue, clock, hand, spot, say, finds, stage }) {
   const { nodes, entry, lamps } = place, act = (name, what) => entry.acts.find(one => one.node === name && (!what || one.do === what)), time = clock.since(RING, 'ring', true);
   const at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld), burst = calm ? () => {} : (...how) => look.burst?.(...how), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
 
@@ -80,7 +82,7 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     wants = true;
     if (told) return;
     told = true;
-    say('This is where I wrote down what I wanted from my life.', { aside: true, hold: 4 });
+    say(findOf('notebook').words, { aside: true, hold: 4 });
   }
   /** From further away a touch is enough. */
   function opens() { chase.watch({ at: [-3.3, 22.6, 79.9], look: [-6.9, 20.9, 76.9], lens: 42, seconds: 6 }); reads(); }
@@ -109,6 +111,9 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     cue(RING, RACES + 4.6, () => play('toot', { at: at('v_racer'), volume: .7, pitch: 1.2 }));       // when the bell has rung
   }
   const racer = hand('v_racer'), parked = solids.add({ m: 'wood', place: place.name, ...PARKS, w: 2, d: 2.5, h: 1.1, off: true }), from = new T.Vector3();
+  const start = act('v_racer', 'path').points, own = new T.CatmullRomCurve3(start.map(([x, y, z]) => new T.Vector3(x, z, -y)), false, 'centripetal');
+  /** Where its own way has it after so many seconds, the same as `path` in ../acts.js. The part itself moves only when somebody sees it. */
+  const goes = (t, v = clamp(t / RACE, 0, 1)) => own.getPointAt(smooth(0, 1, v) * .35 + v * .65, from);
   let keeps = 0, over = 0;                             // the side of the Defender that it takes: 1 right, -1 left, 0 while it is far away. And how many meters it has moved over
   /** The wooden car does not drive through anybody. It goes around the Defender, wherever that stands, on the side where the road has more room. */
   function rolls(dt) {
@@ -116,7 +121,7 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     parked.off = !arrived || parked.off && away(car, parked) < 4;
     if (calm || t < 0 || arrived) keeps = over = 0; else {
       const foot = road.at(clock.s), cos = Math.cos(foot.yaw), sin = Math.sin(foot.yaw), turned = car.yaw - foot.yaw;
-      from.setFromMatrixPosition(nodes.v_racer.matrixWorld).sub(racer.by);
+      goes(t);
       const dx = from.x - car.x, dz = from.z - car.z, ahead = -dx * sin - dz * cos, right = dx * cos - dz * sin, side = (car.x - foot.x) * cos - (car.z - foot.z) * sin;
       const room = HALF[0] * Math.abs(Math.cos(turned)) + HALF[1] * Math.abs(Math.sin(turned)) + RACER;
       const near = smooth(-PASSES.from, -PASSES.beside, ahead) * (1 - smooth(PASSES.beside, PASSES.until, ahead)) * (1 - smooth(RACE - 1.6, RACE - .2, t));
@@ -126,6 +131,40 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     }
     if (!over) racer.by.set(0, 0, 0);
     if (dt > 0) racer.turn.y += (clamp((before - over) / (dt * PASSES.turns), -.4, .4) - racer.turn.y) * Math.min(1, dt * 5);
+  }
+
+  /* Whoever has come through the first five chapters without leaving the road once meets it sooner. It drives ahead of them, turns in where the notebook lies, and waits there. Once in a visit, and nobody is told why. */
+  const yaw0 = facing(...[0, 1].map(i => ({ x: start[i][0], z: -start[i][1] }))), toDesk = [[-1.2, 84.1], [-4.3, 83.3], [-5.9, 81.9]];
+  let led = calm, lead = null;
+  function leads(dt) {
+    if (!lead) {
+      if (led || !finds.none || car.line !== road || car.s < LEADS.from || car.s > LEADS.until || car.speed < 3 || time() >= 0) return;
+      led = true;
+      const s = car.s + LEADS.ahead, points = [];
+      for (let m = s; m < 703; m += 3) { const { x, z } = road.at(m, 1.2); points.push([x, z]); }
+      const way = lineOf([...points, ...toDesk].map(([x, z]) => [x, -z, stage.ground.height(x, z) + .06]));
+      lead = { way, s, d: 0, speed: 0, beat: 0, at: new T.Vector3(), next: new T.Vector3(), origin: new T.Vector3(start[0][0], start[0][2], -start[0][1]), gone: 0 };
+      play('toot', { at: way.at(0, lead.at), volume: .7, pitch: 1.2 });
+    }
+    const { way, at: p, next } = lead, t = time() - RACES;
+    if (t >= 0) {                                      // the story needs it: from where it stands it joins its own way
+      racer.time = null;
+      const u = smooth(0, LEADS.joins, t);
+      goes(t);
+      racer.by.addScaledVector(p, 1 - u).addScaledVector(from, u - 1);
+      if (u >= 1) lead = null;
+      return;
+    }
+    if (away(car, p) > 70 && lead.d >= way.length) { racer.time = null; racer.by.set(0, 0, 0); racer.turn.y = 0; lead = null; return; }       // nobody followed
+    const left = way.length - lead.d, wants = Math.max(0, car.s + LEADS.ahead - lead.s - lead.d) * 1.6;
+    lead.speed += (Math.min(LEADS.fast, wants, Math.sqrt(2 * 3.2 * Math.max(left, 0))) - lead.speed) * Math.min(1, dt * 3);
+    lead.d = Math.min(way.length, lead.d + lead.speed * dt);
+    if (lead.speed > .8 && (lead.beat -= dt) < 0) { lead.beat = 1; play('roll', { at: p, volume: .8, seconds: 1.3 }); }
+    if (left > .3 && way.length - lead.d <= .3) play('toot', { at: p, volume: .6, pitch: 1.2 });
+    way.at(lead.d, p); way.at(Math.min(way.length, lead.d + .8), next);
+    racer.time = RACES + .03;                          // it is there, at the beginning of its own way, and from there it is put where it is
+    racer.by.subVectors(p, lead.origin);
+    if (next.distanceToSquared(p) > .01) racer.turn.y = wrap(facing(p, next) - yaw0);
   }
 
   const [jib, guard, gate] = ['jib', 'guard', 'gate'].map(hand), man = at('guard');
@@ -166,9 +205,9 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     ],
     touch: { sheet: id => play('rustle', { at: at(id), volume: .9 }), book: studies, gate: flaps, jib: swings, guard: steps, name: () => play('ding', { at: name, volume: .9 }), 'v_racer v_wheels': () => play('toot', { at: at('v_racer'), pitch: 1.2 }) },
     /** Who stands at the desk looks over it, to the bay and to the rock where the road will end. */
-    stands: [{ at: DESK, r: STANDS, after: .9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 }, begins: reads }],
+    stands: [{ ...standOf('notebook'), begins: reads }],
     tick(dt) {
-      slaps(dt); gathers(dt); points(dt); rolls(dt);
+      slaps(dt); gathers(dt); points(dt); rolls(dt); leads(dt);
       if (away(car, DESK) > 30) told = false;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); if (u === 1) answers.delete(id); one.run(u); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();

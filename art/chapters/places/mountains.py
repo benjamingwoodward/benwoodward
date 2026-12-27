@@ -339,6 +339,8 @@ K.act('boarder', 'free', reach=60)                                              
 
 # ---------------------------------------------------------------- the expedition base and its overlook
 E = lane_length('expedition')
+# two ski tracks go from the road around the ring to the hut
+for side in (.19, -.19): drape([(63.2, 13.0), (65.4, 11.4), (68.2, 9.0), (69.4, 6.2), (68.8, 3.2), (66.9, .6)], .13, .13, up=.05, step=.7, col='#7c93c6', m='plain', side=side)
 for i, s in enumerate(np.arange(5, E - 3, 6.5)):                                                         # marker flags up the slope
     x, y, h, t = lane_at('expedition', s, 2.7 if i % 2 else -2.7)
     if from_road(x, y) > 3.2:
@@ -348,10 +350,10 @@ for x, y, q in ((79.8, 31.2, 3.4), (84.2, 35.0, 3.8)):                          
     v = [(x + math.cos(a / 16 * 2 * math.pi) * q * w, y + math.sin(a / 16 * 2 * math.pi) * q * w) for w in (1, .5) for a in range(16)] + [(x, y)]; K.mesh([(a, b, g_(a, b) + .06) for a, b in v], [(a, (a + 1) % 16, 16 + (a + 1) % 16, 16 + a) for a in range(16)] + [(16 + a, 16 + (a + 1) % 16, 32) for a in range(16)], col='#cdb79c', m='plain')
 with K.on(79.8, 31.2, rz=-190), K.at(0, 0, .95):                                                                           # the orange tent
     K.solid(0, 0, 4.8, h=3); K.cyl(2.75, 2.2, at=(0, 0, -2.2), col='plank', n=12, m='wood', b=0)
-    K.lathe([(0, 1.95), (.9, 1.8), (1.65, 1.35), (2.1, .7), (2.25, 0)], col='orange', n=12, m='cloth')
+    K.lathe([(0, 1.95), (.9, 1.8), (1.65, 1.35), (2.1, .7), (2.25, 0)], col='orange', n=12, m='cloth', glow=.55)          # somebody is in there with a lamp: at dusk it is a lantern that one sees from the road
     for a in (0, 60, 120): K.tube(rib(2.3, 2.0, a), .05, col='cream', n=5)
     with K.at(0, -2.0, 0): K.slab([(-.62, 0), (.62, 0), (.5, .95), (0, 1.35), (-.5, .95)], .1, at=(0, .02, 0), rot=(76, 0, 0), col='lamp', glow=.8, b=0); K.box(1.7, 1.0, .06, at=(0, -.6, 0), col='mustard', b=0)
-    K.lamp(0, -2.9, .9, r=7, p=1.0); P.lantern(K, at=(1.0, -2.7, 0))
+    K.lamp(0, -2.9, .9, r=7, p=1.0); P.lantern(K, at=(1.0, -2.7, 0)); K.lamp(0, .4, 1.5, r=9, p=1.5, size=.5, halo=2.3, color='orange')
     for sx in (-.35, -.05): K.box(.16, .36, .14, at=(sx, -2.55, .06), col='walnut'); K.box(.16, .16, .34, at=(sx, -2.45, .06), col='walnut')
     for a in range(0, 360, 60): x, y = math.cos(math.radians(a + 30)) * 3.1, math.sin(math.radians(a + 30)) * 3.1; K.tube([(x * .62, y * .62, 1.1), (x, y, .02)], .025, col='white', n=4)
 with K.on(83.7, 34.5, rz=24):                                                                            # table with the map, a crate, rope and ice axes

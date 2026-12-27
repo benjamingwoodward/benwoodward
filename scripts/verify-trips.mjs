@@ -85,7 +85,7 @@ await check("A visit is stored once, with the place, the clock and the app", asy
 await check("The latest report counts, and however often it comes nothing counts twice", async () => {
   forget();
   await arrive("visit-one"); await arrive("visit-two");
-  const drives = [{ driven: 120, horns: 2 }, { driven: 300, self: 40, horns: 7, hops: 3, splashes: 1 }, { driven: 480, self: 40, horns: 7, hops: 4, splashes: 1, finds: ["arm", "boat"], reached: [["harbor", 4], ["workshop", 9]], found: ["maproom"], end: 200_000 }];
+  const drives = [{ driven: 120, horns: 2 }, { driven: 300, self: 40, horns: 7, hops: 3, splashes: 1 }, { driven: 480, self: 40, horns: 7, hops: 4, splashes: 1, finds: ["arm", "rub"], reached: [["harbor", 4], ["workshop", 9]], found: ["maproom"], end: 200_000 }];
   for (const [i, trip] of drives.entries()) for (let again = 0; again < 3; again++) await report("visit-one", 20_000 * (i + 1), trip);
   await report("visit-two", 5000, { state: "ask" });
   const day = new Date().toISOString().slice(0, 10), after = { visits: 2, drives: 1, meters: 520, horns: 7, hops: 4, splashes: 1, finds: 2, stamps: 3, endings: 1, days: { [day]: 2 } };

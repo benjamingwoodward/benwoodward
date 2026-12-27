@@ -7,6 +7,7 @@ import Road from "./Road.astro";
 import Sketch from "./Sketch.astro";
 import island from "../../data/island-plan.json";
 import { boxOf, numbers, strokes, type Line, type View } from "../../lib/lines";
+import { reliefOf } from "../../lib/relief";
 import { VIEWS } from "../../world/ui/air.js";
 
 const styleOf = ({ from, span, long, weight, strong }: ReturnType<typeof strokes>[number]) => `--from:${from};--span:${span};--long:${long};--weight:${weight};--strong:${strong}`;
@@ -22,10 +23,20 @@ const startOf = (view: View): [number, number, number] => {
 };
 ---
 {/* the plan for phones comes first, because it is the one that has to be there soon */}
-<div class="drawing" aria-hidden="true"><div class="paper">
+<div class="drawing" aria-hidden="true">
+<script is:inline>
+  // Can the first drawing come alive here, see Lead.astro? Then nobody sees it lie flat before that. Whoever is asked first keeps the sheet as it is, see scripts/start-world.ts.
+  (function (drawing, world) {
+    var line = navigator.connection || {}, falls = 0;
+    try { falls = +sessionStorage.getItem("island-falls"); } catch (error) { /* private windows may forbid it */ }
+    if (window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen && world.getAttribute("data-state") !== "off" && !falls && !line.saveData && !/[23]g/.test(line.effectiveType)
+      && !matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)").matches) drawing.setAttribute("data-alive", "");
+  })(document.currentScript.parentNode, document.getElementById("world"));
+</script>
+<div class="paper">
   <Sketch />
   <div class="plan"><Road />{[...views].reverse().map(({ view, box, ground, lines, notes }) => (
-    <svg class={`draft ${view}`} viewBox={box}>
+    <svg class={`draft ${view}`} viewBox={box} data-relief={reliefOf(view)}>
       <path class="island-land" d={ground} />
       <g class="island-lines">{lines.map(line => <path class={line.part} d={line.d} style={styleOf(line)} />)}</g>
       {notes.length > 0 && <g class="island-lines">{notes.map(line => <path class={line.part} d={line.d} style={styleOf(line)} />)}</g>}

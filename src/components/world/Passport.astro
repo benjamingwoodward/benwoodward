@@ -1,0 +1,16 @@
+---
+// The passport: the other sheet of paper beside the map. Here stands only what is there at once, paper and three words. ui/passport.js makes the pages as soon as somebody drives.
+// Style: ui/papers.css and ui/passport.css. What is on the pages: data/passport.ts.
+import Dial from "./Dial.astro";
+---
+<section class="passport stationery" id="passport" role="dialog" aria-modal="true" aria-label="Passport" tabindex="-1" hidden>
+  <div class="sheets"></div>
+  <p class="sr-only" role="status"></p>
+  <div class="words">
+    <button type="button" class="word" data-paper="map"><span>Map</span></button>
+    <button type="button" class="word" data-turn="-1"><span>Previous</span></button>
+    <button type="button" class="word" data-turn="1"><span>Next</span></button>
+  </div>
+  <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the passport" />
+  <div class="cover" aria-hidden="true" hidden></div>
+</section>

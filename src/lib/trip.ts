@@ -3,7 +3,7 @@
  * Anybody can send anything, so checkTrip lets through only what is named here, with the right type and no larger than it can be.
  */
 import { photos, portraits, story, type ChapterId, type PhotoId } from "../data/story.ts";
-import { FINDS } from "../world/toys/words.js";
+import { NOTES } from "../data/notes.ts";
 import { POINT } from "./way.ts";
 import { finds as beside, type FindId } from "../data/finds.ts";
 import type { FirstId } from "./first-island.ts";
@@ -43,7 +43,7 @@ export type Trip = {
   found?: FindId[];
   /** The photos that they saw large, by their names in data/story.ts. The page tells their addresses. */
   photos?: PhotoId[];
-  /** The surprises that they met, by their names in world/toys/words.js. */
+  /** The surprises that they met, by their names in data/notes.ts. */
   finds?: string[];
   horns?: number;
   hops?: number;
@@ -92,7 +92,7 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
   },
   found: value => { const been = new Set(listOf(value, oneOf(...beside.map(({ id }) => id)), 99)); return been.size ? [...been] : undefined; },
   photos: value => { const seen = new Set(listOf(value, photoAt, 24)); return seen.size ? [...seen] : undefined; },
-  finds: value => { const met = new Set(listOf(value, oneOf(...Object.keys(FINDS)), 99)); return met.size ? [...met] : undefined; },
+  finds: value => { const met = new Set(listOf(value, oneOf(...Object.keys(NOTES)), 99)); return met.size ? [...met] : undefined; },
   horns: count,
   hops: count,
   splashes: count,

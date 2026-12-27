@@ -8,6 +8,11 @@
     "photos": "node scripts/photos.mjs",
     "world": "node scripts/pack-world.mjs",
     "drawing": "node scripts/draw-island.mjs",
+    "stamps": "node scripts/draw-stamps.mjs",
+    "plates": "node scripts/draw-plates.mjs",
+    "map": "node scripts/draw-map.mjs",
+    "view": "node scripts/view.mjs",
+    "test:finds": "node scripts/verify-finds.mjs",
     "test:page": "node scripts/verify-page.mjs",
     "test:drive": "node scripts/verify-drive.mjs",
     "test:paint": "node scripts/verify-paint.mjs",
@@ -26,6 +31,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.9",
     "@types/node": "^26.2.0",
+    "esbuild": "^0.27.7",
     "playwright": "^1.62.1",
     "sharp": "^0.34.5",
     "typescript": "^6.0.3"

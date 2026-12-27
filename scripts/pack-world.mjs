@@ -14,7 +14,7 @@ if (!from) throw new Error('Which world? npm run world -- <folder with the world
 const json = async name => JSON.parse(await readFile(`${from}/${name}`, 'utf8')), kilobytes = bytes => `${Math.round(bytes / 1024)} KB`;
 const PICTURES = ['ground-color', 'ground-mix-a', 'ground-mix-b', 'ground-shade', 'ground-lamps', 'shore'];
 /** Packs that are loaded when somebody asks for them: the parcel and the trunk it rides in (src/world/parcel.js), what tips over in Texas (src/world/places/texas.js), and what the surprises need (src/world/toys). Those that are not on the new island yet stay at home. */
-const LATER = ['trunk', 'street'];
+const LATER = ['trunk', 'street', 'yard'];
 
 const island = await json('island.json'), index = await json('places.json');
 for (const region of island.regions) region.from = chapters.find(({ id }) => id === region.id).from;

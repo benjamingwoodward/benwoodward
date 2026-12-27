@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
 import vercel from "@astrojs/vercel";
+import { build } from "esbuild";
 import { olderBrowsers } from "./scripts/older-browsers.mjs";
 
 // The oldest browsers that get the island. The build writes scripts and styles so that they understand them.
@@ -26,6 +27,21 @@ const worldScripts = {
   },
 };
 
+/**
+ * import code from "./some.js?packed": a script and everything that it imports as one short text, for a worker that has to begin before any other file is there.
+ * See components/world/Lead.astro.
+ */
+const packedScripts = {
+  name: "packed-scripts",
+  enforce: "pre",
+  async load(id) {
+    if (!id.endsWith("?packed")) return;
+    const { outputFiles, metafile } = await build({ entryPoints: [id.slice(0, -"?packed".length)], bundle: true, minify: true, format: "iife", target: "es2022", charset: "utf8", write: false, metafile: true });
+    for (const file of Object.keys(metafile.inputs)) this.addWatchFile(file);
+    return `export default ${JSON.stringify(outputFiles[0].text.trim())}`;
+  },
+};
+
 export default defineConfig({
   site: "https://www.benwoodward.bio",
   devToolbar: { enabled: false },
@@ -38,7 +54,7 @@ export default defineConfig({
     css: { postcss: { plugins: [olderBrowsers()] } },
     // A background script may load another one: see unzip in src/world/worker.js.
     worker: { format: "es" },
-    plugins: [worldScripts],
+    plugins: [worldScripts, packedScripts],
   },
   // The site stays static; only routes with `prerender = false`
   // (/visitors, /api/visitors and /api/hit) become serverless functions.

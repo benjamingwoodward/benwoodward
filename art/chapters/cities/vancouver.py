@@ -63,7 +63,7 @@ def mountains(K):
 def build(K):
     K.box(6.4, 19.4, 3.4, at=(-88.2, 112.5, -1.15), col='#c9bfa8', m='stone'); K.box(.4, 19.4, .3, at=(-91.2, 112.5, 2.25), col=WHITE)
     pier(K); condo(K, -88.6, 104.9, 3.5, 18.5, 4, True); condo(K, -88.4, 121.0, 3.2, 13.0, -6); steamclock(K); seaplane(K); mountains(K)
-    for x, y, k in ((-85.2, 101.6, .85), (-91.2, 100.9, .7)): K.tree('spruce', x, y, k)
+    for x, y, k in ((-84.9, 103.6, .85), (-91.2, 100.9, .7)): K.tree('spruce', x, y, k)
     for y in (109.4, 118.4):
         with K.at(-90.4, y, 2.27): post(3.0, col='#3b5a58', light='van_glow', r=6, p=.6)
     with K.at(-87.2, 113.9, 2.27, 90): letters('VANCOUVER', 1.22, col='#17586b')

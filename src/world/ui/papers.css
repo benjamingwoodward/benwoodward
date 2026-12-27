@@ -1,0 +1,15 @@
+/* The sheets of paper that can lie over the picture, the map, the passport and the page for looking closer: ink on white, the stamps in blue, and red only where the car is. Which one lies there: ui/papers.js. */
+.hud {
+  .stationery { --hairline: color-mix(in srgb, var(--ink) 32%, transparent); --sheet: var(--paper); position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; background: var(--sheet); color: var(--ink); pointer-events: auto; animation: come .3s backwards; }
+  /* the map and the drawings are on graph paper */
+  .chart, .closer { --square: color-mix(in srgb, var(--blue) 8.5%, transparent) 1px, transparent 1px; --sheet: linear-gradient(var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, var(--square)) 0 0 / var(--grid) var(--grid), var(--paper); }
+  .stationery:focus { outline: none; }
+  .stationery[data-leaves] { opacity: 0; transition: opacity .3s; pointer-events: none; a, button { pointer-events: none; } }
+  .stationery[data-under] { z-index: 1; pointer-events: none; }          /* the other one is just being laid on top of it */
+  /* behind the bars of the browser the paper goes on, see Hud.astro */
+  [data-beyond] & .stationery { background: none; &::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--beyond-top)) 0 calc(-1 * var(--beyond-end)); background: var(--sheet); } }
+  /* a disc of ink */
+  .stationery .disc { color: var(--white); &::before { background: var(--blue); } svg { stroke: var(--blue); } &:focus-visible { outline-color: var(--blue); } }
+  .stationery [aria-disabled="true"] { opacity: .35; }
+  @media (forced-colors: active) { .stationery { background: Canvas; } .stationery .disc { color: CanvasText; &::before { background: Canvas; } } }
+}

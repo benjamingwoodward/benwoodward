@@ -1,6 +1,6 @@
 // Everything that the page says about visits. Each sentence is put together from what was recorded, and says nothing where nothing was.
 import type { ChapterId } from "../data/story";
-import { FINDS } from "../world/toys/words.js";
+import { NOTES } from "../data/notes";
 import { between, type Drive } from "./drive";
 import { DIRECT, isRecorded, median, people, READ, roadOf, SPANS, STAMPS, stampsOf, stops, TOP, type Pick, type Visit } from "./visit";
 import { finds as beside } from "../data/finds";
@@ -27,7 +27,7 @@ export const besideOf = (id: string) => beside.find(find => find.id === id)?.nam
 export const theOne = (id: string) => { const name = besideOf(id); return `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`; };
 
 /** A surprise, in the words that the visitor has read: “Then you came too close”. */
-export const wordsOf = (find: string) => `“${(FINDS as Record<string, string>)[find] ?? find}”`;
+export const wordsOf = (find: string) => `“${NOTES[find] ?? find}”`;
 
 // ---------------------------------------------------------------- numbers, times and places
 

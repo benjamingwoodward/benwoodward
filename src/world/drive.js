@@ -283,7 +283,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const aside = way * spot.side, askew = way > 0 ? off : wrap(off + Math.PI), comesBack = askew * aside > 0;
     const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015;                              // who steers into a bend wants to follow it
     const fork = forks.choose({ line, s: spot.s, way, steers, bends: intoBend && v > 1, dt: STEP }), toFork = fork ? forks.left(fork, spot.s) : Infinity;
-    if (v < 1) { leaves = 1; return; }
+    if (v < 1 || line.open && line.length - spot.s < 4) { leaves = 1; return; }
     const close = fork ? 1 : 1 - smooth(half + .1, half + (comesBack ? 4 : 1.5), spot.distance), along = fork ? 1 : 1 - smooth(.5, 1, Math.abs(askew));
     const trust = smooth(1.2, 3.5, v) * close * along * (1 - clamp((back ? input.gas : input.brake) * 4));
     if (!trust) { leaves = 1; return; }
@@ -293,7 +293,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (fork) leaves = 0; else leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(steers)) - leaves, -STEP / .3, STEP / .1);
 
     // Slower before bends, before the end of the line and before a ring, as slow as passengers would like it.
-    const limit = Math.min(7 * help, under.grip * .62 * mood.brisk), left = line.round ? Infinity : way > 0 ? line.length - spot.s : spot.s;
+    const limit = Math.min(7 * help, under.grip * .62 * mood.brisk), left = line.round || line.open && way > 0 ? Infinity : way > 0 ? line.length - spot.s : spot.s;
     let bend = .002;
     for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
     const nextRing = line === road ? toRing(spot.s, way) : Infinity, ahead = nextRing > toFork ? Infinity : nextRing;
@@ -566,8 +566,9 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
    * to: a meter of the main road, for whoever does not want to go back to where the car was on a road or lane last.
    */
   function rescue(to = null) {
-    if (carry?.where) letGo('freed');                  // whoever holds the car gives it back
-    if (carry) return;
+    const held = !!carry?.where;
+    if (held) letGo('freed');                          // whoever holds the car gives it back
+    if (carry && !(held && to !== null)) return;       // from out at sea that has already sent it on its way, but to the shore it came from, and somebody may want it elsewhere
     let { line: way, s } = to === null ? home : { line: road, s: to }, p = way.at(s);
     if (to === null && Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
     // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again. If the lane just ends there, the car looks back to where it came from.

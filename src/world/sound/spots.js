@@ -164,6 +164,8 @@ const HALL = {
   brakes: { loud: .16, far: 14, hall: .2 },
 };
 const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...HEIGHTS, ...TEXAS, ...HALL, ...CITY, ...TOYS };
+/** Up to which meter of the road one hears what. */
+const ALONG = [[132, CITIES], [210, PLACES], [300, STREET], [525, SNOW], [828, HEIGHTS], [925, TEXAS], [1160, HALL], [Infinity, CITY]];
 /** The names of all recordings in a table. */
 const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
   if (box) return [];
@@ -180,6 +182,16 @@ export class Spots {
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
   static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(HEIGHTS), ...needed(TEXAS), ...needed(HALL), ...needed(CITY), ...needed(TOYS)]; }
+
+  /**
+   * The car is at road meter s. The recordings are made in the order of the road and take their time, so who jumps ahead on the map would hear nothing there.
+   * What belongs to a new part of the road is made before everything else.
+   */
+  near(s) {
+    const [, things] = ALONG.find(([to]) => s < to);
+    if (this.here && this.here !== things) this.desk.shelf.ask(...needed(things));
+    this.here = things;
+  }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {

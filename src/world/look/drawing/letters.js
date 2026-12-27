@@ -1,7 +1,7 @@
 // A draftsman's alphabet: every letter is made of single lines, as a pen draws it. Capitals are 6 units high and stand on y = 0.
 
 const arc = (x, y, rx, ry, from, to, n = 7) => Array.from({ length: n }, (_, i) => { const a = (from + (to - from) * i / (n - 1)) * Math.PI / 180; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; }).flat();
-const O = arc(2.2, 3, 2.2, 3, 100, 470, 13), P = [[0, 0, 0, 6], [0, 6, ...arc(1.6, 4.5, 1.6, 1.5, 90, -90), 0, 3]];
+const S = [...arc(1.7, 4.5, 1.45, 1.5, 35, 270), ...arc(1.6, 1.5, 1.6, 1.5, 90, -145)], O = arc(2.2, 3, 2.2, 3, 100, 470, 13), P = [[0, 0, 0, 6], [0, 6, ...arc(1.6, 4.5, 1.6, 1.5, 90, -90), 0, 3]];
 
 /** For each letter its width and then its lines: [x, y, x, y, ...]. */
 const LETTERS = {
@@ -23,7 +23,7 @@ const LETTERS = {
   P: [3.2, ...P],
   Q: [4.4, O, [2.6, 1.4, 4.4, -.4]],
   R: [3.6, ...P, [1.5, 3, 3.6, 0]],
-  S: [3.2, [...arc(1.7, 4.5, 1.45, 1.5, 35, 270), ...arc(1.6, 1.5, 1.6, 1.5, 90, -145)]],
+  S: [3.2, S],
   T: [4, [0, 6, 4, 6], [2, 6, 2, 0]],
   U: [3.8, [0, 6, 0, 1.9, ...arc(1.9, 1.9, 1.9, 1.9, 180, 360), 3.8, 6]],
   V: [4, [0, 6, 2, 0, 4, 6]],
@@ -44,6 +44,7 @@ const LETTERS = {
   '.': [1, [.3, .1, .6, .7]],
   ',': [.8, [.5, .3, .2, -1]],
   '–': [2.6, [.2, 2.7, 2.4, 2.8]],
+  $: [3.2, S, [1.65, 7, 1.65, -1]],
 };
 /** Small letters are capitals of three quarters the height. Only the m of the meters is a real one. */
 const m = [4.2, [0, 0, 0, 3.6], [0, 2.6, ...arc(1.05, 2.5, 1.05, 1.1, 170, 0, 5), 2.1, 0], [2.1, 2.6, ...arc(3.15, 2.5, 1.05, 1.1, 170, 0, 5), 4.2, 0]];

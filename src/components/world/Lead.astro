@@ -2,20 +2,23 @@
 // The pencil. It sets off from the battery on the first sheet and draws a line to the right, and the paper slides along with it, until the line arrives at the road of
 // the island. From there it goes on along the road, see Road.astro. What it does here is worked out for the window of the visitor as soon as the page has both sheets.
 // Only transforms move, so all of it goes on while the scripts are busy with the island. Style: ui/drawing.css.
+import alive from "../../world/ui/alive/index.js?packed";
+import { ENDS } from "../../world/ui/alive/times.js";
 import { LEAD } from "../../world/ui/telling.js";
 interface Props { /** Where the road begins on the plan, for wide and for upright windows: shares of its width and height, and how many meters it is wide. */ starts: Record<"wide" | "tall", [x: number, y: number, meters: number]> }
 const { starts } = Astro.props;
 ---
 <i class="lead"><svg><path /></svg></i>
 <svg class="pencil" viewBox="0 0 100 100"><path id="pencil" d="M0 0L6-20 43-72.500 48.500-80.500Q57-83 59-73L53.500-65 17-12.500ZM6-20L17-12.500M43-72.500L53.500-65M2-7L6-4.500M11.500-16.500L48-69" /></svg>
-<script is:inline define:vars={{ starts, LEAD }}>
+<script is:inline type="text/plain" id="alive" set:html={alive} />
+<script is:inline define:vars={{ starts, LEAD, ENDS }}>
   // Old browsers have to understand this as well, see Hud.astro.
   (function () {
     var world = document.getElementById("world"), drawing = world.querySelector(".drawing"), paper = drawing.querySelector(".paper"), lead = drawing.querySelector(".lead"), line = lead.firstChild, pencil = drawing.querySelector(".pencil");
     var APPEARS = 0.9, BEGINS = 1.2, SLIDES = 1.75, TURNS = LEAD - 0.28;        // seconds: the pencil is there, it draws, the paper starts to slide, the line turns into the road
     var AHEAD = 0.62;                                      // of the width of the window: here the tip waits while the paper slides
     var BEND = 9;                                          // meters: how wide the turn into the road is
-    var moves = [], waits = null, size = "", still = matchMedia("(prefers-reduced-motion: reduce)").matches || !paper.animate;          // waits: from which moment on it goes on as soon as somebody sees it
+    var moves = [], waits = null, rests = false, size = "", still = matchMedia("(prefers-reduced-motion: reduce)").matches || !paper.animate;          // waits: from which moment on it goes on as soon as somebody sees it. rests: only when somebody asks for it
 
     function soft(t) { t = Math.min(Math.max(t, 0), 1); return t * t * t * (t * (t * 6 - 15) + 10); }
     function levels(t) { return 1 - Math.pow(1 - Math.min(t, 1), 2.4); }          // the line leaves the battery upward and becomes level
@@ -42,6 +45,7 @@ const { starts } = Astro.props;
       var top = Math.min.apply(null, points.map(function (p) { return p[1]; })) - 6;
       lead.style.cssText = "left:" + (w.ax - 2) + "px;top:" + top + "px;width:" + (w.bx - w.ax + 4) + "px;height:" + (Math.max(w.ay, w.by) - top) + "px";
       line.firstChild.setAttribute("d", "M" + points.map(function (p) { return (p[0] - w.ax + 2).toFixed(1) + " " + (p[1] - top).toFixed(1); }).join("L"));
+      w.points = points;
       return w;
     }
 
@@ -58,6 +62,97 @@ const { starts } = Astro.props;
       };
     }
 
+    // ---- The same way as a flight over the sheet, drawn by a worker, see world/ui/alive/index.js. Where that is not possible everything below goes on as if it had never been there.
+    var film = null, PATIENCE = 900, GIVES = 160, SPEED = 1.8;          // milliseconds until its first picture has to be there, and in which its last one gives way to the page. SPEED: for those who do not want to wait
+
+    /** Where the worker finds everything on its canvas, which fills the window. The lines themselves only go along when it does not have them yet: a phone that is turned shows the other plan. */
+    function places() {
+      var w = draw(), plan = visible(drawing.querySelectorAll(".draft"));
+      if (!w || !plan) return null;
+      var frame = drawing.getBoundingClientRect(), hud = drawing.parentNode.getBoundingClientRect(), style = getComputedStyle(drawing), above = parseFloat(style.getPropertyValue("--beyond-top")) || 0, below = parseFloat(style.getPropertyValue("--beyond-end")) || 0;
+      var box = plan.viewBox.baseVal, spot = plan.getBoundingClientRect(), scale = Math.min(spot.width / box.width, spot.height / box.height), size = [hud.width, hud.height + above + below], shape = plan.classList.contains("tall") ? ".tall" : ".wide";
+      drawing.style.setProperty("--pen", Math.max(1.1, 0.85 / scale).toFixed(3));          // as in measure() of ui/opening.js
+      film.canvas.style.cssText = "top:" + -above + "px;width:" + size[0] + "px;height:" + size[1] + "px";
+      var all = {
+        size: size, ratio: Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4e6 / size[0] / size[1])), wide: frame.width, high: frame.height, middle: [frame.width / 2, above + frame.height / 2],
+        plan: [spot.left - frame.left + spot.width / 2 - (box.x + box.width / 2) * scale, above + spot.top - frame.top + spot.height / 2 - (box.y + box.height / 2) * scale, scale],
+        pen: Math.max(1.1, 0.85 / scale) * scale, bend: w.points.slice(-9).map(function (p) { return [p[0], p[1] + above]; }), strike: [w.bx, w.by + above],
+      };
+      if (shape !== film.shape) {
+        film.shape = shape;
+        all.lines = lines(".draft" + shape + " .island-lines path", ["class", "--weight", "--strong", "d"]);
+        all.land = drawing.querySelector(".draft" + shape + " .island-land").getAttribute("d");
+        all.way = lines(".route" + shape + " .part path", ["d"]).join("");
+        all.relief = plan.getAttribute("data-relief").split(" "); all.box = [box.x, box.y];
+      }
+      return all;
+    }
+    /** What the page knows about its lines. */
+    function lines(css, names) { return [].map.call(drawing.querySelectorAll(css), function (one) { return names.map(function (name) { return name[0] === "-" ? one.style.getPropertyValue(name) : one.getAttribute(name); }); }); }
+
+    /** Begins, if it can. */
+    function play() {
+      var canvas = document.createElement("canvas"), all, screen;
+      canvas.className = "alive";
+      film = { canvas: canvas, began: 0, moves: [] };
+      size = drawing.offsetWidth + " " + drawing.offsetHeight;          // the observer below calls once at the start, and the worker should not begin twice
+      try {
+        all = places();
+        if (!all) throw 0;                             // nobody sees it
+        film.worker = new Worker(URL.createObjectURL(new Blob([document.getElementById("alive").textContent], { type: "text/javascript" })));
+        screen = all.canvas = canvas.transferControlToOffscreen();
+      } catch (error) { return fails(); }
+      all.sketch = lines(".sketch .wide path", ["data-of", "opacity", "d"]);
+      film.worker.onmessage = function (event) { if (film && event.data.began) began(event.data.began - performance.timeOrigin); };
+      film.worker.onerror = function (event) { event.preventDefault(); if (film) fails(); };
+      film.worker.postMessage(all, [screen]);
+      film.patience = setTimeout(function () { setTimeout(function () { if (film && !film.began) fails(); }, 0); }, PATIENCE);
+      drawing.appendChild(canvas);
+      drawing.parentNode.style.setProperty("--lead", ENDS + "s");
+      drawing.style.animation = "none"; drawing.style.setProperty("--drawn", 1);          // below it the plan is complete already
+    }
+    /** Its first picture is there. What comes after the last one is settled now, so that nothing has to wait for a busy page then: the plan appears below it, the pencil sets off. */
+    function began(at) {
+      var how = { delay: ENDS * 1000, duration: GIVES, fill: "both" };
+      film.began = at;
+      film.moves = [paper.animate([{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], how), film.canvas.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], how)];
+      paper.style.visibility = "visible";
+      film.moves[0].onfinish = finish;
+      together(film.moves, at);
+    }
+    /** It is over, or somebody goes on without it. */
+    function leave() {
+      if (!film) return;
+      clearTimeout(film.patience);
+      if (film.worker) film.worker.terminate();
+      film.moves.forEach(function (move) { move.onfinish = null; move.cancel(); });
+      film.canvas.remove();
+      film = null;
+      paper.style.visibility = "";
+      drawing.setAttribute("data-alive", "over");
+    }
+    /** The sheet lies there as a drawing again. */
+    function lay() {
+      leave();
+      drawing.removeAttribute("data-alive"); drawing.parentNode.style.removeProperty("--lead");
+      drawing.style.animation = ""; drawing.style.removeProperty("--drawn");
+    }
+    /** It cannot be done that way after all. */
+    function fails() { lay(); begin(0); }
+
+    /**
+     * Lets everything begin at the same moment of the clock of the page, in milliseconds: these animations, the pencil on the road that begins when they end, and the ticks around the
+     * button. ui/opening.js goes by the hand that is furthest. Only the start is exact: whoever sets currentTime instead loses what a busy page needs until its next picture.
+     */
+    function together(all, since) {
+      hands().concat(all).forEach(function (hand) { hand.startTime = since; });
+    }
+    function hands() {
+      var all = [];
+      [].forEach.call(drawing.parentNode.querySelectorAll(".part, .part svg, .spot, .spot svg, .lit i i"), function (one) { if (one.getAnimations) all = all.concat(one.getAnimations()); });
+      return all;
+    }
+
     /** Lets everything move, from this moment on, in milliseconds. */
     function begin(at) {
       var w = draw(), tip = w && tipOf(w), frames = [[], [], [], []], i, p, back, y;
@@ -70,13 +165,14 @@ const { starts } = Astro.props;
       }
       moves = [paper, lead, line, pencil].map(function (one, k) { return one.animate(frames[k], { duration: LEAD * 1000, fill: "both" }); });
       moves.push(pencil.animate([{ opacity: 0 }, { opacity: 0, offset: APPEARS / LEAD }, { opacity: 1, offset: BEGINS / LEAD }, { opacity: 1 }], LEAD * 1000));
-      [].forEach.call(drawing.querySelectorAll(".part, .part svg, .spot, .spot svg"), function (one) { if (one.getAnimations) one.getAnimations().forEach(function (hand) { hand.currentTime = at; }); });          // the pencil on the road begins when this one ends
-      moves.forEach(function (move) { move.currentTime = at; });
+      together(moves, performance.now() - at);
+      if (rests) moves.forEach(function (move) { move.pause(); });
       moves[0].onfinish = finish;
     }
 
     /** The paper lies still, and the pencil is on the road. */
     function finish() {
+      leave();
       stop();
       draw();
       drawing.setAttribute("data-slid", "");
@@ -85,11 +181,20 @@ const { starts } = Astro.props;
     /** What the rest of the page knows about it, see ui/opening.js and Hud.astro. */
     drawing.lead = {
       /** So many milliseconds of it have passed. */
-      time: function () { return moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
+      time: function () { return film ? film.began && film.moves[0].currentTime : moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
+      /** After so many seconds the pencil is on the road. */
+      long: function () { return drawing.hasAttribute("data-alive") ? ENDS : LEAD; },
       /** Somebody wants to go. For those who want nothing to move the plan simply takes the place of the sheet, see drawing.css. */
-      begin: function () { if (still) finish(); else if (!moves.length && !drawing.hasAttribute("data-slid")) begin(APPEARS * 1000); },
-      /** Nothing moves until somebody asks for it. */
-      wait: function () { waits = null; if (this.time() < BEGINS * 1000) stop(); },
+      begin: function () { if (still) finish(); else if (rests || !film && !moves.length && !drawing.hasAttribute("data-slid")) { rests = false; stop(); begin(APPEARS * 1000); } },
+      /** The first sheet lies there, and nothing moves until somebody asks for it. */
+      wait: function () { if (still || this.time() >= BEGINS * 1000) return; if (film) lay(); stop(); rests = true; begin(0); },
+      /** Somebody has pressed the button and the island is there. Then the rest of the film goes by faster, so that nobody waits longer for it than for the pencil. */
+      hurry: function () {
+        if (!film || !film.began || film.hurries) return;
+        film.hurries = true;
+        film.worker.postMessage({ speed: SPEED, at: performance.timeOrigin + performance.now() });
+        hands().concat(film.moves).forEach(function (hand) { hand.playbackRate = SPEED; });
+      },
       /** Right away to the plan. */
       skip: finish,
     };
@@ -98,9 +203,12 @@ const { starts } = Astro.props;
       var now = drawing.offsetWidth + " " + drawing.offsetHeight, at = moves.length ? moves[0].currentTime : waits;
       if (now === size) return;
       size = now;
+      if (film) return (now = places()) && film.worker && film.worker.postMessage(now);
       if (drawing.hasAttribute("data-slid")) return draw();
       if (at !== null) { stop(); begin(at); }
     }).observe(drawing);
-    if (!still && world.getAttribute("data-state") !== "off") begin(0);
+    if (!drawing.hasAttribute("data-alive")) { if (!still && world.getAttribute("data-state") !== "off") begin(0); }
+    else if (document.hidden) document.addEventListener("visibilitychange", function () { if (!film && drawing.getAttribute("data-alive") === "") play(); }, { once: true });          // somebody has opened the page for later
+    else play();
   })();
 </script>

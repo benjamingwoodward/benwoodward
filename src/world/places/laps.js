@@ -1,6 +1,7 @@
 // The half-mile loop of the fifth chapter, for whoever drives it: the board counts their laps, and the pencil writes them down in blue, one over each of the 52 strokes. The runner gets up
 // again and comes along. The hours go by. Nobody claps, nothing on the screen counts, and there is no hint. Whoever really drives all of them gets the two sentences that stand nowhere else.
 import * as T from 'three';
+import { holder } from '../holder.js';
 import { makeMemory } from '../memory.js';
 import { makeSpring, smooth, wrap } from './motion.js';
 
@@ -65,6 +66,7 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     later(3.3, () => say('Excellent persistence.', { big: true, hold: 3.6 }));
     later(3.4, () => say(`Your 52 laps took ${spoken(seconds)}. Mine took a little longer.`));
     later(11, loud);
+    later(12, () => holder.ran(seconds));          // from now on there is one more page in the passport
   }
 
   function loud() { if (silent) sound?.hush(silent = false, 2); }

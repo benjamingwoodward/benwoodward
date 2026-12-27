@@ -1,5 +1,5 @@
 // What there is to discover on the island, and how many have met it. The words are those that the visitors read about themselves at the end of their drive.
-import { FINDS } from "../world/toys/words.js";
+import { NOTES } from "../data/notes";
 import { el, fill } from "./dom";
 import { bars } from "./places";
 import { list, number, wordsOf } from "./tell";
@@ -8,7 +8,7 @@ import { counts, type Pick, type Visit } from "./visit";
 const MOST = 6; // of those that nobody has met, by name
 
 export function drawFinds(part: HTMLElement, visits: Visit[], pick: Pick, choose: (pick: Partial<Pick>) => void) {
-  const drove = visits.filter(({ kind }) => kind === "drove"), met = counts(drove.flatMap(({ trip }) => trip!.finds ?? []), find => find), lucky = drove.filter(({ trip }) => trip!.finds?.length).length, left = Object.keys(FINDS).filter(find => !met.some(([name]) => name === find));
+  const drove = visits.filter(({ kind }) => kind === "drove"), met = counts(drove.flatMap(({ trip }) => trip!.finds ?? []), find => find), lucky = drove.filter(({ trip }) => trip!.finds?.length).length, left = Object.keys(NOTES).filter(find => !met.some(([name]) => name === find));
   part.hidden = !lucky;
   if (lucky) fill(part, [met, drove.length, lucky, pick.find], () => [
     el("h2", null, lucky < drove.length ? `${number(lucky)} of ${number(drove.length)} drives met a surprise` : drove.length === 1 ? "A drive with a surprise" : drove.length === 2 ? "Both drives met a surprise" : `All ${number(drove.length)} drives met a surprise`),

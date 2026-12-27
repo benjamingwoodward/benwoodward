@@ -8,11 +8,13 @@
 //
 // The island itself is a drawing too, and looks just like the one on the sheet when it takes its place. Paint comes only where somebody drives.
 import { opening, START } from '../data/chapters.ts';
+import { finds } from '../data/finds.ts';
 import { makeArrival } from './arrival.js';
 import { across, down, shotOf } from './flights.js';
 import { LANE } from './island.js';
 import { RISES } from './look/drawing/rise.js';
 import { ageAt, story } from './story.js';
+import { passport } from './passport.js';
 import { makeTouch } from './touch.js';
 
 const SPOT = 7, PAINTED = 38;                          // meters around the car that are painted before anybody drives, and around each ring where the visitor was
@@ -190,7 +192,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     const { auto, camera, car, overview } = island, air = inAir();
     auto.stop();
     arrival.leave();
-    island.goTo(story.find(chapter => chapter.id === id), home ? START : undefined);
+    const off = finds.find(find => find.id === id), chapter = story.find(chapter => chapter.id === (off?.chapter ?? id));          // a place off the road: to the road beside it
+    island.goTo(chapter, home ? START : off && island.road.nearest(off.at[0], off.at[2], chapter.s).s);
     beats.clear();
     fly(air ? down(overview.view, car) : across(shotOf(camera), car), itself);
   }
@@ -330,11 +333,13 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   hud.on('jump', id => jump(id));
   hud.on('sound', listen);
   hud.on('map', open => { charted = open; sound.play('map'); });
+  hud.on('press', () => sound.play('stamp'));
+  hud.on('turn', () => sound.play('open'));
   hud.on('grab', finger => input.grab(finger));
   hud.on('photo', open => { reading = open; shareHands(); sound.play(open ? 'open' : 'close'); });
   for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
 
-  tale.on('enter', id => { sound.music.reach(id); });
+  tale.on('enter', id => { sound.music.reach(id); passport.stamp(id); });
   tale.on('first', id => {
     hud.stamp(id);
     sound.play('paint', { amount: 1 });
@@ -395,6 +400,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       arrival.follow(island);
       sound.music.reach([...tale.reached]);
       letDrive(false);
+      island.finds.on('stamp', find => { hud.found(find); if (!find.quiet) sound.play('stamp'); });
       island.auto.on('start', () => { letDrive(true); tell('auto'); });
       island.auto.on('stop', () => letDrive(false));
       if (state === 'loading') { island.look.rise.lie(); island.stage.complete.then(whole); return; }                  // also when the graphics card was away for a moment: the island that is there now counts
@@ -441,7 +447,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (state === 'end' && (over += dt) > STAYS && !risen) rise();
       if (state === 'end' && over > (calm ? STAYS : DRAWS)) island.look.next();
 
-      hud.where(at.s);
+      const off = island.finds.here;                    // a place off the road that stands open, as long as the car stands there
+      hud.where(at.s, at.on, arrival.holds && chase.there > 0 ? tale.current?.id : off && Math.abs(car.speed) < 1 && island.finds.open(off.id) ? off.id : null);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
       if (now !== age) hud.age(age = now);
 
@@ -460,7 +467,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
 
       touch.update(dt, reading ? null : state);
       if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera, chase.flying.key.id);
-      sound.update(dt, car, Object.assign(where, { s: at.s, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
+      sound.update(dt, car, Object.assign(where, { s: at.s, afloat: +!!island.sea?.afloat, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },
 

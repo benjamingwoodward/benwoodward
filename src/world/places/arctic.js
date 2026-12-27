@@ -5,6 +5,7 @@
 //
 // The models mark the points: clock (of the station), board, door, step (before that door), chapel (its door), eaves (the edge of its roof), husky0 and husky1.
 import * as T from 'three';
+import { standOf } from '../../data/finds.ts';
 import { LONG } from '../clock.js';
 import { facing, lineOf, makeSpring, smooth, wrap } from './motion.js';
 import { makePanes } from './panes.js';
@@ -38,11 +39,12 @@ const LEAVES = 488, REST = 9;                          // the road meter behind 
 
 const TICKS = 19;                                      // meters to the clock of the station
 const CHURCH = { x: 29, z: -7 }, HOLY = 30, LANE = 46, HUSH = [10, 32];           // meters: around the church, and around the chapel, where the horn is ashamed. And how near to the chapel the wind drops
+const STILL = 1.6;                                      // seconds that somebody has to stand before the chapel until it is quiet there
 const HOWLS = [.8, 3.1], AGAIN = 7;                    // seconds after the horn until the first and the second husky, and until they do it again
 const FIR = 16, HARD = 1.6;                            // meters to the nearest fir that lets its snow go when the car comes down so hard (m/s)
 const CRACK = { seconds: .9, again: 14, rim: .86, lies: .1 };                                     // how fast it runs to the shore, when there may be another one, how close it gets to the bank, and how high above the lake it lies
-/** Who stands still before the chapel sees its door first, and then, very slowly, how small it is under the northern lights. Nothing else happens there. */
-const STAND = { at: { x: -45.4, z: -20.6 }, r: 2.9, after: 1.5, view: { eye: [-41.8, 17, -24.3], look: [-48.4, 16.9, -20.2], lens: 46, then: { eye: [-31, 20.5, -19.5], look: [-52, 19.6, -17.6], lens: 50, from: 3, to: 11 } } };
+/** Who stands still before the chapel sees its door first, and then, very slowly, how small it is under the northern lights. */
+const STAND = standOf('chapel');
 const TUNE = [0, 3, 5, 7, 10, 12, 15, 17, 19];          // whoever touches the lanterns plays a kantele: half tones above an A
 const TURNS = 3.4;                                     // seconds until a line of the board is back where it was
 
@@ -232,7 +234,9 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
 
   // ---------------------------------------------------------------- everything else that is heard
 
-  let second = 0, stood = 0, howls = 0;
+  let second = 0, stood = 0, howls = 0, silent = false;
+  /** Who stands at the chapel hears the room it stands in: the wind has gone, and then the music goes too. */
+  const still = yes => { if (yes !== silent) sound?.hush(silent = yes, yes ? 4 : 2.5); };
   const altar = nearest(spots.chapel), windows = makePanes({ place, copies, play }), holy = () => away(car, CHURCH) < HOLY || away(car, spots.chapel) < LANE;
   function listens(dt) {
     const near = away(car, spots.chapel);
@@ -241,6 +245,7 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
     sound?.lower(holy());
     stood = near < 9 && Math.abs(car.speed) < .4 ? stood + dt : 0;
     altar.level = 1 + .2 * smooth(1.5, 4, stood);
+    still(stood > STILL);
     howls -= dt;
   }
   /** Snow slides from the nearest fir, or from the roof of the chapel. */
@@ -254,7 +259,7 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
   });
 
   return {
-    stands: [{ at: STAND.at, r: STAND.r, after: STAND.after, view: STAND.view }],
+    stands: [STAND],
     tick(dt) {
       passed += dt;
       walk(dt); ice(dt); listens(dt); windows.tick(dt);
@@ -262,7 +267,7 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
     },
-    leave() { look.flame?.(null); flame.strength = 0; sound?.shelter(1); sound?.lower(false); },
+    leave() { still(false); look.flame?.(null); flame.strength = 0; sound?.shelter(1); sound?.lower(false); },
     /** The horn. Far away a husky answers, and then an older one. Not beside the church or the chapel, and not while somebody waits at a door. */
     honk(distance, answered) {
       if (distance > 9) return false;

@@ -5,6 +5,7 @@ What has its time is in here: the doors go with the meters of the road, the gara
 and shed.js, and the small things that they move are in art/places/street.py."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from place import *
+import blocks
 K = Place('desert')
 OPEN, COUNT = 2.1, 6.0                                         # seconds after the car stands on the ring
 STRAW, DRY, SCRUB, ROOF, BOX = '#d3b878', '#c6aa69', '#9a9152', '#75594f', '#c99f6b'
@@ -262,11 +263,14 @@ with K.on(*W['at'], rz=W['rz']):
         s = 1.4; bx(s, s, .06, col='pine', m='wood'); [bx(s, .06, s * .62, (0, q * s / 2, 0), 'pine', m='wood') for q in (1, -1)]; [bx(.06, s, s * .62, (q * s / 2, 0, 0), 'pine', m='wood') for q in (1, -1)]; bx(1.36, .03, .54, (0, -s / 2 - .05, .2), 'paper'); K.text('NEXT', .5, d=.05, at=(0, -s / 2 - .09, .44), col='char', font='cond')
         with K.part('lid', 0, s / 2, s * .62 + .02): bx(s + .06, s + .06, .07, (0, -s / 2, 0), 'pine', m='wood'); [bx(.14, s, .05, (q * .45, -s / 2, .06), 'oak') for q in (1, -1)]
         K.spot('next', 0, 0, .5); K.lamp(0, 0, 2.05, r=8, p=1.4)
-    K.cyl(.015, .7, at=(0, .4, 3.0), col='char', n=4, b=0); K.lathe([(.05, 3.0), (.32, 2.78), (.3, 2.76), (0, 2.9)], at=(0, .4, .1), col='graph', n=12); K.ball(.09, at=(0, .4, 2.84), col='lamp', n=1, glow=1, m='led'); K.lamp(-5.6, -4.7, 3.3, r=6, p=1); bx(.3, .3, .16, (-5.6, -4.5, 3.3), 'graph')
+    K.cyl(.015, .7, at=(0, .4, 3.0), col='char', n=4, b=0); K.lathe([(.05, 3.0), (.32, 2.78), (.3, 2.76), (0, 2.9)], at=(0, .4, .1), col='graph', n=12); K.ball(.09, at=(0, .4, 2.84), col='lamp', n=1, glow=1, m='led'); K.lamp(-5.6, -4.9, 3.3, r=8, p=1.5, size=.16, halo=2.2); bx(.3, .3, .16, (-5.6, -4.5, 3.3), 'graph')
     with K.part('sheet', -6.42, .2, 3.6): bx(.07, 2.3, 2.9, (-.05, 0, -2.95), 'silver', m='metal'); [bx(.08, .08, 2.9, (-.1, -1 + i * .5, -2.95), 'steel') for i in range(5)]
     for x, y, k in ((-4.6, -6.3, .8), (-3.7, -6.6, .6), (5.6, -6.1, .7)): bx(k, k, k * .8, (x, y, 0), 'pine', rot=(0, 0, 20 * x), m='wood'); wall(x, y, k * 1.2, 0, 1)
     K.cyl(.3, .85, at=(4.5, -6.2, 0), col='falu', n=12, b=0); K.cyl(.3, .85, at=(-6.2, -5.4, 0), col='teal', n=12, b=0); wall(4.5, -6.2, .7, 0, 1); wall(-6.2, -5.4, .7, 0, 1)
 K.act('gate', 'free', reach=4.5); K.act('sheet', 'free', reach=2); K.act('lid', 'free', reach=2)
+
+# old tire tracks lead to it, and nobody has driven there for a while
+blocks.use(K, 7); blocks.ruts([lane_at('warehouse', s, 0)[:2] for s in np.arange(.2, lane_length('warehouse') - 1.5, 1.2)], col='#7a5540', seed=8, gaps=.3)
 
 # dry land around it: mesquite, straw and two palms, nothing that turns red
 for x, y in ((31.2, -109.2), (87.4, -108.2)): K.tree('palm', x, y, .95)

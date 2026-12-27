@@ -59,7 +59,7 @@ void main() {
 
   /* too small, too close to a neighbor, or already under the paint */
   vec3 M = (A + B) * .5, E = cameraPosition - M; float far = length(E), size = line.y * uPx / far, more = kind == 4. && line.w <= 0. ? 1. : upright(); if (size * mix(1., ${SMALLER} * more, air) <= 1.) return;
-  vec2 inkA = inkAt(A), inkB = inkAt(B), ink = position.x < .5 ? inkA : inkB; if (inkA.x + inkB.x <= 0.) return;
+  vec2 inkA = inkAt(A), inkB = inkAt(B), ink = position.x < .5 ? inkA : inkB; if (inkA.x + inkB.x <= 0. || keeps(A)) return;
 
   /* an edge knows its two faces: one that belongs to the back is not drawn */
   float outline = 0.;
