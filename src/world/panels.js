@@ -15,15 +15,17 @@ varying vec3 vP, vN; varying vec2 vU;
 void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vU = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const fragmentShader = /* glsl */`
-uniform sampler2D uPicture; uniform mat3 uCut; uniform vec2 uSize; uniform vec3 uLampHere; uniform float uGlow, uInk; varying vec3 vP, vN; varying vec2 vU;
+uniform sampler2D uPicture; uniform mat3 uCut; uniform vec2 uSize; uniform vec3 uLampHere; uniform float uGlow, uInk, uScreen; varying vec3 vP, vN; varying vec2 vU;
 void main() {
   /* strokes 4 cm wide run across the picture. Each ends a little sooner or later than its neighbor, and arrives at its own moment */
   vec2 m = vU * uSize, rest = min(m, uSize - m); float row = floor(m.y / .04 + .35 * noise(vec2(m.x * 3., m.y * 9.))), side = step(.5, vU.x), r = hash(vec2(row, uSize.x + side));
-  if (uInk < .5 && (rest.x < .055 * r * r || rest.y < .02 * noise(vec2(m.x * 14., side)))) discard;
+  if (uInk + uScreen < .5 && (rest.x < .055 * r * r || rest.y < .02 * noise(vec2(m.x * 14., side)))) discard;
   if (arrived(vP, hash(vec2(row, 7.))) < .5) discard;
   vec3 q = uCut * vec3(vU, 1.), c = texture2D(uPicture, q.xy / q.z).rgb;
   if (uInk > .5) { if (dot(c, vec3(.333)) > .60) discard; c = vec3(.17, .20, .31); }
-  put(lit(toLinear(c), vP, normalize(vN), vec3(.9), uLampHere, uGlow), 1.);
+  vec3 a = toLinear(c), N = normalize(vN);
+  /* a screen shines by itself, also when nothing else has power, and hardly shows what falls on it */
+  put(uScreen > .5 ? fogged(mixed(a, vP, N, vec3(.5), uLampHere * .3, sunAt(vP, N), 0.) + glowing(a, uGlow), vP) : lit(a, vP, N, vec3(.9), uLampHere, uGlow), 1.);
 }`;
 
 /** How the picture of a sign is drawn, also for toys/boards.js. */
@@ -82,7 +84,7 @@ export function makePanels({ stage, look, phone, frugal }) {
     const { sign, panel, place } = one, { w, h, node, matrix, p } = panel, texture = new T.Texture(picture), n = new T.Vector3().setFromMatrixColumn(matrix, 2).normalize();
     texture.flipY = false; texture.colorSpace = T.NoColorSpace; texture.anisotropy = 8; texture.needsUpdate = true;
     const mesh = one.mesh = new T.Mesh(new T.PlaneGeometry(w, h), paint({
-      uPicture: { value: texture }, uCut: { value: cutOut(corners) }, uSize: { value: new T.Vector2(w, h) }, uLampHere: { value: lampsOn(p, n, place.lamps) }, uGlow: { value: sign.glow ?? 0 }, uInk: { value: sign.ink ? 1 : 0 },
+      uPicture: { value: texture }, uCut: { value: cutOut(corners) }, uSize: { value: new T.Vector2(w, h) }, uLampHere: { value: lampsOn(p, n, place.lamps) }, uGlow: { value: sign.glow ?? 0 }, uInk: { value: sign.ink ? 1 : 0 }, uScreen: { value: sign.screen ? 1 : 0 },
     }));
     mesh.name = `sign ${panel.id}`;
     mesh.userData.shadow = false;
@@ -107,7 +109,8 @@ export function makePanels({ stage, look, phone, frugal }) {
       return texture;
     }
     await Promise.all(FONTS.map(font => document.fonts.load(font)));
-    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * density), height: Math.round(h * density) });
+    const fine = sign.pixels ? Math.min(sign.pixels * density / SHARP / w, density) : density;
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * fine), height: Math.round(h * fine) });
     one.pen = canvas.getContext('2d');
     redraw(one);
     return one.texture = hang(one, canvas, whole);
