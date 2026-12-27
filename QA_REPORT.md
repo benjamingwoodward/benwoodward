@@ -59,7 +59,7 @@ It drives the whole island by itself, in about three minutes. The clock of the i
 
 ## What the island asks of a phone: `npm run measure`
 
-It takes the first flight and then drives the whole road by itself, on a phone held upright, and looks at one picture at every ring and every 20 meters. It counts draw calls, triangles, brush strokes and the memory of the graphics card, and names the spots that ask for more than they should. It also says how much has to come over the line until the first flight can begin: 3.1 MB on the last run, and it should not be much more than 3. The most that one picture may ask for: 150 draw calls, 400,000 triangles, 110,000 strokes and 190 MB. On the last run all ten rings were within that. On the way between them, six of 67 spots were over the limit for triangles, most of them on the road into the Finnish town, with 478,000 at the most, and at one or two spots the others were passed by a hair: 151 calls, 113,000 strokes, 192 MB.
+It takes the first flight and then drives the whole road by itself, on a phone held upright, and looks at one picture at every ring and every 20 meters. It counts draw calls, triangles, brush strokes and the memory of the graphics card, and names the spots that ask for more than they should. It also says how much has to come over the line until the first flight can begin: 3.1 MB on the last run, and it should not be much more than 3. The most that one picture may ask for: 150 draw calls, 400,000 triangles, 110,000 strokes and 190 MB. Two runs of the same code differ by a few calls and some ten thousand triangles, so this is the worse of the last two. All ten rings were within the limits when their picture was taken, but the wide view with which the hackathon begins asks for 155 to 170 calls for three and a half seconds. Between the rings six of 67 spots were over the limit for triangles, most of them on the road into the Finnish town, with 486,000 at the most. One or two spots each were over the others: 164 calls, 113,000 strokes, 192 MB.
 
 What saves the most, and where it lives in the code:
 
@@ -68,7 +68,7 @@ What saves the most, and where it lives in the code:
 
 ## What these checks do not cover
 
-- How fast the drive runs on real phones and graphics cards, and how it feels.
+- How fast the drive runs on real phones and graphics cards, and how it feels. Measured once, on the computer that runs these checks: at the ten rings the scripts need 5 to 9 milliseconds for a picture in the size of a phone, and up to 13 for one in twenty. What its graphics card needs on top of that, only a phone can say.
 - Other browsers than Chromium: these commands open no other. Looked at by hand on the last run: the story and the visitors page in WebKit, Firefox, and the oldest browsers that get the island (Safari 15.4 as WebKit 2.36, Chrome 99, Firefox 115), and the first flight and all ten chapters of the island in WebKit and Firefox, in the size of a phone.
 - Real devices, and a full test with a screen reader.
 - The published site: redirects, caching and the real store of visits.
