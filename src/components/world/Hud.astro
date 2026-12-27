@@ -2,13 +2,12 @@
 // The interface over the island: words that stand in the picture. This is the frame, and what listens from the first moment on. Every part has a file of its own
 // beside this one, and a style sheet in world/ui. ui/hud.js brings everything to life. All words about Ben come from chapters.ts and story.ts.
 // Without JavaScript this shows the name, one line and the way to the story.
+import Closer from "./Closer.astro";
 import Drawing from "./Drawing.astro";
 import Driving from "./Driving.astro";
 import Map from "./Map.astro";
 import Page from "./Page.astro";
 import Passport from "./Passport.astro";
-import Photos from "./Photos.astro";
-import Prints from "./Prints.astro";
 import "../../world/ui/hud.css";
 import "../../world/ui/drawing.css";
 import "../../world/ui/page.css";
@@ -20,7 +19,7 @@ import "../../world/ui/replies.css";
 import "../../world/ui/papers.css";
 import "../../world/ui/map.css";
 import "../../world/ui/passport.css";
-import "../../world/ui/photos.css";
+import "../../world/ui/closer.css";
 ---
 <div class="hud" data-state="loading" data-new>
   <p class="sr-only" role="status" data-said></p>
@@ -222,6 +221,5 @@ import "../../world/ui/photos.css";
   <Driving />
   <Map />
   <Passport />
-  <Photos />
-  <Prints />
+  <Closer />
 </div>

@@ -1,0 +1,16 @@
+---
+// Looking closer: the third sheet of paper. It opens where the car stands, at a ring or beside a place off the road, when somebody presses the word "Look closer".
+// Here stands only what is there at once. ui/closer.js makes the pages. Style: ui/papers.css and ui/closer.css. What is on them: data/closer.ts.
+import { looks } from "../../data/closer";
+import Dial from "./Dial.astro";
+---
+<section class="closer stationery" id="closer" role="dialog" aria-modal="true" aria-label="A closer look" data-looks={looks.join(" ")} tabindex="-1" hidden>
+  <header><p></p><h2></h2></header>
+  <div class="spread"></div>
+  <p class="sr-only" role="status"></p>
+  <div class="words">
+    <button type="button" class="word" data-turn="-1"><span>Previous</span></button>
+    <button type="button" class="word" data-turn="1"><span>Next</span></button>
+  </div>
+  <Dial word="Drive on" small data-close="map" aria-label="Drive on, close this page" />
+</section>

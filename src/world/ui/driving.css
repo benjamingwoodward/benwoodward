@@ -28,8 +28,11 @@
   @media (forced-colors: active) { .track .road { forced-color-adjust: none; } }          /* it lies on the picture, which keeps its colors as well */
 
   /* ---- the name of the chapter, and the four words. When and why they go and come: ui/words.js ---- */
-  .who, .tools { position: absolute; bottom: calc(var(--under) + var(--row) - 22px); min-height: 44px; }
-  .who { left: var(--edge); display: flex; align-items: center; }
+  .chapter, .tools { position: absolute; bottom: calc(var(--under) + var(--row) - 22px); min-height: 44px; }
+  .chapter { left: var(--edge); display: flex; align-items: center; > .word { margin-left: calc(1.75 * var(--unit)); } }
+  /* where the car stands beside something that can be looked at, one more word says so */
+  .chapter > .word { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; }
+  &[data-look]:not([data-map]) .chapter > .word { visibility: visible; opacity: 1; transition: opacity .5s .2s; }
   .tools { right: var(--edge); flex-wrap: nowrap; transition: opacity .2s; }
   .onoff { display: inline-grid; margin-left: .3em; color: var(--white-soft); > i { grid-area: 1 / 1; } }          /* "off" and "on" have the same place, so nothing moves */
   .onoff > :last-child, [aria-pressed="true"] > .onoff > :first-child { visibility: hidden; }
@@ -75,7 +78,9 @@
   /* ---- upright phones and tablets: the name stands above the line, and the four words fill the row below it ---- */
   @media (orientation: portrait) and (max-width: 62rem) {
     .track { --level: calc(4.75 * var(--unit)); --row: calc(2.0625 * var(--unit)); }
-    .who { bottom: calc(var(--under) + 7.25 * var(--unit) - 22px); }
+    .chapter { bottom: calc(var(--under) + 7.25 * var(--unit) - 22px); > .word { margin: 0; } }
+    /* here there is no room for both, so the word stands where the name was */
+    &[data-look] .who, &:not([data-look]) .chapter > .word { display: none; }
     .tools { left: var(--edge); margin: 0; justify-content: space-between; > * { margin: 0; } .word { font-size: calc(.9375 * var(--unit)); } }
     [data-tell="sound"][aria-pressed="true"] > .onoff { display: none; }          /* there is no room for both, so only "off" is said */
     .skip { bottom: calc(var(--under) + 2.0625 * var(--unit) - 22px); }
@@ -94,10 +99,10 @@
     &[data-ring] .tools > :last-child { visibility: hidden; }
   }
   /* ---- lying windows in which the four words would run into the name of the chapter: at a ring it goes ---- */
-  @container (orientation: landscape) and (max-width: 53em) { &[data-ring] .who { visibility: hidden; } }
+  @container (orientation: landscape) and (max-width: 53em) { &[data-ring] .who { display: none; } &[data-ring] .chapter > .word { margin-left: 0; } }
   /* ---- the smallest of them: the words move together, and in the end the name has no room at all ---- */
   @container (orientation: landscape) and (max-width: 46em) { .tools { --between: calc(1.125 * var(--unit)); } [data-tell="sound"][aria-pressed="true"] > .onoff { display: none; } }
-  @container (orientation: landscape) and (max-width: 37em) { .who { visibility: hidden; } }
+  @container (orientation: landscape) and (max-width: 37em) { .who { display: none; } .chapter > .word { margin-left: 0; } }
   /* ---- phones on their side ---- */
   @media (orientation: landscape) and (max-height: 30rem) {
     .track { --level: calc(3.5 * var(--unit)); --row: calc(1.5 * var(--unit)); }

@@ -1,5 +1,5 @@
-// Two sheets of paper can lie over the picture, one at a time: the map and the passport. Here is which of them lies there, who has the focus, and the keys. What is on them: map.js and passport.js.
-// The passport comes as a file of its own, with all its stamps, when somebody has been driving for a moment.
+// Three sheets of paper can lie over the picture, one at a time: the map, the passport, and the page for looking closer at a place. Here is which of them lies there, who has the focus, and the keys.
+// What is on them: map.js, passport.js and closer.js. The passport comes as a file of its own, with all its stamps, when somebody has been driving for a moment, and the page when the car stands at a place that has one.
 import { passport } from '../passport.js';
 import { holder } from '../holder.js';
 import { story } from '../story.js';
@@ -13,8 +13,8 @@ const LEFT = 60;                                       // meters from a ring whe
  * isOpen(): is somebody on the road? rest() takes the focus away from what is about to go, see hud.js.
  */
 export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, tell, reduced }) {
-  const sheets = { map: hud.querySelector('.chart'), passport: hud.querySelector('.passport') }, timers = {};
-  let on = null, opener = null, book = null, coming = null;                    // the paper that lies there, and what had the focus before
+  const sheets = { map: hud.querySelector('.chart'), passport: hud.querySelector('.passport'), closer: hud.querySelector('.closer') }, timers = {};
+  let on = null, opener = null, book = null, coming = null, page = null, arriving = null;          // the paper that lies there, and what had the focus before
 
   /** Fetches the passport. Without it, an empty sheet lies there, and the next time there is another try. */
   function bring() {
@@ -22,13 +22,21 @@ export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, 
     return coming;
   }
 
+  function bringPage() {
+    arriving ??= import('./closer.js').then(({ makeCloser }) => { page = makeCloser(hud, { reduced, tell }); }).catch(error => { arriving = null; console.error('The photos did not load.', error); });
+    return arriving;
+  }
+
   const put = {
     map(open) { if (open) chart.open(line.at); else chart.close(); },
     passport(open, at) { if (open) bring().then(() => { if (on === 'passport') book?.open(at); }); else book?.close(); },
+    closer(open, at) { if (open) bringPage().then(() => { if (on === 'closer') page?.open(at); }); else page?.close(); },
   };
+  /** Under the map and the passport the car drives on. Behind the page for looking closer the island waits. */
+  const over = which => which === 'closer' ? 'photo' : 'map';
 
-  /** which: 'map', 'passport' or null. at: the id of a stamp that somebody wants to see. */
-  function lay(which, at) {
+  /** which: 'map', 'passport', 'closer' or null. at: the id of a stamp that somebody wants to see, or what they want to look closer at. back: the focus returns to the word that has brought the paper. */
+  function lay(which, at, back = true) {
     if (which === on || which && !isOpen()) return;
     const was = on, inside = was ? sheets[was].contains(document.activeElement) : (opener = document.activeElement, false);
     on = which;
@@ -46,19 +54,20 @@ export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, 
       sheet.focus({ preventScroll: true });
     }
     hud.toggleAttribute('data-map', !!which);
-    tell('map', !!which);
+    if (was && which && over(was) !== over(which)) tell(over(was), false);
+    tell(over(which ?? was), !!which);
     if (which || !inside) return;
     rest();
-    queueMicrotask(() => { if (hud.dataset.state === 'drive') opener?.focus({ preventScroll: true }); });          // the word "Map" can only take it when it can be seen again. After a jump it is about to go
+    if (back) queueMicrotask(() => { if (hud.dataset.state === 'drive') opener?.focus({ preventScroll: true }); });          // the word "Map" can only take it when it can be seen again. After a jump it is about to go
   }
 
-  // The keys that steer the car do something else on a paper, so the car must not hear of them. All others still drive on, and that takes the paper away.
+  // The keys that steer the car turn the pages of a paper, so the car must not hear of them. The two that drive take the paper away, see hud.js.
   function keydown(event) {
     const { code, ctrlKey, metaKey, altKey } = event, step = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[code];
-    if (!on || !step || ctrlKey || metaKey || altKey || hud.querySelector('dialog[open]')) return;
+    if (!on || !step || ctrlKey || metaKey || altKey) return;
     event.stopPropagation();
     event.preventDefault();
-    if (on === 'passport') book?.turn(step); else chart.step?.(step);
+    if (on === 'map') chart.step(step); else (on === 'passport' ? book : page)?.turn(step);
   }
   addEventListener('keydown', keydown, true);
 
@@ -86,6 +95,10 @@ export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, 
     },
     /** Somebody drives, so both will be wanted soon. */
     prepare() { chart.prepare(); bring(); },
+    /** The car stands at a place where somebody can look closer. */
+    beside(id) { bringPage().then(() => page?.prepare(id)); },
+    /** Another size of the window. */
+    measure() { page?.measure(); },
     stop() { removeEventListener('keydown', keydown, true); for (const end of ends) end(); },
   };
 }

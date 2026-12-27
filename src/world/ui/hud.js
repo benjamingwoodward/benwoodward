@@ -9,39 +9,22 @@ import { makeMap } from './map.js';
 import { makeMark } from './mark.js';
 import { makeOpening } from './opening.js';
 import { makePapers } from './papers.js';
-import { makePhotos } from './photos.js';
-import { groundOf, makeShade, UPRIGHT } from './shade.js';
+import { makeShade, UPRIGHT } from './shade.js';
 
 const DRIVING = ['fly', 'drive'];                      // somebody is on the road
 const MEMORY = 'island-hints';
 const TALL = 15.875;                                   // em: so high the words of the story reach on upright windows
+const DRIVES = ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'];
 const PREPARES = 6000;                                 // milliseconds after the landing until the map and the passport are fetched, so that they are there when somebody opens them
 const PULL = 12;                                       // pixels after which a finger shows that it does not want to press
 const BESIDE = .05;                                    // of the width of an upright window stays free on both sides of the island from the air, as in ui/drawing.css
-
-/** The photos of every chapter as they lie in the page, see components/world/Prints.astro. Returns [all of the chapter that a photo belongs to, its number there]. A photo that belongs to none is alone. */
-function makePrints(hud) {
-  const originals = hud.querySelector('template').content, copies = new Map();
-  return ({ src, srcset, width, height, alt, caption = '' }) => {
-    const same = `img[src="${src}"]`, chapter = originals.querySelector(`.print ${same}`)?.closest('.prints');
-    if (chapter) {
-      if (!copies.has(chapter)) copies.set(chapter, document.importNode(chapter, true));
-      const prints = [...copies.get(chapter).querySelectorAll('.print')];
-      return [prints, prints.findIndex(print => print.querySelector(same))];
-    }
-    const alone = document.createElement('div');
-    alone.dataset.caption = caption;
-    alone.append(Object.assign(new Image(), { loading: 'lazy', width, height, alt, srcset, src }));          // lazy: only the large copy of it is loaded
-    return [[alone], 0];
-  };
-}
 
 /**
  * section: <section id="world">. story and reached: see ../story.js. chapters: ../../data/chapters.ts. clock: see ../clock.js.
  * touch: the visitor drives with a finger. reduced: the visitor asked for less motion.
  *
  * Events: clear when the drawing has given way to the island, drive, auto, skip, read, jump(id), map(open), sound(on),
- * onward when somebody has seen enough of a ring, photo(open) while somebody looks at a photo,
+ * onward when somebody has seen enough of a ring, photo(open) while somebody looks closer at a place,
  * free(rect): the part of the picture where no words stand, shade(…): where it has to be darker, see shade.js,
  * grab({ pointerId, x, y, on, mouse }) when a finger, or the mouse, that went down on something here (on) at x, y wants to drive.
  * Keys that drive are only watched here, never taken away.
@@ -61,9 +44,9 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   }
   /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
-  const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
+  const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } });
   const line = makeLine(hud, { story }), mark = makeMark(hud), chart = makeMap(hud, { line, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told || mark.shows, tell });
-  const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), upright = matchMedia(UPRIGHT), prints = makePrints(hud);
+  const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), upright = matchMedia(UPRIGHT), looks = new Set(find('.closer').dataset.looks.split(' '));
   /** Where words stand the picture gets darker. */
   function darken(atOnce = reduced) {
     const { height } = beats;
@@ -131,13 +114,15 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     opening.measure();
     line.measure();
     chart.measure();
-    photos.measure();
+    papers.measure();
   }
 
   // ---------------------------------------------------------------- the way
 
-  let here = null;
-  function where(s, on) {
+  let here = null, beside = null;
+  /** s: meters along the road. on: the car is on it. at: the place where it stands, on the road or off it. */
+  function where(s, on, at) {
+    look(at);
     line.where(s);
     chart.ride(s, on);
     papers.where(s);
@@ -155,15 +140,30 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     hud.toggleAttribute('data-ring', yes);
   }
 
-  // ---------------------------------------------------------------- the map and the passport
+  /** Is there something to look closer at, here where the car stands? */
+  function look(at) {
+    const seen = looks.has(at) ? at : null;
+    if (seen === beside || papers.on === 'closer') return;
+    beside = seen;
+    if (!seen && document.activeElement?.matches('.chapter > .word')) rest();
+    hud.toggleAttribute('data-look', !!seen);
+    if (seen) papers.beside(seen);
+  }
+
+  // ---------------------------------------------------------------- the sheets of paper
 
   const papers = makePapers(hud, { chart, line, mark, clock, trip: () => section.trip?.(), isOpen, rest, tell, reduced });
-  /** which: 'map', 'passport' or null. at: the id of a stamp. */
+  /** which: 'map', 'passport', 'closer' or null. at: the id of a stamp, or what somebody wants to look at. */
   function paper(which, at) {
-    papers.lay(which, at);
+    papers.lay(which, which === 'closer' ? at ?? beside : at);
     mapButton.setAttribute('aria-expanded', papers.on === 'map');
   }
-  const changed = closeWithBack(() => !!papers.on || photos.isOpen(), () => { paper(null); photos.close(); });
+  /** Whoever presses a key that drives has seen enough. The paper goes, and the car gets the key, which belonged to the paper until now. */
+  function driveOn(code, key) {
+    papers.lay(null, null, false);
+    section.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true }));
+  }
+  const changed = closeWithBack(() => !!papers.on, () => paper(null));
   for (const over of ['map', 'photo']) on(over, () => { changed(); ignore(); });
 
   // ---------------------------------------------------------------- the wheel, sound, hints, messages
@@ -227,7 +227,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   };
   hud.addEventListener('click', ({ target }) => {
     const button = target.closest('button, a');
-    if (!button || button.closest('dialog') || state === 'loading') return;
+    if (!button || state === 'loading') return;
     const { tell: want, jump, close, paper: which } = button.dataset;
     if (want) wants[want] ? wants[want](button) : tell(want);
     if (which) paper(which);
@@ -235,14 +235,14 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     if (close === 'map') paper(null);
   });
   // A click must not take the focus away from the road, or the space bar would press the button again.
-  hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
+  hud.addEventListener('mousedown', event => { if (event.target.closest('button, a')) event.preventDefault(); });
   // Everything here stands in the picture, just where a thumb wants to be. So a pull that begins on a word or a button means the road: the same finger drives on, and
   // nothing gets pressed. With the mouse only buttons and links count.
   let finger = null, pulled = false;                   // where it went down
   hud.addEventListener('pointerdown', ({ target, pointerType, pointerId, buttons, clientX: x, clientY: y }) => {
     const button = target.closest('button, a'), mouse = pointerType === 'mouse';
     pulled = false;
-    finger = buttons === 1 && (button || !mouse) && isOpen() && !papers.on && !target.closest('dialog') ? { pointerId, x, y, on: target, mouse } : null;
+    finger = buttons === 1 && (button || !mouse) && isOpen() && !papers.on ? { pointerId, x, y, on: target, mouse } : null;
     if (finger && mouse) button.setPointerCapture(pointerId);          // as the browser does it for a finger, else a quick pull is over the picture before it is noticed
   });
   for (const end of ['pointerup', 'pointercancel']) hud.addEventListener(end, () => { finger = null; });          // the mouse goes on moving after that
@@ -264,9 +264,11 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
 
   function keydown({ code, key, ctrlKey, metaKey, altKey, repeat }) {
     pulled = false;                                    // Firefox counts Enter on a link as a click
-    if (ctrlKey || metaKey || altKey || repeat || photos.isOpen() || !isOpen() || !seen()) return;
+    if (ctrlKey || metaKey || altKey || repeat || !isOpen() || !seen()) return;
+    if (papers.on && DRIVES.includes(code)) return driveOn(code, key);
     if (code === 'KeyM') paper(papers.on === 'map' ? null : 'map');
     if (code === 'KeyP') paper(papers.on === 'passport' ? null : 'passport');
+    if (code === 'KeyL' && (beside || papers.on === 'closer')) paper(papers.on === 'closer' ? null : 'closer');
     if (key !== 'Escape') return;
     if (state === 'fly') tell('skip'); else if (papers.on) paper(null); else if ('ring' in hud.dataset) tell('onward');
   }
@@ -304,8 +306,8 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     found: mark.press,
     /** Does the car drive by itself? Then the switch for it is on. */
     auto,
-    /** Opens a photo that hangs on the island, with the others of its place beside it. photo: as in data/story.ts. */
-    photo(photo) { photos.open(...prints(photo)); },
+    /** Somebody touched a photo that hangs on the island: it opens, with the others of its place. photo: as in data/story.ts. */
+    photo(photo) { paper('closer', photo); },
     /** Something else lies under the finger only now, so nobody can mean yet what they press. */
     get deaf() { return performance.now() < section.deaf; },
     /** Somebody taps on the picture in the flight: the word that ends it answers. */

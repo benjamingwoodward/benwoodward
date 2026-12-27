@@ -1,6 +1,8 @@
-/* The two sheets of paper that can lie over the picture, the map and the passport: ink on white, the stamps in blue, and red only where the car is. Which one lies there: ui/papers.js. */
+/* The sheets of paper that can lie over the picture, the map, the passport and the page for looking closer: ink on white, the stamps in blue, and red only where the car is. Which one lies there: ui/papers.js. */
 .hud {
   .stationery { --hairline: color-mix(in srgb, var(--ink) 32%, transparent); --sheet: var(--paper); position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; background: var(--sheet); color: var(--ink); pointer-events: auto; animation: come .3s backwards; }
+  /* the map and the drawings are on graph paper */
+  .chart, .closer { --square: color-mix(in srgb, var(--blue) 8.5%, transparent) 1px, transparent 1px; --sheet: linear-gradient(var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, var(--square)) 0 0 / var(--grid) var(--grid), var(--paper); }
   .stationery:focus { outline: none; }
   .stationery[data-leaves] { opacity: 0; transition: opacity .3s; pointer-events: none; a, button { pointer-events: none; } }
   .stationery[data-under] { z-index: 1; pointer-events: none; }          /* the other one is just being laid on top of it */

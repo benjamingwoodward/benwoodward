@@ -1,7 +1,6 @@
 /* The map: the island on graph paper, seen from the sea. Pencil where nobody has been yet, ink where somebody has. The story stands below it as one sentence, and every part of it leads to its place. */
 .hud {
-  .chart { --foot: calc(.875 * var(--unit) + var(--under)); --dusk: calc(4.5 * var(--unit)); --square: color-mix(in srgb, var(--blue) 8.5%, transparent) 1px, transparent 1px; --pencil: color-mix(in srgb, var(--ink) 30%, transparent);
-    --sheet: linear-gradient(var(--square)) 0 0 / var(--grid) var(--grid), linear-gradient(90deg, var(--square)) 0 0 / var(--grid) var(--grid), var(--paper);
+  .chart { --foot: calc(.875 * var(--unit) + var(--under)); --dusk: calc(4.5 * var(--unit)); --pencil: color-mix(in srgb, var(--ink) 30%, transparent);
     display: grid; grid-template: "island island" minmax(0, 1fr) "tale tale" fit-content(64%) "words place" auto / minmax(0, 1fr) auto; padding: 0 var(--edge) var(--foot); touch-action: none; }
   /* under the words the drawing gives way to the plain paper */
   .chart::after { content: ""; grid-area: 2 / 1 / 4 / 3; z-index: 1; margin: calc(-1 * var(--dusk)) calc(-1 * var(--edge)) calc(-1 * var(--foot)); pointer-events: none;

@@ -3,52 +3,19 @@
 // The signs of the places off the road are in src/data/finds.ts. Run it again when a building on a stamp or the shape of the island has changed:
 //   npm run stamps [-- <folder with the world files>]
 import { readFile, writeFile } from 'node:fs/promises';
-import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import { chapters } from '../src/data/chapters.ts';
 import { contour } from '../src/world/look/drawing/contour.js';
-import { plantsOf, sunkIn } from '../src/world/look/trees/planting.js';
-import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
+import { ALL, path, picture } from './drawing/compose.mjs';
+import { openModels } from './drawing/models.mjs';
 import { lengthOf, range, simplify } from './drawing/paper.mjs';
-import { drawSubject } from './drawing/subject.mjs';
 
 const [folder = 'public/world', target = 'src/data/stamps.json'] = process.argv.slice(2);
-const json = async name => JSON.parse(await readFile(`${folder}/${name}`, 'utf8')), open = async name => new Uint8Array(gunzipSync(await readFile(`${folder}/${name.split('?')[0]}`)));
-const RAD = Math.PI / 180, ALL = [-300, 300, -20, 100, -300, 300];
-
-// ---------------------------------------------------------------- the models
-
-const island = await json('island.json'), index = await json('places.json'), land = unpackLand(await open(index.land.file), index.land, island), ground = { info: island, heights: land.heights, height: heightReader(island, land.heights) };
-const places = Object.entries(index.places).map(([name, place]) => ({ name, ...place })), loaded = new Map();
-for (const { spots } of places) for (const spot of spots) { const [x, y, z] = spot.at; spot.p = { x, y, z }; }
-const sunk = sunkIn(places);
-
-/** A moving part where it stands at first. at and rot are given in the directions of Blender, as in toIsland in src/world/solids.js. */
-function placed(piece, nodes, id) {
-  const position = piece.position.slice();
-  for (let node = nodes[id]; node; node = nodes[node.parent]) {
-    const [rx, ry, rz] = node.rot.map(v => v * RAD);
-    for (let i = 0; i < position.length; i += 3) {
-      let a = position[i], b = -position[i + 2], c = position[i + 1];
-      [b, c] = [b * Math.cos(rx) - c * Math.sin(rx), b * Math.sin(rx) + c * Math.cos(rx)];
-      [a, c] = [a * Math.cos(ry) + c * Math.sin(ry), c * Math.cos(ry) - a * Math.sin(ry)];
-      [a, b] = [a * Math.cos(rz) - b * Math.sin(rz), a * Math.sin(rz) + b * Math.cos(rz)];
-      position[i] = a + node.at[0]; position[i + 1] = c + node.at[1]; position[i + 2] = -b + node.at[2];
-    }
-  }
-  return { ...piece, position };
-}
-async function load(name) {
-  if (loaded.has(name)) return loaded.get(name);
-  const { big, step, nodes, spots } = places.find(place => place.name === name), pieces = unpackPieces(await open(big.file), big.pieces, step);
-  const parts = Object.entries(nodes).flatMap(([node, { big = [] }]) => big.map(i => ({ node, ...(node === 'static' ? pieces[i] : placed(pieces[i], nodes, node)) }))), all = { parts, plants: plantsOf({ name, spots }, ground, sunk) };
-  loaded.set(name, all);
-  return all;
-}
+const { island, land, json, load } = await openModels(folder);
 
 // ---------------------------------------------------------------- the shapes, in pixels as they are on a laptop
 
-const INSET = 7, CRUMB = 22, FEW = 11;       // how far the inner line lies inside the outer one, how long the way around something has to be that stands alone, and how many lines a part has at most in the drive
+const INSET = 7, FEW = 11;       // how far the inner line lies inside the outer one, and how many lines a part has at most in the drive
 const ellipse = (x, y, rx, ry) => `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0${-2 * rx} 0`;
 const box = (w, h, r, d) => r ? `M${d + r} ${d}h${w - 2 * (d + r)}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * (d + r)}a${r} ${r} 0 0 1${-r} ${r}h${2 * (d + r) - w}a${r} ${r} 0 0 1${-r}${-r}v${2 * (d + r) - h}a${r} ${r} 0 0 1 ${r}${-r}z` : `M${d} ${d}h${w - 2 * d}v${h - 2 * d}h${2 * d - w}z`;
 const poly = points => `M${points.map(p => p.map(v => +v.toFixed(1)).join(' ')).join('L')}z`;
@@ -121,38 +88,6 @@ const STAMPS = {
 
 // ---------------------------------------------------------------- one stamp
 
-/** The lines of all parts, in pixels: [{ kind, line }]. What a nearer part covers is left out of those behind it. most: no more than so many lines of each part. */
-async function picture(parts, most) {
-  const drawn = [];
-  for (const { of, nodes, tree, foot: [fx, fy], fills, until = Infinity, ...how } of parts) {
-    const { parts: all, plants } = of ? await load(of) : { parts: [], plants: [] }, isOne = node => !nodes || nodes.some(name => name.endsWith('*') ? node.startsWith(name.slice(0, -1)) : node === name);
-    const spruces = tree === undefined ? plants : [plants.filter(({ kind }) => kind === 'spruce').sort((a, b) => b.high - a.high)[tree]];
-    const subject = tree !== undefined ? drawSubject([], spruces, { box: ALL, from: 0, tilt: 8, trees: 0 }) : drawSubject(all.filter(({ node }) => isOne(node)), plants, { ...how, most: Math.min(most, how.most ?? 120) }), scale = fills / subject.width, left = fx - fills / 2, top = fy - subject.height * scale;
-    const covers = ([x, y]) => [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(([dx, dy]) => subject.covers((x + dx - left) / scale, (y + dy - top) / scale)) && y < until;
-    const cut = (line, gone) => {
-      const pieces = [];
-      let piece = null;
-      line.forEach((p, i) => {
-        const q = line[i + 1], count = q ? Math.max(Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .5), 1) : 1;
-        for (let k = 0; k < count; k++) { const now = q ? p.map((v, n) => v + (q[n] - v) * k / count) : p; if (gone(now)) piece = null; else if (piece) piece.push(now); else pieces.push(piece = [now]); }
-      });
-      return pieces.filter(one => lengthOf(one) > 2.4).map(one => simplify(one, .25));
-    };
-    for (const each of drawn) each.lines = each.lines.flatMap(line => cut(line, covers));
-    for (const kind of ['rim', 'outer', 'inner']) drawn.push({ kind, lines: (subject[kind] ?? []).map(line => line.map(([x, y]) => [left + x * scale, top + y * scale])).filter(line => kind !== 'rim' || lengthOf(line) > CRUMB).flatMap(line => until < Infinity ? cut(line, ([, y]) => y > until) : [line]) });
-  }
-  return drawn;
-}
-/** Path data, from point to point, in halves of a pixel or of a meter: so all numbers are whole ones. fine: how many parts of one instead of two, and then with so many digits. */
-function path(lines, fine = 2, digits = 0) {
-  const number = v => +(v * fine).toFixed(digits);
-  return lines.map(line => {
-    const [first, ...rest] = line.map(p => p.map(number));
-    let [x, y] = first;
-    return `M${first.join(' ')}l${rest.map(([a, b]) => { const step = [a - x, b - y].map(v => +v.toFixed(digits)); [x, y] = [a, b]; return step.join(' '); }).join(' ')}`.replaceAll(' -', '-');
-  }).join('');
-}
-
 /** The same with a soft hand: every point only pulls the line toward it. For what lies large on a sheet. */
 const soft = lines => lines.map(line => {
   const closed = Math.hypot(line[0][0] - line.at(-1)[0], line[0][1] - line.at(-1)[1]) < 1, points = (closed ? line.slice(0, -1) : line).map(p => p.map(v => v * 2)), middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -167,7 +102,7 @@ const soft = lines => lines.map(line => {
 
 /** The stamp as it comes down in the drive, for a moment and in white: smaller, so with fewer lines, and without words. In a square of 96, as in src/data/finds.ts. */
 async function mark({ size: [w, h], frame, parts }) {
-  const k = 91 / Math.max(w, h), to = ([x, y]) => [(x - w / 2) * k + 48, (y - h / 2) * k + 48], few = (await picture(parts.filter(({ aside }) => !aside), FEW)).flatMap(({ kind, lines }) => lines.filter(line => lengthOf(line) * k > (kind === 'rim' ? 16 : 9)));
+  const k = 91 / Math.max(w, h), to = ([x, y]) => [(x - w / 2) * k + 48, (y - h / 2) * k + 48], few = (await picture(parts.filter(({ aside }) => !aside), FEW, load)).flatMap(({ kind, lines }) => lines.filter(line => lengthOf(line) * k > (kind === 'rim' ? 16 : 9)));
   // the picture may be larger here, because no name stands above it
   const all = few.flat(), [x0, y0, x1, y1] = [Math.min(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[0])), Math.max(...all.map(p => p[1]))], grows = Math.min(1.16, w * .8 / (x1 - x0)), middle = [(x0 + x1) / 2, (y0 + y1) / 2];
   const sits = w / h < 1.05 && frame(0).endsWith('z') && parts[0].of === 'ch_mountains' ? .62 : .5, lines = few.map(line => simplify(line.map(([x, y]) => to([w / 2 + (x - middle[0]) * grows, h * sits + (y - middle[1]) * grows])), .5));
@@ -215,7 +150,7 @@ async function ink(side = 384) {
 
 const stamps = {};
 for (const { id } of chapters) {
-  const { size: [w, h], turn, frame, name, day, parts } = STAMPS[id], lines = await picture(parts, 120), of = kinds => path(lines.filter(({ kind }) => kinds.includes(kind)).flatMap(({ lines }) => lines));
+  const { size: [w, h], turn, frame, name, day, parts } = STAMPS[id], lines = await picture(parts, 120, load), of = kinds => path(lines.filter(({ kind }) => kinds.includes(kind)).flatMap(({ lines }) => lines));
   stamps[id] = { w, h, turn, frame: frame(0), inner: frame(INSET), rim: of(['rim']), lines: of(['outer', 'inner']), name, day, mark: await mark(STAMPS[id]) };
 }
 const { road } = JSON.parse(await readFile('src/data/island-ground.json', 'utf8')), middle = simplify(range(0, road.length / 3 - 1, 1).map(i => [road[i * 3] / 10, road[i * 3 + 1] / 10]), .3);

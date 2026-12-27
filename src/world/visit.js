@@ -446,7 +446,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (state === 'end' && (over += dt) > STAYS && !risen) rise();
       if (state === 'end' && over > (calm ? STAYS : DRAWS)) island.look.next();
 
-      hud.where(at.s, at.on);
+      const off = island.finds.here;                    // a place off the road that stands open, as long as the car stands there
+      hud.where(at.s, at.on, arrival.holds && chase.there > 0 ? tale.current.id : off && Math.abs(car.speed) < 1 && island.finds.open(off.id) ? off.id : null);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
       if (now !== age) hud.age(age = now);
 

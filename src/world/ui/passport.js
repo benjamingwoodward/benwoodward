@@ -11,10 +11,9 @@ import { onLine, widthOf } from './lettering.js';
 import { UPRIGHT } from './shade.js';
 import { makePad, SHEET } from './signature.js';
 import { inWords, large, medal, small } from './stamps.js';
+import { makeTurning } from './turning.js';
 
-const SHIFT = 24, GOES = 100, COMES = 160;             // pixels and milliseconds: how a page is turned
 const COVER = 620, FIRST = 300, NEXT = 240;            // milliseconds: how long the cover can be seen, until the first new stamp comes down, and from one to the next
-const FOLLOWS = .45, TURNS = 48, QUICK = .45;          // how far a page goes with the finger, and after how many pixels, or pixels in a millisecond, it is turned
 const LATER = 4000;                                    // milliseconds in which somebody can still think again before the pages are torn out
 const MANY = 4;                                        // notes on the last page
 const RAN = 300, HORNS = 2;                            // meters that the car has driven by itself, and how often somebody honked, until that is worth a note
@@ -122,52 +121,7 @@ export function makeBook(hud, { reduced, trip, tell }) {
     said.textContent = [...sheets.children].filter(({ hidden }) => !hidden).map(page => [...page.querySelectorAll('header:not(.blank) > *, .stamp .sr-only')].map(({ textContent }) => textContent.replace(/\.?$/, '.')).join(' ')).join(' ');
     land(view, wait);
   }
-  let moving = null;
-  /** way: 1 to the next pages, -1 back. from: pixels that a finger has already moved them. */
-  function turn(way, from = 0) {
-    moving?.finish();
-    const all = views(), next = all[all.findIndex(([id]) => id === now) + way];
-    if (!next) return back(from);
-    tell('turn');
-    if (reduced) return lay(next);
-    const goes = sheets.animate([{ transform: `translateX(${from}px)`, opacity: 1 }, { transform: `translateX(${from - way * SHIFT}px)`, opacity: 0 }], { duration: GOES, easing: 'ease-in' });
-    let done = false;
-    const swap = () => {
-      if (done) return;
-      done = true;
-      moving = null;
-      if (!isOpen) return;
-      lay(next);
-      sheets.animate([{ transform: `translateX(${way * SHIFT}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: COMES, easing: 'cubic-bezier(.2, .6, .2, 1)' });
-    };
-    goes.onfinish = swap;
-    moving = { finish() { goes.cancel(); swap(); } };
-  }
-  /** The page falls back to where it was. */
-  function back(from) { if (from && !reduced) sheets.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: COMES, easing: 'cubic-bezier(.2, .6, .2, 1)' }); }
-
-  // a finger pulls the page, and it comes along a little
-  let finger = null;
-  sheets.addEventListener('pointerdown', ({ target, isPrimary, pointerType, pointerId, clientX: x, clientY: y, timeStamp }) => { finger = isPrimary && pointerType !== 'mouse' && !target.closest('.pad, button') ? { id: pointerId, x, y, time: timeStamp, far: 0, pulls: false } : null; });
-  sheets.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
-    if (pointerId !== finger?.id) return;
-    const dx = clientX - finger.x;
-    if (!finger.pulls && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(clientY - finger.y)) finger.pulls = true;
-    if (!finger.pulls) return;
-    const all = views(), ends = !all[all.findIndex(([id]) => id === now) - Math.sign(dx)];
-    finger.dx = dx;
-    finger.far = dx * FOLLOWS * (ends ? .3 : 1);
-    if (!reduced) sheets.style.transform = `translateX(${finger.far.toFixed(1)}px)`;
-  });
-  const lifts = ({ pointerId, timeStamp, type }) => {
-    if (pointerId !== finger?.id) return;
-    const { dx = 0, far, time, pulls } = finger;
-    finger = null;
-    sheets.style.transform = '';
-    if (!pulls) return;
-    if (type === 'pointerup' && (Math.abs(dx) > TURNS || Math.abs(dx) / Math.max(timeStamp - time, 1) > QUICK)) turn(-Math.sign(dx), far); else back(far);
-  };
-  for (const type of ['pointerup', 'pointercancel']) sheets.addEventListener(type, lifts);
+  const { turn, stop } = makeTurning(sheets, { reduced, lay, tell, isOpen: () => isOpen, leaves: '.pad, button', next(way) { const all = views(); return all[all.findIndex(([id]) => id === now) + way]; } });
 
   // ---------------------------------------------------------------- the words on the pages
 
@@ -211,7 +165,7 @@ export function makeBook(hud, { reduced, trip, tell }) {
       lay(viewOf('holder'), COVER + FIRST + 200);
       later(() => { cover.classList.add('opens'); later(() => { cover.hidden = true; }, 300); }, COVER);
     },
-    close() { isOpen = false; moving = null; hush(); cover.hidden = true; calm(); },
+    close() { isOpen = false; stop(); hush(); cover.hidden = true; calm(); },
     turn,
   };
 }
