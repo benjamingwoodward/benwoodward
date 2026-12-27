@@ -51,6 +51,8 @@ function makeMovable(object) {
  *   chase               the camera behind the car, see ../chase.js
  *   play(name, { at })  lets a sound be heard from a point
  *   sound               { hush, still, shelter, lower }: what the music, the machines, the wind and the horn do here, see ../sound.js
+ *   finds               { open(id), knows(id) }: which places off the road stand open in this visit, and which ones somebody has found at any time, see ../finds.js. What a module does when its place
+ *                       is found is its `found(id)`
  *   parcel              what rides in the trunk, see ../parcel.js
  *   copies              small models of packs that nobody has met yet, see ../toys/copies.js
  *   add(object)         puts something new into the picture
@@ -130,6 +132,8 @@ export function makeLife(stage, world) {
       const near = lives.filter(({ life, distance }) => life.stands && distance < CLOSE).flatMap(({ life }) => life.stands);
       return near.find(({ at, r, after }) => seconds > after && Math.hypot(car.x - at.x, car.z - at.z) < r) ?? null;
     },
+    /** Somebody has found a place off the road, see ../finds.js: its module opens it. */
+    found(id) { for (const one of lives) if (one.life.found) ask(one, 'found', id); },
     begin() { for (const one of lives) if (distanceTo(one.place) < AROUND) ask(one, 'begin'); },
     honk() {
       let answered = false;

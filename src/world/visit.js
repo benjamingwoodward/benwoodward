@@ -13,6 +13,7 @@ import { across, down, shotOf } from './flights.js';
 import { LANE } from './island.js';
 import { RISES } from './look/drawing/rise.js';
 import { ageAt, story } from './story.js';
+import { passport } from './passport.js';
 import { makeTouch } from './touch.js';
 
 const SPOT = 7, PAINTED = 38;                          // meters around the car that are painted before anybody drives, and around each ring where the visitor was
@@ -336,6 +337,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   tale.on('enter', id => { sound.music.reach(id); });
   tale.on('first', id => {
     hud.stamp(id);
+    passport.stamp(id);
     sound.play('paint', { amount: 1 });
   });
 
@@ -394,6 +396,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       arrival.follow(island);
       sound.music.reach([...tale.reached]);
       letDrive(false);
+      island.finds.on('stamp', find => { hud.found(find); if (!find.quiet) sound.play('stamp'); });
       island.auto.on('start', () => { letDrive(true); tell('auto'); });
       island.auto.on('stop', () => letDrive(false));
       if (state === 'loading') { island.look.rise.lie(); island.stage.complete.then(whole); return; }                  // also when the graphics card was away for a moment: the island that is there now counts

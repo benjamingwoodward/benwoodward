@@ -6,6 +6,7 @@ import { makeBeats } from './beats.js';
 import { makeReplies } from './replies.js';
 import { makeLine } from './line.js';
 import { makeMap } from './map.js';
+import { makeMark } from './mark.js';
 import { makeOpening } from './opening.js';
 import { makePhotos } from './photos.js';
 import { groundOf, makeShade, UPRIGHT } from './shade.js';
@@ -60,7 +61,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
   const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
-  const line = makeLine(hud, { story }), chart = makeMap(hud, { line, rest, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told, tell });
+  const line = makeLine(hud, { story }), mark = makeMark(hud), chart = makeMap(hud, { line, rest, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told || mark.shows, tell });
   const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), upright = matchMedia(UPRIGHT), prints = makePrints(hud);
   /** Where words stand the picture gets darker. */
   function darken(atOnce = reduced) {
@@ -294,6 +295,8 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     on, show, where, sound, hint, note, remark, label, free, beats, replies, rests, wish, loading: opening.loading, car: chart.car,
     /** The car was at this place, now or on an earlier visit. */
     stamp: line.reach,
+    /** Somebody has found a place off the road, see data/finds.ts: its stamp shows for a moment. */
+    found: mark.press,
     /** Does the car drive by itself? Then the switch for it is on. */
     auto,
     /** Opens a photo that hangs on the island, with the others of its place beside it. photo: as in data/story.ts. */
@@ -319,6 +322,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     },
     stop() {
       opening.stop();
+      mark.stop();
       watcher.disconnect();
       clearTimeout(noteTimer);
       removeEventListener('keydown', keydown);

@@ -2,11 +2,12 @@
 // What happens by itself is in the model, see ../acts.js: the sheets on the site fall, and Pureflow stands there. Here is what one hears of it, and what answers: the pages, which come back to
 // the notebook for whoever stops at the desk, the lamps on the two signs, which blink along with the car, the room where the light is still on, the old pickup, and the crane.
 import * as T from 'three';
+import { findOf, standOf } from '../../data/finds.ts';
 import { smooth } from './motion.js';
 
 const RING = 'crossroads', SITE = 749, RACES = 7, RACE = 7.5;                                   // the chapter, the road meter where the site shows what it is, and the seconds after the stop in which the wooden car rolls by
 const DECIDES = 10.4, PASSED = 742, BEAT = .5;         // from this second after the stop on the sign without a name blinks, up to this road meter, on and off for so many seconds
-const DESK = { x: -6.4, z: 77.2 }, STANDS = 7.6, LETS = 14;                                                          // where the notebook lies, how near one has to stop, and from how far away the pages get up again
+const { at: DESK } = standOf('notebook'), LETS = 14;                                                          // where the notebook lies, and from how far away the pages get up again
 const COMES = 2, LATER = .55;                          // seconds that a page needs to come back, and how much later than the first one the second does
 const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]];                                    // x, height and z of the two open pages
 const SLAPS = [687, 706], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
@@ -80,7 +81,7 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     wants = true;
     if (told) return;
     told = true;
-    say('This is where I wrote down what I wanted from my life.', { aside: true, hold: 4 });
+    say(findOf('notebook').words, { aside: true, hold: 4 });
   }
   /** From further away a touch is enough. */
   function opens() { chase.watch({ at: [-3.3, 22.6, 79.9], look: [-6.9, 20.9, 76.9], lens: 42, seconds: 6 }); reads(); }
@@ -166,7 +167,7 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     ],
     touch: { sheet: id => play('rustle', { at: at(id), volume: .9 }), book: studies, gate: flaps, jib: swings, guard: steps, name: () => play('ding', { at: name, volume: .9 }), 'v_racer v_wheels': () => play('toot', { at: at('v_racer'), pitch: 1.2 }) },
     /** Who stands at the desk looks over it, to the bay and to the rock where the road will end. */
-    stands: [{ at: DESK, r: STANDS, after: .9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 }, begins: reads }],
+    stands: [{ ...standOf('notebook'), begins: reads }],
     tick(dt) {
       slaps(dt); gathers(dt); points(dt); rolls(dt);
       if (away(car, DESK) > 30) told = false;

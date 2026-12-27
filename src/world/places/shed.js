@@ -1,5 +1,6 @@
 // The closed warehouse at the end of the street in Texas, on the way out: a gate that rolls aside for whoever comes, crates on shelves that stay closed, one that is still empty, and a loose sheet of metal.
 import * as T from 'three';
+import { findOf, standOf } from '../../data/finds.ts';
 
 const NEAR = 15, FAR = 21, OPENS = 1.5, WAY = 3.95;     // meters from which the gate opens, and from which it closes again. Seconds and meters that it needs
 const HINGE = -1.85, SHUTS = [.16, 1.2, 2.3];           // the lid of the empty crate stands open, in radians. Seconds: it has fallen shut, begins to open, is open again
@@ -34,11 +35,11 @@ export function makeShed({ car, solids, place, play, calm, spot, hand, say, repl
     things: [{ at: next, r: 1.4, touch: claps }],
     /** Who has driven up to it looks in: shelves, one lamp, and the sea behind it. */
     stands: [{
-      at: { x: 120.2, z: 108.7 }, r: 3.6, after: 1, view: { eye: [115.3, 24.2, 113], look: [124.2, 21.9, 104], lens: 38, back: 1.1 },
+      ...standOf('warehouse'),
       begins() {
         if (time - told < 60) return;
         told = time;
-        later(.7, () => { say('Not everything I started is still running. I kept the crates.', { aside: true }); say('The empty one is for whatever I try next.', { aside: true }); });
+        later(.7, () => { say(findOf('warehouse').words, { aside: true }); say('The empty one is for whatever I try next.', { aside: true }); });
       },
     }],
   };

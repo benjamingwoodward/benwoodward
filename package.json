@@ -9,6 +9,7 @@
     "world": "node scripts/pack-world.mjs",
     "drawing": "node scripts/draw-island.mjs",
     "view": "node scripts/view.mjs",
+    "test:finds": "node scripts/verify-finds.mjs",
     "test:page": "node scripts/verify-page.mjs",
     "test:paint": "node scripts/verify-paint.mjs",
     "test:toys": "node scripts/verify-toys.mjs",
