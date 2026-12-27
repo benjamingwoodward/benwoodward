@@ -1,0 +1,269 @@
+// Drives the whole island by itself: with "Drive for me", with less motion, with one key held down, all the way back, into every side road, and over the map. The car must never be stuck,
+// nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can and nothing is drawn, so a ride of five minutes takes half a minute.
+//   npm run build && npm run test:drive            npm run test:drive -- roads map: only these parts, see PARTS
+//   CHROMIUM_PATH, SITE: see island.mjs, a running site leaves out the part "late". QA_OUTPUT=folder: a picture of every place where something went wrong.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { chapters } from "../src/data/chapters.ts";
+import { openSite } from "./island.mjs";
+import { makeChecks } from "./testing.mjs";
+
+const { check, finish } = makeChecks(), site = await openSite(), PICTURES = process.env.QA_OUTPUT;
+const STEP = .1, TURN = 10;                            // seconds from one look to the next, and seconds of the island after which files get a chance to arrive
+const HARBOR = 12, TOP = chapters.at(-1).s - 16;       // road meters between which it drives: at the ring of the summit the drive would be over
+const ENDS = 8;                                        // meters: as close as that to its end counts as the end of a side road
+
+/** What may touch the car, and why. */
+const MAY = {
+  "harbor stamp": "a ring around it, flat on the road",
+  "market first": "the first parcel, which flies into its trunk",
+  "crossroads sheet0": "a sheet of paper that slaps against its rear window",
+};
+
+// ---------------------------------------------------------------- in the page
+
+/** Runs in the page before its scripts: nobody looks at this one. Shaders that draw nothing are there at once, and nobody waits for the paint. */
+const drawsNothing = () => {
+  const gl = WebGL2RenderingContext.prototype, { createShader, shaderSource } = gl, kinds = new WeakMap();
+  gl.createShader = function (kind) { const shader = createShader.call(this, kind); kinds.set(shader, kind); return shader; };
+  gl.shaderSource = function (shader) {
+    shaderSource.call(this, shader, kinds.get(shader) === gl.VERTEX_SHADER ? "#version 300 es\nvoid main() { gl_Position = vec4(2.); }" : "#version 300 es\nprecision highp float; out vec4 color; void main() { color = vec4(0.); }");
+  };
+  addEventListener("island", ({ detail: { island: { stage: { files } } } }) => { const { load } = files; files.load = (job, ...how) => (job.paint ? new Promise(() => {}) : load(job, ...how)); });
+};
+
+/** Watches a ride and writes down what happens on it, and holds the keys. */
+const watch = ({ island }) => {
+  const { car, drive, road, acts } = island, { hand } = window, line = document.querySelector(".hud .beat"), boxes = new Map(), down = new Set();
+  const Matrix = car.matrix?.constructor ?? acts.places[0].parts[0].node.matrixWorld.constructor;
+  let seen;
+  hand.where = () => `${Object.entries(road.lanes).find(([, lane]) => lane === car.line)?.[0] ?? "road"} ${car.s.toFixed(0)}`;
+  hand.report = () => { const all = seen; seen = { words: [], rescues: [], rings: [], through: {}, seconds: 0 }; return all; };
+  hand.report();
+  drive.on("rescue", () => seen.rescues.push(hand.where()));
+
+  /** Holds these keys down, and lets go of all others. */
+  hand.keys = (...codes) => {
+    const press = (type, code) => document.body.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
+    for (const code of [...down]) if (!codes.includes(code)) { down.delete(code); press("keyup", code); }
+    for (const code of codes) if (!down.has(code)) { down.add(code); press("keydown", code); }
+  };
+  /** Sets the car down on the road or on a lane, at rest. way: -1 looks back. */
+  hand.put = (on, s, way = 1) => { const { x, y, z, yaw } = on.at(Math.min(Math.max(s, 2), on.length - 2), way * 1.2); drive.put(x, z, yaw + (way < 0 ? Math.PI : 0), y); island.cut(); };
+
+  /** Where the shape of a part ends, as it is before it moves: [least, most] for x, y and z. What hangs on it and moves by itself has its own. */
+  const boxOf = (node, others) => {
+    const back = new Matrix().copy(node.matrixWorld).invert(), corners = [];
+    const add = one => {
+      if (one !== node && others.has(one)) return;
+      if (one.geometry?.boundingBox) {
+        const { min, max } = one.geometry.boundingBox, e = new Matrix().multiplyMatrices(back, one.matrixWorld).elements;
+        for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) corners.push([0, 1, 2].map(k => e[k] * x + e[k + 4] * y + e[k + 8] * z + e[k + 12]));
+      }
+      one.children.forEach(add);
+    };
+    add(node);
+    return corners.length ? [0, 1, 2].map(k => [Math.min(...corners.map(c => c[k])), Math.max(...corners.map(c => c[k]))]) : null;
+  };
+  const isShown = (node, e) => { for (let up = node; up; up = up.parent) if (!up.visible) return false; return Math.hypot(e[0], e[1], e[2]) > .05; };
+  /** Does one of 75 points in the box of a part lie well inside of the car? What bumps into it may touch its paint, and its wheels may roll over what lies on the road. */
+  const isInside = (box, e) => {
+    const cos = Math.cos(car.yaw), sin = Math.sin(car.yaw), at = (k, share) => box[k][0] + (box[k][1] - box[k][0]) * share;
+    for (let a = 0; a <= 1; a += .25) for (let b = 0; b <= 1; b += .5) for (let c = 0; c <= 1; c += .25) {
+      const x = at(0, a), y = at(1, b), z = at(2, c), [dx, dy, dz] = [car.x, car.y, car.z].map((from, k) => e[k] * x + e[k + 4] * y + e[k + 8] * z + e[k + 12] - from);
+      if (Math.abs(dx * sin + dz * cos) < 2.1 && Math.abs(dx * cos - dz * sin) < .75 && dy > .25 && dy < 1.75) return true;
+    }
+    return false;
+  };
+  /** Called after every step. */
+  hand.look = dt => {
+    seen.seconds += dt;
+    const said = line.classList.contains("on") ? line.querySelector(".line").textContent : "";
+    if (said && seen.words.at(-1) !== said) seen.words.push(said);
+    const { id } = island.ring ?? {}, stay = seen.rings.at(-1);
+    if (id && stay?.id !== id) seen.rings.push({ id, s: car.s, seconds: 0 }); else if (id) { stay.seconds += dt; stay.s = car.s; }
+    if (car.carried) return;
+    for (const { own, parts } of acts.places) {
+      let others;
+      for (const { id, node } of parts) {
+        const e = node.matrixWorld.elements;
+        if (Math.hypot(e[12] - car.x, e[14] - car.z) > 14 || !isShown(node, e)) continue;
+        node.updateWorldMatrix(true, false);
+        if (!boxes.has(node)) boxes.set(node, boxOf(node, others ??= new Set(parts.map(part => part.node))));
+        if (boxes.get(node) && isInside(boxes.get(node), e)) seen.through[`${own} ${id}`] ??= hand.where();
+      }
+    }
+  };
+};
+
+// ---------------------------------------------------------------- a ride
+
+/** Opens the island. */
+async function open(options, from = site) {
+  const island = await from.open({ drives: false, pace: STEP * 1000, deviceScaleFactor: .1, prepare: page => page.addInitScript(drawsNothing), ...options });
+  await island.ready();
+  await island.ask(watch);
+  await island.start();
+  return Object.assign(island, {
+    keys: (...codes) => island.ask((hand, codes) => hand.keys(...codes), codes),
+    /**
+     * Lets time go on until something is true in the page, so many seconds at most. It is asked after every step.
+     * Returns { done: what it was, where, and what has happened on the way: words, rescues, rings, through, seconds }.
+     */
+    async ride(until, value, seconds = 400) {
+      let done;
+      for (let left = seconds; left > 0 && !done; left -= TURN) {
+        done = await island.ask((hand, [until, value, step, seconds]) => {
+          const ends = (0, eval)(`(${until})`);
+          return hand.pass(seconds, { dt: step, blind: true, each: () => { hand.look(step); return ends(hand, value) || undefined; } });
+        }, [until.toString(), value, STEP, Math.min(left, TURN)]);
+        while (await island.ask(({ island }) => island.stage.files.busy)) await island.page.waitForTimeout(30);           // the clock runs faster here than files can come
+      }
+      return { done, ...await island.ask(hand => ({ where: hand.where(), ...hand.report() })) };
+    },
+  });
+}
+
+/** What went wrong on a ride, as [what, where]. rescues: so many times the hand may carry the car back to the road. */
+function wrongOn({ done, where, rescues, through }, may = 0) {
+  const crossed = Object.entries(through).filter(([what]) => !(what in MAY)).map(([what, at]) => [`${what} goes through the car`, at]);
+  return [...done ? [] : [["the car gets no further", where]], ...rescues.length > may ? rescues.map(at => ["it is stuck, and the hand has to carry it back to the road", at]) : [], ...crossed];
+}
+const plain = text => text.replace(/\s+/g, " ").trim();
+/** The lines of a chapter that nobody has heard. */
+const silent = (words, { s }, lines) => { const said = new Set(words.map(plain)); return lines.filter(({ text, short }) => !said.has(plain(text)) && !(short && said.has(plain(short)))).map(({ text }) => [`nobody says "${text}"`, `road ${s}`]); };
+
+const spots = new Map();                               // of what went wrong, for the pictures
+const drives = (what, wrong) => check(what, async () => {
+  for (const [, at] of wrong) spots.set(at, what);
+  assert.ok(!wrong.length, wrong.map(([what, at]) => `${what}: ${at}`).join("\n"));
+});
+
+// ---------------------------------------------------------------- all rides
+
+/** "Drive for me", from the harbor to the last words at the summit. */
+async function byItself(name, options) {
+  const island = await open(options);
+  await island.ask(({ island }) => island.auto.start());
+  const all = await island.ride(({ visit }) => visit.state === "end"), stays = id => all.rings.find(ring => ring.id === id);
+  await drives(`${name}: the car comes from the harbor to the summit without help, and nothing goes through it`, wrongOn(all));
+  await drives(`${name}: it stands at all ten rings, as long as there is something to see`, chapters.flatMap(({ id, s, seconds }) =>
+    (Math.abs(stays(id)?.s - s) < 1.5 && stays(id).seconds > seconds * .7 ? [] : [[`${id}: ${stays(id) ? `${stays(id).seconds.toFixed(1)} of ${seconds} seconds at ${stays(id).s.toFixed(1)}` : "not at all"}`, `road ${s}`]])));
+  await drives(`${name}: every chapter says its words`, chapters.flatMap(chapter => silent(all.words, chapter, chapter.beats.filter(({ aside }) => !aside))));
+  return island;
+}
+
+/** Somebody who holds down one key and touches nothing else. */
+async function withOneKey() {
+  const island = await open({ kind: "phone" });
+  const from = async (key, s, way, ...until) => {
+    await island.keys();
+    await island.ask(({ island: { road }, put }, [s, way]) => put(road, s, way), [s, way]);
+    await island.keys(key);
+    return wrongOn(await island.ride(...until));
+  };
+  await drives("One key is enough to get from the harbor to the summit", await from("ArrowUp", 3, 1, ({ island }, top) => island.at.s > top, TOP));
+  await drives("The same key takes the car all the way back to the harbor", await from("ArrowUp", TOP, -1, ({ island }, harbor) => island.at.s < harbor, HARBOR));
+  await drives("It drives backward along the road as well", await from("ArrowDown", 90, 1, ({ island }, harbor) => island.at.s < harbor, HARBOR, 60));
+  return island;
+}
+
+/** From one chapter to the next over the map, back to the first one. The summit comes last, because there the drive is over. Somebody drives up to every ring and stops there for a while. */
+async function overTheMap(island) {
+  const wrong = [], [summit, ...others] = chapters.toReversed();
+  for (const chapter of [...others, summit]) {
+    const { id, s, seconds, beats } = chapter, there = beats.filter(({ after, aside }) => after !== undefined && !aside);
+    await island.keys();
+    await island.ask((_, id) => {
+      const hud = document.querySelector(".hud"), shown = part => part.getClientRects().length;
+      [...hud.querySelectorAll("button")].find(button => button.textContent.trim() === "Map" && shown(button)).click();
+      [...hud.querySelectorAll(`[data-jump="${id}"]`)].find(shown).click();
+    }, id);
+    await island.keys("ArrowUp");
+    const comes = await island.ride(({ island }, s) => island.at.s > s, s - 5, 20);
+    await island.keys();
+    const stays = await island.ride(({ visit }) => visit.state === "end", null, Math.max(seconds, ...there.map(({ after }) => after)) + 8);
+    wrong.push(...wrongOn(comes), ...wrongOn({ ...stays, done: true }), ...silent([...comes.words, ...stays.words], chapter, there));
+  }
+  await drives("The map leads to every chapter, a few meters before its ring, and there it says its words", wrong);
+}
+
+/** Every side road from every side: a little steering is enough to turn in, and then somebody only holds down the same key. Where a road just ends, the hand turns the car around, once. */
+async function sideRoads() {
+  const island = await open(), wrong = [], roads = await island.ask(({ island: { drive: { forks }, road } }) => {
+    const nameOf = lane => Object.entries(road.lanes).find(([, one]) => one === lane)?.[0] ?? "road", joins = forks.list.filter(one => one.joins);
+    return forks.list.flatMap(({ joins: goesOn, line, way, at, lane, name, end }, i) => {
+      if (goesOn || joins.some(one => one.line === line && one.way === way && Math.abs(one.at - at) < 1)) return [];                      // at the end of a lane the car first comes to the road or to the loop
+      return [{ i, name, long: lane.length, from: `${nameOf(line)} ${at.toFixed(0)}`, dead: !forks.list.some(one => one.line === lane && Math.abs(one.at - (lane.length - end)) < 1) }];
+    });
+  });
+  for (const { i, name, long, from, dead } of roads) {
+    await island.keys();
+    await island.ask(({ island: { drive }, put }, i) => { const { line, at, way } = drive.forks.list[i], s = at - way * 24; put(line, line.round ? s - Math.floor(s / line.length) * line.length : s, way); }, i);
+    const goes = await island.ride(({ island: { car, drive }, keys }, i) => {
+      const fork = drive.forks.list[i], meters = drive.forks.left(fork, car.s), steers = car.line === fork.line && drive.forks.taken !== fork && meters < 17 && meters > 0;
+      keys("ArrowUp", ...steers ? [fork.side > 0 ? "ArrowRight" : "ArrowLeft"] : []);
+      window.hand.far = 0;
+      return car.line === fork.lane;
+    }, i, 20);
+    if (!goes.done) { wrong.push([`nobody gets from ${from} into "${name}"`, from], ...wrongOn({ ...goes, done: true })); continue; }
+    const comes = await island.ride(({ island: { car, drive } }, i) => {
+      const fork = drive.forks.list[i];
+      if (car.line !== fork.lane) return !car.carried;
+      window.hand.far = Math.max(window.hand.far, drive.forks.inside(fork, car.s));
+    }, i, 90), far = await island.ask(hand => hand.far);
+    if (far < long - ENDS) wrong.push([`"${name}" ends after ${far.toFixed(0)} of ${long.toFixed(0)} meters for somebody who comes from ${from}`, `${name} ${far.toFixed(0)}`]);
+    wrong.push(...wrongOn(goes), ...wrongOn(comes, +dead));
+  }
+  await drives(`Every side road can be entered from every side and driven to its end, and nobody is stuck in one: ${roads.length} turns`, wrong);
+  return island;
+}
+
+/** The files of one place do not come at first. Nobody waits for them, nothing invisible stands in the way, and after a while they are asked for again. */
+async function withoutTheMarket() {
+  if (process.env.SITE) return { problems: [] };       // only a site of its own can keep a file back
+  let comes = false;
+  const other = await openSite({ fails: path => !comes && /market\./.test(path) }), island = await open({ prepare: async page => {
+    await page.addInitScript(drawsNothing);
+    /** The ten seconds until the page asks again (AGAIN in stage.js) are over when this test says so. */
+    await page.addInitScript(() => { const { setTimeout } = window, late = window.late = []; window.setTimeout = (run, ms, ...more) => (ms === 1e4 ? -late.push(run) : setTimeout(run, ms, ...more)); });
+  } }, other);
+  const drivesPast = async () => { await island.keys(); await island.ask(({ island: { road }, put }) => put(road, 200)); await island.keys("ArrowUp"); return wrongOn(await island.ride(({ island }) => island.at.s > 300, null, 60)); };
+  const was = await island.ask(({ island: { stage } }) => stage.missing.has("ch_market")), without = await drivesPast();
+  comes = true;
+  await island.page.evaluate(() => window.late.forEach(run => run()));
+  await island.until("The market", () => !window.hand.island.stage.missing.size);
+  await drives("A place whose files do not come holds nobody up, and later it is there after all", [
+    ...was ? [] : [["the island does not know that the market is missing", "road 246"]], ...without, ...await drivesPast(),
+    ...await island.ask(({ island: { drive } }) => (drive.solids.all.some(({ place, off }) => place === "ch_market" && off) ? [["the car can drive through the houses of the market", "road 246"]] : [])),
+  ]);
+  await other.close();
+  return { problems: island.problems.filter(text => !/market|Failed to load resource/.test(text)) };
+}
+
+const PARTS = {
+  self: () => byItself("Drive for me", {}),
+  calm: () => byItself("With less motion", { kind: "phone", calm: true }),
+  key: async () => { const island = await withOneKey(); await overTheMap(island); return island; },
+  roads: sideRoads,
+  late: withoutTheMarket,
+};
+const wanted = process.argv.slice(2), problems = [];
+await Promise.all(Object.entries(PARTS).filter(([name]) => !wanted.length || wanted.includes(name)).map(async ([name, run]) => {
+  try { problems.push(...(await run()).problems); } catch (error) { await check(`The part "${name}" comes to its end`, async () => { throw error; }); }
+}));
+await check("Nothing went wrong in the pages", async () => assert.deepEqual([...new Set(problems)], []));
+
+if (PICTURES && spots.size) {                          // now somebody looks
+  const island = await site.open({ drives: true });
+  mkdirSync(PICTURES, { recursive: true });
+  await island.ask(watch);
+  for (const at of spots.keys()) {
+    await island.ask(({ island: { road }, put }, [name, s]) => put(road.lanes[name] ?? road, +s), at.split(" "));
+    await island.pass(1);
+    await island.page.screenshot({ path: join(PICTURES, `${at.replace(" ", "-")}.png`), style: "#world canvas { opacity: 1 !important; transition: none !important }" });
+  }
+}
+await site.close();
+finish();

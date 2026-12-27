@@ -1,6 +1,6 @@
 # What was checked
 
-Two scripts check the finished site. They print one line for every check and fail when one fails. No wait is longer than 10 seconds, and a test that takes longer than three minutes stops and says where it was. The commands are in the README.
+These scripts check the finished site. They print one line for every check and fail when one fails. No wait is longer than 10 seconds, and a test that takes longer than three minutes stops and says where it was. The commands are in the README.
 
 ## The homepage: `npm run test:page`
 
@@ -44,6 +44,17 @@ It runs the finished site together with its server part, with different settings
 - Words that a visitor sends stay words, also when they look like HTML.
 - It is right with no visits, with one, with only visits from before the drives were recorded, without JavaScript, and with a broken or missing store. Opening it costs the store three commands.
 
+## The drive: `npm run test:drive`
+
+It drives the whole island by itself, in under two minutes. The clock of the island runs as fast as the computer can, and nothing is drawn. Only if something fails, and `QA_OUTPUT` names a folder, a second look leaves a picture of the spot.
+
+- "Drive for me" takes the car from the harbor to the last words at the summit, on a laptop and on a phone with less motion. It stands at all ten rings for as long as there is something to see, and every line of every chapter is said, except those that are only for somebody who drives themselves.
+- One key held down is enough for the whole road, up to the summit and all the way back. Backward works as well.
+- The map leads to every chapter, a few meters before its ring, and there it says its words.
+- Every side road is entered from every side that has a turn, with a little steering, and driven to its end while one key is held down. Nobody stays stuck in one: where a road just ends, the hand turns the car around, once.
+- On all these ways nothing goes through the car. Three things may touch it: the ring at the harbor, the first parcel, and a sheet of paper.
+- A place whose files do not come holds nobody up and leaves nothing invisible in the way. When they do come after all, it is there.
+
 ## What the island asks of a phone: `npm run measure`
 
 It takes the first flight and then drives the whole road by itself, on a phone held upright, and looks at one picture at every ring and every 20 meters. It counts draw calls, triangles, brush strokes and the memory of the graphics card, and names the spots that ask for more than they should. It also says how much has to come over the line until the first flight can begin: 3.0 MB on the last run, which is the most it may be. The most that one picture may ask for: 150 draw calls, 400,000 triangles, 110,000 strokes and 190 MB. On the last run nothing was over the limit for calls and strokes, one spot was a megabyte over the one for memory, and three spots on the way into the Finnish town were over the one for triangles, with 491,000 at the most.
@@ -55,6 +66,6 @@ What saves the most, and where it lives in the code:
 
 ## What these checks do not cover
 
-- The drive itself, and how fast it runs on real phones and graphics cards.
+- How fast the drive runs on real phones and graphics cards, and how it feels.
 - Other browsers than Chromium, real devices, and a full test with a screen reader.
 - The published site: redirects, caching and the real store of visits.

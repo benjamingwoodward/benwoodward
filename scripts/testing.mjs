@@ -148,14 +148,14 @@ export async function leadsNowhere(response) {
   response.writeHead(status, { "Content-Type": types[extname(dest)] ?? "text/plain" }).end(await readFile(join(output, "static", dest)).catch(() => ""));
 }
 
-/** `server(request, response, pathname)` gets every request that is neither a redirect nor a file. Returns { address, stop }. */
-export async function serveSite(server) {
+/** `server(request, response, pathname)` gets every request that is neither a redirect nor a file. fails(pathname): does this file not come at the moment? Returns { address, stop }. */
+export async function serveSite(server, fails = () => false) {
   const host = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     const move = moves.find(([source]) => source.test(pathname));
     if (move) return response.writeHead(308, { Location: pathname.replace(move[0], move[1]) }).end();
     const file = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
-    const data = await readFile(join(output, "static", file)).catch(() => null);
+    const data = fails(pathname) ? null : await readFile(join(output, "static", file)).catch(() => null);
     if (data) response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(data);
     else await server(request, response, pathname);
   });

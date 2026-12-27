@@ -48,12 +48,12 @@ export const KINDS = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true },
 };
 
-/** Serves the last build, and answers like a site that counts nobody. Returns { base, open, close }. */
-export async function openSite() {
+/** Serves the last build, and answers like a site that counts nobody. fails(pathname): this file does not come at the moment. Returns { base, open, close }. */
+export async function openSite({ fails } = {}) {
   const site = process.env.SITE ? { address: process.env.SITE, stop() {} } : await serveSite(async (request, response, pathname) => {
     if (pathname === "/api/hit" || pathname.startsWith("/_vercel/")) return response.writeHead(200, { "Content-Type": "text/javascript" }).end();
     await leadsNowhere(response);
-  });
+  }, fails);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ["--proxy-server=http://127.0.0.1:9", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],

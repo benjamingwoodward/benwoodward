@@ -12,6 +12,7 @@ npm run dev             # work on the site, at localhost:4321
 npm run check           # types
 npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
+npm run test:drive      # drives the whole island by itself, on every road
 npm run test:paint      # checks that no brushstroke is black, on four kinds of graphics cards
 npm run test:visitors   # checks the private visitors page, with made-up visits
 npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
