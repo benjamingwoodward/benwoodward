@@ -9,16 +9,18 @@ const paths = (...groups: Group[]) => {
   const all = new Map<number, string>();
   for (const [group, strength, d] of [...strokes.map(line => [line[0], line[1], drawn(line)] as const), ...words.map(word => [word[0], word[1], written(word)] as const)])
     if (groups.includes(group)) all.set(strength, (all.get(strength) ?? "") + d);
-  return [...all].map(([strength, d]) => ({ strength, d }));
+  return [...all].map(([strength, d]) => ({ strength, d, of: groups[0] }));
 };
+/** Every group by itself, because one of them stands up from the paper, see world/ui/alive/machine.js. */
+const each = (...groups: Group[]) => groups.flatMap(group => paths(group));
 /** box: what the window sees of the sheet, in pixels of the photo. from: the right side of the battery, where the pencil begins. aside: so far the battery has moved, to fit beside the machines. */
 const wide = { box: [130, 40, 1080, 1120], from: [817, 1052] }, tall = { box: [150, 55, 840, 735], aside: [126, -432] }, from = tall.aside.map((v, k) => wide.from[k] + v);
 ---
 <div class="sketch">
   <svg class="wide" viewBox={wide.box.join(" ")} data-from={wide.from.join(" ")}>
-    <g id="sketch-machines">{paths("v1", "v2", "sign").map(({ strength, d }) => <path d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}</g>
-    <g id="sketch-battery">{paths("battery").map(({ strength, d }) => <path d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}</g>
-    {paths("warning", "parts", "wires").map(({ strength, d }) => <path d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}
+    <g id="sketch-machines">{each("v1", "v2", "sign").map(({ strength, d, of }) => <path data-of={of} d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}</g>
+    <g id="sketch-battery">{each("battery").map(({ strength, d, of }) => <path data-of={of} d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}</g>
+    {each("warning", "parts", "wires").map(({ strength, d, of }) => <path data-of={of} d={d} opacity={strength} vector-effect="non-scaling-stroke" />)}
   </svg>
   <svg class="tall" viewBox={tall.box.join(" ")} data-from={from.join(" ")}><use href="#sketch-machines" /><use href="#sketch-battery" x={tall.aside[0]} y={tall.aside[1]} /></svg>
 </div>

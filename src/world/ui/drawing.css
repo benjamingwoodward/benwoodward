@@ -13,6 +13,10 @@
   .sketch .wide { left: -3%; }
   .drawing[data-slid] .sketch { display: none; }
 
+  /* the first drawing comes alive, see alive/index.js and Lead.astro. As long as that is so, its canvas shows the paper as well. Then data-alive is "over", and the pencil is set down */
+  .alive { position: absolute; left: 0; z-index: 3; }
+  .drawing[data-alive=""] .paper { visibility: hidden; }
+
   /* the pencil and its line */
   .lead { position: absolute; z-index: 1; overflow: hidden; svg { position: absolute; inset: 0; width: 100%; height: 100%; } path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; } }
   .pencil, .spot svg { width: 4.25em; height: 4.25em; stroke: var(--white); fill: var(--blue); stroke-linejoin: round; stroke-linecap: round; path, use { stroke-width: 1.5px; vector-effect: non-scaling-stroke; } }
@@ -42,6 +46,7 @@
   .spot { position: absolute; inset: 0; }
   .spot svg { position: absolute; left: 50%; top: 50%; animation: appear 1ms var(--lead) both; }          /* it takes over from the one that has drawn the line to here */
   .drawing[data-lifts] .spot { svg { transform: translateY(-.75em); transition: transform .35s var(--ease); } use { opacity: 0; transition: opacity .25s; } }          /* the road is complete */
+  .drawing[data-alive] .spot svg { animation: set-down .28s var(--lead) var(--ease) both; }
   .part, .part svg, .spot { animation: var(--clock) linear var(--lead) both; }
   @supports not (width: 1cqw) { .routes { display: none; } }
   @media (prefers-reduced-motion: reduce) { .routes { display: none; } }
@@ -62,6 +67,7 @@
 .island-lines .windows { fill: #ffc766; stroke: none; opacity: clamp(0, (var(--drawn) - var(--from)) / var(--span), 1); }
 
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes set-down { from { opacity: 0; transform: translate(.5em, -1em); } 40% { opacity: 1; } }
 @property --drawn { syntax: "<number>"; inherits: true; initial-value: 0; }
 /* The coast is drawn while the paper slides, also without a script. After that ui/opening.js draws on. */
 @keyframes draw { to { --drawn: .3; } }
