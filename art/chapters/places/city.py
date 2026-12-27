@@ -116,7 +116,7 @@ K.act('stream', 'keys', loop=1.7, keys=[{'t': 0, 'at': (0, 0, 0)}, {'t': 1.7, 'a
 OX, OY, OW = -14.9, 77.0, 17.0
 with K.at(OX, OY, 32.4):
     K.box(OW, 4.6, 4.6, (0, .1, 0), col=CON2, b=.03, **W_); K.box(OW + .6, 5.8, .95, (0, -.1, 4.5), col=CON, b=.03, m='plaster'); K.box(OW, 1.0, .35, (0, -2.7, 0), col=CON, b=.02); K.solid(0, -.2, OW, 5.4, h=5)
-    for i in range(8): K.box(.40, .55, 4.5, (-OW / 2 + .23 + i * (OW - .46) / 7, -2.45, 0), col=CON, b=.02, m='plaster')
+    for i in range(8): K.box(.40, .22, 4.5, (-OW / 2 + .23 + i * (OW - .46) / 7, -2.30, 0), col=CON, b=.02, m='plaster')           # shallow: from the ring one looks along this wall, and deep pillars would hide the panes
     for i in range(7):
         x = -OW / 2 + .23 + (i + .5) * (OW - .46) / 7; K.window(x, .45, 1.95, 3.75, -2.24, 'office', 1, spill=1); K.box(.05, .05, 3.7, (x + .35, -2.3, .45), col=DARK, b=0); K.box(1.95, .05, .05, (x, -2.3, 2.9), col=DARK, b=0); K.lamp(x, -3.5, 2.6, 6, p=.6)
         # the week it used to take, readable from the road: Monday is where the car comes from
@@ -293,14 +293,14 @@ def shine(x, y, cols, long=5.0, wide=.9, to=(3.0, 72.4), glow=.17):
     cols = [cols] if isinstance(cols, str) else cols; a = math.atan2(to[1] - y, to[0] - x); c, s = math.cos(a), math.sin(a); q = random.Random(int(abs(x * 97 + y * 31))); d = .1
     while d < long:
         u = d / long; l, w, off = q.uniform(.14, .30), wide * (.45 + 1.5 * u * (1 - u)) * q.uniform(.6, 1.25), q.uniform(-.22, .22) * wide; fade = (1 - u) ** .8
-        V = [(d + i, off + j * w / 2) for i, j in ((0, -.15), (l * .35, -1), (l, .1), (l * .6, 1))]; V = [(x + i * c - j * s, y + i * s + j * c) for i, j in V]; col = lin(cols[min(int(u * len(cols)), len(cols) - 1)]) * (.35 + .65 * fade) + lin('#5d6080') * .5 * (1 - fade)
+        V = [(d + i, off + j * w / 2) for i, j in ((0, -.92), (l * .75, -1), (l, .9), (l * .2, 1))]; V = [(x + i * c - j * s, y + i * s + j * c) for i, j in V]; col = lin(cols[min(int(u * len(cols)), len(cols) - 1)]) * (.35 + .65 * fade) + lin('#5d6080') * .5 * (1 - fade)
         K.mesh([(i, j, feet(i, j) + .03) for i, j in V], [(0, 1, 2, 3)], col=tuple(col), keep=True, smooth=0, glow=round(glow * (.12 + .88 * fade), 3)); d += l + q.uniform(.06, .26) * (.7 + u)
 GOLD, HONEY = '#c98a3c', '#b87434'
 with K.at(0, 0, 0):
     front = lambda x, out=3.9: (SX + x * math.cos(RAD(ST)) + out * math.sin(RAD(ST)), SY + x * math.sin(RAD(ST)) - out * math.cos(RAD(ST)))
     for x, c, l in ((-4.2, GOLD, 5.5), (-2.4, GOLD, 6.5), (-.6, GOLD, 6), (1.0, '#b8452e', 4.5), (3.55, '#3f8f7a', 4.5)): shine(*front(x), c, l, 1.0)
     for x in (-2.6, 0, 2.6): shine(*front(x, 7.4), '#8fb0a4', 3.4, 1.0, glow=.08)                      # the letters are high up, so theirs lie farther out
-    shine(-11.4, 62.4, (HONEY, '#c9552e', '#c9552e', '#3f8fc4', '#3f8fc4', '#c49a3a'), 10, .95)      # the three posters of the tower, one behind the other
+    shine(-11.4, 62.4, (HONEY, '#b8553a', '#b8553a', '#4a86ae', '#4a86ae', '#b8934a'), 10, 1.1)      # the three posters of the tower, one behind the other
     for x in (-17.2, -19.6, -22.0): shine(x + .3, 61.0, HONEY, 4.2, .9)
     for i in range(7): x = OX - OW / 2 + .23 + (i + .5) * (OW - .46) / 7; shine(x + .2, 73.4, HONEY, 5.2, .85, (x + 7, 67.5), .12)
     for s, c in ((1219.4, GOLD), (1224.3, GOLD), (1229.2, GOLD)): x, y = edge(s, 5.0); shine(x, y, c, 5.2, 1.1, edge(s - 13, .5))
