@@ -38,7 +38,7 @@ export function makeLines(lines, { material, color, wide = .05, speed = 3.2 }) {
   const box = new T.Box3().setFromArray(corners), flat = values => new Int8Array(every(...values).buffer);
   const geometry = geometryOf({
     position: Float32Array.from(corners), normal: flat([0, 127, 0, 0]), tint: every(...color, MAT.sign), sky: every(255, 255, 255, 0), lamp: every(0, 0, 0, 0), way: flat([127, 0, 0, 0]),
-    coat: new Float32Array(count * 2), index: Uint16Array.from(index),
+    coat: new Int16Array(count * 2), index: Uint16Array.from(index),
   }, { lo: box.min.toArray(), hi: box.max.toArray() });
   const mesh = Object.assign(new T.Mesh(geometry, material), { userData: { shadow: false } });
   return {

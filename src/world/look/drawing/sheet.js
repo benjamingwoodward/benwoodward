@@ -5,8 +5,8 @@ import { AWAY } from '../../ui/air.js';
 import { SIZED } from '../../glsl.js';
 
 const PEN = .11, THINNEST = .85;                       // how wide a line of weight 1 is: in meters of the island, and in pixels of the page at least
-export const LOW = 35;                                 // meters: a camera below this sees things that stand in the landscape
-/** A camera above this sees the sheet and nothing else. In meters. */
+export const LOW = 35;                                 // meters above the ground: a camera below this sees things that stand in the landscape
+/** A camera above this sees the sheet and nothing else. In meters above the ground. */
 export const HIGH = 90;
 /** What lies around the island is not on the sheet: everything that is farther from its middle than this share of the map. */
 export const ISLETS = .581;
@@ -46,7 +46,7 @@ vec3 groundOnSheet(vec3 P) {
 
 export const sheetUniforms = T => ({ uView: { value: new T.Vector2(1440, 900) }, uSheet: { value: 0 }, uFlat: { value: 0 }, uDot: { value: 1 }, uPen: { value: 1 } });
 
-/** Call once per frame. height: of the camera. px: size on the screen of one meter at one meter distance, in thousandths of the picture's height. flat: see uFlat. */
+/** Call once per frame. height: of the camera above the ground. px: size on the screen of one meter at one meter distance, in thousandths of the picture's height. flat: see uFlat. */
 export function updateSheet({ uView, uSheet, uFlat, uDot, uPen }, height, px, flat) {
   const t = Math.min(Math.max((height - LOW) / (HIGH - LOW), 0), 1);
   uSheet.value = t * t * (3 - 2 * t);

@@ -62,7 +62,7 @@ export function makeTracks({ stage, U }) {
   for (const mesh of [print, wipe]) { mesh.frustumCulled = false; scene.add(mesh); }
 
   const last = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, on: false }));
-  let cuts = -1, strip = 0, since = LASTS;
+  let cuts = -1, strip = 0, since = Infinity, fine = true;
 
   /** One rectangle. dx, dz: from the old place to the new one. */
   const stamp = (i, x, z, dx, dz, length, width, deep, smear) => {
@@ -73,6 +73,14 @@ export function makeTracks({ stage, U }) {
       marks[v * 4] = .5 + .5 * Math.cos(twice); marks[v * 4 + 1] = .5 + .5 * Math.sin(twice); marks[v * 4 + 2] = smear; marks[v * 4 + 3] = deep;
       ways[v * 2] = side;
     }
+  };
+
+  /** Not before a wheel has left something: it is a large picture, and nobody needs it during the first flight. */
+  const begin = () => {
+    const size = Math.round(ground.info.size * (fine ? 10 : 5) / 512) * 512, before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+    target = new T.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    renderer.setRenderTarget(target); renderer.setClearColor(new T.Color().setRGB(.5, .5, 0), 0); renderer.clear(); renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
+    U.uTracks.value = target.texture;
   };
 
   /** Looks at the four wheels. Returns true if one of them left something. */
@@ -96,10 +104,10 @@ export function makeTracks({ stage, U }) {
     scene,
     /** Call once per frame. */
     update(car, dt) {
-      if (!target) return;
       const any = roll(car);
       since = any ? 0 : since + dt;
       if (since > LASTS + SWEEP) return;               // nothing left to fade
+      if (!target) begin();
       if (any) for (const name in prints.attributes) prints.attributes[name].needsUpdate = true;
       print.visible = any;
 
@@ -116,14 +124,8 @@ export function makeTracks({ stage, U }) {
       renderer.setRenderTarget(before);
       renderer.autoClear = autoClear;
     },
-    /** level: 0 to 3, as everywhere in the look. The first one decides how fine the picture is. It stays that way, or a change would wipe out all tracks. */
-    quality(level) {
-      if (target) return;
-      const size = Math.round(ground.info.size * (level > 1 ? 10 : 5) / 512) * 512, before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
-      target = new T.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-      renderer.setRenderTarget(target); renderer.setClearColor(new T.Color().setRGB(.5, .5, 0), 0); renderer.clear(); renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
-      U.uTracks.value = target.texture;
-    },
+    /** level: 0 to 3, as everywhere in the look. The one at the first track decides how fine the picture is. It stays that way, or a change would wipe out all tracks. */
+    quality(level) { fine = level > 1; },
     dispose() { target?.dispose(); blank.dispose(); prints.dispose(); print.material.dispose(); wipe.geometry.dispose(); wipe.material.dispose(); },
   };
 }

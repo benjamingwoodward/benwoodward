@@ -43,12 +43,12 @@ export function makeGround(info, { heights, patches, survey }) {
   mesh.sortObjects = false;
   mesh.name = 'ground';
 
-  /** Up to `far` meters from the eye a patch is drawn with all its triangles, from there on with few. */
-  const choose = (eye, far) => {
+  /** Up to `far` meters from the eye a patch is drawn with all its triangles, from there on with few. hidden(box): nobody sees this one. */
+  const choose = (eye, far, hidden = () => false) => {
     for (let i = 0; i < count; i++) {
-      const near = boxes[i].distanceToPoint(eye) < far;
-      mesh.setVisibleAt(i, near);
-      mesh.setVisibleAt(count + i, !near);
+      const near = boxes[i].distanceToPoint(eye) < far, seen = !hidden(boxes[i]);
+      mesh.setVisibleAt(i, seen && near);
+      mesh.setVisibleAt(count + i, seen && !near);
     }
   };
   choose(new T.Vector3(), Infinity);

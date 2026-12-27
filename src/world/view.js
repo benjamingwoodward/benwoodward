@@ -59,6 +59,8 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
   let beams = null;                                    // how bright the headlights are, or null: as the light of the place wants them
   stage.on('place', part => { if (!part.fine) shadow.refresh(); });
   stage.on('planted', shadow.refresh);
+  stage.on('wakes', shadow.refresh);
+  stage.on('sleeps', shadow.again);
   const warm = look.warm?.();                          // shaders are translated in the background while the shapes are on their way
   warm?.catch(() => {});                               // whoever waits for it below still hears of it
   const sent = sendMaps(stage);
@@ -121,6 +123,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
       if (beams !== null) U.uBeams.value = beams;
       shadow.update(dt, light.next);
       stage.sight.update(camera, jumped || leaps);
+      stage.rest(dt);
       look.render(camera, time, dt, jumped, haste);
     },
     /** Often the graphics card is gone already. Whatever goes wrong with one part then, the others still have to end. */

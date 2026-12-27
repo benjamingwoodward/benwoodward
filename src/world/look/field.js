@@ -51,10 +51,10 @@ export class Field {
    * low, high: the heights between which everything lies. edge: how far the field reaches from the middle of the island.
    * land: { info, heights }, the ground. With it, tiles know how high they lie. wet: this is water, and stays off the land.
    * share: which share of the cells is enough, as in the shader. facing: how steeply the eye looks at it, 0 to 1. Only for what is flat.
-   * aloft: cells larger than this are only for the view from high above.
+   * aloft: cells larger than this are only for the view from high above. behind(ball, at): does a large wall hide this ball, four numbers from `at` on? See ../walls.js.
    */
-  constructor(material, { sizes, wide, least, low, high, edge, land = null, wet = false, share = null, aloft = Infinity }) {
-    Object.assign(this, { wide, least, low, high, land, wet, share, aloft, uAir: material.uniforms.uAir, thrift: thriftOf(material.uniforms), group: new T.Group() });
+  constructor(material, { sizes, wide, least, low, high, edge, land = null, wet = false, share = null, aloft = Infinity, behind = () => false }) {
+    Object.assign(this, { wide, least, low, high, land, wet, share, aloft, behind, uAir: material.uniforms.uAir, thrift: thriftOf(material.uniforms), group: new T.Group() });
     this.blocks = makeBlocks(material, 'tile', Float32Array, 3, TILES * 2, QUARTER);
     this.blocks.mesh.layers.set(PAINT_LAYER);
     this.group.add(this.blocks.mesh);
@@ -92,7 +92,7 @@ export class Field {
     const distant = (dx + h) * (dx + h) + (dy + v) * (dy + v) + (dz + h) * (dz + h);
     if (close > far * far || distant < near * near) return -1;
     ball[0] = cx; ball[1] = cy; ball[2] = cz; ball[3] = Math.sqrt(2 * h * h + v * v) + ring;
-    return outside(this.sides, ball, 0) ? -1 : close;
+    return outside(this.sides, ball, 0) || this.behind(ball, 0) ? -1 : close;
   }
 
   /** The quarters of a tile that have to be drawn, one bit for each, see cellId. n: which one in `seen`. */

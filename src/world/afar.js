@@ -2,9 +2,10 @@
 // corners that lie close together, face the same way and have the same color become one. So a whole place costs one call to the
 // graphics card, and nobody can see from there that its boards have lost their rounded edges.
 // Plain arrays, no three.js.
+import { findWalls } from './walls.js';
 
 /** Which kind of number each list holds, and how many of them belong to a corner. */
-const LISTS = { position: [Float32Array, 3], normal: [Int8Array, 4], tint: [Uint8Array, 4], sky: [Uint8Array, 4], lamp: [Uint8Array, 4], way: [Int8Array, 4], coat: [Float32Array, 2] };
+const LISTS = { position: [Float32Array, 3], normal: [Int8Array, 4], tint: [Uint8Array, 4], sky: [Uint8Array, 4], lamp: [Uint8Array, 4], way: [Int8Array, 4], coat: [Int16Array, 2] };
 const DIRECTIONS = ['normal', 'way'];
 const SIGN = 16, LETTERS = .08;                        // the material of letters, see materials.js. Nobody could read them any more if larger cells than this swallowed them
 
@@ -38,16 +39,25 @@ function move(all, from, count, m) {
   }
 }
 
-/** For every corner the first one that is like it: in the same cell of space, facing the same way, with the same color and material. letters: the largest cells for the corners of letters. */
-function twinsOf({ position, normal, tint }, cell, letters = cell) {
+/** The way a corner faces, as a small number: one of 26 ways, or only one of six if edges do not matter any more. */
+const facing = (x, y, z, six) => {
+  if (!six) return Math.round(x / 127) + 1 | Math.round(y / 127) + 1 << 2 | Math.round(z / 127) + 1 << 4;
+  const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z);
+  return b >= a && b >= c ? +(y > 0) : a >= c ? 2 + (x > 0) : 4 + (z > 0);
+};
+/**
+ * For every corner the first one that is like it: in the same cell of space, facing the same way, with the same color and material.
+ * letters: the largest cells for the corners of letters. six: look at the way it faces only roughly.
+ */
+function twinsOf({ position, normal, tint }, cell, { letters = cell, six = false } = {}) {
   const count = position.length / 3, low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < count * 3; i++) { low[i % 3] = Math.min(low[i % 3], position[i]); high[i % 3] = Math.max(high[i % 3], position[i]); }
   const least = Math.max(...high.map((h, a) => (h - low[a]) / 1023)), size = Math.max(cell, least), small = Math.max(Math.min(cell, letters), least);              // ten bits per axis have to be enough
-  const step = (i, a) => (position[i * 3 + a] - low[a]) / (tint[i * 4 + 3] === SIGN ? small : size) | 0, side = v => Math.round(v / 127) + 1;
+  const step = (i, a) => (position[i * 3 + a] - low[a]) / (tint[i * 4 + 3] === SIGN ? small : size) | 0;
   const cells = new Int32Array(count), kinds = new Int32Array(count), first = new Uint32Array(count);
   for (let i = 0, k = 0; i < count; i++, k += 4) {
     cells[i] = step(i, 0) | step(i, 1) << 10 | step(i, 2) << 20;
-    kinds[i] = side(normal[k]) | side(normal[k + 1]) << 2 | side(normal[k + 2]) << 4 | tint[k] >> 5 << 6 | tint[k + 1] >> 5 << 9 | tint[k + 2] >> 5 << 12 | tint[k + 3] << 15;
+    kinds[i] = facing(normal[k], normal[k + 1], normal[k + 2], six) | tint[k] >> 5 << 6 | tint[k + 1] >> 5 << 9 | tint[k + 2] >> 5 << 12 | tint[k + 3] << 15;
   }
   const bits = Math.ceil(Math.log2(count + 1)) + 1, slots = new Int32Array(1 << bits).fill(-1);
   for (let i = 0; i < count; i++) {                    // a hash table
@@ -73,35 +83,68 @@ function thin({ index, starts = [0, index.length] }, first) {
   return { index: left.subarray(0, n), starts: moved };
 }
 
-/** The same piece with shorter lists of triangles behind the first one, one for each of these cells. `lists` is how many numbers each of them has. */
-export function lighten(piece, cells) {
+const SLICES = 8, THICK = 1500, STEPS = 1024;          // a list with so many triangles is cut into slices, and its triangles are sorted this finely
+/**
+ * Sorts a list of triangles from one end of the shape to the other and cuts it into slices with as many triangles each. A shape can be as large as half a village, and the car stands in
+ * the middle of it. So the slices beside the picture can be left out. Returns nothing, or { starts, boxes }: where each slice begins, and between which corners it lies, six numbers each.
+ */
+function slice(index, position) {
+  const many = index.length / 3, low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  if (many < THICK) return null;
+  for (let i = 0; i < index.length; i++) for (let k = 0; k < 3; k++) { const v = position[index[i] * 3 + k]; if (v < low[k]) low[k] = v; if (v > high[k]) high[k] = v; }
+  const k = high[0] - low[0] > high[2] - low[2] ? 0 : 2, steps = new Uint16Array(many), from = new Uint32Array(STEPS + 1), sorted = new index.constructor(index.length);
+  for (let t = 0; t < many; t++) {
+    const middle = (position[index[t * 3] * 3 + k] + position[index[t * 3 + 1] * 3 + k] + position[index[t * 3 + 2] * 3 + k]) / 3;
+    steps[t] = Math.min(STEPS - 1, (middle - low[k]) / (high[k] - low[k]) * STEPS);
+    from[steps[t] + 1]++;
+  }
+  for (let i = 0; i < STEPS; i++) from[i + 1] += from[i];
+  for (let t = 0; t < many; t++) { const to = from[steps[t]]++ * 3; for (let c = 0; c < 3; c++) sorted[to + c] = index[t * 3 + c]; }
+  index.set(sorted);
+  const starts = Array.from({ length: SLICES + 1 }, (_, i) => Math.round(many * i / SLICES) * 3), boxes = new Float32Array(SLICES * 6);
+  for (let s = 0; s < SLICES; s++) {
+    const box = boxes.subarray(s * 6, s * 6 + 6).fill(Infinity, 0, 3).fill(-Infinity, 3);
+    for (let i = starts[s]; i < starts[s + 1]; i++) for (let c = 0; c < 3; c++) { const v = position[index[i] * 3 + c]; if (v < box[c]) box[c] = v; if (v > box[c + 3]) box[c + 3] = v; }
+  }
+  return { starts, boxes };
+}
+
+/** The same piece with shorter lists of triangles behind the first one, one for each of these cells. `lists` is how many numbers each of them has. still: it never moves, so its lists come in slices. */
+export function lighten(piece, cells, still) {
   const lists = [piece.index];
-  for (const cell of cells) lists.push(thin({ index: lists.at(-1) }, twinsOf(piece, cell, LETTERS)).index);
+  for (const cell of cells) lists.push(thin({ index: lists.at(-1) }, twinsOf(piece, cell, { letters: LETTERS })).index);
+  const slices = still ? lists.map(list => slice(list, piece.position)) : null;
   const lengths = lists.map(({ length }) => length), index = new piece.index.constructor(lengths.reduce((sum, n) => sum + n));
   let at = 0;
   for (const list of lists) { index.set(list, at); at += list.length; }
-  return { ...piece, index, lists: lengths };
+  return { ...piece, index, lists: lengths, slices };
 }
 
 /**
  * pieces: from unpackPieces, with what drawPiece in painter.js adds. facts: see factsOf in place.js.
- * cells: two sizes in meters. Corners this close become one, first for a place across the valley, then for the view from the air and for mirrors.
+ * cells: sizes in meters, from small to large. Corners this close become one: with the first size for a place across the valley, with the second for the view from the air and for mirrors, with the third for the far side of the island.
  * Returns a shape like the pieces, in island coordinates. Its triangles for the first size come first; `whole` is how many numbers they have.
- * starts: for both sizes where each piece begins, so that nobody has to draw a whole place who sees only a part of it.
+ * starts: for every size where each piece begins, so that nobody has to draw a whole place who sees only a part of it. walls: see findWalls in walls.js.
  */
-export function joinPieces(pieces, facts, [near, far]) {
-  const all = gather(pieces, facts), fair = thin(all, twinsOf(all, near)), rough = thin(fair, twinsOf(all, far)), whole = fair.index.length;
+export function joinPieces(pieces, facts, cells) {
+  const all = gather(pieces, facts), lists = [];
+  cells.forEach((cell, i) => lists.push(thin(lists.at(-1) ?? all, twinsOf(all, cell, { six: i > 1 }))));
+  const whole = lists[0].index.length, length = lists.reduce((sum, { index }) => sum + index.length, 0);
 
   // keep only the corners that are still in use
   const place = new Int32Array(all.position.length / 3).fill(-1), kept = [];
-  for (const { index } of [fair, rough]) for (const i of index) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
-  const joined = { whole, starts: [fair.starts, rough.starts.map(at => whole + at)], index: new (kept.length > 65535 ? Uint32Array : Uint16Array)(whole + rough.index.length) };
-  fair.index.forEach((i, k) => { joined.index[k] = place[i]; });
-  rough.index.forEach((i, k) => { joined.index[whole + k] = place[i]; });
+  for (const { index } of lists) for (const i of index) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
+  const joined = { whole, starts: [], walls: findWalls(pieces.filter((_, i) => facts[i].node === 'static')), index: new (kept.length > 65535 ? Uint32Array : Uint16Array)(length) };
+  let from = 0;
+  for (const { index, starts } of lists) {
+    joined.starts.push(starts.map(at => from + at));
+    index.forEach((i, k) => { joined.index[from + k] = place[i]; });
+    from += index.length;
+  }
   for (const name in LISTS) {
     if (!all[name]) continue;
-    const [List, size] = LISTS[name], from = all[name], to = joined[name] = new List(kept.length * size);
-    kept.forEach((i, n) => { for (let k = 0; k < size; k++) to[n * size + k] = from[i * size + k]; });
+    const [List, size] = LISTS[name], old = all[name], to = joined[name] = new List(kept.length * size);
+    kept.forEach((i, n) => { for (let k = 0; k < size; k++) to[n * size + k] = old[i * size + k]; });
   }
   return joined;
 }

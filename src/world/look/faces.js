@@ -1,7 +1,7 @@
 // Finds the faces of a model: triangles that lie in about one plane and hang together, such as one side of a house or one strip of a round pole.
 // For every face it decides which way a painter would pull the brush over it. Plain arrays only, because this runs in the background worker.
 import { tightest } from './hull.js';
-import { howOf } from './materials.js';
+import { howOf, PLACES } from './materials.js';
 
 const FLAT = .84;                                      // a neighbor belongs to a face if it bends less than about 33 degrees from the first triangle
 const TINY = .0012;                                    // square meters. Too small for a stroke of its own
@@ -35,14 +35,14 @@ function neighbors(corners, I) {
 /**
  * piece: see unpack.js. table: how each material is painted, see materials.js.
  * Returns { count, faces, start, order, way, coat }. faces: FACE.size numbers per face. Its triangles are order[start[f]] to order[start[f + 1] - 1].
- * way and coat belong to the underpainting: which way strokes run at every corner (4 bytes), and meters along and across them (2 floats).
+ * way and coat belong to the underpainting: which way strokes run at every corner (4 bytes), and how far it is along and across them (see PLACES).
  * home: the face of every triangle, or -1. flat, from, touch: see `flatten` and `neighbors`.
  * exact: faces with fewer square meters than this only get a rough box and direction, which is much faster.
  */
 export function findFaces({ position: P, index: I, tint: C }, table, exact = TINY) {
   const corners = P.length / 3, triangles = I.length / 3, flat = flatten(P, I), { from, touch } = neighbors(corners, I);
   const home = new Int32Array(triangles).fill(-1), done = new Uint8Array(triangles), order = new Uint32Array(triangles), start = [0], seen = new Int32Array(corners), corner = new Uint32Array(corners), owner = new Float32Array(corners);
-  const way = new Int8Array(corners * 4), coat = new Float32Array(corners * 2), F = FACE;
+  const way = new Int8Array(corners * 4), coat = new Int16Array(corners * 2), F = FACE;
   let faces = new Float32Array(1024 * F.size), count = 0, end = 0;
   for (let first = 0; first < triangles; first++) {
     if (done[first] || !(flat[first * 4 + 3] > 1e-7)) continue;
@@ -81,7 +81,7 @@ export function findFaces({ position: P, index: I, tint: C }, table, exact = TIN
       const v = corner[k], x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], u = x * dx + y * dy + z * dz, w = x * sx + y * sy + z * sz;
       if (u < u0) u0 = u; if (u > u1) u1 = u; if (w < w0) w0 = w; if (w > w1) w1 = w;
       if (area < owner[v]) continue;                   // a corner that several faces share belongs to the largest
-      owner[v] = area; coat[v * 2] = u; coat[v * 2 + 1] = w; way[v * 4] = dx * 127; way[v * 4 + 1] = dy * 127; way[v * 4 + 2] = dz * 127;
+      owner[v] = area; coat[v * 2] = Math.round(u * PLACES); coat[v * 2 + 1] = Math.round(w * PLACES); way[v * 4] = dx * 127; way[v * 4 + 1] = dy * 127; way[v * 4 + 2] = dz * 127;
     }
     if (area < TINY || u1 - u0 < .012 || w1 - w0 < .012) { end = begin; continue; }      // it keeps its place in the underpainting, but nobody paints it
     if ((count + 1) * F.size > faces.length) { const more = new Float32Array(faces.length * 2); more.set(faces); faces = more; }

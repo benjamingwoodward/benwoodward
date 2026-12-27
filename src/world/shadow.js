@@ -12,7 +12,7 @@ const SMALL = .24;                                     // meters: what moves and
 const TALL = 14;                                       // hardly anything on the island is higher than this above its ground
 const LIFT = .05;                                      // shadows start this many meters behind what throws them, so that surfaces do not shade themselves
 const FRESH = 4;                                       // sending a shape to the graphics card for the first time takes about as long as drawing it this many times
-const RICH = { triangles: 250000, objects: 40 }, PLAIN = { triangles: 25000, objects: 8 };       // of the large map per frame
+const RICH = { triangles: 250000, objects: 40 }, PLAIN = { triangles: 16000, objects: 8 };       // of the large map per frame
 const AHEAD = .5, HURRY = 5;                           // times as much: as long as nobody waits for the map, and at most when the sun has to wait for its shadows
 const DIM = .015;                                      // light weaker than this throws no visible shadow
 const NEAR = 45;                                       // meters around the car: once everything in there is drawn, a map can be used, and the rest follows
@@ -72,7 +72,7 @@ function makeCopies(culled) {
   return {
     scene, pairs,
     of(mesh) {
-      if (copies.has(mesh)) return copies.get(mesh);
+      if (copies.has(mesh)) { const known = copies.get(mesh); known.geometry = mesh.geometry; return known; }      // while it has slept it may have got a new one, see doze.js
       const copy = mesh.isInstancedMesh ? new T.InstancedMesh(mesh.geometry, many, 0) : new T.Mesh(mesh.geometry, paint);
       if (mesh.isInstancedMesh) Object.assign(copy, { instanceMatrix: mesh.instanceMatrix, count: mesh.count });
       copy.matrixWorld = mesh.matrixWorld;
@@ -113,12 +113,14 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
 
   const isSmall = ({ geometry }) => { if (!geometry.boundingSphere) geometry.computeBoundingSphere(); return geometry.boundingSphere.radius < SMALL; };
 
+  for (const { camera } of [shown, next]) camera.userData.rough = true;                       // only for places that throw the shadow of their one shape, because their pieces sleep: see joinedMesh in place.js
+
   /** Finds everything that throws a shadow. Glass and small detail do not. Returns what belongs into the large map. */
   const collect = () => {
     const list = ground.parts.map(still.of);
     for (const root of [world, car, ...casters]) root.traverse(object => {
-      const { moves, clear, fine, shadow } = object.userData;
-      if (!object.isMesh || clear || fine || shadow === false) return;
+      const { moves, clear, fine, asleep, stands, shadow } = object.userData;
+      if (!object.isMesh || clear || fine || asleep || shadow === false && !stands) return;
       if (root === car || moves && !isSmall(object)) moving.of(object); else if (!moves) list.push(still.of(object));
     });
     return list;
@@ -225,6 +227,8 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
   return {
     /** Something new stands on the island. */
     refresh() { news++; },
+    /** Some shapes have just gone. What is being drawn right now has to begin again without them. */
+    again() { if (job) { job = null; next.usable = false; news++; } },
     /** Are there shadows for a sun that stands there? */
     fit,
     /** Everything at once, for the first picture. */

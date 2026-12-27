@@ -2,7 +2,7 @@
 // in front of the camera are drawn, the far ones with fewer triangles. The file keeps triangles that are neighbors on the island together:
 // any stretch of it is one patch. Plain arrays, no three.js.
 
-const COUNT = 32;
+const COUNT = 64;
 const CELL = 1.5;                                      // meters: in the simple version of a patch, corners this close to each other become one
 const WIDE = 1024;                                     // more cells than there are in any direction
 

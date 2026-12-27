@@ -66,9 +66,9 @@ export async function createLook(stage) {
   // before anything is drawn: Safari can lose the graphics card over flat values when the last corner leads
   firstCornerLeads(renderer);
   // the leaves take longest to translate, so they do not wait until it is the trees' turn. If they fail, the trees hear of it
-  const width = frugal ? 1024 : 2048, leaves = makeBrushes(renderer, width, LEAF_SHAPE);
+  const width = frugal ? 1024 : 2048, leaves = makeBrushes(renderer, phone ? 1024 : width, LEAF_SHAPE);              // on a phone no leaf is ever larger than that
   leaves.catch(() => {});
-  const atlas = await makeBrushes(renderer, width), coat = makeCoat(renderer, atlas, frugal ? 512 : 1024), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
+  const atlas = await makeBrushes(renderer, width), coat = makeCoat(renderer, atlas, phone ? 512 : 1024), noise = noiseTable(), LIT = `${COMMON}${MIX}${ARRIVED}`;
   Object.assign(U, uniforms(), { uAtlas: { value: atlas.texture }, uNoise: { value: noise }, uCoatA: { value: coat.textures[0] }, uCoatB: { value: coat.textures[1] } });
 
   await pause();

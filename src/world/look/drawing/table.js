@@ -15,6 +15,7 @@ export const KIND = { edge: 0, soft: 1, plain: 2, axis: 3, note: 4 };
 export const SHORT = 16, CLOSE = 10;
 
 const FEW = 9000, SMALL = 40;                          // a table with fewer rows than that, or not so many meters wide, is not divided any more
+const SPARSE = 2400, WIDE = 130;                       // but one that is so many meters wide is, as long as it has so many rows: from everywhere on the island one is in the middle of it, and then all of it would be drawn
 
 /** A direction as a number: an octahedron folded flat, 6 bits for each of its two sides. Directions along x, y and z stay exact. */
 function fold([x, y, z]) {
@@ -102,19 +103,21 @@ export class LineTable {
   numbers() { return Uint32Array.from({ length: this.rows }, (_, i) => i); }
 
   /** Divides these rows into two groups, each for its own part of the island. Returns nothing if they are few enough, or close together. */
-  halves(some) {
+  halves(some, sparse = SPARSE, broad = WIDE) {
     const { floats } = this, { length } = some;
-    if (length < FEW) return null;
+    if (length < sparse) return null;
     // plain loops: for...of and filter() take four times as long on a fresh page, and there are a hundred thousand rows
     const [x, z] = [0, 2].map(k => {
       let low = Infinity, high = -Infinity, sum = 0;
       for (let n = 0; n < length; n++) { const v = floats[some[n] * ROW + k]; low = Math.min(low, v); high = Math.max(high, v); sum += v; }
       return { k, wide: high - low, middle: sum / length };
     }), { k, wide, middle } = x.wide > z.wide ? x : z;
-    if (wide < SMALL) return null;
+    if (wide < (length < FEW ? broad : SMALL)) return null;
     const less = new Uint32Array(length), more = new Uint32Array(length);
     let l = 0, m = 0;
     for (let n = 0; n < length; n++) if (floats[some[n] * ROW + k] < middle) less[l++] = some[n]; else more[m++] = some[n];
     return [less.subarray(0, l), more.subarray(0, m)];
   }
+  /** The numbers of all rows in groups. None of them has more than twice `sparse` rows, or it is less than `broad` meters wide. */
+  parts(sparse, broad, some = this.numbers()) { return this.halves(some, sparse, broad)?.flatMap(half => this.parts(sparse, broad, half)) ?? [some]; }
 }

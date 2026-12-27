@@ -43,7 +43,7 @@ function letGo() {
 }
 
 /** Turns unpacked arrays into a geometry. The painter adds way (where the strokes run) and coat (meters along and across them). whole, lists: see afar.js. */
-export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length, lists = [whole, index.length - whole] }, { lo, hi }) {
+export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index, whole = index.length, lists = [whole, index.length - whole], slices }, { lo, hi }) {
   const g = new T.BufferGeometry(), attribute = (array, size, normalized) => new T.BufferAttribute(array, size, normalized).onUpload(letGo);
   g.setAttribute('position', attribute(position, 3));
   g.setAttribute('normal', attribute(normal, 4, true));
@@ -53,19 +53,24 @@ export function geometryOf({ position, normal, tint, sky, lamp, way, coat, index
   if (way) g.setAttribute('way', attribute(way, 4, true));
   if (coat) g.setAttribute('coat', attribute(coat, 2));
   g.setIndex(attribute(index, 1));
-  Object.assign(g.userData, { whole: lists[0], lists });
+  Object.assign(g.userData, { whole: lists[0], lists, slices });
   chooseList(g, 0);
   g.boundingBox = new T.Box3(vector(lo), vector(hi));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere());
   return g;
 }
 
+/** What is left of a geometry while its piece sleeps, see doze.js: how large it is, and how long its lists are. */
+export function emptied({ boundingBox, boundingSphere, userData }) { return Object.assign(new T.BufferGeometry(), { boundingBox, boundingSphere, userData: { ...userData } }); }
+
 /** A shape can have shorter lists of triangles behind the first one, see lighten in afar.js. level: draws that one from now on, or the last one that is there. */
 export function chooseList(geometry, level) {
-  const { lists } = geometry.userData;
+  const { lists, slices } = geometry.userData;
+  geometry.userData.level = level;
   while (level > 0 && !lists[level]) level--;
-  geometry.setDrawRange(lists.slice(0, level).reduce((sum, n) => sum + n, 0), lists[level]);
-  geometry.userData.count = lists[level];
+  const from = lists.slice(0, level).reduce((sum, n) => sum + n, 0), count = lists[level];
+  geometry.setDrawRange(from, count);
+  Object.assign(geometry.userData, { from, count, cut: slices?.[level] });
 }
 
 /** Where every node of a place rests on the island. */
@@ -164,30 +169,41 @@ export function makePlace(name, entry, ground) {
 const picture = new T.Frustum(), view = new T.Matrix4(), around = new T.Box3();
 const lookThrough = ({ projectionMatrix, matrixWorldInverse }) => picture.setFromProjectionMatrix(view.multiplyMatrices(projectionMatrix, matrixWorldInverse));
 
-/** For a piece: outside the picture it has no triangles. ink: only this share of its triangles is there yet, because a pencil is drawing it, see acts.js. */
+/**
+ * For a piece: outside the picture it has no triangles. cut: a large one that stands still is drawn from the first to the last of its slices in the picture, see slice in afar.js.
+ * ink: only this share of its triangles is there yet, because a pencil is drawing it, see acts.js.
+ */
 function drawIfSeen(renderer, scene, camera) {
-  const { boundingBox, drawRange, userData: { count, ink = 1 } } = this.geometry;
+  const { boundingBox, drawRange, userData: { from, count, cut, ink = 1 } } = this.geometry;
   lookThrough(camera);
+  drawRange.start = from;
   drawRange.count = picture.intersectsBox(around.copy(boundingBox).applyMatrix4(this.matrixWorld)) ? Math.round(count * ink / 3) * 3 : 0;
+  if (!cut || !drawRange.count) return;
+  const { starts, boxes } = cut, outside = i => { around.min.fromArray(boxes, i * 6); around.max.fromArray(boxes, i * 6 + 3); return !picture.intersectsBox(around); };
+  let first = 0, end = starts.length - 1;
+  while (first < end && outside(first)) first++;
+  while (end > first && outside(end - 1)) end--;
+  drawRange.start = from + starts[first];
+  drawRange.count = starts[end] - starts[first];
 }
 
 /**
- * A whole place as one mesh, see afar.js. A camera with userData.rough = true gets the fewest triangles, others only from far away, see sight.js.
+ * A whole place as one mesh, see afar.js. It has several lists of triangles, one shorter than the other. userData.rough of the mesh says which one is drawn, see sight.js. A camera with userData.rough = true gets the second one.
  * Of its list it draws the stretch from the first to the last piece in the picture, but the car always as a whole.
  */
 function joinedMesh({ name, alone, box }, shape, pieces) {
-  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry), [whole, rough] = shape.starts;
+  const geometry = geometryOf(shape, { lo: box.min.toArray(), hi: box.max.toArray() }), mesh = new T.Mesh(geometry), sizes = shape.starts;
   const boxes = pieces.map(({ geometry: { boundingBox }, matrixWorld }) => boundingBox.clone().applyMatrix4(matrixWorld).expandByScalar(SLACK));
-  const outside = i => !alone && !picture.intersectsBox(boxes[i]);
+  const outside = (i, rough) => !alone && (!rough && !pieces[i].visible || !picture.intersectsBox(boxes[i]));       // sight.js knows which pieces stand behind the hill, but it only asks for the eye, not for a mirror
   mesh.name = 'joined';
-  mesh.userData = { place: name, node: 'static', afar: true, shadow: false, rough: false };                // its shadow would fall on its own pieces
+  mesh.userData = { place: name, node: 'static', afar: true, shadow: false, rough: 0, walls: shape.walls };                // its shadow would fall on its own pieces
   standStill(mesh);
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    const starts = camera.userData.rough || mesh.userData.rough ? rough : whole;
+    const starts = sizes[Math.min(camera.userData.rough ? 1 : mesh.userData.rough, sizes.length - 1)];
     let first = 0, end = pieces.length;
     lookThrough(camera);
-    while (first < end && outside(first)) first++;
-    while (end > first && outside(end - 1)) end--;
+    while (first < end && outside(first, camera.userData.rough)) first++;
+    while (end > first && outside(end - 1, camera.userData.rough)) end--;
     geometry.setDrawRange(starts[first], starts[end] - starts[first]);
   };
   return mesh;

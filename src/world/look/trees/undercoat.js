@@ -2,7 +2,8 @@
 // All plants are drawn with one call. The graphics card finds the place and the dress of each in the table of motion.js.
 //
 // Every plant is there twice: as a full shape for close by and as a simple one for far away. On the way from one to the other nothing jumps. First the
-// parts of the simple shape grow out of their hearts, hidden by the others, and then the parts of the full shape shrink into theirs.
+// parts of the simple shape grow out of their hearts, hidden by the others, and then the parts of the full shape shrink into theirs. Still farther away the
+// simple shape only keeps its largest parts. Nobody sees them go, because the strokes in front of them are broad by then.
 import * as T from 'three';
 import { RISEN } from '../drawing/rise.js';
 import { underMaterial } from '../under.js';
@@ -10,6 +11,7 @@ import { MOTION } from './motion.js';
 import { KIND, WIDEST } from './plant.js';
 
 const FULL = [18, 18, 40, 40], CHANGE = 6;             // meters, by quality level: up to here a plant has its full shape, and this long is the way to the simple one
+const LEAST = [70, 70, 140, 140];                      // meters, in the same way: from here on a plant only has the largest parts of its simple shape
 const EASE = 10;                                       // m/s: when the level changes, the border moves this fast
 const MIRRORED = 80;                                   // meters: trees farther away are not in the mirrored picture
 const CORNERS = 56000, TRIANGLES = 76000;              // of all individuals together
@@ -49,7 +51,7 @@ function geometryOf({ position, normal, tint, sky, way, coat, heart }, triangles
 export function makeUndercoat(kit, { uniforms }, room) {
   const change = new T.Vector3(), material = materialOf(kit, { ...uniforms, uChange: { value: change } }), nothing = new T.MeshBasicMaterial();     // change: where the driver's eye is, from above, and how far away the full shapes end
   const batch = new T.BatchedMesh(room * 2, CORNERS, TRIANGLES * 3, material), group = new T.Group(), shapes = new Map(), casters = new Map(), standing = [], eye = new T.Vector3();
-  let goal = FULL[3], rough = false;
+  let goal = FULL[3], least = LEAST[3], rough = false;
   batch.name = 'trees';
   batch.colorTexture = null;                           // see ../../ground.js
   for (const name of ['position', 'normal']) batch.geometry.setAttribute(name, new T.Float32BufferAttribute(3, 3));     // plants have both. Three.js would translate another shader for this batch while it is empty
@@ -60,8 +62,9 @@ export function makeUndercoat(kit, { uniforms }, room) {
 
   /** Chooses what is drawn. rough: for the mirrored picture. */
   const choose = () => {
-    for (const { number, away, sight } of standing) {
-      const seen = sight.visible && (!rough || away < MIRRORED);
+    for (const tree of standing) {
+      const { number, away, sight, shape } = tree, seen = sight.visible && (!rough || away < MIRRORED), few = away > least || rough;
+      if (few !== tree.few) { tree.few = few; batch.setGeometryIdAt(number * 2 + 1, few ? shape.least : shape.simple); }
       batch.setVisibleAt(number * 2, seen && away < change.z); batch.setVisibleAt(number * 2 + 1, seen && away > change.z - CHANGE);
     }
   };
@@ -72,7 +75,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
   };
 
   const learn = solid => {
-    if (!shapes.has(solid)) shapes.set(solid, { full: batch.addGeometry(geometryOf(solid, solid.index)), simple: batch.addGeometry(geometryOf(solid, solid.far)), shadow: new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(solid.position, 3)).setIndex(new T.BufferAttribute(solid.shadow, 1)) });
+    if (!shapes.has(solid)) shapes.set(solid, { full: batch.addGeometry(geometryOf(solid, solid.index)), simple: batch.addGeometry(geometryOf(solid, solid.far)), least: batch.addGeometry(geometryOf(solid, solid.least)), shadow: new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(solid.position, 3)).setIndex(new T.BufferAttribute(solid.shadow, 1)) });
     return shapes.get(solid);
   };
   /* The light sees the full shapes, without the stems of small plants. They hang in the scene without being visible, that is enough for shadow.js. */
@@ -95,7 +98,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
       const shape = learn(solid), number = standing.length;
       for (const geometry of [shape.full, shape.simple]) batch.setMatrixAt(batch.addInstance(geometry), matrix);
       cast(shape, matrix);
-      standing.push({ number, sight, x: matrix.elements[12], z: matrix.elements[14], away: 0 });
+      standing.push({ number, sight, shape, few: false, x: matrix.elements[12], z: matrix.elements[14], away: 0 });
       return number;
     },
     /** Call once per frame. */
@@ -105,7 +108,7 @@ export function makeUndercoat(kit, { uniforms }, room) {
       for (const tree of standing) { const dx = tree.x - eye.x, dz = tree.z - eye.z; tree.away = Math.sqrt(dx * dx + dz * dz); }
       choose();
     },
-    quality(level) { goal = FULL[level]; },
+    quality(level) { goal = FULL[level]; least = LEAST[level]; },
     dispose() {
       for (const mesh of group.children) mesh.dispose();                                      // the batch and all casters
       for (const { shadow } of shapes.values()) shadow.dispose();

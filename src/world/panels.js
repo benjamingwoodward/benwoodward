@@ -8,6 +8,8 @@ import { FONTS, GROUND, signFor, swing } from './signs.js';
 const NEAR = 50;                                       // meters between the car and a sign when it begins to load
 const LIVELY = 24, OFTEN = .08;                        // up to here signs may move, unless they have a reach of their own, and this many seconds lie between two of their pictures
 const SHARP = 330, PLAIN = 220, LEAST = 130;           // pixels per meter, on computers, on phones, and where memory is short
+const COARSER = .85;                                   // nobody sees that a photo has a little less than that
+const seenUpTo = ({ w, h }) => Math.max(NEAR * 1.3, 32 * Math.max(w, h));              // meters, larger signs from farther away. From twice as far the graphics card gets their room back
 const FULL = 6;                                        // light that counts as full in the baked models
 
 const vertexShader = /* glsl */`
@@ -58,9 +60,10 @@ function lampsOn(point, n, lamps) {
   return new T.Vector3(...sum.map(v => Math.sqrt(Math.min(v / FULL, 1))));
 }
 
+/** The next larger size takes four times the room, so a photo may be a little coarser than the sign that shows it. */
 async function loadPhoto({ srcset }, pixels) {
   const sizes = srcset.split(', ').map(one => one.split(' ')).map(([url, width]) => [url, parseInt(width)]);
-  const [url] = sizes.find(([, width]) => width >= pixels) ?? sizes.at(-1);
+  const [url] = sizes.find(([, width]) => width >= pixels * COARSER) ?? sizes.at(-1);
   return createImageBitmap(await download(url, answer => answer.blob()));                   // unpacked in the background
 }
 
@@ -93,7 +96,7 @@ export function makePanels({ stage, look, phone, frugal }) {
     mesh.matrix.copy(place.nodes[node].userData.rest ?? place.nodes[node].matrixWorld).invert().multiply(matrix);
     place.nodes[node].add(mesh);
     mesh.updateMatrixWorld(true);
-    if (!one.moves) stage.sight.watch(mesh, new T.Box3().setFromObject(mesh), Math.max(NEAR * 1.3, 32 * Math.max(w, h)));
+    if (!one.moves) stage.sight.watch(mesh, new T.Box3().setFromObject(mesh), seenUpTo(panel));
     return texture;
   }
 
@@ -106,7 +109,7 @@ export function makePanels({ stage, look, phone, frugal }) {
       const picture = await loadPhoto(photo, Math.min(w / share, 3) * density);
       const texture = hang(one, picture, corners ?? crop(photo.width / photo.height, w / h));
       texture.onUpdate = () => { texture.onUpdate = null; texture.source.data = null; picture.close(); };          // now the graphics card has it
-      return texture;
+      return one.texture = texture;
     }
     await Promise.all(FONTS.map(font => document.fonts.load(font)));
     const fine = sign.pixels ? Math.min(sign.pixels * density / SHARP / w, density) : density;
@@ -114,6 +117,16 @@ export function makePanels({ stage, look, phone, frugal }) {
     one.pen = canvas.getContext('2d');
     redraw(one);
     return one.texture = hang(one, canvas, whole);
+  }
+
+  /** Nobody can see it from here. When the car comes back, it hangs there again: the browser has kept its file. */
+  function takeDown(one) {
+    const { mesh, texture } = one;
+    stage.sight.forget(mesh);
+    mesh.removeFromParent();
+    for (const thing of [mesh.geometry, mesh.material, texture]) thing.dispose();
+    if (one.pen) one.pen.canvas.width = one.pen.canvas.height = 0;                             // Safari keeps the memory of a canvas for a while
+    Object.assign(one, { asked: false, mesh: null, texture: null, pen: null, shown: null });
   }
 
   function redraw(one) {
@@ -140,6 +153,7 @@ export function makePanels({ stage, look, phone, frugal }) {
         const early = !!soon && !one.moves && Math.hypot(point.x - soon.x, point.z - soon.z) < soon.reach;
         // it goes to the graphics card now, and not in the middle of a flight. If a file does not come, the board stays empty
         if ((far < NEAR || early) && !one.asked) open(one).then(texture => stage.renderer.initTexture(texture)).catch(() => {});
+        if (one.texture && far > 2 * seenUpTo(one.panel) && !early && !one.guest) takeDown(one);
         const lively = !!one.guest || far < (one.sign.reach ?? LIVELY);
         one.since = lively ? one.since + OFTEN : 0;
         now.since = one.since;

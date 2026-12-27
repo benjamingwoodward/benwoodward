@@ -145,6 +145,13 @@ void main() {
   o1 = vec4(vec2(n.x * vTurn.x - n.y * vTurn.y, n.x * vTurn.y + n.y * vTurn.x) * .5 + .5, t.b, t.a);
 }`;
 
+/** The picture that is being drawn into does not need its depth any more: that takes as much room as one of its colors. */
+function dropDepth(renderer) {
+  const gl = renderer.getContext(), depth = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+  gl.deleteRenderbuffer(depth);
+}
+
 /**
  * A coat of paint that can be tiled over any surface: hundreds of overlapping strokes that all run along x. The underpainting is made of it.
  * First picture: how far each point is from the middle of its own stroke (red, green), and two random numbers of that stroke (blue, alpha),
@@ -174,6 +181,7 @@ export function makeCoat(renderer, atlas, size = 1024) {
   renderer.setRenderTarget(target);
   renderer.clear();
   renderer.render(scene, new T.Camera());
+  dropDepth(renderer);
   renderer.setRenderTarget(null);
   renderer.setClearColor(before, alpha);
   strokes.dispose();

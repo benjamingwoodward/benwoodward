@@ -12,7 +12,7 @@ import { KIND, ROW } from './table.js';
 
 /** Where a table of lines is drawn. */
 export const SEEN = { everywhere: 0, near: 1, fromAir: 2 };
-const LEAST = .3;                                      // the lists never get shorter than this share of what they would be
+const LEAST = .12;                                     // the lists never get shorter than this share of what they would be
 const BARE = [48, 40, 32, 24, 16, 8];                  // meters around the eye: is any of this without lines, because all of it is painted?
 
 /** uniforms: those of the look, with uLine and uPaper (colors), uPx (see table.js), uGlow, uDrawn (how far the pen is), uSeen (see SEEN), and those of sheet.js. */

@@ -158,7 +158,7 @@ export function makeWater(kit) {
   const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LEAST, ABOVE, LAYERS, LEAN, EDGE })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${WATER}${GLINTS}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const flat = new T.Mesh(new T.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), under),
-    field = new Field(strokes, { sizes: SIZES, wide: .30, least: LEAST, low: 0, high: 0, edge: stage.ground.info.size / 2 + EDGE, land: stage.ground, wet: true, share: facing => enough(.55, facing, LEAN, LAYERS), aloft: 4 });
+    field = new Field(strokes, { sizes: SIZES, wide: .30, least: LEAST, low: 0, high: 0, edge: stage.ground.info.size / 2 + EDGE, land: stage.ground, wet: true, share: facing => enough(.55, facing, LEAN, LAYERS), aloft: 4, behind: stage.sight.behind });
   flat.name = 'water';
   field.group.name = 'water strokes';
   return { flat, field, dispose() { field.dispose(); for (const thing of [under, strokes, flat.geometry]) thing.dispose(); } };

@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { SIZED } from '../glsl.js';
 import { GLEAMS } from './gleams.js';
-import { TILE } from './materials.js';
+import { PLACES, TILE } from './materials.js';
 import { FIGURE, GLASS, METAL, NOTICED, SIGN } from './materials.js';
 
 const ISLETS = .594;                                   // from the middle of the island, as a share of its size. Out there are only the islets
@@ -30,7 +30,7 @@ attribute vec4 way; attribute vec2 coat; varying vec3 vWay; varying vec2 vCoat; 
 /* Is this less than 20 centimeters above a road? See earth.js for the maps. */
 bool onRoad(vec3 P) { vec2 at = vec2(P.x, -P.z) / uIsland + .5; return P.y < textureLod(uLand, at, 0.).x + .2 && textureLod(uWay, at, 0.).w > .8; }
 void main() {
-  carry(); vWay = mat3(modelMatrix) * way.xyz; vCoat = coat; vSlim = way.w; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+  carry(); vWay = mat3(modelMatrix) * way.xyz; vCoat = coat / ${PLACES.toFixed(1)}; vSlim = way.w; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
   #ifdef USE_INSTANCING
   vWay = mat3(modelMatrix * instanceMatrix) * way.xyz;
   #endif

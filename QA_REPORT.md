@@ -44,6 +44,15 @@ It runs the finished site together with its server part, with different settings
 - Words that a visitor sends stay words, also when they look like HTML.
 - It is right with no visits, with one, with only visits from before the drives were recorded, without JavaScript, and with a broken or missing store. Opening it costs the store three commands.
 
+## What the island asks of a phone: `npm run measure`
+
+It takes the first flight and then drives the whole road by itself, on a phone held upright, and looks at one picture at every ring and every 20 meters. It counts draw calls, triangles, brush strokes and the memory of the graphics card, and names the spots that ask for more than they should. The most that one picture may ask for: 150 draw calls, 400,000 triangles, 110,000 strokes and 190 MB. On the last run nothing was over the limit for calls and strokes, one spot was a megabyte over the one for memory, and three spots on the way into the Finnish town were over the one for triangles, with 491,000 at the most.
+
+What saves the most, and where it lives in the code:
+
+- From afar a place is one shape with fewer triangles (`src/world/afar.js`), and on phones its pieces give their memory back until the car comes closer (`src/world/doze.js`).
+- What stands behind the hill (`src/world/sight.js`) or behind a large wall (`src/world/walls.js`) is left out, and so are the parts of a large shape that are beside the picture (`slice` in `src/world/afar.js`).
+
 ## What these checks do not cover
 
 - The drive itself, and how fast it runs on real phones and graphics cards.

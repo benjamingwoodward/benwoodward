@@ -190,7 +190,7 @@ export async function makeGround(kit) {
     uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${WET_COAT}${GUSTS}${UNDER}`,
     vertexShader: GLSL.LIT + CORNERS,
   });
-  const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: stage.ground.info.hhi, edge: stage.ground.info.size / 2, land: stage.ground });
+  const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: stage.ground.info.hhi, edge: stage.ground.info.size / 2, land: stage.ground, behind: stage.sight.behind });
   field.group.name = 'ground strokes';
   stage.groundMesh.material = under;
   return {

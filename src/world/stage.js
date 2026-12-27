@@ -5,6 +5,7 @@
 // and in a second round the brush strokes for both, if the look paints.
 import * as T from 'three';
 import { makeCar, wheelsOf } from './car.js';
+import { makeDoze } from './doze.js';
 import { download } from './download.js';
 import { makeEvents } from './events.js';
 import { makeFiles } from './files.js';
@@ -18,7 +19,9 @@ import { makeSight } from './sight.js';
 
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
-const CELLS = [.12, .4], PHONE_CELLS = [.2, .5], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
+const SMALLER = ['color', 'shore'], GRAY = ['shore'];  // of which of them somebody wants smaller versions, and which are gray. All others would only fill the memory with that
+const HALF = ['lamps'];                                // so soft that a phone needs only every second pixel
+const CELLS = [.12, .4], PHONE_CELLS = [.2, .5, 1], CAR_CELLS = [.06, .15];      // how much simpler a place is from afar, see afar.js. The car also throws its shadow with that shape
 const SHORT = { animals: [.04], props: [.05] };  // the same up close, for weak devices. Only where it saves much, and never where there are letters: nobody could read them any more
 const THIN = [.08, .3];                                // the same for the designers' places, but only from some way off and from farther away, see sight.js
 const SCATTERED = 90;                                  // meters: rocks and signposts stand all over the island, so some are always near. As one shape they would be of no use
@@ -33,13 +36,20 @@ const PATIENCE = 4000, DOUBT = 100;                    // so often the graphics 
 const json = url => download(url, answer => answer.json());
 
 /** A picture used as data: no color conversion. It covers the whole map, north up. The page forgets it as soon as the graphics card has it. */
-async function picture(url) {
-  const image = new Image();
+async function picture(url, smaller, gray, half) {
+  let image = new Image();
   image.src = URL.createObjectURL(await download(url, answer => answer.blob()));
   await image.decode();
   URL.revokeObjectURL(image.src);
+  if (half) {
+    const { width, height } = image, less = Object.assign(document.createElement('canvas'), { width: width / 2, height: height / 2 });
+    less.getContext('2d').drawImage(image, 0, 0, less.width, less.height);
+    image = less;
+  }
   const texture = new T.Texture(image);
-  texture.colorSpace = T.NoColorSpace; texture.minFilter = T.LinearMipmapLinearFilter; texture.anisotropy = 4; texture.needsUpdate = true;
+  texture.colorSpace = T.NoColorSpace; texture.needsUpdate = true;
+  if (smaller) texture.anisotropy = 4; else { texture.minFilter = T.LinearFilter; texture.generateMipmaps = false; }
+  if (gray) texture.format = T.RedFormat;
   texture.onUpdate = () => { texture.source.data = null; texture.onUpdate = null; };
   return texture;
 }
@@ -157,19 +167,24 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const far = name => { const { x, z } = carModel.group.position, away = distanceTo(index.places[name], x, z); return Math.min(away, toured.get(name) ?? Infinity); };
   /** Small numbers go first. It is asked again and again, because the car moves. */
   const urgencyOf = (name, kind) => () => name === CAR ? -2 : LATER[kind] + far(name);
+  /** What a helper has to know about one file of a place, see worker.js. */
+  const jobOf = (name, part, copies) => {
+    const entry = index.places[name], { file, pieces } = entry[part];
+    return { url: `${base}/${file}`, pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), light: SHORT[name] ?? (part === 'big' && name.startsWith('ch_') ? THIN : undefined) };
+  };
   /** Loads one file of a place, 'big' or 'fine', and unpacks it. Some places have no shapes, because they are only a list of trees. */
   const loadPart = async (name, part) => {
     const entry = index.places[name], file = entry[part];
     if (!file) return [];
     const join = part === 'big' && (name === CAR ? CAR_CELLS : !entry.alone && (name.startsWith('ch_') && name !== 'ch_between' || !isScattered(entry)) && (phone ? PHONE_CELLS : CELLS)), copies = name === CAR ? { wheel: wheelsOf(entry) } : {};
-    const arrays = await files.load({ url: `${base}/${file.file}`, pieces: file.pieces, step: entry.step, facts: factsOf(name, entry, part, { phone, copies }), join, light: SHORT[name] ?? (part === 'big' && name.startsWith('ch_') ? THIN : undefined) }, urgencyOf(name, part));
+    const arrays = await files.load({ ...jobOf(name, part, copies), join }, urgencyOf(name, part));
     loaded += file.bytes;
     return arrays;
   };
   const landing = files.load({ url: `${base}/${index.land.file}`, land: index.land, info, places: index.places, phone }, () => -3);
   const big = Object.fromEntries(names.map(name => [name, loadPart(name, 'big').then(arrays => { if (arrays.length) count(index.places[name].big); return arrays; })]));
   for (const promise of Object.values(big)) promise.catch(() => {});  // load() below deals with what is missing
-  const [[{ island, ...land }], ...pictures] = await Promise.all([landing, ...Object.values(MAPS).map(file => picture(`${base}/${file}.webp`))]);
+  const [[{ island, ...land }], ...pictures] = await Promise.all([landing, ...Object.entries(MAPS).map(([key, file]) => picture(`${base}/${file}.webp`, SMALLER.includes(key), GRAY.includes(key), phone && HALF.includes(key)))]);
   count(index.land);
   loaded += index.land.bytes;
 
@@ -197,14 +212,18 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   let weak = false;                                    // draw the shorter ones?
   let paintNext = null;                                // what to do with a new part, once the look has begun to paint
 
+  /* Only on phones: places far away give their memory back. */
+  const doze = phone ? makeDoze({ known: known.filter(({ name }) => name !== CAR), car: carModel.group, toured: name => toured.has(name), unpack: ({ name }) => files.load({ ...jobOf(name, 'big'), again: true }, urgencyOf(name, 'big')), tell: (place, awake) => tell(awake ? 'wakes' : 'sleeps', place) }) : null;
+
   /** Lets the look dress a part and then shows it. One after the other and piece by piece, so that no frame has too much to do. */
   let queue = Promise.resolve();
   const show = (part, dress) => queue = queue.catch(() => {}).then(async () => {
     if (!isCopied(part.place)) await dress(part);
+    if (!part.fine && !part.place.alone) doze?.arrive(part.place);
     if (!part.fine && !part.place.alone) world.add(part.place.group);     // not sooner: the shadow draws all that is in the world, and then the numbers that the look still needs would be gone, see letGo in place.js
     let load = 0;
     for (const mesh of part.models) {
-      load += mesh.geometry.index.count / 3;
+      load += (mesh.geometry.index?.count ?? 0) / 3;
       if (load > AT_ONCE) { await breathe(); load = 0; }
       mesh.visible = true;
       if (part.place.alone) continue;
@@ -279,8 +298,11 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
      * 'missing' (name): a file did not come, the world goes on without it. 'planted': some trees stand, which come later than the shapes
      * around them. The look has to tell that. 'stirs' (seconds): something changes although nothing moves, so there should be as many pictures
      * as the device can draw, see pace.js. Whoever lets a color fade or a line grow has to tell that.
+     * 'sleeps' and 'wakes' (place): its pieces have gone, or are back again, see doze.js.
      */
     on, tell,
+    /** Call once per frame. */
+    rest(dt) { doze?.update(camera.position, dt); },
     /**
      * Builds the big shapes of all places. dress(part) comes from the look. Resolves when the car is there: that is enough for a first
      * picture, the others join when they come. `near` resolves when all places around the car are there, `complete` when there are no more.

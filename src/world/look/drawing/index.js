@@ -28,6 +28,7 @@ import { LineTable } from './table.js';
 
 const DRAW = 1.8, DRAW_PLAN = 4, WRITE = 4;            // seconds in which the lines of a place draw themselves, those on the ground, and in which the notes are written
 const LATE = .3;                                       // seconds in which a place gets its lines on the sheet, when it comes after the visit has begun. Its windows are lit at once
+const PLAN = [800, 90];                                 // the plan is shown in several parts: one with more pieces of line than that is divided again, as long as it is so many meters wide
 const PAUSE = 4;                                       // milliseconds that a picture may wait for lines which nobody can see yet
 const LIGHTS = 3;                                      // seconds until the drawing glows, after it has taken the place of the one on the page
 const ROOM = [12000, 22000, 60000, Infinity];          // about so many pieces of line at most, by quality level
@@ -46,7 +47,7 @@ export function makeDrawing({ stage, U }) {
   Object.assign(U, arrival.uniforms, sheetUniforms(T), { uGlow: { value: new T.Vector3(.42, .70, 1.15) }, uDrawn: { value: 1 }, uSeen: { value: 0 }, uHalo: { value: 1 }, uStands: { value: 0 } });
   const rise = makeRise(U, calm);
 
-  const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), eye = new T.Vector3(), pens = [];
+  const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), pens = [];
   let dense = 1, room = Infinity, complete = false, begun = false, flat = 1;
   let early = new LineTable(4096);                     // all lines of the landscape, until the visit begins
   const work = [];                                     // the small steps in which lists are made of them
@@ -81,7 +82,9 @@ export function makeDrawing({ stage, U }) {
 
   const lettering = new LineTable();
   noteIsland(lettering);
-  show(ground.survey.plan, group, DRAW_PLAN, SEEN.everywhere, false, 0);
+  // The plan is one drawing, but in several parts. On the road most of it lies behind the driver, or is painted already.
+  const plan = new LineTable().append(ground.survey.plan);
+  for (const some of plan.parts(...PLAN)) show(plan.done(some), group, DRAW_PLAN, SEEN.everywhere, false, 0);
   const notes = show(lettering.done(), group, WRITE, SEEN.everywhere, false, 0);
 
   return {
@@ -128,15 +131,15 @@ export function makeDrawing({ stage, U }) {
     finish() { complete = begun = true; },
     /** Call once per frame before the picture is drawn. Returns how many pieces of line are in it. */
     update(camera, dt) {
-      eye.setFromMatrixPosition(camera.matrixWorld);
-      if (early && (begun || eye.y < HIGH)) { const all = early; early = null; work.push(() => divide(all, 1)); }
-      const most = eye.y < LOW ? Infinity : begun ? 3 * PAUSE : PAUSE;                     // a flight that begins right now cannot stand still for all of it
+      const high = stage.aloft();                                                           // not above the sea: the end of the road is higher up than the sheet begins
+      if (early && (begun || high < HIGH)) { const all = early; early = null; work.push(() => divide(all, 1)); }
+      const most = high < LOW ? Infinity : begun ? 3 * PAUSE : PAUSE;                     // a flight that begins right now cannot stand still for all of it
       for (const start = performance.now(); work.length && performance.now() - start < most;) work.shift()();
-      for (const pen of pens) pen.drawn = Math.min(Math.max(pen.drawn + (pen === notes && eye.y < HIGH ? -2 * dt : complete ? pen.seconds : dt) / pen.seconds, 0), 1);
+      for (const pen of pens) pen.drawn = Math.min(Math.max(pen.drawn + (pen === notes && high < HIGH ? -2 * dt : complete ? pen.seconds : dt) / pen.seconds, 0), 1);
       complete = false;
       notes.mesh.visible = notes.drawn > 0 && U.uView.value.x > U.uView.value.y;           // an upright sheet has no room for them
       if (begun) flat = calm ? 0 : Math.max(flat - dt / LIGHTS, 0);
-      updateSheet(U, eye.y, U.uPx.value, flat);
+      updateSheet(U, high, U.uPx.value, flat);
       arrival.update(dt); next.update(dt); rise.update(dt);
       return ribbons.update(camera, U.uPx.value, arrival, dense, room);
     },

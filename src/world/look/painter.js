@@ -13,10 +13,10 @@ export { dice, FAR, islandFacts, rgb, Strokes };
 const LEAST_AREA = SMALL * SMALL / 2, FINEST = .004;   // square meters. A face has to have more than this to get strokes, and one that is painted with a fine brush more than the second
 const BEFORE = .25;                                    // meters: what is farther from a piece does not stand in front of it
 
-/** What the background worker calls first, together with the shapes: how the underpainting runs, and the lines of the drawing. facts: see factsOf in ../place.js. */
-export function drawPiece(piece, { place, number, fine }) {
+/** What the background worker calls first, together with the shapes: how the underpainting runs, and the lines of the drawing. facts: see factsOf in ../place.js. again: the lines are there already. */
+export function drawPiece(piece, { place, number, fine }, again = false) {
   const { way, coat } = findFaces(piece, tableOf(place));
-  return { way, coat, lines: fine ? null : findLines(piece, number + 1, way) };
+  return { way, coat, lines: fine || again ? null : findLines(piece, number + 1, way) };
 }
 
 /** The strokes of all pieces in a file, as crowd.js wants them. facts: see factsOf in ../place.js. island: from islandFacts. */

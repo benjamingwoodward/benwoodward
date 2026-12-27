@@ -15,6 +15,7 @@ npm run test:page       # checks the finished homepage, and the page for wrong a
 npm run test:paint      # checks that no brushstroke is black, on four kinds of graphics cards
 npm run test:visitors   # checks the private visitors page, with made-up visits
 npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
+npm run measure         # drives the whole road and counts what its pictures ask of a phone
 ```
 
 They need Node 22.18 or newer: some scripts read TypeScript files directly.

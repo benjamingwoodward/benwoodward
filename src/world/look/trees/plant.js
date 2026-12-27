@@ -21,6 +21,7 @@ export const within = (wide, long, grow = 4) => ({ grow, wide, long, longer: .75
 const CELL = 5;                                        // meters: strokes this close together are drawn or skipped as a group, see ../chunks.js
 /** Meters: no corner of the dark shape is farther from the heart of its part, along each axis. */
 export const WIDEST = 2;
+const MOST = .65;                                      // a tree on the other side of the island keeps so much of the surface of its dark shape, in its largest parts
 
 /** What a stroke belongs to. The shader treats each kind in its own way (see motion.js). */
 export const KIND = { wood: 0, leaf: 1, needle: 2, snow: 3, ground: 4, flower: 5 };
@@ -129,17 +130,30 @@ export class Plant {
     if (!hidden && !near && kind !== KIND.snow) for (const f of BALLS[0].faces) this.solid.far.push(...f.map(i => rows[i]));
   }
 
+  /** Of these triangles the ones in the largest parts, until they are such a share of the whole surface. A quarter of the parts is enough for more than half of it. */
+  largest(triangles, share) {
+    const { position, heart } = this.solid, parts = new Map(), corner = i => position.slice(i * 3, i * 3 + 3);
+    let all = 0, sum = 0;
+    for (let i = 0; i < triangles.length; i += 3) {
+      const three = triangles.slice(i, i + 3), [a, b, c] = three.map(corner), key = add(a, heart.slice(three[0] * 3, three[0] * 3 + 3)).map(v => v.toFixed(2)).join(), area = Math.hypot(...cross(add(b, a, -1), add(c, a, -1)));
+      const part = parts.get(key) ?? { area: 0, list: [] };
+      part.area += area; part.list.push(...three); all += area;
+      parts.set(key, part);
+    }
+    return [...parts.values()].sort((a, b) => b.area - a.area).filter(({ area }) => { const wanted = sum < all * share; sum += area; return wanted; }).flatMap(({ list }) => list);
+  }
+
   /** One line of the drawing. weight: 1 axis, .6 outline, .3 fine. */
   line(a, b, weight) { this.lines.push([...a, ...b, weight]); }
 
   /** The finished plant as plain arrays, so that a background worker can hand it over. */
   finish() {
-    const { position, normal, tint, sky, way, coat, heart, index, fine, far, hidden } = this.solid, all = [...index, ...fine], four = (list, Numbers, k) => { const out = new Numbers(list.length / 3 * 4); list.forEach((v, i) => { out[(i / 3 | 0) * 4 + i % 3] = Math.round(v * k); }); return out; };
+    const { position, normal, tint, sky, way, coat, heart, index, fine, hidden } = this.solid, all = [...index, ...fine], far = this.solid.far.length ? this.solid.far : all.slice(0, 3), four = (list, Numbers, k) => { const out = new Numbers(list.length / 3 * 4); list.forEach((v, i) => { out[(i / 3 | 0) * 4 + i % 3] = Math.round(v * k); }); return out; };
     return {
       height: this.height, lines: this.lines, strokes: this.strokes.finish({ cell: CELL }),
       solid: all.length ? {
         position: Float32Array.from(position), normal: four(normal, Int8Array, 127), way: four(way, Int8Array, 127), tint: four(tint, Uint8Array, 1), heart: four(heart, Int8Array, 127 / WIDEST), coat: Float32Array.from(coat),
-        sky: Uint8Array.from(sky, v => Math.max(0, Math.min(255, v * 255))), index: Uint16Array.from(all), far: Uint16Array.from(far.length ? far : all.slice(0, 3)), shadow: Uint16Array.from([...index, ...hidden]),
+        sky: Uint8Array.from(sky, v => Math.max(0, Math.min(255, v * 255))), index: Uint16Array.from(all), far: Uint16Array.from(far), least: Uint16Array.from(this.largest(far, MOST)), shadow: Uint16Array.from([...index, ...hidden]),
       } : null,
     };
   }

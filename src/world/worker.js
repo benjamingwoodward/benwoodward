@@ -27,22 +27,23 @@ const buffersOf = value => (ArrayBuffer.isView(value) ? [value.buffer] : value &
  *   { url, land, info, places, phone }   the ground, what the painter has to know about the whole island, and what the look has to know about the land
  *   { url, pieces, step, facts, join, light }   the shapes of a place, with the lines of the drawing. join: one more, all of them together.
  *                                        light: each with shorter lists of triangles too, for these sizes. For both see afar.js
+ *   { ..., again: true }                 the same shapes once more, without the lines, see doze.js
  *   { ..., facts, island, paint: true }  the brush strokes for the same shapes
  *   { sky } or { plant }                 one of the painted skies, see skies.js, or one tree or flower, see species.js
  * facts: what the painter should know about each piece, see factsOf in place.js. island: comes from the first of these jobs.
  * `inTurn(get)` calls get(), which downloads a file, when its turn has come.
  */
-export async function work({ url, land, info, places, phone, pieces, step, facts, join, light, island, paint, ...others }, inTurn = get => get()) {
+export async function work({ url, land, info, places, phone, pieces, step, facts, join, light, again, island, paint, ...others }, inTurn = get => get()) {
   for (const name in CHORES) if (others[name]) return [CHORES[name](...others[name])];
-  const bytes = await inTurn(() => download(url, unzip, { cache: paint ? 'force-cache' : 'default' }));       // for its paint a file is needed again, and the browser still has it
+  const bytes = await inTurn(() => download(url, unzip, { cache: paint || again ? 'force-cache' : 'default' }));       // then the file is needed a second time, and the browser still has it
   if (land) {
     const ground = unpackLand(bytes, land, info);
     return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground, places) }];
   }
   const shapes = unpackPieces(bytes, pieces, step);
   if (paint) return painter.paintPart(shapes, facts, island);
-  const drawn = shapes.map((shape, i) => ({ ...shape, ...painter.drawPiece(shape, facts[i]) }));
-  return [...light ? drawn.map(piece => lighten(piece, light)) : drawn, ...join ? [joinPieces(drawn, facts, join)] : []];
+  const drawn = shapes.map((shape, i) => ({ ...shape, ...painter.drawPiece(shape, facts[i], again) }));
+  return [...light ? drawn.map((piece, i) => lighten(piece, light, facts[i].node === 'static')) : drawn, ...join ? [joinPieces(drawn, facts, join)] : []];
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {

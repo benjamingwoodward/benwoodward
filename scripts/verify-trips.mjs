@@ -320,10 +320,10 @@ await check("Time in which the computer sleeps, or nobody is there, does not cou
 await check("It also tells how far the story is read, and which photos are seen", async () => {
   await page.locator(".opening > .word").click();
   await page.locator("#arctic").scrollIntoViewIfNeeded();
-  await page.locator('#arctic a[href*="reindeer"]').click();
+  await page.locator('#story a[href*="reindeer"]').click();
   await page.keyboard.press("ArrowRight");
   const { trip } = await later();
-  assert.deepEqual(trip.photos, ["reindeer", "snow"]);
+  assert.deepEqual(trip.photos, ["reindeer", "billboard"]);        // the next one in the short story
   assert.ok(trip.read > .2 && trip.read < 1, `${trip.read}`);
 });
 
