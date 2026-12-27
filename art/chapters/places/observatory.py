@@ -88,12 +88,12 @@ with K.at(*C, 43, 9):
             [K.box(.10, .09, .04, at=(-.62 + i * .135, -.30 + i * .055, .01), rot=(0, 0, 20), col='blue', b=0) for i in range(3)]                                 # and the first piece of a way to it
         K.cyl(.055, .13, at=(DX + .82, 2.12, 1.24), col='white', n=10, b=0); K.box(2.36, .24, .07, at=(DX - .23, 2.16, 1.19), col='oak', m='wood', b=0)
         K.box(.07, .07, .62, at=(DX - 1.06, 2.2, 1.24), col='char', b=0); K.cyl(.19, .24, at=(DX - 1.06, 2.12, 1.76), r2=.09, col='lamp', glow=1, n=10, b=0); K.lamp(DX - .8, 1.2, 1.9, r=5, p=1.4); K.lamp(DX + .5, 1.1, 2.2, r=4.5, p=1.0)
+        K.figure(DX - .10, .78, 180, z=.06, pose='leans', **{**blocks.YOU, 'top': 'sweater', 'trousers': '#46557f'}, hands=((-.14, -.48, .90), (.17, -.45, .88)), holds=[('pencil', -1)])      # still drawing
         with K.at(DX + .95, .35, .06, 140): K.box(.44, .42, .05, at=(0, 0, .44), col='walnut', m='wood', b=.01); K.box(.44, .05, .5, at=(0, .2, .46), rot=(-6, 0, 0), col='walnut', m='wood', b=.01); [K.box(.04, .04, .44, at=(x, y, 0), col='char', b=0) for x in (-.18, .18) for y in (-.17, .17)]
         K.box(4.6, 1.9, .02, at=(-1.2, -.5, .06), col='terracotta', m='cloth', b=0)
     K.box(1.0, .84, 5.0 - FLOOR + .9, at=(1.9, 3.03, -.9), col='granite', m='stone', b=.05, seg=1); K.box(1.12, .96, .12, at=(1.9, 3.03, 4.66), col='char', b=.02)      # chimney, 5 m: the rock stays higher
     K.solid(-1.35, 0, W - 2.6, D, h=6); K.solid(W / 2 - .7, 0, 1.6, D, h=6); K.solid(2.9, .9, 3.2, D - 1.8, h=6); K.solid(1.9, 3.03, 1.0, .9, h=6); K.solid(0, -4.4, 12.0, 3.4, h=2)
     P.bench(K, 2.6, at=(-3.6, -5.2, FLOOR + .06), rz=0, col='oak', legs='char')                                     # room for more than one
-    K.figure(-2.95, -5.22, 0, z=FLOOR + .06, pose='draws', **{**blocks.YOU, 'top': 'jacket', 'trousers': '#46557f'}, holds=[('board', 1, dict(at=(.0, -.33, .74), nod=66, size=(.40, .30))), ('pencil', -1)])      # still drawing
     for i in range(5): K.cyl(.13, .95, at=(5.6, -1.6 + i * .30, FLOOR + .19), rot=(0, 90, 0), mid=True, col='bark', n=8, b=0); K.cyl(.13, .95, at=(5.6, -1.45 + i * .30, FLOOR + .42), rot=(0, 90, 0), mid=True, col='bark', n=8, b=0) if i < 4 else None      # firewood
     LAMP = K.point(5.4, -5.9, FLOOR + 1.25); print('inside: shelf eye', K.point(1.3, -1.9, FLOOR + 1.6), 'look', K.point(-2.2, 2.2, FLOOR + 1.1), '| desk eye', K.point(2.7, -1.1, FLOOR + 1.98), 'look', K.point(3.3, 2.2, FLOOR + 1.36))
     K.box(.10, .10, 1.2, at=(5.4, -5.9, FLOOR), col='char', b=.01); K.box(.30, .30, .05, at=(5.4, -5.9, FLOOR + 1.52), col='char', b=0); K.box(.24, .24, .05, at=(5.4, -5.9, FLOOR + 1.18), col='char', b=0)

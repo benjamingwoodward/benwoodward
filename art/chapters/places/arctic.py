@@ -116,11 +116,9 @@ with K.at(DX, DY, FLOOR, rz=CR + 180):                         # front (-y) look
                 for u in (m - (u1 - u0) / 2 * thin, m + (u1 - u0) / 2 * thin): p = o + R @ Vector((u * w, -d, 0)); V.append((u * w, -d, snow_at(p.x, p.y) + .035 - o.z))
             K.mesh(V, [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(n)], col='#ffdca6', m='snow', glow=.34, smooth=180)
         K.lamp(0, -.5, 1.5, 10, 'lamp', 2.4, .02, 0)
-    with K.part('host', 0, -.20, .02), K.at(k=.98):             # who lives there stands in front of the light, so they are dark from head to foot. A thick cardigan, wool socks, and both hands on a cup of coffee
-        for s in (-1, 1): K.box(.16, .28, .12, at=(s * .11, -.04, 0), col='#8c5a3c', b=.04, m='cloth'); K.tube([(s * .11, 0, .08), (s * .10, 0, .80)], .085, col='#2a2d36', n=7, m='cloth')
-        K.lathe([(0, .66), (.25, .68), (.27, .95), (.25, 1.25), (.13, 1.42), (0, 1.43)], col='#6b3f33', m='cloth', n=12)
-        for s in (-1, 1): K.tube([(s * .22, 0, 1.28), (s * .32, -.10, 1.02), (s * .07, -.29, 1.02)], .07, col='#6b3f33', n=6, m='cloth')
-        K.cyl(.05, .10, at=(0, -.31, .99), col='white', n=10, b=.01); K.ball(.14, at=(0, 0, 1.56), col='#a8643f', n=2); K.ball(.15, at=(0, .04, 1.61), k=(1, 1, .8), col='#b9b2a6', n=2)
+    with K.part('host', 0, -.20, .02):             # who lives there stands in front of the light, in a thick cardigan and wool socks, with both hands on a cup of coffee
+        K.figure(0, 0, z=0, k=.94, pose='gives', top='coat', hem=-.26, open=True, col='#b5533c', under='#f3e4c8', legs='bare', trousers='#7d86a6', shoes='#e9dcc4', hair='bun', color='grey', skin='light', collar='#8f3f33', hip=(.02, 0, .885), pelvis=(0, 0, -3), chest=(0, 3, 3), head=(6, 4, 7),
+                 feet=((-.10, -.02, 0, -10, 0), (.12, .02, 0, 12, 0)), hands=((-.05, -.27, 1.13), (.06, -.27, 1.12)), grip=((.5, -.6, .5), (-.5, -.6, .5)), out=1.3, holds=[('cup', -1, dict(col='#f7f2e6'))])
 K.solid(CX - .55, CY - .6, 3.0, 3.0, 3)
 # the stop, second by second: 0 to 2.3 the wide view, they come to the door; 1.9 three knocks, small ones. Then nothing, for two long seconds, while the picture moves in. 3.9 the latch, the door opens by a hand,
 # and somebody looks at them; 4.8 it opens all the way, and the northern lights rise; 7 they are let in. It stays open while the camera is there. Who prefers less motion sees second SEEN of it

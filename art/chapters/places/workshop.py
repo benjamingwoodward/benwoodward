@@ -419,5 +419,5 @@ def slim(small, back):
     print('left out', int(go.sum()), 'small triangles')
 slim(.23, .55)
 # ---------------------------------------------------------------- the one who drew it, ten years old
-x, y = -26.3, 112.1; K.figure(x, y, facing(x, y, -17.5, 113.4), k=.92, kid=.35, pose='ground', **{**blocks.YOU, 'top': 'sweater', 'hood': 1}, head=(0, -14, 4), hands=((-.15, -.36, .40), (.18, -.30, .36)), holds=[('board', 1, dict(at=(.02, -.36, .33), nod=48, size=(.40, .30))), ('pencil', -1)]); K.solid(x, y, 1.2, h=2)
+x, y = -22.4, 110.1; K.figure(x, y, facing(x, y, -14.8, 111.4), k=.92, kid=.35, pose='ground', **{**blocks.YOU, 'top': 'sweater', 'hood': 1}, head=(0, -14, 4), hands=((-.15, -.36, .40), (.18, -.30, .36)), holds=[('board', 1, dict(at=(.02, -.36, .33), nod=48, size=(.40, .30))), ('pencil', -1)]); K.solid(x, y, 1.2, h=2)
 print('moving parts', len(K.nodes) - 1, list(K.nodes)); K.save()
