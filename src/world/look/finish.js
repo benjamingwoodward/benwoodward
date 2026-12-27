@@ -1,19 +1,19 @@
 // The last step: a soft glow around the brightest paint, the weave of the canvas, a gentle grade, and less light where words stand.
 import * as T from 'three';
 import { drawable, smaller } from './drawable.js';
-import { GRADED } from './grade.js';
+import { GRADED, MISTY } from './grade.js';
 import { makeShade, SHADED } from './shade.js';
 
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-/* Keeps only what is brighter than paint can be: lamps and windows. A pixel that is "not a number" counts as black, or the glow would spread it over the whole picture.
+/* Keeps what is brighter than paint can be, lamps and windows, and a little of all light for the mist, see grade.js. A pixel that is "not a number" counts as black, or the glow would spread it over the whole picture.
    The test for that looks at the bits, because Safari's compiler removes every other one. */
-const BRIGHT = /* glsl */`
+const BRIGHT = /* glsl */`${MISTY}
 uniform sampler2D uPicture; uniform vec2 uPixel; uniform float uFlat; varying vec2 vUv;
 vec3 sane(vec3 c) { return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec3(0x7f800000u))) ? vec3(0.) : c; }
 void main() {
   vec3 c = vec3(0.);
-  for (int i = 0; i < 4; i++) c += max(min(sane(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb), 6.) - .92 - uFlat, 0.) * .25;
+  for (int i = 0; i < 4; i++) c += misty(min(sane(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb), 6.), uFlat) * .25;
   gl_FragColor = vec4(c, 1.);
 }`;
 const BLUR = /* glsl */`
@@ -34,7 +34,7 @@ void main() {
   vec3 c = texture2D(uPicture, vUv).rgb; vec2 p = vUv * uSize, q = vUv - .5;
   float most = max(c.r, max(c.g, c.b)); if (most > 1.) c = mix(c / most, vec3(1.), min((most - 1.) * .10, .5));             /* a golden window stays golden */
   /* lamps glow golden, cold lights keep their color */
-  vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
+  vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001))) * (1. - .85 * min(most, 1.));
   float grain = hash(floor(p / 1.5)) - .5, weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + grain * .5;
   c = clamp(graded(toSRGB(clamp(c, 0., 1.)), 1. - uFlat) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
   gl_FragColor = vec4(shaded(c, vUv, grain / 255.), 1.);
@@ -50,7 +50,7 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade 
   const picture = target({ ...(small && smaller(renderer, samples) || drawable(renderer, samples)), depthBuffer: true, resolveDepthBuffer: false });
   const a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() }, shade = makeShade();
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
-  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
+  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat, ...grade });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
   const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat, ...grade, ...shade.uniforms });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();

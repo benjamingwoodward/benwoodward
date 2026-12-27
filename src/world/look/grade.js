@@ -13,5 +13,14 @@ vec3 graded(vec3 c, float much) {
   return mix(c, max(mix(vec3(dot(g, EYE)), g, 1. + uGrade[2].z * (1. - rich)), 0.), much);
 }`;
 
-/** The uniform that light.js fills. It has to be there before the last step of the picture is made. */
-export const gradeOf = U => { U.uGrade ??= { value: [0, 1, 2].map(() => new T.Vector3()) }; return { uGrade: U.uGrade }; };
+/**
+ * What of a color c (light, not yet a color of the screen) goes into the glow. Lamps and windows are brighter than paint can be, and all of that does.
+ * Of a bright sky or a sunlit wall only a little does, as in the air of a hazy evening: it spills over the edges of whatever stands before it, so that not
+ * every edge in the picture is as hard as the next one.
+ */
+export const MISTY = /* glsl */`
+uniform float uMist;
+vec3 misty(vec3 c, float flatly) { return max(c - .92 - flatly, 0.) + min(c, 1.) * uMist * (1. - flatly) * smoothstep(.30, .95, max(c.r, max(c.g, c.b))); }`;
+
+/** The uniforms that light.js fills. They have to be there before the last steps of the picture are made. */
+export const gradeOf = U => { U.uGrade ??= { value: [0, 1, 2].map(() => new T.Vector3()) }; U.uMist ??= { value: 0 }; return { uGrade: U.uGrade, uMist: U.uMist }; };
