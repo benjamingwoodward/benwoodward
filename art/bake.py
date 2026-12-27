@@ -149,12 +149,19 @@ def pack(name):
     raw = b''.join(buf); os.makedirs(os.path.join(WEB, 'models'), exist_ok=True); z = gzip.compress(raw, 9); open(os.path.join(WEB, 'models', name + '.bin'), 'wb').write(z); np.savez(os.path.join(WEB, 'models', name + '.sw.npz'), groups=np.array(_g['groups'], str), **can); json.dump(dict(nodes=head, **meta), open(os.path.join(WEB, 'models', name + '.json'), 'w'), separators=(',', ':'))
     print(f'{name}: {sum(h.get("ni", 0) for h in head.values()) // 3} triangles, {sum(h.get("nv", 0) for h in head.values())} corners, {len(z) // 1024} KB, {time.time() - t:.0f} s')
 
+def inside(P):
+    """Is a point inside something solid, such as a wall or the base of a house? Then rays leave it through the backs of faces. The ground itself does not count."""
+    import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
+    n = len(_g['T']) - len(np.load(os.path.join(BUILD, 'ground-mesh.npz'))['T']); R = RayMeshIntersector(trimesh.Trimesh(_g['T'][:n].reshape(-1, 3), np.arange(n * 3).reshape(-1, 3), process=False)); backs = np.zeros(len(P), int)
+    for d in np.array([(0, 0, 1), (.94, .34, 0), (-.34, .94, 0), (-.94, -.34, 0), (.34, -.94, 0)], 'f4'): hit = R.intersects_first(P, np.tile(d, (len(P), 1))); backs += (hit >= 0) & (_g['N'][np.maximum(hit, 0)] @ d > 0)
+    return backs > 3
+
 def ground(M):
     """The same two kinds of light, as pictures laid over the ground."""
     from PIL import Image; sys.path.insert(0, HERE); import island; G = island._load(); c = (np.arange(M) + .5) / M * island.SIZE - island.SIZE / 2; X, Y = np.meshgrid(c, c); h = island.sample(G['h'], X, Y); on = island.sample(G['shore'], X, Y) > -2; gy, gx = np.gradient(h, island.SIZE / M); N = np.stack([-gx, -gy, np.ones_like(h)], -1); N /= np.linalg.norm(N, axis=-1)[..., None]
-    t = time.time(); S, L = np.ones((M, M, 3), 'f4'), np.zeros((M, M, 3), 'f4'); s, l, G = light(np.stack([X, Y, h + .03], -1)[on], N[on]); S[on], L[on] = s, l; from scipy.ndimage import distance_transform_edt, gaussian_filter as g; soft = M / 1024 * .55
+    t = time.time(); S, L = np.ones((M, M, 3), 'f4'), np.zeros((M, M, 3), 'f4'); P = np.stack([X, Y, h + .03], -1).astype('f4'); s, l, G = light(P[on], N[on]); S[on], L[on] = s, l; from scipy.ndimage import distance_transform_edt, gaussian_filter as g; soft = M / 1024 * .55
     # Under a house it is almost black. Nobody sees that, but a stroke that begins there may be longer than the wall is thick. So what is covered takes the light of the open ground next to it
-    under = on & (island.sample(np.load(os.path.join(BUILD, 'occupied.npz'))['far'], X, Y) < .08); j, i = distance_transform_edt(under | ~on, return_distances=False, return_indices=True)
+    under = on & (island.sample(np.load(os.path.join(BUILD, 'occupied.npz'))['far'], X, Y) < .08); under[on] |= inside(P[on]); np.savez(os.path.join(BUILD, 'covered.npz'), covered=under); j, i = distance_transform_edt(under | ~on, return_distances=False, return_indices=True)
     def open_(a): a[under] = a[j[under], i[under]]; return a
     S, L = (np.stack([g(a[..., k], soft) for k in range(3)], -1) for a in (open_(S), open_(L)))
     for a, f in ((S, 'shade'), (np.sqrt(np.clip(L / LAMP_MAX, 0, 1)), 'lamps')): Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype('u1')[::-1]).save(os.path.join(WEB, f'ground-{f}.webp'), quality=88, method=6)

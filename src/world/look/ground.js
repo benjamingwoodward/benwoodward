@@ -41,7 +41,9 @@ void main() {
   float s = cellSize(); ivec2 cell = cellId(); vec2 id = vec2(cell); vec4 r = hash4(vec3(id, s * 3.1));
   vec2 p = (id + r.xy) * s, uv = onMap(p); if (max(abs(p.x), abs(p.y)) > uIsland * .5 - .5) return;
   vec4 land = textureLod(uLand, uv, 0.); if (land.x < -.15) return;
-  vec3 P = vec3(p.x, land.x, p.y), E = cameraPosition - P; float dist = length(E), px = s * uPx / dist; if (px * .5 < LEAST * uThin * .7 || px > 160.) return;
+  // a stroke has the light of its middle. Under a house that is a deep shadow, and its end would bring it out into the sun
+  if (land.w > .5) return;
+  vec3 P = vec3(p.x, land.x, p.y), O = P, E = cameraPosition - P; float dist = length(E), px = s * uPx / dist; if (px * .5 < LEAST * uThin * .7 || px > 160.) return;
   // outside the picture
   vec4 seen = projectionMatrix * viewMatrix * vec4(P, 1.); if (seen.w < -s * 2. || max(abs(seen.x), abs(seen.y)) > seen.w * 1.15 + s * uPx * .004) return;
   vec3 V = E / dist, N = normalize(vec3(land.y, sqrt(max(1. - land.y * land.y - land.z * land.z, .01)), land.z));
@@ -93,7 +95,7 @@ void main() {
     len = a + b;
     // where a shadow begins a long stroke ends, or the shadow would have long teeth
     if (len > .9 && dist < 45.) {
-      float lit = sunOn(P, N); vec2 ends = vec2(len * .5);
+      float lit = sunOn(O, N); vec2 ends = vec2(len * .5);
       for (int i = 0; i < 2; i++) {
         if (abs(sunOn(P - D * ends.x, N) - lit) > .5) ends.x *= .5;
         if (abs(sunOn(P + D * ends.y, N) - lit) > .5) ends.y *= .5;
@@ -117,7 +119,8 @@ void main() {
     float f = fract(noise(p * .12) * 3. + q.w * .35);
     color = f < .3 ? vec3(.95, .93, .85) : f < .55 ? vec3(.95, .68, .08) : f < .75 ? vec3(.86, .24, .30) : f < .9 ? vec3(.42, .36, .85) : vec3(.95, .55, .62);
   }
-  float sun = sunAt(P, N); vec3 M = normalize(e.N + (q.xyz - .5) * (kind == SNOW ? .08 : road ? .14 : .26 - .09 * wall));
+  // color and light are those of O: the stroke may have moved since, and on a slope into the ground or under a wall
+  float sun = sunAt(O, N); vec3 M = normalize(e.N + (q.xyz - .5) * (kind == SNOW ? .08 : road ? .14 : .26 - .09 * wall));
   vec3 c = tone(fogged(mixed(color, P, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.), P)); vC = c;
   vC2 = kind == SNOW ? turnHue(c, (q.x - .5) * .2, 1.06) * (.95 + .09 * q.y)
     : road ? turnHue(c, (q.x - .5) * .3, 1.08) * (.92 + .16 * q.y) : turnHue(c, (q.x - .5) * (.5 - .17 * wall), 1.1) * (.86 + .28 * q.y + wall * .1 * (.5 - q.y));

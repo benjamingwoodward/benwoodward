@@ -19,17 +19,18 @@ function half(value) {
   const [n] = bits, sign = n >> 16 & 0x8000, power = (n >> 23 & 255) - 112, rest = n & 0x7fffff;
   return power > 0 ? sign | power << 10 | rest >> 13 : power > -11 ? sign | (rest | 0x800000) >> 14 - power : sign;
 }
+const ONE = half(1);
 
 /**
- * Maps of the island, north up, as numbers for three textures. land: height and the slope (x and z of the normal). way: direction of the nearest road, how far to its
- * side, and how close. run: how far along that road, as cosine and sine of an angle that goes around once per LAP, because that can be blended from point to point.
+ * Maps of the island, north up, as numbers for three textures. land: height, the slope (x and z of the normal), and 1 where something stands on it. way: direction of
+ * the nearest road, how far to its side, and how close. run: how far along that road, as cosine and sine of an angle that goes around once per LAP, because that can be blended from point to point.
  */
-function mapsOf({ info, heights }) {
+function mapsOf({ info, heights, covered }) {
   const { n, size } = info, step = size / n, land = new Uint16Array(n * n * 4), way = new Uint8Array(n * n * 4).fill(128), run = new Uint16Array(n * n * 2), near = new Float32Array(n * n).fill(99);
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
     const a = heights[j * n + Math.max(i - 1, 0)] - heights[j * n + Math.min(i + 1, n - 1)],
       b = heights[Math.max(j - 1, 0) * n + i] - heights[Math.min(j + 1, n - 1) * n + i], l = Math.hypot(a, 2 * step, b);
-    land[k * 4] = half(heights[k]); land[k * 4 + 1] = half(a / l); land[k * 4 + 2] = half(-b / l);
+    land[k * 4] = half(heights[k]); land[k * 4 + 1] = half(a / l); land[k * 4 + 2] = half(-b / l); land[k * 4 + 3] = covered[k] && ONE;
     way[k * 4 + 3] = 0;
   }
   const lay = line => { let far = 0; line.forEach((p, i) => {
@@ -50,9 +51,9 @@ function mapsOf({ info, heights }) {
   return { land, way, run };
 }
 
-/** info: island.json. heights: of the ground, see unpack.js. places: from places.json. Returns { maps, plan, cells }: see mapsOf, planOf in drawing/plan.js and cellsOf in drawing/arrival.js. */
-export function survey(info, heights, places = {}) {
-  const ground = { info, heights, height: heightReader(info, heights) }, roads = [info.road, ...Object.values(info.lanes).map(({ line }) => line)];
+/** info: island.json. land: the ground, see unpackLand. places: from places.json. Returns { maps, plan, cells }: see mapsOf, planOf in drawing/plan.js and cellsOf in drawing/arrival.js. */
+export function survey(info, { heights, covered }, places = {}) {
+  const ground = { info, heights, covered, height: heightReader(info, heights) }, roads = [info.road, ...Object.values(info.lanes).map(({ line }) => line)];
   const houses = Object.values(places).flatMap(({ solids }) => solids.filter(({ node, h }) => node === 'static' && h > TALL));
   return { maps: mapsOf(ground), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses, info.size) };
 }

@@ -73,22 +73,23 @@ export const heightReader = ({ n, size }, heights) => (x, z) => {
   return (heights[k] * (1 - f) + heights[k + 1] * f) * (1 - g) + (heights[k + n] * (1 - f) + heights[k + n + 1] * f) * g;
 };
 
-/** The ground: a mesh to draw (x east, y up, z south) and the heights to drive on. */
+/** The ground: a mesh to draw (x east, y up, z south), the heights to drive on, and for every point of that grid whether something stands on it (covered: 1). */
 export function unpackLand(bytes, { verts, lo, step }, info) {
   const { n, size, tris, hlo, hhi } = info;
-  const position = new Float32Array(verts * 3), normal = new Float32Array(verts * 3), index = new Uint32Array(tris * 3), heights = new Float32Array(n * n);
+  const position = new Float32Array(verts * 3), normal = new Float32Array(verts * 3), index = new Uint32Array(tris * 3), heights = new Float32Array(n * n), covered = new Uint8Array(n * n);
   sum16(bytes, 0, verts, verts, position, 0, 3, lo[0], step[0]);
   sum16(bytes, verts * 2, verts * 3, verts, position, 2, 3, -lo[1], -step[1]);
   sum16(bytes, verts * 4, verts * 5, verts, position, 1, 3, lo[2], step[2]);
   sum24(bytes, verts * 6, tris * 3, tris * 3, index);
 
-  // each height was stored as how far it is from what its west, south and south-west neighbors suggest
+  // each height was stored as how far it is from what its west, south and south-west neighbors suggest. Its lowest bit is not part of it: covered
   const at = verts * 6 + tris * 9, scale = (hhi - hlo) / 32767, slope = new Int32Array(n);
   for (let j = 0, i = 0; j < n; j++) {
     for (let k = 0, v = 0; k < n; k++, i++) {
       slope[k] += unzig(bytes[at + i] | bytes[at + n * n + i] << 8);
       v += slope[k];
-      heights[i] = hlo + v * scale;
+      heights[i] = hlo + (v & ~1) * scale;
+      covered[i] = v & 1;
     }
   }
 
@@ -99,5 +100,5 @@ export function unpackLand(bytes, { verts, lo, step }, info) {
     const a = height(x - e, z) - height(x + e, z), b = height(x, z - e) - height(x, z + e), length = Math.hypot(a, 2 * e, b);
     normal[i] = a / length; normal[i + 1] = 2 * e / length; normal[i + 2] = b / length;
   }
-  return { position, normal, index, heights };
+  return { position, normal, index, heights, covered };
 }

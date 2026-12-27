@@ -131,7 +131,8 @@ def land():
     _, first = np.unique(F.ravel(), return_index=True); used = F.ravel()[np.sort(first)]; new = np.empty(nv, np.int64); new[used] = np.arange(len(used)); F = new[F]
     r = F.argmin(1); F = np.stack([F[np.arange(nt), (r + k) % 3] for k in range(3)], 1); step = np.array([.01, .01, .004]); q = np.round((V[used] - lo) / step).astype(np.int64)
     cols = [b for k in range(3) for b in split_bytes(zig(differences(q[:, k])), 2)] + split_bytes(zig(differences(F.ravel())), 3)
-    h = np.cumsum(np.frombuffer(load('height.bin'), '<u2').reshape(n, n).astype(np.int64), 1) & 65535; h >>= 1                    # 15 bits: steps of less than a millimeter
+    h = np.cumsum(np.frombuffer(load('height.bin'), '<u2').reshape(n, n).astype(np.int64), 1) & 65535; h >>= 1                    # 15 bits, and the lowest one says whether something covers the ground there, see ground() in bake.py. That leaves steps of 4 mm
+    cover = os.path.join(BUILD, 'covered.npz'); h &= ~1; h |= np.load(cover)['covered'] if os.path.exists(cover) else False
     d = h.copy(); d[:, 1:] -= h[:, :-1]; e = d.copy(); e[1:] -= d[:-1]; cols += split_bytes(zig(e).ravel(), 2)
     f = save('land.bin', cols); print(f"land       {nt} triangles and {n} x {n} heights, {f['bytes'] // 1024} KB"); return dict(f, verts=len(used), lo=[round(float(v), 4) for v in lo], step=step.tolist())
 
