@@ -155,6 +155,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       ride.update(dt, car, scene?.car ?? far);
       around.update(dt, scene?.ear ?? car, { s, far: scene?.far ?? far, night, winter, wind: scene?.wind ?? wind, sheltered });
       spots.update(dt);
+      if (!scene) spots.near(s);
       music.tick(s, energy, night);
       desk.furnish(night);
     }),
