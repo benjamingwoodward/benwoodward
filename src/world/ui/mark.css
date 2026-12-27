@@ -1,0 +1,16 @@
+/* A new stamp, for a moment at the right end of the line of time. When and why: ui/mark.js. */
+.hud {
+  button.mark { position: absolute; right: var(--edge); bottom: calc(var(--under) + 6.25 * var(--unit)); width: 96px; height: 96px; margin: 0; padding: 0; background: none; visibility: hidden; opacity: 0; transform: rotate(var(--turn, 0deg)); transition: opacity .6s, visibility 0s .6s;
+    svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke: var(--white); }
+    .around { stroke-width: 2.6; }
+    .shows-it { stroke-width: 2; }
+    /* a soft dark edge below the lines, so they can be read on snow and on light sand as well */
+    .shade { stroke: var(--ink); opacity: .32; .around { stroke-width: 7; } .shows-it { stroke-width: 6; } }
+  }
+  &[data-state="drive"]:not([data-map]) button.mark.on { visibility: visible; opacity: 1; animation: stamped .12s cubic-bezier(.3, 0, .8, .4); transition: opacity .08s; }
+  &[data-ring] button.mark { bottom: calc(var(--under) + 9.5 * var(--unit)); }          /* above the disc that stands there at a ring */
+  @media (orientation: portrait) and (max-width: 62rem) { button.mark, &[data-ring] button.mark { width: 72px; height: 72px; bottom: calc(var(--under) + 16.25 * var(--unit)); } }          /* there the words of the story go from edge to edge, so it stands above them, see TALL in hud.js */
+  @media (orientation: landscape) and (max-height: 30rem) { button.mark { width: 72px; height: 72px; bottom: calc(var(--under) + 5 * var(--unit)); } }
+  @media (prefers-reduced-motion: reduce) { &[data-state="drive"]:not([data-map]) button.mark.on { animation: none; transition: opacity .3s; } }
+}
+@keyframes stamped { from { opacity: 0; transform: rotate(var(--turn, 0deg)) scale(1.25); } }

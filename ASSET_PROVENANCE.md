@@ -10,7 +10,7 @@
 ## The island and the drawings
 
 - The island, everything on it and its sounds are made for this site by the scripts in `art/` and `src/world/`.
-- The line drawing of the island and the map are made for this site too, from the same data as the island. The painted views in the story are pictures of the running island.
+- The line drawing of the island, the map, the stamps in the passport and the drawings of single places are made for this site too, from the same data as the island. The grain of the stamps' ink (`public/island/ink.png`) is computed by `scripts/draw-stamps.mjs`. The painted views in the story are pictures of the running island.
 
 ## Lettering
 

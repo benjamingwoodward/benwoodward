@@ -2,6 +2,7 @@
 // Here is what one hears of it, and everything that answers: the runner, who has earned a rest, the loop for whoever drives it (laps.js), the lift and the run (lift.js), a bicycle that wins
 // by half a wheel, a swimmer, six medals, and the peak, which gives back every horn.
 import * as T from 'three';
+import { findOf, standOf } from '../../data/finds.ts';
 import { makeLaps } from './laps.js';
 import { makeLift } from './lift.js';
 import { breeze, makeSpring, makeSwing, smooth } from './motion.js';
@@ -132,8 +133,8 @@ export function create(world) {
     things,
     /** Who stands on the ledge for a moment looks past the camp and down to the loop, and the sun comes up. */
     stands: [{
-      at: { x: 83.6, z: -37.2 }, r: 6, after: 1.6, view: { eye: [80.6, 22, -40.4], look: [83.3, 23.7, -30.4], lens: 42, back: 1.3, tall: { look: [86.2, 23.4, -31.6] } }, paints: 62,
-      begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; last = 'camp'; say('In 2017, I spent a week on foot in Patagonia. Steep climbs, remote lakes, and a glacier that I walked on.', { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
+      ...standOf('expedition'),
+      begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; last = 'camp'; say(findOf('expedition').words, { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
     }],
     touch: {
       'done chest thumb': cheers, 'chair': () => lift.claps(), 'trolley sling rope': () => lift.calls(), cup: () => laps.falls(), medals: () => { hang.push(1.6); play('medals', { at: at('medals') }); },

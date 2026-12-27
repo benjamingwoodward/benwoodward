@@ -1,83 +1,116 @@
-/* The map: the drawing of the first screen once more, with a point at every place. The story stands over its lower part as one sentence, and every part of it leads to its place. */
+/* The map: the island on graph paper, seen from the sea. Pencil where nobody has been yet, ink where somebody has. The story stands below it as one sentence, and every part of it leads to its place. */
 .hud {
-  .chart { --drawn: 1; --foot: calc(2.25 * var(--unit) + var(--under)); --dusk: max(2 * var(--unit), min(12.8 * var(--unit), 40vh - 9.7 * var(--unit)));
-    position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; display: grid; grid-template: "island island" minmax(0, 1fr) "tale place" fit-content(64%) / minmax(0, 1fr) minmax(0, var(--column)); column-gap: calc(4.5 * var(--unit)); padding: 0 var(--edge) var(--foot);
-    --column: min(26.75 * var(--unit), 34vw);
-    background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%); pointer-events: auto; touch-action: none; animation: come .3s backwards; }
-  .chart:focus { outline: none; }
-  /* behind the bars of the browser it goes on, see Hud.astro */
-  [data-beyond] & .chart { background: none;
-    &::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--beyond-top)) 0 calc(-1 * var(--beyond-end)); background: var(--squares), linear-gradient(var(--blue-deep), var(--blue) 60%); }
-    &::after { box-shadow: 0 var(--beyond-end) var(--plan); } }
-  .chart[data-leaves] { opacity: 0; transition: opacity .3s; pointer-events: none; a, button { pointer-events: none; } }
-  /* under the words the drawing gives way to the plain color of the plan. In a low window the island begins right above them, so the last part (--dusk) is shorter there */
-  .chart::after { content: ""; grid-area: 2 / 1 / 3 / 3; z-index: 1; margin: calc(-1 * var(--dusk)) calc(-1 * var(--edge)) calc(-1 * var(--foot)); pointer-events: none;
-    background: linear-gradient(0deg, var(--plan) 20%, color-mix(in srgb, var(--plan) 88%, transparent) 50%, color-mix(in srgb, var(--plan) 36%, transparent) 80%, transparent); }
+  .chart { --foot: calc(.875 * var(--unit) + var(--under)); --dusk: calc(4.5 * var(--unit)); --pencil: color-mix(in srgb, var(--ink) 30%, transparent);
+    display: grid; grid-template: "island island" minmax(0, 1fr) "tale tale" fit-content(64%) "words place" auto / minmax(0, 1fr) auto; padding: 0 var(--edge) var(--foot); touch-action: none; }
+  /* under the words the drawing gives way to the plain paper */
+  .chart::after { content: ""; grid-area: 2 / 1 / 4 / 3; z-index: 1; margin: calc(-1 * var(--dusk)) calc(-1 * var(--edge)) calc(-1 * var(--foot)); pointer-events: none;
+    background: linear-gradient(0deg, var(--paper) 56%, color-mix(in srgb, var(--paper) 86%, transparent) 72%, color-mix(in srgb, var(--paper) 36%, transparent) 88%, transparent); }
+  [data-beyond] & .chart::after { box-shadow: 0 var(--beyond-end) var(--paper); }          /* behind the lower bar of the browser as well */
 
-  /* ---- the plan: as wide as the window, or as large as the room above the words allows. Nothing of the island is ever cut ---- */
+  /* ---- the sheet: as wide as the window, or as large as the room above the words allows. Nothing of the island is ever cut ---- */
   .island { grid-area: island; position: relative; margin: 0 calc(-1 * var(--edge)); }
   .island[data-near] { cursor: pointer; }
-  .view { position: absolute; left: 50%; height: var(--high); transform: translateX(-50%); }
+  .view { --line: calc(var(--pixel, 1.28) * 1px); position: absolute; left: 50%; height: var(--high); transform: translateX(-50%); }
   .view > svg { width: auto; height: 100%; pointer-events: none; }
   .view:not([data-sized]) > svg { display: none; }          /* first the size, then the drawing: so its many hundred lines get their width and their style only once */
-  .view.wide { aspect-ratio: 1.6; --high: min(62.5vw, (100% - 1.5 * var(--unit)) / .87); top: calc(.5 * (100% - .87 * var(--high)) + .25 * var(--unit) - .065 * var(--high)); }          /* the island takes the part from .065 to .935 of the drawing, see CUTS in Map.astro */
+  .view.wide { aspect-ratio: 1.6; --high: min(62.5vw, (100% - 2.5 * var(--unit)) / .87); top: calc(.5 * (100% - .87 * var(--high)) + .5 * var(--unit) - .065 * var(--high)); }          /* the island takes the part from .065 to .935 of the drawing, see CUTS in Map.astro */
   .view.tall { aspect-ratio: .5; --high: min(200vw, (100% - .5 * var(--unit)) / .41); top: calc(100% - .552 * var(--high)); }          /* here from .142 to .552 */
-  .driven { stroke: var(--white); stroke-width: calc(3px * var(--pixel, 1.28)); stroke-linecap: round; stroke-linejoin: round; animation: drive-in .9s var(--ease) backwards; }
+
+  /* ---- the drawing. The width of its lines is given in pixels of the window (--line), and how strong each one is in the file ---- */
+  .water path { fill: color-mix(in srgb, var(--blue) 3%, transparent); stroke: color-mix(in srgb, var(--blue) 30%, transparent); stroke-width: var(--line);
+    + path { stroke: color-mix(in srgb, var(--blue) 18%, transparent); + path { stroke: color-mix(in srgb, var(--blue) 10%, transparent); } } }
+  .land { fill: var(--white); stroke: var(--ink); stroke-width: calc(1.6 * var(--fine, 1) * var(--line)); stroke-linejoin: round; }
+  .trees { fill: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .base path, [data-place] path { fill: none; stroke: color-mix(in srgb, var(--ink) 40%, transparent); stroke-width: calc(var(--weight) * .9 * var(--fine, 1) * var(--line)); stroke-opacity: var(--strong); stroke-linecap: round; stroke-linejoin: round; }
+  .base .heights { stroke: color-mix(in srgb, var(--blue) 30%, transparent); }
+  [data-place] path { stroke: var(--pencil); }
+  [data-inked] path { stroke: var(--ink); }
+  [data-fresh] path { animation: inks 1.2s .5s backwards; }
+  .planned, .bed, .driven { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .planned { stroke: color-mix(in srgb, var(--ink) 50%, transparent); stroke-width: calc(1.4 * var(--line)); stroke-dasharray: calc(3 * var(--line)) calc(6 * var(--line)); }
+  .bed { stroke: var(--white); stroke-width: calc(9 * var(--line)); }
+  .driven { stroke: var(--blue); stroke-width: calc(3.2 * var(--line)); }
+  .fresh { animation: drive-in .9s var(--ease) backwards; }
 
   /* ---- the places: a point where somebody has been, a ring where not, and the red one is the car ---- */
-  .point, .here { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px; pointer-events: none; }
-  .point::before { content: ""; width: .5625em; height: .5625em; border-radius: 50%; background: var(--land); box-shadow: inset 0 0 0 1.5px var(--white), 0 0 0 4px var(--land); transition: transform .2s; }
-  .point.reached::before { background: var(--white); box-shadow: 0 0 0 4px var(--land); }
-  .point[data-lit]::before { background: var(--white); transform: scale(1.5); }
-  .point.taken { visibility: hidden; }
-  .here::before { content: ""; grid-area: 1 / 1; width: .8125em; height: .8125em; border-radius: 50%; background: var(--mark); }
-  .here svg { grid-area: 1 / 1; width: 3em; height: 3em; margin: -1em; stroke: var(--white); }
+  .point, .here, .cross { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px; font-size: calc(1em * var(--fine, 1)); pointer-events: none; }
+  .point::before { content: ""; grid-area: 1 / 1; width: .5625em; height: .5625em; border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 1.4px var(--ink-dim), 0 0 0 .1875em var(--white); transition: transform .2s; }
+  .point.reached::before { background: var(--ink); box-shadow: 0 0 0 .1875em var(--white); }
+  .point.find::before { width: .3125em; height: .3125em; }
+  .point[data-lit] { z-index: 1; &::before { background: var(--blue); box-shadow: 0 0 0 .1875em var(--white); transform: scale(1.45); } }
+  .point.taken::before { visibility: hidden; }
+  .cross::before, .cross::after { content: ""; grid-area: 1 / 1; width: .5625em; height: 1.2px; border-radius: 1px; background: var(--ink); opacity: .6; transform: rotate(43deg); }
+  .cross::after { width: .625em; transform: rotate(-49deg); }
+  .here::before { content: ""; grid-area: 1 / 1; width: .6875em; height: .6875em; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 .1875em var(--white); }
+  .here svg { grid-area: 1 / 1; width: 2.5em; height: 2.5em; margin: -1em; stroke: var(--ink); }
   .here circle { stroke-dasharray: 3 3.2308; stroke-dashoffset: 1.5; + circle { stroke-dasharray: 3 84.1792; } }          /* the ticks of Ticks.astro, wider, because this dial is so small */
-  @media (forced-colors: active) { .chart { --white: CanvasText; --chalk: CanvasText; --land: Canvas; background: Canvas; } .point::before, .here::before { forced-color-adjust: none; } .chart .mark { background: Highlight; } }
+
+  /* the names, in the letters of the draftsman */
+  .label { position: absolute; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; opacity: .64; transition: opacity .2s; --near: calc(50% + .9375em);
+    .under { stroke: var(--white); stroke-width: 6; }
+    .years { opacity: 0; transition: opacity .2s; }
+    &[data-side="right"] { left: calc(var(--near) + var(--x)); top: calc(50% + var(--y)); transform: translateY(-50%); }
+    &[data-side="left"] { right: calc(var(--near) - var(--x)); top: calc(50% + var(--y)); transform: translateY(-50%); }
+    &[data-side="above"] { left: calc(50% + var(--x)); bottom: calc(var(--near) - var(--y)); transform: translateX(-50%); }
+    &[data-side="below"] { left: calc(50% + var(--x)); top: calc(var(--near) + var(--y)); transform: translateX(-50%); } }
+  .find .label { stroke-width: 1.1; }
+  .reached .label { opacity: 1; }
+  [data-lit] .label { opacity: 1; stroke: var(--blue); .years { opacity: 1; } }
+  [data-lit] .label[data-side="above"] { transform: translate(-50%, -.6875em); }
+  /* on a small sheet a name only comes to the place that is meant, or where the car stands, and always above it, where the finger is not */
+  @media (orientation: portrait) and (max-width: 62rem), (orientation: landscape) and (max-height: 30rem) {
+    .point:not([data-lit]):not(.taken) .label { display: none; }
+    .point .label[data-side] { left: 50%; right: auto; top: auto; bottom: var(--near); font-size: calc(1.0625em / var(--fine, 1)); transform: translate(-50%, -.6875em); .years { opacity: 1; } }
+  }
+  @media (forced-colors: active) { .point::before, .here::before { forced-color-adjust: none; } .land { fill: Canvas; } .label { stroke: CanvasText; .under { stroke: Canvas; } } .chart .mark { background: Highlight; } }
 
   /* ---- the words ---- */
-  .chart .tale { grid-area: tale; align-self: end; z-index: 2; max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; font-size: calc(1.5625 * var(--unit)); line-height: calc(2.75 * var(--unit)); margin: 0 -8px; padding: 0 8px; position: relative; }
-  .chart .tale a { padding: .2em 0; color: var(--white-far); text-decoration: none; transition: color .2s; }
-  .chart .tale a > :first-child { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color .2s; }          /* the words. The raised age has no line */
-  .chart .tale :is([aria-current], [data-lit]) { color: var(--white); }
-  .chart .tale [data-lit] > :first-child { text-decoration-color: var(--hairline); }
+  .chart .tale { grid-area: tale; z-index: 2; position: relative; max-width: 47em; max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; margin: 0 -8px; padding: 0 8px; font-size: calc(1.25 * var(--unit)); line-height: calc(2.125 * var(--unit)); color: var(--ink-dim); }
+  .chart .tale a { padding: .2em 0; color: var(--ink-dim); text-decoration: none; transition: color .2s; }
+  .chart .tale a > :first-child { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .24em; transition: text-decoration-color .2s; }
+  .chart .tale :is([aria-current], [data-lit]) { color: var(--ink); }
+  .chart .tale [data-lit] { color: var(--blue); > :first-child { text-decoration-color: currentColor; } }
   /* without a mouse nobody can find out that they can be pressed, so there a faint line says it */
-  @media (hover: none) { .chart .tale a > :first-child { text-underline-offset: .3em; } .chart .tale a:not([aria-current]):not([data-lit]) > :first-child { text-decoration-color: color-mix(in srgb, var(--white) 25%, transparent); } }
+  @media (hover: none) { .chart .tale a > :first-child { text-underline-offset: .3em; } .chart .tale a:not([aria-current]):not([data-lit]) > :first-child { text-decoration-color: color-mix(in srgb, var(--ink) 18%, transparent); } }
   .chart .tale a:focus-visible { outline-offset: 0; }
   /* where it scrolls, the rows fade on the side where there is more */
   .chart .tale[data-scrolls] { --fade: linear-gradient(transparent, #000 var(--above, 0px), #000 calc(100% - var(--below, 0px)), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-  .chart .name { grid-area: place; align-self: end; z-index: 2; margin-bottom: calc(.9375 * var(--unit)); --share: 1.09; font: var(--title); font-size: min(3.8125 * var(--unit), var(--share) * (var(--column) - 7.25 * var(--unit)) / 5.55); line-height: 1.082; letter-spacing: -.02em; white-space: nowrap; }
-  .chart .name[data-long] { --share: 1; }          /* "Graph paper" is 5.55em wide, and ends 24 px before the disc */
-  .chart .disc { grid-area: place; align-self: end; justify-self: end; z-index: 2; margin-right: calc(-.25 * var(--unit)); }
+  /* the places off the road that somebody has found, for those who hear the map. For the eye their points light up */
+  .chart .beside { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chart > .words { grid-area: words; z-index: 2; align-self: end; margin-bottom: var(--unit); }
+  .chart .disc { grid-area: place; z-index: 2; align-self: end; justify-self: end; margin-right: calc(-.25 * var(--unit)); }
   &[data-map] .slot { visibility: hidden; }
-  @media (max-height: 49.99em) { .chart .tale { font-size: calc(1.375 * var(--unit)); line-height: calc(2.25 * var(--unit)); } }
 
-  /* ---- upright phones and tablets: every part of the sentence has a row of its own ---- */
+  /* ---- upright phones and tablets: every part of the sentence has a row of its own, and a name only comes to the place that is meant ---- */
   @media (orientation: portrait) and (max-width: 62rem) {
-    .chart { --foot: calc(.875 * var(--unit) + var(--under)); --dusk: max(2 * var(--unit), min(8 * var(--unit), 40vh - 13.1 * var(--unit))); grid-template: "island island" minmax(30%, 1fr) "tale tale" fit-content(64%) "place place" auto / minmax(0, 1fr) auto; column-gap: 0; }
-    .chart::after { grid-area: 2 / 1 / 4 / 3; }
-    .chart .tale { font-size: max(.96875 * var(--unit), min(1.25 * var(--unit), 6.43vw - .317 * var(--unit))); line-height: 1.3; a { display: block; padding: calc(1.375 * var(--unit) - .65em) 0; } }
-    .chart .name { align-self: center; margin: calc(.25 * var(--unit)) 0 0; font-size: min(1.8125 * var(--unit), (100vw - 2 * var(--edge) - var(--small) - var(--unit)) / 5.55); line-height: 1.138; }
-    .chart .disc { align-self: center; margin: calc(-.125 * var(--unit)) calc(-.5 * var(--unit)) calc(.375 * var(--unit)) 0; }
-    /* low ones have no room for the name of the place, and the disc stands beside the last two rows. In even lower ones the sentence scrolls, and in narrower ones a row reaches as far as the disc, so there it needs its own row again */
+    .chart { --foot: calc(.625 * var(--unit) + var(--under)); --dusk: max(2 * var(--unit), min(5 * var(--unit), 40vh - 13.1 * var(--unit))); grid-template-rows: minmax(30%, 1fr) fit-content(66%) auto; }
+    .chart::after { background: linear-gradient(0deg, var(--paper) 78%, color-mix(in srgb, var(--paper) 80%, transparent) 90%, transparent); }
+    .chart .tale { max-width: none; font-size: max(.96875 * var(--unit), min(1.25 * var(--unit), 6.43vw - .317 * var(--unit))); line-height: 1.3; a { display: block; padding: calc(1.375 * var(--unit) - .65em) 0; } }
+    .chart > .words { margin-bottom: calc(.5 * var(--unit)); }
+    .chart .disc { margin: 0 calc(-.5 * var(--unit)) 0 0; }
+    .planned { stroke-width: calc(1.2 * var(--line)); stroke-dasharray: calc(2 * var(--line)) calc(4 * var(--line)); }
+    .bed { stroke-width: calc(6 * var(--line)); }
+    .driven { stroke-width: calc(2.4 * var(--line)); }
+    /* low ones have no room for another row: there the disc stands beside the last two, and the word above on the water */
     @container (min-width: 19.99em) and (min-height: 34.375em) and (max-height: 43.99em) {
       .chart { grid-template: "island island" minmax(24%, 1fr) "tale tale" fit-content(74%) / minmax(0, 1fr) auto; }
       .chart::after { grid-area: 2 / 1 / 3 / 3; }
-      .chart .name { display: none; }
-      .chart .disc { grid-area: tale; align-self: end; }
+      .chart > .words { grid-area: island; align-self: start; justify-self: end; margin: calc(.5 * var(--unit)) 0 0; }
+      .chart .disc { grid-area: tale; }
     }
     /* there the upright drawing would be narrower than the window, and its lines on the water would end at a straight edge. The wide one fills it */
     @container (max-height: 39.99em) { .view.tall { display: none; } .view.wide { display: block; } }
   }
   /* ---- phones on their side: the plan left, the sentence right ---- */
   @media (orientation: landscape) and (max-height: 30rem) {
-    .chart { grid-template: "island tale" minmax(0, 1fr) "island place" auto / 54% minmax(0, 1fr); column-gap: 0; padding-left: 0; --foot: calc(.25 * var(--unit) + var(--under)); --column: calc(46vw - var(--edge)); }
+    .chart { grid-template: "island tale tale" minmax(0, 1fr) "island words place" auto / 54% minmax(0, 1fr) auto; padding-left: 0; --foot: calc(.25 * var(--unit) + var(--under)); }
     .chart::after { display: none; }
     .island { margin: 0; }
     .view.wide { --high: min(36.7vw, (100% - 1.5 * var(--unit)) / .87); }
     .chart .tale { align-self: start; font-size: var(--unit); font-weight: 400; line-height: calc(1.875 * var(--unit)); padding-top: calc(1 * var(--unit)); }
-    .chart .name { font-size: calc(1.8125 * var(--unit)); }
+    .chart > .words { margin-bottom: calc(.5 * var(--unit)); }
   }
 }
 
 @keyframes drive-in { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes inks { from { stroke: var(--pencil); } }          /* no color-mix() in here: older browsers get theirs from a copy, and @keyframes cannot hold one */

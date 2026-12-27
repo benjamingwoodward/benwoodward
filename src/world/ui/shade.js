@@ -26,11 +26,6 @@ const LIGHT = {
   observatory: ['#5c647c', '#222636'],
   end: ['#485e96', '#142252'],
 };
-/** The color around the large photos of a place. */
-export const groundOf = id => {
-  const [light, dark] = (LIGHT[id] ?? LIGHT.observatory).map(partsOf);
-  return hexOf(dark.map((part, i) => part + (light[i] - part) * .22));
-};
 /** The same as a layer of `color` in front of the picture, `deep` thick. */
 const layer = (color, deep) => {
   const dark = partsOf(color).map(part => part * deep);

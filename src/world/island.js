@@ -15,6 +15,8 @@ import { makeLoose } from './loose.js';
 import { makeOverview } from './overview.js';
 import { makePanels } from './panels.js';
 import { makeParcel } from './parcel.js';
+import { makeFinds } from './finds.js';
+import { passport } from './passport.js';
 import { makeLife } from './places/index.js';
 import { makeQuality } from './quality.js';
 import { makeRoad } from './road.js';
@@ -75,7 +77,9 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const lend = s => { if (s !== borrowed) { borrowed = s; borrows = LENDS; } };
   const indicator = makeIndicator({ car, model: stage.carModel, play });
   const unlessFilm = run => run && ((...how) => (film?.scene ? undefined : run(...how)));                          // in the first flight no place speaks
-  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say: unlessFilm(say), talk, hour: unlessFilm(lend), add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  const finds = makeFinds({ car, passport, say: unlessFilm(say) });
+  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say: unlessFilm(say), talk, hour: unlessFilm(lend), add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel, finds }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  finds.on('found', ({ id }) => life.found(id));
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -183,7 +187,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   }
 
   const island = {
-    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, acts, panels, views, parcel,
+    view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, finds, quality, film, acts, panels, views, parcel,
     /** What plays with the visitor, see toys/. The surprises of the new island are not there yet. */
     toys: null,
     /** Set by visit.js: is somebody still reading what was said on the way to the stop of this chapter? */
@@ -226,6 +230,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       stage.carModel.pose(car);
       if (hands.horn && !honking) life.honk();
       honking = hands.horn;
+      finds.update(dt);
       life.tick(dt);
       parcel.update(dt);
       loose.update(camera);

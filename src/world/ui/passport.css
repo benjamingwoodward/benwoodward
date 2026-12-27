@@ -1,0 +1,78 @@
+/* The passport: two pages side by side, on upright phones one. Everything on a page is measured in --k, the size of one pixel of the drawing, so a stamp has the same place on its page in every window. */
+.hud {
+  .passport { --side: calc(3.5 * var(--unit)); --top: calc(3.75 * var(--unit)); --head: calc(8 * var(--unit)); --row: calc(7.5 * var(--unit) + var(--under));
+    --k: min((50vw - var(--edge) - var(--side)) / 600, (100 * var(--svh) - var(--top) - var(--head) - var(--row)) / 560);
+    display: grid; grid-template: minmax(0, 1fr) var(--row) / minmax(0, 1fr) auto; overflow: clip; @supports not (overflow: clip) { overflow: hidden; } [data-beyond] & { overflow: visible; }
+    /* the island's lines of equal height, very faint, as the pattern in the paper */
+    &::after { content: ""; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; background: url("/island/heights.svg") 36% 42% / 135vmax auto no-repeat; } }
+  [data-beyond] & .passport::after { top: calc(-1 * var(--beyond-top)); bottom: calc(-1 * var(--beyond-end)); }
+  .sheets { grid-area: 1 / 1 / 2 / 3; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); touch-action: pan-y; }
+  /* the fold */
+  .sheets::before { content: ""; position: absolute; top: 0; bottom: calc(-1 * var(--row)); left: 50%; width: calc(5 * var(--unit)); transform: translateX(-50%); pointer-events: none;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 5%, transparent) 49%, color-mix(in srgb, var(--ink) 16%, transparent) 49.5% 50.5%, color-mix(in srgb, var(--ink) 3%, transparent) 51%, transparent); }
+  .leaf { --begins: var(--edge); --ends: var(--side); position: relative; grid-row: 1; padding: var(--top) var(--ends) 0 var(--begins); overflow: hidden auto; scrollbar-width: none; }
+  .leaf.right { --begins: var(--side); --ends: var(--edge); }
+  .leaf header { min-height: var(--head); p { font: var(--reading); color: var(--ink-dim); } h2 { font: 300 min(2.75 * var(--unit), 3.4vw)/1.14 var(--serif); letter-spacing: -.02em; text-wrap: balance; } }
+  .leaf header.blank { visibility: hidden; }
+  .stage { position: relative; width: calc(600 * var(--k)); height: calc(560 * var(--k)); margin: 0 auto 0 0; }
+  .leaf p.small { font: var(--caption); color: var(--ink-dim); }
+
+  /* ---- the stamps: blue ink that is a little worn, and each one is worn elsewhere ---- */
+  .stamp { position: absolute; left: calc(var(--x) * var(--k)); top: calc(var(--y) * var(--k)); width: calc(var(--w) * var(--k)); transform: translate(-50%, -50%) rotate(var(--turn)); color: var(--blue); opacity: .93; --x: var(--wide-x); --y: var(--wide-y); --w: var(--wide-w);
+    svg { width: 100%; height: auto; stroke-linecap: round; stroke-linejoin: round; -webkit-mask: url("/island/ink.png") var(--worn) / calc(384 * var(--k)); mask: url("/island/ink.png") var(--worn) / calc(384 * var(--k)); } }
+  .stamp[data-dry] { opacity: 0; }          /* it comes down in a moment */
+  .stamp.lands { animation: pressed .12s cubic-bezier(.3, 0, .8, .4); }
+
+  /* ---- whose passport it is ---- */
+  .pad { position: relative; aspect-ratio: 1000 / 300; margin-top: calc(-.5 * var(--unit)); touch-action: none; cursor: crosshair;
+    svg { width: 100%; height: 100%; fill: var(--ink); stroke: none; }
+    &::after { content: ""; position: absolute; left: 0; right: 0; bottom: 22%; height: 1px; background: var(--hairline); } }
+  .below { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: calc(-2.25 * var(--unit)); .word { min-height: 44px; } }
+  .crest { position: absolute; left: calc(var(--begins) - 8 * var(--k)); bottom: 0; display: flex; align-items: flex-end; svg { width: calc(290 * var(--k)); height: calc(290 * var(--k)); stroke: var(--blue); } p { margin: 0 0 calc(1.5 * var(--unit)) var(--unit); } }
+
+  /* ---- the last pages ---- */
+  .trace { display: block; margin: 0 0 0 calc(-14 * var(--k)); width: calc(500 * var(--k)); height: calc(500 * var(--k)); stroke: var(--blue); stroke-linecap: round; stroke-linejoin: round;
+    .own { stroke: var(--ink); opacity: .85; } .here { fill: var(--mark); stroke: none; } path, circle { vector-effect: non-scaling-stroke; } }
+  .leaf .foot { position: absolute; left: var(--begins); bottom: 0; }
+  .remarks { margin-top: calc(1.75 * var(--unit)); li { margin-bottom: calc(14 * var(--k)); color: var(--ink); opacity: .76; transform: rotate(-1.2deg); transform-origin: 0 50%; svg { height: calc(22 * var(--k)); width: auto; stroke-linecap: round; stroke-linejoin: round; } } }
+  .next-one { position: absolute; right: var(--ends); bottom: calc(4.25 * var(--unit)); width: calc(304 * var(--k)); color: var(--blue); opacity: .7; transform: rotate(-2deg); svg { width: 100%; height: auto; stroke-linecap: round; stroke-linejoin: round; } }
+  [data-leaf="laps"] .stage { display: none; }          /* on wide windows the stamp has the page beside it */
+  .leaf .said-so { max-width: 26em; margin-top: calc(1.25 * var(--unit)); font: var(--reading); color: var(--ink-soft); }
+
+  /* ---- the row below, and the cover ---- */
+  .passport > .words { grid-area: 2 / 1; align-self: end; margin: 0 calc(var(--between) / -2) calc(1.875 * var(--unit) + var(--under)) calc(var(--edge) - var(--between) / 2); }
+  .passport > .disc { grid-area: 2 / 2; align-self: end; margin: 0 calc(var(--edge) - .25 * var(--unit)) calc(var(--under) + .875 * var(--unit)) 0; }
+  .cover { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; display: grid; place-content: center; justify-items: center; background: linear-gradient(var(--blue-deep), var(--blue) 60%); color: var(--white); font: 300 calc(3.25 * var(--unit))/1 var(--serif); letter-spacing: -.02em; transition: opacity .28s, transform .28s ease-in;
+    svg { width: calc(17 * var(--unit)); height: calc(17 * var(--unit)); margin-bottom: calc(1.5 * var(--unit)); stroke: var(--white); stroke-linejoin: round; path { vector-effect: non-scaling-stroke; } }
+    &.opens { opacity: 0; transform: translateX(-24px); } }
+  [data-beyond] & .cover { box-shadow: 0 var(--beyond-end) var(--blue), 0 calc(-1 * var(--beyond-top)) var(--blue-deep); }
+
+  /* ---- upright phones and tablets: one page ---- */
+  @media (orientation: portrait) and (max-width: 62rem) {
+    .passport { --side: var(--edge); --top: calc(1.75 * var(--unit)); --head: calc(6.75 * var(--unit)); --row: calc(6 * var(--unit) + var(--under));
+      --k: min((100vw - 2 * var(--edge)) / 342, (100 * var(--svh) - var(--top) - var(--head) - var(--row)) / 470); }
+    .sheets { grid-template-columns: minmax(0, 1fr); &::before { display: none; } }
+    .leaf header { h2 { font-size: calc(1.875 * var(--unit)); line-height: 1.18; } }
+    .leaf header.blank { visibility: visible; }
+    .stage { width: calc(342 * var(--k)); height: calc(470 * var(--k)); margin: 0 auto; }
+    .stamp { --x: var(--tall-x); --y: var(--tall-y); --w: var(--tall-w); }
+    .trace { margin: 0 auto; width: calc(380 * var(--k)); height: calc(380 * var(--k)); }
+    .crest svg { width: calc(190 * var(--k)); height: calc(190 * var(--k)); }
+    .crest p { margin-left: var(--unit); margin-bottom: calc(.5 * var(--unit)); }
+    .next-one { width: calc(236 * var(--k)); bottom: calc(3.5 * var(--unit)); }
+    .remarks { margin-top: var(--unit); li svg { height: calc(19 * var(--k)); max-width: 100%; } }
+    [data-leaf="laps"] .stage { display: block; margin-top: calc(-3 * var(--unit)); }
+    .passport > .words { --between: calc(1.375 * var(--unit)); margin-bottom: calc(1.125 * var(--unit) + var(--under)); }
+    .passport > .disc { margin: 0 calc(var(--edge) - .5 * var(--unit)) calc(.625 * var(--unit) + var(--under)) 0; }
+  }
+  /* ---- phones on their side ---- */
+  /* a low window, or large letters */
+  @container (orientation: landscape) and (max-height: 40em) { .passport { --top: calc(2.25 * var(--unit)); --head: calc(6.25 * var(--unit)); --row: calc(6.25 * var(--unit) + var(--under)); } }
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .passport { --side: calc(1.5 * var(--unit)); --top: calc(.75 * var(--unit)); --head: calc(3.75 * var(--unit)); --row: calc(3.75 * var(--unit) + var(--under)); }
+    .leaf header { p { display: none; } h2 { font-size: calc(1.5 * var(--unit)); } }
+    .passport > .words { margin-bottom: calc(.25 * var(--unit) + var(--under)); }
+    .passport > .disc { margin-bottom: calc(.125 * var(--unit) + var(--under)); }
+  }
+}
+@keyframes pressed { from { opacity: 0; transform: translate(-50%, -50%) rotate(var(--turn)) scale(1.25); } }
