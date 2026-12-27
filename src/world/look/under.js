@@ -48,11 +48,12 @@ const BANDS = [[32, 46, 32, 165.7], [32, 165.7, 66.6, 225.6], [66.6, 225.6, 142.
 const SPARE = /* glsl */`
 uniform mat4 uSpareM;
 const vec4 BANDS[${BANDS.length}] = vec4[${BANDS.length}](${BANDS.map(band => `vec4(${band.map(n => n.toFixed(1)).join(', ')})`).join(', ')});       /* the middle lines of design/brand/build-clean-monogram.mjs */
+float fine;                                             /* meters that one pixel covers here. main() measures it, because some graphics cards can't inside an if */
 /* 1 where the sign is cut into the cover. u: meters from its middle, right and up. */
 float engraved(vec2 u) {
   float r = length(u); if (r > .372) return 0.;
-  if (r > .30) { float k = atan(u.x, u.y) * ${(48 / (2 * Math.PI)).toFixed(5)}, d = max(abs(fract(k + .5) - .5) / ${(48 / (2 * Math.PI)).toFixed(5)} * r - .0065, abs(r - .338) - .018), w = fwidth(r) * .8; return 1. - smoothstep(-w, w, d); }
-  vec2 p = vec2(u.x / .00112 + 230.6, 136. - u.y / .00112); float d = 1e3, w = fwidth(p.x) + fwidth(p.y);
+  if (r > .30) { float k = atan(u.x, u.y) * ${(48 / (2 * Math.PI)).toFixed(5)}, d = max(abs(fract(k + .5) - .5) / ${(48 / (2 * Math.PI)).toFixed(5)} * r - .0065, abs(r - .338) - .018), w = fine * .6; return 1. - smoothstep(-w, w, d); }
+  vec2 p = vec2(u.x / .00112 + 230.6, 136. - u.y / .00112); float d = 1e3, w = fine * 1250.;
   for (int i = 0; i < ${BANDS.length}; i++) { vec2 b = BANDS[i].zw - BANDS[i].xy, q = p - BANDS[i].xy; d = min(d, length(q - b * clamp(dot(q, b) / dot(b, b), 0., 1.))); }
   return 1. - smoothstep(22. - w * .5, 22. + w * .5, d);
 }
@@ -95,6 +96,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
   return tone(fogged(c, vP)) * (1. + e * (e > 0. ? .5 : .4));
 }
 void main() {
+  fine = length(fwidth(vP));
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
   float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : int(vMat + .5) == ${FIGURE} ? .35 : 1.;       // nobody comes near the islets, so they are painted with a broad brush, and people with a fine one
   vec3 q = (uCarM * vec4(vP, 1.)).xyz; if (abs(q.x) < 1.05 && abs(q.z) < 2.45 && q.y > -.1 && q.y < 2.2) broad = .55;      // the car is seen from close by
