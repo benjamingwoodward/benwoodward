@@ -1,6 +1,6 @@
 // The eighth chapter, see art/chapters/places/hackathon.py: a hall full of people who have nine minutes left. Row by row their screens go out, and then every lamp as far as one can see, until one laptop is
 // all the light there is. It asks one thing. Whoever taps, or waits, gets it back: the rows, the stage, and then everything at once. People, cup and billboard change by themselves, see ../acts.js. Here is the
-// power, what the two screens show (../screens.js), what one hears of it, and what answers.
+// power, what the two screens show (../screens.js), what one hears of it, and what answers. And 130 meters earlier there is one lit billboard in the dark, long before anything else has any paint.
 import * as T from 'three';
 import { SCREENS } from '../screens.js';
 
@@ -10,16 +10,20 @@ const FLICKERS = [[2.42, 2.46], [2.53, 2.58]], FLOOD = .55;                // se
 const ROWS = [10.9, 3], PACE = [.75, .7];              // meters behind the laptop: where the last row begins, and before the first one. Seconds from one to the other when they go out, and when they come back
 const FAR = 170, HALF = .6;                            // meters: there is no lamp farther away. How dark it gets in a flicker
 const NOTES = [0, 4, 7, 12], STRIDE = 1.95;            // half tones: every row that comes back is a note higher, and each one that goes out was lower than the last. Meters between two rows
-const PAPER = [1, .74, .42, 9.5], WIDE = [1, .86, .66, 25];                // the light of the laptop, and that of the screen above the stage: color, and how far it reaches in meters
+const PAPER = [1, .74, .42, 9.5], WIDE = [.80, .88, 1, 21];                // the light of the laptop, and that of the screen above the stage: color, and how far it reaches in meters
+const BOARD = [932, 1050], ROUND = 9, SWITCH = .13, FLARE = 2.6;               // road meters between which the billboard is the only thing there is, so many meters around it. Seconds from one of its lamps to the next, and how much brighter one burns then
+const HARD = 4.6, FAST = 6, EXIT = [1036, 1070];       // m/s2, m/s and road meters: who brakes like that there has seen it too late
+const BUSYDAYS = 2.6, FREE = [8, 20, 3, 13];           // seconds that a call on the big screen takes when somebody asks for one, and the days that are left for it
 const WAITS = 55, BUSY = 600, LEAVES = 2.5;            // seconds: the clock on the wall counts from ten minutes on, and from there again as long as nobody has come. Meters: who is so far from the ring has driven on
 const AFTER = 99;                                      // seconds: when everything has happened
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t * t * (3 - 2 * t), ramp = (t, from, long) => smooth(clamp((t - from) / long)), mix = (a, b, t) => a + (b - a) * t, up = half => 2 ** (half / 12);
 
-export function create({ car, drive, play, look, calm, cue, clock, hand, spot, sound, sees }) {
+export function create({ car, drive, place, play, look, calm, cue, clock, hand, spot, sound, sees }) {
   const time = clock.since(RING, 'ring', true), laptop = spot('laptop'), deep = spot('deep'), stage = spot('stage'), middle = spot('middle'), screen = spot('screen'), shelf = spot('case');
   const into = new T.Vector3().subVectors(deep, laptop).setY(0).normalize(), glow = laptop.clone().addScaledVector(into, -.45).add(new T.Vector3(0, .12, 0)), row = i => laptop.clone().addScaledVector(into, 4 + i * STRIDE);
   const people = [hand('sit'), hand('stand')], prizes = [hand('third')], speaker = [hand('last')];
-  let pressed = false, eager = false, lit = false, silent = false, settled = false, began = 0, went = -1;
+  const board = spot('board'), lamps = place.lamps.filter(({ p }) => p.distanceTo(board) < 7).sort((a, b) => a.p.x - b.p.x);
+  let pressed = false, eager = false, lit = false, silent = false, settled = false, began = 0, went = -1, seen = false, flares = -9, call = -9, calls = 0, fast = 0, brakes = 0;
 
   // ---------------------------------------------------------------- power
 
@@ -35,7 +39,7 @@ export function create({ car, drive, play, look, calm, cue, clock, hand, spot, s
   /** The light of whatever still shines: the laptop, and then the screen above the stage. */
   function shines(t) {
     const own = ramp(t, calm ? CLOCK : CUT, .5) * (1 - ramp(t, STAGE - .1, .1)), wide = ramp(t, STAGE, .3) * (1 - ramp(t, LIGHT, .5)), on = t < LIGHT + 1 && (own > 0 || wide > 0);
-    if (own > 0 && on) look.flame?.(glow, own * (pressed || t > PRESS ? 1.25 : 1.05 + .10 * Math.sin(began * 5)), PAPER); else if (on) look.flame?.(stage, 1.5 * wide, WIDE);
+    if (own > 0 && on) look.flame?.(glow, own * (pressed || t > PRESS ? 1.25 : 1.05 + .10 * Math.sin(began * 5)), PAPER); else if (on) look.flame?.(stage, .95 * wide, WIDE);
     if (!on && lit) look.flame?.(null);
     lit = on;
   }
@@ -58,6 +62,9 @@ export function create({ car, drive, play, look, calm, cue, clock, hand, spot, s
     if (t > CUT && Math.abs(car.speed) > 1 && Math.abs(clock.s - clock.meter(RING)) > LEAVES) clock.hurry(RING, LIGHT);         // nobody has to drive on in the dark
   }
 
+  /** After the win everybody may see how it works: a tap, somebody calls, and one more day is taken. */
+  function demo() { if (began - call < BUSYDAYS) return; call = began; calls++; play('rings', { at: screen, volume: .6 }); }
+
   /** What both screens show. */
   function screens(t, dt) {
     const s = SCREENS, on = t >= STAGE, late = t - STAGE;
@@ -66,9 +73,36 @@ export function create({ car, drive, play, look, calm, cue, clock, hand, spot, s
     s.talks = calm || !on || t > BOOKS + 1 ? 0 : ramp(t, STAGE, .2) * (1 - ramp(t, BOOKS - .25, .3));
     s.booked = on ? calm ? 1 : clamp((t - BOOKS) / .35) : 0;
     s.next = on ? calm ? 3 : clamp((t - BOOKS - .6) / 1.2) * 3 : 0;
+    s.day = calls ? FREE[(calls - 1) % FREE.length] : FREE.at(-1);
+    const u = began - call;
+    if (u < BUSYDAYS && t > OVER) {
+      const rang = s.booked = calm ? 1 : clamp((u - 1.5) / .35); s.talks = calm ? 0 : ramp(u, .35, .2) * (1 - ramp(u, 1.3, .25)); s.next = calm ? 3 : clamp((u - 1.9) / .6) * 3;
+      if (rang > 0 && u - dt <= 1.5) play('booked', { at: screen });
+    }
     s.press = pressed ? 1 - .5 * ramp(began, went + .16, .12) : t >= PRESS && t < BACK ? 1 : 0;
     s.laptop = t < STUCK ? 'works' : t < ASKS ? 'stuck' : pressed ? began - went < .3 ? 'again' : t < STAGE ? 'runs' : 'done' : t < BACK ? 'again' : late < 0 ? 'runs' : 'done';
   }
+
+  // ---------------------------------------------------------------- the billboard
+
+  /** It gets its paint when the car is still far away, so there is one warm light in a dark drawing. And its lamps come on one after the other, then and whenever somebody honks. */
+  function shows() {
+    if (clock.s < BOARD[0] - 20) seen = false;
+    if (!seen && clock.s > BOARD[0] && clock.s < BOARD[1]) { seen = true; look.arrive?.('also', board.x, board.z, ROUND); flares = began + .5; }
+    const u = began - flares;
+    if (u < 2.4) lamps.forEach((lamp, i) => { const late = u - i * SWITCH; lamp.level = late < 0 || calm ? 1 : 1 + FLARE * Math.exp(-3.4 * late); if (late >= 0 && late - (began - ticked) < 0) play('lamp', { at: lamp.p, pitch: up(NOTES[i % 4]) }); });
+    else if (lamps[0]?.level !== 1) for (const lamp of lamps) lamp.level = 1;
+    ticked = began;
+  }
+  let ticked = 0;
+  const flare = () => { if (began - flares > .8) flares = began; };
+  /** Whoever has seen it too late steps on the brakes, and so does the car when it drives by itself. */
+  function stops(dt) {
+    const v = Math.abs(car.speed), slower = dt > 0 ? (fast - v) / dt : 0;
+    brakes = mix(brakes, slower, Math.min(1, dt * 9)); fast = v;
+    if (brakes > HARD && v > FAST && clock.s > EXIT[0] && clock.s < EXIT[1] && began - squealed > 4) { squealed = began; play('brakes', { at: car }); }
+  }
+  let squealed = -9;
 
   // ---------------------------------------------------------------- what one hears
 
@@ -97,15 +131,20 @@ export function create({ car, drive, play, look, calm, cue, clock, hand, spot, s
 
   drive.on('hop', () => { if (waits(time())) press(); });
   return {
-    things: [{ at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else if (time() > OVER || time() < 0) play('key', { at: laptop }); } }],
+    things: [
+      { at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else if (time() > OVER || time() < 0) play('key', { at: laptop }); } },
+      { at: screen, r: 3.4, stays: true, touch: () => { if (time() > OVER) demo(); else if (waits(time())) press(); } },
+      { at: shelf, r: 1.6, stays: true, photo: 'first-place' }, { at: spot('winner'), r: 5, photo: 'billboard' }, { at: board, r: 4.5, touch: flare },
+    ],
     tick(dt) {
       const t = time();
       began += dt;
-      hurries(t); look.power?.(laptop, grid(t)); shines(t); screens(t, dt); listens(t); stands(t);
+      hurries(t); look.power?.(laptop, grid(t)); shines(t); screens(t, dt); listens(t); stands(t); shows(); stops(dt);
     },
     leave() { look.power?.(null); if (lit) look.flame?.(null); if (silent) sound?.hush(false, .5); lit = silent = false; },
     /** A tap anywhere, or Enter. In the dark there is only one thing to do. */
     onward() { if (!waits(time())) return false; press(); return true; },
-    honk() { if (!waits(time())) return false; press(); return true; },
+    /** The horn. In front of the billboard its lamps answer. */
+    honk() { if (waits(time())) { press(); return true; } if (Math.hypot(car.x - board.x, car.z - board.z) > 30) return false; flare(); return true; },
   };
 }

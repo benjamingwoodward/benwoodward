@@ -118,6 +118,7 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
   vec3 q = (uCarM * vec4(P, 1.)).xyz; nearCar(q, N, sky, lamp);
 
   float more = flare(P), soft = .56; vec3 on = power(P, N), warm = uSunC, cool = skylight(N);
+  if (glow > 0. && glow < .9) a *= mix(.10, 1., on.y);  // a screen without power is a dark pane, whatever stood on it
   if (uDawn.w > 0.) {                                  // the first light is redder, and it lies on everything that is not turned away
     float gold = morning(P.xz).y; warm *= mix(vec3(1.), vec3(1.2, .66, .28), gold); soft = mix(.56, .26, gold);
   }

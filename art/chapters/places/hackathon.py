@@ -15,7 +15,7 @@ import kit, bpy
 def words(text, size, d, at, col='white', font='bold', align='CENTER', space=1, **kw):
     """K.text, but thrifty: small letters need fewer corners, and those that lie flat on a board (d = 0) have only a front. `at` is the middle of the letters' height."""
     if font not in kit.LETTERS: kit.LETTERS[font] = bpy.data.fonts.load(os.path.join(kit.HERE, 'font', f'archivo-{font}.ttf'))
-    cu = bpy.data.curves.new('t', 'FONT'); cu.body, cu.font, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u, cu.space_character = text, kit.LETTERS[font], size, d / 2, align, 'CENTER', 2 if size > .9 else 1, space
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body, cu.font, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u, cu.space_character = text, kit.LETTERS[font], size, d / 2, align, 'CENTER', 2 if size > 1 else 1, space
     o = bpy.data.objects.new('t', cu); kit.SCENE.collection.objects.link(o); kit.put(o, at, (90, 0, 0)); K.add(o, col, m='sign', **kw)
 hall = lambda: K.at(HX, HY, HZ, HT)
 GO, AGAIN = 1.8, 6.0                                                 # the first row fails, the key is pressed
@@ -60,6 +60,7 @@ with K.on(BX, BY, rz=-9):
     K.box(3.0, .12, .72, (0, -.16, lo - .98), col='black', b=0)                                                          # this way: left
     K.mesh([(-.9, -.24, lo - .62), (-.45, -.24, lo - .36), (-.45, -.24, lo - .52), (.9, -.24, lo - .52), (.9, -.24, lo - .72), (-.45, -.24, lo - .72), (-.45, -.24, lo - .88)], [(0, 6, 5, 4, 3, 2, 1)], col='lamp', glow=1, b=0)
     for x in (-4.6, 0, 4.6): K.lamp(x, -2.2, lo - .9, r=11, p=.9)
+    K.spot('board', 0, -1.6, lo - .4); K.spot('board-end', 4.8, -1.6, lo - .4)
     with K.at(0, .27, 0, 180): words('You just passed it.', .95, 0, (0, -.06, lo + 3.75), col='white', font='med', glow=1)       # only for those on the loop
 WX, WY = 43.5, 89.9
 with K.part('winner', WX, WY, 0, rz=66):
@@ -72,6 +73,7 @@ with K.part('winner', WX, WY, 0, rz=66):
     K.box(2.7, .12, .72, (4.68, -.32, lo + 3.42), col='orange', b=0, glow=1); words('1st place', .62, 0, (4.68, -.44, lo + 3.78), col='black', font='bold')
     for i, (w, h, f_) in enumerate((('Benjamin', .66, 'bold'), ('Woodward', .66, 'bold'), ('Medbook', .56, 'med'))): words(w, h, 0, (3.32, -.34, lo + 2.55 - i * .86), col='white', font=f_, align='LEFT', glow=1)
     for x in (-4.8, 4.8): K.lamp(x, -1.7, lo - .7, r=8, p=.6)
+    K.spot('winner', 0, -.5, lo + 2.4)
 K.act('winner', 'keys', when='ring', keys=[dict(t=0, show=0, light=0), dict(t=9.4, show=0, light=0), dict(t=9.5, show=1, light=0), dict(t=10.4, light=1, show=1)])
 
 # ---------- the bridge over the canyon: one flat arch of concrete ----------
@@ -91,11 +93,11 @@ near_, far_ = [road_at(s, 3.55)[:2] for s in range(1072, 1091, 3)], [(105.4, 81.
 sheet(near_ + far_, 29.54, 'asphalt')
 court = [road_at(s, -3.5)[:2] for s in range(1070, 1095, 3)]
 with hall(): c = [K.point(x, y)[:2] for x, y in ((12.6, -9.5), (12.6, -5), (-10, -5))]
-K.slab(court + c, 1.6, (0, 0, 29.57), (-90, 0, 0), col='#8d8796', b=0, mid=False, sub=1.1)
+K.slab(court + c, 1.6, (0, 0, 29.57), (-90, 0, 0), col='#77727f', b=0, mid=False, sub=1.1)
 def parked(col, roof=None, van=0):
     """One of the cars that wait outside. Nose toward +y."""
     K.box(1.86, 4.4, .56, at=(0, 0, .34), col=col, b=.10, seg=1); K.box(1.64, 2.5 + van, .62 + van * .4, at=(0, -.25 - van * .3, .88), col='glass', b=.08, seg=1, top=(.86, .76 + van * .2)); K.box(1.44, 1.6 + van, .06, at=(0, -.25 - van * .3, 1.48 + van * .4), col=roof or col, b=0)
-    for x in (.84, -.84): [K.cyl(.33, .22, at=(x, y, .33), rot=(0, 90, 0), col='rubber', n=10, b=0, mid=True) for y in (1.38, -1.38)]; K.box(.34, .06, .14, at=(x * .8, 2.2, .62), col='white', b=0); K.box(.26, .06, .14, at=(x * .84, -2.2, .66), col='tail', b=0)
+    for x in (.84, -.84): [K.cyl(.33, .22, at=(x, y, .33), rot=(0, 90, 0), col='rubber', n=8, b=0, mid=True) for y in (1.38, -1.38)]; K.box(.34, .06, .14, at=(x * .8, 2.2, .62), col='white', b=0); K.box(.26, .06, .14, at=(x * .84, -2.2, .66), col='tail', b=0)
 PARKED = ((-13.2, -22.2, 176, 'silver', 0), (-16.0, -21.0, 178, 'teal', .8), (-10.4, -25.4, 181, 'sage', 0), (10.6, -25.0, 180, 'falu', 0))
 with hall():
     for x, y, rz, col, van in PARKED:
@@ -107,7 +109,7 @@ with hall():
 # ---------- the hall: a heavy lid of concrete on a warm room of wood, open to the road ----------
 X0, X1, Y0, Y1, TOP, FL = -9, 11.5, -6, 7.6, 6.5, .12
 MX, MY = (X0 + X1) / 2, (Y0 + Y1) / 2
-PLANKS, PANEL, BEAM = '#a87450', '#94603f', '#6f4836'
+PLANKS, PANEL, BEAM, PLASTER = '#a87450', '#94603f', '#6f4836', '#85656a'
 def sheet4(a, b, c, d, step, col, m='boards'):
     """One side of a floor, a ceiling or a wall between four corners, in squares small enough for pools of light. It is seen from where the corners go around against the clock."""
     a, b, c, d = map(np.array, (a, b, c, d)); n, k = (math.ceil(max(np.linalg.norm(p), np.linalg.norm(q)) / step) for p, q in ((b - a, c - d), (d - a, c - b))); at = lambda i, j: j * (n + 1) + i
@@ -118,17 +120,19 @@ with hall():
     K.mesh([(3.5, -8.6, -.06), (X1 + 1.35, -8.6, -.06), (X1 + 1.35, Y1 + .75, -.06), (3.5, Y1 + .75, -.06), (4.5, -7.6, -12), (X1 + .5, -7.6, -12), (X1 + .5, Y1 - .4, -12), (4.5, Y1 - .4, -12)], [(0, 1, 2, 3), (4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)], col='stone2', m='stone', b=0)      # it stands on the rock of the canyon, not on air
     for i in range(2): K.box(X1 - X0 - 2 + i, .5, .06, (MX, Y0 - .55 + i * .28, .02 + i * .05), col='granite', b=0)
     K.mesh([(X1, Y0 - 1.6, 0), (X1 + 1.3, Y0 - 1.6, 0), (X1 + 1.3, Y1 + .6, 0), (X1, Y1 + .6, 0), (X1, Y0 - 3.6, TOP), (X1 + .9, Y0 - 3.6, TOP), (X1 + .9, Y1 + .6, TOP), (X1, Y1 + .6, TOP)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], col='concrete', b=0)          # it leans toward the road, like the page of an open book
-    sheet4((X1 - .04, Y1 + .1, FL), (X1 - .04, Y0 - 1.55, FL), (X1 - .04, Y0 - 3.5, TOP), (X1 - .04, Y1 + .1, TOP), 1.6, '#a5979a', 'plaster')                    # and inside it takes the light of the lamps
+    sheet4((X1 - .04, Y1 + .1, FL), (X1 - .04, Y0 - 1.55, FL), (X1 - .04, Y0 - 3.5, TOP), (X1 - .04, Y1 + .1, TOP), 1.6, PLASTER, 'plaster')                    # and inside it takes the light of the lamps
     for z in (1.6, 3.2, 4.8): K.box(.06, Y1 - Y0 + 2.4, .06, (X1 + 1.3 - z * .06, .2, z), col='stone2', b=0)                 # the marks of the boards
     for y in (-5.6, -.2, 5.4):                                                                                      # toward the highway only three fins, with the light of the room between them
-        K.mesh([(X0 - 1.3, y - .35, 0), (X0 + .5, y - .35, 0), (X0 + .5, y + .35, 0), (X0 - 1.3, y + .35, 0), (X0 - 2.0, y - .35, TOP), (X0 + .1, y - .35, TOP), (X0 + .1, y + .35, TOP), (X0 - 2.0, y + .35, TOP)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], col='concrete', b=0)
+        K.mesh([(X0 - 1.3, y - .35, 0), (X0 + .5, y - .35, 0), (X0 + .5, y + .35, 0), (X0 - 1.3, y + .35, 0), (X0 - 2.0, y - .35, TOP), (X0 + .1, y - .35, TOP), (X0 + .1, y + .35, TOP), (X0 - 2.0, y + .35, TOP)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)], col=PLASTER, b=0)
     K.box(X1 - X0 + 2.6, .5, TOP + .2, (MX, Y1 + .45, 0), col='concrete', b=0)                                              # back: no window toward the valley
     K.box(X1 - X0 + .3, .16, TOP - FL, (MX, Y1 + .12, FL), col=PANEL, m='boards', b=0, sub=1.2)                             # behind the stage it is wood
     K.box(X1 - X0 + 4.4, Y1 - Y0 + 5.0, 1.55, (MX, MY - 1.6, TOP + .1), col='concrete', b=.04, seg=1); K.box(X1 - X0 + 2.4, 9, .9, (MX, 2.0, TOP + 1.6), col='stone', b=0)        # the lid
     plane(X0 - .1, X1 + .1, Y0 - 3.7, Y1 + .1, TOP, 1.7, PANEL, up=False)                                                    # lined with wood
     for x in np.linspace(X0 + .4, X1 - .5, 9): K.box(.20, Y1 - Y0 + 3.6, .36, (x, MY - 1.6, TOP - .36), col=BEAM, b=0, sub=2.4)
     K.box(X1 - X0 + 2.2, .10, .10, (MX, Y0 - 3.78, TOP + .02), col='lamp', m='led', b=0, glow=1)                             # one fine line of light under its edge
-    words('HACKATHON', .92, .14, (-.35, -10.26, 7.36), glow=1, space=1.2)
+    words('HACKATHON', .92, 0, (-.35, -10.21, 7.36), glow=1, space=1.2)
+    for i in range(4):                                                                                              # along the outer wall small lights at the height of a knee lead out onto the bridge
+        y = -6.6 + i * 3.3; K.box(.10, .62, .12, (X1 + 1.33, y, .52), col='lamp', m='led', b=0, glow=1); K.box(.22, .80, .05, (X1 + 1.36, y, .68), col='graph', b=0); K.lamp(X1 + 1.75, y, .5, r=3.6, p=.75, halo=0)
     # the stage
     K.box(13, 3.7, .84, (-1.4, 5.5, FL), col=BEAM, m='boards', b=0, sub=1.4); K.box(13.2, 3.86, .08, (-1.4, 5.46, FL + .82), col=PLANKS, m='boards', b=0, sub=1.4); K.box(12.8, .06, .07, (-1.4, 3.62, FL + .01), col='lamp', m='led', b=0, glow=1)
     for i in range(3): K.box(1.9, .36, .30 * (3 - i), (-6.7, 3.42 - i * .34, FL), col=PLANKS, m='boards', b=0)
@@ -155,7 +159,7 @@ with hall():
     for y in ROWS:
         for x, w in TABLES:
             for i in (-1, 0, 1):
-                u = x + i * w * .345; K.lathe([(0, -.17), (.12, -.11), (.165, 0), (.12, .11), (0, .17)], at=(u, y, 5.48), col='lamp', m='led', n=9, glow=1, smooth=90); K.box(.025, .025, .5, (u, y, 5.64), col='char', b=0)
+                u = x + i * w * .345; K.lathe([(0, -.17), (.12, -.11), (.165, 0), (.12, .11), (0, .17)], at=(u, y, 5.48), col='lamp', m='led', n=8, glow=1, smooth=90); K.box(.025, .025, .5, (u, y, 5.64), col='char', b=0)
                 K.lamp(u, y, 5.40, r=8, p=1.0, size=.15); K.lamp(u, y - .25, 2.9, r=4.6, p=.62, halo=0)
     for x in (-7.6, -4.4, -1.0, 2.4, 6.5, 9.9): K.lamp(x, 6.5, 5.95, r=5.5, p=.75, halo=0)                                    # along the wall behind the stage
     for x in (-6.5, -1, 4.5, 9.5): K.lamp(x, -8.2, 5.9, r=8, p=1.0, halo=0, down=1)                                            # and out onto the court
@@ -180,7 +184,7 @@ JUMPS = dict(CHEERS, hip=(0, 0, 1.03), feet=((-.12, .06, .14, -10, 24), (.13, .1
 #        row, place: how they sit, how they get up (None: they stay), and what is special about them
 FREE = {(0, 5), (1, 4), (2, 8), (3, 1), (3, 3), (3, 9), (1, 0)}                                                               # somebody is getting coffee
 SIT = {(0, 1): LEFT, (0, 2): RIGHT, (0, 6): THINKS, (0, 8): RESTS, (1, 2): THINKS, (1, 6): LEFT, (1, 7): RIGHT, (1, 9): THINKS, (2, 1): SLEEPS, (2, 3): LEFT, (2, 4): RIGHT, (2, 6): RESTS, (3, 2): THINKS, (3, 6): LEFT, (3, 7): RIGHT}
-STAY = {(2, 1), (0, 4), (1, 9), (3, 0), (2, 6), (0, 9)}
+STAY = {(2, 1), (0, 4), (1, 9), (3, 0), (2, 6), (0, 9), (1, 8), (3, 4)}                                                 # and not everybody notices, least of all with headphones on
 GEAR = {(0, 0): dict(ears='#e6e0d6'), (0, 4): dict(hat=('beanie', '#b5523f')), (0, 7): dict(ears='#2f3a4a'), (0, 9): dict(hood=1, ears='#b5523f'), (1, 1): dict(hat=('beanie', '#5b7f86')), (1, 3): dict(ears='#d9d2c4'), (1, 8): dict(ears='#3a4660'), (2, 0): dict(ears='#d9d2c4'), (2, 5): dict(hat=('beanie', '#d9cbb0')), (2, 7): dict(ears='#8a4238'), (3, 5): dict(hat=('beanie', '#7b4a56'))}
 SEATS = []
 for r, y in enumerate(ROWS):
@@ -262,17 +266,17 @@ with hall(), K.at(CX, CY, FL, CT, k=CK):
     K.box(6.6, 2.4, .35, col='concrete', b=0); K.box(7.0, 2.6, .30, (0, 0, 3.25), col=BEAM, m='boards', b=0); K.box(6.4, .06, 2.9, (0, 1.05, .35), col='#7d4f3a', m='boards', b=0); K.box(6.6, .05, .05, (0, -1.32, 3.30), col='lamp', m='led', b=0, glow=1)
     for a in (-3.1, 3.1): K.box(.12, .12, 2.9, (a, -1.0, .35), col='char', b=0)
     for a in (-2.06, 0, 2.06): K.box(1.5, .95, 1.05, (a, 0, .35), col='#e9dfcd', b=0); K.box(1.4, .02, .95, (a, -.49, .40), col='#3a3944', b=0)
-    for a, w in ((-2.06, '15'), (0, '19')): words(w, .86, .1, (a, -.56, .87)); cup(a, (.95, 1.2)[a == 0]); spot_(a); K.lamp(a, -.5, 2.7, r=5, p=1.1)
+    for a, w in ((-2.06, '15'), (0, '19')): words(w, .86, 0, (a, -.52, .87)); cup(a, (.95, 1.2)[a == 0]); spot_(a); K.lamp(a, -.5, 2.7, r=5, p=1.1)
     K.tube([(2.06 + .3 * math.cos(u), .3 * math.sin(u), 1.415) for u in np.linspace(0, 6.28, 13)[:-1]], .03, col='graph', closed=True, round=False, n=4)
 with K.part('third', HX, HY, HZ, HT):
-    with K.at(CX, CY, FL, CT, k=CK): cup(2.06, 1.45); spot_(2.06); words('22', .86, .1, (2.06, -.56, .87), glow=1); K.lamp(2.06, -.5, 2.7, r=9, p=1.6); K.lamp(2.06, -1.2, 1.9, r=5, p=1.2, halo=0)
+    with K.at(CX, CY, FL, CT, k=CK): cup(2.06, 1.45); spot_(2.06); words('22', .86, 0, (2.06, -.52, .87), glow=1); K.lamp(2.06, -.5, 2.7, r=9, p=1.6); K.lamp(2.06, -1.2, 1.9, r=5, p=1.2, halo=0)
 K.act('third', 'keys', when='ring', keys=[dict(t=0, show=0, light=0), dict(t=8.5, show=0, light=0), dict(t=8.55, show=1, light=.4), dict(t=8.62, light=.1, show=1), dict(t=8.85, light=1.4, show=1), dict(t=9.4, light=1, show=1)])
 
 # ---------- the one who presents last ----------
 with K.part('last', HX, HY, HZ, HT): K.figure(-5.05, 5.0, 14, z=.98 + FL * .4, k=1.12, pose='points', kid=0, top='sweater', col=YELLOW, hood=1, hair='side', color='brown', skin='light', trousers='#3f5878', shoes='#efe9dd', sole='#c9bfae', mirror=True)
 K.act('last', 'keys', when='ring', keys=[dict(t=0, show=0), dict(t=6.95, show=0), dict(t=7.0, show=1)])
 
-K.act('static', 'keys', when='ring', keys=[dict(t=t, light=l, dark=d) for t, l, d in ((0, 1, 0), (2.7, 1, 0), (2.75, .1, .7), (2.81, .7, .2), (2.87, 0, 1), (8.55, 0, 1), (8.63, .6, .5), (8.8, 1, 0))])
+K.act('static', 'keys', when='ring', keys=[dict(t=t, dark=d) for t, d in ((0, 0), (2.62, 0), (2.86, 1), (6.95, 1), (7.15, .62), (8.6, .62), (9.0, 0))])            # the moon goes too. What the lamps do is in src/world/look/power.js
 
 # ---------- a rock on the left hides the hall: before the exit there is only one light ----------
 for x, y, z, s, k_, c_, n_ in ((104.0, 36.5, 31.0, 4.4, (1, 1.2, 1.9), 'stone2', 3), (99.6, 33.0, 28.6, 4.4, (1.1, 1.2, 1.5), 'slate', 5), (105.6, 29.6, 28.8, 2.6, (1, 1.3, 1.2), 'slate', 8)): K.rock(s, at=(x, y, z), k=k_, col=c_, seed=n_); K.solid(x, y, s * 1.7, h=6, z=z)

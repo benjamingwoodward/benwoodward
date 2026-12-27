@@ -1,6 +1,6 @@
 // The two screens of the eighth chapter that say something: the big one above the stage, and the laptop that is the last light in the hall. panels.js hangs them up and draws them again whenever `show` returns
 // something new. What is on them right now stands in SCREENS, and places/hackathon.js decides that.
-const INK = '#2c3350', CREAM = '#fff1d3', PAPER = '#fdf7ea', NIGHT = '#12131b', AMBER = '#ffb45a', TEAL = '#2b8f84', MINT = '#d5efe4', DAY = '#ece3d2', PALE = '#f5eddd', CLAY = '#d9693f';
+const INK = '#2c3350', CREAM = '#fff1d3', PAPER = '#fdf7ea', NIGHT = '#12131b', AMBER = '#ffb45a', TEAL = '#2b8f84', MINT = '#c4e6d9', DAY = '#dfd3bd', PALE = '#ede4d3', CLAY = '#d9693f';
 const DISPLAY = '"National Park", "Trebuchet MS", sans-serif', TAU = 2 * Math.PI;
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t * t * (3 - 2 * t);
 
@@ -17,7 +17,9 @@ const line = (pen, color, wide, ...points) => { pen.strokeStyle = color; pen.lin
 function write(pen, words, x, y, size, color, align = 'center') { pen.font = `700 ${size}px ${DISPLAY}`; pen.fillStyle = color; pen.textAlign = align; pen.textBaseline = 'alphabetic'; pen.fillText(words, x, y + size * .35); }
 const tick = (pen, color, x, y, size, wide) => line(pen, color, wide, [x - size * .5, y + size * .02], [x - size * .13, y + size * .38], [x + size * .5, y - size * .36]);
 
-const COLUMNS = 6, ROWS = 4;
+const COLUMNS = 6, ROWS = 4, taken = i => (i * 7 + 3) % 5 < 2;
+/** The day of the n-th visit after the first one: about as far from it as one row, and never one that is taken. */
+function visit(day, n) { let i = day + n * 5; while (taken(i % (COLUMNS * ROWS))) i++; return i % (COLUMNS * ROWS); }
 /** The call on the left, the calendar on the right. */
 function medbook(pen, w, h, tock) {
   const { talks, booked, day, next } = SCREENS, u = h / 100, left = 9 * u, wide = 88 * u;
@@ -31,11 +33,11 @@ function medbook(pen, w, h, tock) {
     fill(pen, i % 4 === 3 ? CLAY : TEAL, left + (33 + i * 4) * u, 62 * u - tall / 2, 2.2 * u, tall, 1.1 * u);
   }
   const x0 = left + wide + 14 * u, room = w - 9 * u - x0, gap = 2.6 * u, cell = (room - gap * (COLUMNS - 1)) / COLUMNS, high = (h - 9 * u - 20 * u - gap * (ROWS - 1)) / ROWS;
-  for (let i = 0; i < COLUMNS; i++) fill(pen, '#b9b2a6', x0 + i * (cell + gap) + cell * .3, 11.5 * u, cell * .4, 2.6 * u, 1.3 * u);
+  for (let i = 0; i < COLUMNS; i++) fill(pen, '#8c8576', x0 + i * (cell + gap) + cell * .3, 11.5 * u, cell * .4, 2.6 * u, 1.3 * u);
   for (let i = 0; i < COLUMNS * ROWS; i++) {
-    const x = x0 + (i % COLUMNS) * (cell + gap), y = 20 * u + Math.floor(i / COLUMNS) * (high + gap), taken = (i * 7 + 3) % 5 < 2;
+    const x = x0 + (i % COLUMNS) * (cell + gap), y = 20 * u + Math.floor(i / COLUMNS) * (high + gap);
     fill(pen, i < 3 ? PALE : DAY, x, y, cell, high, 2.4 * u);
-    if (taken && i !== day) { fill(pen, '#cbbfaa', x + cell * .16, y + high * .56, cell * .5, 2 * u, u); if (i % 3) fill(pen, '#cbbfaa', x + cell * .16, y + high * .74, cell * .34, 2 * u, u); }
+    if (taken(i)) { fill(pen, '#ab9c83', x + cell * .16, y + high * .56, cell * .5, 2 * u, u); if (i % 3) fill(pen, '#ab9c83', x + cell * .16, y + high * .74, cell * .34, 2 * u, u); }
   }
   const mark = (i, grow, color) => {
     if (grow <= 0) return;
@@ -43,7 +45,7 @@ function medbook(pen, w, h, tock) {
     fill(pen, color, x - cell * k / 2, y - high * k / 2, cell * k, high * k, 2.6 * u); tick(pen, PAPER, x, y, high * .52 * k, 2.6 * u);
   };
   mark(day, booked, TEAL);
-  for (let i = 1; i <= Math.ceil(next); i++) mark((day + i * 5) % (COLUMNS * ROWS), clamp(next - i + 1), '#6fb7a8');
+  for (let i = 1; i <= Math.ceil(next); i++) mark(visit(day, i), clamp(next - i + 1), '#6fb7a8');
 }
 /** How much time is left. Each digit has a place of its own, so that nothing wobbles. */
 function countdown(pen, w, h, left) {
@@ -53,10 +55,10 @@ function countdown(pen, w, h, left) {
   fill(pen, '#34333f', w * .21, h * .885, w * .58, h * .022, h * .011); fill(pen, AMBER, w * .21, h * .885, w * .58 * clamp(1 - left / 3600), h * .022, h * .011);
 }
 const hall = {
-  glow: .22, screen: true, reach: 80, pixels: 1280,
+  glow: .15, screen: true, reach: 80, pixels: 1280,
   show: ({ time }) => { const { hall: what, left, talks, booked, next } = SCREENS; return what === 'clock' ? Math.ceil(left) : what === 'off' ? 'off' : `medbook ${talks > .01 ? Math.floor(time * 12) : ''} ${talks.toFixed(1)} ${booked.toFixed(2)} ${next.toFixed(2)}`; },
   draw(pen, w, h, shown) {
-    if (SCREENS.hall === 'clock') countdown(pen, w, h, Math.ceil(SCREENS.left)); else if (SCREENS.hall === 'off') fill(pen, '#0c0d13', 0, 0, w, h); else medbook(pen, w, h, SCREENS.talks > .01 ? parseInt(String(shown).slice(8)) || 0 : 0);
+    if (SCREENS.hall === 'clock') countdown(pen, w, h, Math.ceil(SCREENS.left)); else if (SCREENS.hall === 'off') fill(pen, '#070818', 0, 0, w, h); else medbook(pen, w, h, SCREENS.talks > .01 ? parseInt(String(shown).slice(8)) || 0 : 0);
   },
 };
 
@@ -69,7 +71,7 @@ function code(pen, w, h, far, faint = 1) {
   pen.globalAlpha = 1;
 }
 const laptop = {
-  glow: .24, screen: true, reach: 40, pixels: 640,
+  glow: .19, screen: true, reach: 40, pixels: 640,
   show: ({ time }) => { const { laptop: what, press } = SCREENS; return what === 'stuck' || what === 'done' ? what : `${what} ${Math.floor(time * (what === 'works' ? 6 : 12))} ${press.toFixed(1)}`; },
   draw(pen, w, h, shown) {
     const { laptop: what, press } = SCREENS, tock = parseInt(String(shown).split(' ')[1]) || 0, x = w / 2, y = h / 2;

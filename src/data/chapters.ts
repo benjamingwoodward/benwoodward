@@ -148,7 +148,8 @@ export const chapters: Chapter[] = [
   },
   {
     id: "hackathon", title: "The billboard", place: "Hackathon", years: "August 2025", age: "Age 22", from: 925, s: 1084, seconds: 10.8,
-    view: { eye: [109.7, 35.86, -76.23], look: [94.87, 31.86, -54.87], lens: 42, then: { eye: [102.15, 32.56, -71.38], look: [94.54, 30.9, -55.1], lens: 34, from: 3.3, to: 4.7 } },
+    view: { eye: [109.7, 35.86, -76.23], look: [94.87, 31.86, -54.87], lens: 42, then: { eye: [102.15, 32.56, -71.38], look: [94.54, 30.9, -55.1], lens: 34, from: 3.3, to: 4.7 },
+      tall: { eye: [110.56, 36.46, -78.68], look: [95.65, 30.06, -54.94], lens: 40, then: { eye: [103.76, 33.46, -72.45], look: [93.44, 28.46, -54.05], lens: 30 } } },
     glances: [{ from: 1000, to: 1056, at: [122, 36, -44], much: 0.6 }],
     beats: [
       { missed: 0.1, text: "A billboard for an AI hackathon. Exactly what I’d come back for.", hold: 4.2 },
