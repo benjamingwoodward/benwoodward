@@ -143,7 +143,8 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   function ringNow(dt, { steer, gas, brake }) {
     if (auto.active) { rests = auto.ring ? RESTS + dt : 0; return auto.ring; }                  // at the end of the road the view stays
     rests = Math.abs(car.speed) < .4 && !sea?.busy && !life.busy && !steer && gas < .05 && brake < .05 ? rests + dt : 0;
-    return held ?? (rests > RESTS && at.on && chapters.find(({ s }) => Math.abs(s - at.s) < AT) || null);
+    // whoever has turned off toward a place looks at that one, also where a ring is near: the desk with the notebook stands right beside one
+    return held ?? (rests > RESTS && at.on && !life.stands(Infinity) && chapters.find(({ s }) => Math.abs(s - at.s) < AT) || null);
   }
   function showPlace(dt, hands) {
     const now = ringNow(dt, hands), stand = now || auto.active ? null : life.stands(rests), shown = now ? views.get(now.id) : stand && stand.view;

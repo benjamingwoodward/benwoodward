@@ -82,7 +82,7 @@ export const finds: Find[] = [
     frame: null, turn: -3, sign: "M50 14c2.5 13 18 19 18 37c0 11-8 19-19.5 19s-20-8-20-18.5c0-9 6-13 8.5-21c3 4 5 6.5 7.5 8c3.5-8 5-15 5.5-24.5zM48.5 70c-6.5 0-10-4-10-9.5c0-6.5 6.5-9 8.5-16c5.5 5.5 11.5 9.5 11.5 16c0 5.5-3.5 9.5-10 9.5zM25 84l46-8M26 75.5l45 9",
   },
   {
-    id: "notebook", name: "Notebook", chapter: "crossroads", at: [-6.4, 20, 77.2], reach: 7.6,
+    id: "notebook", name: "Notebook", chapter: "crossroads", at: [-6.4, 20, 77.2], reach: 7,          // a car that stays in its lane passes 7.6 meters away
     stand: { after: 0.9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 } },
     words: "This is where I wrote down what I wanted from my life.",
     frame: TALL, turn: 5, sign: "M31 67l3.5-12.5l23.5-27l9.5 8l-23.5 27.5zM34.5 54.5l9.5 8.5M54 32l9.5 8.3M33.5 60l5 4.5M30 74c8-3 13 2 20-.5s10-1.5 16-1",
