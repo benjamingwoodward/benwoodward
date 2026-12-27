@@ -30,6 +30,9 @@ const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], up
     <a class="word" href="#story" data-tell="read"><span>Read my story</span></a>
   </div>
 </div>
+{/* somebody has found a place off the road: its stamp, see ui/mark.js. It leads to the map, where what was found stands. The word "Map" does the same for everybody */}
+<button type="button" class="mark" data-tell="map" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 96 96"><g class="shade"><path class="around" /><path class="shows-it" /></g><path class="around" /><path class="shows-it" /></svg></button>
+<p class="sr-only" role="status" data-found></p>
 {/* the car is held at a ring, and the camera shows the place */}
 <Dial word="Drive on" small class="onward" data-tell="onward" />
 

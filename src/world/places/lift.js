@@ -1,6 +1,7 @@
 // The lift of the fifth chapter, and the run down from its top. Two chairs go round and round. Whoever stops in the orange ring at the valley station is lifted by the roof, car and all,
 // and set down on the ledge beside the camp. From there the snow run leads back to the road: little grip, five flags, a snowboarder ahead, and at its foot the car comes to a stop as a snowboard does.
 import * as T from 'three';
+import { findOf } from '../../data/finds.ts';
 import { facing, lineOf, makeSwing, smooth, wrap } from './motion.js';
 
 const RING = 2.2, SLOW = .6, WAITS = .7;               // meters from the middle of the ring, m/s, and the seconds after which it begins
@@ -95,7 +96,7 @@ export function makeLift({ car, drive, chase, road, place, play, look, calm, han
       lens: 52, comes: 2, goes: 1.4, seconds: TAKES + LIFTS + RIDES + SETS - .6,
     });
   }
-  const tells = () => say('In winter, I snowboard in the mountains around Utah.', { aside: true });
+  const tells = () => say(findOf('skilift').words, { aside: true });
 
   function lifts(dt) {
     const far = Math.hypot(car.x - hook.x, car.z - hook.z), stands = far < RING && Math.abs(car.speed) < SLOW && !car.carried && Math.abs(car.y - hook.y) < 1.5;
