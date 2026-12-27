@@ -149,6 +149,8 @@ export async function createLook(stage) {
     flame(at, strength = 1) { const { value } = U.uFlame; if (at) value.set(at.x, at.y, at.z, strength); else value.w = 0; },
     shake: trees.shake, shed: air.shed,
     shade: finish.shade,
+    /** A broad brush paints the next picture over the last one. */
+    wipe: finish.wipe,
 
     render(camera, time, dt, jumped, haste) {
       world.updateMatrixWorld();                       // before the strokes look where the things are that they lie on

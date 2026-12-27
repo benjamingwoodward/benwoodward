@@ -27,7 +27,7 @@ const SEEN = 250;                                      // a thing is drawn up to
 const AT_ONCE = 60000;                                 // new triangles per frame, so that sending them to the graphics card does not show
 const NEAR = 20;                                       // meters from the car to a place that must not be missing in the first picture
 const LATER = { big: 0, fine: 30, bigPaint: 25, finePaint: 35 };       // what loads first. A place this many meters closer to the car overtakes
-const TOUR = 20;                                       // the places of the tour load as if they were so many meters away from the car: right after those that stand around it
+const TOUR = 20, LATE = 8;                             // the places of the tour load as if they were so many meters away from the car: right after those that stand around it. LATE: and for each list so many more
 const PATIENCE = 4000, DOUBT = 100;                    // so often the graphics card is asked whether its shaders are ready, every 10 ms. An old computer may need 20 seconds for all of them. And so often after a no
 
 const json = url => download(url, answer => answer.json());
@@ -101,7 +101,7 @@ const tellWhenReady = gl => {
  *   phone: a small device
  *   frugal: as little memory as possible. The look finds it here, for the pictures that it makes itself
  *   spot: where the car will stand, { x, z }, or only { s }, so many meters along the road. Without it, at the start of the road
- *   tour: where the camera flies before it comes to the car, { x, z, reach }, see film.js. The places up to `reach` meters around it load early
+ *   tour: the places that the film of the first flight shows, a list of lists of names, see film.js. Those of the first list load right after what stands around the car, then one list after the other
  *   helpers: how many files may load at the same time
  *   fineFrom: small detail is drawn up to this many meters away
  *   progress(0..1): is told how much of the big shapes has arrived
@@ -153,8 +153,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const total = names.reduce((sum, name) => sum + (index.places[name].big?.bytes ?? 0), index.land.bytes);
   let arrived = 0, loaded = 0;
   const count = ({ bytes }) => { arrived += bytes; progress(arrived / total); };
-  const toured = names.filter(name => tour && index.places[name].big && distanceTo(index.places[name], tour.x, tour.z) < tour.reach), seen = new Set(), painted = new Set();      // seen, painted: the names of all places that can be seen, and of those with their strokes
-  const far = name => { const { x, z } = carModel.group.position, away = distanceTo(index.places[name], x, z); return toured.includes(name) ? Math.min(away, TOUR) : away; };
+  const toured = new Map((tour ?? []).flatMap((list, i) => list.map(name => [name, TOUR + (i && LATE * (i + 2))]))), seen = new Set(), painted = new Set();      // seen, painted: the names of all places that can be seen, and of those with their strokes
+  const far = name => { const { x, z } = carModel.group.position, away = distanceTo(index.places[name], x, z); return Math.min(away, toured.get(name) ?? Infinity); };
   /** Small numbers go first. It is asked again and again, because the car moves. */
   const urgencyOf = (name, kind) => () => name === CAR ? -2 : LATER[kind] + far(name);
   /** Loads one file of a place, 'big' or 'fine', and unpacks it. Some places have no shapes, because they are only a list of trees. */
@@ -297,8 +297,8 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     },
     get complete() { return complete; },
     get near() { return near; },
-    /** The places of the tour: can all of them be seen, and do they have their strokes? Null without a tour. */
-    tour: tour && { get seen() { return toured.every(name => seen.has(name)); }, get painted() { return toured.every(name => painted.has(name)); } },
+    /** Can all of these places be seen, and do they have their strokes? Null without a tour. */
+    tour: tour && { seen: list => list.every(name => seen.has(name)), painted: list => list.every(name => painted.has(name)) },
     /** Adds the small detail. Nobody misses it where it does not come. */
     loadFine(dress) {
       for (const place of known) if (place.files.fine) big[place.name].then(() => loadPart(place.name, 'fine')).then(arrays => addPart(place, 'fine', arrays, dress)).catch(() => {});

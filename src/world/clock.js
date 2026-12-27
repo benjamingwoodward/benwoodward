@@ -18,6 +18,7 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
   // idle: what counts without a clock, NEVER or LONG. away: for so many seconds nobody has been at the ring. left: and farther away than LEFT
   const list = chapters.map(({ id, from, s }) => ({ id, from, s, clock: null, first: NEVER, idle: NEVER, away: 0, left: false })), find = id => list.find(one => one.id === id);
   const meters = new Map(), cues = [];
+  let played = null;                                   // the moment that the film of the first flight shows, long before the car comes there, see play
   let last = start, missed = null, reached = 0;        // reached: number of the furthest chapter
 
   const begin = id => { const one = find(id); one.clock = { time: 0, before: NEVER }; one.away = 0; one.left = false; if (one.first < 0) one.first = 0; };
@@ -31,16 +32,19 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
    * when: a meter of the road, 'ring' for its own ring, or another chapter: that one's ring, for the first time. once: also its own ring counts only for the first time.
    */
   function since(own, when, once = false) {
-    if (typeof when === 'number') { const one = watch(when); return () => one.time; }
+    if (typeof when === 'number') { const one = watch(when); return () => (played ? (played.s >= when ? LONG : NEVER) : one.time); }
     const one = find(when === 'ring' ? own : when);
     if (!one) return () => LONG;
-    return one.id === own && !once ? () => one.clock?.time ?? one.idle : () => (one.first < 0 ? one.idle : one.first);
+    const real = one.id === own && !once ? () => one.clock?.time ?? one.idle : () => (one.first < 0 ? one.idle : one.first);
+    return () => (played?.id === one.id ? played.time : real());
   }
 
   return {
     since,
     /** The road meter where the car was on the road for the last time. */
-    get s() { return last; },
+    get s() { return played?.s ?? last; },
+    /** The film of the first flight shows this moment of a ring: { id, time, pace, s }, from which second on, how fast, and as if the car was at this road meter. Null: it is over, and nothing of it has happened. */
+    play(moment) { played = moment && { pace: 1, ...moment }; },
     /** Calls run() as soon as something has begun so many seconds ago, see since. Not for somebody whom the map has put behind it. */
     cue(when, seconds, run) { const ask = since(null, when, true); cues.push({ ask, seconds, run, before: ask() }); },
     /** The island is built once more, so nothing of the old one may be called. */
@@ -65,6 +69,7 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
     /** Call once per frame. at: see island.js. byHand: nobody but the visitor drives, so a ring begins when the car comes near. looks: the camera is not on its way to the view of the ring. */
     update(dt, { s, on }, byHand, looks = true) {
       const drove = on && s > last && s - last < LEAP;
+      if (played) played.time += dt * played.pace;
       for (const [meter, one] of meters) {
         if (one.time >= 0) one.time += dt;
         if (drove && meter > last && meter <= s && (one.time < 0 || one.time > AGAIN)) one.time = 0; else if (one.time > AGAIN && on && s < meter - PAST) one.time = NEVER;

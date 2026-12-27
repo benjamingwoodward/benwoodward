@@ -3,6 +3,8 @@ import * as T from 'three';
 import { drawable, smaller } from './drawable.js';
 import { makeShade, SHADED } from './shade.js';
 
+const WIPES = .62, SLOW = 1 / 24;                      // seconds that the brush needs for a whole picture, and the longest step of it: a new scene may need a moment for its first picture
+
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 /* Keeps only what is brighter than paint can be: lamps and windows. A pixel that is "not a number" counts as black, or the glow would spread it over the whole picture.
@@ -25,15 +27,36 @@ void main() {
   }
   gl_FragColor = vec4(c * .82, 1.);
 }`;
-const LAST = /* glsl */`${SHADED}
-uniform sampler2D uPicture, uGlow; uniform vec2 uSize; uniform float uFlat; varying vec2 vUv;
-vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main() {
-  vec3 c = texture2D(uPicture, vUv).rgb; vec2 p = vUv * uSize, q = vUv - .5;
+/* The picture with the glow of its lamps, as light. */
+const LIT = /* glsl */`
+uniform sampler2D uPicture, uGlow; varying vec2 vUv;
+vec3 lit(vec2 uv) {
+  vec3 c = texture2D(uPicture, uv).rgb;
   float most = max(c.r, max(c.g, c.b)); if (most > 1.) c = mix(c / most, vec3(1.), min((most - 1.) * .10, .5));             /* a golden window stays golden */
   /* lamps glow golden, cold lights keep their color */
-  vec3 glow = texture2D(uGlow, vUv).rgb; c += glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
+  vec3 glow = texture2D(uGlow, uv).rgb; return c + glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
+}`;
+const KEEP = `${LIT} void main() { gl_FragColor = vec4(min(lit(vUv), 8.), 1.); }`;
+const LAST = /* glsl */`${SHADED}${LIT}
+uniform sampler2D uBefore; uniform vec2 uSize, uWipe; uniform float uFlat;
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+/* A broad brush paints this picture over the one before, in two coats of long strokes. uWipe: how far it has come, 0 to 1, and a number that makes every time different.
+   x: is it here already? y: how much lighter or darker the wet paint is right behind the bristles. */
+vec2 wiped(vec2 uv) {
+  float wide = uSize.x / uSize.y, turn = (wide < 1. ? .62 : .24) * (fract(uWipe.y * .5) < .25 ? 1. : -1.), c = cos(turn), s = sin(turn), here = 0., wet = 0.;
+  vec2 p = mat2(c, -s, s, c) * ((uv - .5) * vec2(wide, 1.)); float far = .5 * (wide * c + abs(s));
+  for (int k = 0; k < 2; k++) {
+    float coat = float(k), v = p.y / (.20 - .05 * coat) + 20. + coat * .37, row = floor(v), f = fract(v), rnd = hash(vec2(row, coat * 7. + uWipe.y)), hair = hash(vec2(floor(f * 26.), row + uWipe.y));
+    float go = clamp((uWipe.x - rnd * .30 - coat * .22) / .48, 0., 1.), x = hash(vec2(row, uWipe.y + 3.)) < .5 ? p.x : -p.x, head = mix(-far - .3, far + .45, go * go * (3. - 2. * go)) - hair * .16 - abs(f - .5) * .22;
+    float inside = step(x, head) * step(.045 + .05 * hash(vec2(floor(x * 14.), row)), min(f, 1. - f) + .5 * coat);
+    here = max(here, inside); wet += inside * (hair - .5) * .22 * smoothstep(.34, 0., head - x);
+  }
+  return vec2(max(here, step(.97, uWipe.x)), wet);
+}
+void main() {
+  vec3 c = lit(vUv); vec2 p = vUv * uSize, q = vUv - .5;
+  if (uWipe.x < 1.) { vec2 w = wiped(vUv); c = mix(texture2D(uBefore, vUv).rgb, c * (1. + w.y), w.x); }
   float grain = hash(floor(p / 1.5)) - .5, weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + grain * .5;
   c = clamp(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
   gl_FragColor = vec4(shaded(c, vUv, grain / 255.), 1.);
@@ -41,17 +64,20 @@ void main() {
 
 /**
  * Draw the scene into `picture`, then call show(). uFlat: a uniform, 1 while the picture has to equal the sheet of paper on the page exactly, see drawing/sheet.js. Then nothing glows.
+ * wipe(): the next picture is painted over the last one, for hidden cuts in a film.
  * samples: how often the edges of a pixel are looked at. small: the picture takes about half the memory, if the card can do that.
  */
 export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {}) {
   const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { ...drawable(renderer), depthBuffer: false, ...options });
   // nobody reads the depth of the finished picture, so it is not worked out from the samples
   const picture = target({ ...(small && smaller(renderer, samples) || drawable(renderer, samples)), depthBuffer: true, resolveDepthBuffer: false });
-  const a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() }, shade = makeShade();
+  const kept = target(), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() }, shade = makeShade();
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
   const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
-  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uSize: size, uFlat, ...shade.uniforms });
+  let full = false;                                    // is there a picture in the big target?
+  const wiping = { value: new T.Vector2(1, 0) }, keep = pass(KEEP, { uPicture: { value: picture.texture }, uGlow: { value: a.texture } });
+  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uBefore: { value: kept.texture }, uWipe: wiping, uSize: size, uFlat, ...shade.uniforms });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);
@@ -73,12 +99,21 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
   const smear = (from, to, x, y) => { blur.uniforms.uPicture.value = from.texture; blur.uniforms.uStep.value.set(x, y); draw(blur, to); };
   return {
     picture,
-    materials: [bright, blur, last],
+    materials: [bright, blur, last, keep],
+    /** What is in the picture now is kept, and the next pictures are painted over it. Not if there is none, because the window has just got another size. */
+    wipe() {
+      if (!full) return;
+      const share = small ? .5 : 1;
+      kept.setSize(Math.max(Math.round(picture.width * share), 1), Math.max(Math.round(picture.height * share), 1));
+      draw(keep, kept);
+      wiping.value.set(0, wiping.value.y + 1);
+    },
     /** Less light where words stand, see shade.js. */
     shade: shade.set,
     /** w, h: in real pixels. dpr: real pixels per pixel of the page. beyond: { above, below }, what of the picture lies outside of the window, in pixels of the page. */
     resize(w, h, dpr, beyond) {
       picture.setSize(w, h);
+      full = false;
       lighten();
       for (const small of [a, b]) small.setSize(Math.max(w >> 2, 1), Math.max(h >> 2, 1));
       pixel.value.set(1 / w, 1 / h);
@@ -88,10 +123,12 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
     /** dt: seconds since the last picture. */
     show(dt) {
       shade.step(dt);
+      if (wiping.value.x < 1 && (wiping.value.x = Math.min(wiping.value.x + Math.min(dt, SLOW) / WIPES, 1)) === 1) kept.setSize(8, 8);
       draw(bright, a);
       for (const reach of [1, 2.2]) { smear(a, b, reach / a.width, 0); smear(b, a, 0, reach / a.height); }
       draw(last, null);
+      full = true;
     },
-    dispose() { for (const target of [picture, a, b]) target.dispose(); for (const material of [bright, blur, last]) material.dispose(); sheet.geometry.dispose(); },
+    dispose() { for (const target of [picture, kept, a, b]) target.dispose(); for (const material of [bright, blur, last, keep]) material.dispose(); sheet.geometry.dispose(); },
   };
 }

@@ -158,7 +158,9 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       music.tick(s, energy, night);
       desk.furnish(night);
     }),
-    film: safely((t, camera) => { if (live()) film.show(t, camera); }),
+    film: safely((t, camera, scene) => { if (live()) film.show(t, camera, scene); }),
+    /** Seconds until the next beat of the music, or null while there is none. */
+    get beat() { return device && live() ? music.wait : null; },
     play: safely((name, options = {}) => {
       const { at, volume = 1, pitch = 1, pan = 0, amount = 0, seconds = 0 } = options;
       if (!live() || !Number.isFinite(volume + pitch + pan + amount + seconds)) return;

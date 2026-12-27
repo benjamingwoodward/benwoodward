@@ -163,7 +163,8 @@ def patagonia(S=117.5, SD=5.0):
     for i in (1, 2, 3, 5, 6, 8):                                                               # six nights
         x, y = flat[i]; X, Y, _ = pos(x + .45, y + .32); z = trail[i][2]; u = .3
         with K.at(X, Y, z, turn(x)): K.mesh([(-u, -.25, 0), (u, -.25, 0), (u, .25, 0), (-u, .25, 0), (-u, 0, .4), (u, 0, .4)], [(0, 1, 5, 4), (2, 3, 4, 5), (0, 4, 3), (1, 2, 5)], col='orange'); K.lamp(0, -.3, .2, r=1.5, p=.3, size=.03, halo=.5)
-    K.walks('walker', seconds=.62, swing=24, k=.52, pose='walk', **{**blocks.YOU, 'pack': '#c8372c', 'hat': ('beanie', '#2f6b6a'), 'boots': 1, 'shoes': '#6b4430'})
+    K.walks('walker', swing=0, k=.52, pose='walk', **{**blocks.YOU, 'pack': '#c8372c', 'hat': ('beanie', '#2f6b6a'), 'boots': 1, 'shoes': '#6b4430'})
+    for end, by in (('_l', 24), ('_r', -24)): K.act('walker' + end, 'keys', when=100, until=126, keys=[dict(t=0, rx=0)] + [dict(t=round(.155 + .31 * i, 3), rx=by if i % 2 else -by) for i in range(22)] + [dict(t=7, rx=0)])
     K.act('walker', 'path', points=trail, seconds=7, loop=False, when=100, until=126)      # keeps pace with the car
     X, Y, _ = pos(-7.9, -1.55)
     with K.at(X, Y, top - .7, turn(-7.9) - 180): K.box(4.3, .1, .8, col='white', b=0); K.text('PATAGONIA, 2017', .56, .1, at=(0, -.1, .4), col='navy', font='cond')

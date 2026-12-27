@@ -210,6 +210,12 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     }
     second = { x, z, looks, over, radius, last: meterAt(x, z) + radius, edge: 0, goal };
   };
+  /** The paint runs over this whole circle, whatever road its parts belong to. only: it is there at once, and nowhere else. */
+  const over = (x, z, radius, only) => {
+    if (only) { front = null; leaving = false; for (const list of [painted, since, kept]) list.fill(0); }
+    second = { x, z, looks: null, over: new Uint8Array(COUNT), radius, last: Infinity, edge: only ? radius : 0, goal: radius };
+    if (only) { spread(0); done(); }
+  };
   const spread = dt => {
     const { x, z, goal, radius, last, over } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
     around(x, z, edge + 4, i => {
@@ -268,7 +274,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
   const sea = () => { washed = true; };
   const done = () => update(LAST + 1);
-  const orders = { all, none, here, also, sea, bare, done };
+  const orders = { all, none, here, also, sea, bare, done, over, only: (x, z, radius) => over(x, z, radius, true) };
 
   return {
     uniforms, meterAt,
@@ -278,6 +284,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('here', x, z, radius)   exactly this circle is painted from now on, and those that arrive(x, z, radius) adds before the next frame.
      *                        Elsewhere the paint leaves, and what is still a drawing stays one
      * arrive('also', x, z, radius, looks)   paints this circle too, wherever the car is, and all that lies in front of it in the pictures of a view, see `looksOf` in ../../views.js
+     * arrive('over', x, z, radius)   paints all of this circle, whatever road its parts belong to. arrive('only', …): it is there at once, and nowhere else. For the film of the first flight
      * arrive('sea')          from now on all of the water has paint, and so has the sky
      * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island

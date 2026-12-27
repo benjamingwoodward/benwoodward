@@ -388,8 +388,11 @@ def bicycle():
     for y in (.52, -.52): K.tube([(0, y + math.cos(i / 10 * 2 * math.pi) * .34, .35 + math.sin(i / 10 * 2 * math.pi) * .34) for i in range(10)], .035, col='black', n=4, closed=True); K.cyl(.05, .1, at=(-.05, y, .35), rot=(0, 90, 0), col='silver', n=6, b=0)
     for q in ([(0, -.52, .35), (0, -.08, .33), (0, .42, .82), (0, -.2, .86), (0, -.08, .33)], [(0, -.52, .35), (0, -.2, .86), (0, -.22, .98)], [(0, .52, .35), (0, .42, .82), (0, .40, 1.0)]): K.tube(q, .035, col='orange', n=5)
     K.tube([(-.2, .55, .96), (-.2, .42, 1.02), (.2, .42, 1.02), (.2, .55, .96)], .03, col='black', n=5); K.box(.14, .3, .06, at=(0, -.24, .98), col='black', b=0)
-    K.tube([(0, -.22, 1.05), (0, .0, 1.38), (0, .18, 1.5)], .17, col='white', n=8); K.ball(.17, at=(0, .36, 1.62), k=(1, 1.2, .95), col='navy', n=2)
-    for sx, z in ((1, .30), (-1, .55)): K.tube([(sx * .09, -.2, 1.02), (sx * .12, .18, .78 + (z - .4) * .5), (sx * .11, -.05 - (z - .4) * .3, z)], .08, col='#d8a284', n=6); K.tube([(sx * .17, .15, 1.45), (sx * .22, .32, 1.2), (sx * .18, .48, 1.02)], .055, col='#d8a284', n=6)
+    # in yellow once more, low over the bars. The feet go around on their own
+    K.moves('', {'left leg': 'pedal_l', 'right leg': 'pedal_r'}, turn=180, own=False, step=dict(feet=((-.10, .07, .33, 0, 8), (.10, .07, .33, 0, 8)), knees=.5),
+            **{**RUNNER, 'pose': 'runs', 'hat': ('helmet', '#2f62c8'), 'shoes': '#f6f1e6', 'legs': 'shorts'}, hip=(0, .20, 1.06), pelvis=(0, 24, 0), chest=(0, 30, 0), head=(0, -44, 0), hands=((-.20, -.47, 1.05), (.20, -.47, 1.05)), knees=.5)
+    for end, first in (('pedal_l', 0), ('pedal_r', 4)):
+        K.act(end, 'keys', loop=.8, keys=[dict(t=i * .1, at=(0, .09 * math.sin((i + first) * math.pi / 4), .13 * math.cos((i + first) * math.pi / 4)), rx=9 * math.sin((i + first) * math.pi / 4)) for i in range(9)])
 with K.part('bicycle', *road_at(612, 2.45)[:3]): bicycle()                                       # past the spot where the lane from the loop comes back onto the road
 K.act('bicycle', 'free', reach=80, **{'from': 612, 'to': 662})                                           # it rides ahead of the car, half a wheel, all the way to the arch and a little beyond
 fs = 640                                                                                                 # the finish of the other race, with its town on it. High enough for the camera behind the car to pass below. It stands well before the next region begins

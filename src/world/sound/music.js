@@ -61,8 +61,8 @@ export class Music {
   /** yes: the piece goes on, but nobody hears it. */
   hush(yes, soft) { this.band.hush(yes, soft); }
 
-  /** The film of the first flight lasts four bars, and so does the second half of the clearing. So the tune arrives together with the car. */
-  score() { Object.assign(this, { part: 0, beat: 16, notes: null, scene: null, star: null, greeting: null, guest: 0 }); }
+  /** The film of the first flight lasts about eight bars, and so does the clearing. So the tune arrives together with the car. */
+  score() { Object.assign(this, { part: 0, beat: 0, notes: null, scene: null, star: null, greeting: null, guest: 0 }); }
 
   /** Asks for the recordings of everybody who plays now or soon, in the order they come in. */
   gather() {
@@ -73,6 +73,8 @@ export class Music {
     }
   }
 
+  /** Seconds until the next beat, or null as long as it has not begun. */
+  get wait() { const left = (this.next - this.desk.now) % BEAT; return Number.isFinite(left) ? (left + BEAT) % BEAT : null; }
   /** The next sixteenth, for sounds that want to be in time. */
   get soon() { return this.next - Math.floor((this.next - this.desk.now - .02) / STEP) * STEP; }
 
