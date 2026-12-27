@@ -1,4 +1,4 @@
-"""Chapter VIII, the billboard: 130 m of empty highway with one lit board at its end, the hall that goes dark except for one laptop, the bridge over the canyon, and the second board, with his name.
+"""Chapter VIII, the billboard: 130 m of empty highway with one lit board at its end, the hall that goes dark except for one laptop, the bridge over the canyon, and the second board, with the name.
 
     python places/hackathon.py          writes build/hackathon.npz
 
@@ -69,7 +69,7 @@ with K.part('winner', WX, WY, 0, rz=66):
     lo = 34.4; board(float(ground(WX, WY)) - 1.5, lo, 'black'); K.box(W + .12, .1, H + .12, (0, -.2, lo - .06), col='black', b=0)
     K.box(1.75, .12, .66, (-4.85, -.32, lo + 3.78), col='white', b=0, glow=1); words('REDO', .5, .08, (-4.85, -.44, lo + 4.11), col='black', font='bold')
     for i, w in enumerate(('AI Hackathon', 'winners')): words(w, 1.12, .07, (-5.72, -.32, lo + 2.3 - i * 1.3), col='white', font='med', align='LEFT', glow=1)
-    K.box(2.7, .12, 3.3, (1.65, -.32, lo + .8), col='duck', b=0, glow=1)                                                # his portrait, only its shape
+    K.box(2.7, .12, 3.3, (1.65, -.32, lo + .8), col='duck', b=0, glow=1)                                                # the portrait, only its shape
     o = [(-1.2, 0), (1.2, 0), (1.12, .55), (.85, .86), (.42, 1.02), (.3, 1.12), (.3, 1.32), (.5, 1.55), (.56, 1.95), (.6, 2.3), (.42, 2.62), (.05, 2.74), (-.35, 2.66), (-.58, 2.4), (-.56, 1.95), (-.48, 1.55), (-.28, 1.32), (-.28, 1.12), (-.42, 1.02), (-.85, .86), (-1.12, .55)]
     K.slab(o, .1, (1.65, -.44, lo + .82), col='black', b=0)
     K.box(2.7, .12, .72, (4.68, -.32, lo + 3.42), col='orange', b=0, glow=1); words('1st place', .62, .06, (4.68, -.44, lo + 3.78), col='black', font='bold')
@@ -156,7 +156,7 @@ with K.part('medbook', HX, HY, HZ, HT):
             for j in range(3):
                 if (i, j) != (3, 1): K.box(.9, .06, .84, (.05 + i * 1.05, 0, .38 + j * .98), col='silver' if q.random() < .6 else 'slate', b=0)
     K.lamp(-.6, 5.6, 3.4, r=12, p=1.2)
-    with K.at(-1.55, 5.0, 1.02, k=1.35): someone(0, 0, 0, 'black', up=1, turn=180, skin='walnut')                  # he presents last
+    with K.at(-1.55, 5.0, 1.02, k=1.35): someone(0, 0, 0, 'black', up=1, turn=180, skin='walnut')                  # presents last
 K.act('medbook', 'keys', when='ring', keys=[dict(t=0, show=0, light=0, dark=1), dict(t=6.95, show=0, light=0, dark=1), dict(t=7.05, show=1, light=.5, dark=.6), dict(t=7.4, show=1, light=1, dark=0)])
 with K.part('booked', HX, HY, HZ, HT):
     with K.at(-.6 + .05 + 3 * 1.05, 7.0, 1.75 + .38 + .98 + .42): K.box(1.1, .12, 1.02, (0, 0, -.51), col='black', b=0); K.tube([(-.28, -.1, 0), (-.07, -.1, -.24), (.32, -.1, .28)], .075, col='white', n=6, round=False, glow=1); K.lamp(0, -.4, 0, r=5, p=.7)
@@ -190,7 +190,7 @@ with K.part('laptop', HX, HY, HZ, HT):
     with K.at(LX, LY, 0, LT):
         table(.1, 0, 2.9); laptop(-.05, 0, .9, k=LK, tilt=14)
         with K.at(-1.5, -1.25, .02, -52, k=1.15): K.box(.52, .52, .08, (0, 0, .44), col='mustard', b=0); K.box(.52, .07, .56, (0, -.27, .54), col='mustard', b=0); [K.box(.06, .06, .44, (a * .21, b * .21, 0), col='oak', b=0) for a in (-1, 1) for b in (-1, 1)]       # pushed back, empty
-        K.box(.56, .36, .56, (1.12, .02, .9), (0, 0, 12), col='falu', b=.07, seg=1); K.box(.48, .12, .2, (1.12, -.16, 1.43), (40, 0, 12), col='red', b=.02, seg=1); K.tube([(.96, -.2, 1.28), (.86, -.44, 1.05), (.98, -.4, .92)], .04, col='red', n=5); K.box(.4, .28, .03, (1.05, -.04, 1.40), (24, 0, 30), col='white', b=0)       # his bag, the papers already in it
+        K.box(.56, .36, .56, (1.12, .02, .9), (0, 0, 12), col='falu', b=.07, seg=1); K.box(.48, .12, .2, (1.12, -.16, 1.43), (40, 0, 12), col='red', b=.02, seg=1); K.tube([(.96, -.2, 1.28), (.86, -.44, 1.05), (.98, -.4, .92)], .04, col='red', n=5); K.box(.4, .28, .03, (1.05, -.04, 1.40), (24, 0, 30), col='white', b=0)       # the bag, the papers already in it
         K.cyl(.07, .19, at=(-1.05, .1, .9), col='white', n=10, b=0)
         K.lamp(-.05, -.55, 1.45, r=9, p=1.3); K.lamp(-.05, -.75, 1.1, r=4, p=1); K.lamp(-1.0, -1.0, .8, r=4, p=.7)                       # its light on table, ground and chair
 with K.part('button', HX, HY, HZ, HT):
@@ -226,7 +226,7 @@ off('ceiling', 2.6, 8.6); off('front', 2.7, 8.75); off('static', 2.7, 8.55)
 # ---------- a rock on the left hides the hall: before the exit there is only one light ----------
 for x, y, z, s, k_, c_, n_ in ((104.0, 36.5, 31.0, 4.4, (1, 1.2, 1.9), 'stone2', 3), (99.6, 33.0, 28.6, 4.4, (1.1, 1.2, 1.5), 'slate', 5), (105.6, 29.6, 28.8, 2.6, (1, 1.3, 1.2), 'slate', 8)): K.rock(s, at=(x, y, z), k=k_, col=c_, seed=n_); K.solid(x, y, s * 1.7, h=6, z=z)
 # ---------- what grows here: a few pines on the rocks, firs that hide the hall from the town below ----------
-# ---------- the roads he turned down: three exits that stay a drawing, and one road that goes straight on ----------
+# ---------- the roads turned down: three exits that stay a drawing, and one road that goes straight on ----------
 GS, SIGN = 1174, '#2f7a4d'
 gx, gy, gh, gt = road_at(GS, 0)
 def way(x, z, a, k=1):

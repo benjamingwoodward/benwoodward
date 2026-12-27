@@ -73,7 +73,11 @@ def main(many, seed=5):
         given = 'summer' if name in ('palm', 'mesquite') else 'late' if c == 'desert' else CLIMATES[c]['season']; p.spot(('tree_' if tree else 'bush_') + dict(cherry='oak').get(name, name), x[i], y[i], h[i] - (.05 if tree else 0), h=round(high, 2), **(dict(n=int(q2.integers(3, 5)), season='spring') if name == 'cherry' else dict(season=sight.season(name, x[i], y[i], h[i], given)))); done = np.vstack([done, (x[i], y[i], r)]); count[name] += 1
         trees += tree; bushes += not tree
         if len(done) >= many: break
-    print(trees, 'trees', bushes, 'bushes', dict(count)); gone = sight.hiding(p.meta['spots']); p.meta['spots'] = [s for i, s in enumerate(p.meta['spots']) if i not in gone]; p.write('grove')
+    print(trees, 'trees', bushes, 'bushes', dict(count))
+    snow = island._load()['W'][5]
+    for s in p.meta['spots']:                          # dark cushions on snow look like holes. A young spruce wears a white cap
+        if s['id'] in ('bush_juniper', 'bush_heather') and float(sample(snow, s['at'][0], s['at'][1])) > .4: s['id'] = 'bush_sapling'
+    gone = sight.hiding(p.meta['spots']); p.meta['spots'] = [s for i, s in enumerate(p.meta['spots']) if i not in gone]; p.write('grove')
     # the Finnish woods of the first island stand on the map as they were. What hides a painting steps aside here, too
     f = os.path.join(island.BUILD, 'north.json')
     if os.path.exists(f):

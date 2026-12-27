@@ -177,7 +177,7 @@ def beside(L, far):                                            # the same line, 
 walker('ahead', '#33425c', 'red', '#33425c', 1.0, knocks=True); walker('other', '#4a4152', 'candle', '#5b4636', .95)
 WAYS = dict(ahead=dense(NEAR + LAST[1:] + [DOOR(.36, 2.10)]), other=beside(dense(NEAR + LAST[1:-1]), -.62) + dense([DOOR(1.5, 3.9), DOOR(.4, 3.6), DOOR(-.42, 3.25)]))       # the first one knocks, the other one stands on the far side of the light
 HOME = list(reversed(FAR + NEAR[1:] + LAST[1:])); stand = lambda u, v: [round(float(c), 2) for c in (*DOOR(u, v), FLOOR if v < 1.4 else FLOOR - .03 if v < 2.17 and abs(u) < .66 else snow_at(*DOOR(u, v)))]
-for k, (n, L_) in enumerate(WAYS.items()):                     # way: to the door. waits: where he stands while nobody opens. into: over the step into the house. home: the way they came, when their evening is over
+for k, (n, L_) in enumerate(WAYS.items()):                     # way: to the door. waits: where one stands while nobody opens. into: over the step into the house. home: the way they came, when their evening is over
     waits = [stand(1.18, 2.46), stand(-.42, 3.25)][k]; next(a for a in K.meta['acts'] if a['node'] == n).update(way=three(L_)[:-1] + [stand(.36, 2.10) if k == 0 else waits], waits=waits, into=[waits, stand(.25 - .25 * k, 2.05), stand(0, 1.0), stand(.1, .7)], home=three(dense([DOOR(.2, 2.0)] + HOME, 1.5)))
 with K.part('steps', 0, 0, 0):                                 # one print after the other, as they walk: a stretch of the first one, and then the same stretch of the second one
     A_, B_ = WAYS.values(); n_ = 24; cut = lambda L_, i: L_[len(L_) * i // n_:len(L_) * (i + 1) // n_ + 1]

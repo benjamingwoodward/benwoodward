@@ -147,7 +147,7 @@ def patagonia(S=117.5, SD=5.0):
     for c, x0, x1, h in (('sand', -8.2, -6.0, .15), ('hay', -6.0, -3.6, .4), ('moss', -3.6, 1.6, .75), ('moss', 5.0, 8.6, .5)):       # steppe, grass, green hills: one skin over the foot of the slope
         n = max(3, round((x1 - x0) / .8)); G = [[(*(q := pos(x0 + (x1 - x0) * k / n, y))[:2], max(q[2] + .12 + math.sin(math.pi * v) * h * (.65 + .35 * math.sin(k * 1.9 + x0)), top - .04)) for v, y in ((0, -.85), (.3, -.6), (.62, -.3), (1, .05))] for k in range(n + 1)]
         K.mesh([p for row in G for p in row], [(a * 4 + b, a * 4 + b + 1, a * 4 + b + 5, a * 4 + b + 4) for a in range(n) for b in range(3)], col=c, smooth=0)
-    V = []                                                                                    # the glacier he walked on comes down between the towers to a small lake
+    V = []                                                                                    # the glacier Ben walked on comes down between the towers to a small lake
     for k in range(7):
         y = .45 - k * .19; c = 3.2 + .3 * math.sin(k * .9); wd = 1.0 + .06 * k
         for j, dz in ((-1, .3), (-.35, .62), (.35, .56), (1, .3)): X, Y, z = pos(c + j * wd, y - .25); V.append((X, Y, max(z + dz, top + .12)))

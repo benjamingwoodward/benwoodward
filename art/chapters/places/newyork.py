@@ -156,7 +156,7 @@ with K.on(EX, EY, rz=TURN):
     fw, fh = 5.9, 3.12; z1 = 6.35; s = fh / 13; y = f - 1.28
     for col, rows in (('#c23b32', range(0, 13, 2)), ('#f4efe6', range(1, 13, 2))): quads([(-fw / 2, z1 - s * (i + 1), fw, s) for i in rows], y, col)
     quads([(-fw / 2, z1 - s * 7, fw * .4, s * 7)], y - .02, '#2f4a7d'); quads([(-fw / 2 + .2 + .42 * i, z1 - .38 - .4 * j, .14, .14) for i in range(5) for j in range(4)], y - .03, 'white'); K.box(fw + .3, .1, .1, at=(0, y + .02, z1), col='gold', b=0)
-    # the board: what waits for him. It turns over when he defers both
+    # the board: what waits. It turns over when both are deferred
     K.box(w - 1.4, d - 2.6, 1.6, at=(0, .9, 9.0), col=STONE, b=0); K.box(13.1, .5, 3.7, at=(0, f + 1.15, 10.9), col='#22405a', b=0); K.box(13.5, .62, .2, at=(0, f + 1.15, 14.5), col='gold', b=0); K.box(13.5, .62, .2, at=(0, f + 1.15, 10.7), col='gold', b=0)
     with K.at(0, f + .86, 0):
         row('board1', 13.62, lambda: (K.text('PRIVATE EQUITY', 1.3, .05, (-5.9, -.03, 0), col='#ffd27a', font='cond', align='LEFT', space=1.04, glow=.7), up(5.42, 0, .92)), None, True, DEFER)

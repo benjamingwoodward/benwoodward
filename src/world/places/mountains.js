@@ -1,18 +1,18 @@
 // The mountains of the fifth chapter, see art/chapters/places/mountains.py. At the ring the 52 laps go by in five seconds, and the night with them. That is in the model itself, see ../acts.js.
-// Here is what one hears of it, and everything that answers: the runner, who has earned his rest, the loop for whoever drives it (laps.js), the lift and the run (lift.js), a bicycle that wins
+// Here is what one hears of it, and everything that answers: the runner, who has earned a rest, the loop for whoever drives it (laps.js), the lift and the run (lift.js), a bicycle that wins
 // by half a wheel, a swimmer, six medals, and the peak, which gives back every horn.
 import * as T from 'three';
 import { makeLaps } from './laps.js';
 import { makeLift } from './lift.js';
 import { breeze, makeSpring, makeSwing, smooth } from './motion.js';
 
-const RING = 'mountains', BEGINS = 1, ENDS = 5.2, LAPS = 52, LIES = 5.98;                       // the chapter, the seconds between which the laps are written, and when he falls into the snow
-const RUNS = .9, FALLS = 5.3, STRIDE = .21;            // the runner sets off, he is done, and seconds from one foot to the other
-const COMES = 548, HEARS = 60;                         // from this road meter on one hears him run, and so many meters away
+const RING = 'mountains', BEGINS = 1, ENDS = 5.2, LAPS = 52, LIES = 5.98;                       // the chapter, the seconds between which the laps are written, and when the runner falls into the snow
+const RUNS = .9, FALLS = 5.3, STRIDE = .21;            // the runner sets off, is done, and seconds from one foot to the other
+const COMES = 548, HEARS = 60;                         // from this road meter on one hears the runner, and so many meters away
 const PEAK = [97, 34, 12], ICE = [92, 29, -8], FAR = [60, 40, -120];                             // x, height and z of what gives back the horn
 const NEAR = 40;                                       // meters: only the closest one within reach answers the horn
 const NIGHT = 525, MORNING = 590;                      // road meters: here the night of the snow ends, and here the sun is up. For whoever climbs to the camp first it rises there
-const HALF = .36, FRONT = 1.55, ALONE = 2.05, SIDE = 1.55, EDGE = 2.95;                          // the bicycle: half a wheel, meters from its middle to the nose of the car when both are level, and how far to the right it rides
+const HALF = .36, FRONT = 1.55, ALONE = 2.45, SIDE = 1.55, EDGE = 2.95, PERIOD = 1.5;            // the bicycle: half a wheel, meters from its middle to the nose of the car when both are level, how far to the right it rides, and how quick its legs are
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -42,7 +42,7 @@ export function create(world) {
     cue(RING, LIES, () => { play('flump', { at: at('done'), volume: .9 }); burst('powder', 14, at('done'), { wide: 1.6, out: 1.6, up: 1.1 }); });
   }
   let foot = 0;
-  /** The only thing one hears of a marathon that nobody has come to: shoes on gravel. They are there before one sees him, and then they stop. */
+  /** The only thing one hears of a marathon that nobody has come to: shoes on gravel. They are there before one sees anybody, and then they stop. */
   function steps(dt) {
     const t = time(), waits = t < RUNS && clock.s > COMES && clock.s < clock.meter(RING) + 6;
     if (calm || !(waits || t >= RUNS && t < FALLS)) return;
@@ -55,7 +55,7 @@ export function create(world) {
 
   const [chest, thumb] = ['chest', 'thumb'].map(hand);
   let breath = 0;
-  /** He lies there and gets his breath back. That takes a while. */
+  /** The runner lies there and catches some breath. That takes a while. */
   function rests(dt) {
     const t = time() - LIES, slow = smooth(0, 60, t);
     if (t < 0 || calm) return;
@@ -65,19 +65,20 @@ export function create(world) {
   }
   const cheers = () => reply('thumb', 1.6, u => { const up = smooth(0, .2, u) * (1 - smooth(.75, 1, u)); thumb.turn.y = -1.25 * up; });
 
+  const sprinter = hand('runs');                       // the one who runs 52 laps in five seconds. Nobody drives through the runner: whoever is on the loop before the laps are done has it to themselves
   const laps = makeLaps({ ...world, hour: s => world.hour(s ?? (early ? MORNING : null)) }, { spots, lamps: posts, over, later, cheers }), lift = makeLift(world, { later });
 
   // ---------------------------------------------------------------- the bicycle
 
-  const bike = hand('bicycle'), { from, to } = act('bicycle'), start = rest('bicycle'), pace = makeSpring({ period: 1.5, calm: 1, at: from }), aside = makeSpring({ period: 1.3, calm: 1, at: ALONE });
+  const bike = hand('bicycle'), { from, to } = act('bicycle'), start = rest('bicycle'), pace = makeSpring({ period: PERIOD, calm: 1, at: from }), aside = makeSpring({ period: .9, calm: 1, at: ALONE });
   let rides = false, kicks = 0, age = 0;               // kicks: half turns of the pedals
   function cycles(dt) {
     age += dt;
-    const s = clock.s, on = car.line === road && Math.abs(car.s - s) < 3, stands = !rides;
-    if (stands && on && s > from - 3 && s < to - 8) { rides = true; play('bicycle', { at: start, volume: .8 }); }
+    const s = clock.s, on = car.line === road && Math.abs(car.s - s) < 3, wins = HALF * (1 + smooth(630, 640, s)), narrow = car.side > EDGE - SIDE;
+    const level = s + FRONT + wins + Math.max(car.speed, 0) * PERIOD / Math.PI;                       // it sees the car coming, so it has got going before the car is there, and never falls behind
+    if (!rides && on && level > from && s > from - 20 && s < from + 8) { rides = true; play('bicycle', { at: start, volume: .8 }); }
     if (rides && s < from - 45 && !sees(at('bicycle'), 1.5) || rides && pace.value > to - .2 && Math.abs(s - to) > 70 && !sees(at('bicycle'), 1.5)) { rides = false; pace.set(from); aside.set(ALONE); }
-    const before = pace.value, wins = HALF * (1 + smooth(630, 640, s)), narrow = car.side > EDGE - SIDE;
-    const goal = !rides ? from : clamp((on ? s : pace.value) + FRONT + wins + (narrow ? 2.6 : 0), before, to);                              // it never goes back. Who reverses is waited for
+    const before = pace.value, goal = !rides ? from : clamp((on ? level : before) + (narrow ? 2.6 : 0), before, to);                     // it never goes back. Who reverses is waited for
     const now = pace.step(dt, goal), p = road.at(now, aside.step(dt, rides && on ? clamp(car.side + SIDE, ALONE, EDGE) : ALONE)), fast = (now - before) / dt, slope = Math.atan2(road.at(now + .6).y - road.at(now - .6).y, 1.2);
     kicks += dt * clamp(fast * .28, 0, 2.1);
     const sways = smooth(.6, 3, fast), waits = rides ? 1 - sways : 0;
@@ -141,6 +142,7 @@ export function create(world) {
     tick(dt) {
       steps(dt); rests(dt); laps.tick(dt); lift.tick(dt); cycles(dt); chimes(dt);
       if (!answers.has('hail')) hail.size = 0;
+      sprinter.size = !over() && (laps.on || away(car, middle) < 14.4) ? 0 : 1;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); one.run(u); if (u === 1) answers.delete(id); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));

@@ -8,9 +8,10 @@ const EYE = [0, 3.28, .3], UNDER = .4;                 // where the rope holds t
 const TAKES = 1, LIFTS = 1.3, RIDES = 7.6, SETS = 1.4, HIGH = 1.55, BACK = 7;                    // seconds of the parts of a ride, how high the car is lifted before it goes, and seconds until the trolley is down again
 const LETS = 3;                                        // in the last so many seconds, a pedal lets the car drop into the snow
 const ROUND = 48;                                      // seconds of a chair for once around
-const EASY = { grip: .8, brisk: 1.5 }, FLAGS = [9, 17, 25, 33, 41], NEAR = 3.4, BOARD = 6.6;                           // on the run: how the car is, see mood in ../drive.js, the flags in meters from the top, how close counts, and seconds of the snowboarder
+const EASY = { grip: .8, brisk: 1.5 }, FLAGS = [9, 17, 25, 33, 41], ASIDE = 2.4, NEAR = 3.4;                          // on the run: how the car is, see mood in ../drive.js, the flags in meters from the top and from the middle, and how close counts
 const FOOT = 7, STOPS = 1.5, TO = 543.5, LANE = 1.1;   // meters before the end of the run where the car begins to turn, the seconds that takes, and the road meter where it then stands
-const BRIDGE = 497;                                    // road meter where the snowboarder is seen for the first time
+const BRIDGE = 497, WAITS_AT = 12, GOES = 11;          // the snowboarder: the road meter where one sees the rider for the first time, how many meters down the run the rider waits, and how near somebody has to come until the ride begins,
+const LEAD = 7.5, LEFT = 2.6, SIDE = -1.55, PACE = 6.4, CARVES = .37;                                 // how many meters the rider keeps ahead of a car and to its left, the waiting place beside the middle, the own pace in m/s, and how closely the turns follow each other
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, soft = t => smooth(0, 1, t);
 
@@ -110,22 +111,37 @@ export function makeLift({ car, drive, chase, road, place, play, look, calm, han
 
   // ---------------------------------------------------------------- the run
 
-  const boarder = hand('boarder'), slope = lineOf(act('boarder').way), begin = rest('boarder');
-  let board = -1, seen = false, easy = null, passed = 0, slides = null;
+  const boarder = hand('boarder'), begin = rest('boarder'), LAST = run.length - 4.6;
+  let board = -1, pace = 0, line = SIDE, edge = 0, seen = false, easy = null, passed = 0, slides = null;         // board: the meter on the run, or -1 while the rider waits. pace: m/s. line: the side of the run the rider is on. edge: 0 to 1, how far out of the way
+
+  /** Where the rider is at a meter of the run. */
+  function carve(m, to) {
+    const side = mix(mix(line + .35 * Math.sin(m * CARVES), -2.25, smooth(LAST - 10, LAST - 1, m)), -2.9, edge), { x, y, z } = run.at(m, side);
+    return to.set(x, drive.floor.height(x, z, y + 1) + .1, z);
+  }
+
+  /** The rider waits below the ledge where the lift puts a car down, goes when somebody comes, rides a few meters ahead of them, waits when they stop, and stands beside the way at the end. */
   function boards(dt) {
-    const on = car.line === run, s = on ? car.s : 0;
-    if (!seen && clock.s > BRIDGE - 2 && clock.s < BRIDGE + 20) { seen = true; board = 0; }
-    if (on && s > 4.5 && s < 12 && board < 0) board = 0;
-    if (board < 0) { boarder.size = 1; boarder.by.set(0, 0, 0); return; }
-    const before = board;
-    board += dt / BOARD * slope.length;
-    if (on && board > 6) board = Math.max(board, Math.min(s + 4.5, slope.length));
-    const d = Math.min(board, slope.length);
-    slope.at(d, a); slope.at(Math.min(d + .8, slope.length), b);
+    const on = car.line === run && !car.carried, down = on && Math.cos(car.yaw - run.at(car.s).yaw) > 0, before = board, near = at => Math.hypot(car.x - at.x, car.z - at.z) < GOES && Math.abs(car.y - at.y) < 4;
+    if (!seen && clock.s > BRIDGE - 2 && clock.s < BRIDGE + 20) { seen = true; board = WAITS_AT; }
+    else if (board < 0 && !car.carried && (down || !on) && Math.abs(car.speed) > .6 && near(carve(WAITS_AT, a))) board = WAITS_AT;
+    if (board >= 0) {
+      pace += ((down && board < LAST ? clamp(car.speed + (LEAD - board + car.s) * 1.6, 0, 14) : PACE) - pace) * Math.min(dt * 5, 1);
+      board += dt * pace;
+      if (down) board = Math.max(board, Math.min(car.s + 4.5, LAST));
+    } else pace = 0;
+    const m = board < 0 ? WAITS_AT : Math.min(board, LAST), rides = m < LAST ? Math.min(pace / 3, 1) : 0;
+    edge += ((on && !down && Math.abs(m - car.s) < 14 ? 1 : 0) - edge) * Math.min(dt * 4, 1);
+    if (down && rides) {                               // a little to the left of where the car is heading: there neither the car nor the bank of snow hides the rider from whoever drives
+      const far = m - car.s, x = car.x - Math.sin(car.yaw) * far - Math.cos(car.yaw) * LEFT, z = car.z - Math.cos(car.yaw) * far + Math.sin(car.yaw) * LEFT, p = run.at(m);
+      line += (clamp((x - p.x) * Math.cos(p.yaw) - (z - p.z) * Math.sin(p.yaw), -1.8, 1.6) - line) * Math.min(dt * 3, 1);
+    } else if (board < 0) line = SIDE;
+    carve(m, a);
+    if (m < LAST - .5) boarder.turn.y = facing(a, carve(m + .8, b));
+    boarder.turn.z = .34 * Math.sin(m * CARVES) * rides;
     boarder.by.subVectors(a, begin);
-    if (d < slope.length - .5) { boarder.turn.y = facing(a, b); boarder.turn.z = .34 * Math.sin(d * .37 + 1.2); }
-    if (Math.floor(before / 2.2) !== Math.floor(board / 2.2) && d < slope.length) burst('powder', 3, a, { wide: .5, out: .8, up: .5 });
-    if (board > slope.length + 30 && !sees(a, 1.5) && !on) { board = -1; boarder.turn.set(0, 0, 0); }
+    if (rides && Math.floor(before / 1.7) !== Math.floor(board / 1.7)) burst('powder', 4, a, { wide: .5, out: 1, up: .7 });
+    if (board > LAST + 30 && !sees(a, 1.5) && !on) board = -1;
   }
 
   function runs() {
@@ -134,7 +150,7 @@ export function makeLift({ car, drive, chase, road, place, play, look, calm, han
     if (!on && easy) { easy(); easy = null; }
     if (!on) { passed = 0; return; }
     if (down) while (passed < FLAGS.length && car.s > FLAGS[passed]) {
-      const flag = run.at(FLAGS[passed], passed % 2 ? 1.5 : -1.5);
+      const flag = run.at(FLAGS[passed], passed % 2 ? ASIDE : -ASIDE);
       if (Math.hypot(car.x - flag.x, car.z - flag.z) < NEAR + 1) play('ding', { at: flag, volume: .55, pitch: [.75, .84, .94, 1, 1.12][passed] });
       passed++;
     }

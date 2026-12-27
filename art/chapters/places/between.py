@@ -1,4 +1,4 @@
-"""The land between the chapters: islands and a lighthouse on the horizon, rock at the cliffs, woods at the borders, rails where it falls, stones with his age, one power line, gulls.
+"""The land between the chapters: islands and a lighthouse on the horizon, rock at the cliffs, woods at the borders, rails where it falls, stones with the age, one power line, gulls.
 It stands only where no chapter builds: borders, cliffs, coast, sea."""
 import sys, os, time; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from place import *
@@ -193,7 +193,7 @@ def rail(s0, s1, side):
             l = math.hypot(b[0] - a[0], b[1] - a[1]); K.box(.09, l + .1, .16, at=((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h), rot=(math.degrees(math.atan2(b[2] - a[2], l)), 0, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) - 90), col='driftwood', b=0)
 for s0, s1, side in ((618, 698, 1), (1161, 1178, 1)): rail(s0, s1, side)          # the bridge and the highway (hackathon) and the pass (observatory) bring their own
 
-# ---------- stones with his age: each says how old he is where the next chapter begins ----------
+# ---------- stones with the age: each says how old Ben is where the next chapter begins ----------
 def stone(s, side, words, z=0):
     s, side = next(((s + d, q) for d in (0, -2, 2, -4, 4, -6, 6, -9, 9) for q in (side, -side) if free(*road_at(s + d, q)[:2], .7)), (s, side)); x, y, h, t = road_at(s, side)
     if not free(x, y, .8): print('stone', words, 'stands in something')

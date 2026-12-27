@@ -10,13 +10,15 @@ const DESK = { x: -6.4, z: 77.2 }, STANDS = 7.6, LETS = 14;                     
 const COMES = 2, LATER = .55;                          // seconds that a page needs to come back, and how much later than the first one the second does
 const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]];                                    // x, height and z of the two open pages
 const SLAPS = [687, 706], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
+const PASSES = { from: 20, beside: 5, until: 17, turns: 9 }, HALF = [1, 2.4], RACER = 1.4;      // meters: how far behind the Defender the wooden car moves over, how far it stays there, and when it is back; half the Defender; half the wooden car and the gap between the two
+const PARKS = { at: [-30.4, 21.27, 127.9], ax: [.928, 0, -.371] };                              // where it stands in the end
 const SHUT = 1.62, CLAPS = .4, HEARS = 40;             // radians: the tailgate; seconds between two books; meters from which the crane hears the horn
 const RAD = Math.PI / 180;
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const FLAT = new T.Quaternion(), UPRIGHT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
 
-export function create({ car, drive, road, chase, place, play, look, calm, cue, clock, hand, spot, say }) {
+export function create({ car, drive, road, chase, solids, place, play, look, calm, cue, clock, hand, spot, say }) {
   const { nodes, entry, lamps } = place, act = (name, what) => entry.acts.find(one => one.node === name && (!what || one.do === what)), time = clock.since(RING, 'ring', true);
   const at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld), burst = calm ? () => {} : (...how) => look.burst?.(...how), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
 
@@ -106,6 +108,26 @@ export function create({ car, drive, road, chase, place, play, look, calm, cue, 
     for (let late = 0; late < RACE - 1; late++) cue(RING, RACES + late, () => play('roll', { at: at('v_racer'), volume: late > 3 ? 1 : .5, seconds: 1.3 }));
     cue(RING, RACES + 4.6, () => play('toot', { at: at('v_racer'), volume: .7, pitch: 1.2 }));       // when the bell has rung
   }
+  const racer = hand('v_racer'), parked = solids.add({ m: 'wood', place: place.name, ...PARKS, w: 2, d: 2.5, h: 1.1, off: true }), from = new T.Vector3();
+  let keeps = 0, over = 0;                             // the side of the Defender that it takes: 1 right, -1 left, 0 while it is far away. And how many meters it has moved over
+  /** The wooden car does not drive through anybody. It goes around the Defender, wherever that stands, on the side where the road has more room. */
+  function rolls(dt) {
+    const t = time() - RACES, before = over, arrived = t > RACE;
+    parked.off = !arrived || parked.off && away(car, parked) < 4;
+    if (calm || t < 0 || arrived) keeps = over = 0; else {
+      const foot = road.at(clock.s), cos = Math.cos(foot.yaw), sin = Math.sin(foot.yaw), turned = car.yaw - foot.yaw;
+      from.setFromMatrixPosition(nodes.v_racer.matrixWorld).sub(racer.by);
+      const dx = from.x - car.x, dz = from.z - car.z, ahead = -dx * sin - dz * cos, right = dx * cos - dz * sin, side = (car.x - foot.x) * cos - (car.z - foot.z) * sin;
+      const room = HALF[0] * Math.abs(Math.cos(turned)) + HALF[1] * Math.abs(Math.sin(turned)) + RACER;
+      const near = smooth(-PASSES.from, -PASSES.beside, ahead) * (1 - smooth(PASSES.beside, PASSES.until, ahead)) * (1 - smooth(RACE - 1.6, RACE - .2, t));
+      keeps = near && (keeps || (side < 0 ? 1 : -1));
+      over = near * keeps * Math.max(room - right * keeps, 0);
+      racer.by.set(over * cos, 0, -over * sin);
+    }
+    if (!over) racer.by.set(0, 0, 0);
+    if (dt > 0) racer.turn.y += (clamp((before - over) / (dt * PASSES.turns), -.4, .4) - racer.turn.y) * Math.min(1, dt * 5);
+  }
+
   const [jib, guard, gate] = ['jib', 'guard', 'gate'].map(hand), man = at('guard');
   let side = 1;
   /** The arm of the crane swings over with the pane of glass, and whoever stands below it takes a step back and has a look. */
@@ -146,7 +168,7 @@ export function create({ car, drive, road, chase, place, play, look, calm, cue, 
     /** Who stands at the desk looks over it, to the bay and to the rock where the road will end. */
     stands: [{ at: DESK, r: STANDS, after: .9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 }, begins: reads }],
     tick(dt) {
-      slaps(dt); gathers(dt); points(dt);
+      slaps(dt); gathers(dt); points(dt); rolls(dt);
       if (away(car, DESK) > 30) told = false;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); if (u === 1) answers.delete(id); one.run(u); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();

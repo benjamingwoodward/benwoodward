@@ -1,4 +1,4 @@
-// "Could cause severe damage … if high enough voltage, prob not." That stands beside the machine on Ben's drawing from his childhood, and here the car can find out. Whoever passes
+// "Could cause severe damage … if high enough voltage, prob not." That stands beside the machine on Ben's drawing from childhood, and here the car can find out. Whoever passes
 // the machine for the first time is struck by its spark, and after that whoever honks near it, touches it or drives under it. In a cartoon one would see the skeleton now. Here one
 // sees the plan: the car and the ground lose their paint, and the hamster in the car (see rub.js) runs for its life. Then the pad behind the machine turns to its second page.
 // Each time more of the island is a drawing. A car that drives by itself is struck as well, once in every visit, and nothing slows it down.

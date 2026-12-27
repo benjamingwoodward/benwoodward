@@ -328,7 +328,7 @@ export function create(world) {
     sway.push(-.6);
   }
 
-  /** The car rolls onto the cross by itself, like an actor who looks for his mark. */
+  /** The car rolls onto the cross by itself, like an actor who looks for the mark. */
   function take() {
     over = begin(end);
     if (!over) return;

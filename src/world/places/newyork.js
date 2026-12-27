@@ -1,5 +1,5 @@
-// New York at the crossroads, see art/chapters/places/newyork.py. At the ring everything he had planned lights up, the closing bell rings, both offers on the board turn over to "Deferred", and
-// the cab that has been waiting for him leaves empty. That is in the model itself, see ../acts.js. Here is what one hears of it, and what answers: the bell and the board, for whoever wants to
+// New York at the crossroads, see art/chapters/places/newyork.py. At the ring everything that was planned lights up, the closing bell rings, both offers on the board turn over to "Deferred", and
+// the cab that has been waiting leaves empty. That is in the model itself, see ../acts.js. Here is what one hears of it, and what answers: the bell and the board, for whoever wants to
 // see that again, the cabs, which go around the block and stop for the Defender, the bull, and the horns.
 import * as T from 'three';
 import { makeSpring } from './motion.js';
@@ -152,7 +152,7 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
     },
     leave() { if (silent) sound?.hush(silent = false); },
-    /** The horn. In New York that is a question, and there is always somebody who answers it, and somebody who answers him. */
+    /** The horn. In New York that is a question, and there is always somebody who answers it, and somebody who answers the answer. */
     honk(_, answered) {
       if (answered || car.line === road && (clock.s < 690 || clock.s > 800)) return false;
       const [first, second] = [...cabs].sort((a, b) => away(car, a.at) - away(car, b.at));

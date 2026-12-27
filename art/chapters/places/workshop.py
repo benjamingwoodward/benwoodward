@@ -90,7 +90,7 @@ with K.at(BASE[0], BASE[1], FOOT, rz=TURN):
         mid, w = (X0 + X1) / 2, X1 - X0
         K.box(w + .5, .22, DEEP + .7, at=(mid, .16, -.35), col='pine', m='wood', b=0); C.paper(K, WALL, np.array([X0, X1]), np.array([0, DEEP])); grid(X0, X1, 0, DEEP, .55)
         K.box(w + .7, .34, .12, at=(mid, -.06, -.42), col='walnut', m='wood', b=0)                              # the ledge that keeps things from rolling off
-        # his real page, traced line by line from the photo: version one, version two, the coils, the battery, the warning. px, py are pixels of that photo (1200 wide)
+        # the real page, traced line by line from the photo: version one, version two, the coils, the battery, the warning. px, py are pixels of that photo (1200 wide)
         PG = lambda pts: [(PX + x / 1200 * PW, PZ + (1200 - y) / 1200 * PW) for x, y in pts]; pg = lambda pts, w=.062, col=INK: line(PG(pts), w, col)
         oval = lambda x, y, a, b, w=.055, n=20: pg([(x + a * cos(i / n * 6.2832), y + b * sin(i / n * 6.2832)) for i in range(n + 1)], w)
         pg([(66, -170), (66, 1290)], .05, '#ec8f9c')
@@ -346,7 +346,7 @@ with K.at(HX, HY, 7.0):
     for s_ in (1, -1):
         with K.at(s_ * HW / 2, 0, .12, rz=s_ * 90): [P.window(K, x, .75, 1.2, 1.6) for x in (-2.4, 0, 2.4)]
     P.chimney(K, 1.6, 1.8, top_ - 1.9, h=2.6, w=.8)
-    # his room: the desk lamp in the window and the first paper plane on the sill
+    # the child's room: the desk lamp in the window and the first paper plane on the sill
     with K.at(-1.15, -HD / 2 - .32, 3.78, rz=30): C.dart(K, .32)
     with K.at(1.0, -HD / 2 - .02, 3.8): K.tube([(0, 0, 0), (.1, -.06, .5), (-.12, -.1, .8)], .025, col='char', n=5, round=False); K.cyl(.16, .2, at=(-.12, -.12, .68), col='orange', n=12, r2=.05, b=0); K.ball(.07, at=(-.12, -.12, .66), col='lamp', m='led', glow=1, n=2); K.lamp(-.12, -.2, .62, r=3, p=.9, size=.09, halo=1.2); K.spot('desk', -.12, -.2, .62)
 # the notebook on the lawn before it: here the machine is half paper, half plywood

@@ -163,7 +163,7 @@ with K.on(BX, NY):
             for i in range(5): bx(.62, .1, .035, (0, -.28 + i * .13, .4), 'teal' if i % 2 else 'paper')
             for i in range(6): bx(.62, .035, .1, (0, .32 + i * .045, .46 + i * .125), 'teal' if i % 2 else 'paper', rot=(-20, 0, 0))
             for s in (1, -1): K.tube([(s * .33, -.32, 0), (s * .33, .3, .62), (s * .33, .62, 1.24)], .022, col='silver', n=5, round=False); K.tube([(s * .33, .42, 0), (s * .33, -.34, .42), (s * .33, -.34, .62), (s * .33, .3, .62)], .022, col='silver', n=5, round=False)
-            bx(.34, .46, .03, (0, -.1, .45), 'oak'); bx(.28, .36, .01, (0, -.12, .48), 'paper')                          # his clipboard
+            bx(.34, .46, .03, (0, -.1, .45), 'oak'); bx(.28, .36, .01, (0, -.12, .48), 'paper')                          # the clipboard
         with K.at(-1.0, -.35, 0): K.cyl(.36, .05, at=(0, 0, .62), col='paper', n=12, b=0); K.cyl(.05, .62, col='graph', n=6, b=0)
         K.cyl(.09, .26, at=(-1.05, -.38, .67), col='lamp', n=10, b=0)                                                # lemonade
         bx(.62, .42, .4, (.55, -.75, 0), 'duck'); bx(.66, .46, .08, (.55, -.75, .4), 'paper')
@@ -200,7 +200,7 @@ for i, p in enumerate(OUT):
 with K.part('call2', *START): K.ball(.24, col='orange', n=2, glow=1, m='led'); K.lamp(0, 0, 0, r=7, p=1.2)
 K.act('call2', 'path', points=[START, (*OUT[0], top(OUT[0]))] + [(*p, top(p)) for p in OUT[1:]], seconds=5.2, loop=False, when=876); K.act('call2', 'keys', when=876, keys=[{'t': 0, 'show': 0}, {'t': .02, 'show': 1}, {'t': 5.2, 'show': 1}, {'t': 5.25, 'show': 0}])
 x, y, h, t = road_at(913, 5.7)
-with K.on(x, y, rz=t):                                         # where he goes next
+with K.on(x, y, rz=t):                                         # the next door
     for q in (-1.4, 1.4): bx(.14, .14, 3.5, (q, .14, -.4), 'steel')
     K.plate(4.3, 1.6, .1, .16, at=(0, 0, 2.3), col='white', b=0); K.plate(4.12, 1.42, .1, .12, at=(0, -.05, 2.3), col='#2f7a4d', b=0); K.text('Utah', .98, .05, (-.5, -.13, 2.33), col='white', font='cond', space=1.05)
     with K.at(1.45, -.13, 2.28, k=.85): bx(.12, .05, .66, (0, 0, -.32), 'white'); K.slab([(-.27, .2), (.27, .2), (0, .56)], .05, col='white', b=0)

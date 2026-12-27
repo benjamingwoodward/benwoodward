@@ -67,7 +67,7 @@ with K.at(*C, 43, 9):
         for row in range(5):
             for bay in range(5):
                 x = SX - SW / 2 + bay * SW / 5 + .06; end = x + SW / 5 - .12; stop = end
-                if (row, bay) == (3, 3): stop = x + .34                                                              # here is room for what he has not read yet
+                if (row, bay) == (3, 3): stop = x + .34                                                              # here is room for what has not been read yet
                 while x < stop - .05:
                     w = q.uniform(.10, .19); h = q.uniform(.24, .375); K.box(w, q.uniform(.2, .28), h, at=(x + w / 2, SY + .02, .11 + row * .44), rot=(0, q.choice([0, 0, 0, 0, 3]), 0), col=q.choice(inks), m='cloth', b=0); x += w + .012
         K.lamp(-.4, .7, 2.1, r=6, p=1.3); K.lamp(-3.2, .7, 2.0, r=5, p=1.2); K.lamp(-4.6, .4, 1.7, r=5, p=1.2)            # over the shelf, shining at the spines, and beside the armchair
@@ -76,7 +76,7 @@ with K.at(*C, 43, 9):
             K.box(.86, .82, .36, at=(0, 0, .12), col='falu', m='cloth', b=.09); K.box(.86, .2, .62, at=(0, .36, .3), rot=(-10, 0, 0), col='falu', m='cloth', b=.09)
             for s in (1, -1): K.box(.16, .82, .34, at=(s * .44, 0, .26), col='falu2', m='cloth', b=.06)
         K.cyl(.02, 1.7, at=(-4.75, .75, .06), col='char', n=6, b=0); K.cyl(.24, .26, at=(-4.75, .75, 1.62), r2=.14, col='lamp', n=14, b=0, glow=1); K.cyl(.16, .03, at=(-4.75, .75, .06), col='char', n=12, b=0)
-        # his desk: above it the sheet he drew as a child, on it the next one
+        # the desk: above it the sheet drawn as a child, on it the next one
         DX = 3.35; K.panel('photo:drawing', 1.56, 1.17, (DX, D / 2 - .235, 1.86), glow=.45); 
         for a, b, w, h in ((0, .625, 1.72, .06), (0, -.625, 1.72, .06), (.83, 0, .06, 1.3), (-.83, 0, .06, 1.3)): K.box(w, .06, h, at=(DX + a, D / 2 - .22, 1.86 + b), mid=True, col='oak', m='wood', b=0)
         for x in (-.82, .82):

@@ -79,7 +79,7 @@ export const words: Written[] = [
   ["parts", 0.6, "0.5", 1047, 1085, 495, 3], ["parts", 0.6, "copper", 1096, 1172, 489, 8],
 ];
 
-/** How he wrote: every letter in one or two strokes, 10 high without its long parts, and how wide it is. */
+/** The handwriting: every letter in one or two strokes, 10 high without its long parts, and how wide it is. */
 export const letters: Record<string, [wide: number, ...strokes: string[]]> = {
   a: [11, "9 8 5 10 1 6 2 1 6 1 9 7", "9 9 9 2 11 0"], b: [10, "/1 18 1 0", "1 2 5 0 9 4 7 9 1 7"], c: [9, "8 8 4 10 1 5 3 0 8 2"], d: [11, "9 7 5 9 1 5 3 0 9 4", "/9 18 9 0"], e: [9, "1 5 8 6 5 10 1 6 3 0 8 2"],
   f: [9, "8 17 4 17 3 10 3 0", "/0 9 8 10"], g: [10, "8 8 4 10 1 5 4 1 8 7", "8 9 8 -4 4 -7 1 -4"], h: [10, "/1 18 1 0", "1 6 5 10 8 7 8 0"], i: [5, "/2 10 2 0", "/2 14 3 15"], l: [5, "/2 18 2 0"], m: [15, "/1 10 1 0", "1 6 4 10 7 7 7 0", "7 6 10 10 13 7 13 0"],

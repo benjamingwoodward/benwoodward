@@ -8,8 +8,8 @@ const LAPS = 52, LINE = -20 * Math.PI / 180;           // the finish line stands
 const NEAR = 4, SURE = .16, FAIR = .2;                 // meters from the line of the loop, radians after which it is clear which way around somebody goes, and so far behind the finish line one may still begin
 const TURNS = 7;                                       // radians: whoever has gone back so far goes around the other way now
 const WAITS = 180, LEAVES = 1.2;                       // seconds: so long somebody may be away until the board begins anew, and so long after the loop it is the hour of the road again
-const INSIDE = 1.9, TRACK = 9.1, LARGE = .834;         // meters between the car and the runner, his place on the loop as he was modeled, and how large he is where he lies
-const AHEAD = .44, BESIDE = .03, STEP = 1.16;          // radians that he is ahead of the car in the first laps and later, and meters of one step
+const INSIDE = 1.9, TRACK = 9.1, LARGE = .834;         // meters between the car and the runner, the place on the loop as modeled, and how large the lying runner is
+const AHEAD = .44, BESIDE = .03, STEP = 1.16;          // radians that the runner is ahead of the car in the first laps and later, and meters of one step
 const HOURS = [[13, 750], [26, 876], [39, 412], [51, 590]];                                     // from this lap on, the light of this road meter: noon, evening, night, and the sun comes up again
 const RAD = Math.PI / 180;
 
@@ -31,7 +31,7 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
   let { laps = 0, seconds = 0 } = kept.recall() ?? {};
   let way = 0, last = null, first = 0, run = 0;        // which way around, the angle a moment ago, where somebody came onto the loop, and how far they are from the finish line where they began, in radians
   let away = LEAVES + 1, torn = -1, evening = 0, silent = false;                       // away: seconds since the car left the loop
-  let up = 0, gets = false, phase = 0, faces = 0;      // the runner: 0 he lies there, 1 he runs. gets: he is about to. phase: his steps, faces: where he looks
+  let up = 0, gets = false, phase = 0, faces = 0;      // the runner: 0 lies there, 1 runs. gets: is about to. phase: the steps, faces: the direction of the look
   let writes = null, rolls = -1;                       // the stroke that the pencil is writing, and since when the cup rolls
   const lead = makeSpring({ period: 2.6, calm: .9, at: AHEAD }), at = new T.Vector3(), to = new T.Vector3();
 
@@ -77,9 +77,9 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     for (const late of [.76, 1.48, 1.75]) later(late, () => play('tick', { at: spots.cup, volume: 1.4, pitch: mix(1.1, .8, late / 1.75) }));
   }
 
-  /** The runner stands at `at`, looks where `yaw` says, as large as `size`. His part turns around the middle of the loop, and there he was modeled at the east, running clockwise. */
+  /** The runner stands at `at`, looks where `yaw` says, as large as `size`. That part turns around the middle of the loop, and there it was modeled at the east, running clockwise. */
   function stand(at, yaw, size) {
-    const angle = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));          // his nose is a quarter turn to the right of the line from the middle to him
+    const angle = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));          // the nose is a quarter turn to the right of the line from the middle to the runner
     mate.turn.y = angle; mate.size = size;
     mate.by.set(at.x - cx - Math.cos(angle) * TRACK * size, at.y - floor, at.z - cz + Math.sin(angle) * TRACK * size);
   }
@@ -92,7 +92,7 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     up = clamp(up + (gets ? dt : -dt) / 1.7);
     if (was && !up && sees(rests, 2)) play('flump', { at: rests, volume: .9 });
     if (!up) { mate.size = 0; done.size = 1; done.turn.x = 0; return; }
-    const rises = smooth(0, .3, up), there = smooth(.28, 1, up);       // first he stands up, then he runs over
+    const rises = smooth(0, .3, up), there = smooth(.28, 1, up);       // first stand up, then run over
     done.size = there > 0 ? 0 : 1; done.turn.x = 88 * RAD * rises;
     if (!there) { mate.size = 0; return; }
     const ahead = lead.step(dt, laps < 3 ? AHEAD : BESIDE), before = at.clone();

@@ -1,4 +1,4 @@
-"""The city: a dark campus on the rim that wakes up building by building, because the robot of his childhood lays one parcel on the belt.
+"""The city: a dark campus on the rim that wakes up building by building, because the robot from the childhood drawing lays one parcel on the belt.
 
 East to west, on the driver's left: the first shop (a pack of the first island), the warehouse with a saw-tooth roof and the blue robot arm on its plinth, the tower,
 the free gap into the bowl, three market stalls under the long concrete beam, the financial slabs behind them, and at the end of the belt the first shop again,
@@ -58,7 +58,7 @@ with K.at(WX, WY, H):
     K.solid(0, -WD / 2 + .8, WW, 2.0, h=6); K.solid(-WW / 2 + 2.7, WD / 2 - .25, 5.4, .6, h=6); K.solid(WW / 2 - .2, 0, .5, WD, h=6); K.solid(-WW / 2 + .2, 0, .5, WD, h=6)
 with K.at(WX + WW / 2 + .02, WY + .6, H + 2.3, rz=90): K.box(2.9, .06, 2.24, (0, 0, -1.12), col='white', b=0); K.photo('photo:robot-arm', 2.6, 1.94, (0, -.05, 0)); K.box(1.6, .1, .08, (0, -.35, 1.35), col='lamp', m='led', glow=1, b=0); K.lamp(0, -.9, 1.1, 5, p=.7)
 
-# ------------------------------------------------------------------ the robot of his childhood on its plinth
+# ------------------------------------------------------------------ the robot from the childhood drawing on its plinth
 RX, RY, RZ = .5, 63.9, H + 1.15
 K.box(2.7, 2.7, 1.5, (RX, RY, H - .35), col=CON, b=.03, m='plaster', sub=.7); K.box(3.0, 3.0, .12, (RX, RY, H + .03), col=DARK, b=.01); K.solid(RX, RY, 2.9, 2.9, h=5)
 at, turn, up_ = np.array([-22.8 + 28, 59.45 - 51]), 24, .93
@@ -223,7 +223,7 @@ for x, y in [(3.7, q) for q in (-2.8, 0, 2.8)] + [(q, s) for q in (-1.2, 1.25) f
 K.box(5.4, 1.15, .12, (LX + .2, LY - .4, T + 1.05), col='oak', b=.02); [K.box(.1, 1.0, .85, (LX + .2 + s * 2.4, LY - .4, T + .2), col=DARK, b=0) for s in (-1, 1)]; K.box(6.6, .7, .9, (LX + .2, LY - 2.5, T + .2), col=CON2, b=.01)
 K.cyl(.36, 1.5, (LX + 2.7, LY - 2.45, T + 1.1), col='signal', n=16, b=0, m='led', glow=.6); K.cyl(.42, .12, (LX + 2.7, LY - 2.45, T + 2.6), col='white', n=16, b=0)       # Pureflow, finished, in the window
 for i, (c, h) in enumerate((('white', .34), ('orange', .5), ('blue', .28), ('silver', .62))): K.box(.5, .42, h, (LX - 2.4 + i * 1.05, LY - 2.45, T + 1.1), col=c, b=.01)
-with K.at(LX - .9, LY - .4, T + 1.17, -35):               # the small twin of the robot arm, as he built it: blue pipe, white claw
+with K.at(LX - .9, LY - .4, T + 1.17, -35):               # the small twin of the robot arm, as Ben built it: blue pipe, white claw
     K.cyl(.26, .14, col=DARK, n=12, b=0); K.tube([(0, 0, .1), (0, 0, .85)], .07, col='#2f96dc', n=7); K.tube([(0, 0, .85), (0, -.5, 1.35)], .06, col='#2f96dc', n=7); K.tube([(0, -.5, 1.35), (0, -.85, 1.05)], .05, col='#2f96dc', n=7); K.box(.2, .16, .16, (0, 0, .78), col=DARK, b=0); K.box(.18, .15, .15, (0, -.5, 1.28), col=DARK, b=0); [K.box(.04, .08, .3, (s * .09, -.88, .78), (0, s * 14, 0), 'white', b=0) for s in (-1, 1)]
 K.box(.95, .7, .02, (LX + 1.2, LY - .4, T + 1.18), (0, 0, 8), 'paper', b=0); K.box(.5, .02, .34, (LX + 2.2, LY - .3, T + 1.2), (-15, 0, 0), 'signal', b=0, m='led', glow=.8); K.box(.5, .34, .03, (LX + 2.2, LY - .5, T + 1.17), col='silver', b=0)
 with K.at(LX - 3.62, LY, T, 90): [K.box(4.6, .02, .018, (0, -.03, 1.15 + i * .3), col='sky', b=0) for i in range(8)]; [K.box(.018, .02, 2.5, (-2.1 + i * .3, -.03, .95), col='sky', b=0) for i in range(15)]; K.tube([(-1.5, -.05, 1.6), (-.6, -.05, 2.5), (.3, -.05, 1.9), (1.5, -.05, 2.9)], .03, col='orange', n=4)

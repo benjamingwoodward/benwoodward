@@ -65,10 +65,10 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
     let d = 0, v = 0, yaw = 0, step = 0, swing = 0, waited = 0, h = 0, fresh = true, shown = true;
     const one = {
       light, there,
-      /** Where he is, without having walked there. */
+      /** Where a walker is, without having walked there. */
       put(meters) { d = clamp(meters, 0, there.length); v = 0; h = 0; waited = 0; fresh = true; },
       get d() { return d; }, get shown() { return shown; }, at,
-      /** goal: how far he should be on his way to the door. t: seconds since the stop, or below 0. homeward: they go home. look: he turns around to the car. */
+      /** goal: how far a walker should be on the way to the door. t: seconds since the stop, or below 0. homeward: they go home. look: turns around to the car. */
       tick(dt, { goal, t, homeward, greets }) {
         let sight = null, high = .2, slow = false;
         shown = true;
@@ -90,7 +90,7 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
           if (d < there.length) { v = Math.max(PACE, (there.length - d) / Math.max(1.6 - t, .25)); d = Math.min(d + v * dt, there.length); }                                         // there has to be somebody when the door opens
           there.at(d, at); there.at(d + .5, to);
           if (d >= there.length) { stands.at(smooth(...BACK, calm ? 9 : t) * stands.length, at); to.copy(spots.door); }
-          high = t < BACK[0] ? .45 : t < OPENS ? .02 : .3;                                                                       // he knocks, and then it takes long
+          high = t < BACK[0] ? .45 : t < OPENS ? .02 : .3;                                                                       // a knock, and then it takes long
           if (u > 0 && !calm) { inside.at(clamp(u) * inside.length, at); inside.at(clamp(u) * inside.length + .4, to); shown = u < 1; if (u > .5) to.copy(deep); }
         }
         if (greets > 0 && !homeward && t < 0) { sight = car; high = 1; }
@@ -113,7 +113,7 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
         if (push.lengthSq() > .01) at.y += here - lies;
         at.y = Math.max(at.y, here);
 
-        // the legs go as far as he does, forward and back
+        // the legs go as far as the walker does, forward and back
         const goes = Math.hypot(at.x - was.x, at.z - was.z), turns = wrap((sight ? facing(at, sight) : facing(at, to)) - yaw), pace = dt > 0 && !fresh ? goes / dt : 0;
         if (dt > 0) yaw += turns * (1 - Math.exp(-dt * (slow ? 3 : 6)));
         const forward = (was.x - at.x) * Math.sin(yaw) + (was.z - at.z) * Math.cos(yaw) >= 0 ? 1 : -1, before = Math.floor(step / Math.PI);

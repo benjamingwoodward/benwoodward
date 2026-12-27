@@ -192,7 +192,7 @@ export const opening = ["I built my first car before I was old enough to drive."
 export const ending = ["I’m Ben.", "Thanks for taking the drive."];
 export const last = "Still drawing.";
 
-/** Ben's age along the road: from this meter on he is so old, and in between it counts up. */
+/** Ben's age along the road: from this meter on this is the age, and in between it counts up. */
 export const ages: [s: number, age: number][] = [[0, 0], [98, 5], [132, 6], [174, 15], [262, 15], [300, 18], [318, 19], [448, 20], [520, 21], [571, 22], [1236, 22], [1242, 23]];
 
 /** How fast "Drive for me" goes: from one meter to the other, in m/s. A later line counts more than an earlier one. */
