@@ -22,6 +22,7 @@ import { makeFlare, makeLamps } from './lamps.js';
 import { noiseTable, withTable } from './noise.js';
 import { FAR, Strokes } from './painter.js';
 import { MIX, SHADE, uniforms } from './pigment.js';
+import { EMBER, powerAt } from './power.js';
 import { makeReflection } from './reflection.js';
 import { makeSea } from './sea.js';
 import { makeSky } from './sky.js';
@@ -147,10 +148,12 @@ export async function createLook(stage) {
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air, gleams]) thing.quality(level); },
     follow: air.follow,
     burst: air.burst, chalk: air.chalk, wave: air.wave,
-    /** A small light that somebody carries, and that shines on whatever is around it: where it is, or null, and how strong. There is one of them, see flame in pigment.js. */
-    flame(at, strength = 1) { const { value } = U.uFlame; if (at) value.set(at.x, at.y, at.z, strength); else value.w = 0; },
+    /** A small light that somebody carries, and that shines on whatever is around it: where it is, or null, and how strong. There is one of them, see flame in pigment.js. tint: its color and how far it reaches, [r, g, b, meters]. */
+    flame(at, strength = 1, tint = EMBER) { const { value } = U.uFlame; if (at) { value.set(at.x, at.y, at.z, strength); U.uFlamed.value.set(...tint); } else value.w = 0; },
     /** The lamps of the city, from the east to the west. line: as far as here they are on (x). asleep: 0 to 1, how dark it is beyond that. edge: meters from bright to dark. north: only beyond this line (z). See awake in pigment.js. */
     wake(line, asleep, edge = 2.6, north = -41) { U.uWake.value.set(line, edge, asleep, north); },
+    /** A power cut, see power.js. at: the one light that stays on. Without the rest everything has power again. into: { x, z }, the way from there into the hall. much: 0 to 1. lamps, screens: up to so many meters away they have power. */
+    power(at, who) { if (at && who) { const { into, much = 1, lamps = 0, screens = 0 } = who; U.uPower.value.set(at.x, at.y, at.z, much); U.uGrid.value.set(into.x, into.z); U.uReach.value.set(lamps, screens); } else U.uPower.value.w = 0; },
     shake: trees.shake, shed: air.shed,
     /** The headlights of the car, as a part of what the hour wants: who stands before a window does not blind whoever sits behind it. */
     dip(part) { U.uBeams.part = part; },
@@ -166,6 +169,7 @@ export async function createLook(stage) {
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(stage.aloft(), ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);
+      U.uBeams.value *= powerAt(U, car.position);      // the headlights go out with everything else
       flare(); gleams.update(camera); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
       trees.update(camera, time, dt); air.update(camera, time, dt);

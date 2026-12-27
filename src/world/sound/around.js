@@ -42,10 +42,12 @@ const SOURCES = [
   { name: 'insects', at: ['texas', 'shed'], near: 26, far: 62, loud: .045 },
   { name: 'sprinkler', at: ['sprinkler'], near: 5, far: 26, loud: .05, timed: true },
   { name: 'nods', at: ['pump'], near: 6, far: 34, loud: .11 },
+  { name: 'room', at: ['hackathon'], near: 14, far: 58, loud: .15 },
+  { name: 'fan', at: ['fan'], near: 7, far: 26, loud: .055 },
 ];
-/** Points that are no places of their own: the valley station of the lift, the middle of New York, the steps of its exchange, and the crane beside it. The street in Texas, the grass around its warehouse, a sprinkler and an oil pump. */
+/** Points that are no places of their own: the valley station of the lift, the middle of New York, the steps of its exchange, and the crane beside it. The street in Texas, the grass around its warehouse, a sprinkler and an oil pump. And one laptop in front of a hall. */
 const SPOTS = { lift: { at: [66, -3.5], h: 13 }, avenue: { at: [-82, 104], h: 24 }, exchange: { at: [-50, 94], h: 24 }, crane: { at: [-21.6, 137.6], h: 30 },
-  texas: { at: [56, 117], h: 23 }, shed: { at: [112, 106], h: 22 }, sprinkler: { at: [44.7, 112.4], h: 22 }, pump: { at: [116, 89], h: 29 } };
+  texas: { at: [56, 117], h: 23 }, shed: { at: [112, 106], h: 22 }, sprinkler: { at: [44.7, 112.4], h: 22 }, pump: { at: [116, 89], h: 29 }, fan: { at: [96.5, -61.7], h: 30.8 } };
 /** Single calls. every: seconds between them. away: meters. where: tells how much of it there is, 0 to 1. */
 const CALLS = [
   { name: 'gull', kinds: 3, every: [6, 15], loud: .040, dull: 2400, away: [25, 60], where: ({ s, night, coast }) => (1 - night) * smooth(26, 8, coast) * along(GULLS, s) },

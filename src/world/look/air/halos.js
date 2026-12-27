@@ -59,8 +59,8 @@ void main() {
 export function makeHalos(kit) {
   const { U } = kit, group = new T.Group(), edge = { x: 0, z: 0, gap: 0 };
   /* Windows have none. Their panes shine by themselves, see ../finish.js, and a glow over the dark frames around them only turned those gray. */
-  const glows = makeNear(kit, { name: 'glow of lamps', numbers: ['aLight', 'aShine'], strokes: 1, most: 420, reach: [30, 40, 85, 110], order: 13, vertex: SHARED + GLOW });
-  const lanterns = makeNear(kit, { name: 'strokes around street lamps', numbers: ['aLight', 'aShine'], strokes: STROKES, most: 12, reach: [0, 20, 40, 48], order: 14, vertex: SHARED + STROKE });
+  const glows = makeNear(kit, { name: 'glow of lamps', numbers: ['aLight', 'aShine'], strokes: 1, plugged: true, most: 420, reach: [30, 40, 85, 110], order: 13, vertex: SHARED + GLOW });
+  const lanterns = makeNear(kit, { name: 'strokes around street lamps', numbers: ['aLight', 'aShine'], strokes: STROKES, plugged: true, most: 12, reach: [0, 20, 40, 48], order: 14, vertex: SHARED + STROKE });
   const waiting = [];                                  // lanterns that have not been asked yet whether they stand free
   let count = 0, solids = null;
   const standsFree = ({ x, y, z }) => !solids.near(x, z).some(solid => solid.size > 1 && solid.top > y - .5 && outline(solid, x, z, edge).gap < AIR);

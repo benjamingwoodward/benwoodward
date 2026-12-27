@@ -249,6 +249,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   function goOn() {
     if (state !== 'drive') return false;
     const { auto, chase } = island;
+    if (island.life.onward()) return true;
     if (auto.active) { if (auto.waits && chase.there) auto.goOn(); return true; }
     if (arrival.tap() || arrival.holds) return true;   // or the view is on its way, and nobody has seen it yet
     if (knows || !still) return false;

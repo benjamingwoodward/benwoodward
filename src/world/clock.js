@@ -16,7 +16,7 @@ export const NEVER = -1, LONG = 999;                   // seconds: it has not be
 export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) {
   // clock: { time, before (in the last picture) }, seconds, or null as long as nobody was at the ring. first: the same for the first time, and that never begins anew.
   // idle: what counts without a clock, NEVER or LONG. away: for so many seconds nobody has been at the ring. left: and farther away than LEFT
-  const list = chapters.map(({ id, from, s }) => ({ id, from, s, clock: null, first: NEVER, idle: NEVER, away: 0, left: false })), find = id => list.find(one => one.id === id);
+  const list = chapters.map(({ id, from, s }) => ({ id, from, s, clock: null, first: NEVER, idle: NEVER, away: 0, left: false, soon: null })), find = id => list.find(one => one.id === id);
   const meters = new Map(), cues = [];
   let played = null;                                   // the moment that the film of the first flight shows, long before the car comes there, see play
   let last = start, missed = null, reached = 0;        // reached: number of the furthest chapter
@@ -57,6 +57,8 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
     get missed() { return missed; },
     /** The car stands at this ring, or behind the missed exit. */
     begin, miss() { missed = { time: 0, before: NEVER }; },
+    /** Somebody did not want to wait for what comes at second `to` at this ring: from the next picture on it is that second. What lies between has happened, see SKIPS. */
+    hurry(id, to) { const one = find(id); if (one.clock) one.soon = to; },
     /** The car was put to road meter s, for the ring of this chapter. What begins on the way there has begun as if it had been driven, and the ring begins anew. */
     jump({ id, from }, s) {
       last = s; missed = null;
@@ -78,8 +80,9 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
       if (on) { last = s; reach(list.findLastIndex(({ from }) => from <= s)); }
       for (const one of list) {
         const far = Math.abs(one.s - s), near = on && far < AT, again = one.away > AGAIN;
-        if (one.first >= 0) one.first += dt;
-        if (one.clock) { one.clock.before = one.clock.time; one.clock.time += dt; }
+        const skips = one.soon === null || !one.clock ? 0 : Math.max(one.soon - one.clock.time - dt, 0); one.soon = null;
+        if (one.first >= 0) one.first += dt + skips;
+        if (one.clock) { one.clock.before = one.clock.time; one.clock.time += dt + skips; }
         one.away = near ? 0 : one.away + dt;
         if (byHand && near && looks && (!one.clock || again)) begin(one.id);
         else if (again && far > LEFT) one.left = true;

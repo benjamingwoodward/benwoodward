@@ -82,6 +82,7 @@ def shortened(rows, hem):
 
 class Figure:
     """One person. `body`, `head`, `leg(side)` and `arm(side)` give the pieces, side -1 is the right one. `draw` puts them all into the model."""
+    strands = 14, 5                                                                                                # corners around the hair, and rows from the hairline to the top
     def __init__(self, K, pose='stand', kid=0, skin='light', hair='short', color='brown', hat=None, top='jacket', col='navy', under='#efe7da', tie=None, open=True, sleeve=1, legs='straight', trousers='#3b4254', cuffs=0,
                  shoes='#3a2f33', sole=None, boots=0, scarf=None, hood=0, pack=None, gloves=None, collar=None, trim=None, smile=1, wide=1, mirror=False, m='figure', hem=None, skates=0, bib=None, bands=None, **bend):
         self.K, self.kid, self.skin, self.hair, self.hat, self.top, self.col, self.under, self.tie, self.open = K, kid, SKIN.get(skin, skin), hair, hat, top, col, under, tie, open
@@ -256,7 +257,7 @@ class Figure:
         #          forehead, temple, ear, neck, thickness at the side, on top, in front on the left and on the right
         F, T, E, N, side, top, left, right = dict(short=(.180, .170, .092, .040, .011, .020, .016, .006), side=(.182, .172, .090, .036, .010, .024, .040, .006), curls=(.172, .150, .088, .034, .026, .036, .022, .020), bob=(.160, .090, .022, .016, .024, .022, .014, .012),
             long=(.178, .120, .040, .010, .020, .020, .016, .014), bun=(.186, .168, .096, .056, .008, .013, .008, .008), tail=(.180, .162, .094, .056, .010, .016, .016, .006), bald=(.236, .215, .110, .040, .009, -.004, 0, 0), crop=(.186, .176, .094, .042, .006, .010, .006, .006))[kind]
-        n, rows, P = 14, 5, []
+        (n, rows), P = self.strands, []
         for i in range(rows + 1):
             for k in range(n):
                 a = k * 360 / n; b = min(a, 360 - a); s = 1 if 0 < a < 180 else -1; low = np.interp(b, (0, 34, 60, 88, 128, 180), (F, F + .002, T, E, (E + N) / 2, N)) + (.007 if k % 2 else -.004) * (b > 5); u = i / rows

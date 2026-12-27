@@ -62,7 +62,7 @@ vec3 spun(vec3 w, vec3 N, vec3 V, vec3 sky, vec3 lamp, float sun, vec2 id) {
   vec3 scratch = transpose(mat3(uSpareM)) * vec3(vec2(-u.y, u.x) * cos(a) + u * sin(a), 0.) / max(r, 1e-3);
   float toSun = dot(scratch, normalize(V + uSun)), toSky = dot(scratch, normalize(V + vec3(0., 1.4, 0.)));
   vec3 metal = vec3(.070, .076, .092) * (.86 + .28 * id.y), day = uSunC * sun;
-  vec3 c = metal * (day * max(dot(N, uSun), 0.) / (1. + .5 * lum(day)) + skylight(N) * sky * 1.1) + metal * face * (uUp * sky * 1.6 * pow(max(1. - toSky * toSky, 0.), 9.) + day * .55 * pow(max(1. - toSun * toSun, 0.), 40.)) + lamplight(lamp) * metal * .6;
+  vec3 c = metal * (day * max(dot(N, uSun), 0.) / (1. + .5 * lum(day)) + skylight(N) * sky * 1.1) + metal * face * (uUp * sky * 1.6 * pow(max(1. - toSky * toSky, 0.), 9.) + day * .55 * pow(max(1. - toSun * toSun, 0.), 40.)) + lamplight(lamp) * power(vP) * metal * .6;
   return c * (1. - .80 * cut) + uUp * sky * .02 * cut;
 }`;
 

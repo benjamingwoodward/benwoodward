@@ -7,7 +7,8 @@
 //   honk(distance, answered)   the horn, heard from this many meters. Whoever answers it returns true, and then nobody else does. answered: somebody closer already has
 //   bump(solid, speed)  the car has hit something that belongs to the place
 //   touch               { 'arm claw': (name, at) => ... }: somebody touches a part whose name begins like one of these. name: which part, at: the point
-//   things              [{ at, r, touch(at) }]: the same for what is no part of the model. A ball around the point `at`. With photo: 'drawing' instead of touch, this photo opens
+//   things              [{ at, r, touch(at) }]: the same for what is no part of the model. A ball around the point `at`. With photo: 'drawing' instead of touch, this photo opens. stays: at a ring the car does not drive on then
+//   onward()            somebody taps anywhere or presses Enter, because they want to go on. Returns true if that has meant something else here
 //   stands              [{ at, r, after, view, paints, begins }]: who has been standing still so near to the point `at` (r: in meters) for so many seconds sees this view, like those of the chapters,
 //                       see ../views.js. begins(): the camera is on its way there
 //
@@ -19,6 +20,7 @@ import * as arctic from './arctic.js';
 import * as cities from './cities.js';
 import * as city from './city.js';
 import * as crossroads from './crossroads.js';
+import * as hackathon from './hackathon.js';
 import * as market from './market.js';
 import * as mountains from './mountains.js';
 import * as newyork from './newyork.js';
@@ -27,7 +29,7 @@ import * as snowtown from './snowtown.js';
 import * as texas from './texas.js';
 import * as workshop from './workshop.js';
 
-const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_city: city, ch_observatory: observatory };                           // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_hackathon: hackathon, ch_city: city, ch_observatory: observatory };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
@@ -137,12 +139,14 @@ export function makeLife(stage, world) {
       let answered = false;
       for (const one of [...lives].sort((a, b) => a.distance - b.distance)) if (one.distance < AROUND) answered = ask(one, 'honk', one.distance, answered) || answered;
     },
+    /** Somebody wants to go on. Has a place taken that as an answer? */
+    onward: () => lives.some(one => one.distance < CLOSE && ask(one, 'onward') === true),
     bump(solid, speed) { for (const one of lives) if (one.place.name === solid.place) ask(one, 'bump', solid, speed); },
     /** What can answer a touch right now, see ../touch.js: { place, node, touch(at) } for a part of a place, { at, r, touch(at) } for a ball. From further away everything is at rest. */
     touchable: () => lives.filter(({ place, distance }) => distance < CLOSE && (place.view?.near ?? true)).flatMap(one => {
       const { place, life: { touch = {}, things = [] } } = one, begins = Object.entries(touch).flatMap(([names, answer]) => names.split(' ').map(name => [name, answer]));
       const safely = answer => at => { try { answer(at); } catch (error) { one.life = {}; report(place, error); } };
-      return [...things.map(({ at, r, photo, touch }) => ({ at, r, photo, touch: touch && safely(touch) })), ...Object.keys(place.nodes).flatMap(node => {
+      return [...things.map(({ at, r, photo, stays, touch }) => ({ at, r, photo, stays, touch: touch && safely(touch) })), ...Object.keys(place.nodes).flatMap(node => {
         const answer = begins.find(([name]) => node.startsWith(name))?.[1];
         return answer ? { place, node, touch: safely(at => answer(node, at)) } : [];
       })];

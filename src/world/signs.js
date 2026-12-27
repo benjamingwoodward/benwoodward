@@ -1,6 +1,7 @@
 // What the signs of the island show: Ben's photos, words, and small screens that move. The models leave flat faces free for them (k.panel in
 // art/kit.py), and panels.js hangs them up. The words and photos come from data/story.ts.
 import { photos } from '../data/story.ts';
+import { screens } from './screens.js';
 
 const INK = '#2c3350', PAPER = '#fbf6e9', CREAM = '#f7ecd2', BOARD = '#15161b', RED = '#c8372c', GREEN = '#8dffc4', AMBER = '#ffb347';
 const DISPLAY = '"National Park", "Trebuchet MS", sans-serif', TEXT = '"Letter Serif", Georgia, serif';
@@ -96,11 +97,14 @@ const trace = {
  *   show(now), draw(pen, w, h, shown)   everything else. It is drawn again whenever show returns something new.
  *           now: { time, since (seconds since the car is here), s (road meter), age, shaking (0 to 1, more after a hop), touch (the visitor drives with a finger) }
  *   glow    0 to 1, for screens
+ *   screen  true for one that is lit from behind: its edges are straight, and it goes on in a power cut, see look/power.js
+ *   pixels  how wide it is drawn at most, for large boards that change often
  *   href, label   where a click leads, and what the mouse says to that
  */
 const SIGNS = {
   way: { way3: way('Sauna'), way4: way('River', false), way5: way('River', false) },
   ch_workshop: { arm: { photo: photoOf('robot-arm') }, scope, trace, lcd: digits(({ shaking }) => `SHAKING ${(shaking * 9.9).toFixed(1)}`, '#e8f0ff') },
+  ch_hackathon: screens,
   defender: { plate: { show: ({ age }) => `BEN ${age}`, draw(pen, w, h, shown) { background(pen, w, h, PAPER); write(pen, shown, w / 2, h / 2, h * .95, w * .86, INK); } } },
 };
 
