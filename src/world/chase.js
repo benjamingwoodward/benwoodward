@@ -387,10 +387,11 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
 
   /** What the camera sees during a flight. The driving view, or the view of a place, goes on living underneath: home. */
   function flying(home) {
-    const { seconds, now } = flight, shots = flight.shots ??= flight.ways && clearest(flight.ways, home);
+    const { now, film } = flight, shots = flight.shots ??= flight.ways && clearest(flight.ways, home), { seconds = 5 } = film;
     flight.speed = mix(flight.haste, flight.speed, Math.exp(-9 * dt));
-    flight.part = Math.min(flight.part + dt / seconds * flight.speed, 1);
-    now.t = flight.part * seconds;
+    now.t = Math.min(now.t + dt * flight.speed, seconds);
+    now.seconds = seconds;
+    flight.part = now.t / seconds;
     const pose = flight.pose?.(now.t, home) ?? sweep(shots, flight.part, home), scene = pose.scene ?? 0;
     now.key = pose.key;
     if (scene !== flight.scene) leaps = true;
@@ -490,19 +491,20 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
     /**
      * Flies into the driving view in so many seconds. Resolves to false if it was cut short by the next flight. There are two kinds, see flights.js and film.js:
      *   { ways, seconds }           along a few shots, [{ at: [x, y, z], look: [x, y, z], lens }], in one soft move. Several ways to do that, the best one first
-     *   { pose, seconds, darken }   a film. pose(t, view): what the camera sees after t seconds, see pilot.js. darken(): makes the picture dark for a moment, and
+     *   { pose, seconds, darken }   a film. pose(t, view): what the camera sees after t seconds, see pilot.js. seconds may change on the way. darken(): makes the picture dark for a moment, and
      *                               resolves as soon as it is. For those who have seen enough of the film
      */
-    fly({ ways, seconds = 5, pose, darken }) {
+    fly(film) {
+      const { ways, darken } = film, pose = film.pose && ((t, view) => film.pose(t, view));
       flight?.done(false);
       flight = null;
       if (calm || !ways?.length && !pose) { jump = leaps = true; return Promise.resolve(true); }
-      return new Promise(done => { flight = { ways, seconds, pose, darken, done, part: 0, speed: 1, haste: 1, scene: 0, turn: makeTurn(), now: { t: 0, key: null, seconds } }; });
+      return new Promise(done => { flight = { film, ways, pose, darken, done, part: 0, speed: 1, haste: 1, scene: 0, turn: makeTurn(), now: { t: 0, key: null, seconds: film.seconds ?? 5 } }; });
     },
     /** The visitor does not want to wait. A short flight hurries. A film is cut short, because it would race through the houses. */
     skip() {
       if (!flight) return;
-      const left = flight.seconds * (1 - flight.part);
+      const left = flight.now.seconds - flight.now.t;
       if (flight.pose && left > LANDS) cutShort(flight); else flight.haste = Math.max(flight.haste, left / HURRY);
     },
     /** Null behind the car. During a flight { t, key, seconds }: for how many seconds already, the last key that a film has passed, and how long it is. */

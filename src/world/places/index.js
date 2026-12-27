@@ -107,7 +107,11 @@ export function makeLife(stage, world) {
   for (const place of stage.places) awaken(place);
   stage.on('place', ({ place, fine }) => { if (!fine) awaken(place); });
 
+  let guest = null;                                    // the point [x, z] that the film of the first flight looks at. The places around it are awake too
+  const toGuest = place => (guest && !place.alone ? place.box.distanceToPoint(point.set(guest[0], place.box.min.y, guest[1])) : Infinity);
+
   return {
+    set guest(at) { guest = at; },
     /** For toys: what the module of a place has got, and `life`, what it has given. Undefined as long as the place is not there. */
     of: name => known[name],
     /** Call once per frame. */
@@ -117,7 +121,8 @@ export function makeLife(stage, world) {
         one.distance = distanceTo(one.place);
         const there = one.distance < THERE;
         if (there !== one.there) { one.there = there; ask(one, there ? 'enter' : 'leave'); }
-        if (one.distance < AROUND) ask(one, 'tick', dt, 1 - one.distance / AROUND); else if (one.place === lender) lends(lender)(null);
+        const near = Math.min(one.distance, toGuest(one.place));
+        if (near < AROUND) ask(one, 'tick', dt, 1 - near / AROUND); else if (one.place === lender) lends(lender)(null);
       }
     },
     /** What somebody sees who has been standing here for so many seconds without doing anything: one of the `stands` of a place, or null. */

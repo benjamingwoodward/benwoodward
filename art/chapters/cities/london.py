@@ -113,7 +113,7 @@ def build(K):
     with K.at(-39.6, 138.0, Z + .12, 8): letters('LONDON', 1.5, col='#c9272b')
     # under the only cloud of the island there is the only puddle, and a three-year-old in a yellow raincoat knows what it is for
     px, py = -52.55, 135.15; up = float(ground(px, py)) + .06; rim = [(1.05 * math.cos(a) * (1 + .09 * math.sin(3 * a)), .70 * math.sin(a) * (1 + .12 * math.cos(2 * a + 1)), 0) for a in (i * math.tau / 18 for i in range(18))]; K.mesh([(0, 0, .012)] + rim, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], at=(px, py, up), col='#8fb4d6', m='ice', smooth=0); K.solid(px, py, 1.3, h=2)
-    with K.part('ldn_boy', px, py, up - .06): you(.60, 1, 62, pose='leap', hat=('hood', B.YELLOW), boots=1, shoes='#d8402f', legs='slim', color='chestnut')
+    with K.part('ldn_boy', px, py, up - .06): you(.60, 1, 16, pose='leap', hat=('hood', B.YELLOW), boots=1, shoes='#d8402f', legs='slim', color='chestnut')
     K.act('ldn_boy', 'keys', loop=1.9, keys=[dict(t=0, at=(0, 0, 0)), dict(t=.17, at=(0, 0, .30)), dict(t=.31, at=(0, 0, .37)), dict(t=.45, at=(0, 0, .30)), dict(t=.62, at=(0, 0, 0)), dict(t=1.9, at=(0, 0, 0))])
     with K.at(-50.9, 135.9, float(ground(-50.9, 135.9)) + .05, 115): tripod('flash1')
     # seventeen meters away it is dry, but in London one never knows

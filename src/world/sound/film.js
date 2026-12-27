@@ -3,15 +3,16 @@
 import { clamp, mix } from './numbers.js';
 import { BEAT, WAVE } from './song.js';
 
-/** at: the second of the film. A cue comes on the beat that is closest to it. join: this one can also be entered in the middle, for so many seconds. */
+/** scene: see ../film.js. at: the second of that scene. A cue comes on the beat that is closest to it. join: this one can also be entered in the middle, for so many seconds. */
 const CUES = [
-  { at: .3, name: 'wave', volume: .22, rise: .3, join: WAVE / 2 },
-  { at: 2.3, name: 'riverboat', volume: .15, dull: 2400, pan: .1 },
-  { at: 4.9, name: 'bigben', volume: .20, dull: 5200, pan: -.3 },
-  { at: 7.4, name: 'dawn', volume: .26 },
+  { scene: 'dawn', at: .3, name: 'wave', volume: .22, rise: .3, join: WAVE / 2 },
+  { scene: 'dawn', at: 2.3, name: 'riverboat', volume: .15, dull: 2400, pan: .1 },
+  { scene: 'home', at: .75, name: 'bigben', volume: .20, dull: 5200, pan: -.3 },
+  { scene: 'home', at: 3.7, name: 'dawn', volume: .26 },
 ];
+const CUTS = ['whoosh:0', 'whoosh:1'], STROKE = .16;   // the brush that paints the next scene over the last one, and how loud it is
 const WIND = [.6, 1.1], FAST = [12, 125];              // how strong the wind is, and the speeds of the camera in m/s that belong to it
-const HOME = 6.6;                                      // the second in which the camera has reached the two cars, see ../film.js
+const HOME = 3.4;                                      // the second of the last scene in which the camera has reached the two cars, see ../film.js
 const HIGH = [6, 50];                                  // meters above the car where the island begins to sound far away, and where it does completely
 const LANDS = 1.6;                                     // seconds from there until it stands behind the car
 const SKIP = .06;                                      // seconds, and after four times as many nothing is heard any more
@@ -22,18 +23,18 @@ const share = (v, [from, to]) => clamp((v - from) / (to - from), 0, 1);
 
 export class Film {
   constructor(desk, music) {
-    Object.assign(this, { desk, music, picture: null, last: null, cues: [], home: 0 });
+    Object.assign(this, { desk, music, picture: null, last: null, cues: [], home: 0, from: 0, cuts: 0 });
     this.out = desk.to(desk.music, 0);
     desk.echo(this.out, .5);
   }
 
   /** What it needs, in the order it is needed. */
-  static recordings(light) { return [...light > 1 ? [] : ['wave'], 'wind', 'riverboat', 'bigben', 'dawn']; }
+  static recordings(light) { return [...light > 1 ? [] : ['wave'], 'wind', 'riverboat', ...CUTS, 'bigben', 'dawn']; }
 
   /** In every picture of the film. Whoever stops calling this has ended it. camera: see three.js. */
-  show(t, { position: { x, y, z }, matrixWorld: { elements } }) {
+  show(t, { position: { x, y, z }, matrixWorld: { elements } }, scene) {
     const yaw = Math.atan2(-elements[2], elements[0]);
-    if (Number.isFinite(t + x + y + z + yaw)) this.picture = { t, x, y, z, yaw };
+    if (Number.isFinite(t + x + y + z + yaw)) this.picture = { t, x, y, z, yaw, scene };
   }
 
   /** In every picture. Returns nothing if no film is running. Otherwise what is different then: where the ear is, how far away the car and the island are, and the wind. */
@@ -43,8 +44,9 @@ export class Film {
     if (!picture) return last && this.end();
     if (!last) this.begin();
     const { t, x, y, z } = this.last = picture, speed = t > last?.t ? Math.hypot(x - last.x, y - last.y, z - last.z) / (t - last.t) : 0;
-    this.cues = this.cues.filter(cue => this.waits(cue, t));
-    if (t > HOME) this.home ||= t;
+    if (picture.scene !== last?.scene) { this.from = t; if (last) desk.play(CUTS[++this.cuts % 2], { volume: STROKE, to: this.out }); }
+    this.cues = this.cues.filter(cue => cue.scene !== picture.scene || this.waits(cue, t - this.from));
+    if (picture.scene === 'home' && t - this.from > HOME) this.home ||= t;
     if (this.home) return { car: FAR * (1 - this.landed) };
     // The sea and the machines are heard from up here. A phone would have to make and to play them for two seconds, so there it is only the wind.
     return { ear: desk.light ? NOWHERE : { ...picture, y: y + OVER }, car: FAR, far: share(y - car.y, HIGH), wind: mix(...WIND, share(speed, FAST)) };

@@ -28,7 +28,7 @@ const ROLL = 60;                                       // pixels to turn the mou
 const TWICE = 600;                                     // milliseconds between two taps that both count in the flight. Two quick ones belong together
 const TOLD = 6;                                        // seconds that the hint stays that tells how to take the wheel back
 const HOME = 9;                                        // meters around the start of the road that belong to the driveway
-const GREETS = 5.8;                                    // seconds after which the first flight has come to the two cars
+const GREETS = 3.6;                                    // seconds before its end the first flight comes to the two cars
 const LEAVES = 1.6;                                    // seconds before its end from which on nobody has to skip a flight any more
 const DRAWS = 9;                                       // seconds after the last words begin: a pen starts to draw the next island, while the camera comes to rest
 const STAYS = 4.8;                                     // seconds that the view of the last ring stays with the last words, until the camera rises
@@ -129,7 +129,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     if (leaves && sound.wanted !== false) listen(true);
     still = driven = 0;
     flown = true;
+    island.film?.end();
     island.chase.fly(flight).then(arrived => {
+      island.film?.end();
       if (!arrived || state !== 'fly') return brighten();     // another flight has begun, or the visitor is back in the air
       go('drive');
       const hidden = dark();
@@ -149,7 +151,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   /** Down from the air. The first time it is a film of the harbor and the road, as long as nothing that it shows is still missing. */
   function descend() {
     const { car, overview: { view } } = island;
-    return !flown && film?.ready ? { ...film.flight(view), darken } : down(view, car);
+    return !flown && film?.ready ? Object.assign(film.flight(view, () => sound.beat), { darken }) : down(view, car);
   }
 
   /** The picture goes dark, so that nobody sees how the camera gets somewhere else. Resolves as soon as it is. */
@@ -427,9 +429,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
         giveHints(dt, moves);
       }
       if (state === 'fly' && chase.flying?.key) {
-        const { t } = chase.flying;
-        if (t > GREETS) greet(1);
-        if (t > chase.flying.seconds - LEAVES) hud.lands();                                     // and after it only the car
+        const { t, seconds } = chase.flying;
+        if (t > seconds - GREETS) greet(1);
+        if (t > seconds - LEAVES) hud.lands();                                     // and after it only the car
       }
       hud.rests(arrival.holds && chase.there > 0 && tale.current !== summit && !auto.active);
       beats.update(state === 'end' ? 0 : dt, at, { quiet: state !== 'drive' && !(state === 'fly' && greeted) || reading, auto: auto.active, speed: Math.abs(car.speed) });
@@ -456,7 +458,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       }
 
       touch.update(dt, reading ? null : state);
-      if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera);
+      if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera, chase.flying.key.id);
       sound.update(dt, car, Object.assign(where, { s: at.s, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },
