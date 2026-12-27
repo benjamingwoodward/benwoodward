@@ -150,9 +150,13 @@ export async function createLook(stage) {
     /** The lamps of the city, from the east to the west. line: as far as here they are on (x). asleep: 0 to 1, how dark it is beyond that. edge: meters from bright to dark. north: only beyond this line (z). See awake in pigment.js. */
     wake(line, asleep, edge = 2.6, north = -41) { U.uWake.value.set(line, edge, asleep, north); },
     shake: trees.shake, shed: air.shed,
+    /** The headlights of the car, as a part of what the hour wants: who stands before a window does not blind whoever sits behind it. */
+    dip(part) { U.uBeams.part = part; },
     shade: finish.shade,
 
     render(camera, time, dt, jumped, haste) {
+      const beams = U.uBeams.value;                    // the hour sets it, and not in every picture
+      U.uBeams.value = beams * (U.uBeams.part ?? 1);
       world.updateMatrixWorld();                       // before the strokes look where the things are that they lie on
       const px = 500 * camera.projectionMatrix.elements[5], e = camera.matrixWorld.elements;          // the lens may be that of a window which shows only a part of the picture
       camera.layers.enable(PAINT_LAYER);
@@ -166,6 +170,7 @@ export async function createLook(stage) {
       renderer.setRenderTarget(finish.picture);
       renderer.render(scene, camera);
       finish.show(dt);
+      U.uBeams.value = beams;
     },
     /** Has the skies of these road meters composed before all others, because they will be needed out of order. */
     foresee: meters => { sky.ready([...new Set(meters.flatMap(s => hoursAt(HOURS, s)))]); },
