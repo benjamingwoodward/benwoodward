@@ -7,7 +7,7 @@ import { makeBolt } from './bolt.js';
 import { makeIsland } from './island.js';
 import { makeMachine } from './machine.js';
 import { ripple, squares, streaks } from './sheet.js';
-import { ENDS, FIRES, LANDS, flight, lowOf } from './times.js';
+import { ENDS, FIRES, FLOWS, LANDS, flight, lowOf } from './times.js';
 
 let canvas, context, scene, began = 0, held = null, share = 1, last = 0, slow = 0;
 const ink = {}, later = self.requestAnimationFrame ? f => requestAnimationFrame(f) : f => setTimeout(f, 16), now = () => performance.timeOrigin + performance.now();
@@ -32,6 +32,9 @@ function draw(t) {
   context.globalCompositeOperation = 'source-over'; context.globalAlpha = 1; context.lineCap = 'butt'; context.lineJoin = 'round';
   context.clearRect(0, 0, ...size);
   const { x, large, down } = fly(t), low = lowOf(down), fast = t > FIRES && t < LANDS + .15 ? Math.sin(Math.PI * part(t, FIRES, LANDS + .15)) : 0;
+  // around the light it becomes darker for a while
+  const dusk = .5 * soft(part(t, FLOWS[0], FIRES)) * (1 - soft(part(t, LANDS + .1, 3.7)));
+  if (dusk > 0) { context.globalAlpha = dusk; context.fillStyle = '#050d2c'; context.fillRect(0, 0, ...size); }
   ripple(t, strike, unit);
   squares(size, soft(t / .25) * (.07 + .15 * low), 1.6 * fast);
   streaks(x, strike[1], 60 * fast, .5 * fast);

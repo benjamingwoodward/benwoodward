@@ -68,6 +68,9 @@ export function makeMachine(strokes, [x0, y0]) {
       chalk(mix(.95, .26, soft(part(t, ...STANDS))), () => { for (const one of all) if (one.stands || one.of === 'battery') band(one.line, pen(one.strong), 0, done(one), 7); });
       if (t < 1.1) fill('#fff', 1, () => { for (const one of all) { const to = done(one); if (to > 0 && to < one.line.long) band(one.line, pen(one.strong) * 1.2, max(to - 14, 0), to, 8); } });
 
+      // what stands has a shadow
+      const [sx, sy] = flat([470, 790]), [bx, by] = flat([670, 1065]); glow([sx, sy, 0], 135, .75 * up * clamp(rise), .34, 2); glow([bx, by, 0], 125, .6 * up, .5, 2);
+
       // the battery
       const high = THICK * SCALE * over(part(t, STANDS[0] + .1, STANDS[1])), corner = CELL.map(flat);
       if (up > 0) {

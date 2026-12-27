@@ -1,4 +1,4 @@
-// The opening. The page begins with a drawing that Ben made as a child. It comes alive, and its bolt draws the plan of the island on the next sheet (alive/index.js). Or, in older browsers,
+// The opening. The page begins with a drawing that the owner made as a child. It comes alive, and its bolt draws the plan of the island on the next sheet (alive/index.js). Or, in older browsers,
 // a pencil draws a line from there to the next sheet, where the plan draws itself while the island loads (components/world/Lead.astro has both). Then the island itself takes the place of its plan and looks just the same, so nobody sees it happen.
 import { secondsUntil, toldAfter } from './telling.js';
 

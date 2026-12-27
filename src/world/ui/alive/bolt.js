@@ -8,7 +8,7 @@ const jag = (w, seed) => rough(w / 62, seed, true) + .55 * rough(w / 27, seed + 
 
 /** bend: the last points of the white line, from the level part of it into the road. strike: where it hits. */
 export function makeBolt(bend, strike, foot) {
-  const trace = line([[foot[0] + 330, bend[0][1]], ...bend].flatMap(p => [...p, 0])), rays = Array.from({ length: 13 }, (_, i) => [i / 13 * 2 * PI + .3 * chance(i), mix(.45, 1, chance(i + .5))]);
+  const from = foot[0] + 330, trace = line([...Array.from({ length: 40 }, (_, i) => [mix(from, bend[0][0], i / 40), bend[0][1]]), ...bend].flatMap(p => [...p, 0])), rays = Array.from({ length: 13 }, (_, i) => [i / 13 * 2 * PI + .3 * chance(i), mix(.45, 1, chance(i + .5))]);
   let muzzle = [foot[0], foot[1], 140];
 
   /** t: the time. from: where the muzzle is now. unit: 1 in a large window. Returns a function that adds the light, as the others do. */
@@ -46,7 +46,7 @@ export function makeBolt(bend, strike, foot) {
     if (since < 0) { lit(tip, 230 * unit, .9); glow(tip, 60, 1, 1, 1); glow(tip, 170, .55); }
 
     // the discharge and the strike: light, rays on the paper, and what flies off
-    glow(muzzle, 150, exp((FIRES - t) * 16), 1, 1); glow(muzzle, 380, .6 * exp((FIRES - t) * 10));
+    glow(muzzle, 115, exp((FIRES - t) * 16), 1, 1); glow(muzzle, 380, .6 * exp((FIRES - t) * 10));
     sparks(muzzle, t - FIRES, 18, 260 * unit, 40);
     if (since >= 0) {
       const dies = exp(-since * 9), place = [...strike, 0];

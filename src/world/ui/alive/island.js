@@ -1,11 +1,11 @@
 // The next sheet: the plan of the island. The bolt runs along its road, and from there every line is drawn, the farther away the later. For a moment the land rises from the paper,
 // as high as it is. At the end each line lies just where the page has it, see ui/drawing.css.
-import { EMBER, HOT, LAND, WARM, X, Y, clamp, ctx, fill, glow, mix, over, part, put, shining, soft } from './pen.js';
+import { EMBER, HOT, K, LAND, WARM, X, Y, clamp, ctx, fill, glow, mix, over, part, put, shining, soft } from './pen.js';
 import { haze, lift } from './sheet.js';
 import { ENDS, LANDS, LIES, RUNS } from './times.js';
 
 const { ceil, exp, floor, hypot, max, min, round, sqrt } = Math;
-const CELL = 10;                                       // pixels, for when the light reaches a point
+const CELL = 20;                                       // pixels, for when the light reaches a point
 const STEP = 24;                                       // pixels: a line has a point at least this often, so that it can follow the land
 const RISES = .42;                                     // seconds that the land needs to rise under a line
 const SQUARE = 80, HIGH = 15;                          // decimeters, as in lib/relief.ts
@@ -25,9 +25,11 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
   for (let i = 1; i < road.length; i++) ways[i] = ways[i - 1] + hypot(road[i][0] - road[i - 1][0], road[i][1] - road[i - 1][1]);
   const long = ways[ways.length - 1], few = road.map((p, i) => [...p, mix(...RUNS, ways[i] / long)]).filter((_, i) => i % 5 === 0), fast = 2100 * scale;
   const reaches = (x, y) => { let first = Infinity; for (const [a, b, at] of few) { const u = x - a, v = y - b, d = at + sqrt(u * u + v * v) / fast; if (d < first) first = d; } return first; };
-  const field = new Map(), nearly = (x, y) => { const i = round(x / CELL), j = round(y / CELL), key = i * 4096 + j; if (!field.has(key)) field.set(key, reaches(i * CELL, j * CELL)); return field.get(key); };          // the same for all points that are close to each other
+  const field = new Map(), known = (i, j) => { const key = i * 4096 + j; if (!field.has(key)) field.set(key, reaches(i * CELL, j * CELL)); return field.get(key); };
+  /** Almost the same, but quicker for many points. */
+  const nearly = (x, y) => { const u = x / CELL, v = y / CELL, i = floor(u), j = floor(v); return mix(mix(known(i, j), known(i + 1, j), u - i), mix(known(i, j + 1), known(i + 1, j + 1), u - i), v - j); };
 
-  const groups = new Map(), floors = new Map();        // lines of one kind, and the lines around the land from one height on
+  const groups = new Map(), floors = [];               // lines of one kind, and those around the land from one height on
   for (const [of, wide, strong, points] of lines) {
     const fine = [];                                   // x and y on the page, and how high
     points.forEach((p, i) => {
@@ -49,11 +51,12 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
     } else when = Float32Array.from(fine, ([x, y]) => of === 'road' ? reaches(x, y) : nearly(x, y) + .03);
     // the land rises when the glow arrives, the same under all lines, and softer than the eight meters between two heights
     const up = of === 'heights' ? new Float32Array(fine.length).fill(reaches(...fine[fine.length >> 1])) : Float32Array.from(fine, ([x, y]) => nearly(x, y));
-    const one = { p: Float32Array.from(fine.flat()), when, up, first: min(...when), last: max(...when) }, key = `${wide} ${strong}`;
+    const one = { p: Float32Array.from(fine.flat()), when, up, first: min(...when), last: max(...when), sides: [0, 1].map(k => { const all = fine.map(p => p[k]); return [min(...all), max(...all)]; }) }, key = `${wide} ${strong}`;
     if (!groups.has(key)) groups.set(key, { wide, strong, all: [], warm: of === 'road' });
     groups.get(key).all.push(one);
-    if (of === 'heights' && fine.length > 12) { const level = round(fine[0][2] / scale / 50); floors.set(level, [...floors.get(level) ?? [], one]); }
+    if (of === 'heights' && fine.length > 12) { const all = fine.map(([x, y]) => nearly(x, y)); floors.push({ ...one, high: fine[0][2], from: min(...all), to: max(...all) }); }
   }
+  floors.sort((a, b) => a.high - b.high);
   const shape = land.map(points => points.map(here));
 
   let stands = 0;                                      // how much of its height the land has now
@@ -84,8 +87,9 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
     stands = 1 - soft(part(t, ...LIES));
     const color = haze(), earth = haze('42,98,200'), wider = wide => wide * pen * (wide > 1 ? max(1, mix(1, large, .8)) : 1);
     fill(t < ENDS - .2 ? earth : LAND, .24 * soft(part(t, LANDS + .3, ENDS - .2)), () => { for (const points of shape) { points.forEach(([x, y], i) => { if (put(x, y, lift(x, y))) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); } });
-    if (stands > 0) for (const [, all] of [...floors].sort(([a], [b]) => a - b)) fill(earth, .2 * stands, () => {          // sheet upon sheet
-      for (const { p, up } of all) { const z = stands * rises(t - up[0]); if (z <= 0) continue; for (let i = 0; i < p.length; i += 3) if (put(p[i], p[i + 1], p[i + 2] * z)) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); ctx.closePath(); }
+    if (stands > 0) for (const { p, up, from, to } of floors) fill(earth, .2 * stands * soft(part(t, from, to + .1)), () => {          // sheet upon sheet
+      const z = stands * rises(t - up[0]);
+      for (let i = 0; i < p.length; i += 3) if (put(p[i], p[i + 1], p[i + 2] * z)) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
     });
     for (const { wide, strong, all } of groups.values()) { ctx.strokeStyle = color; ctx.lineWidth = wider(wide); ctx.globalAlpha = strong; draw(all, t); }
 
@@ -95,6 +99,14 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
     ctx.strokeStyle = '#fff';
     for (const { wide, strong, all, warm } of groups.values()) if (!warm) { ctx.lineWidth = wider(wide) * 1.25; ctx.globalAlpha = min(strong * 1.1, 1) * fresh; draw(all, t, wide > 1 ? .12 : .07); }
     return () => {
+      // the light is a lantern for the land around it
+      const [u, v, w] = onRoad(t), reach = 330 * scale ** .5, dim = t > RUNS[1] ? exp((RUNS[1] - t) * 5) : 1;
+      if (put(u, v, w)) {
+        const lamp = ctx.createRadialGradient(X, Y, 0, X, Y, reach * K);
+        for (const s of [0, .25, .5, .75, 1]) lamp.addColorStop(s, `rgba(255,196,110,${((1 - s) ** 1.6).toFixed(3)})`);
+        ctx.strokeStyle = lamp; ctx.globalAlpha = dim * fresh;
+        for (const { wide, all, warm } of groups.values()) if (!warm) { ctx.lineWidth = wider(wide) * 1.3; draw(all.filter(({ sides: [[x0, x1], [y0, y1]] }) => u > x0 - reach && u < x1 + reach && v > y0 - reach && v < y1 + reach), t); }
+      }
       shining(() => { for (const { all, warm } of groups.values()) if (warm) for (const [w, s, longest, c] of [[7, .16, .3, EMBER], [3, .4, .5, EMBER], [1.8, .9, .34, WARM], [1.6, 1, .1, HOT]]) { ctx.strokeStyle = c; ctx.lineWidth = w * max(1, mix(1, large, .6)); ctx.globalAlpha = s * fresh; draw(all, t, longest); } });
       const dies = t > RUNS[1] ? exp((RUNS[1] - t) * 7) : 1, r = 1 / large ** .5;
       for (let i = 4; i--;) glow(onRoad(t - i * .035), (90 - i * 12) * r, (.6 - i * .1) * dies, .6);

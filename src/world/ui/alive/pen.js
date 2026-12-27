@@ -125,17 +125,17 @@ export function shining(draw) { ctx.globalCompositeOperation = 'lighter'; draw()
 // ---------------------------------------------------------------- light and grain
 
 let spots, tile;
-/** A soft light. large: how far it reaches. flat: how high it is for its width. color: 0 warm, 1 almost white. */
+/** A soft light. large: how far it reaches. flat: how high it is for its width. color: 0 warm, 1 almost white, and 2 is a shadow. */
 export function glow([x, y, z], large, strong, flat = 1, color = 0) {
   if (strong < .004 || !put(x, y, z)) return;
-  spots ||= [[[255, 196, 104], [255, 112, 40]], [[255, 246, 226], [255, 190, 90]]].map(([inside, outside]) => {          // on blue paper a warm light has to become more red toward its edge, or it looks gray
+  spots ||= [[[255, 196, 104], [255, 112, 40]], [[255, 246, 226], [255, 190, 90]], [[5, 13, 42], [5, 13, 42]]].map(([inside, outside]) => {          // on blue paper a warm light has to become more red toward its edge, or it looks gray
     const one = new OffscreenCanvas(128, 128), g = one.getContext('2d'), light = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     for (let i = 0; i <= 12; i++) light.addColorStop(i / 12, `rgba(${inside.map((v, k) => mix(v, outside[k], min(i / 7, 1)) | 0)},${((1 - i / 12) ** 2.4).toFixed(3)})`);
     g.fillStyle = light; g.fillRect(0, 0, 128, 128);
     return one;
   });
   const r = large * K;
-  shining(() => { ctx.globalAlpha = min(strong, 1); ctx.drawImage(spots[color], X - r, Y - r * flat, 2 * r, 2 * r * flat); });
+  (color < 2 ? shining : draw => draw())(() => { ctx.globalAlpha = min(strong, 1); ctx.drawImage(spots[color], X - r, Y - r * flat, 2 * r, 2 * r * flat); });
 }
 /** Sparks that fly off from a point and fall. since: seconds, fast: pixels per second. */
 export function sparks([x, y, z], since, count, fast, seed) {
