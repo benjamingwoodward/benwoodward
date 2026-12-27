@@ -60,7 +60,7 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     way.set([x, z, points ? clock - still : clock], 3 * points++);
   }
 
-  function look(passed, { at, auto, drive, quality, met }) {
+  function look(passed, { at, auto, drive, quality, met = [] }) {
     const { state } = visit, now = performance.now();
     if (drive.car !== car) follow(drive);
     if (place) stays[place] += passed;

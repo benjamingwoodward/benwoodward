@@ -8,8 +8,8 @@ import { START } from '../data/chapters.ts';
  */
 export const SHORTCUTS = {
   ride: { s: START, side: 1.1 },
-  jump: { s: 762, x: -78.25, z: 63.77, yaw: .99 },     // where the lane over the cliff begins
   laps: { s: 556, side: 1.1 },
+  jump: { s: 762, x: -78.25, z: 63.77, yaw: .99 },     // where the lane over the cliff begins
   arm: { s: 160, side: 1.1 },
   lightning: { s: 163, side: 1.1 },
   apart: { s: 150, x: -38.5, z: -120.3, yaw: -Math.PI / 2 },                                    // in the chalk outline, so nobody has to park first
