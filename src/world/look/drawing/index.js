@@ -31,7 +31,8 @@ const LATE = .3;                                       // seconds in which a pla
 const PLAN = [800, 90];                                 // the plan is shown in several parts: one with more pieces of line than that is divided again, as long as it is so many meters wide
 const PAUSE = 4;                                       // milliseconds that a picture may wait for lines which nobody can see yet
 const LIGHTS = 3;                                      // seconds until the drawing glows, after it has taken the place of the one on the page
-const ROOM = [12000, 22000, 60000, Infinity];          // about so many pieces of line at most, by quality level
+const ROOM = [12000, 18000, 60000, Infinity];          // about so many pieces of line at most, by quality level
+const FEW = [40, 40, 0, 0];                            // a list with fewer of them than that to show is not worth a draw call of its own, see ribbons.js
 const HALO = [.4, .4, 1, 1];                           // how far the glow of a line reaches, by quality level. Most of the pixels of a line are glow
 
 /** Where `other` is, for somebody who moves with `mesh`: a matrix. */
@@ -48,7 +49,7 @@ export function makeDrawing({ stage, U }) {
   const rise = makeRise(U, calm);
 
   const group = new T.Group(), ribbons = makeRibbons(U), next = makeNext(stage, U, calm), pens = [];
-  let dense = 1, room = Infinity, complete = false, begun = false, flat = 1;
+  let dense = 1, room = Infinity, few = 0, complete = false, begun = false, flat = 1;
   let early = new LineTable(4096);                     // all lines of the landscape, until the visit begins
   const work = [];                                     // the small steps in which lists are made of them
   group.name = 'drawing';
@@ -141,9 +142,9 @@ export function makeDrawing({ stage, U }) {
       if (begun) flat = calm ? 0 : Math.max(flat - dt / LIGHTS, 0);
       updateSheet(U, high, U.uPx.value, flat);
       arrival.update(dt); next.update(dt); rise.update(dt);
-      return ribbons.update(camera, U.uPx.value, arrival, dense, room);
+      return ribbons.update(camera, U.uPx.value, arrival, dense, room, few);
     },
-    quality(level) { dense = [.36, .5, .9, 1][level]; room = ROOM[level]; U.uHalo.value = HALO[level]; },
+    quality(level) { dense = [.36, .5, .9, 1][level]; room = ROOM[level]; few = FEW[level]; U.uHalo.value = HALO[level]; },
     /** w, h: the size of the picture in real pixels. dpr: how many of them make one pixel of the page. */
     resize(w, h, dpr = 1) { U.uView.value.set(w, h); U.uDot.value = dpr; },
     dispose() { for (const thing of [arrival, ribbons, next]) thing.dispose(); },

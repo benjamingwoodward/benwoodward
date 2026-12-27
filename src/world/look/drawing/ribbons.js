@@ -14,6 +14,7 @@ import { KIND, ROW } from './table.js';
 export const SEEN = { everywhere: 0, near: 1, fromAir: 2 };
 const LEAST = .12;                                     // the lists never get shorter than this share of what they would be
 const BARE = [48, 40, 32, 24, 16, 8];                  // meters around the eye: is any of this without lines, because all of it is painted?
+const AWAY = 60, HANDFUL = .1;                         // meters, and the share of a list: so far away, a part of the island of which hardly anything is to be seen is not worth a draw call, see `few` below
 
 /** uniforms: those of the look, with uLine and uPaper (colors), uPx (see table.js), uGlow, uDrawn (how far the pen is), uSeen (see SEEN), and those of sheet.js. */
 export function makeRibbons(uniforms) {
@@ -53,19 +54,20 @@ export function makeRibbons(uniforms) {
     },
     /**
      * Shortens every list to what this camera can see. px: uPx. arrival: skips what is painted already. dense: less than 1 for weak devices, but the sheet is always complete.
-     * room: about so many rows at most, but not on the sheet.
+     * room: about so many rows at most, but not on the sheet. few: a list with fewer rows than that to show is left out from afar.
      * Things that the camera leaves out (see ../../sight.js) have no lines either. Returns the number of rows drawn.
      */
-    update(camera, px, arrival, dense = 1, room = Infinity) {
+    update(camera, px, arrival, dense = 1, room = Infinity, few = 0) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       const bare = BARE.find(r => arrival.finished(here.setFromCenterAndSize(eye, size.setScalar(r * 2)))) ?? 0;
       const air = uniforms.uSheet.value, never = air >= 1 ? SEEN.near : air <= 0 ? SEEN.fromAir : -1, { x: w, y: h } = uniforms.uView.value, more = SMALLER * Math.max(h / w, 1);
       dense *= tight;
       let sum = 0;
       for (const { mesh: { parent, matrixWorld }, parts, reach, box, seen } of all) {
-        const least = Math.max(here.copy(box).applyMatrix4(matrixWorld).distanceToPoint(eye), bare, .3) / px / (dense + (more - dense) * (seen === SEEN.near ? 0 : seen === SEEN.fromAir ? 1 : air));
+        const far = here.copy(box).applyMatrix4(matrixWorld).distanceToPoint(eye), least = Math.max(far, bare, .3) / px / (dense + (more - dense) * (seen === SEEN.near ? 0 : seen === SEEN.fromAir ? 1 : air));
         let low = 0, high = seen !== never && camera.layers.test(parent.layers) && !arrival.finished(here) ? reach.length : 0;
         while (low < high) { const middle = (low + high) >> 1; if (reach[middle] > least) low = middle + 1; else high = middle; }
+        if (low < few && low < reach.length * HANDFUL && far > AWAY && air <= 0) low = 0;
         for (const { geometry, layers } of parts) {
           geometry.instanceCount = low;
           if (low) layers.set(PAINT_LAYER); else layers.disableAll();                                       // three.js would set up everything for an empty list as well, and most of them are empty
