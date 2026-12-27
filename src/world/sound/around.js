@@ -33,18 +33,19 @@ const OWLS = [[0, 0], [310, 0], [325, 1], [400, 1], [430, .3], [500, .3], [525, 
 const SOURCES = [
   { name: 'lathe', at: ['workshop'], near: 8, far: 40, loud: .10, timed: true, also: ['file', 3, 4, 10, .10] },
   { name: 'belt', at: ['city', 'market'], near: 8, far: 42, loud: .15, timed: true },
-  { name: 'fire', at: ['sauna'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
+  { name: 'fire', at: ['sauna', 'campfire'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
   { name: 'market', at: ['town'], near: 8, far: 48, loud: .17 },
   { name: 'lift', at: ['lift'], near: 7, far: 52, loud: .075 },
   { name: 'avenue', at: ['avenue', 'exchange'], near: 13, far: 74, loud: .15 },
   { name: 'ticker', at: ['exchange'], near: 6, far: 30, loud: .05 },
   { name: 'crane', at: ['crane'], near: 9, far: 46, loud: .055 },
   { name: 'insects', at: ['texas', 'shed'], near: 26, far: 62, loud: .045 },
+  { name: 'insects', at: ['cove'], near: 10, far: 36, loud: .030 },
   { name: 'sprinkler', at: ['sprinkler'], near: 5, far: 26, loud: .05, timed: true },
   { name: 'nods', at: ['pump'], near: 6, far: 34, loud: .11 },
 ];
-/** Points that are no places of their own: the valley station of the lift, the middle of New York, the steps of its exchange, and the crane beside it. The street in Texas, the grass around its warehouse, a sprinkler and an oil pump. */
-const SPOTS = { lift: { at: [66, -3.5], h: 13 }, avenue: { at: [-82, 104], h: 24 }, exchange: { at: [-50, 94], h: 24 }, crane: { at: [-21.6, 137.6], h: 30 },
+/** Points that are no places of their own: the valley station of the lift, the middle of New York, the steps of its exchange, and the crane beside it. The street in Texas, the grass around its warehouse, a sprinkler and an oil pump. The fire in the cove, and the crickets at the foot of its cliff. */
+const SPOTS = { campfire: { at: [-121.7, -53.2], h: 2 }, cove: { at: [-112.5, -57], h: 3 }, lift: { at: [66, -3.5], h: 13 }, avenue: { at: [-82, 104], h: 24 }, exchange: { at: [-50, 94], h: 24 }, crane: { at: [-21.6, 137.6], h: 30 },
   texas: { at: [56, 117], h: 23 }, shed: { at: [112, 106], h: 22 }, sprinkler: { at: [44.7, 112.4], h: 22 }, pump: { at: [116, 89], h: 29 } };
 /** Single calls. every: seconds between them. away: meters. where: tells how much of it there is, 0 to 1. */
 const CALLS = [

@@ -46,6 +46,7 @@ const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close()
  *   hush(yes, soft)     the music goes silent, while everything else is still heard, or comes back within a second. The visitor's choice stays as it is. soft: how gently, in seconds
  *   still(place, yes)   the machines of this place do not run yet, or they do
  *   shelter(share)      so much of the wind is still heard, 0 to 1
+ *   rest(yes)           the motor is off while the car stands
  *   lower(yes)          the horn is ashamed of itself, because somebody drives beside a church
  *   music.reach(ids)    the car has reached a place, or several. May be called before start(), and again for the same place.
  *                       Returns the seconds until the paint should set off for 'observatory', else 0. 2.25 seconds later everybody plays
@@ -55,7 +56,7 @@ const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close()
 export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 : 0 } = {}) {
   const reached = new Set();
   const quietly = new Set();                             // places whose machines do not run yet
-  let info = null, device, desk, music, ride, around, spots, paint, film, sheltered = 1, lowered = false;
+  let info = null, device, desk, music, ride, around, spots, paint, film, sheltered = 1, lowered = false, parked = false;
   let choice = recall(), on = false, hushed = false, heard = null, seen = -AWAY, opened = -RARELY, woken = 0, resting, energy = 0;
 
   /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings and the notes may take their time. */
@@ -72,7 +73,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     music.attach(desk);
     if (hushed) music.hush(true);
     paint = new Paint(desk, music);
-    ride = new Ride(desk);
+    ride = Object.assign(new Ride(desk), { rests: parked });
     around = new Around(desk, music, info, quietly);
     spots = new Spots(desk, music, around);
     film = new Film(desk, music);
@@ -170,6 +171,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     still(place, yes) { if (yes) quietly.add(place); else quietly.delete(place); },
     shelter(share = 1) { sheltered = share; },
     lower(yes) { lowered = yes; },
+    rest(yes) { parked = !!yes; if (ride) ride.rests = parked; },
     music: {
       reach: safely(ids => { for (const id of [ids].flat()) reached.add(id); const wait = music?.reach(ids) ?? 0; return live() ? wait : 0; }, 0),
     },

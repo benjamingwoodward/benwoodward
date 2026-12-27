@@ -17,7 +17,9 @@ import { viewOf } from '../views.js';
 import * as animals from './animals.js';
 import * as arctic from './arctic.js';
 import * as cities from './cities.js';
+import * as campfire from './campfire.js';
 import * as crossroads from './crossroads.js';
+import * as maproom from './maproom.js';
 import * as market from './market.js';
 import * as mountains from './mountains.js';
 import * as newyork from './newyork.js';
@@ -25,7 +27,7 @@ import * as snowtown from './snowtown.js';
 import * as texas from './texas.js';
 import * as workshop from './workshop.js';
 
-const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas };                           // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: maproom, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_campfire: campfire };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 

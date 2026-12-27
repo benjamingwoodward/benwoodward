@@ -28,44 +28,95 @@ LAND = dict(
     eu=[(-9, 37), (-9, 43), (-1, 44), (-4, 48), (8, 54), (11, 58), (5, 59), (13, 66), (26, 71), (41, 67), (60, 69), (80, 73), (105, 77), (140, 73), (178, 69), (178, 65), (162, 58), (156, 51), (143, 59), (135, 54), (140, 47), (129, 41), (127, 35), (121, 38), (122, 30), (117, 23), (108, 21), (109, 12), (103, 2), (98, 9), (91, 22), (80, 15), (77, 8), (73, 19), (66, 25), (57, 26), (50, 30), (59, 22), (45, 13), (35, 30), (36, 37), (27, 37), (28, 41), (23, 37), (19, 42), (12, 45), (18, 40), (15, 38), (9, 44), (0, 39)],
     uk=[(-5, 50), (1, 51), (1, 53), (-2, 58), (-6, 57), (-3, 54)], au=[(114, -22), (131, -12), (136, -12), (142, -11), (153, -27), (147, -38), (136, -35), (115, -34)], jp=[(131, 32), (141, 36), (142, 44), (136, 36)])
 HOMES = [('LONDON', -.1, 51.5), ('FLORIDA', -81, 28), ('SHANGHAI', 121.5, 31.2), ('VANCOUVER', -123.1, 49.3), ('SANTIAGO', -70.7, -33.4), ('DRAPER', -111.9, 40.5), ('FINLAND', 25.7, 66.5)]
-def office(cx=-113.6, cy=134.6):
+def study(W, D, H):
+    """The room behind the shutter: the wall with the map, a desk under two lamps, a globe that turns, what one needs for a journey, and what one brings back from it. Its front is open to the south, there one looks in."""
+    wood, B2 = '#d3a672', D / 2 - .16
+    K.box(W - .34, .05, H - .3, at=(0, B2 - .03, .22), col=wood, m='boards', b=0); K.box(.05, D - .4, H - .3, at=(-W / 2 + .19, 0, .22), col='#c8996a', m='boards', b=0); K.box(.05, D - .4, H - .3, at=(W / 2 - .19, 0, .22), col='#c8996a', m='boards', b=0); K.box(W - .34, D - .3, .05, at=(0, 0, H - .06), col='#b98a5c', m='boards', b=0)
+    K.cyl(1.7, .035, at=(.2, -.5, .22), col='#8a5a48', n=20, m='cloth'); K.cyl(1.45, .045, at=(.2, -.5, .22), col='#d9c39a', n=20, m='cloth'); K.cyl(1.25, .055, at=(.2, -.5, .22), col='#4f7f7c', n=20, m='cloth')
+    mw, mh, top = 5.5, 2.36, 2.80; y0 = B2 - .16
+    K.cyl(.07, mw + .3, at=(0, y0 - .03, top), rot=(0, 90, 0), col='walnut', n=8, b=0, mid=True); [K.ball(.11, at=(u * (mw / 2 + .17), y0 - .03, top), col='gold', n=2) for u in (-1, 1)]
+    m = lambda lo, la: (lo / 180 * mw * .49 + .02, (la - 12) / 180 * mw * .62 - mh / 2)
+    with K.part('worldmap', 0, y0, top):                              # unrolls from its rod: the engine makes it taller, see maproom.js
+        K.box(mw, .03, mh, at=(0, 0, -mh), col='#efe2c0', b=0, glow=.05); K.box(mw - .16, .012, mh - .16, at=(0, -.018, -mh + .08), col='#bcd6d2', b=0, glow=.05); K.cyl(.05, mw + .2, at=(0, -.03, -mh), rot=(0, 90, 0), col='walnut', n=8, b=0, mid=True)
+        for q in range(1, 18): K.box(.010, .008, mh - .16, at=(-mw / 2 + .08 + q * (mw - .16) / 18, -.026, -mh + .08), col='#9cc0be', b=0)
+        for q in range(1, 8): K.box(mw - .16, .008, .010, at=(0, -.026, -mh + .08 + q * (mh - .16) / 8), col='#9cc0be', b=0)
+        for n, p in LAND.items(): K.slab([m(*q) for q in p][::-1], .03, at=(0, -.035, 0), col=dict(na='#d9a14e', sa='#c98149', af='#cfa35c', eu='#b99a52', green='#e6dfcb', uk='#c98149', au='#c7774c', jp='#cf8f5a').get(n, '#d2a35a'), b=0, glow=.05)
+    pts = [m(lo, la) for _, lo, la in HOMES]
+    with K.part('pins', 0, y0, top):                                  # a pin, then the thread to the next one, in the order of the years: as much of it is there as the engine says
+        for i, (x, z) in enumerate(pts):
+            K.tube([(x, -.03, z), (x, -.13, z)], .014, col='#d8d2c4', n=4, round=False); K.ball(.085 if i < 6 else .10, at=(x, -.17, z), col='#d8402f', glow=.35, n=2); K.spot(f'pin{i}', x, -.2, z)
+            if i < 6: a, b = pts[i], pts[i + 1]; P_ = [(a[0] + (b[0] - a[0]) * t, -.14 - .05 * math.sin(math.pi * t), a[1] + (b[1] - a[1]) * t - .11 * math.sin(math.pi * t)) for t in (k / 8 for k in range(9))]; K.tube(P_, .016, col='#d8402f', glow=.35, n=4, round=False)
+    K.act('worldmap', 'free', reach=70); K.act('pins', 'free', reach=70)
+    with K.part('names', 0, y0, top):
+        for (n, _, _), (x, z), (dx, dz) in zip(HOMES, pts, ((.02, -.27), (.44, -.05), (-.04, -.29), (-.24, .23), (.50, -.02), (-.42, -.13), (.38, .13))):
+            w = .108 * len(n) + .09; K.box(w, .02, .22, at=(x + dx, -.085, z + dz - .11), col='#f6efdc', b=0); K.text(n.title(), .165, .01, at=(x + dx, -.10, z + dz), col='#22303c', font='bold')
+    K.act('names', 'free', reach=70)
+    for x in (-1.35, 1.35): K.tube([(x, .55, H - .06), (x, .55, 2.62)], .012, col='gold', n=4); K.lathe([(.05, .20), (.10, .16), (.27, 0), (.25, 0)], at=(x, .55, 2.42), col='#2f6b6a', n=14)
+    for x in (-1.35, 1.35): K.ball(.08, at=(x, .55, 2.42), col='lamp', n=2, glow=.8); K.lamp(x, .55, 2.34, r=8, p=2.6, size=.12, halo=.8)      # they are always on: whoever sees the light in the cracks of the shutters may wonder
+    K.lamp(0, 1.55, 2.25, r=6, p=2.2, size=.02, halo=0); K.lamp(0, -1.6, 2.5, r=5, p=1.2, size=.02, halo=0)
+    # the desk stands to one side, so that the map stays free
+    with K.at(-2.38, .95, .22, 86):
+        K.box(2.1, .95, .07, at=(0, 0, .74), col='#c2915f', b=.01); [K.box(.42, .8, .72, at=(u * .78, 0, 0), col='#9c6b42', b=0) for u in (-1, 1)]; [K.box(.30, .02, .04, at=(u * .78, -.42, .16 + q * .22), col='gold', b=0) for u in (-1, 1) for q in range(3)]
+        for u in (-1, 1): K.box(.40, .52, .035, at=(u * .20 - .25, -.02, .82), rot=(0, -u * 7, 0), col='#f4ecd6', b=0)
+        K.tube([(-.45, .1, .87), (-.30, .02, .875), (-.12, .08, .86)], .010, col='#d8402f', n=4); K.box(.34, .24, .09, at=(.62, .12, .81), rot=(0, 0, -14), col='#2f6b6a', b=0); K.box(.30, .21, .07, at=(.60, .13, .90), rot=(0, 0, 9), col='#d0932f', b=0)
+        K.cyl(.09, .12, at=(.30, .32, .81), col='#8f3526', n=10); [K.tube([(.30, .32, .90), (.30 + math.cos(a) * .09, .32 + math.sin(a) * .09, 1.16)], .012, col=c, n=4, round=False) for a, c in ((.4, '#d9a441'), (2.2, '#3f78a8'), (4.1, '#c8372c'))]
+    K.spot('mapmiddle', 0, 1.5, 1.7); K.spot('desk', -2.38, .95, 1.1); K.spot('cases', 2.42, .95, .7); K.spot('ball', 2.32, -1.45, 1.34); K.spot('shiplamp', W / 2 + .42, -D / 2 - .30, H - .55)
+    # the globe
+    with K.at(2.32, -1.45, .22):
+        for k in range(3): a = k * math.tau / 3 + .5; K.tube([(math.cos(a) * .42, math.sin(a) * .42, 0), (math.cos(a) * .10, math.sin(a) * .10, .34), (0, 0, .46)], .035, col='walnut', n=6)
+        K.tube([(math.sin(math.radians(v)) * .70, 0, 1.12 - math.cos(math.radians(v)) * .70) for v in range(0, 181, 15)], .028, col='gold', n=5, round=False)
+        with K.part('globe2', 0, 0, 1.12):
+            K.ball(.60, col='#5fa7b4', n=3, glow=.10)
+            for p in LAND.values(): poly(p, lambda lo, la, r=.612: (r * math.cos(math.radians(la)) * math.cos(math.radians(lo)), r * math.cos(math.radians(la)) * math.sin(math.radians(lo)), r * math.sin(math.radians(la))), col='#d9a14e')
+        K.act('globe2', 'spin', axis=(0, 0, 1), seconds=11)
+    # suitcases with labels from everywhere, rolled maps in a bin, books
+    for k, (w, d, h, c, rz) in enumerate(((.95, .52, .34, '#7a5238', 4), (.82, .46, .30, '#2f6b6a', -7), (.66, .40, .26, '#c98149', 12))):
+        z = .22 + (0, .35, .66)[k]
+        with K.at(2.42, .95, z, 78 + rz): K.box(w, d, h, col=c, b=.03, seg=1); K.box(.16, .04, .05, at=(0, -d / 2 - .02, h * .55), col='gold', b=0); [K.box(.05, d + .02, h + .015, at=(u * w * .32, 0, 0), col='#5a3c28', b=0) for u in (-1, 1)]; [K.box(.15, .012, .11, at=(u, -d / 2 - .012, h * .28), rot=(0, r, 0), col=l, b=0) for u, r, l in ((-.13, 9, '#f2e6c8'), (.12, -12, '#e2c04e'))]
+    with K.at(-2.72, -.75, .22): K.cyl(.26, .62, col='#b98a5a', n=12, r2=.30); [K.cyl(.055, .95, at=(math.cos(a) * .12, math.sin(a) * .12, .18), rot=(math.sin(a) * 9, math.cos(a) * 9, 0), col=c, n=7, b=0) for a, c in ((0, '#f4ecd6'), (1.7, '#e8dcc0'), (3.2, '#f4ecd6'), (4.6, '#d9cba6'))]
+    with K.at(-2.92, -1.95, .22, 90):
+        for z in (.0, .62, 1.24): K.box(1.3, .30, .05, at=(0, 0, z), col='#8a5f3b', b=0)
+        for u in (-1, 1): K.box(.05, .30, 1.75, at=(u * .65, 0, 0), col='#8a5f3b', b=0)
+        q = random.Random(3)
+        for z in (.05, .67, 1.29):
+            x = -.58
+            while x < .50: w = q.uniform(.07, .13); K.box(w, .2, q.uniform(.34, .50), at=(x + w / 2, -.02, z), col=q.choice(('#2f6b6a', '#a8443a', '#d0932f', '#e8dcc0', '#3f5f86', '#7a5238')), b=0); x += w + .008
+def labels():
+    """The trail: on the planks lie luggage labels, one for every home, as if they had fallen off a cart on its way to the map room. Nobody has written on the last one yet."""
+    names = [n for n, _, _ in HOMES[:6]] + [''];  cols = ('#c8372c', '#e2a33c', '#b5443a', '#2f6b6a', '#3f78a8', '#7f9a4e', '#cbbfa9')
+    for i, (n, c) in enumerate(zip(names, cols)):
+        x, y, h, t = lane_at('pier', 4.5 + i * 4.15, (.55, -.60, .75, -.25, .60, -.70, .30)[i])
+        with K.at(x, y, max(h, float(ground(x, y))) + .02, t + (9, -14, 6, 17, -8, 12, -20)[i]):
+            K.slab([(-.80, -.36), (.58, -.36), (.80, -.16), (.80, .16), (.58, .36), (-.80, .36)], .05, at=(0, 0, .025), rot=(-90, 0, 0), col='#f3e8cd', b=0); K.box(.16, .72, .02, at=(-.68, 0, .05), col=c, b=0); K.cyl(.07, .022, at=(.62, 0, .05), col=c, n=10); K.tube([(.62, 0, .08), (.95, .10, .06), (1.22, -.06, .05), (1.12, -.28, .05)], .018, col='#c9a06a', n=5)
+            if n: K.text(n, .25 if len(n) < 8 else .20, .02, at=(-.02, 0, .07), rot=(0, 0, 0), col='#33424f', font='bold', space=1.04)
+def office(cx=-114.4, cy=134.6):
     with K.at(cx, cy, QZ):
         K.box(5.0, 4.6, 3.0, col='butter', b=.03, seg=1, glow=.06); K.solid(0, 0, 5.2, 4.8)
         K.window(-1.1, .9, 1.5, 1.3, y=-2.31, lit=1, room='office')
         with K.at(1.35, -2.3, 0): P.door(K, 0, w=1.0, h=2.2, col='navy', glass=True)
-        K.box(1.9, .9, .12, at=(1.35, -2.7, 2.5), col='char', b=.02); K.text('MAP ROOM', .44, .1, at=(-.75, -2.34, 2.62), col='char', font='wide', space=1.05)
+        K.box(1.9, .9, .12, at=(1.35, -2.7, 2.5), col='char', b=.02); K.text('MAP ROOM', .40, .1, at=(-1.02, -2.34, 2.62), col='char', font='wide', space=1.05)
         for k in range(11): K.box(.95, .34, .1, at=(2.98, 2.3 - k * .36, .25 + k * .27), col='char', b=0)                          # stair on the east side
         K.tube([(3.4, 2.3, 1.2), (3.4, -1.4, 4.05)], .035, col='char', n=5)
         W, D, H = 6.6, 5.8, 3.1; Z = 3.0
         with K.at(0, 0, Z):                                                                   # the upper floor hangs over on all sides
-            K.box(W, D, .22, col='char', b=.02); K.box(W + .5, D + .5, .26, at=(0, 0, H), col='char', b=.03); K.box(W, .16, H, at=(0, D / 2 - .08, 0), col='white', b=0, glow=.07); K.box(.16, D, H, at=(-W / 2 + .08, 0, 0), col='white', b=0)
-            K.box(.16, D * .46, H, at=(W / 2 - .08, D * .27, 0), col='white', b=0); K.box(.16, D, .5, at=(W / 2 - .08, 0, H - .5), col='white', b=0); K.box(.16, D, .6, at=(W / 2 - .08, 0, .1), col='white', b=0); K.box(W, .14, .42, at=(0, -D / 2 + .07, H - .42), col='white', b=0); K.box(W, .14, .5, at=(0, -D / 2 + .07, .2), col='white', b=0)
+            K.box(W, D, .22, col='#96683f', m='boards', b=.02); K.box(W + .5, D + .5, .26, at=(0, 0, H), col='char', b=.03); K.box(W, .16, H, at=(0, D / 2 - .08, 0), col='white', b=0); K.box(.16, D, H, at=(-W / 2 + .08, 0, 0), col='white', b=0); K.box(.16, D, H, at=(W / 2 - .08, 0, 0), col='white', b=0)
+            K.box(W, .14, .42, at=(0, -D / 2 + .07, H - .42), col='white', b=0); K.box(W, .14, .5, at=(0, -D / 2 + .07, .2), col='white', b=0)
             for s in (1, -1): K.box(.2, .2, H, at=(s * (W / 2 - .1), -D / 2 + .1, 0), col='white', b=0)
-            with K.part('worldmap', 0, D / 2 - .2, 2.88):                                      # unrolls from its rod
-                mw, mh = 5.6, 2.45; K.cyl(.07, mw + .3, at=(0, -.03, 0), rot=(0, 90, 0), col='walnut', n=8, b=0, mid=True); K.box(mw, .03, mh, at=(0, 0, -mh), col='cream', b=0, glow=.08); K.cyl(.05, mw + .2, at=(0, -.03, -mh), rot=(0, 90, 0), col='walnut', n=8, b=0, mid=True)
-                K.lamp(-1.4, -2.4, -.5, r=6, p=1.3); K.lamp(1.4, -2.4, -.5, r=6, p=1.3)
-                m = lambda lo, la: (lo / 180 * mw * .49 * 1.0 + .02, (la - 12) / 180 * mw * .62 - mh / 2)
-                for q in range(1, 20): K.box(.012, .008, mh - .06, at=(-mw / 2 + q * mw / 20, -.02, -mh + .03), col='sky', b=0)
-                for q in range(1, 9): K.box(mw, .008, .012, at=(0, -.02, -q * mh / 9), col='sky', b=0)
-                for p in LAND.values(): K.slab([m(*q) for q in p][::-1], .03, at=(0, -.03, 0), col='teal', b=0, glow=.07)
-                pts = [m(lo, la) for _, lo, la in HOMES]
-                for (n, _, _), (x, z) in zip(HOMES, pts): K.ball(.13, at=(x, -.14, z), col='red', glow=.4, n=2); K.tube([(x, -.03, z), (x, -.12, z)], .015, col='steel', n=4)
-                for a, b in zip(pts, pts[1:]): K.tube([(a[0], -.1, a[1]), ((a[0] + b[0]) / 2, -.14, (a[1] + b[1]) / 2 - .1), (b[0], -.1, b[1])], .03, col='red', glow=.4, n=4)
-            K.box(2.3, 1.1, .08, at=(-.7, .2, .95), col='oak', b=.02); [K.box(.09, .09, .75, at=(-.7 + sx, .2 + sy, .22), col='oak', b=0) for sx in (-1, 1) for sy in (-.42, .42)]
-            K.plate(.9, .6, .02, r=.01, at=(-.9, .1, 1.05), rot=(90, 0, 12), col='paper', b=0); K.box(.5, .34, .1, at=(-.1, .3, 1.03), rot=(0, 0, -15), col='navy', b=.02)
-            with K.at(-2.55, -1.75, .22):                                                       # the small globe on the floor
-                K.cyl(.32, .08, col='walnut', n=14); K.cyl(.05, .7, at=(0, 0, .08), col='walnut', n=8, b=0); K.ball(.48, at=(0, 0, 1.25), col='#3f9fb0', n=3, glow=.14); K.tube([(.56 * math.cos(a), 0, 1.25 + .56 * math.sin(a)) for a in [math.radians(v) for v in range(-80, 91, 17)]], .03, col='gold', n=5)
-            with K.at(-2.3, .1, .22): K.box(.6, .6, .5, col='walnut', b=.03); K.box(.6, .12, .7, at=(0, .26, .45), col='walnut', b=.03)
-            for k in range(3): K.box(.75, .5, .26, at=(2.5 - .05 * k, 1.9, .22 + k * .27), rot=(0, 0, k * 7), col=['walnut', 'teal', 'earth'][k], b=.04, seg=1)
-            for x in (-1.4, 1.1): K.tube([(x, 0, H), (x, 0, 2.45)], .015, col='char', n=4); K.cyl(.26, .16, at=(x, 0, 2.3), col='char', n=12, r2=.07, b=0)
-            def lid(n, x, y, w, turn):                                                         # shutters: they lift like the sides of the containers
-                h = H - 1.12
-                with K.part(n, x, y, H - .42, turn):
-                    K.box(w, .07, h, at=(0, 0, -h), col='falu', b=.01, seg=1); [K.box(w - .2, .04, .05, at=(0, -.05, -h + .14 + q * .24), col='falu2', b=0) for q in range(8)]
-                K.act(n, 'keys', when='ring', wait=9, keys=[{'t': 0, 'rx': 0}, {'t': 1.1, 'rx': -100}])
-            lid('shutter1', 0, -D / 2 - .03, W - .42, 0)
+            study(W, D, H)
+            h, w = H - 1.12, (W - .42) / 4                                                     # the shutters: two pairs of leaves that fold back to both sides, like the cover of an old atlas
+            def leaf(side, x0):
+                K.box(w - .02, .06, h, at=(side * (x0 + w / 2), 0, 0), col='falu', m='boards', b=0)
+                for z in (.16, h / 2 - .06, h - .28): K.box(w - .16, .035, .12, at=(side * (x0 + w / 2), -.045, z), col='falu2', b=0); K.box(w - .16, .035, .12, at=(side * (x0 + w / 2), .045, z), col='#d9b98a', b=0)
+            for side, a, b in ((1, 'shutter1', 'shutter2'), (-1, 'shutter3', 'shutter4')):      # side 1: hinged on the left. Not with the ring: src/world/places/maproom.js holds their time
+                with K.part(a, -side * (W / 2 - .21), -D / 2 - .05, .70):
+                    leaf(side, 0)
+                    with K.part(b, side * w, 0, 0): leaf(side, 0)
+                K.act(a, 'keys', when='ring', keys=[{'t': 0, 'rz': 0}, {'t': .2, 'rz': -side * 9}, {'t': 1.3, 'rz': -side * 172}, {'t': 1.6, 'rz': -side * 164}]); K.act(b, 'keys', when='ring', keys=[{'t': 0, 'rz': 0}, {'t': .2, 'rz': side * 16}, {'t': 1.15, 'rz': side * 171}, {'t': 1.45, 'rz': side * 166}])
             with K.at(W / 2 + .03, -D * .23, .6, rz=90): K.box(D * .5, .07, H - 1.02, col='falu', b=0); [K.box(D * .5 - .2, .04, .05, at=(0, -.05, .14 + q * .24), col='falu2', b=0) for q in range(8)]
-            K.act('worldmap', 'keys', when='ring', wait=9, keys=[{'t': 0, 'k': .02, 'light': 0}, {'t': 1.0, 'k': .02, 'light': 0}, {'t': 1.9, 'k': 1, 'light': 1}])
+            # the call: a ship's lamp under the eaves, whose light goes round
+            with K.at(W / 2 + .42, -D / 2 - .30, H - .12): K.tube([(-.30, .22, .04), (0, 0, .04), (0, 0, -.12)], .03, col='gold', n=5); K.lathe([(.05, -.12), (.20, -.20), (.20, -.26), (.15, -.28)], col='gold', n=12); K.cyl(.15, .30, at=(0, 0, -.58), col='candle', n=12, glow=.7); K.cyl(.19, .07, at=(0, 0, -.65), col='gold', n=12); [K.box(.022, .022, .32, at=(math.cos(a) * .165, math.sin(a) * .165, -.59), col='gold', b=0) for a in (k * math.tau / 6 for k in range(6))]
+            with K.part('shiplight', W / 2 + .42, -D / 2 - .30, H - .55): K.lamp(0, -.02, 0, r=10, p=1.5, size=.16, halo=2.4, color='candle')
+            K.meta['lamps'][-1]['carried'] = 1; K.act('shiplight', 'keys', loop=3.6, keys=[{'t': 0, 'light': .12}, {'t': .9, 'light': .2}, {'t': 1.25, 'light': 1.5}, {'t': 1.6, 'light': .2}, {'t': 3.6, 'light': .12}])
         G = Z + H + .26                                                                       # the globe that is the harbor light
         K.cyl(1.0, .3, at=(0, 0, G), col='char', n=20, b=.02); K.cyl(.16, .5, at=(0, 0, G + .3), col='gold', n=10, b=0)
         R = 1.35; zc = G + .75 + R
@@ -79,7 +130,7 @@ def office(cx=-113.6, cy=134.6):
             K.lamp(0, 0, 0, r=16, p=1.3, size=.2, halo=1.6)
         K.act('globe', 'spin', axis=(0, 0, 1), seconds=24)
 
-def poly(p, s3, step=7):
+def poly(p, s3, step=7, col='navy'):
     """A continent as a sheet on the ball: small squares of a grid whose middle lies inside the outline."""
     def inside(x, y):
         c = False
@@ -94,8 +145,8 @@ def poly(p, s3, step=7):
     for i in range(int(min(lo) // step), int(max(lo) // step) + 1):
         for j in range(int(min(la) // step), int(max(la) // step) + 1):
             if inside((i + .5) * step, (j + .5) * step): F.append((v(i * step, j * step), v((i + 1) * step, j * step), v((i + 1) * step, (j + 1) * step), v(i * step, (j + 1) * step)))
-    if F: K.mesh(V, F, col='navy', keep=True, smooth=180)
-edge(); office()
+    if F: K.mesh(V, F, col=col, keep=True, smooth=180)
+edge(); office(); labels()
 
 # ------------------------------------------------------------------ the signpost: six homes and how far they are. Its face looks at the car that comes down to the ring
 def signpost(x=-72.6, y=112.4):                                                        # straight ahead where the road bends away: one drives toward it and passes it at a distance, and so does the camera when it climbs to the first view

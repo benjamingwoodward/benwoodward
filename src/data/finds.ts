@@ -40,6 +40,10 @@ const OVAL = "M5 48a43 33 0 1 0 86 0a43 33 0 1 0-86 0", WIDE = "M7 20h82v56h-82z
 export const finds: Find[] = [
   {
     id: "maproom", name: "Map room", chapter: "harbor", at: [-106.4, 2.2, -129.8], reach: 4,
+    stand: { after: 0.8, view: {
+      eye: [-111.7, 7.3, -117.6], look: [-113.2, 7.7, -136], lens: 42, then: { eye: [-113.8, 7.5, -126.2], look: [-114.3, 7.05, -137], lens: 40, from: 1.6, to: 4.2 },
+      tall: { eye: [-112.6, 7.0, -116.2], look: [-113.8, 7.4, -135], lens: 32, then: { eye: [-114.1, 7.4, -124.8], look: [-114.3, 7.0, -137], lens: 33, from: 1.6, to: 4.2 } },
+    } },
     words: "Every pin is a place that was home for a while.",
     frame: OVAL, turn: -6, sign: "M27 48a21 21 0 1 0 42 0a21 21 0 1 0-42 0M58 35l-6.5 16.5l-13.5 9.5l6.5-16.5zM44.5 44.5l7 7M48 27v4M48 65v4M27 48h4M65 48h4",
   },
@@ -68,7 +72,11 @@ export const finds: Find[] = [
   },
   {
     // nobody says anything here. There are a fire, five seats and the sea
-    id: "campfire", name: "Campfire", chapter: "observatory", at: [-117.1, 2.1, -52.5], reach: 4.5,
+    id: "campfire", name: "Campfire", chapter: "observatory", at: [-117.2, 2.1, -51.4], reach: 3.8,
+    stand: { after: 1.4, view: {
+      eye: [-114.5, 4.3, -59.9], look: [-120.7, 3.0, -53.3], lens: 40, then: { eye: [-117.0, 3.35, -58.1], look: [-123.6, 2.45, -51.2], lens: 38, from: 6, to: 20 },
+      tall: { eye: [-116.6, 3.95, -58.8], look: [-122.9, 3.8, -53.9], lens: 40, then: { eye: [-117.4, 3.5, -57.8], look: [-123.8, 3.5, -53.0], lens: 37, from: 6, to: 20 } },
+    } },
     words: null, quiet: true,
     frame: null, turn: -3, sign: "M50 14c2.5 13 18 19 18 37c0 11-8 19-19.5 19s-20-8-20-18.5c0-9 6-13 8.5-21c3 4 5 6.5 7.5 8c3.5-8 5-15 5.5-24.5zM48.5 70c-6.5 0-10-4-10-9.5c0-6.5 6.5-9 8.5-16c5.5 5.5 11.5 9.5 11.5 16c0 5.5-3.5 9.5-10 9.5zM25 84l46-8M26 75.5l45 9",
   },

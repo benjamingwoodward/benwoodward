@@ -99,14 +99,14 @@ def gate(K, d=7.0):
     """The gate at the mouth of the quay road: red posts, three roofs."""
     x, y, h, t = lane_at('pier', d, 0)
     with K.at(x, y, float(ground(x, y)), t):
-        for u in (-1.75, 1.75): K.cyl(.24, 4.6, at=(u, 0, 0), col=RED, n=10); K.box(.75, .75, .5, at=(u, 0, 0), col='#d6ccb4', m='stone'); K.solid(u, 0, .7)
-        for u in (-3.1, 3.1): K.cyl(.19, 3.4, at=(u, 0, 0), col=RED, n=8); K.box(.6, .6, .4, at=(u, 0, 0), col='#d6ccb4', m='stone'); K.solid(u, 0, .6)
-        K.box(6.6, .3, .32, at=(0, 0, 2.95), col=RED); K.box(4.0, .32, .85, at=(0, 0, 3.75), col='#2f6f6a'); K.box(4.0, .36, .1, at=(0, 0, 3.7), col=GOLD); K.box(4.0, .36, .1, at=(0, 0, 4.55), col=GOLD)
+        for u in (-2.15, 2.15): K.cyl(.24, 4.6, at=(u, 0, 0), col=RED, n=10); K.box(.75, .75, .5, at=(u, 0, 0), col='#d6ccb4', m='stone'); K.solid(u, 0, .7)
+        for u in (-3.45, 3.45): K.cyl(.19, 3.4, at=(u, 0, 0), col=RED, n=8); K.box(.6, .6, .4, at=(u, 0, 0), col='#d6ccb4', m='stone'); K.solid(u, 0, .6)
+        K.box(7.3, .3, .32, at=(0, 0, 2.95), col=RED); K.box(4.7, .32, .85, at=(0, 0, 3.75), col='#2f6f6a'); K.box(4.7, .36, .1, at=(0, 0, 3.7), col=GOLD); K.box(4.7, .36, .1, at=(0, 0, 4.55), col=GOLD)
         for s_ in (0, 180):
             with K.at(rz=s_): K.text('SHANGHAI', .52, 0, at=(0, -.19, 4.17), col='#ffe08a', font='bold', space=1.1, glow=.3)
-        with K.at(0, 0, 4.7): tiled(K, 4.2, 1.1, 0, .5, '#c98b2f', .8)
-        K.spot('answer3', 1.35, -.45, .5); K.tube([(1.35, -.42, 2.95), (1.35, -.45, .55)], .02, col='#3a2024', n=3, round=False); [K.box(.09, .07, .16, at=(1.35 + (.09 if i % 2 else -.09), -.45, .6 + i * .13), rot=(0, 38 if i % 2 else -38, 0), col=RED) for i in range(17)]   # firecrackers
-        for u in (-2.6, 2.6):
+        with K.at(0, 0, 4.7): tiled(K, 4.9, 1.1, 0, .5, '#c98b2f', .8)
+        K.spot('answer3', 1.8, -.45, .5); K.tube([(1.8, -.42, 2.95), (1.8, -.45, .55)], .02, col='#3a2024', n=3, round=False); [K.box(.09, .07, .16, at=(1.8 + (.09 if i % 2 else -.09), -.45, .6 + i * .13), rot=(0, 38 if i % 2 else -38, 0), col=RED) for i in range(17)]   # firecrackers
+        for u in (-3.0, 3.0):
             with K.at(u, 0, 3.35): tiled(K, 1.5, .9, 0, .35, '#c98b2f', .55)
 SIGNPOST = (-72.6, 112.4)                       # see ../places/harbor.py
 def strings(K):
@@ -143,7 +143,8 @@ def build(K):
     pave([(-110.5, 132.8), (-97, 128.6), (-88.4, 128.6), (-88.4, 138.8), (-112.5, 138.8)], '#cdbfa6', .05, 3.6); rail([(-112 + i * 3.0, 139.2, Q) for i in range(9)], .95, '#5a4a40', .04)
     for x in (-108.5, -101.5, -95.2):
         with K.at(x, 139.0, Q): post(3.2, light='sha_glow', r=6, p=.7)
-    with K.at(-93.4, 128.3, Q + .05, 0): letters('SHANGHAI', 1.4, col=RED)
+    x, y, _, t = lane_at('pier', 34.2, 2.35)         # they stand beside the pier, not on it: whoever drives to the map room passes them
+    with K.at(x, y, Q + .05, t - 90): letters('SHANGHAI', 1.25, col=RED)
     # a dollar each, and as many as two arms can carry
     snapshot(78.7, 3.7, 34, 'flash3', .76, .7, pose='carry', pack='#c8372c', holds=[('films', 1, dict(n=9))])
     # the morning belongs to those who move slowly
