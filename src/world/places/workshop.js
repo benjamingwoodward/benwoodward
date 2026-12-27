@@ -24,7 +24,16 @@ const MOMENT = [
   [4.0, 'servo', 1.6, .85], [4.8, 'servo', 1.4, 1.1], [6.86, 'claw', .7], [6.95, 'latch', .5, 1.3],
 ];
 
-export function create({ car, place, play, look, calm, cue, clock, hand, spot, sees, finds, say }) {
+/** In front of the garage lies the outline of a car, in chalk. Whoever parks in it for a while sees the car slide apart into all its parts, see ../toys/apart.js. This is what the camera shows then: all of them, and the open garage behind. */
+const OUTLINE = {
+  at: { x: -38.5, z: -120.3 }, r: 3, view: {
+    eye: [-42.2, 11.2, -127.4], look: [-38.2, 7.1, -119.8], lens: 51, then: { eye: [-41.2, 10.3, -127.6], look: [-38.3, 7.2, -119.7], lens: 50, from: 3, to: 13 },
+    tall: { eye: [-42.4, 14.4, -126], look: [-38.4, 8.4, -120.4], lens: 46 },
+  },
+};
+
+export function create(world) {
+  const { car, place, play, look, calm, cue, clock, hand, spot, sees, finds, say } = world;
   const { nodes, entry, lamps } = place, soon = [], later = (seconds, run) => soon.push({ seconds, run }), time = clock.since(RING, 'ring', true);
   const at = name => { const p = new T.Vector3(); return () => p.setFromMatrixPosition(nodes[name].matrixWorld); }, arm = at('claw_l'), door = at('door'), plane = at('plane'), racer = at('racer');
   const [sheet, page, weld, desk, finish, ecar, seismometer] = ['sheet', 'page', 'weld', 'desk', 'finish', 'board1', 'board2'].map(spot), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
@@ -122,12 +131,21 @@ export function create({ car, place, play, look, calm, cue, clock, hand, spot, s
     turn.x += (high + .5 * Math.sin(nods * 9) * Math.min(1, nods * 2) - turn.x) * Math.min(1, soft * 2);
   }
 
+  // ---------------------------------------------------------------- what waits for those who come closer
+
+  const outline = { ...OUTLINE, after: Infinity };
+  let yard = null, asked = false;
+  function wake() {
+    asked = true;
+    import('../toys/yard.js').then(({ makeYard }) => { yard = makeYard({ ...world, began: time, done: DONE + 2.9, stand: outline }); }).catch(error => console.error('The workshop only shows itself from the road.', error));
+  }
+
   // ---------------------------------------------------------------- answers
 
   /** One thing at a time answers. It has so many seconds, and in every frame gets how far it is, 0 to 1. */
   let answer = null;
   const reply = (seconds, run) => { if (answer) return false; answer = { seconds, t: 0, run }; return true; };
-  const free = () => time() > DONE + RESTS;
+  const free = () => time() > DONE + RESTS && (yard?.armIsFree ?? true);
   /** Two waves with the hand that holds the pencil. */
   const wave = () => reply(2, u => {
     const swing = Math.sin(u * 4 * Math.PI) * smooth(Math.min(1, u * 6, (1 - u) * 4));
@@ -139,6 +157,12 @@ export function create({ car, place, play, look, calm, cue, clock, hand, spot, s
   const hop = () => reply(.6, u => { hands.racer.at.y = .35 * Math.sin(u * Math.PI); }) && play('toot', { at: racer() });
   const peek = () => { nods = 1; play('chirp', { at: eye() }); play('ding', { at: eye(), volume: .7 }); };
 
+  const things = [
+    { at: page, r: 2.7, photo: 'drawing' },
+    { at: ecar, r: 1.1, touch: peek }, { at: seismometer, r: 1.1, touch: () => { GROUND.shock = 1; play('pencil', { at: seismometer }); } },
+    { at: weld, r: .9, touch: () => { burns = 1.4; } }, { at: desk, r: .8, touch: blink },
+  ];
+
   return {
     /** Whoever stops in the yard gets to see it: the door goes up, and the welding stops. */
     found(id) {
@@ -149,25 +173,25 @@ export function create({ car, place, play, look, calm, cue, clock, hand, spot, s
     },
     tick(dt) {
       sketch(dt); run(dt); lifts(dt); welds(dt); shakes(dt); looks(dt);
+      if (!asked) wake();
+      yard?.tick(dt, opened);
       if (answer) { answer.t += dt; const u = Math.min(1, answer.t / answer.seconds); answer.run(u); if (u === 1) answer = null; }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
     },
-    leave() { torch.level = .25; pane.size = 0; for (const light of falls) light.level = 0; },
+    leave() { torch.level = .25; pane.size = 0; for (const light of falls) light.level = 0; yard?.leave(); },
+    /** The arm has the car in its claw. */
+    get busy() { return !!yard?.busy; },
     /** The horn. Who is closest and has nothing else to do answers it. */
     honk(distance, answered) {
       if (answered) return false;
-      const ways = [[free() && HEARS.arm, sheet, wave], [up() && HEARS.plane, plane(), dip], [HEARS.door, door(), knock], [HEARS.desk, desk, blink]].filter(([reach, p]) => reach && away(car, p) < reach);
+      const ways = [[free() && HEARS.arm, sheet, wave], [up() && HEARS.plane, plane(), dip], [HEARS.door, door(), knock], [HEARS.desk, desk, blink], [yard?.spark.HEARS, yard?.spark.at, yard?.spark.strike]].filter(([reach, p]) => reach && away(car, p) < reach);
       if (!ways.length) return false;
       ways.sort(([, a], [, b]) => away(car, a) - away(car, b))[0][2]();
       return true;
     },
-    stands: [standOf('garage')],
+    stands: [outline, standOf('garage')],
     touch: { 'skin_ claw_ pen_held arm_': () => free() && wave(), door: knock, racer: hop, plane: dip, shed_eye: peek },
-    things: [
-      { at: page, r: 2.7, photo: 'drawing' },
-      { at: ecar, r: 1.1, touch: peek }, { at: seismometer, r: 1.1, touch: () => { GROUND.shock = 1; play('pencil', { at: seismometer }); } },
-      { at: weld, r: .9, touch: () => { burns = 1.4; } }, { at: desk, r: .8, touch: blink },
-    ],
+    get things() { return [...yard?.things ?? [], ...things]; },
   };
 }

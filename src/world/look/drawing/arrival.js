@@ -25,10 +25,12 @@ const SQUARE = 9;                                      // cells along each side 
  * For all shaders, vertex and fragment.
  *   arrived(P, rnd)     for a stroke that flies in. 0: it is not here yet, 1: it has landed. rnd (0 to 1) spreads the strokes of one spot in time.
  *   skyArrived(d, rnd)  the same for the sky in direction d. Its paint comes from the horizon upward.
+ *   keeps(P)            is P on something that keeps its paint where somebody rubs it out? Only for what moves
  *   inkAt(P)            x: how much of the drawing is still to be seen, y: how brightly it lights up because the paint is about to come.
  */
 export const ARRIVED = /* glsl */`${MAPPED}
-uniform float uHeaven, uBeyond;
+uniform float uHeaven, uBeyond; uniform vec4 uKeeps[2];
+bool keeps(vec3 P) { return distance(P, uKeeps[0].xyz) < uKeeps[0].w || distance(P, uKeeps[1].xyz) < uKeeps[1].w; }
 /* Every stroke asks a slightly different spot, so that the paint ends in single loose strokes. */
 vec2 asked(vec3 P, float rnd) { return P.xz + vec2(sin(rnd * 9.), cos(rnd * 7.)) * 1.3; }
 /* When the paint comes to this water: 0 at once, 1 last. Its front is not a circle, but as uneven as one that a hand would paint. The same as washes() below. */
@@ -138,7 +140,7 @@ const washes = (x, z) => { const d = Math.hypot(x - QUAY[0], z - QUAY[1]) * (1 +
 export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false, size = 160) {
   setSize(size); const EVERYWHERE = HALF * 4;
   const { way, measure, wave } = makeSpread(kind), meterAt = meterOn(road), since = new Float32Array(COUNT), painted = new Uint8Array(COUNT), kept = new Uint8Array(COUNT), bared = new Uint8Array(COUNT);
-  const data = new Uint8Array(COUNT * 2), texture = new T.DataTexture(data, CELLS, CELLS, T.RGFormat), uniforms = { uArrival: { value: texture }, uHeaven: { value: 0 }, uBeyond: { value: 0 } };
+  const data = new Uint8Array(COUNT * 2), texture = new T.DataTexture(data, CELLS, CELLS, T.RGFormat), uniforms = { uArrival: { value: texture }, uHeaven: { value: 0 }, uBeyond: { value: 0 }, uKeeps: { value: [new T.Vector4(), new T.Vector4()] } };
   texture.minFilter = texture.magFilter = T.LinearFilter;
   for (let i = 0; i < COUNT; i++) data[i * 2 + 1] = low[i];
 
@@ -233,6 +235,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     busy = true;
   };
 
+  /** What moves about in there: the car, and what it pushes. */
+  const keep = balls => uniforms.uKeeps.value.forEach((ball, i) => { const { x, y, z, r } = balls[i] ?? { x: 0, y: 0, z: 0, r: 0 }; ball.set(x, y, z, r); });
+
   const update = dt => {
     if (calm) dt = 1e3;
     const { uHeaven, uBeyond } = uniforms, wants = uBeyond.value > .4, wide = front?.wide;
@@ -274,7 +279,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
   const sea = () => { washed = true; };
   const done = () => update(LAST + 1);
-  const orders = { all, none, here, also, sea, bare, done, over, only: (x, z, radius) => over(x, z, radius, true) };
+  const orders = { all, none, here, also, sea, bare, keep, done, over, only: (x, z, radius) => over(x, z, radius, true) };
 
   return {
     uniforms, meterAt,
@@ -287,6 +292,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('over', x, z, radius)   paints all of this circle, whatever road its parts belong to. arrive('only', …): it is there at once, and nowhere else. For the film of the first flight
      * arrive('sea')          from now on all of the water has paint, and so has the sky
      * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
+     * arrive('keep', balls)     what moves inside of these balls, at most two { x, y, z, r }, keeps its paint in the bare circles. Call it in every frame while there are any
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins
      */

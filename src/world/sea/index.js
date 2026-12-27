@@ -11,7 +11,7 @@ const DEEP = .7, SINKS = .4, TIRED = 6;                // meters of water around
 
 /**
  * car, drive, road, ground, solids, look, stage, chase, play, lamplight, calm: see ../island.js. put(object): brings something of one's own into the picture. rings: the road meters where the
- * car has to stop. last(): the road meter where the car has left the road. sound: see ../sound.js. found(id): 'boat' or 'ice' has brought somebody back.
+ * car has to stop. last(): the road meter where the car has left the road. sound: see ../sound.js. found(id): 'boat' or 'ice' has brought somebody back, or somebody has gone over the cliff on purpose: 'jump'.
  */
 export function makeSea(given) {
   const { car, solids, ground } = given, world = { ...given, outline, shore: makeShore({ ground, solids }), hands: { steer: 0, gas: 0, brake: 0 } };

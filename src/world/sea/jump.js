@@ -9,7 +9,7 @@ const SEAT = [12, -20, -11];                            // the camera: meters ah
 const ROCKS = 2.6, BACK = 2.4;                         // seconds that a slow car hangs there, and meters that it rolls back
 const NEAR = 30;                                       // meters from the edge
 
-export function makeJump({ car, drive, road, ground, chase, play, sound, calm }) {
+export function makeJump({ car, drive, road, ground, chase, play, sound, calm, found }) {
   const lane = road.lanes.jump, end = lane.at(lane.length), sin = -Math.sin(end.yaw), cos = -Math.cos(end.yaw), look = [0, 0, 0];         // sin, cos: the way it goes, x and z
   const eye = [end.x + sin * SEAT[0] + cos * SEAT[1], end.y + SEAT[2], end.z + cos * SEAT[0] - sin * SEAT[1]];
   let near = false, flies = 0, back = null, eases = null, hangs = false, tired = 0, wind = 0;
@@ -25,6 +25,7 @@ export function makeJump({ car, drive, road, ground, chase, play, sound, calm })
 
   function takesOff() {
     flies = 1e-3;
+    found('jump');
     if (!calm) eases = drive.mood({ gravity: LIGHT }, SOARS);
     sound.hush?.(true, .2);
     play('gust', { at: car, volume: 1 });

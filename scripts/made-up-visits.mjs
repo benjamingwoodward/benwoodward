@@ -8,7 +8,7 @@ import { POINT, pointsOf, toText } from "../src/lib/way.ts";
 import { makeRoad } from "../src/world/road.js";
 import { START } from "../src/data/chapters.ts";
 import { BEFORE, story } from "../src/world/story.js";
-import { FINDS } from "../src/world/toys/words.js";
+import { NOTES } from "../src/data/notes.ts";
 
 const island = JSON.parse(readFileSync(new URL("../public/world/island.json", import.meta.url), "utf8")), road = makeRoad(island), END = Math.floor(road.length);
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -116,7 +116,7 @@ export function madeUpVisits({ count = 40, old = "mix", live = 0, days = 30, see
     const { points, reached, driven } = drive(random, far, { roams: self ? 0 : random() < .4 ? 1.6 : .25, back: !self && random() < .16, self });
     const long = points.reduce((sum, [, , s]) => sum + s, 0), end = far === END ? Math.round(press + long * 1e3) : undefined;
     const photos = reached.flatMap(([id]) => (PHOTOS[id] ?? []).filter((_, k) => random() < .34 / (k + 1)));
-    const fun = () => (random() < .55 ? 0 : 1 + Math.floor(random() ** 3 * 14)), finds = far < 80 ? [] : Object.keys(FINDS).filter((_, k) => random() < .12 + .3 * (k + 1) / Object.keys(FINDS).length);
+    const fun = () => (random() < .55 ? 0 : 1 + Math.floor(random() ** 3 * 14)), finds = far < 80 ? [] : Object.keys(NOTES).filter((_, k) => random() < .12 + .3 * (k + 1) / Object.keys(NOTES).length);
     return finish({ ...trip, side: "island", state: "live", ready, press, level: frames > 50 ? 3 : 2, fps: Math.round(Math.min(frames * (.8 + random() * .25), 60)), s: Math.round(far), far: Math.round(far), driven: self ? 0 : driven, self: self ? driven : 0, reached, photos, horns: fun(), hops: fun(), splashes: random() < .15 ? 1 + Math.floor(random() * 3) : 0, hits: fun(), ...(finds.length && { finds }), sound: random() < .4, way: asText(points), ...(end && { end }) }, (press + long * 1e3) / 1e3 + random() * 30);
 
     function finish(trip, seconds) {

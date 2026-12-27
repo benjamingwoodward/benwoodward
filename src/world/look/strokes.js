@@ -69,7 +69,7 @@ void main() {
   vec3 F = (run.y & 0x8000u) > 0u ? E : uBefore - P; float then = length(F);
   float grow = smoothstep(dist, dist * 1.3, reach) * slowly(reach - dist, abs(then - dist), reach / 3.) * slowly(turn + .12, abs(dot(N, F) / then - turn), .25);
   uint part = (run.y >> 16) & 7u, salt = (run.y >> 19) & 31u; vec4 r = randomOf(a, salt * 8u);
-  float here = min(arrived(P, r.x), float(run.y >> 24) / 255.); if (here <= 0.) return;
+  float here = min((run.y & 0x8000u) > 0u && keeps(P) ? 1. : arrived(P, r.x), float(run.y >> 24) / 255.); if (here <= 0.) return;
 
   Stroke s = strokeOf(a, paintB(n), P, N, turned(directionOf(a, q)), size, r); s.lamp = max(s.lamp, copyLamp); bend(s); if (s.len <= 0.) return;
   float wide = s.wid * px, big = grow * max(1., min(LEAST * thin / wide, max(LEAST * fine / wide, min(TIMES, MOST / s.wid)))); s.wid *= big; s.len *= mix(1., big, LONGER);

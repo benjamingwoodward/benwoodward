@@ -67,7 +67,14 @@ test("what other versions have written stays, and what is broken does no harm", 
     const one = makePassport(() => makeStore({ [NAME]: broken }), day);
     assert.deepEqual(one.all(), [], broken); assert.equal(one.stamp("city"), true, broken); assert.ok(one.has("city"), broken);
   }
-  assert.deepEqual(JSON.parse((() => { const old = makeStore({ "island-finds": '["ice","bear","arm"]' }); makePassport(() => old, day).stamp("city"); return old.kept[NAME]; })()).notes, ["arm", "ice"]);
+  assert.deepEqual(JSON.parse((() => { const old = makeStore({ "island-finds": '["ice","bear","spark","arm"]' }); makePassport(() => old, day).stamp("city"); return old.kept[NAME]; })()).notes, ["arm", "lightning", "ice"]);
+});
+
+test("what else has happened is noted once, in the order in which it did", () => {
+  const store = makeStore(), passport = makePassport(() => store, day);
+  assert.equal(passport.note("rub"), true); assert.equal(passport.note("arm"), true); assert.equal(passport.note("rub"), false); assert.equal(passport.note("toString"), false);
+  passport.stamp("workshop");
+  assert.deepEqual([passport.notes(), makePassport(() => store, day).notes(), passport.all().length], [["rub", "arm"], ["rub", "arm"], 1]);
 });
 
 test("where nothing can be stored the passport is as good as any other until the page is closed", () => {

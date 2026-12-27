@@ -28,7 +28,7 @@ mkdir -p build/world/models chapters/build
 if [ -n "$ALL" ]; then                                 # the land, and what comes to it from the first island. Cars, animals and other things that move are the same on both
   for pack in animals defender props toys_{apart,arm,bear,bike,covered,drawing,front,parcel}; do cp -u first/build/$pack.{json,npz} build/; done
   rm -f build/occupied.npz build/chapters.json
-  run places/workshop.py ground; run island.py; run ground.py; run places/finland.py; run places/far.py; run places/lakes.py; run places/workshop.py; run places/spans.py; run places/trunk.py; run places/street.py
+  run places/workshop.py ground; run island.py; run ground.py; run places/finland.py; run places/far.py; run places/lakes.py; run places/workshop.py; run places/spans.py; run places/trunk.py; run places/yard.py; run places/street.py
   run chapters/island.py; run next.py
 fi
 for name in "${NAMES[@]}"; do run chapters/places/$name.py; done

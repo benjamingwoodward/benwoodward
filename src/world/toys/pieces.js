@@ -4,7 +4,7 @@ import * as T from 'three';
 import { factsOf, geometryOf } from '../place.js';
 import { MAT } from '../glsl.js';
 
-const CAR = 'defender', BODY = 0;                      // the pack of the car, and which piece of its file the body is
+const CAR = 'defender';                                // the pack of the car
 const SAME = .003;                                     // meters: two corners closer than that are one
 const SKIN = '6,6,8';                                  // the color of the dark skin behind the panels. It lies there in scraps, so it is not worth showing
 const THICK = .006;                                    // meters between the two sides of a sheet of metal
@@ -14,7 +14,16 @@ const SLICE = 1500;                                    // corners or triangles u
 /** The numbers of the body, once more: the page has thrown them away after the graphics card had them, see letGo in ../place.js. */
 async function loadBody({ known, files, base, phone }) {
   const { files: { big }, entry, step } = known.find(({ name }) => name === CAR);
-  return (await files.load({ url: `${base}/${big.file}`, pieces: big.pieces, step, facts: factsOf(CAR, entry, 'big', { phone }) }))[BODY];
+  const all = await files.load({ url: `${base}/${big.file}`, pieces: big.pieces, step, facts: factsOf(CAR, entry, 'big', { phone }) }), body = entry.nodes.static.big.map(k => all[k]);
+  return Object.fromEntries(['position', 'normal', 'tint', 'sky', 'lamp', 'way', 'coat', 'index'].map(name => [name, joined(body, name)]));
+}
+
+/** The body is too large for one shape, so the file has it in two halves. */
+function joined(halves, name) {
+  const lists = halves.map(half => half[name]), all = new (name === 'index' ? Uint32Array : lists[0].constructor)(lists.reduce((sum, { length }) => sum + length, 0));
+  let to = 0, corners = 0;
+  lists.forEach((list, k) => { all.set(name === 'index' && corners ? Uint32Array.from(list, i => i + corners) : list, to); to += list.length; corners += halves[k].position.length / 3; });
+  return all;
 }
 
 /** Which part something belongs to that has its middle there: meters to the right, up, and to the back from the middle of the car on the ground. l and r: on its left and on its right side. */

@@ -18,7 +18,7 @@ const HALF = .36, FRONT = 1.55, ALONE = 2.45, SIDE = 1.55, EDGE = 2.95, PERIOD =
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function create(world) {
-  const { car, road, place, play, look, calm, cue, clock, hand, sees, say, finds } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
+  const { car, road, place, play, look, calm, cue, clock, hand, sees, say, finds, note } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
   const time = clock.since(RING, 'ring', true), over = () => time() > ENDS + 1, burst = calm ? () => {} : (...how) => look.burst?.(...how);
   const rest = name => new T.Vector3().setFromMatrixPosition(nodes[name].userData.rest), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const middle = rest('mate'), board = entry.panels.find(({ id }) => id === 'num:laps'), spots = { board: board ? new T.Vector3(...board.at) : middle, cup: rest('cup') };
@@ -80,6 +80,7 @@ export function create(world) {
     if (!rides && on && level > from && s > from - 20 && s < from + 8) { rides = true; play('bicycle', { at: start, volume: .8 }); }
     if (rides && s < from - 45 && !sees(at('bicycle'), 1.5) || rides && pace.value > to - .2 && Math.abs(s - to) > 70 && !sees(at('bicycle'), 1.5)) { rides = false; pace.set(from); aside.set(ALONE); }
     const before = pace.value, goal = !rides ? from : clamp((on ? level : before) + (narrow ? 2.6 : 0), before, to);                     // it never goes back. Who reverses is waited for
+    if (rides && on && before < to - 1 && level >= to - 1) note('bike');                          // half a wheel ahead, below the arch
     const now = pace.step(dt, goal), p = road.at(now, aside.step(dt, rides && on ? clamp(car.side + SIDE, ALONE, EDGE) : ALONE)), fast = (now - before) / dt, slope = Math.atan2(road.at(now + .6).y - road.at(now - .6).y, 1.2);
     kicks += dt * clamp(fast * .28, 0, 2.1);
     const sways = smooth(.6, 3, fast), waits = rides ? 1 - sways : 0;
