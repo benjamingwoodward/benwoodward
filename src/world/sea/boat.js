@@ -45,7 +45,7 @@ export function makeBoat(world) {
   let leads = false, left = false, invites = false;    // the car rolls to the fire by itself, it has driven away from the boat on the beach, and that has unfolded for it
   let enters = false, slow = 0;                        // the wind has come to the beach, and for how many seconds it has not moved the boat any more
   let aims = 1, tries = 0;                             // from how many degrees beside the boat the camera looks at it, and seconds until it thinks about that again
-  let foam = 0, side = 1, folded = 'boat', yaw = 0;    // seconds until the next splash, on which side the camera stands, what the paper is, and where the boat lands
+  let foam = 0, lap = 0, side = 1, folded = 'boat', yaw = 0;    // seconds until the next splash, and until the next wave is heard under the paper, on which side the camera stands, what the paper is, and where the boat lands
   let way = null, clear = null, far = 0, piece = 0, speed = 0;                                             // the way of the plane, how high the camera has to be there, and how far it is
 
   /** The next act. */
@@ -412,6 +412,7 @@ export function makeBoat(world) {
       if (steers) steered += dt;
       pressed = touches && (gas || brake) && Math.hypot(hull.sx, hull.sz) < 1.5 ? pressed + dt : 0;
       splashes(dt);
+      laps(dt);
       if ((yaw = landing()) !== undefined) return runsUp();
       slow = blown && Math.hypot(hull.sx, hull.sz) < .8 ? slow + dt : 0;
       if (slow > 5) return blows();
@@ -479,6 +480,14 @@ export function makeBoat(world) {
       look.burst('water', 1, near(side * 1.2, .1, 2), drifts);
       if (fast > 4) look.burst('water', 1, near(side * .4, .1, -3.6), drifts);
     }
+  }
+
+  /** Small waves under a hull of paper: the faster it is, the more of them it meets. */
+  function laps(dt) {
+    if ((lap -= dt) > 0) return;
+    const fast = smooth(0, 4.5, Math.hypot(hull.sx, hull.sz));
+    lap = mix(2.4, .8, fast) * (.6 + .8 * Math.random());
+    play('plop', { at: car, volume: mix(.22, .5, fast) * (.7 + .5 * Math.random()), pitch: .55 + .35 * Math.random() });
   }
 
   /** Two lines of foam that drift apart behind the boat. */

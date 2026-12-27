@@ -138,7 +138,7 @@ export function create(world) {
     /** Who stands on the ledge for a moment looks past the camp and down to the loop, and the sun comes up. */
     stands: [{
       ...standOf('expedition'),
-      begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; last = 'camp'; say(findOf('expedition').words, { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
+      begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; groans = Math.min(groans, 4.5); last = 'camp'; say(findOf('expedition').words, { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
     }],
     touch: {
       'done chest thumb': cheers, 'chair': () => lift.claps(), 'trolley sling rope': () => lift.calls(), cup: () => laps.falls(), medals: () => { hang.push(1.6); play('medals', { at: at('medals') }); },

@@ -55,6 +55,17 @@ const CALLS = [
   { name: 'crack', kinds: 3, every: [5, 13], loud: .055, dull: 3000, away: [6, 30], where: ({ frozen }) => smooth(16, 4, frozen) },
 ];
 
+/**
+ * Beside the road the next bit of the road is not what one hears. near: this close to a point it all sounds like here. far: from there on like the road again. Then what counts here instead,
+ * by the names of the calls and of the lists above.
+ */
+const CORNERS = [
+  { at: [-118, -50.5], h: 2, near: 14, far: 36, wind: .3, leaves: .4, gull: .1, bird: 0, owl: .35 },                 // the hidden beach: it is evening there, whatever the road says. The road to the summit passes high above
+  { at: [-114, 39], h: 18, near: 9, far: 34, wind: 1.05, leaves: .1, gull: .9, bird: .1 },                          // the edge of the cliff: nothing stands between it and the sea
+];
+/** Out on the water, from where the car swims. */
+const AFLOAT = { sea: .115, leaves: 0, bird: 0 };
+
 /** Where water falls down the rock beside the road, see art/chapters/places/between.py. It sounds like a river. */
 const FALLS = [[-43.2, -94.8]];
 
@@ -108,7 +119,7 @@ export class Around {
     return [Math.sqrt(nearest), sum ? .85 * side / sum : 0];
   }
 
-  /** car: see drive.js. where: { s, night, winter, far, wind, sheltered }, the last three may be left out. */
+  /** car: see drive.js. where: { s, night, winter, far, wind, sheltered, afloat }, the last four may be left out. afloat: 1 while the sea carries the car. */
   update(dt, car, where) {
     this.ear = car;
     this.wait -= dt;
@@ -117,19 +128,28 @@ export class Around {
     for (const call of this.calls) if ((call.wait -= dt * (call.much ?? 0)) < 0) this.call(call);
   }
 
-  listen({ s, night, winter, wind = along(WIND, s), sheltered = 1, far = 0 }) {
+  /** How much there is of something where the car is: here(name, value) with the value of the road. */
+  corner(afloat) {
+    const { x, y, z } = this.ear;
+    let corner = {}, share = 0;
+    for (const one of CORNERS) { const much = 1 - smooth(one.near, one.far, Math.hypot(one.at[0] - x, one.at[1] - z, one.h - y)); if (much > share) [corner, share] = [one, much]; }
+    return (name, value) => mix(mix(value, corner[name] ?? value, share), AFLOAT[name] ?? value, AFLOAT[name] === undefined ? 0 : afloat);
+  }
+
+  listen({ s, night, winter, wind = along(WIND, s), sheltered = 1, far = 0, afloat = 0 }) {
+    const here = this.corner(afloat);
     const { desk, water, air, shores } = this, { y } = this.ear, fade = (d, near, end) => (near / Math.max(d, near)) ** .9 * (1 - smooth(near, end, d));
     const [coast, seaSide] = this.shore(shores.sea), [channel, riverSide] = this.shore(shores.river);
     const [frozen] = this.shore(shores.ice);
     const below = Math.hypot(coast, 3 * Math.max(0, y - 1.5));                                    // from high up the waves are far away
-    const sea = mix(.15, .08, smooth(20, 45, s)) * fade(below, 13, 60) + .045 * far;
+    const sea = here('sea', mix(.15, .08, smooth(20, 45, s)) * fade(below, 13, 60)) + .045 * far;
     water.sea.set(sea, 1, seaSide * .6);
     water.surf.set(sea * .7, .81, seaSide * .6 - .3);                                             // the same waves once more, slower: together they take minutes to repeat
     water.river.set(.10 * fade(channel, 5, 26), 1, riverSide * .7);
 
-    const gust = clamp(wind * sheltered * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
+    const gust = clamp(here('wind', wind) * sheltered * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
     air.wind.set(.15 * gust + .06 * far, mix(.86, 1.12, gust / 1.4), .12 * Math.sin(s / 9));
-    air.leaves.set(.05 * along(LEAVES, s) * (1 - winter), .92, -.2 * Math.sin(s / 11));
+    air.leaves.set(.05 * here('leaves', along(LEAVES, s) * (1 - winter)), .92, -.2 * Math.sin(s / 11));
     desk.ease(this.quiet.frequency, mix(12000, 3400, winter * .8), .8);
 
     for (const thing of this.things) {
@@ -140,7 +160,7 @@ export class Around {
       }
       thing.sound.set(thing.loud * thing.much, 1, thing.side);
     }
-    for (const call of this.calls) call.much = call.where({ s, night, winter, coast: below, frozen });
+    for (const call of this.calls) call.much = here(call.name, call.where({ s, night, winter, coast: below, frozen }));
   }
 
   /** A crack in the fire, a stroke of the file. The workshop waits for the beat. */

@@ -39,7 +39,7 @@ const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close()
  *                       Resolves to false where there is no sound at all
  *   mute(yes)           fades out, or in again. The choice is remembered
  *   update(dt, car, where)   in every frame. car: see drive.js. where: { s: meters along the main road, far: 0 behind the car to 1 high above the island },
- *                       and if somebody knows better than the road: night, winter (0 to 1), wind
+ *                       and if somebody knows better than the road: night, winter (0 to 1), wind. afloat: 1 while the sea carries the car
  *   film(t, camera)     before update(), in every picture of the film of the first flight. t: its seconds so far. Whoever stops calling it has ended the film
  *   play(name, { volume, pitch, pan, at, amount })   volume and pitch: 1 is as it was meant. at: a point { x, y, z } it is heard from, for what happens on
  *                       the island. pan: -1 left to 1 right, for the rest. amount: 0 to 1, for draw and paint. The names are listed under `sounds`
@@ -148,13 +148,13 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       seen = performance.now();
       if (on && !heard) settle();
       if (!live()) return;
-      const s = where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind } = where, moving = Math.min(1, Math.abs(car.speed) / 3.5);
+      const s = where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind, afloat = 0 } = where, moving = Math.min(1, Math.abs(car.speed) / 3.5);
       const { x, y, z, yaw, speed, throttle = 0 } = car;
       if (!Number.isFinite(dt + x + y + z + yaw + speed + throttle + s + far + night + winter)) return;                // one broken number would stay in here for good
       energy += (moving - energy) * Math.min(1, dt / (moving > energy ? 1.5 : 4));                // the band notices that the car goes, and forgives a short stop
       const scene = film.play(car);
       ride.update(dt, car, scene?.car ?? far);
-      around.update(dt, scene?.ear ?? car, { s, far: scene?.far ?? far, night, winter, wind: scene?.wind ?? wind, sheltered });
+      around.update(dt, scene?.ear ?? car, { s, far: scene?.far ?? far, night, winter, wind: scene?.wind ?? wind, sheltered, afloat });
       spots.update(dt);
       music.tick(s, energy, night);
       desk.furnish(night);

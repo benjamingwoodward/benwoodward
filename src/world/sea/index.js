@@ -21,6 +21,8 @@ export function makeSea(given) {
   return {
     /** The car belongs to the sea right now. */
     get busy() { return boat.busy || ice.busy || jump.busy; },
+    /** The sea carries it. */
+    get afloat() { return boat.swims || ice.busy; },
     /** Out here no road tells what is painted. */
     get paints() { return boat.swims || ice.busy || jump.near || jump.flew; },
     boat, ice, jump, shore: world.shore,

@@ -5,7 +5,7 @@ import { findOf, standOf } from '../../data/finds.ts';
 import { smooth } from './motion.js';
 
 const OPENS = 1.2;                                     // seconds after the car has come to rest: by then the camera is on its way and sees it
-const ROLLS = [2.4, 3.5], PINS = [3.7, 7.0], SAYS = 4.1, DONE = 7.8;
+const ROLLS = [2.4, 3.5], PINS = [3.7, 7.0], SAYS = 4.1, LEAVES = 7.4, DONE = 7.8;
 const STEPS = [0, 2, 4, 7, 9, 12, 14];                 // one note for every pin, in half tones above a D, as in the music
 const REST = .8;                                       // seconds until the same thing answers again
 const pitchOf = i => 2 ** (STEPS[i % STEPS.length] / 12);
@@ -19,6 +19,7 @@ export function create(world) {
   const events = [
     [OPENS, () => play('latch', { at: middle })], [OPENS + .2, () => play('creak', { at: middle, pitch: .7 })], [OPENS + 1.3, () => play('thud', { at: middle, volume: .35, pitch: 1.3 })],
     [ROLLS[0], () => play('pages', { at: middle, pitch: .8 })], [SAYS, () => say(find.words, { aside: true })],
+    [LEAVES, () => play('ship', { at: middle, volume: .4, pitch: .84 })],                      // and out there somebody sets off again
     ...STEPS.map((_, i) => [PINS[0] + (PINS[1] - PINS[0]) * i / STEPS.length, () => play('note', { at: at[i] ?? middle, pitch: pitchOf(i), volume: .8 })]),
   ];
   function pose() {
