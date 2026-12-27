@@ -4,6 +4,10 @@ import * as T from 'three';
 
 const EXPOSURE = 1.5, PAPER = [.010, .009, .020];      // PAPER lies under every color that `tone` mixes, so that no black is empty
 
+/** awake() of the shaders below, for whoever counts in JavaScript: 1 where the lamps of the city are on. wake: uWake. */
+export const awakeAt = ({ x: line, y: edge, z: asleep, w: north }, { x, y, z }) => (
+  !asleep || x > line || z > north || x < -47.5 || y < 31 || z < -81 || y > 41.4 && x < -26.5 ? 1 : 1 - asleep * Math.min((line - x) / edge, 1));
+
 /** A color as it should look in the finished picture, turned back into light: the opposite of `tone` below. */
 export function pigment(hex) {
   const { r, g, b } = new T.Color(hex);
@@ -17,17 +21,17 @@ export const exactly = hex => pigment(hex).map((v, i) => v - PAPER[i] / EXPOSURE
  * What the shaders below need besides the light. hours.js fills the first ones.
  * uHour: the number of the sky, see skies.js. uShineY: how high the sun or the moon is painted, 0 to 1.
  * uPx: size on the screen of one meter at one meter distance, for a picture 1000 high. uAir: 0 on the road, 1 high above the island.
- * uFlare: see lamps.js. uDawn: see dawn.js. uGold: 1 in the morning at the end, see hours.js.
+ * uFlare: see lamps.js. uWake: see awake below. uDawn: see dawn.js. uGold: 1 in the morning at the end, see hours.js.
  */
 export const uniforms = () => ({
   uCool: { value: new T.Vector3() }, uPaper: { value: new T.Vector3() }, uLine: { value: new T.Vector3() }, uPools: { value: new T.Vector3() },
   uSky: { value: Array.from({ length: 7 }, () => new T.Vector3()) }, uHour: { value: 0 }, uShineY: { value: 0 },
-  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uFlame: { value: new T.Vector4() }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
+  uPx: { value: 1000 }, uAir: { value: 0 }, uPath: { value: 1 }, uFlare: { value: new T.Vector4() }, uFlame: { value: new T.Vector4() }, uWake: { value: new T.Vector4(0, 1, 0, 0) }, uDawn: { value: new T.Vector4() }, uGold: { value: 0 },
   uRight: { value: new T.Vector3(1, 0, 0) }, uUpward: { value: new T.Vector3(0, 1, 0) },
 });
 
 export const MIX = /* glsl */`
-uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uFlame, uDawn; uniform float uPx, uAir, uGold; uniform sampler2D uColor, uShore;
+uniform vec3 uCool, uPools, uRight, uUpward, uNorth, uNorthD; uniform vec4 uFlare, uFlame, uWake, uDawn; uniform float uPx, uAir, uGold; uniform sampler2D uColor, uShore;
 
 vec4 hash4(vec2 p) { vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 vec4 hash4(vec3 p) { vec4 q = fract(vec4(p.xyzx) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
@@ -93,8 +97,15 @@ void nearCar(vec3 q, vec3 N, inout vec3 sky, inout vec3 lamp) {
 }
 /* Lamps throw pools with an edge, and it stays quiet between them. lamp: as stored in the models. */
 vec3 lamplight(vec3 lamp) { vec3 c = lamp * lamp * 6. * uLamp; return c * mix(.6, 1.7, smoothstep(.10, .85, lum(c))); }
-/* How much brighter than usual the lamps around P burn at this moment, 1 or more. */
-float flare(vec3 P) { return uFlare.w > 0. ? 1. + uFlare.w * smoothstep(9., 2., distance(P, uFlare.xyz)) : 1.; }
+/* The city sleeps until the parcel comes, and then its lamps go on from the east to the west, see places/city.js. 1 where they are on.
+   uWake: how far west the light has come, in how many meters it goes from bright to dark, how deep the sleep is beyond that (0: nobody sleeps), and which line it does not cross to the south.
+   One window high up in the large gable is always lit. */
+float awake(vec3 P) {
+  if (uWake.z == 0. || P.x > uWake.x || P.z > uWake.w || P.x < -47.5 || P.y < 31. || P.z < -81. || P.y > 41.4 && P.x < -26.5) return 1.;
+  return 1. - uWake.z * min((uWake.x - P.x) / uWake.y, 1.);
+}
+/* How much brighter than usual the lamps around P burn at this moment: more than 1, or less where they are not on yet. */
+float flare(vec3 P) { return awake(P) * (uFlare.w > 0. ? 1. + uFlare.w * smoothstep(9., 2., distance(P, uFlare.xyz)) : 1.); }
 /* A small light that somebody carries (uFlame: where it is, and how strong). Everything else that shines is baked into the models, but this one goes along. It throws no shadows, so it
    stays small: a pool on the snow, a face, a wall. */
 vec3 flame(vec3 P, vec3 N) {
@@ -205,7 +216,7 @@ void shade(Stroke s, float away) {
   /* glossy paint: a few strokes carry the reflection, the others stay deep */
   if (s.mat == 11.) c = lacquer(a, s.P, s.N, s.sky, s.lamp, sun, r.w, 1.);
   else if (s.gloss > .3) c += around(reflect(-V, normalize(s.N + (r.yzw - .5) * .06)), s.P) * s.sky * (s.gloss - .3) * (.10 + 1.1 * pow(turned(dot(s.N, V)), 4.)) * (r.w < .35 ? 2.2 : .6);
-  c = s.mat == 10. ? a * s.glow * 4. * (.45 + .55 * uLamp) : tone(fogged(c, s.P));                             // lit windows keep their full strength
+  c = s.mat == 10. ? mix(vec3(.03, .045, .12), a * s.glow * 4. * (.45 + .55 * uLamp), awake(s.P)) : tone(fogged(c, s.P));                 // lit windows keep their full strength
   vC = c; vC2 = turnHue(c, (r.x - .5) * .36, 1.08) * (.84 + .34 * r.y); vDry = .30 + .28 * r.w + away * .5;
   relief(s.P, s.N, s.D, s.S, sun * smoothstep(-.05, .2, dot(s.N, uSun)), s.gloss, c);
 }

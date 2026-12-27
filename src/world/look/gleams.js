@@ -2,6 +2,7 @@
 // Of all the lights on the island only a dozen are handed to the shaders, the ones that count from where the camera is.
 import * as T from 'three';
 import { TOWER } from './air/halos.js';
+import { awakeAt } from './pigment.js';
 
 const MANY = 12;                                       // lights at the same time
 const REACH = 48, AHEAD = 14;                          // meters: so far around a point that lies so far in front of the camera
@@ -73,7 +74,7 @@ export function makeGleams({ stage: { known }, U }) {
         if (far > REACH) continue;
         // a window shines only to the side that it faces
         const side = faces ? T.MathUtils.smoothstep(at.subVectors(camera.position, p).normalize().dot(faces), .05, .35) : 1;
-        light.now = w * (source.level ?? 1) * (source.own ? 1 : U.uLamp.calm ?? 1) * side * (1 - far / REACH);
+        light.now = w * (faces ? awakeAt(U.uWake.value, p) : source.level ?? 1) * (source.own ? 1 : U.uLamp.calm ?? 1) * side * (1 - far / REACH);
         if (light.now <= (best[most]?.now ?? 0)) continue;
         let i = most;
         for (; i > 0 && (best[i - 1]?.now ?? 0) < light.now; i--) best[i] = best[i - 1];

@@ -128,6 +128,14 @@ const TOYS = {
   ice: { loud: .10, far: 25, hall: .9, loose: true, recording: 'pond' },
   twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]], timed: true },
 };
+/** The city and the summit behind it. A day of the week and the shop are notes of the music. */
+const CITY = {
+  relay: { loud: .20, far: 16, hall: .35, loose: true },
+  weekday: { loud: .26, far: 22, hall: .5 },
+  rollers: { loud: .20, far: 14, hall: .25 },
+  storefront: { loud: .50, far: 34, hall: .6 },
+  turning: { loud: .24, far: 12, hall: .3 },
+};
 /** The street in Texas. The phones, the board and the small bells are notes of the music, the voice of the machine is one recording for each of its lines, see speech.js. */
 const TEXAS = {
   rap: { loud: .34, far: 13, hall: .22, loose: true, kinds: 3 },
@@ -140,7 +148,7 @@ const TEXAS = {
   sheet: { loud: .30, far: 14, hall: .35, loose: true, kinds: 3 },
   hello: { loud: .30, far: 12, hall: .12 }, no: { loud: .30, far: 12, hall: .12 }, goodbye: { loud: .30, far: 12, hall: .12 }, tuesday: { loud: .30, far: 12, hall: .12 }, ants: { loud: .30, far: 10, hall: .12 },
 };
-const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...HEIGHTS, ...TEXAS, ...TOYS };
+const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...HEIGHTS, ...TEXAS, ...CITY, ...TOYS };
 /** The names of all recordings in a table. */
 const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
   if (box) return [];
@@ -156,7 +164,7 @@ export class Spots {
   }
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
-  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(HEIGHTS), ...needed(TEXAS), ...needed(TOYS)]; }
+  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(HEIGHTS), ...needed(TEXAS), ...needed(CITY), ...needed(TOYS)]; }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {
