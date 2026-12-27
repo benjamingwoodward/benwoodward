@@ -126,7 +126,7 @@ void main() {
   // color and light are those of O: the stroke may have moved since, and on a slope into the ground or under a wall
   float sun = sunAt(O, N); vec3 M = normalize(e.N + (q.xyz - .5) * (kind == SNOW ? .08 : road ? .14 : .26 - .09 * wall));
   vec3 c = mixed(color, P, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.); float wet = wetness(kind, e.road);
-  if (wet > .01) { float pool = puddle(p); wet *= mix(.4, 1., pool); c = c * (1. - .42 * wet) + mirroredOn(P, V, q, pool) * wet; }
+  if (wet > .01) { float pool = puddle(p); wet *= mix(.4, 1., pool); vec4 m = mirroredOn(P, V, q, pool); c = c * (1. - .42 * wet) * (1. - m.a * wet) + m.rgb * wet; }
   c = tone(fogged(c, P)); vC = c;
   vC2 = kind == SNOW ? turnHue(c, (q.x - .5) * .2, 1.06) * (.95 + .09 * q.y)
     : road ? turnHue(c, (q.x - .5) * .3, 1.08) * (.92 + .16 * q.y) : turnHue(c, (q.x - .5) * (.5 - .17 * wall), 1.1) * (.86 + .28 * q.y + wall * .1 * (.5 - q.y));
@@ -158,7 +158,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
   if (e.kind == GRASS) a *= 1. + .20 * gust(C.xz) * (1. - .6 * e.frost);
   float h = embossed(k.slope, vStudio, X, Y, sun);
   float wet = wetness(e.kind, e.road); vec3 c = mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.);
-  if (wet > .01) { float pool = puddle(C.xz); wet *= mix(.4, 1., pool); c = c * (1. - .42 * wet) + mirroredOn(C, normalize(cameraPosition - C), vec4(k.id, k.id.yx), pool) * wet; }
+  if (wet > .01) { float pool = puddle(C.xz); wet *= mix(.4, 1., pool); c *= 1. - .42 * wet; if (uSheen > 0.) { vec4 m = mirroredOn(C, normalize(cameraPosition - C), vec4(k.id, k.id.yx), pool); c = c * (1. - m.a * wet) + m.rgb * wet; } }
   return tone(c * vHaze.a + vHaze.rgb) * (1. + h * (h > 0. ? .4 : .32));
 }
 void main() {

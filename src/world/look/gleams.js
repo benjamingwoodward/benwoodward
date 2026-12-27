@@ -33,12 +33,13 @@ vec3 columnsOn(vec3 P, float pool, float fars[${steps}], float seen[${steps}]) {
   for (int i = 0; i < ${MANY}; i++) {
     vec4 L = uGleams[i]; float h = L.y - P.y; if (L.w <= 0.) break; if (h < .15) continue;
     vec2 way = cameraPosition.xz - L.xz, q = P.xz - L.xz; float far = length(way); way /= far;
+    /* 1 at that spot, and more on this side of it. There the column soon ends */
     float along = dot(q, way) * (h + H) / (far * h); if (along < .05) continue;
-    float aside = dot(q, vec2(-way.y, way.x)) / (.24 + .024 * far), l = log(along), g = L.w * exp(-aside * aside - l * l * mix(1.6, 3.2, pool)); if (g < .01) continue;
+    float aside = dot(q, vec2(-way.y, way.x)) / (.24 + .024 * far), l = log(along), g = L.w * exp(-aside * aside - l * l * mix(1.6, 3.2, pool) * (l > 0. ? 4. : 1.)); if (g < .01) continue;
     float away = length(q) - 2., free = 1.; for (int k = 0; k < ${steps}; k++) if (fars[k] < away) free = seen[k];
     sum += uGleamC[i] * g * free;
   }
-  return sum * uLamp;
+  return sum * uLamp * smoothstep(1.5, 8., distance(P.xz, cameraPosition.xz));             /* right before the camera one bright stroke would look like a line on the road */
 }
 `;
 
@@ -59,11 +60,11 @@ export function makeGleams({ stage: { known }, U }) {
       else lights.push({ p: at.clone(), c: WINDOW.color, w: WINDOW.power, source: {}, faces: out.clone(), now: 0 });
     }
   }
-  Object.assign(U, { uGleams: { value: Array.from({ length: MANY }, () => new T.Vector4()) }, uGleamC: { value: Array.from({ length: MANY }, () => new T.Vector3()) } });
+  Object.assign(U, { uSheen: { value: 1 }, uGleams: { value: Array.from({ length: MANY }, () => new T.Vector4()) }, uGleamC: { value: Array.from({ length: MANY }, () => new T.Vector3()) } });
 
   return {
-    /** A weak phone mirrors only the strongest few. */
-    quality(level) { most = [4, 8, MANY, MANY][level]; },
+    /** A weak phone mirrors only the strongest few, and only in the strokes of the road. */
+    quality(level) { most = [4, 8, MANY, MANY][level]; U.uSheen.value = level ? 1 : 0; },
     update(camera) {
       camera.getWorldDirection(focus).setY(0).normalize().multiplyScalar(AHEAD).add(camera.position);
       best.fill(null);
