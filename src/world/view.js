@@ -73,6 +73,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
     U.uCarSky.value.lerp(sky, share);
     U.uCarLamp.value.lerp(lamp, share);
     U.uCarM.value.copy(car.matrixWorld).invert();
+    if (stage.carModel.spare) U.uSpareM.value.copy(stage.carModel.spare.matrixWorld).invert();
   };
 
   /** How much of the light is that of the air. On the way down that of the road is the goal from the first moment, so that its sun and its shadows are there when the camera arrives. */

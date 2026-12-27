@@ -41,7 +41,31 @@ void main() {
   }
 }`;
 
-const FRAGMENT = /* glsl */`${GLEAMS}
+/* The cover of the spare wheel. Whoever drives has it in front of them all the way, so it carries the owner's monogram, in a ring of ticks like that of the start button.
+   Brushed metal: every fine scratch runs around the middle, so light makes two wedges on it that turn while the car turns. */
+const BANDS = [[32, 46, 32, 165.7], [32, 165.7, 66.6, 225.6], [66.6, 225.6, 142.7, 225.6], [142.7, 225.6, 174.3, 170.8], [101, 94, 142.6, 94], [142.6, 94, 218.5, 225.6],
+  [218.5, 225.6, 268.6, 225.6], [268.6, 225.6, 306.6, 161.8], [306.6, 161.8, 344.6, 225.6], [344.6, 225.6, 394.7, 225.6], [394.7, 225.6, 429.2, 165.7], [429.2, 165.7, 429.2, 94]];
+const SPARE = /* glsl */`
+uniform mat4 uSpareM;
+const vec4 BANDS[${BANDS.length}] = vec4[${BANDS.length}](${BANDS.map(band => `vec4(${band.map(n => n.toFixed(1)).join(', ')})`).join(', ')});       /* the middle lines of design/brand/build-clean-monogram.mjs */
+/* 1 where the sign is cut into the cover. u: meters from its middle, right and up. */
+float engraved(vec2 u) {
+  float r = length(u); if (r > .372) return 0.;
+  if (r > .30) { float k = atan(u.x, u.y) * ${(48 / (2 * Math.PI)).toFixed(5)}, d = max(abs(fract(k + .5) - .5) / ${(48 / (2 * Math.PI)).toFixed(5)} * r - .0065, abs(r - .338) - .018), w = fwidth(r) * .8; return 1. - smoothstep(-w, w, d); }
+  vec2 p = vec2(u.x / .00112 + 230.6, 136. - u.y / .00112); float d = 1e3, w = fwidth(p.x) + fwidth(p.y);
+  for (int i = 0; i < ${BANDS.length}; i++) { vec2 b = BANDS[i].zw - BANDS[i].xy, q = p - BANDS[i].xy; d = min(d, length(q - b * clamp(dot(q, b) / dot(b, b), 0., 1.))); }
+  return 1. - smoothstep(22. - w * .5, 22. + w * .5, d);
+}
+vec3 spun(vec3 w, vec3 N, vec3 V, vec3 sky, vec3 lamp, float sun, vec2 id) {
+  vec2 u = w.xy + (id - .5) * .003; float r = length(u), cut = engraved(u), a = (id.x - .5) * .34, face = smoothstep(.413, .400, length(w.xy));
+  vec3 scratch = transpose(mat3(uSpareM)) * vec3(vec2(-u.y, u.x) * cos(a) + u * sin(a), 0.) / max(r, 1e-3);
+  float toSun = dot(scratch, normalize(V + uSun)), toSky = dot(scratch, normalize(V + vec3(0., 1.4, 0.)));
+  vec3 metal = vec3(.070, .076, .092) * (.86 + .28 * id.y), day = uSunC * sun;
+  vec3 c = metal * (day * max(dot(N, uSun), 0.) / (1. + .5 * lum(day)) + skylight(N) * sky * 1.1) + metal * face * (uUp * sky * 1.6 * pow(max(1. - toSky * toSky, 0.), 9.) + day * .55 * pow(max(1. - toSun * toSun, 0.), 40.)) + lamplight(lamp) * metal * .6;
+  return c * (1. - .80 * cut) + uUp * sky * .02 * cut;
+}`;
+
+const FRAGMENT = /* glsl */`${GLEAMS}${SPARE}
 varying vec3 vWay; varying vec2 vCoat; varying float vSlim;
 /* The color of the paint. k: the stroke of the coat that lies here, X and Y: along and across it.
    C: its middle, where it takes its light, so that shadows end in strokes and not in lines.
@@ -55,8 +79,10 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
   bool lacquered = kind == 11 || car && kind == ${METAL}, dark = kind == ${GLASS} && vGlow < .02;
   vec3 a = calm ? toLinear(vTint) * (.94 + .10 * k.id.y) : turnHue(toLinear(vTint), (k.id.x - .5) * .3, 1.12) * (.78 + .30 * k.id.y);
   vec3 M = normalize(N + X * (k.id.x - .5) * loose + Y * (k.id.y - .5) * loose);
-  if (lacquered) c = lacquer(a, vP, N, vSky, vLamp, sun, .35, clean);
-  else if (dark) c = darkGlass(vP, N, vSky, vLamp);
+  vec3 w = (uSpareM * vec4(vP, 1.)).xyz; bool cover = car && kind == ${METAL} && w.z > .10 && w.z < .34 && dot(w.xy, w.xy) < .20;
+  if (cover) { vec3 sky = vSky, lamp = vLamp; nearCar(q, N, sky, lamp); c = spun(w, N, V, sky, lamp, sun, k.id); }
+  else if (lacquered) c = lacquer(a, vP, N, vSky, vLamp, sun, k.id.x, clean);
+  else if (dark) c = darkGlass(vP, N, vSky, vLamp, k.id);
   else c = mixed(a, vP, M, kind == ${FIGURE} ? min(vSky * ${NOTICED[0].toFixed(2)} + ${NOTICED[1].toFixed(2)}, 1.) : vSky, vLamp, sun, vGlow);
   if (vGloss > .3 && !lacquered && !dark) c += around(reflect(-V, N), vP) * vSky * (vGloss - .3) * (.10 + 1.1 * pow(turned(dot(N, V)), 4.));
   if (car) {
@@ -71,6 +97,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
 void main() {
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
   float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : int(vMat + .5) == ${FIGURE} ? .35 : 1.;       // nobody comes near the islets, so they are painted with a broad brush, and people with a fine one
+  vec3 q = (uCarM * vec4(vP, 1.)).xyz; if (abs(q.x) < 1.05 && abs(q.z) < 2.45 && q.y > -.1 && q.y < 2.2) broad = .55;      // the car is seen from close by
   Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(settled(vP), C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C, edge), here);

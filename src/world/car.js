@@ -51,6 +51,8 @@ export function makeCar() {
 
   return {
     group,
+    /** The spare wheel at the back, once the pack is there. It swings with the door. */
+    get spare() { return pack?.nodes.spare ?? null; },
     /** place is the pack of the car, built by makePlace. */
     fill(place) {
       pack = place;

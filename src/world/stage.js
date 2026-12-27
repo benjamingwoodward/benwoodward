@@ -48,7 +48,7 @@ async function picture(url) {
 function makeUniforms(maps, info) {
   const U = { uIsland: { value: info.size } };
   for (const name of ['uSun', 'uSunC', 'uUp', 'uLow', 'uGround', 'uZenith', 'uHorizon', 'uHaze']) U[name] = { value: new T.Vector3() };
-  for (const name of ['uShadowM', 'uShadowOldM', 'uShadowCarM', 'uCarM']) U[name] = { value: new T.Matrix4() };
+  for (const name of ['uShadowM', 'uShadowOldM', 'uShadowCarM', 'uCarM', 'uSpareM']) U[name] = { value: new T.Matrix4() };
   for (const name of ['uShadow', 'uShadowOld', 'uShadowCar']) U[name] = { value: null };
   for (const name of ['uTime', 'uFog', 'uLamp', 'uShadowTexel', 'uShadowCarTexel', 'uBeams', 'uSnow', 'uLeaves', 'uPetals', 'uAurora', 'uStars']) U[name] = { value: 0 };
   Object.assign(U, { uShadowFade: { value: 1 }, uCarSky: { value: new T.Vector3(1, 1, 1) }, uCarLamp: { value: new T.Vector3() } });
