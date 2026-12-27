@@ -92,12 +92,13 @@ const sentences = (text: string) => text.match(/\S.*?[.?!](?=\s|$)/g) ?? [];
 
 /** What can be seen at a chapter, page for page. */
 export function closerAt(id: ChapterId): Closer | null {
-  const chapter = story.find(chapter => chapter.id === id), all = sentences(chapter?.text ?? "");
-  if (!chapter || !plan[id]) return null;
+  const chapter = story.find(chapter => chapter.id === id), planned = plan[id], all = sentences(chapter?.text ?? "");
+  if (!chapter || !planned) return null;
+  const others = chapter.photos.filter(({ id }) => !planned.some(({ photo }) => photo === id)).map(({ id }): Plan => ({ photo: id }));          // a new photo gets a page of its own
   const find = (begins: string) => all.find(one => one.startsWith(begins)) ?? fail(`no sentence of "${id}" begins with "${begins}"`);
   return {
     chapter,
-    pages: plan[id].map(({ photo, plate, list, caption, says = [], numbers = [], links }) => {
+    pages: [...planned, ...others].map(({ photo, plate, list, caption, says = [], numbers = [], links }) => {
       const picture = photo && (chapter.photos.find(one => one.id === photo) ?? fail(`"${id}" has no photo "${photo}"`)), words = says.map(find).join(" ");
       return {
         photo: picture, plate, list: list && { lines: list.map(find), crossed: 1, word: "Deferred." },

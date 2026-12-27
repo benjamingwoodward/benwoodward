@@ -33,8 +33,9 @@
     dt { flex: none; min-width: calc(8.5 * var(--unit)); padding-right: var(--unit); font: 300 calc(2.5 * var(--unit))/1.2 var(--serif); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
     dd { margin: 0; font: var(--reading); color: var(--ink-dim); text-wrap: balance; }
     > .word { margin-top: calc(1 * var(--unit)); } }
-  /* a drawing without words beside it speaks for itself, and a photo that did not load leaves them alone */
-  .shown[hidden] { display: none; }
+  .shown[hidden] { display: none; }          /* a photo that did not load leaves the words alone */
+  /* a low window, or large letters */
+  @container (orientation: landscape) and (max-height: 40em) { .closer { --top: calc(2.25 * var(--unit)); --head: calc(6.25 * var(--unit)); --row: calc(6.25 * var(--unit) + var(--under)); } .telling { > p { font-size: calc(1.3125 * var(--unit)); line-height: calc(1.8125 * var(--unit)); } > p + dl { margin-top: calc(1.25 * var(--unit)); } dt { font-size: calc(2 * var(--unit)); min-width: calc(7 * var(--unit)); } dl > div + div { margin-top: calc(.25 * var(--unit)); } } }
 
   .closer > .words { grid-area: 3 / 1; align-self: end; margin: 0 calc(var(--between) / -2) calc(1.875 * var(--unit) + var(--under)) calc(var(--edge) - var(--between) / 2); }
   .closer > .disc { grid-area: 3 / 3; align-self: end; margin: 0 calc(var(--edge) - .25 * var(--unit)) calc(var(--under) + .875 * var(--unit)) 0; }

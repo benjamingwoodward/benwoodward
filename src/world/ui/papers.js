@@ -54,17 +54,28 @@ export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, 
       sheet.focus({ preventScroll: true });
     }
     hud.toggleAttribute('data-map', !!which);
+    if (!which && inside) giveBack(back);              // before anybody hears of it, because the step back in the history keeps what has the focus then, see lib/back.ts
     if (was && which && over(was) !== over(which)) tell(over(was), false);
     tell(over(which ?? was), !!which);
-    if (which || !inside) return;
+  }
+  function giveBack(back) {
     rest();
     if (back) queueMicrotask(() => { if (hud.dataset.state === 'drive') opener?.focus({ preventScroll: true }); });          // the word "Map" can only take it when it can be seen again. After a jump it is about to go
   }
 
+  /** The Tab key goes around on the paper, because everything else lies under it. */
+  function goAround(event) {
+    const words = [...sheets[on].querySelectorAll('button, a, [tabindex="0"]')].filter(word => word.tabIndex >= 0 && word.getClientRects().length && getComputedStyle(word).visibility === 'visible'), here = words.indexOf(document.activeElement);
+    if (event.shiftKey ? here > 0 : here >= 0 && here < words.length - 1) return;          // the browser knows the way
+    event.preventDefault();
+    words.at(event.shiftKey ? -1 : 0)?.focus();
+  }
   // The keys that steer the car turn the pages of a paper, so the car must not hear of them. The two that drive take the paper away, see hud.js.
   function keydown(event) {
     const { code, ctrlKey, metaKey, altKey } = event, step = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[code];
-    if (!on || !step || ctrlKey || metaKey || altKey) return;
+    if (!on || ctrlKey || metaKey || altKey) return;
+    if (code === 'Tab') goAround(event);
+    if (!step) return;
     event.stopPropagation();
     event.preventDefault();
     if (on === 'map') chart.step(step); else (on === 'passport' ? book : page)?.turn(step);

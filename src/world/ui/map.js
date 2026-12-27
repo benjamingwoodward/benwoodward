@@ -158,7 +158,7 @@ export function makeMap(hud, { line, early } = {}) {
   for (const type of ['pointerleave', 'pointercancel']) island.addEventListener(type, () => { pressed = false; light(null); });
   const placeOf = ({ target }) => target.closest('[data-jump]')?.dataset.jump ?? null;
   for (const list of [tale, beside]) {
-    for (const type of ['pointerover', 'focusin']) list.addEventListener(type, event => light(placeOf(event)));
+    for (const type of ['pointerover', 'pointermove', 'focusin']) list.addEventListener(type, event => { if (event.pointerType !== 'mouse' || event.movementX || event.movementY) light(placeOf(event)); });          // here too
     for (const type of ['pointerleave', 'focusout']) list.addEventListener(type, () => light(null));
     list.addEventListener('click', event => event.preventDefault());          // the same links lead to the written story where nobody can drive
   }
