@@ -59,6 +59,7 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
   floors.sort((a, b) => a.high - b.high);
   const shape = land.map(points => points.map(here));
 
+  const thin = clamp((scale / .3) ** .4, .5, 1.2);     // on a small plan lines that are close to the eye would be too thick for it
   let stands = 0;                                      // how much of its height the land has now
   const rises = since => since >= RISES ? 1 : since > 0 ? over(since / RISES) : 0;
   /** Adds the part of a line to the path that has been drawn, but not longer ago than that. */
@@ -85,7 +86,7 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
   return (t, large) => {
     if (t < LANDS) return null;
     stands = 1 - soft(part(t, ...LIES));
-    const color = haze(), earth = haze('42,98,200'), wider = wide => wide * pen * (wide > 1 ? max(1, mix(1, large, .8)) : 1);
+    const color = haze(), earth = haze('42,98,200'), wider = wide => wide * pen * (wide > 1 ? max(1, mix(1, large, .8 * min(thin, 1))) : 1);
     fill(t < ENDS - .2 ? earth : LAND, .24 * soft(part(t, LANDS + .3, ENDS - .2)), () => { for (const points of shape) { points.forEach(([x, y], i) => { if (put(x, y, lift(x, y))) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); } });
     if (stands > 0) for (const { p, up, from, to } of floors) fill(earth, .2 * stands * soft(part(t, from, to + .1)), () => {          // sheet upon sheet
       const z = stands * rises(t - up[0]);
@@ -107,7 +108,7 @@ export function makeIsland({ lines, land, way, relief: [columns, digits], box },
         ctx.strokeStyle = lamp; ctx.globalAlpha = dim * fresh;
         for (const { wide, all, warm } of groups.values()) if (!warm) { ctx.lineWidth = wider(wide) * 1.3; draw(all.filter(({ sides: [[x0, x1], [y0, y1]] }) => u > x0 - reach && u < x1 + reach && v > y0 - reach && v < y1 + reach), t); }
       }
-      shining(() => { for (const { all, warm } of groups.values()) if (warm) for (const [w, s, longest, c] of [[7, .16, .3, EMBER], [3, .4, .5, EMBER], [1.8, .9, .34, WARM], [1.6, 1, .1, HOT]]) { ctx.strokeStyle = c; ctx.lineWidth = w * max(1, mix(1, large, .6)); ctx.globalAlpha = s * fresh; draw(all, t, longest); } });
+      shining(() => { for (const { all, warm } of groups.values()) if (warm) for (const [w, s, longest, c] of [[7, .16, .3, EMBER], [3, .4, .5, EMBER], [1.8, .9, .34, WARM], [1.6, 1, .1, HOT]]) { ctx.strokeStyle = c; ctx.lineWidth = w * thin * max(1, mix(1, large, .6)); ctx.globalAlpha = s * fresh; draw(all, t, longest); } });
       const dies = t > RUNS[1] ? exp((RUNS[1] - t) * 7) : 1, r = 1 / large ** .5;
       for (let i = 4; i--;) glow(onRoad(t - i * .035), (90 - i * 12) * r, (.6 - i * .1) * dies, .6);
       glow(onRoad(t), 24 * r, dies, 1, 1);
