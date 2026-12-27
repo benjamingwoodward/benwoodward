@@ -106,6 +106,7 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {})
       const share = small ? .5 : 1;
       kept.setSize(Math.max(Math.round(picture.width * share), 1), Math.max(Math.round(picture.height * share), 1));
       draw(keep, kept);
+      renderer.setRenderTarget(null);
       wiping.value.set(0, wiping.value.y + 1);
     },
     /** Less light where words stand, see shade.js. */
