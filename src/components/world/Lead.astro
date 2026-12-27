@@ -95,6 +95,7 @@ const { starts } = Astro.props;
       var canvas = document.createElement("canvas"), all, screen;
       canvas.className = "alive";
       film = { canvas: canvas, began: 0, moves: [] };
+      size = drawing.offsetWidth + " " + drawing.offsetHeight;          // the observer below calls once at the start, and the worker should not begin twice
       try {
         all = places();
         if (!all) throw 0;                             // nobody sees it
@@ -117,7 +118,7 @@ const { starts } = Astro.props;
       film.moves = [paper.animate([{ opacity: 0 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }], how), film.canvas.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], how)];
       paper.style.visibility = "visible";
       film.moves[0].onfinish = finish;
-      together(film.moves, performance.now() - at);
+      together(film.moves, at);
     }
     /** It is over, or somebody goes on without it. */
     function leave() {
@@ -139,10 +140,13 @@ const { starts } = Astro.props;
     /** It cannot be done that way after all. */
     function fails() { lay(); begin(0); }
 
-    /** Sets everything to this moment, in milliseconds: these animations, and the pencil on the road that begins when they end. */
-    function together(all, at) {
-      [].forEach.call(drawing.parentNode.querySelectorAll(".part, .part svg, .spot, .spot svg"), function (one) { if (one.getAnimations) one.getAnimations().forEach(function (hand) { hand.currentTime = at; }); });
-      all.forEach(function (move) { move.currentTime = at; });
+    /**
+     * Lets everything begin at the same moment of the clock of the page, in milliseconds: these animations, the pencil on the road that begins when they end, and the ticks around the
+     * button. ui/opening.js goes by the hand that is furthest. Only the start is exact: whoever sets currentTime instead loses what a busy page needs until its next picture.
+     */
+    function together(all, since) {
+      [].forEach.call(drawing.parentNode.querySelectorAll(".part, .part svg, .spot, .spot svg, .lit i i"), function (one) { if (one.getAnimations) one.getAnimations().forEach(function (hand) { hand.startTime = since; }); });
+      all.forEach(function (move) { move.startTime = since; });
     }
 
     /** Lets everything move, from this moment on, in milliseconds. */
@@ -157,7 +161,7 @@ const { starts } = Astro.props;
       }
       moves = [paper, lead, line, pencil].map(function (one, k) { return one.animate(frames[k], { duration: LEAD * 1000, fill: "both" }); });
       moves.push(pencil.animate([{ opacity: 0 }, { opacity: 0, offset: APPEARS / LEAD }, { opacity: 1, offset: BEGINS / LEAD }, { opacity: 1 }], LEAD * 1000));
-      together(moves, at);
+      together(moves, performance.now() - at);
       if (rests) moves.forEach(function (move) { move.pause(); });
       moves[0].onfinish = finish;
     }

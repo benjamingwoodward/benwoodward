@@ -4,7 +4,7 @@ import { EMBER, HOT, K, LAND, WARM, X, Y, clamp, ctx, fill, glow, mix, over, par
 import { haze, lift } from './sheet.js';
 import { ENDS, LANDS, LIES, RUNS } from './times.js';
 
-const { ceil, exp, floor, hypot, max, min, round, sqrt } = Math;
+const { ceil, exp, floor, hypot, max, min, sqrt } = Math;
 const CELL = 20;                                       // pixels, for when the light reaches a point
 const STEP = 24;                                       // pixels: a line has a point at least this often, so that it can follow the land
 const RISES = .42;                                     // seconds that the land needs to rise under a line
