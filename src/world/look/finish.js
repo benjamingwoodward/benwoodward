@@ -1,20 +1,21 @@
 // The last step: a soft glow around the brightest paint, the weave of the canvas, a gentle grade, and less light where words stand.
 import * as T from 'three';
 import { drawable, smaller } from './drawable.js';
+import { GRADED, MISTY } from './grade.js';
 import { makeShade, SHADED } from './shade.js';
 
 const WIPES = .62, SLOW = 1 / 24;                      // seconds that the brush needs for a whole picture, and the longest step of it: a new scene may need a moment for its first picture
 
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-/* Keeps only what is brighter than paint can be: lamps and windows. A pixel that is "not a number" counts as black, or the glow would spread it over the whole picture.
+/* Keeps what is brighter than paint can be, lamps and windows, and a little of all light for the mist, see grade.js. A pixel that is "not a number" counts as black, or the glow would spread it over the whole picture.
    The test for that looks at the bits, because Safari's compiler removes every other one. */
-const BRIGHT = /* glsl */`
+const BRIGHT = /* glsl */`${MISTY}
 uniform sampler2D uPicture; uniform vec2 uPixel; uniform float uFlat; varying vec2 vUv;
 vec3 sane(vec3 c) { return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec3(0x7f800000u))) ? vec3(0.) : c; }
 void main() {
   vec3 c = vec3(0.);
-  for (int i = 0; i < 4; i++) c += max(min(sane(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb), 6.) - .92 - uFlat, 0.) * .25;
+  for (int i = 0; i < 4; i++) c += misty(min(sane(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb), 6.), uFlat) * .25;
   gl_FragColor = vec4(c, 1.);
 }`;
 const BLUR = /* glsl */`
@@ -27,19 +28,21 @@ void main() {
   }
   gl_FragColor = vec4(c * .82, 1.);
 }`;
-/* The picture with the glow of its lamps, as light. */
-const LIT = /* glsl */`
-uniform sampler2D uPicture, uGlow; varying vec2 vUv;
+/* lit: the picture with the glow of its lamps, as light. shown: the same in the colors of the screen, with the grade of its hour. */
+const LIT = /* glsl */`${GRADED}
+uniform sampler2D uPicture, uGlow; uniform float uFlat; varying vec2 vUv;
 vec3 lit(vec2 uv) {
   vec3 c = texture2D(uPicture, uv).rgb;
   float most = max(c.r, max(c.g, c.b)); if (most > 1.) c = mix(c / most, vec3(1.), min((most - 1.) * .10, .5));             /* a golden window stays golden */
   /* lamps glow golden, cold lights keep their color */
-  vec3 glow = texture2D(uGlow, uv).rgb; return c + glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001)));
-}`;
-const KEEP = `${LIT} void main() { gl_FragColor = vec4(min(lit(vUv), 8.), 1.); }`;
-const LAST = /* glsl */`${SHADED}${LIT}
-uniform sampler2D uBefore; uniform vec2 uSize, uWipe; uniform float uFlat;
+  vec3 glow = texture2D(uGlow, uv).rgb; return c + glow * mix(vec3(.8), vec3(.9, .56, .32), smoothstep(-.05, .15, (glow.r - glow.b) / (glow.r + glow.b + .001))) * (1. - .85 * min(most, 1.));
+}
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+vec3 shown(vec2 uv) { return graded(toSRGB(clamp(lit(uv), 0., 1.)), 1. - uFlat); }`;
+/* At a cut the light jumps to another hour, so the picture before is kept with the grade that it had. */
+const KEEP = `${LIT} void main() { gl_FragColor = vec4(shown(vUv), 1.); }`;
+const LAST = /* glsl */`${SHADED}${LIT}
+uniform sampler2D uBefore; uniform vec2 uSize, uWipe;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 /* A broad brush paints this picture over the one before, in two coats of long strokes. uWipe: how far it has come, 0 to 1, and a number that makes every time different.
    x: is it here already? y: how much lighter or darker the wet paint is right behind the bristles. */
@@ -55,29 +58,29 @@ vec2 wiped(vec2 uv) {
   return vec2(max(here, step(.97, uWipe.x)), wet);
 }
 void main() {
-  vec3 c = lit(vUv); vec2 p = vUv * uSize, q = vUv - .5;
-  if (uWipe.x < 1.) { vec2 w = wiped(vUv); c = mix(texture2D(uBefore, vUv).rgb, c * (1. + w.y), w.x); }
+  vec3 c = shown(vUv); vec2 p = vUv * uSize, q = vUv - .5;
+  if (uWipe.x < 1.) { vec2 w = wiped(vUv); c = mix(texture2D(uBefore, vUv).rgb, c * (1. + .45 * w.y), w.x); }
   float grain = hash(floor(p / 1.5)) - .5, weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + grain * .5;
-  c = clamp(toSRGB(clamp(c, 0., 1.)) * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
+  c = clamp(c * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
   gl_FragColor = vec4(shaded(c, vUv, grain / 255.), 1.);
 }`;
 
 /**
  * Draw the scene into `picture`, then call show(). uFlat: a uniform, 1 while the picture has to equal the sheet of paper on the page exactly, see drawing/sheet.js. Then nothing glows.
  * wipe(): the next picture is painted over the last one, for hidden cuts in a film.
- * samples: how often the edges of a pixel are looked at. small: the picture takes about half the memory, if the card can do that.
+ * grade: the uniforms of grade.js. samples: how often the edges of a pixel are looked at. small: the picture takes about half the memory, if the card can do that.
  */
-export function makeFinish(renderer, uFlat, { samples = 4, small = false } = {}) {
+export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade = {} } = {}) {
   const target = (options = {}) => new T.WebGLRenderTarget(8, 8, { ...drawable(renderer), depthBuffer: false, ...options });
   // nobody reads the depth of the finished picture, so it is not worked out from the samples
   const picture = target({ ...(small && smaller(renderer, samples) || drawable(renderer, samples)), depthBuffer: true, resolveDepthBuffer: false });
   const kept = target(), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() }, shade = makeShade();
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
-  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat });
+  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat, ...grade });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
   let full = false;                                    // is there a picture in the big target?
-  const wiping = { value: new T.Vector2(1, 0) }, keep = pass(KEEP, { uPicture: { value: picture.texture }, uGlow: { value: a.texture } });
-  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uBefore: { value: kept.texture }, uWipe: wiping, uSize: size, uFlat, ...shade.uniforms });
+  const wiping = { value: new T.Vector2(1, 0) }, keep = pass(KEEP, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uFlat, ...grade });
+  const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uBefore: { value: kept.texture }, uWipe: wiping, uSize: size, uFlat, ...grade, ...shade.uniforms });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);

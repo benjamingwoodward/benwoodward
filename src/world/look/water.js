@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { DAB } from './brushes.js';
 import { CELL, define, enough, Field } from './field.js';
+import { GUSTS } from './air/wind.js';
 import { GLINTS, makeGlints } from './glints.js';
 import { BRUSH } from './materials.js';
 import { CORNER } from './shapes.js';
@@ -10,8 +11,10 @@ import { PLACE } from './strokes.js';
 const { long, soft, dry } = BRUSH;
 
 /** What water looks like. Works in both kinds of shader. */
-export const WATER = /* glsl */`
-uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShineY, uCalm, uPath;
+export const WATER = /* glsl */`${GUSTS}
+uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrored, uShineY, uPath;
+/* A gust ruffles the water, and ruffled water mirrors less of the bright sky. Dark patches run over it with the wind, and between them it lies smooth and a little lighter. */
+float ruffled(vec2 p) { return 1. - .20 * gust(p); }
 /* What the water mirrors at P (see reflection.js for the picture). wave: how far it is bent, in parts of the picture. Where no land shows in the water it is only the sky.
    A painter's trick: near a bank reflections are pressed together, so that whole houses and their windows fit into a narrow river. */
 vec3 mirrored(vec3 P, vec2 wave, float blur) {
@@ -118,7 +121,7 @@ void main() {
   }
   if (uGold > 0.) c = mix(c, openSea(P, q), uGold);
   c = mix(c, gold ? mix(vec3(1., .33, .07), mix(vec3(1., .52, .08), vec3(1., .75, .36), step(.6, q.w)), step(.25, q.w)) : vec3(.42, .15, .27), gold ? .9 : .45 * shine);
-  c = shallow(mix(c * (.88 + .22 * swell), shining(q.x), .85 * path.x), coast); c = gilded(turnHue(c, (q.w - .5) * .22, 1.12), P, q.z);
+  c = shallow(mix(c * (.88 + .22 * swell) * ruffled(p), shining(q.x), .85 * path.x), coast); c = gilded(turnHue(c, (q.w - .5) * .22, 1.12), P, q.z);
   vC = c; vC2 = turnHue(c, (r.w - .5) * .5, 1.1) * (.84 + .34 * q.z);
   relief(P, N, D, S, .3, .4, c); vDry = .30 + .25 * r.y + away * .5;
 }`;
@@ -131,7 +134,7 @@ void main() {
   if (here > 0.) {
     if (open < 1.) {
       vec2 q = vP.xz * .7 + uTime * vec2(.04, .07), r = vec2(noise(q * 1.3) - .5, noise(q * 1.7 + 9.) - .5);
-      near = waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80;
+      near = waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80 * ruffled(vP.xz);
     }
     if (open > 0.) far = openSea(vP, vec4(.5));
     c = mix(c, shallow(mix(near, far, open), coast), here);

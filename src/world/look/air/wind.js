@@ -5,6 +5,18 @@ const WAY = new T.Vector3(.88, 0, -.47);               // from the sea in the we
 const BREEZE = .5, GUST = 2.1;                         // m/s
 const JUMP = 60;                                       // a camera that is faster than this did not fly, it was put somewhere else
 
+/**
+ * For any shader. A gust is a wave that runs over the land: grass lies down in it and shows its pale side, plants bend further, water gets darker. 1 in the middle
+ * of a wave, a little less than 0 between two of them. It is made of a few sines, so everything can afford it, and it travels with uDrift, so it never jumps.
+ */
+export const GUSTS = /* glsl */`
+uniform vec3 uDrift, uLean; uniform float uCalm; const vec2 WINDWARD = vec2(${WAY.x.toFixed(3)}, ${WAY.z.toFixed(3)});
+float gust(vec2 p) {
+  p -= uDrift.xz * 3.4; float along = dot(p, WINDWARD), across = dot(p, vec2(-WINDWARD.y, WINDWARD.x));
+  float wave = .62 * sin(along * .25 + 1.7 * sin(across * .073 + 2.) + .6 * sin(across * .21)) + .38 * sin(along * .11 - across * .047 + 1.);
+  return (smoothstep(.12, .95, wave) - .35 * smoothstep(-.1, -.9, wave)) * min(.35 + .42 * length(uLean.xz), 1.2) * (1. - uCalm);
+}`;
+
 export function makeWind({ U }) {
   const eye = new T.Vector3(), way = new T.Vector3(), rush = new T.Vector3();
   let known = false;

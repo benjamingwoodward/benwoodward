@@ -33,6 +33,7 @@ void main() {
     len = .11; wid = .055; brush = ${float(BRUSH.dab)}; much *= (1. - u * u) * .85;
   }
   float dist = distance(P, cameraPosition); if (dot(P - cameraPosition, uAhead) < 0.) return;
+  much *= smoothstep(1.5, 5., dist); if (much <= .01) return;                               /* a drop right before the lens would be a gray bar across the picture */
   wid = max(wid, 2.1 * uPixel * dist / uPx); len = max(len, wid * 1.2);
 
   /* the light of the sky on water, always a little lighter than what is behind it */
