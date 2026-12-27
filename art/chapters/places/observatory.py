@@ -78,34 +78,34 @@ with K.at(*C, 43, 9):
             for s in (1, -1): K.box(.16, .82, .34, at=(s * .44, 0, .26), col='falu2', m='cloth', b=.06)
         K.cyl(.02, 1.7, at=(-4.75, .75, .06), col='char', n=6, b=0); K.cyl(.24, .26, at=(-4.75, .75, 1.62), r2=.14, col='lamp', n=14, b=0, glow=1); K.cyl(.16, .03, at=(-4.75, .75, .06), col='char', n=12, b=0)
         # the desk: above it the sheet drawn as a child, on it the next one
-        DX = 3.35; K.panel('photo:drawing', 1.56, 1.17, (DX, D / 2 - .235, 1.86), glow=.45); 
+        DX = 3.35; K.panel('photo:drawing', 1.56, 1.17, (DX, D / 2 - .235, 1.86), glow=.22); 
         for a, b, w, h in ((0, .625, 1.72, .06), (0, -.625, 1.72, .06), (.83, 0, .06, 1.3), (-.83, 0, .06, 1.3)): K.box(w, .06, h, at=(DX + a, D / 2 - .22, 1.86 + b), mid=True, col='oak', m='wood', b=0)
         for x in (-.82, .82):
             for y in (1.30, 2.05): K.box(.07, .07, .68 if y < 2 else 1.1, at=(DX + x, y, .06), col='char', m='metal', b=0)
         with K.at(DX, 1.66, .98, rx=24):
-            K.box(1.9, 1.0, .05, at=(0, 0, -.05), col='oak', m='wood', b=.01); K.box(1.56, .88, .012, col='paper', b=0, sub=.3)
+            K.box(1.9, 1.0, .05, at=(0, 0, -.05), col='oak', m='wood', b=.01); K.box(1.56, .88, .012, col='paper', b=0, m='sign')
             wash = [(-.36, -.13), (-.24, .13), (-.16, .26), (.06, .33), (.16, .24), (.30, .31), (.47, .24), (.62, .10), (.55, -.08), (.60, -.22), (.38, -.31), (.24, -.20), (.08, -.30), (-.10, -.24), (-.26, -.24)]
-            K.mesh([(x, y, .018) for x, y in wash], [tuple(range(len(wash)))[::-1]], col='#b4cfe2', smooth=0, keep=True)                                      # the next island, still flat: a wash of blue
-            def stroke(points, w=.013, z=.026):
+            K.mesh([(x, y, .020) for x, y in wash], [tuple(range(len(wash)))[::-1]], col='#86b4d8', smooth=0, keep=True, m='sign')                                      # the next island, still flat: a wash of blue
+            def stroke(points, w=.016, z=.038):
                 """One line of the pencil on the sheet, as a flat ribbon. Its triangles are in the order in which it is drawn."""
                 P_ = [np.array(p, float) for p in points]
                 for a, b in zip(P_, P_[1:]):
                     d = b - a; n = np.array([-d[1], d[0]]) / (np.linalg.norm(d) + 1e-9) * w / 2; d = d / (np.linalg.norm(d) + 1e-9) * w * .3
-                    K.mesh([(*(a - d + n), z), (*(a - d - n), z), (*(b + d - n), z), (*(b + d + n), z)], [(0, 1, 2, 3)], col='#2f4f9a', smooth=0, keep=True, m='sign')
+                    K.mesh([(*(a - d + n), z), (*(a - d - n), z), (*(b + d - n), z), (*(b + d + n), z)], [(0, 1, 2, 3)], col='#1f3a86', smooth=0, keep=True, m='sign')
             arc = lambda x, y, r, a, b, n=5: [(x + r * math.cos(math.radians(a + (b - a) * i / n)), y + r * math.sin(math.radians(a + (b - a) * i / n))) for i in range(n + 1)]
             with K.part('sketch', 0, 0, 0):
                 stroke(wash + wash[:1])                                                                                                                       # the coast
                 stroke([(-.18, .02), (-.05, .20), (.02, .12), (.10, .22), (.24, .02)]); stroke([(-.01, .15), (.02, .10), (.05, .15)], .010)                      # two mountains
                 for x, y, w in ((.27, -.06, .09), (.40, -.03, .08), (.33, .08, .07)): stroke([(x, y + w * .7), (x, y), (x + w, y), (x + w, y + w * .7), (x + w / 2, y + w * 1.15), (x, y + w * .7), (x + w, y + w * .7)], .010)      # three houses
                 stroke([(-.34, -.12), (-.18, -.14), (-.02, -.10), (.10, -.14), (.22, -.10), (.30, -.10)]); stroke([(.50, .04), (.50, .13)], .010); stroke(arc(.50, .17, .045, -90, 270, 8), .010)      # a road, and a tree
-                for i in range(6): x, y = -.74 + i * .062, -.36 + i * .036; stroke([(x, y), (x + .040, y + .023)], .016)                                       # and the first pieces of a way to it
+                for i in range(5): x, y = .755 - i * .036, -.425 + i * .040; stroke([(x, y), (x - .023, y + .026)], .016)                                       # and the first pieces of a way to it
             K.act('sketch', 'free')
         K.cyl(.055, .13, at=(DX + .82, 2.12, 1.24), col='white', n=10, b=0); K.box(2.36, .24, .07, at=(DX - .23, 2.16, 1.19), col='oak', m='wood', b=0)
-        K.box(.07, .07, .62, at=(DX - 1.06, 2.2, 1.24), col='char', b=0); K.cyl(.19, .24, at=(DX - 1.06, 2.12, 1.76), r2=.09, col='lamp', glow=1, n=10, b=0); K.lamp(DX - .8, 1.2, 1.9, r=5, p=1.4); K.lamp(DX + .5, 1.1, 2.2, r=4.5, p=1.0)
-        with K.at(DX - .10, .78, .06, 180):                                                                  # still drawing: the arm with the pencil is a part of its own, see src/world/places/observatory.js
-            f = people.Figure(K, pose='leans', **{**blocks.YOU, 'top': 'sweater', 'trousers': '#46557f'}, hands=((-.14, -.48, .90), (.17, -.45, .88))); f.draw(skip=('right arm',)); f.flush(); J = [float(v) for v in f.shoulder(-1)]
-            with K.part('draws', *J), K.at(*(-v for v in J)): f.arm(-1); f.holds('pencil', -1); f.flush()
-            K.act('draws', 'free')
+        K.box(.07, .07, .62, at=(DX - 1.06, 2.2, 1.24), col='char', b=0); K.cyl(.19, .24, at=(DX - 1.06, 2.12, 1.76), r2=.09, col='lamp', glow=1, n=10, b=0); K.lamp(DX - .8, 1.2, 1.9, r=5, p=1.2); K.lamp(DX + .5, 1.1, 2.2, r=4.5, p=.72)
+        with K.at(DX - .44, .80, .06, 180):                                                                  # still drawing: the arm with the pencil is a part of its own, see src/world/places/observatory.js
+            f = people.Figure(K, pose='leans', **{**blocks.YOU, 'top': 'sweater', 'trousers': '#46557f'}, hands=((-.34, -.50, .95), (.20, -.44, .87))); f.draw(skip=('right arm',)); f.blob(f.shoulder(1) - (0, 0, .012), f.Rc, .076, .070, .072, f.col, 9, 5); f.flush(); J = [float(v) for v in f.shoulder(-1)]
+            with K.part('draws', *J), K.at(*(-v for v in J)): f.arm(-1); cap = f.pieces[0][0]; cap[:7] += (np.array(J) - cap[:7].mean(0)) * .85; f.blob(np.array(J), f.Rc, .077, .077, .077, f.col, 10, 6); f.holds('pencil', -1); tip = [float(v) for v in f.pieces[-1][0][-5:].mean(0)]; f.flush()
+            K.act('draws', 'free'); K.spot('tip', *tip)                                                                                                     # where the pencil touches the paper
         with K.at(DX + .95, .35, .06, 140): K.box(.44, .42, .05, at=(0, 0, .44), col='walnut', m='wood', b=.01); K.box(.44, .05, .5, at=(0, .2, .46), rot=(-6, 0, 0), col='walnut', m='wood', b=.01); [K.box(.04, .04, .44, at=(x, y, 0), col='char', b=0) for x in (-.18, .18) for y in (-.17, .17)]
         K.box(4.6, 1.9, .02, at=(-1.2, -.5, .06), col='terracotta', m='cloth', b=0)
     K.box(1.0, .84, 5.0 - FLOOR + .9, at=(1.9, 3.03, -.9), col='granite', m='stone', b=.05, seg=1); K.box(1.12, .96, .12, at=(1.9, 3.03, 4.66), col='char', b=.02)      # chimney, 5 m: the rock stays higher

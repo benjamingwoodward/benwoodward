@@ -158,7 +158,7 @@ for x, y, w, d, h, nx, nz in ((-15.2, 50.6, 3.4, 5.0, 7.4, 3, 6), (-18.9, 49.2, 
                     if (i * 7 + j * 3 + rz // 90) % 5: K.window(-W / 2 + (i + .5) * W / n, .75 + j * (h - .9) / nz, W / n * .52, (h - .9) / nz * .62, -D / 2 - .02, 'office', .9, spill=.15)
 K.lamp(-17, 54.4, T + 2, 8, p=.5)
 for x, y, w, d in ((-15.2, 50.6, 3.4, 5.0), (-18.9, 49.2, 2.6, 5.6), (-22.0, 50.4, 2.4, 4.4), (-16.6, 45.2, 5.4, 3.0), (-21.6, 45.6, 3.0, 3.4)): K.solid(x, y, w, d, z=T)
-with K.at(-15.2, 53.12, T, 180): K.cyl(1.05, .22, (0, .02, 1.5), (90, 0, 0), 'silver', n=24, b=.02); K.cyl(.32, .16, (0, -.18, 1.5), (90, 0, 0), DARK, n=12, b=0); [K.box(1.5, .06, .08, (0, -.26, 1.46), (0, a, 0), DARK, b=0) for a in (0, 60, 120)]
+with K.at(-15.2, 53.12, T, 180): K.cyl(1.05, .22, (0, .02, 1.5), (90, 0, 0), 'silver', n=18, b=.02); K.cyl(.32, .16, (0, -.18, 1.5), (90, 0, 0), DARK, n=12, b=0); [K.box(1.5, .06, .08, (0, -.26, 1.46), (0, a, 0), DARK, b=0) for a in (0, 60, 120)]
 
 # ------------------------------------------------------------------ 5 the first shop again, twice as large in every direction: STOREFRONT
 with K.at(SX, SY, T, ST):
@@ -205,7 +205,7 @@ K.solid(LX - 3.8, LY, .5, 6.2, h=4, z=T); K.solid(LX, LY - 2.7, 7.6, .8, h=4, z=
 K.box(9.0, 7.2, .34, (LX, LY, T + 3.9), col=CON, b=.03); K.box(8.0, 6.2, .22, (LX, LY, T + .02), col=CON2, b=.02); K.box(.3, 6.2, 3.7, (LX - 3.8, LY, T + .2), col=CON, b=0)
 for x, y in [(3.7, q) for q in (-2.8, 0, 2.8)] + [(q, s) for q in (-1.2, 1.25) for s in (-2.8, 2.8)]: K.box(.12, .12, 3.7, (LX + x, LY + y, T + .2), col=DARK, b=0)
 K.box(5.4, 1.15, .12, (LX + .2, LY - .4, T + 1.05), col='oak', b=.02); [K.box(.1, 1.0, .85, (LX + .2 + s * 2.4, LY - .4, T + .2), col=DARK, b=0) for s in (-1, 1)]; K.box(6.6, .7, .9, (LX + .2, LY - 2.5, T + .2), col=CON2, b=.01)
-K.cyl(.36, 1.5, (LX + 2.7, LY - 2.45, T + 1.1), col='signal', n=16, b=0, m='led', glow=.6); K.cyl(.42, .12, (LX + 2.7, LY - 2.45, T + 2.6), col='white', n=16, b=0)       # Pureflow, finished, in the window
+K.cyl(.36, 1.5, (LX + 2.7, LY - 2.45, T + 1.1), col='signal', n=12, b=0, m='led', glow=.6); K.cyl(.42, .12, (LX + 2.7, LY - 2.45, T + 2.6), col='white', n=12, b=0)       # Pureflow, finished, in the window
 for i, (c, h) in enumerate((('white', .34), ('orange', .5), ('blue', .28), ('silver', .62))): K.box(.5, .42, h, (LX - 2.4 + i * 1.05, LY - 2.45, T + 1.1), col=c, b=.01)
 with K.at(LX - .9, LY - .4, T + 1.17, -35):               # the small twin of the robot arm, as Ben built it: blue pipe, white claw
     K.cyl(.26, .14, col=DARK, n=12, b=0); K.tube([(0, 0, .1), (0, 0, .85)], .07, col='#2f96dc', n=7); K.tube([(0, 0, .85), (0, -.5, 1.35)], .06, col='#2f96dc', n=7); K.tube([(0, -.5, 1.35), (0, -.85, 1.05)], .05, col='#2f96dc', n=7); K.box(.2, .16, .16, (0, 0, .78), col=DARK, b=0); K.box(.18, .15, .15, (0, -.5, 1.28), col=DARK, b=0); [K.box(.04, .08, .3, (s * .09, -.88, .78), (0, s * 14, 0), 'white', b=0) for s in (-1, 1)]
@@ -312,7 +312,7 @@ for a, b in (((-13.0, 63.3, T + 6.3), (-12.4, 73.9, 37.7)), ((-23.4, 60.6, H + 5
 CX, CY = -4.6, 73.0; CZ = float(ground(CX, CY)) + 3.7
 K.cyl(.17, .5, (CX, CY, CZ - 3.7), col=DARK, n=8, b=0, r2=.10); K.cyl(.075, 3.0, (CX, CY, CZ - 3.4), col=DARK, n=8, b=0); K.solid(CX, CY, .4, h=4, z=CZ - 3.7)
 with K.at(CX, CY, CZ, 90, k=.84):
-    K.cyl(.88, .34, col='teal', rot=(90, 0, 0), n=24, b=.03, seg=1, mid=True)
+    K.cyl(.88, .34, col='teal', rot=(90, 0, 0), n=18, b=.03, seg=1, mid=True)
     for rz in (0, 180):
         with K.at(rz=rz): K.cyl(.76, .03, (0, -.175, 0), (90, 0, 0), 'paper', n=24, b=0, m='led', glow=.34); [K.box(.05, .02, .15, (.62 * math.sin(i * math.tau / 12), -.20, .62 * math.cos(i * math.tau / 12)), (0, i * 30, 0), DARK, b=0, mid=True) for i in range(12)]
     K.box(.08, .02, .46, (0, -.205, -.03), (0, -92, 0), DARK, b=0); K.lamp(0, -.9, 0, 5, p=.6); K.lamp(0, .9, 0, 5, p=.4)

@@ -9,13 +9,27 @@ const FAR = [['ship', .7, 1], ['ratchet', .3, 1.1], ['bell', .4, 1], ['crunch', 
 const EYE = [-87, 60, -47], NEAR = 9;                  // from where one looks back over the island, and how far away from there the notes are heard
 const TURNS = [1298, [0, 2.1, 4.2, 9.5, 11.6, 13.3]];  // the road meter from which the dome turns with the car, and the seconds of its crank
 const OPENS = 5.4;                                     // seconds after the stop: a pencil begins to scratch behind the cabin, where the bridge is
-const LINE = 15, RESTS = 5;                            // seconds: so long the pencil needs for the coast of the next island, and then it is looked at
+const LINE = 24, RESTS = 6, LIFTS = .5;                // seconds: so long the pencil needs for the next island, then it is looked at, and so long the hand is on its way to the paper
+const REACH = [.85, 1.18];                             // the arm is one piece. So much shorter or longer it may get so that the pencil stays on the paper
 const HEARS = 40, GLOWS = [3.6, 88];                   // meters from which somebody at the desk hears the horn, and the seconds in which the way is lit
 /** Where the dome looks when somebody turns it on: the workshop, the mountains, and the sea where nothing is yet (turned from where it comes to rest, in degrees). */
 const LOOKS = [-34, 22, 150, 0];
 const RAD = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t * t * (3 - 2 * t), hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** At which second the light is at a road meter. It runs like the path in the model. */
 const passes = s => { const goal = (s - FROM) / (TO - FROM); let a = 0, b = 1; for (let i = 0; i < 24; i++) { const u = (a + b) / 2; if (u * u * (3 - 2 * u) * .35 + u * .65 < goal) a = u; else b = u; } return STARTS + RUNS * a; };
+
+/** The way of the pencil, as the shoulder sees it: the middle of each triangle of the drawing, in the order in which they are drawn. */
+function wayOf(sketch, arm) {
+  const mesh = sketch.children.find(({ geometry }) => geometry?.index), points = [];
+  if (!mesh?.geometry.index.array) return points;      // the graphics card has them already
+  const { index, attributes: { position } } = mesh.geometry, into = arm.userData.rest.clone().invert().multiply(sketch.userData.rest), corner = new T.Vector3();
+  for (let i = 0; i < mesh.geometry.userData.whole; i += 3) {                                          // behind these are the shorter lists for far away
+    const middle = new T.Vector3();
+    for (let k = 0; k < 3; k++) middle.add(corner.fromBufferAttribute(position, index.getX(i + k)));
+    points.push(middle.divideScalar(3).applyMatrix4(into));
+  }
+  return points;
+}
 
 export function create(world) {
   const { car, road, place, play, look, calm, cue, clock, hand } = world;
@@ -59,9 +73,24 @@ export function create(world) {
   const lantern = () => { if (!lit()) return; dark = !dark; play('second', { at: spots.lamp, volume: 1 }); for (const one of lamp) one.level = dark ? 0 : 1; };
   const reads = () => reply('shelf', 1.6, u => flare(shelf, u, .6)) && play('pages', { at: spots.shelf, volume: .8 });
 
+  // ---------------------------------------------------------------- somebody is still drawing
+
+  /* The arm turns in the shoulder so that the tip of the pencil is where the line ends. */
+  const way = wayOf(nodes.sketch, nodes.draws), tip = world.spot('tip').clone().applyMatrix4(nodes.draws.userData.rest.clone().invert()), goal = new T.Vector3(), rest = tip.clone().normalize(), toLine = new T.Quaternion(), toWave = new T.Quaternion(), up = new T.Euler();
+  function draw(ink, seconds, rests) {
+    const n = Math.min(ink * way.length, way.length - 1.001), i = Math.floor(n), a = way[i], b = way[i + 1], leaps = a.distanceTo(b) > .1 ? 1 : 0;
+    goal.lerpVectors(a, b, n - i); goal.y += .05 * leaps * hump(n - i);                               // over to the next line it goes through the air
+    goal.lerp(tip, smooth(rests));
+    toLine.setFromUnitVectors(rest, corner.copy(goal).normalize());
+    toWave.setFromEuler(up.set(-122 * RAD, 0, 15 * RAD * Math.sin(seconds * 9), 'YXZ'));
+    arm.turn.setFromQuaternion(toLine.slerp(toWave, smooth(waves)), arm.turn.order);
+    arm.size = 1 + (clamp(goal.length() / tip.length(), ...REACH) - 1) * (1 - waves);
+  }
+  const corner = new T.Vector3();
+
   const pencil = makePencil(world);
   let time = 0, scratches = 0, inside = false, lights = 1;      // inside: somebody looks through the window. lights: how bright the car lights up the room meanwhile
-  const begins = () => { inside = true; };
+  const begins = () => { inside = true; }, watches = () => { begins(); time = LINE * .06; };                      // whoever looks over the shoulder sees the island from its first line on
   return {
     tick(dt, near) {
       time += dt;
@@ -71,8 +100,7 @@ export function create(world) {
       // The pencil goes on, all the time: the coast of the next island, over and over
       const round = time % (LINE + RESTS), draws = !calm && round < LINE;
       sketch.ink = calm ? 1 : clamp(round / LINE);
-      const move = draws ? 1 - waves : 0, on = round / LINE;
-      arm.turn.set((-122 * waves + (1.6 * Math.sin(time * 5.1) + 2.5 * Math.sin(on * 9)) * move) * RAD, (4 * Math.sin(on * 6.3) + 1.2 * Math.sin(time * 7.3)) * move * RAD, 15 * waves * Math.sin(time * 9) * RAD);
+      if (near && way.length > 1) draw(sketch.ink, time, calm ? 1 : Math.max(1 - round / LIFTS, clamp((round - LINE) / LIFTS)));
       if (draws && near && (scratches -= dt) < 0 && away(car, spots.desk) < 22) { scratches = 2.2 + 1.7 * Math.random(); play('pencil', { at: spots.desk, volume: .5, pitch: 1.1 + .2 * Math.random() }); }
       if (dark && lit()) for (const one of lamp) one.level = 0;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); one.run(u); if (u === 1) answers.delete(id); }
@@ -90,7 +118,7 @@ export function create(world) {
     things: [{ at: spots.dome, r: 3.4, touch: turns }, { at: spots.desk, r: 1.7, touch: greets }, { at: spots.shelf, r: 2.6, touch: reads }, { at: spots.lamp, r: .7, touch: lantern }],
     stands: [
       { at: new T.Vector3(-79, 43, -39.6), r: 3.3, after: 1.6, begins, view: { eye: [-75.62, 44.94, -48.23], look: [-79.72, 44.44, -51.73], lens: 44, tall: { eye: [-75.9, 44.9, -48.2], look: [-79.4, 44.5, -51.7], lens: 40 } } },      // through the window: the shelf, and there is still room on it
-      { at: new T.Vector3(-72.6, 43, -40.6), r: 3.2, after: 1.6, begins, view: { eye: [-74.86, 45.34, -49.2], look: [-74.2, 44.62, -52.5], lens: 42, tall: { eye: [-74.7, 45.4, -48.9], look: [-74.15, 44.7, -52.5], lens: 34 } } },         // and the desk, where somebody is still drawing
+      { at: new T.Vector3(-72.6, 43, -40.6), r: 3.2, after: 1.6, begins: watches, view: { eye: [-73.05, 45.5, -49.2], look: [-74.2, 44.64, -52.1], lens: 46, tall: { eye: [-73.35, 45.62, -48.9], look: [-74.2, 44.45, -52.1], lens: 56 } } },         // and the desk, where somebody is still drawing
     ],
   };
 }
