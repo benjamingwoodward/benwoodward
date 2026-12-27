@@ -8,6 +8,8 @@ import { makeChase } from './chase.js';
 import { makeDrive } from './drive.js';
 import { makeFilm, tourOf } from './film.js';
 import { glancesAlong } from './glances.js';
+import { makeIndicator } from './indicator.js';
+import { DAWN } from './look/hours.js';
 import { createLook } from './look/index.js';
 import { makeLoose } from './loose.js';
 import { makeOverview } from './overview.js';
@@ -32,11 +34,13 @@ const NEAR = 20;                                       // meters before and afte
 const SEEN = [48, 72], EXPECTS = 45;                   // meters around what the view of a place shows that are painted too, on a phone and elsewhere, and so far before the ring that begins
 const LEVEL = 2.2;                                     // meters: a car so far above or below a road is not on it. The road crosses itself twice
 const RESTS = .8, AT = 5;                              // seconds that somebody has to stand, and meters around a ring, until the camera shows the place once more
-const THERE = .85, LATE = 3;                           // by hand, a ring begins when the camera has come so far toward its view, or when the car has stood for so many seconds
+const THERE = .85, LATE = 3, READS = 4;                // by hand, a ring begins when the camera has come so far toward its view, or when the car has stood for so many seconds. If somebody is still reading, it waits for so many more
 const LEAVES = -Infinity;                              // whoever has just left a view does not want it back, until the car has moved
 const SOFT = 8, BACK = [.2, 1.6], HOLDS = 12;          // at the exit that "Drive for me" misses: in so many meters the camera comes to rest, in this time it is behind the car again, and so many meters before the exit it stays
 const DIMS = 8;                                        // meters before and after the border of a chapter in which its lamps go down
 const CALM = .34, TOP = [18, 45];                      // so much light all other lamps give once the car stands on the summit, and so many meters from there it ends
+const FADES = 30;                                      // meters before the ring where a night has gone by: from here on back it is night again
+const LENDS = 6, SLOWLY = .6;                         // whoever asks for the light of another hour gets it slowly: for so many seconds the light changes so many times as fast as usual
 const summit = chapters.at(-1);
 
 const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t;
@@ -50,14 +54,15 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
  *   clock: see clock.js. It goes on when the island has to be built again
  *   spot: where the car was left last time, { x, y, z, yaw, s }, or where it waits on the road, { s, side }, see shortcuts.js
  *   play: lets a sound be heard. sound: { hush, still, shelter, lower }, all of them see sound.js
+ *   say(text, how): puts a sentence into the picture, see ui/beats.js
  *   Everything else goes to openStage.
  */
-export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, ...options }) {
+export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, say = () => {}, ...options }) {
   const tour = calm || frugal || spot?.s > START ? null : tourOf(chapters[0]);           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
   const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
   const chase = makeChase(camera, { ground, solids, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
-  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, leftAt: () => at.s }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
+  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, leftAt: () => at.s, reads: id => island.reads(id) }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
   props.seen = chase.sees;
   look.follow?.({ drive, road });
@@ -66,7 +71,10 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const sees = ({ x, y, z }, radius, far) => chase.sees(x, y, z, radius, far), behind = makeBehind({ camera, floor: drive.floor, solids });
   clock.forget();
   const deal = chapters.find(({ id }) => id === 'market').s, copies = makeCopies({ stage, look, lamplight, sees, add: view.add, renew: view.renew }), parcel = makeParcel({ stage, look, copies, car, drive, chase, play, calm, passed: (spot?.s ?? HOME) > deal });
-  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  let borrowed = null, borrows = 0;                    // the road meter whose light a place wants to have instead, see hour in places/index.js, and seconds until the light changes at its usual pace again
+  const lend = s => { if (s !== borrowed) { borrowed = s; borrows = LENDS; } };
+  const indicator = makeIndicator({ car, model: stage.carModel, play });
+  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say, hour: lend, add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -114,7 +122,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   }
   function showPlace(dt, hands) {
     const now = ringNow(dt, hands), stand = now || auto.active ? null : life.stands(rests), shown = now ? views.get(now.id) : stand && stand.view;
-    if (now !== ring || stand !== quiet) { ring = now; quiet = stand; chase.show(shown); }
+    if (now !== ring || stand !== quiet) { if (stand && stand !== quiet) stand.begins?.(); ring = now; quiet = stand; chase.show(shown); }
     shown?.fit(size.width / size.height, now ? clock.ring(now.id)?.time ?? 0 : rests - stand.after);
   }
 
@@ -137,7 +145,16 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     });
   }
 
-  // ---------------------------------------------------------------- the light that the places themselves switch on and off
+  // ---------------------------------------------------------------- the light
+
+  const dawn = clock.since(null, DAWN.id, true), dawns = clock.meter(DAWN.id);
+  /** The road meter whose light it is. At one ring the rest of the night goes by while the car stands, see DAWN in look/hours.js. */
+  function hour() {
+    const { s } = at, t = dawn(), early = Math.min(s, dawns - DAWN.before), late = s < dawns ? mix(s, dawns + DAWN.after, smooth(dawns - FADES, dawns, s)) : Math.max(s, dawns + DAWN.after);
+    return mix(early, late, t < 0 ? +(s > dawns + DAWN.before) : calm ? 1 : smooth(0, DAWN.seconds, t));
+  }
+
+  /* The light that the places themselves switch on and off */
 
   const dims = { light: 1, dark: 0, aurora: 1, calm: 1 };
   function dim() {
@@ -152,10 +169,12 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     view.dim(dims);
   }
 
-  return {
+  const island = {
     view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, quality, film, acts, panels, views, parcel,
     /** What plays with the visitor, see toys/. The surprises of the new island are not there yet. */
     toys: null,
+    /** Set by visit.js: is somebody still reading what was said on the way to the stop of this chapter? */
+    reads: () => false,
     /** Where the car is along the main road: { s, side, distance, on }. on: false beside it, and then s is the last meter that it was on. Beyond the exit that it misses it is still at the exit. */
     get at() { return heard; },
     /** The chapter whose view is in the picture instead of the car, or null. */
@@ -187,9 +206,10 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; if (car.line === road) at = { ...at, s: car.s }; }
       at = whereabouts();
       heard = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;
-      clock.update(waits ? 0 : dt, heard, !auto.active, !held || chase.share > THERE || rests > LATE);
+      clock.update(waits ? 0 : dt, heard, !auto.active, !held || (chase.share > THERE || rests > LATE) && (calm || rests > LATE + READS || !island.reads(held.id)));
       acts.update(dt, camera.position);
       dim();
+      indicator.tick(dt);
       stage.carModel.pose(car);
       if (hands.horn && !honking) life.honk();
       honking = hands.horn;
@@ -206,16 +226,21 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       const next = chapters.find(({ s }, i) => at.s > (i ? s - EXPECTS : -1) && at.s < s + NEAR);
       if (next !== place) { place = next; if (place) { const [x, , z] = place.view.look; panels.expect({ x, z }, EXPECTS); } }
       if (ring === summit) { look.arrive('all'); return; }
-      look.arrive(car.x, car.z, place && Math.abs(place.s - at.s) < NEAR ? PLACE : at.s < START ? WIDE : PAINTED);
+      look.arrive(car.x, car.z, quiet?.paints ?? (place && Math.abs(place.s - at.s) < NEAR ? PLACE : at.s < START ? WIDE : PAINTED));
       if (!place || place === summit) return;
       const shape = size.width / size.height;
       if (looked !== shape || looks.of !== place) { looked = shape; looks = Object.assign(looksOf(place.view, shape), { of: place }); }
-      look.arrive('also', place.view.look[0], place.view.look[2], SEEN[phone ? 0 : 1], looks);
+      look.arrive('also', place.view.look[0], place.view.look[2], phone ? SEEN[0] : place.view.paints ?? SEEN[1], looks);
     },
     /** The light of the place where the car stands, at once. That takes a moment, so nobody should be looking. */
-    cut() { jumped = true; view.cut(at.s, false, true); },
+    cut() { jumped = true; view.cut(borrowed ?? hour(), false, true); },
     /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning. */
-    draw(time, dt, lands, ended) { view.draw(time, dt, at.s, jumped, lands, ended, { leaps: chase.jumped }); jumped = false; },
+    draw(time, dt, lands, ended) {
+      borrows = Math.max(borrows - dt, 0);
+      view.draw(time, dt, borrowed ?? hour(), jumped, lands, ended, { leaps: chase.jumped, haste: borrows ? SLOWLY : 1 });
+      jumped = false;
+    },
     stop() { view.stop(); },
   };
+  return island;
 }

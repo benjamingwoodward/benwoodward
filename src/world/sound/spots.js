@@ -75,6 +75,18 @@ const SNOW = {
   light: { loud: .22, far: 30, hall: .6, box: [[69, 0]], voice: 'kantele' },
   lights: { loud: .15, far: 60, hall: .7, box: [[69, 0], [74, 3], [76, 6], [78, 9], [81, 14]], voice: 'kantele' },
 };
+/** The same for the mountains, where the rock says everything once more, and for the city behind them. */
+const HEIGHTS = {
+  glacier: { loud: .34, far: 60, hall: .6, loose: true },
+  echo: { loud: .22, far: 60, hall: .95, recording: 'horn' },
+  medals: { loud: .15, far: 12, hall: .3, loose: true },
+  closing: { loud: .36, far: 60, hall: .5 },
+  honk: { loud: .17, far: 26, hall: .45, kinds: 2 },
+  cabdoor: { loud: .32, far: 16, hall: .3 },
+  pull: { loud: .26, far: 24, hall: .3 },
+  steam: { loud: .17, far: 12, hall: .25, loose: true },
+  pages: { loud: .20, far: 12, hall: .2, loose: true },
+};
 /** The same for everything to play with. Nobody meets it before the camera has landed behind the car, so it is recorded after all the rest. */
 const TOYS = {
   boing: { loud: .39, far: 10, hall: .2, loose: true, kinds: 2 },
@@ -116,7 +128,7 @@ const TOYS = {
   ice: { loud: .10, far: 25, hall: .9, loose: true, recording: 'pond' },
   twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]], timed: true },
 };
-const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...TOYS };
+const THINGS = { ...PLACES, ...CITIES, ...STREET, ...SNOW, ...HEIGHTS, ...TOYS };
 /** The names of all recordings in a table. */
 const needed = things => Object.entries(things).flatMap(([name, { recording = name, kinds, box }]) => {
   if (box) return [];
@@ -132,7 +144,7 @@ export class Spots {
   }
 
   static get names() { return [...Object.keys(THINGS), ...MORE]; }
-  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(TOYS)]; }
+  static get recordings() { return [...needed(PLACES), 'track', ...needed(CITIES), ...needed(STREET), ...needed(SNOW), ...needed(HEIGHTS), ...needed(TOYS)]; }
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {

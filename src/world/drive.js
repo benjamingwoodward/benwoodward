@@ -4,6 +4,7 @@
 // sideways as hard as the surface lets them, so it slides a little on snow and ice. Seen from the side it is a box on four springs that
 // leans, squats and dives with every push the tires give it. It always takes steps of 1/120 second, so it drives the same on every screen.
 import { makeProps } from './props.js';
+import { makeForks } from './forks.js';
 import { makeFloor, makeSolids, outline, touching } from './solids.js';
 
 export const CAR = { length: 4.35, width: 1.88, height: 1.86, base: 2.55, track: 1.55, wheel: .42 };
@@ -38,7 +39,8 @@ const SLIDE = 6;                                       // m/s: how fast it slide
 const LIFTED = 1.6, CLOSE_BY = 7;                      // meters: how high a rescue lifts the car, and how far it carries it over
 const MOUTH = 8;                                       // meters: so close to its end a side lane has reached the main road
 const WANTS = .7, STILL = 6, TOO_HIGH = 3.2;           // seconds of a pressed pedal after which whoever holds the car gives it back, so many times longer if it was pressed before that, and from this many meters above the ground not just by letting go
-const PLAIN = { grip: 1, gravity: 1, power: 1, bounce: 1, size: 1 }, MOODS = Object.keys(PLAIN);           // how the car and its world are as long as nothing else is said, see mood
+const REACH = { near: 3.2, far: .7 };                  // how far ahead the help looks where it steers: so many meters, and so many more for every m/s
+const PLAIN = { grip: 1, gravity: 1, power: 1, bounce: 1, size: 1, brisk: 1 }, MOODS = Object.keys(PLAIN);           // how the car and its world are as long as nothing else is said, see mood
 
 // Four springs carry a body that weighs 1. It sinks SAG into them when it stands still, and wobbles about 1.35 times per second.
 const SPRING = 18, SAG = GRAVITY / 4 / SPRING, DAMP_IN = .95, DAMP_OUT = 1.35;
@@ -129,6 +131,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     wheels: [wheel(), wheel(), wheel(), wheel()],
     // Where it is on the road, or on the side lane it took. line is that road or lane.
     surface: 'dirt', line: road, s: 0, side: 0,
+    // The fork it is going to take, see forks.js, or null. Its indicator blinks on that side.
+    fork: null,
     // Seconds since it left the ground, how rough it feels (0 to 1), and how deep it stands in water (meters).
     air: 0, bump: 0, wet: 0,
     // carried: somebody holds it. held: that is a toy, and not the hand that brings it back to the road. lifted: how many meters that hand holds it up. cuts: how
@@ -272,31 +276,34 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     heldTo = turned;
     hint.share = hint.ease = hint.halt = 0;
     hint.ring = null;
-    if (!help || input.exact || v < 1) { leaves = 1; return; }
+    if (!help || input.exact) { leaves = 1; forks.forget(); return; }
 
     // Everything seen in the direction the car goes along the road: how far right of the middle it is, and how far to the left it points.
     const half = line.width(spot.s) / 2, off = wrap(now.yaw + (back ? Math.PI : 0) - line.at(spot.s).yaw), way = Math.abs(off) > Math.PI / 2 ? -1 : 1;
     const aside = way * spot.side, askew = way > 0 ? off : wrap(off + Math.PI), comesBack = askew * aside > 0;
-    const close = 1 - smooth(half + .1, half + (comesBack ? 4 : 1.5), spot.distance), along = 1 - smooth(.5, 1, Math.abs(askew));
+    const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015;                              // who steers into a bend wants to follow it
+    const fork = forks.choose({ line, s: spot.s, way, steers, bends: intoBend && v > 1, dt: STEP }), toFork = fork ? forks.left(fork, spot.s) : Infinity;
+    if (v < 1) { leaves = 1; return; }
+    const close = fork ? 1 : 1 - smooth(half + .1, half + (comesBack ? 4 : 1.5), spot.distance), along = fork ? 1 : 1 - smooth(.5, 1, Math.abs(askew));
     const trust = smooth(1.2, 3.5, v) * close * along * (1 - clamp((back ? input.gas : input.brake) * 4));
     if (!trust) { leaves = 1; return; }
 
     outward = turned * aside > -.2 * half && turned ? outward + STEP : 0;
-    const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015;                              // who steers into a bend wants to follow it
     const patience = (intoBend ? 1.1 : .35) * smooth(2, 8, v);
-    leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(steers)) - leaves, -STEP / .3, STEP / .1);
+    if (fork) leaves = 0; else leaves += clamp(smooth(patience, patience + .5, outward) * smooth(.3, .7, Math.abs(steers)) - leaves, -STEP / .3, STEP / .1);
 
     // Slower before bends, before the end of the line and before a ring, as slow as passengers would like it.
-    const limit = Math.min(7 * help, under.grip * .62), left = way > 0 ? line.length - spot.s : spot.s;
+    const limit = Math.min(7 * help, under.grip * .62 * mood.brisk), left = line.round ? Infinity : way > 0 ? line.length - spot.s : spot.s;
     let bend = .002;
     for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
-    const ahead = line === road ? toRing(spot.s, way) : Infinity, pace = Math.min(Math.sqrt(limit / bend), 3.5 + left * .5, Math.sqrt(2 * EASES * ahead) - LEANS);
+    const nextRing = line === road ? toRing(spot.s, way) : Infinity, ahead = nextRing > toFork ? Infinity : nextRing;
+    const pace = Math.min(Math.sqrt(limit / bend), 3.5 + left * .5, Math.sqrt(2 * EASES * ahead) - LEANS, fork ? forks.pace(fork, toFork, REACH, limit, EASES) : Infinity);
     if (ahead < CLOSE && close * along > .5) hint.ring = spot.s + way * ahead;
 
     // Steer at a point ahead in the lane, in reverse gear with the rear axle, because that goes first. If it takes a sharper curve than the tires can do,
     // slow down too.
-    const reach = 3.2 + v * .7, room = Math.max(half - made.width / 2 - .25, 0), axle = back ? made.base / 2 : 0;
-    const goal = line.at(spot.s + way * reach, way * clamp(aside + steers * reach * .22, -room, room)), dx = goal.x - now.x + nose.x * axle, dz = goal.z - now.z + nose.z * axle;
+    const reach = REACH.near + v * REACH.far, room = Math.max(half - made.width / 2 - .25, 0), axle = back ? made.base / 2 : 0, over = reach - toFork, keeps = mix(aside, line.right ?? aside, .5);
+    const goal = over > 0 ? fork.lane.at(fork.end + fork.into * over) : line.at(spot.s + way * reach, way * clamp(keeps + steers * reach * .22, -room, room)), dx = goal.x - now.x + nose.x * axle, dz = goal.z - now.z + nose.z * axle;
     const wanted = Math.atan(2 * made.base * (dx * right.x + dz * right.z) / (dx * dx + dz * dz));
     const most = Math.atan(made.base * under.grip * .85 / Math.max(v * v, 9));
     hint.steer = clamp(wanted, -most, most);
@@ -304,7 +311,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves);
 
     // Who lets go where there is something to read wants to stay. The car comes to rest before the end of that place.
-    const here = line === road && places.find(({ from, to }) => spot.s > from && spot.s < to);
+    const here = line === road && !fork && places.find(({ from, to }) => spot.s > from && spot.s < to);
     if (here) hint.halt = trust * Math.min(v * v / 2 / (way > 0 ? here.to - spot.s : spot.s - here.from), SETTLES);
   }
 
@@ -490,13 +497,24 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   /** Keeps track of the road and the surface. */
   function whereabouts() {
     spot = line.nearest(now.x, now.z, spot.s);
-    if (spot.distance > line.width(spot.s) / 2 + .6) { // maybe it took a side lane, or came back from one
+    if (forks.taken) turnsOff(forks.taken);
+    else if (spot.distance > line.width(spot.s) / 2 + .6) { // maybe it took a side lane, or came back from one
       const other = road.closest(now.x, now.z);
       if (other.line !== line && other.distance < other.line.width(other.s) / 2 + .2) { line = other.line; spot = other; }
     } else if (!air && wet < .2) { home.line = line; home.s = spot.s; }
     const [, , left, right] = car.wheels, below = wet > made.wading ? 'water' : left.surface === right.surface ? left.surface : kind;
     if (below !== kind) { kind = below; emit('surface', kind); }
   }
+
+  /** The car is in the turn at a fork. As soon as it is in the lane and looks along it, it is on that. */
+  function turnsOff(fork) {
+    const { lane, end, into } = fork, next = lane.nearest(now.x, now.z, end), inside = forks.inside(fork, next.s), off = Math.abs(wrap(now.yaw + (into < 0 ? Math.PI : 0) - lane.at(next.s).yaw)), back = Math.PI - off;
+    if (next.distance > lane.width(next.s) / 2 + .6 || inside < 1 || Math.min(off, back) > .4 && inside < MOUTH) return;
+    line = lane; spot = next;
+    forks.forget();
+  }
+
+  const forks = makeForks(road, (at, tight) => isFree(at, tight));
 
   // ---------- out of trouble ----------
   /** Notices when the car cannot get on by itself, and brings it back to the road. */
@@ -553,7 +571,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     let { line: way, s } = to === null ? home : { line: road, s: to }, p = way.at(s);
     if (to === null && Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
     // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again. If the lane just ends there, the car looks back to where it came from.
-    const ends = way !== road && Math.min(s, way.length - s) < MOUTH, main = ends ? meets(way, s) : null;
+    const ends = way !== road && !way.round && Math.min(s, way.length - s) < MOUTH, main = ends ? meets(way, s) : null;
     if (main !== null) { way = road; s = main; }
     p = way.at(s = roomOn(way, s));
     const back = way !== road && (ends ? s > way.length / 2 : Math.abs(wrap(now.yaw - p.yaw)) > 2), turn = wrap(p.yaw + (back ? Math.PI : 0) - now.yaw);
@@ -561,6 +579,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     carry.leaps = calm || Math.hypot(p.x - now.x, p.z - now.z) > CLOSE_BY || Math.abs(turn) > 1.6 || isBlocked(carry);
     home = { line: way, s };
     slower(0);
+    forks.forget();
     speed.y = speed.yaw = stuck = soaked = circle.time = 0;
     emit('rescue');
   }
@@ -604,8 +623,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const pressed = input.gas > .3 || input.brake > .3;
     anew ||= !pressed;
     wants = pressed ? wants + STEP / (anew ? 1 : STILL) : 0;
-    if (!at || wants > carry.keeps) { letGo(at ? 'freed' : 'dropped'); return !!carry; }
-    const { pitch = 0, roll = 0, yaw = now.yaw } = at, { x, y, z } = now, starts = carry.t < STEP * 1.5, stiff = 26 + 340 * (1 - loose) ** 2, calms = 4 + 32 * (1 - loose);
+    if (!at || wants > (typeof carry.keeps === 'function' ? carry.keeps(carry.t) : carry.keeps)) { letGo(at ? 'freed' : 'dropped'); return !!carry; }
+    const { pitch = 0, roll = 0, yaw = now.yaw, stands = carry.stands } = at, { x, y, z } = now, starts = carry.t < STEP * 1.5, stiff = 26 + 340 * (1 - loose) ** 2, calms = 4 + 32 * (1 - loose);
     if (starts) Object.assign(hand, { x: at.x, z: at.z, vx: 0, vz: 0 });
     const vx = (at.x - hand.x) / STEP, vz = (at.z - hand.z) / STEP, ax = vx - hand.vx, az = vz - hand.vz;
     Object.assign(hand, { x: at.x, z: at.z, vx, vz });
@@ -619,12 +638,12 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     speed.roll -= clamp((ax * right.x + az * right.z) * 1.4, -.5, .5) * loose + (stiff * (now.roll - roll) + calms * speed.roll) * STEP;
     now.pitch += speed.pitch * STEP; now.roll += speed.roll * STEP;
     for (let i = 0; i < 4; i++) {
-      now.travel[i] = carry.stands ? now.travel[i] * (1 - 8 * STEP) : Math.max(now.travel[i] - 3 * STEP, -made.hang);
+      now.travel[i] = stands ? now.travel[i] * (1 - 8 * STEP) : Math.max(now.travel[i] - 3 * STEP, -made.hang);
       now.spin[i] += (at.rolls ?? 0) / (CAR.wheel * big) * STEP;
       const { x: a, z: b } = feet4[i], wheel = car.wheels[i];                                            // others want to know where the wheels are, for tracks and sounds
       wheel.x = now.x + right.x * a - nose.x * b; wheel.z = now.z + right.z * a - nose.z * b; wheel.load = 0;
     }
-    air = carry.stands ? 0 : air + STEP; bump *= 1 - 5 * STEP; wet = throttle = braking = slip = climb = tilt = pushAhead = pushRight = 0; steer *= 1 - 8 * STEP;
+    air = stands ? 0 : air + STEP; bump *= 1 - 5 * STEP; wet = throttle = braking = slip = climb = tilt = pushAhead = pushRight = 0; steer *= 1 - 8 * STEP;
     ({ line, ...spot } = road.closest(now.x, now.z));
     box.y = now.y; box.vx = speed.x; box.vz = speed.z; box.turn = speed.yaw;
     props.step(STEP, box, slower);                     // what it swings into falls over
@@ -663,7 +682,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'roll']) car[key] = mix(before[key], now[key], t);
     for (let i = 0; i < 4; i++) { car.wheels[i].y = mix(before.travel[i], now.travel[i], t); car.wheels[i].spin = mix(before.spin[i], now.spin[i], t); }
     car.vx = speed.x; car.vy = speed.y; car.vz = speed.z; car.speed = carry ? 0 : speed.x * nose.x + speed.z * nose.z; car.slip = slip; car.turn = speed.yaw;
-    car.steer = steer; car.lock = lock; car.throttle = throttle; car.brake = braking; car.surface = kind; car.line = line; car.s = spot.s; car.side = spot.side;
+    car.steer = steer; car.lock = lock; car.throttle = throttle; car.brake = braking; car.surface = kind; car.line = line; car.s = spot.s; car.side = spot.side; car.fork = forks.taken;
     car.air = air; car.bump = bump; car.wet = wet; car.carried = !!carry; car.held = !!carry?.where; car.lifted = carry?.up ?? 0; car.size = big;
     const over = flip ? smooth(0, 1, flip.t / flip.time) * 2 * Math.PI : 0;
     car.flips.pitch = over && over * flip.pitch; car.flips.roll = over && over * flip.roll;
@@ -673,6 +692,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   function put(x, z, yaw, y) {
     if (carry?.where) { const { ends } = carry; carry = null; ends?.('taken'); }
     flip = null;
+    forks.forget();
     ({ line, ...spot } = road.closest(x, z));
     let from = y ?? Math.max(ground.height(x, z), spot.distance < 4 ? line.at(spot.s).y : -Infinity);
     if (!isFree({ x, y: from, z, yaw }, .3)) {
@@ -700,7 +720,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   for (const { kind, x, z, ...rest } of loose) props.add(kind, x, z, rest);
 
   return {
-    car, props, solids, floor, on, rescue, put,
+    car, props, solids, floor, on, rescue, put, forks,
 
     // ---------- for toys ----------
     /** Gives the car a push, at once: so many m/s more to the east (x), up (y) and to the south (z), and so many radians per second more around its axes. Not while somebody holds it. */
@@ -726,8 +746,9 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
      *                 since then. rolls: m/s, if its wheels turn meanwhile. Without an answer it lets go, and the car flies on as fast as it was moved
      *   by            that point, in meters from its middle at ground level: to the right, up, to the back. Its roof is [0, 1.86, .3]
      *   loose         1 swings like a toy on a string, 0 is held firmly
-     *   stands        it stands on something instead of hanging in the air
-     *   keeps         seconds that somebody has to press a pedal until they have the car back. Whoever comes with a pressed pedal has not seen yet what holds them, so that takes longer
+     *   stands        it stands on something instead of hanging in the air. where() may say it too, if that changes
+     *   keeps         seconds that somebody has to press a pedal until they have the car back, or a function of t that tells them. Whoever comes with a pressed pedal has not seen yet what holds
+     *                 them, so that takes longer
      *   ends(how)     it is over: 'dropped' it has let go, 'freed' the visitor wants to drive, 'taken' the car is somewhere else now
      * Returns false if somebody holds it already.
      */
@@ -748,7 +769,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     /** Lets the car turn over in the air, only to be seen: so many full turns backward (or, with a minus, forward) and to the left (or to the right), within so many seconds. */
     flip({ pitch = 0, roll = 0, seconds = 1 }) { flip = { pitch, roll, time: seconds, t: 0 }; },
     /**
-     * For a while the car or its world is different: { grip, gravity, power, bounce, size }, each as a part of what is usual. { gravity: .2 } is the moon, { size: .4 } a toy car.
+     * For a while the car or its world is different: { grip, gravity, power, bounce, size, brisk }, each as a part of what is usual. { gravity: .2 } is the moon, { size: .4 } a toy car.
+     * brisk: how much sideways push the help allows in a bend.
      * Several at once count together. Returns a function that ends it.
      */
     mood(change, seconds = Infinity) { const one = { change, left: seconds }; moods.add(one); return () => { moods.delete(one); }; },

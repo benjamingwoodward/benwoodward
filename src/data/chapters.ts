@@ -15,6 +15,8 @@ export interface View {
   then?: { eye: Point; look: Point; lens: number; from: number; to: number };
   /** Up to so many times as far away in a narrow window, where the lens alone would open too much. */
   back?: number;
+  /** The paint reaches so many meters around what the camera looks at, for a view that shows more than the others. Not on phones. */
+  paints?: number;
   /** In a window that is clearly higher than wide it looks somewhere else, or it is a view of its own with an eye and a lens. That lens is so many degrees wide, and without a `then` of its own there is only this one. */
   tall?: Upright & { then?: Upright & { from?: number; to?: number } };
 }
@@ -120,13 +122,13 @@ export const chapters: Chapter[] = [
   },
   {
     id: "crossroads", title: "The plan", place: "Crossroads", years: "2024–2025", age: "Ages 21 to 22", from: 672, s: 718, seconds: 11,
-    view: { eye: [21, 29.5, 79.5], look: [-52, 29, 92.4], lens: 37, then: { eye: [6, 29, 74.5], look: [-42, 24.9, 94.5], lens: 39.5, from: 5.4, to: 7.4 }, back: 1.2, tall: { look: [-51, 30, 93.4], then: { look: [-42.5, 26, 95.5] } } },
+    view: { eye: [21, 29.5, 79.5], look: [-52, 29, 92.4], lens: 37, then: { eye: [6, 29, 74.5], look: [-42, 25.4, 94.5], lens: 43.5, from: 5.4, to: 7.4 }, back: 1.2, paints: 96, tall: { look: [-51, 30, 93.4], then: { look: [-42.5, 26, 95.5] } } },
     glances: [{ from: 744, to: 772, at: [-30, 24.5, 132], much: 0.44 }],
     beats: [
       { s: 672, text: "When I came home from Finland, I had a plan.", hold: 3.4 },
       { s: 704, text: "Study finance at BYU. Work in investment banking. Break into venture capital. Eventually invest in extraordinary technology companies.", short: "Study finance at BYU. Work in investment banking. Break into venture capital." },
       { s: 712, text: "I spent my mornings studying businesses, my afternoons applying for internships and most of my evenings trying to start one.", aside: true },
-      { after: 2.6, text: "It was working. I had internships lined up in private equity and investment banking." },
+      { after: 2.2, text: "It was working. I had internships lined up in private equity and investment banking." },
       { after: 7.9, text: "I deferred both.", big: true, hold: 2.1 },
       { after: 10.3, text: "I was far more interested in building the companies than analyzing them." },
       { s: 757, text: "I’d already started one, Pureflow. Now I had to learn how to sell." },

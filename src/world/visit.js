@@ -229,7 +229,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     const { auto, car } = island, speed = Math.abs(car.speed);
     toldFor += dt;
     if (told === 'auto' && (!auto.active || toldFor > TOLD)) tell(null, 'auto');
-    still = speed < .3 && !auto.active && !covered() ? still + dt : 0;
+    still = speed < .3 && !auto.active && !car.carried && !covered() ? still + dt : 0;
     if (auto.active) return;
     driven += speed * dt;
     if (knows) return;
@@ -417,6 +417,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       const wishes = toWheels(input.read()), hands = state === 'end' ? NOTHING : arrival.hands(wishes), moves = hands.gas > .1 || hands.brake > .1;
       acts = moves || Math.abs(hands.steer) > .1;
       island.auto.talks = beats.waits;
+      island.reads = id => !arrival.hurries && beats.early(id);
       island.move(dt, hands, reading);
       const { at, auto } = island, now = ageAt(at.s), air = inAir();
 

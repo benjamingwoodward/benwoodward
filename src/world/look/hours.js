@@ -1,5 +1,5 @@
-// The light along the road, in a painter's pigments. The same thirteen lights as in ../light.js, at the same meters,
-// but the sky has more colors, shadows have a color of their own, and clouds decide where the sun falls.
+// The light along the road, in a painter's pigments. The same lights as in ../light.js, but the sky has more colors, shadows have a color of their own,
+// and clouds decide where the sun falls. Where each of them rests on the road is said in REGIONS.
 import { LIGHTS } from '../light.js';
 import { VIEWS } from './skies.js';
 import { pigment } from './pigment.js';
@@ -37,6 +37,8 @@ const PALETTES = {
     sky: ['#5264b6', '#3a4698', '#28327c', '#1d2466', '#13184e', '#6070b8', '#303a80'], line: ['#a0c0ff'], pools: [0, 0, .12] },
   sunrise: { sunC: ['#ffb070', 2.1], up: ['#7c90e8', .54], low: ['#b494c8', .42], ground: ['#9484a4', .34], cool: ['#6462cc'],
     sky: ['#ffdeac', '#fdbea0', '#e0a8b8', '#a098cc', '#6278be', '#ffccac', '#aa92c2'], line: ['#c8e2ff'], pools: [0, 0, .5] },
+  'first sun': { sunC: ['#ff9c6c', 2.9], up: ['#7c98ee', .56], low: ['#b094d6', .44], ground: ['#9088c4', .34], cool: ['#5c68d0'],
+    sky: ['#ffe0b0', '#fcbfa8', '#dcaac4', '#9aa4d6', '#6488c8', '#ffd2c0', '#a79acb'], line: ['#c8e4ff'], pools: [0, 0, .1] },
 };
 
 /** The paper that the island is drawn on, by day and by night. The page around it has the same color. */
@@ -45,13 +47,17 @@ const DAY = ['#14306f'], NIGHT = ['#0f2352'];
 const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /**
- * The ten regions of the new island, and the light that each of them borrows from today's list until it has one of its own.
+ * The ten regions of the island, and the lights of each of them in the order of the road, by their names in ../light.js.
  * toward: where its sun stands, an angle from east toward north. Only for places that lie in the shadow of the high land otherwise.
+ * at: the part of the region in which a light rests, 0 to 1. Only for a region with more than one.
  */
 export const REGIONS = {
-  harbor: ['spring dawn', { toward: 38, fog: .0025 }], workshop: ['spring morning', { toward: 150 }], market: ['summer morning', { toward: 160 }], arctic: ['northern lights'], mountains: ['sunrise', { toward: -156 }], crossroads: ['summer afternoon', { petals: 0 }],
-  desert: ['autumn evening', { leaves: 0 }], hackathon: ['winter night', { snow: 0, aurora: 0 }], city: ['deep blue night'], observatory: ['blue hour', { snow: 0 }],
+  harbor: [['spring dawn', { toward: 38, fog: .0025 }]], workshop: [['spring morning', { toward: 150 }]], market: [['summer morning', { toward: 160 }]], arctic: [['northern lights']],
+  mountains: [['first thaw', { at: [.11, .24] }], ['first sun', { at: [.30, .31], toward: -142, height: 7 }], ['first sun', { at: [.39, .55], toward: -142, height: 11.5 }], ['low winter sun', { at: [.70, .89], toward: -150 }]],
+  crossroads: [['summer afternoon', { petals: 0 }]], desert: [['autumn evening', { leaves: 0 }]], hackathon: [['winter night', { snow: 0, aurora: 0 }]], city: [['deep blue night']], observatory: [['blue hour', { snow: 0 }]],
 };
+/** At the ring of this region the night goes by while the car stands: before, the light is that of so many meters ahead of the ring, and after so many seconds that of so many meters behind it. */
+export const DAWN = { id: 'mountains', before: 14, after: 14, seconds: 5.4 };
 const BLEND = 16;                                      // meters before and after the border of two regions in which their lights blend
 const wrap = angle => angle - Math.round(angle / 360) * 360;
 
@@ -62,23 +68,23 @@ function facing({ ring, at }, { road }) {
 }
 
 /**
- * The hours of the ten regions along the road. info: island.json. A light and its sky were composed for one way to look. On another road they keep their composition if
- * both are turned together by `turn` degrees: the sun stands left or right of the view just as before.
+ * The hours along the road, one after the other. info: island.json. A light and its sky were composed for one way to look. On another road they keep their composition if
+ * both are turned together by `turn` degrees: the sun stands left or right of the view just as before. made: where the sun stood when the sky was composed. hour: the number in this list.
  */
 export function hoursOf(info) {
   const along = [...info.regions].sort((a, b) => a.ring - b.ring), cuts = [-BLEND, ...along.slice(1).map((r, i) => r.from ?? (along[i].ring + r.ring) / 2), info.length + BLEND];
-  return along.map((region, i) => {
-    const [name, { toward, ...own } = {}] = REGIONS[region.id], light = HOURS.find(each => each.name === name), [angle, height] = light.sun, turn = wrap((toward ?? angle + facing(region, info) - VIEWS[light.hour]) - angle);
-    return { ...light, ...own, at: [cuts[i] + BLEND, cuts[i + 1] - BLEND], sun: [wrap(angle + turn), height], turn };
-  });
+  return along.flatMap((region, i) => REGIONS[region.id].map(([name, { toward, height: up, at, ...own } = {}]) => {
+    const light = HOURS.find(each => each.name === name), [angle, height] = light.sun, turn = wrap((toward ?? angle + facing(region, info) - VIEWS[light.kind]) - angle), [from, to] = [cuts[i], cuts[i + 1]];
+    return { ...light, ...own, at: at ? at.map(part => from + (to - from) * part) : [from + BLEND, to - BLEND], sun: [wrap(angle + turn), up ?? height], turn, made: light.sun };
+  })).map((light, hour) => ({ ...light, hour }));
 }
-/** What sky.js needs to know, by the number of the hour. */
-export const skiesOf = hours => SKIES.map((sky, hour) => ({ ...sky, turn: hours.find(each => each.hour === hour)?.turn ?? 0 }));
+/** What sky.js needs to know, in the same order. kind: the number of the sky in skies.js. */
+export const skiesOf = hours => hours.map(({ name, kind, made, moon, turn }) => ({ kind, sun: made, moon, turn, colors: PALETTES[name].sky }));
 
-/** The list for ../light.js. Haze and reflections use the same sky that is painted. hour: its number in skies.js. colors: the sky as it is written above. */
-export const HOURS = LIGHTS.map((light, hour) => {
+/** All lights with their pigments. Haze and reflections use the same sky that is painted. kind: the number in skies.js. */
+const HOURS = LIGHTS.map((light, kind) => {
   const { sky, ...palette } = PALETTES[light.name], pigments = sky.map(pigment);
-  return { ...light, ...palette, hour, paper: light.moon ? NIGHT : DAY, sky: pigments, horizon: pigments[0], haze: blend(pigments[1], pigments[2], .6), zenith: pigments[3] };
+  return { ...light, ...palette, kind, paper: light.moon ? NIGHT : DAY, sky: pigments, horizon: pigments[0], haze: blend(pigments[1], pigments[2], .6), zenith: pigments[3] };
 });
 
 /**
@@ -100,9 +106,6 @@ export const MORNING = {
   zenith: pigment('#5c8ccc'), horizon: pigment('#efb4ae'), haze: pigment('#a69fd4'), fog: .0008, lamp: 1.4, beams: 0, petals: 0, leaves: 0, snow: 0, stars: 0, aurora: 0, gold: 1,
   sky: PALETTES.sunrise.sky.map(pigment), line: ['#c8e6ff'],
 };
-
-/** What skies.js needs of every hour. */
-export const SKIES = HOURS.map(({ name, sun, moon }) => ({ sun, moon, colors: PALETTES[name].sky }));
 
 /** The moon is painted lower than its light comes from, so that it can be seen from the car. */
 export const MOON = .30;

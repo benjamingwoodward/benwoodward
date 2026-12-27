@@ -117,6 +117,8 @@ export function makeArrival({ tale }) {
       return at ? Object.assign(still, { hop, horn }) : wishes;
     },
     driveOn,
+    /** Somebody keeps a pedal down, so in a moment they drive on. */
+    get hurries() { return drives(); },
     /** Somebody taps on the picture: at a view that means "go on". Returns false if there is none. */
     tap() {
       if (!at || !island.chase.there) return false;

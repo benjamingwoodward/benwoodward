@@ -26,6 +26,8 @@ for x, y, turn, name, a in ((-27.6, -81.9, 101, 'Wall Street', 38), (-26.4, -95.
         K.plate(5.2, 1.8, .1, .18, at=(0, 0, 2.35), col='white', b=0); K.plate(5.0, 1.6, .1, .14, at=(0, -.05, 2.35), col=GREEN, b=0)
         if name: K.text(name, .92, .05, (-.42, -.13, 2.38), col='white', font='cond', space=1.05)
         arrow(2.0 if name else -1.9, 2.3, a, .95)
+        with K.at(2.0 if name else -1.9, .02, 3.24):                                       # an amber lamp above the arrow: it blinks along with the indicator of the car
+            K.box(.3, .16, .1, col='steel', b=0); K.cyl(.13, .2, at=(0, 0, .1), col='ember', r2=.1, n=10, b=0, glow=.5); K.lamp(0, -.06, .22, 5, color='ember', p=.7, size=.22); K.meta['lamps'][-1]['carried'] = 1; K.spot('wink_r' if name else 'wink_l', 0, -.06, .22)
 with K.on(-41.5, -125.8, rz=-145):                                                           # stands where Wall Street comes back. Faces west
     for x in (-1.4, 1.4): K.box(.12, .12, 2.3, at=(x, .1, -.2), col='oak', b=0)
     K.box(3.8, .1, 1.1, at=(0, 0, 1.0), col='white', b=0); K.box(3.9, .14, .1, at=(0, .02, 2.05), col='oak', b=0); K.text('I considered it.', .68, .04, (0, -.07, 1.56), col='char', font='cond', space=1.05)
@@ -62,9 +64,13 @@ with K.on(-12.5, -108.6):                                                       
         for x in (-2.1, 0, 2.1): K.box(.09, .09, 3, at=(x, 1.42, .24), col='white', b=0)
         K.box(4.2, .08, .08, at=(0, 1.42, 1.0), col='white', b=0); K.box(2.6, .9, .09, at=(.1, .3, .98), col='oak', b=0)
         for x in (-1.1, 1.3): K.box(.08, .8, .76, at=(x, .3, .24), col='char', b=0)
-        K.box(.5, .36, .03, at=(.3, .3, 1.07), col='silver', b=0); K.box(.5, .03, .36, at=(.3, .46, 1.09), col='signal', b=0, glow=.8, rot=(12, 0, 0)); K.cyl(.13, .2, at=(1.0, .35, 1.4), col='teal', r2=.07, n=10, b=0); K.box(.04, .04, .4, at=(1.0, .35, 1.07), col='teal', b=0)
-        for i, c in enumerate(('navy', 'ochre', 'falu', 'teal')): K.box(.42, .3, .1, at=(-.75, .3, 1.07 + .1 * i), rot=(0, 0, 7 * i), col=c, b=0)
-        with K.at(.3, -.45, 0, 0): K.box(.44, .26, .62, at=(0, 0, .72), col='navy', b=.09); K.ball(.14, at=(0, .04, 1.52), col='rose', n=2); K.box(.5, .5, .08, at=(0, 0, .66), col='char', b=0); K.box(.08, .08, .5, at=(0, 0, .24), col='char', b=0)
+        K.box(.5, .36, .03, at=(.3, .3, 1.07), col='silver', b=0); K.box(.5, .03, .36, at=(.3, .47, 1.09), col='silver', b=0, rot=(12, 0, 0)); K.box(.46, .02, .32, at=(.3, .44, 1.11), col='signal', b=0, glow=.8, rot=(12, 0, 0)); K.cyl(.13, .2, at=(1.0, .35, 1.4), col='teal', r2=.07, n=10, b=0); K.box(.04, .04, .4, at=(1.0, .35, 1.07), col='teal', b=0)
+        for i, c in enumerate(('navy', 'ochre', 'falu', 'teal')):                            # four textbooks, all of them open. They can be shut
+            with K.at(-.86 + .5 * (i % 2), .12 + .36 * (i // 2), 1.07, rz=(4, -6, -3, 7)[i]):
+                K.box(.21, .29, .05, at=(.105, 0, 0), col=c, b=0); K.box(.19, .27, .03, at=(.105, 0, .05), col=PAPER, b=0)
+                with K.part(f'book{i}', 0, 0, .05): K.box(.21, .29, .03, at=(-.105, 0, -.05), col=c, b=0); K.box(.19, .27, .03, at=(-.105, 0, -.02), col=PAPER, b=0)
+            K.act(f'book{i}', 'free')
+        K.person(.3, -.42, 180, 'navy', z=.24, sit=True, k=1.3, hair='#4a3428'); K.box(.5, .5, .08, at=(.3, -.5, .7), col='char', b=0); K.box(.08, .08, .46, at=(.3, -.5, .24), col='char', b=0)
         K.lamp(.3, .5, 2.6, 8, p=1.2)
 with K.on(-25.4, -107.3, rz=-14):                                                        # lecture hall: short on the road's side, so that the crane and the site are seen past it
     K.slab([(-.6, -1), (3.9, -1), (3.9, 3.4), (-.6, 5.2)], 8.2, col='terracotta', b=0); a = math.degrees(math.atan2(1.8, 4.5)); K.box(5.5, 9.2, .36, at=(1.65, 0, 4.27), rot=(0, a, 0), col='white', b=0, mid=False)
@@ -105,7 +111,7 @@ def pickup(a='#2d4a6b', b='#e8e0d0'):
     for x in (.8, -.8): K.box(.07, .07, .76, at=(x, -.32, 1.32), rot=(-6, 0, 0), col=a, b=0); K.box(.07, .07, .8, at=(x, 1.12, 1.32), rot=(22, 0, 0), col=a, b=0)
     K.box(2.0, 2.3, .1, at=(0, -1.7, .78), col='graph', b=0); K.box(2.0, .1, .62, at=(0, -.55, .78), col=a, b=0)
     for x in (.96, -.96): K.box(.1, 2.3, .6, at=(x, -1.7, .78), col=a, b=0); K.box(.12, 2.34, .06, at=(x, -1.7, 1.37), col='silver', b=0)
-    K.box(1.9, .62, .07, at=(0, -3.13, .8), col=a, b=0)                                # tailgate down
+    with K.part('gate', 0, -2.82, .82): K.box(1.9, .62, .07, at=(0, -.31, -.02), col=a, b=0)      # the tailgate is down. It can be closed
     K.box(2.06, .2, .2, at=(0, 2.95, .5), col='silver', b=0); K.box(2.06, .18, .18, at=(0, -2.9, .46), col='silver', b=0); K.box(1.5, .08, .34, at=(0, 2.86, .94), col='silver', b=0)
     for x in (.84, -.84): K.box(.3, .08, .28, at=(x, 2.87, .97), col='lamp', b=0, glow=.5); K.box(.12, .06, .34, at=(x * 1.12, -2.86, .98), col='tail', b=0)
     for x in (.9, -.9):
@@ -117,6 +123,7 @@ with K.on(9, -104):
     with K.at(2.9, -2.6, .07): car('putty')
     with K.at(5.7, -2.5, .07, 180): car('duck')
     with K.at(-2.3, 3.4, .07, rz=62): pickup(); K.box(.5, .36, .3, at=(-.4, -1.3, .9), col='#c99f6b', b=0); K.box(.42, .3, .34, at=(.35, -1.1, .9), rot=(0, 0, 14), col='falu', b=0); K.box(.42, .3, .2, at=(.4, -1.9, .9), rot=(0, 0, -20), col='navy', b=0)
+K.act('gate', 'free')
 strip([(8.6, -98.2), (8.2, -93), (7.2, -86.8)], 4.2, 'asphalt', .05)
 
 # ------------------------------------------------------------------ the desk at the edge (discovery)
@@ -207,7 +214,8 @@ with K.on(-24.2, -131.6, rz=20):
     for i in range(3): P.parcel(K, 1.2, .8, .3, (0, 0, .3 * i), 4 * i, col='brick', tape='brick2', label=False)
 for x, y in ((-39.4, -126.6), (-27.4, -126.6)):
     with K.on(x, y): K.box(.42, .42, .04, col='char', b=0); K.cyl(.17, .62, col='orange', r2=.04, n=10, b=0); K.cyl(.125, .14, at=(0, 0, .24), col='white', r2=.1, n=10, b=0)
-K.person(-26.6, -129.6, 160, 'orange')
+with K.part('guard', -26.6, -129.6, ground(-26.6, -129.6), rz=160): K.person(0, 0, 0, 'orange', z=0)                   # steps back when the crane swings
+K.act('guard', 'free')
 
 # ------------------------------------------------------------------ the little wooden car: does not look at Wall Street
 K.bring('valley', at=road_at(700, 1.6)[:2], only=('racer',), prefix='v_')

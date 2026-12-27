@@ -1,4 +1,4 @@
-// Thirteen skies, one for each light of the day. Every one is composed like a picture: one idea, a few large shapes, and a quiet area for the eye.
+// The skies, one for each light of the day, in the order of ../light.js. Every one is composed like a picture: one idea, a few large shapes, and a quiet area for the eye.
 // Each also has a handwriting of its own, because the strokes of its ground run differently.
 //
 // view: where the driver looks, in degrees around the horizon (see clouds.js). About 35 degrees to each side and 15 above the horizon are in the picture.
@@ -80,6 +80,10 @@ const SKIES = [
     rays(sheet, { az, el, light: toLab('#ffeec8'), count: 30, wide: 48, high: 17, much: .6, late: true });
     banks(sheet, { lit: toLab('#fff0b8'), dark: p[6], clear: .85 }, [[-86, 2.0, 38, 1.2], [-26, 2.6, 34, 1.1], [70, 4, 80, 1.6], [160, 5, 90, 1.8]]);
   } },
+  { name: 'first sun', below: true, idea: 'cold rose behind the ridge, and one thin cloud that has caught fire', view: -34, paint(sheet, p, { az }) {
+    wash(sheet, { size: 17, wild: 4, calm: 1.9, glow: { az, el: 2, reach: 44, much: .7, color: p[5] } });
+    banks(sheet, { lit: mixed(p[5], toLab('#ff8f6a'), .5), dark: p[6], clear: .8 }, [[az - 24, 7.5, 46, 1.2, .5], [az + 40, 5, 40, 1.0]]);
+  } },
 ];
 
 /** Skies that come down from above. The others climb up from the sun, see sky.js. */
@@ -88,11 +92,11 @@ export const FROM_ABOVE = SKIES.map(({ below }) => !below);
 export const VIEWS = SKIES.map(({ view }) => -view);
 
 /**
- * Paints the sky of an hour. colors: seven hex colors. light: where the sun or the moon stands, { az, el }.
+ * Paints one of these skies. kind: its number. colors: seven hex colors. light: where the sun or the moon stands, { az, el }.
  * Returns { spots, ways, tints }: four numbers per stroke each, the topmost stroke first. See aSpot, aWay and aTint in sky.js.
  */
-export function composeSky(hour, colors, light) {
-  const sheet = makeSheet(colors, hour + 3);
-  SKIES[hour].paint(sheet, sheet.palette, light);
+export function composeSky(kind, colors, light) {
+  const sheet = makeSheet(colors, kind + 3);
+  SKIES[kind].paint(sheet, sheet.palette, light);
   return sheet.done();
 }

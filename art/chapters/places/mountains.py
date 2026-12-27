@@ -4,7 +4,9 @@ from place import *
 from kit import PALETTE
 import parts as P
 K = Place('mountains'); R = region('mountains'); s0 = ring_s('mountains'); CX, CY = R['at']; TZ = float(ground(CX, CY)); r = random.Random(52)
-STOP = 7.0                                                                   # seconds the car stands. Everything below is counted from the moment it stands
+F = lambda points: [[round(float(c), 3) for c in p] for p in points]                                       # plain numbers, for what the browser gets
+# the last snow of the winter lies around the track and in front of the lift. The first grass grows further up, where the road climbs
+for x, y, q, k in ((66, -14, 21, .96), (62, 6, 13, .96), (52, 14, 9, .9), (79, 6, 6, .8), (76, -34, 9, .7)): K.soil('snow', x, y, r=q, soft=4.5, k=k)
 
 def drape(points, w0, w1=None, up=.07, step=1.2, col='signal', m='glass', side=0):
     """A flat ribbon on the ground along these points."""
@@ -138,12 +140,12 @@ for i in range(nx):
         slab([a[:3] for a in q], snowy=.83)
 for k, v in kinds.items():
     if v: K.mesh(v, [(a, a + 1, a + 2) for a in range(0, len(v), 3)], col=TINT[k], m='snow' if k in ('snow', 'shade') else 'ice' if k in ('ice', 'sky') else 'stone')
-for i, s in enumerate(np.arange(577, 668, 4.6)):                                                         # fallen rock at the foot: a dark edge under the light wall
+for i, s in enumerate(np.arange(577, 668, 4.6)):                                                         # fallen rock at the foot. Any darker, and in the shade it looks like holes
     q = r.uniform(.6, 1.15); x, y, h, t = road_at(s, -3.25 - q * .8)
-    if open_(x, y, q + .3) and from_road(x, y) > .25 + q * .8: K.rock(q, at=(x, y, g_(x, y) - .1), k=(1.3, .9, .8), col=('slate', '#4c4a56')[i % 2], n=9, seed=i + 40, b=0); K.solid(x, y, q * 1.9, h=2, z=g_(x, y))
+    if open_(x, y, q + .3) and from_road(x, y) > .25 + q * .8: K.rock(q, at=(x, y, g_(x, y) - .1), k=(1.3, .9, .8), col=('#8f8590', '#7c7482')[i % 2], n=9, seed=i + 40, b=0); K.solid(x, y, q * 1.9, h=2, z=g_(x, y))
 for a in range(9):                                                                                       # and under the horn
     a = math.radians(150 + a * 10); q = reach_(a, 16) - .6; x, y = HX + math.cos(a) * q, HY + math.sin(a) * q
-    if open_(x, y, 1.5): K.rock(1.0, at=(x, y, g_(x, y) - .1), k=(1.2, 1, .85), col='slate', n=9, seed=int(q * 9), b=0); K.solid(x, y, 1.9, h=2, z=g_(x, y))
+    if open_(x, y, 1.5): K.rock(1.0, at=(x, y, g_(x, y) - .1), k=(1.2, 1, .85), col='#7c7482', n=9, seed=int(q * 9), b=0); K.solid(x, y, 1.9, h=2, z=g_(x, y))
 for x, y, q, c in ((88.3, 5.7, 1.5, 'cool'), (87.8, 3.6, 1.2, 'warm'), (87.7, 1.5, .9, 'dark')):      # what the horn has thrown down, where the track to the camp turns off
     if open_(x, y, q * .9) and from_road(x, y) > q * .8 + .2: K.rock(q, at=(x, y, g_(x, y) - .2), k=(1.15, 1, .95), col=TINT[c], n=10, seed=int(x * 3), b=0); K.solid(x, y, q * 2, h=3, z=g_(x, y))
     else: print('no room for a rock at', x, y)
@@ -182,11 +184,16 @@ def stroke(n):
     return ((x + k * GAP, y - UP / 2), (x + k * GAP + .05, y + UP / 2)) if k < 4 else ((x - .28, y - UP * .34), (x + 3 * GAP + .32, y + UP * .34))
 T0, T1 = 1.0, 5.2; when = lambda n: T0 + (T1 - T0) * n / 52
 with K.at(CX, CY, TZ, VIEW):
-    for b in range(11):
-        with K.part(f'laps{b}'):
-            for n in range(b * 5, min(b * 5 + 5, 52)):
-                (ax, ay), (bx_, by_) = stroke(n); K.box(.34, math.hypot(bx_ - ax, by_ - ay), .2, at=((ax + bx_) / 2, (ay + by_) / 2, .07), rot=(0, 0, math.degrees(math.atan2(by_ - ay, bx_ - ax)) - 90), col='graph', b=0)
-        t = when(b * 5 + 2.5); K.act(f'laps{b}', 'keys', when='ring', keys=[{'t': t - .02, 'show': 0}, {'t': t, 'show': 1}])
+    def bars(name, list_, wide, high, col):
+        """Flat bars in one piece, one after the other: the browser shows as many of them as it is told, see `ink` in acts.js."""
+        v, f = [], []
+        for (ax, ay), (bx_, by_) in list_:
+            l = math.hypot(bx_ - ax, by_ - ay); ux, uy = (bx_ - ax) / l, (by_ - ay) / l; o = len(v); v += [(x + uy * wide / 2 * s, y - ux * wide / 2 * s, z) for z in (.07, high) for x, y, s in ((ax, ay, 1), (bx_, by_, 1), (bx_, by_, -1), (ax, ay, -1))]
+            f += [tuple(o + i for i in q) for q in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
+        with K.part(name): K.mesh(v, f, col=col, m='sign')
+    lines = [stroke(n) for n in range(52)]
+    bars('strokes', lines, .34, .17, 'graph'); K.act('strokes', 'keys', when='ring', keys=[{'t': T0, 'ink': 0, 'flow': 1}, {'t': T1, 'ink': 1}])
+    bars('own', lines, .46, .31, '#2f62c8'); K.act('own', 'free', shadow=False, lines=[[round(float(c), 2) for q in l for c in q] for l in lines])                          # the laps of whoever drives them, in the blue of the drawings
     # the pencil, as tall as a house. Its point is its origin
     with K.part('pencil'):
         with K.at(rx=-24, k=.82):
@@ -199,18 +206,32 @@ with K.at(CX, CY, TZ, VIEW):
     K.act('pencil', 'keys', when='ring', keys=keys)
 
 def runner(pose):
-    """1.9 m, red shirt, dark shorts, light shoes, drawn 1.8 times as large. pose: 'run' or 'done'."""
-    skin = '#d8a284'
-    K.box(.40, .25, .30, at=(0, 0, .86), col='graph', b=.05); K.box(.46, .27, .56, at=(0, 0, 1.12), col='#e2402c', b=.08); K.ball(.16, at=(0, .02, 1.88), col=skin, n=2); K.ball(.165, at=(0, -.03, 1.93), k=(1, 1, .8), col='walnut', n=2)
+    """1.9 m, red shirt, dark shorts, light shoes, drawn 1.8 times as large. pose: 'run' or 'done'. Done, his chest breathes and his left arm can greet."""
+    skin = '#d8a284'; shirt = lambda: K.box(.46, .27, .56, at=(0, 0, 0), col='#e2402c', b=.08)
+    if pose == 'run':
+        with K.at(0, 0, 1.12): shirt()
+    else:
+        with K.part('chest', 0, 0, 1.12): shirt()
+        K.act('chest', 'free')
+    K.box(.40, .25, .30, at=(0, 0, .86), col='graph', b=.05); K.ball(.16, at=(0, .02, 1.88), col=skin, n=2); K.ball(.165, at=(0, -.03, 1.93), k=(1, 1, .8), col='walnut', n=2)
     if pose == 'run':
         for sx, k in ((1, 1), (-1, -1)): K.tube([(sx * .27, 0, 1.60), (sx * .34, -.22 * k, 1.34), (sx * .24, .16 * k, 1.26)], .065, col=skin, n=6)
     else:
-        for sx in (1, -1): K.tube([(sx * .20, 0, 1.60), (sx * .55, 0, 1.74), (sx * .95, .02, 1.92)], .065, col=skin, n=6); K.tube([(sx * .11, 0, .9), (sx * .24, 0, .46), (sx * .36, 0, .06)], .085, col=skin, n=6); K.box(.13, .26, .12, at=(sx * .38, .06, 0), col='orange' if 0 else 'white', b=0)
+        K.tube([(-.20, 0, 1.60), (-.55, 0, 1.74), (-.95, .02, 1.92)], .065, col=skin, n=6)
+        with K.part('thumb', .20, 0, 1.60): K.tube([(0, 0, 0), (.35, 0, .14), (.72, .02, .30)], .065, col=skin, n=6); K.ball(.10, at=(.79, .02, .33), col=skin, n=2); K.tube([(.80, .02, .36), (.97, .02, .47)], .045, col=skin, n=6)
+        K.act('thumb', 'free')
+        for sx in (1, -1): K.tube([(sx * .11, 0, .9), (sx * .24, 0, .46), (sx * .36, 0, .06)], .085, col=skin, n=6); K.box(.13, .26, .12, at=(sx * .38, .06, 0), col='orange' if 0 else 'white', b=0)
 with K.part('runs', CX, CY, TZ, rz=-20):
     with K.at(10.4, 0, .08, 180, k=1.8):                                                                         # clockwise, as one drives in
         runner('run'); [K.ball(q, at=(sx, -y_, z_), k=(1, 1.3, .8), col='#efe0cc', n=2) for q, sx, y_, z_ in ((.17, .05, .75, .12), (.24, -.12, 1.3, .22), (.2, .1, 1.95, .3))]      # with a little dust behind him
         for n, sx in (('leg_l', -1), ('leg_r', 1)):
             with K.part(n, sx * .11, 0, .92): K.tube([(0, 0, 0), (0, .10, -.44), (0, -.08, -.84)], .088, col='#d8a284', n=6); K.box(.13, .28, .11, at=(0, 0, -.92), col='white', b=0)
+with K.part('mate', CX, CY, TZ):                                                                          # he gets up again and runs beside whoever drives the loop
+    with K.at(9.1, 0, .08, 180, k=1.8):
+        runner('run')
+        for n, sx in (('mate_l', -1), ('mate_r', 1)):
+            with K.part(n, sx * .11, 0, .92): K.tube([(0, 0, 0), (0, .10, -.44), (0, -.08, -.84)], .088, col='#d8a284', n=6); K.box(.13, .28, .11, at=(0, 0, -.92), col='white', b=0)
+for n in ('mate', 'mate_l', 'mate_r'): K.act(n, 'free', reach=2)
 K.act('leg_l', 'swing', axis=(1, 0, 0), by=38, seconds=.42); K.act('leg_r', 'swing', axis=(1, 0, 0), by=-38, seconds=.42)
 K.act('runs', 'keys', when='ring', keys=[{'t': 0, 'show': 1}, {'t': .9, 'rz': 0}, {'t': T1 + .1, 'rz': -1080}, {'t': T1 + .12, 'show': 1}, {'t': T1 + .14, 'show': 0}])
 with K.at(CX, CY, TZ, VIEW):
@@ -219,48 +240,79 @@ fx, fy = page(CX + math.cos(A0) * 10.4, CY + math.sin(A0) * 10.4)
 K.act('done', 'keys', when='ring', keys=[{'t': T1 + .1, 'show': 0, 'at': (fx + 2.5, fy + 6.4, 0)}, {'t': T1 + .14, 'show': 1}, {'t': T1 + .5, 'at': (0, 0, 0), 'rx': 0}, {'t': T1 + .8, 'rx': 0 - 88}])
 with K.at(CX, CY, TZ, -20):                                                                              # posts and tape
     for q in (8.0, 12.8): K.cyl(.07, 1.5, at=(q, 0, 0), col='white', n=8, b=0); K.ball(.12, at=(q, 0, 1.55), col='gold', n=2)
+    for n, q, w in (('tape0', 8.0, 1), ('tape1', 12.8, -1)):                                             # the tape. It hangs there only for the last lap of somebody who drives all of them
+        with K.part(n, q, 0, 1.2): K.box(2.42, .03, .17, at=(w * 1.2, 0, 0), col='orange', b=0, m='sign')
+        K.act(n, 'free', reach=3)
 with K.at(CX, CY, TZ, VIEW):
-    with K.at(-7.3, .2, 0, 10):                                                                         # the lap board: two cards on hooks
+    with K.at(-6.6, 1.0, 0, 10):                                                                         # the lap board: two cards on hooks
         for sx in (1, -1): K.box(.16, .16, 3.7, at=(sx * 1.45, .12, 0), col='oak', m='wood'); K.tube([(sx * 1.45, .2, 2.2), (sx * 1.45, 1.3, 0)], .06, col='oak', n=6)
         K.box(3.1, .16, 2.15, at=(0, .12, 1.45), col='walnut', m='boards'); K.box(3.5, .5, .12, at=(0, .1, 3.7), rot=(-10, 0, 0), col='oak', m='wood'); K.counter('laps', 2.75, 1.5, (0, .02, 2.38)); K.text('LAPS', .34, at=(0, .02, 3.27), col='cream', font='wide'); K.lamp(0, -.5, 3.6, r=5, p=.5); [K.solid(sx * 1.45, .3, .5, 1.0) for sx in (1, -1)]
-    K.act('laps', 'count', when='ring', wait=T0, start=0, end=52, seconds=T1 - T0)
+    K.act('laps', 'count', when='ring', wait=T0, start=0, end=52, seconds=T1 - T0, even=True)
     with K.at(5.6, 15.4, 0, -14):                                                                         # a stand for spectators. Nobody came
         for i in range(3): K.box(8.4, .62, .10, at=(0, i * .8, .45 + i * .5), col='pine', m='wood'); K.box(8.4, .3, .08, at=(0, i * .8 - .42, .18 + i * .5), col='plank', m='wood')
         for sx in (-3.9, 0, 3.9): K.box(.12, 2.3, .10, at=(sx, .8, .06), col='char'); K.tube([(sx, 0, .1), (sx, 1.7, 1.5)], .06, col='char', n=6); K.box(.1, .1, 1.45, at=(sx, 1.75, 0), col='char')
-        K.box(.5, .4, .1, at=(-2.0, .8, 1.05), rot=(0, 0, 20), col='mustard'); K.cyl(.07, .26, at=(-1.4, .8, 1.05), col='sky', n=8, b=0)
+        K.box(.5, .4, .1, at=(-2.0, .8, 1.05), rot=(0, 0, 20), col='mustard'); 
+        with K.part('cup', -1.4, .74, 1.13): K.cyl(.10, .26, at=(-.13, 0, 0), rot=(0, 90, 0), col='sky', n=9, b=0)
+        K.act('cup', 'free', reach=4)
         K.solid(0, .8, 8.6, 2.6, h=3)
     with K.at(-9.2, 13.0, 0, 30):                                                                         # cups
         K.solid(0, 0, 2.5, .9, h=1); K.box(2.4, .8, .07, at=(0, 0, .85), col='white', b=0)
         for sx in (-1, 1): K.box(.07, .7, .85, at=(sx, 0, 0), col='char', b=0)
         for i in range(12): K.cyl(.06, .15, at=(-1.0 + i % 6 * .38, -.2 + .35 * (i // 6), .92), r2=.08, col='paper', n=7, b=0)
-for a in (100, 200):                                                                                     # two lamps, for whoever is still here at lap 26
+for i, (a, off) in enumerate(((-66, 3.9), (100, 4.4), (200, 4.9))):                                       # three lamps. It is still night when he starts, and one after the other goes out when the sun is there
     x, y = CX + math.cos(math.radians(a)) * 14.2, CY + math.sin(math.radians(a)) * 14.2
-    with K.on(x, y): K.solid(0, 0, .4); K.cyl(.09, 5.6, col='char', n=8, b=0); K.box(.5, .9, .14, at=(0, 0, 5.6), rot=(0, 0, a), col='char'); K.lamp(0, 0, 5.4, r=9, p=.7)
+    with K.on(x, y), K.part(f'post{i}'): K.solid(0, 0, .4); K.cyl(.09, 5.6, col='char', n=8, b=0); K.box(1.5, .3, .14, at=(-.6, 0, 5.6), rot=(0, 0, a), col='char'); K.lamp(-.9 * math.cos(math.radians(a)), -.9 * math.sin(math.radians(a)), 5.45, r=11, p=1.5, halo=1.3); K.meta['lamps'][-1]['carried'] = 1
+    K.act(f'post{i}', 'keys', when='ring', keys=[{'t': 0, 'light': 1}, {'t': off, 'light': 1}, {'t': off + .35, 'light': 0}])
 with K.on(79.8, -21.5, rz=170):                                                                           # at the way in
     for sx in (1, -1): K.box(.14, .14, 2.9, at=(sx * 1.7, .06, 0), col='oak', m='wood')
-    K.solid(0, 0, 4.3, .3, h=3); K.box(4.3, .1, 1.75, at=(0, -.07, 1.0), col='white', m='boards'); K.text('SCENIC LOOP', .58, .16, at=(0, -.2, 2.2), col='navy', font='bold', space=1.1); K.text('HALF A MILE', .5, .16, at=(0, -.2, 1.46), col='navy', font='bold', space=1.1)
+    K.solid(0, 0, 4.3, .3, h=3); K.box(4.3, .1, 1.75, at=(0, -.07, 1.0), col='white', m='boards', glow=.42); K.lamp(0, -.8, 3.1, r=5, p=.5); K.text('SCENIC LOOP', .58, .05, at=(0, -.145, 2.2), col='navy', font='bold', space=1.1); K.text('HALF A MILE', .5, .05, at=(0, -.145, 1.46), col='navy', font='bold', space=1.1)
 
 # ---------------------------------------------------------------- the lift and the run
-B = [66, 3.5, 11.8]; TOP = [77.4, 37.4, float(ground(77.4, 37.4))]; dx, dy = TOP[0] - B[0], TOP[1] - B[1]; span = math.hypot(dx, dy); LT = math.degrees(math.atan2(dy, dx)) - 90; ox, oy = -dy / span * 1.5, dx / span * 1.5
+B = [66, 3.5, 11.8]; TOP = [77.4, 37.4, float(ground(77.4, 37.4))]; dx, dy = TOP[0] - B[0], TOP[1] - B[1]; span = math.hypot(dx, dy); LT = math.degrees(math.atan2(dy, dx)) - 90; ox, oy = dy / span * 1.5, -dx / span * 1.5; HIGH = 7.1; cx_, cy_ = dy / span * 2.8, -dx / span * 2.8
 with K.on(B[0], B[1], rz=LT):
     K.box(4.6, 4.6, .3, at=(0, -.6, -.1), col='concrete'); K.box(4.2, 3.4, 2.7, at=(-3.6, -1.2, 0), col='falu', m='boards'); K.box(4.8, 4.0, .18, at=(-3.6, -1.2, 2.75), rot=(6, 0, 0), col='char'); K.box(4.6, 3.8, .24, at=(-3.6, -1.2, 2.92), rot=(6, 0, 0), col='snow', m='snow')
     with K.at(-3.6, -2.9): K.window(0, 1.0, 1.7, 1.1)
     with K.at(-1.5, -1.2, 0, 90): K.window(-.4, 1.0, 1.2, 1.1)
     K.cyl(.28, 4.6, at=(0, 0, 0), col='steel', n=10, b=0); K.cyl(1.55, .22, at=(0, 0, 4.6), col='graph', n=20, b=0); K.box(1.2, 3.2, .9, at=(0, -.4, 4.85), col='white', b=.1); K.lamp(1.8, -1.8, 3.2, r=6, p=.7); K.solid(-3.6, -1.2, 4.4, 3.6); K.solid(0, 0, .8)
-with K.at(TOP[0], TOP[1], TOP[2], LT): K.box(4.0, 3.6, .3, at=(0, .3, -.15), col='concrete'); K.cyl(.28, 4.4, col='steel', n=10, b=0); K.cyl(1.55, .22, at=(0, 0, 4.4), col='graph', n=20, b=0); K.box(1.2, 3.0, .8, at=(0, .4, 4.62), col='white', b=.1); K.solid(0, 0, .8)
+with K.at(TOP[0], TOP[1], TOP[2], LT): K.box(4.0, 3.6, .3, at=(0, .3, -.15), col='concrete'); K.cyl(.32, HIGH, col='steel', n=10, b=0); K.cyl(1.55, .22, at=(0, 0, HIGH), col='graph', n=20, b=0); K.box(1.2, 3.0, .8, at=(0, .4, HIGH + .22), col='white', b=.1); K.box(3.1, .22, .26, at=(1.5, 0, HIGH - .42), col='steel', b=0); K.tube([(0, 0, HIGH - 2.2), (2.3, 0, HIGH - .4)], .08, col='steel', n=6); K.solid(0, 0, .8)
 mast = []
 for t in (.62, ):
-    x, y = B[0] + dx * t, B[1] + dy * t; z = B[2] + 4.7 + (TOP[2] + 4.4 - B[2] - 4.7) * t + 1.1; g0 = float(ground(x, y)); mast.append((x, y, z))
-    with K.at(x, y, g0 - .4, LT): K.solid(0, 0, .8); K.cyl(.34, z - g0 + .4, r2=.2, col='steel', n=10, b=0); K.box(3.9, .28, .3, at=(0, 0, z - g0 + .25), col='steel'); [K.box(.22, 1.3, .22, at=(sx * 1.5, 0, z - g0 + .5), col='graph') for sx in (1, -1)]
-way = [(B[0], B[1], B[2] + 4.7), *mast, (TOP[0], TOP[1], TOP[2] + 4.5)]
+    x, y = B[0] + dx * t, B[1] + dy * t; z = B[2] + 4.7 + (TOP[2] + HIGH - B[2] - 4.7) * t + 1.1; g0 = float(ground(x, y)); mast.append((x, y, z))
+    with K.at(x, y, g0 - .4, LT): K.solid(0, 0, .8); K.cyl(.34, z - g0 + .4, r2=.2, col='steel', n=10, b=0); K.box(5.1, .28, .3, at=(.6, 0, z - g0 + .25), col='steel'); K.box(.22, 1.3, .22, at=(2.8, 0, z - g0 + .5), col='graph'); [K.box(.22, 1.3, .22, at=(sx * 1.5, 0, z - g0 + .5), col='graph') for sx in (1, -1)]
+way = [(B[0], B[1], B[2] + 4.7), *mast, (TOP[0], TOP[1], TOP[2] + HIGH + .1)]
 up_, down = [(x + ox, y + oy, z + .1) for x, y, z in way], [(x - ox, y - oy, z + .1) for x, y, z in way]
-for q in (up_, down): K.tube(q, .045, col='black', n=5)
-ring_ = up_ + [(TOP[0] + dx / span * 1.5, TOP[1] + dy / span * 1.5, TOP[2] + 4.6)] + down[::-1] + [(B[0] - dx / span * 1.5, B[1] - dy / span * 1.5, B[2] + 4.8)]
+cars = [(x + cx_, y + cy_, z + .1) for x, y, z in way]                                                    # the line that lifts cars
+for q in (up_, down, cars): K.tube(q, .045, col='black', n=5)
+with K.at(B[0] + cx_, B[1] + cy_, B[2], LT): K.solid(0, 0, .5); K.box(.9, .9, .3, col='concrete'); K.cyl(.16, 4.8, col='steel', n=8, b=0); K.tube([(0, -1.9, .1), (0, 0, 4.6)], .07, col='steel', n=6)
+ring_ = up_ + [(TOP[0] + dx / span * 1.5, TOP[1] + dy / span * 1.5, TOP[2] + HIGH + .2)] + down[::-1] + [(B[0] - dx / span * 1.5, B[1] - dy / span * 1.5, B[2] + 4.8)]
 for i in range(2):
     with K.part(f'chair{i}', B[0], B[1], B[2] + 4.7):
         K.box(.1, .1, 1.9, at=(0, 0, -1.9), col='steel', b=0); K.box(1.7, .6, .1, at=(0, 0, -2.45), col='falu', b=.03); K.box(1.7, .09, .7, at=(0, -.3, -2.4), col='falu', b=.03); K.box(1.7, .08, .08, at=(0, 0, -1.9), col='steel', b=0)
         for sx in (1, -1): K.box(.08, .5, .08, at=(sx * .85, .0, -2.1), col='steel', b=0); K.box(.07, .07, .55, at=(sx * .85, -.02, -2.4), col='steel', b=0)
-    K.act(f'chair{i}', 'path', points=ring_, seconds=48, phase=24 * i + 5, flat=True)
+    K.act(f'chair{i}', 'free', reach=80, **(dict(ring=F(ring_)) if i == 0 else {}))
+lx, ly, _, lt = lane_at('snowboard', 3.2, 0); PX, PY, PZ = cars[-1]; gl = math.hypot(lx - PX, ly - PY); gu, gv = (lx - PX) / gl, (ly - PY) / gl       # the rail leads to the ledge at the top of the run
+ga = math.degrees(math.atan2(gv, gu)); far = gl + next(d for d in (4 + i / 4 for i in range(40)) if float(ground(lx + gu * d, ly + gv * d)) > PZ + 1)                 # it ends in the rock, so that no mast stands between the car and whoever looks at it
+with K.at(PX, PY, PZ, ga):
+    for sy in (.32, -.32): K.box(far + .8, .12, .14, at=(far / 2, sy, .5), col='steel', b=0)
+    K.box(far + .8, .16, .16, at=(far / 2, 0, .06), col='graph', b=0); n_ = 12
+    for i in range(n_): a, b_ = far * i / n_, far * (i + 1) / n_; K.tube([(a, .32 if i % 2 else -.32, .56), (b_, -.32 if i % 2 else .32, .56)], .04, col='steel', n=5); K.box(.08, .72, .08, at=(a, 0, .3), col='steel', b=0)
+    K.box(.5, 1.5, 1.4, at=(far - .5, 0, -.35), col='concrete', b=.06)
+HOOK = .10; hx, hy, hz = (cars[0][i] + (cars[1][i] - cars[0][i]) * HOOK / .62 for i in range(3)); hg = g_(hx, hy)          # where a car can hang on: between the road and the valley station
+with K.part('trolley', hx, hy, hz):
+    for sy in (.32, -.32): K.cyl(.15, .1, at=(-.05, sy, .07), rot=(0, 90, 0), col='graph', n=12, b=0)
+    K.box(.16, .95, .16, at=(0, 0, -.22), col='orange', b=.03); K.box(.24, .24, .22, at=(0, 0, -.42), col='gold', b=.03)
+with K.part('rope', hx, hy, hz - .4): K.cyl(.032, 1, at=(0, 0, -1), col='black', n=6, b=0)
+with K.part('sling', hx, hy, hg + 3.6):                                                                  # its origin is the eye that the rope holds. Four straps to the rails of a roof
+    K.tube([(math.cos(a) * .13, 0, math.sin(a) * .13 - .13) for a in (i / 10 * 2 * math.pi for i in range(10))], .035, col='steel', n=5, closed=True); K.box(.95, .09, .09, at=(0, 0, -.34), col='orange', b=.02)
+    for sx in (1, -1):
+        for sy in (1, -1): K.tube([(sx * .44, 0, -.31), (sx * .66, sy * .85, -1.32)], .028, col='gold', n=5); K.box(.1, .1, .12, at=(sx * .66, sy * .85, -1.38), col='steel', b=0)
+for n in ('trolley', 'rope', 'sling'): K.act(n, 'free', reach=60, **(dict(way=F([(hx, hy, hz), *cars[1:], (lx, ly, PZ)])) if n == 'trolley' else {}))
+K.spot('hook', hx, hy, hg); K.spot('ledge', lx, ly, g_(lx, ly))
+v = [(hx + math.cos(a / 28 * 2 * math.pi) * q, hy + math.sin(a / 28 * 2 * math.pi) * q) for q in (2.55, 2.85) for a in range(28)]      # a landing on the snow, and what it is good for
+K.mesh([(x, y, g_(x, y) + .07) for x, y in v], [(a, 28 + a, 28 + (a + 1) % 28, (a + 1) % 28) for a in range(28)], col='orange', m='sign')
+with K.on(hx + 3.5, hy - .9, rz=-138):
+    for sx in (1, -1): K.box(.1, .1, 2.2, at=(sx * .72, .05, 0), col='oak', m='wood')
+    K.solid(0, 0, 1.7, .3, h=2); K.box(1.9, .09, 1.02, at=(0, 0, 1.2), col='white', m='boards', glow=.35); K.text('LIFT', .5, .05, at=(0, -.07, 1.92), col='navy', font='wide'); K.text('CARS WELCOME', .2, .04, at=(0, -.07, 1.42), col='navy', font='wide')
 SB = lane_length('snowboard')
 for s in np.arange(12, SB - 3.5, 2.0):                                                                    # banks of snow
     for sd in (2.9, -2.9):
@@ -273,7 +325,7 @@ ride = [lane_at('snowboard', s, 1.2 * math.sin(s * .37)) for s in np.arange(1, S
 with K.part('boarder', *ride[0]):
     K.box(1.5, .3, .05, at=(0, 0, 0), rot=(0, 0, 68), col='gold', b=0)
     with K.at(0, 0, .05, 60, rx=-12): K.box(.5, .3, .62, col='graph', b=.05); K.box(.46, .3, .55, at=(0, .08, .6), col='teal', b=.08); K.ball(.15, at=(0, .12, 1.32), col='white', n=2); K.tube([(-.95, .1, 1.15), (-.2, .1, 1.02), (.2, .1, 1.02), (.95, .1, 1.05)], .07, col='teal', n=6)
-K.act('boarder', 'path', points=ride, seconds=6.2, loop=False, when=497)
+K.act('boarder', 'free', reach=60, way=F(ride))                                                          # he goes when somebody comes over the bridge, and once more when somebody follows him
 
 # ---------------------------------------------------------------- the expedition base and its overlook
 E = lane_length('expedition')
@@ -314,6 +366,8 @@ def lake(a, k): x, y = LK['rx'] * k * math.cos(a), LK['ry'] * k * math.sin(a); r
 with K.part('swimmer', *lake(0, .6), LK['h'] + .1):
     K.box(.42, 1.0, .2, at=(0, -.2, 0), col='graph', b=.06); K.ball(.19, at=(0, .55, .1), col='gold', n=2); K.tube([(.2, .3, .1), (.42, .55, .52), (.30, 1.05, .12)], .08, col='#d8a284', n=6); K.tube([(-.2, .2, .08), (-.4, -.35, .05)], .07, col='#d8a284', n=6)
     for sx in (1, -1): K.mesh([(sx * .1, .7, .02), (sx * 1.15, -2.6, .02), (sx * .85, -2.7, .02)], [(0, 1, 2) if sx < 0 else (2, 1, 0)], col='snow')
+    with K.part('hail', -.2, .3, .12): K.tube([(0, 0, 0), (-.05, .05, .45), (.03, .08, .85)], .075, col='#d8a284', n=6); K.ball(.11, at=(.03, .08, .93), k=(1, .6, 1.2), col='#d8a284', n=2)      # his other arm, for whoever honks
+K.act('hail', 'free')
 K.act('swimmer', 'path', points=[(*lake(-i / 10 * 2 * math.pi, .62), LK['h'] + .1) for i in range(10)], seconds=46, flat=True)
 for a in (.4, 2.5, 4.6): x, y = lake(a, .42); K.ball(.42, at=(x, y, LK['h'] + .12), k=(1, 1, 1.15), col='mustard', n=2)
 x, y = lake(1.75, .93); q = math.degrees(math.atan2(LK['at'][1] - y, LK['at'][0] - x)) - 90
@@ -326,7 +380,7 @@ def bicycle():
     K.tube([(0, -.22, 1.05), (0, .0, 1.38), (0, .18, 1.5)], .17, col='white', n=8); K.ball(.17, at=(0, .36, 1.62), k=(1, 1.2, .95), col='navy', n=2)
     for sx, z in ((1, .30), (-1, .55)): K.tube([(sx * .09, -.2, 1.02), (sx * .12, .18, .78 + (z - .4) * .5), (sx * .11, -.05 - (z - .4) * .3, z)], .08, col='#d8a284', n=6); K.tube([(sx * .17, .15, 1.45), (sx * .22, .32, 1.2), (sx * .18, .48, 1.02)], .055, col='#d8a284', n=6)
 with K.part('bicycle', *road_at(605, 2.05)[:3]): bicycle()
-K.act('bicycle', 'path', points=[(x, y, h + .16) for x, y, h, _ in (road_at(s, 2.05) for s in list(np.arange(605, 659, 4)))] + [(*road_at(662, 2.9)[:2], road_at(662)[2] + .16)], seconds=5.4, loop=False, when=598)
+K.act('bicycle', 'free', reach=80, **{'from': 605, 'to': 662})                                           # it rides ahead of the car, half a wheel, all the way to the arch and a little beyond
 fs = 640                                                                                                 # the finish of the other race, with its town on it. High enough for the camera behind the car to pass below. It stands well before the next region begins
 with K.along(fs, 0):
     for sx in (1, -1):
@@ -338,8 +392,9 @@ with K.along(fs, 0):
     K.box(8.0, .34, 1.5, at=(0, 0, 6.35), col='#2c62b4', b=.04); K.box(8.0, .36, .1, at=(0, 0, 6.25), col='white', b=0); K.box(8.0, .36, .1, at=(0, 0, 7.85), col='white', b=0)
     for a in (0, 180):
         with K.at(rz=a): K.text('HELSINKI', 1.02, .1, at=(0, -.22, 7.1), col='white', font='wide')
-    for i in range(6):                                                                                   # medals, one for everybody
-        x = -2.5 + i; K.box(.12, .03, .55, at=(x, 0, 5.72), col=('blue', 'white')[i % 2], b=0); K.cyl(.19, .05, at=(x, .03, 5.6), rot=(90, 0, 0), col='gold', n=12, b=0)
+    with K.part('medals', 0, 0, 6.27):                                                                   # medals, one for everybody
+        for i in range(6): x = -2.5 + i; K.box(.12, .03, .55, at=(x, 0, -.55), col=('blue', 'white')[i % 2], b=0); K.cyl(.19, .05, at=(x, .03, -.67), rot=(90, 0, 0), col='gold', n=12, b=0)
+    K.act('medals', 'free')
 with K.along(fs + 1.5, 4.6): K.cyl(.05, 6.4, at=(0, 0, -.8), col='white', n=8, b=0); K.box(1.7, .05, 1.05, at=(.9, 0, 4.4), col='white', b=0); K.box(1.72, .07, .26, at=(.9, 0, 4.8), col='#2c62b4', b=0); K.box(.26, .07, 1.07, at=(.62, 0, 4.39), col='#2c62b4', b=0)
 with K.along(631, 4.5, turn=-24, level=True): K.box(1.6, .12, 2.06, at=(0, .08, .62), col='oak', m='wood'); K.photo('photo:marathon', 1.38, 1.84, (0, -.0, 1.65)); [K.box(.1, .1, 2.6, at=(sx * .6, .08, -1.8), col='oak') for sx in (1, -1)]
 for s in np.arange(619, 654, 2.6):                                                                       # posts and a rope at the edge above the lake
@@ -352,7 +407,7 @@ for s in (667, ):                                                               
         for i, w in enumerate(('SWIM 2.4', 'BIKE 112', 'RUN 26.2')): K.text(w, .27, at=(0, -.05, 1.74 - i * .40), col='navy', font='wide')
 
 # ---------------------------------------------------------------- land: the first grass after the snow, firs at the edges, nothing in the middle
-SP = [(57.6, 19.6, 3.4, 7), (47.5, 17.6, 2.6, 4), (83.5, 20, 6, 10), (77.5, 17.6, 3, 4), (71.4, 33.2, 3, 4), (72, 47, 3, 4), (50.4, -34, 4, 6), (71.5, -33.8, 3.4, 5), (47.8, -27, 3, 4), (80, 5.4, 2.4, 3), (98, -48, 7, 12), (92, -60, 8, 12), (103, 22, 4, 5), (47, -4.8, 2.4, 3)]
+SP = [(57.6, 19.6, 3.4, 7), (47.5, 17.6, 2.6, 4), (83.5, 20, 6, 10), (80.6, 17.2, 2.2, 4), (71.0, 33.4, 2.6, 4), (72, 47, 3, 4), (50.4, -34, 4, 6), (71.5, -33.8, 3.4, 5), (47.8, -27, 3, 4), (80, 5.4, 2.4, 3), (98, -48, 7, 12), (92, -60, 8, 12), (103, 22, 4, 5), (47, -4.8, 2.4, 3)]
 for i, (x, y, q, n) in enumerate(SP): K.scatter('spruce', x, y, q, n, away=3.6, k=.85, seed=i + 3, apart=1.9)
 K.scatter('bush', 60, -62, 6, 6, away=3.4, k=.7, seed=4); K.scatter('bush', 74, -29, 3.6, 4, away=2.4, k=.7, seed=5); K.scatter('birch', 45.5, -84, 5, 4, away=3.6, k=.7, seed=9); K.scatter('bush', 52, 8.4, 3, 4, away=3, k=.7, seed=6)
 for i in range(30):                                                                                      # snow that has not gone yet
@@ -361,5 +416,4 @@ for i in range(30):                                                             
 for i in range(9):                                                                                       # poles that marked the road in winter
     x, y, h, t = road_at(527 + i * 5, -3.3)
     if min(np.min(np.hypot(Rl[:, 0] - x, Rl[:, 1] - y)) for Rl, _ in lanes.values()) > 2.6: K.cyl(.05, 1.9, at=(x, y, g_(x, y)), col='gold', n=6, b=0); K.cyl(.055, .35, at=(x, y, g_(x, y) + 1.5), col='char', n=6, b=0)
-K.act('static', 'keys', when='ring', keys=[{'t': 0, 'dark': .34}, {'t': 3.0, 'dark': .10}, {'t': 5.4, 'dark': 0}])               # the first sun reaches the valley when he is done
 K.save()

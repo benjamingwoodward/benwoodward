@@ -15,16 +15,18 @@ const BRAKES = 5.6, BACKS = 4, EASILY = 2.6, STAYS = .4, SLOW = 6.6, CALMS = 24;
 const BEFORE = 40, FAR = 8, LEVEL = 3;                 // meters of road before the exit that belong to the wrong way, and how far beside the road, or above or below it, it cannot find back by itself
 const HELD = 3, CRAWLS = .4, ASTRAY = 2;               // so many seconds slower than this, or so many meters beside the road: then it does not find back by itself, and is put there
 const PASSES = 2, TEMPTED = 1.8;                       // meters after which it forgets what has tempted it, and how it slows down for that, in m/s2
+const READS = 2.5;                                     // seconds that the moment of a ring waits at most, until what was said on the way has been read
 const LONGER = 3;                                      // seconds that it stays longer at a ring, as long as a line that belongs there still waits to be said
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
-/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. leftAt(): the road meter where the car was on the main road last. */
-export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock, leftAt }) {
+/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. leftAt(): the road meter where the car was on the main road last. reads(id): is somebody still reading what was said on the way to the stop of this chapter? */
+export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock, leftAt, reads }) {
   const { car } = drive, { on, tell } = makeEvents(), limits = limitsOf(road, paces);
   const wrong = wrongWay(road, exit);                  // the road up to the exit, and then straight on
   let active = false, patient = false, s = 0, next = 0, pace = 0, waits = 0, along = 0, slow = 0;       // patient: at every ring it waits for goOn(). pace: how fast it would like to go. along: meters of the wrong way
   let phase = 'road';                                  // or stands, at a ring. At the exit: misses, sees, backs, turns
+  let idle = 0;                                        // seconds that it has stood at a ring before its moment begins
   let talks = false;                                   // something waits to be said, see `talks` below
   let turned = false, held = 0, astray = false, lure = null;                                            // turned: it has taken the exit in this drive. held: seconds in which it did not get on. lure: see tempt
 
@@ -50,7 +52,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     if (!turned && s > exit.at - BEFORE / 2 && s < exit.at) { phase = 'misses'; along = BEFORE - (exit.at - s); return miss(dt); }
     if (left < LAST) {
       drive.stop = ring.s;
-      if (Math.abs(left) < .2 && Math.abs(car.speed) < .15) { phase = 'stands'; waits = patient ? Infinity : ring.seconds; pace = 0; clock.begin(ring.id); tell('wait', ring); }
+      if (Math.abs(left) < .2 && Math.abs(car.speed) < .15 && ((idle += dt) > READS || !reads(ring.id))) { phase = 'stands'; idle = 0; waits = patient ? Infinity : ring.seconds; pace = 0; clock.begin(ring.id); tell('wait', ring); }
       return { ...NOTHING, steer: steer(road, s, reach()), exact: true };
     }
     pace = Math.min(limits(s), pace + (pace < BRISK ? SETS_OFF : GAINS) * dt, Math.abs(car.speed) + 3, Math.sqrt(2 * STOPS * Math.max(left, 0)), s < slow ? SLOW : Infinity, lure ? Math.sqrt(lure.slow ** 2 + 2 * TEMPTED * Math.max(lure.s - s, 0)) : Infinity);
@@ -89,7 +91,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     const spot = road.nearest(car.x, car.z), there = road.at(spot.s), isFar = spot.distance > FAR || Math.abs(there.y - car.y) > LEVEL;
     s = isFar ? leftAt() : spot.s;
     if (isFar || Math.cos(car.yaw - there.yaw) < 0) drive.rescue(s);
-    phase = 'road'; held = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
+    phase = 'road'; held = idle = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
     turned = s > exit.at - BEFORE / 2;
     next = chapters.findIndex(chapter => chapter.s > s + 1);
   }

@@ -106,7 +106,7 @@ void main() {
 const LAST = 100;                                      // drawn after everything else that is not transparent
 const JUMP = 2.5, REPAINT = 1.2, QUICKER = 1.7;        // hours per second: faster than any car. Seconds that a new sky needs, and how much sooner it is ready when somebody is in haste
 
-/** hours: from hours.js, with the colors of every sky. */
+/** hours: see skiesOf in hours.js. */
 export function makeSky({ stage, U, GLSL }, hours) {
   const page = new T.ShaderMaterial({
     uniforms: U, depthWrite: false, fragmentShader: `${GLSL.LIT}${GLSL.PAPER}${WATER}${HEAVEN}${TURN}${PAGE}`,
@@ -120,7 +120,7 @@ export function makeSky({ stage, U, GLSL }, hours) {
   dome.frustumCulled = false;
 
   /** What composeSky wants to know about an hour. */
-  const orderOf = hour => { const { colors, sun: [angle, height], moon } = hours[hour]; return [hour, colors, { az: -angle, el: moon ? height * MOON : height }]; };
+  const orderOf = hour => { const { kind, colors, sun: [angle, height], moon } = hours[hour]; return [kind, colors, { az: -angle, el: moon ? height * MOON : height }]; };
   const made = [];                                     // the skies as they were composed
   const hang = (hour, sky) => {
     const { ways, tints } = made[hour] = { ...sky, ways: sky.ways.slice() }, spots = sky.spots.slice(), full = 2 * Math.PI, turn = hours[hour].turn * T.MathUtils.DEG2RAD;
@@ -159,7 +159,7 @@ export function makeSky({ stage, U, GLSL }, hours) {
 
   const now = U.uSkies = { value: new T.Vector3() }, comes = U.uComes = { value: new T.Vector2() }, coats = U.uCoats = { value: Array.from({ length: 10 }, () => new T.Vector3()) };
   const plain = hours.map(({ colors }) => colors.slice(0, 5).map(color => new T.Vector3(...exactly(color))));      // as the strokes have them, or these stand out at night
-  const turnTo = (from, to, much) => { now.value.set(from, to, much); coats.value = [...plain[from], ...plain[to] ?? plain[from]]; if (hours[to]) comes.value.set(-(hours[to].sun[0] + hours[to].turn) * T.MathUtils.DEG2RAD, FROM_ABOVE[to] ? 1 : 0); };
+  const turnTo = (from, to, much) => { now.value.set(from, to, much); coats.value = [...plain[from], ...plain[to] ?? plain[from]]; if (hours[to]) comes.value.set(-(hours[to].sun[0] + hours[to].turn) * T.MathUtils.DEG2RAD, FROM_ABOVE[hours[to].kind] ? 1 : 0); };
   let last = 0, waiting = false, begun = false, gone = false;
 
   return {

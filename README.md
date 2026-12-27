@@ -60,6 +60,8 @@ There is a ring on the road in every chapter. The first time, the car brakes by 
 
 Most rings have a moment: a drawing gets up, a parcel slides into the trunk, a door opens in the snow. What moves by itself is written beside its model (`K.act` in `art/chapters/place.py`), and `src/world/acts.js` runs it by the clock of the ring, `src/world/clock.js`. What has to know more, such as the two lanterns that keep their distance from the car, has a module in `src/world/places/`. A place somebody has seen stays the way they left it.
 
+Side roads need no button. Whoever turns the wheel a little in front of one has chosen it (`src/world/forks.js`), the car blinks (`src/world/indicator.js`), and the help with steering takes it from there, also back onto the main road. In the mountains that leads to the loop, where laps are counted (`src/world/places/laps.js`), and to the lift, which carries the car up to the snow run (`src/world/places/lift.js`). At the crossroads it leads down Wall Street, where the cabs stop for the car (`src/world/places/newyork.js`).
+
 "Drive for me" (`src/world/auto.js`) takes the car from the start to the summit in just under five minutes. How fast it goes where, and how long it stands at each ring, is in `src/data/chapters.ts` as well. Whoever touches the keys has the wheel again.
 
 At the summit the whole road lights up in gold behind the car. After the last words the camera rises over the island, and out on the sea a pen draws the next one (`src/world/look/drawing/next.js`).

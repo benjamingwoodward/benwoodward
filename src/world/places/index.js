@@ -8,7 +8,8 @@
 //   bump(solid, speed)  the car has hit something that belongs to the place
 //   touch               { 'arm claw': (name, at) => ... }: somebody touches a part whose name begins like one of these. name: which part, at: the point
 //   things              [{ at, r, touch(at) }]: the same for what is no part of the model. A ball around the point `at`. With photo: 'drawing' instead of touch, this photo opens
-//   stands              [{ at, r, after, view }]: who has been standing still so near to the point `at` (r: in meters) for so many seconds sees this view, like those of the chapters, see ../views.js
+//   stands              [{ at, r, after, view, paints, begins }]: who has been standing still so near to the point `at` (r: in meters) for so many seconds sees this view, like those of the chapters,
+//                       see ../views.js. begins(): the camera is on its way there
 //
 // Life is decoration. If something goes wrong in one place, only this place stands still, and the visit goes on.
 import * as T from 'three';
@@ -16,11 +17,14 @@ import { viewOf } from '../views.js';
 import * as animals from './animals.js';
 import * as arctic from './arctic.js';
 import * as cities from './cities.js';
+import * as crossroads from './crossroads.js';
 import * as market from './market.js';
+import * as mountains from './mountains.js';
+import * as newyork from './newyork.js';
 import * as snowtown from './snowtown.js';
 import * as workshop from './workshop.js';
 
-const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown };                           // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
@@ -54,18 +58,23 @@ function makeMovable(object) {
  *   calm                the visitor prefers less motion
  *   acts                what moves by itself, see ../acts.js
  *   clock               see ../clock.js
+ *   say(text, how)      puts a sentence into the picture, see ../ui/beats.js. For what somebody does here by themselves: the story itself is in chapters.ts
+ *   hour(s)             the light of road meter s shines on the island, until hour(null)
  *   cue(when, s, run)   calls run() when something has begun so many seconds ago, see clock.js
  */
 export function makeLife(stage, world) {
   const { car } = world, lives = [], point = new T.Vector3();
   const report = (place, error) => console.error(`Nothing moves in "${place.name}" from now on.`, error);
 
+  let lender = null;                                   // the place that has asked for the light of another hour. Only that one gives it back, or it does by itself when the car is far away
+  const lends = place => s => { if (s === null && lender !== place) return; lender = s === null ? null : place; world.hour(s); };
+
   const known = {};
   function awaken(place) {
     const module = MODULES[place.name];
     if (!module) return;
     const words = known[place.name] = {
-      ...world, stage, place,
+      ...world, stage, place, hour: lends(place),
       /** The part with this name, or undefined if the model has none. */
       part: name => place.nodes[name] && makeMovable(place.nodes[name]),
       /** All parts whose names start like this, in order. */
@@ -106,7 +115,7 @@ export function makeLife(stage, world) {
         one.distance = distanceTo(one.place);
         const there = one.distance < THERE;
         if (there !== one.there) { one.there = there; ask(one, there ? 'enter' : 'leave'); }
-        if (one.distance < AROUND) ask(one, 'tick', dt, 1 - one.distance / AROUND);
+        if (one.distance < AROUND) ask(one, 'tick', dt, 1 - one.distance / AROUND); else if (one.place === lender) lends(lender)(null);
       }
     },
     /** What somebody sees who has been standing here for so many seconds without doing anything: one of the `stands` of a place, or null. */

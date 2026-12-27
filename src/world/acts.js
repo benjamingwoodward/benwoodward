@@ -51,9 +51,9 @@ const KINDS = {
   free: () => () => {},                                // only a module moves it, see `hand` below
 };
 
-/** The text of a sign that counts. */
-function counted({ start = 0, end = 0, seconds = 4, clock, digits = 0, before = '', after = '' }, t) {
-  const n = Math.round(mix(start, end, smooth(clamp(t / seconds))));
+/** The text of a sign that counts. even: it counts at the same pace all the time. */
+function counted({ start = 0, end = 0, seconds = 4, even, clock, digits = 0, before = '', after = '' }, t) {
+  const u = clamp(t / seconds), n = Math.round(mix(start, end, even ? u : smooth(u)));
   return clock ? `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}` : before + String(n).padStart(digits, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + after;
 }
 
@@ -79,13 +79,13 @@ export function makeActs({ stage, clock, calm }) {
     for (const act of entry.acts ?? []) {
       const { node, keys = [] } = act, t = timeOf(act), light = trackOf(keys, 'light'), dark = trackOf(keys, 'dark'), aurora = trackOf(keys, 'aurora');
       if (act.shadow === false) nodes[node]?.traverse(({ userData }) => { userData.shadow = false; });
-      if (act.do === 'count') counts.push({ act, t });
+      if (act.do === 'count') counts.push({ act, t, own: { text: null } });
       else if (node === 'static') lights.push(() => [light ? light(t()) : 1, dark ? dark(t()) : 0, aurora ? aurora(t()) : 1]);
       else if (nodes[node]) {
         if (light) glows.set(node, () => light(t()));
         if (!moves(node) || !KINDS[act.do]) continue;
         if (!parts.has(node)) parts.set(node, { id: node, node: nodes[node], rest: nodes[node].matrix.clone(), acts: [], hands: [] });
-        parts.get(node).acts.push({ change: KINDS[act.do](act), t });
+        parts.get(node).acts.push({ change: KINDS[act.do](act), t, wait: act.wait ?? 0 });
       }
     }
     // The lamps on these parts go with them, and are as bright as the part is. What they shine on keeps its light, because that is baked
@@ -102,17 +102,18 @@ export function makeActs({ stage, clock, calm }) {
 
   /** Puts everything in a place where it is now. */
   function pose({ place, parts, counts, lamps }) {
-    for (const { act, t } of counts) COUNTS[act.node] = counted(act, t());
+    for (const { act, t, own } of counts) COUNTS[act.node] = own.text ?? counted(act, t());
     for (const { node, rest, acts, hands } of parts) {
       now.at.set(0, 0, 0); now.turn.identity(); now.size = now.ink = 1; now.shows = true; now.there = null;
-      for (const { change, t } of acts) change(now, t());
+      const own = hands.find(({ time }) => time !== null)?.time;
+      for (const { change, t, wait } of acts) change(now, own === undefined ? t() : own - wait);
       for (const { size, ink } of hands) { now.ink *= ink; if (size <= 0) now.shows = false; }
       node.visible = now.shows;
       if (node.userData.ink !== now.ink) { node.userData.ink = now.ink; for (const { geometry } of node.children) if (geometry) geometry.userData.ink = now.ink; }
       if (now.there) matrix.copy(node.parent.matrixWorld).invert().multiply(now.there); else matrix.compose(now.at, now.turn, scale.setScalar(now.size)).premultiply(rest);
-      for (const { at, turn, by, size } of hands) {
+      for (const { at, turn, by, size, tall } of hands) {
         if (turn.x || turn.y || turn.z || at.x || at.y || at.z) matrix.multiply(more.makeRotationFromEuler(turn).setPosition(at));
-        if (size !== 1) matrix.scale(scale.setScalar(Math.max(size, .001)));
+        if (size !== 1 || tall !== 1) matrix.scale(scale.setScalar(Math.max(size, .001)).setY(Math.max(size * tall, .001)));
         if (by.x || by.y || by.z) matrix.premultiply(more.makeTranslation(by));
       }
       if (matrix.equals(node.matrix)) continue;
@@ -145,14 +146,18 @@ export function makeActs({ stage, clock, calm }) {
      * For the modules in places/: moves a part by hand, on top of what its model says. Returns something to be changed whenever they like:
      *   at (meters), turn (radians)   in the axes of the browser: x to the right, y up, z toward somebody who stands in front of it
      *   size                          so many times as large, 0 hides it
+     *   tall                          so many times as high as that, for a rope that gets longer
      *   ink                           only this share of its triangles is there, 0 to 1, in the order in which the model has made them
      *   by (meters)                   the same as `at`, but on the island: x to the east, y up, z to the south, however the part is turned
+     *   time (seconds)                what its model says for this moment, instead of now: so many seconds after the stop, or on its way around. With null it goes with the clock again
      * Undefined if the model has no such part that moves. A part that nothing else moves has the act 'free'.
      */
     hand(place, id) {
-      const part = places.find(one => one.place === place)?.parts.find(one => one.id === id), hand = { at: new T.Vector3(), turn: new T.Euler(0, 0, 0, 'YXZ'), by: new T.Vector3(), size: 1, ink: 1 };
+      const part = places.find(one => one.place === place)?.parts.find(one => one.id === id), hand = { at: new T.Vector3(), turn: new T.Euler(0, 0, 0, 'YXZ'), by: new T.Vector3(), size: 1, tall: 1, ink: 1, time: null };
       return part && part.hands.push(hand) && hand;
     },
+    /** For the modules in places/: a sign that counts. Whatever stands in `text` is what it says. With null it counts for itself again. */
+    counter: (place, id) => places.find(one => one.place === place)?.counts.find(({ act }) => act.node === id)?.own,
     /** For tests. */
     places,
   };

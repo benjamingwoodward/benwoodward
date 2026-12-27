@@ -23,7 +23,7 @@ const WIND = [
 ];
 const LEAVES = [[0, .5], [60, .2], [120, .3], [160, .7], [230, .6], [285, .3], [300, 0], [530, 0], [600, .3], [690, .6], [800, .5], [840, .05], [930, .1], [1060, .4], [1160, .3], [1250, .1], [1e9, .1]];
 const GULLS = [[0, .5], [60, 1], [120, 1], [170, .3], [250, .3], [300, .1], [1e9, .1]];
-const BIRDS = [[0, 1], [70, .3], [150, 1], [240, .8], [290, 0], [535, 0], [580, .5], [700, .9], [800, .8], [840, .2], [930, 0], [1250, 0], [1335, .5], [1e9, .5]];
+const BIRDS = [[0, 1], [70, .3], [150, 1], [240, .8], [290, 0], [566, 0], [586, .5], [700, .9], [800, .8], [840, .2], [930, 0], [1250, 0], [1335, .5], [1e9, .5]];
 const OWLS = [[0, 0], [310, 0], [325, 1], [400, 1], [430, .3], [500, .3], [525, 0], [940, 0], [960, .6], [1060, .8], [1150, 0], [1e9, 0]];
 
 /**
@@ -35,7 +35,13 @@ const SOURCES = [
   { name: 'belt', at: ['city', 'market'], near: 8, far: 42, loud: .15, timed: true },
   { name: 'fire', at: ['sauna'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
   { name: 'market', at: ['town'], near: 8, far: 48, loud: .17 },
+  { name: 'lift', at: ['lift'], near: 7, far: 52, loud: .075 },
+  { name: 'avenue', at: ['avenue', 'exchange'], near: 13, far: 74, loud: .15 },
+  { name: 'ticker', at: ['exchange'], near: 6, far: 30, loud: .05 },
+  { name: 'crane', at: ['crane'], near: 9, far: 46, loud: .055 },
 ];
+/** Points that are no places of their own: the valley station of the lift, the middle of New York, the steps of its exchange, and the crane beside it. */
+const SPOTS = { lift: { at: [66, -3.5], h: 13 }, avenue: { at: [-82, 104], h: 24 }, exchange: { at: [-50, 94], h: 24 }, crane: { at: [-21.6, 137.6], h: 30 } };
 /** Single calls. every: seconds between them. away: meters. where: tells how much of it there is, 0 to 1. */
 const CALLS = [
   { name: 'gull', kinds: 3, every: [6, 15], loud: .040, dull: 2400, away: [25, 60], where: ({ s, night, coast }) => (1 - night) * smooth(26, 8, coast) * along(GULLS, s) },
@@ -72,7 +78,7 @@ export class Around {
 
   /** info: island.json, for the places, the coast and the lakes. */
   settle(info) {
-    this.places = info?.places ?? {};
+    this.places = { ...SPOTS, ...info?.places };
     // The arm of the sea at the arctic town lies still under its bridge, like the lakes, and waves only break on the outside. The lake in the forest is frozen.
     const calm = ([x, z]) => x > -5 && x < 21 && z > -12 && z < 49, coast = (info?.coast ?? []).filter((_, i) => i % 2 === 0), lakes = info?.lakes ?? [];
     const around = ({ at: [x, z], rx }) => [0, 1, 2, 3].map(i => [x + Math.cos(i * Math.PI / 2) * rx * .7, z + Math.sin(i * Math.PI / 2) * rx * .5]);

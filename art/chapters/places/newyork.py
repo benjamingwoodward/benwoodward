@@ -136,7 +136,8 @@ def row(name, z, words, col, first, wait, flip=0):
     ks = [{'t': 0, 'rx': 0, 'show': 1}, {'t': .16, 'rx': -88, 'show': 1}, {'t': .17, 'rx': -88, 'show': 0}] if first else [{'t': 0, 'rx': 88, 'show': 0}, {'t': .16, 'rx': 88, 'show': 0}, {'t': .17, 'rx': 88, 'show': 1}, {'t': .34, 'rx': 0, 'show': 1}]
     with K.part(name, 0, -.16, z):
         K.box(12.3, .05, 1.5, at=(0, .06, -.75), col='#2b4a63', b=0); words()
-    K.act(name, 'keys', when='crossroads', wait=wait, keys=ks)
+    if first is None: K.act(name, 'free')
+    else: K.act(name, 'keys', when='crossroads', wait=wait, keys=ks)
 def up(x, z=0, k=1): K.slab([(-.5 * k, -.42 * k), (.5 * k, -.42 * k), (0, .5 * k)], .06, at=(x, -.02, z), col='#7fe0a0', b=0, glow=.6)
 with K.on(EX, EY, rz=TURN):
     w, d = 12.0, 8.6; f = -d / 2
@@ -162,6 +163,7 @@ with K.on(EX, EY, rz=TURN):
         row('board2', 11.86, lambda: (K.text('INVESTMENT BANKING', 1.3, .05, (-5.9, -.03, 0), col='#ffd27a', font='cond', align='LEFT', space=1.04, glow=.7), up(5.42, 0, .92)), None, True, DEFER + .42)
         row('board3', 13.62, lambda: K.text('DEFERRED', 1.36, .05, (0, -.03, 0), col='#ff8a5a', font='cond', space=1.5, glow=.7), None, False, DEFER)
         row('board4', 11.86, lambda: K.text('DEFERRED', 1.36, .05, (0, -.03, 0), col='#ff8a5a', font='cond', space=1.5, glow=.7), None, False, DEFER + .42)
+        row('board5', 11.86, lambda: (K.text('SLEEP', 1.36, .05, (-.6, -.03, 0), col='#ff8a5a', font='cond', space=1.5, glow=.7), K.slab([(-.46, .39), (0, -.46), (.46, .39)], .06, at=(5.42, -.02, 0), col='#ff8a5a', b=0, glow=.6)), None, None, 0)      # for whoever touches the Exchange again and again
     for a, l, rz in sides(w, d):
         if rz in (90, 270, 180): piers(a - 1.0, 6.8, 6 if rz != 180 else 8, 1.4, l, .5)
     solid(w + .6, d + 2.6, 12, 0, -1.2)
@@ -250,7 +252,7 @@ def cab(door=True, text=False):
         for s in (1, -1):
             with K.at(rz=90 * s): K.text('TAXI', .5, .03, (.35 * s, -.96, .68), col='char', font='cond', space=1.2)
 WAIT = 6.4; x, y, h, t = lane_at(LANE, WAIT, 1.3)
-with K.part('cab', x, y, h + .05, rz=t):                                                  # waits at the fork with its door open. When the plan is deferred, it goes without him
+with K.part('cab', x, y, h + .05, rz=t):                                                  # waits at the fork with its door open. When the plan is deferred, it leaves empty
     cab(text=True)
     with K.part('cabdoor', -.93, .52, .42): K.box(.06, 1.12, .52, at=(0, -.56, 0), col=YELLOW, b=0); K.box(.05, .98, .42, at=(0, -.56, .52), col='#5f7f98', b=0)
 K.act('cabdoor', 'keys', when='crossroads', wait=DEFER + .5, keys=[{'t': 0, 'rz': -62}, {'t': .28, 'rz': 0}])
@@ -275,7 +277,7 @@ def bull(col='#a8713d', g=.5):
         for x, y, z, r, a in ((.44, -.95, 1.2, .29, -10 * s - 6), (.42, 1.3, 1.2, .3, 8 * s + 6)): K.cyl(.13, z, at=(s * x, y, z / 2 + .02), rot=(a, 0, 0), r2=r, n=8, b=0, mid=True, **kw); K.cyl(.17, .2, at=(s * x, y + math.sin(math.radians(a)) * z / 2, .1), n=8, b=0, mid=True, col='#6e4a28')
     K.tube([(0, 1.9, 1.6), (.1, 2.2, 1.95), (.35, 2.1, 2.3), (.62, 1.8, 2.2)], [.07, .055, .05, .11], n=6, round=False, **kw)
 with K.on(-48.9, -93.6, rz=TURN - 12): K.box(2.2, 4.6, .3, col='granite', b=0)
-with K.on(-48.9, -93.6, z=.3, rz=TURN - 12): bull()
+with K.on(-48.9, -93.6, z=.3, rz=TURN - 12): bull(); K.spot('snort', 0, -2.9, .74)
 K.solid(-48.9, -93.6, 3.6, 2.6, h=2)
 with K.on(-93.0, -76.4, rz=-90):                                                         # a bear on a bench at the far end, looking out at the lady
     P.bench(K, 2.4, (0, 0, .05), 0); kw = dict(col='#8a6038', gloss=.4); K.ball(.52, at=(.1, .02, .98), k=(1, .86, 1.12), n=2, **kw); K.ball(.33, at=(.1, -.05, 1.72), n=2, **kw); K.ball(.14, at=(.1, -.36, 1.66), n=1, **kw)

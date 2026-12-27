@@ -3,7 +3,7 @@
 // A look decides how everything is drawn, see look/index.js. createLook(stage) gets the stage and returns:
 //   scene                   where others may add their objects
 //   casters                 its own objects that throw shadows (trees)
-//   lights, air, morning    optional: its own list of lights, one for the island seen from the air, and one for that after the ending, see light.js
+//   lights, air, morning    its lights along the road, optional: one for the island seen from the air, and one for that after the ending, see light.js
 //   material(vertex, fragment, options)   for others who bring their own shapes. The fragment shader may use everything in COMMON, and
 //                           lit(color, P, N, sky, lamp, glow)   how a surface of this color looks at P, with the haze in front of it
 //                           arrived(P, rnd)                     0 to 1: is the point finished, or still a sketch?
