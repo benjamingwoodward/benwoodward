@@ -117,7 +117,7 @@ void main() {
   /* what stands out of a wall catches the light, what falls back lies in the shade: measured on the height field, a few meters to each side and up and down */
   if (wall > 0.) {
     float side = 0., fall = 0.; for (int i = 1; i < 3; i++) { vec2 a = level * 2.2 * float(i), b = down * 1.3 * float(i); side += slope.x * 2. - textureLod(uLand, onMap(p + a), 0.).x - textureLod(uLand, onMap(p - a), 0.).x; fall += slope.x * 2. - textureLod(uLand, onMap(p + b), 0.).x - textureLod(uLand, onMap(p - b), 0.).x; }
-    float stands = clamp((side + fall) * sqrt(1. - steep * steep) * .45, -1., 1.) * wall; o = stands > 0. ? mix(o, o * vec3(1.42, 1.30, 1.16), stands) : mix(o, o * vec3(.52, .54, .68), -stands);
+    float stands = clamp((side + fall) * sqrt(1. - steep * steep) * .45, -1., 1.) * wall; o = stands > 0. ? mix(o, o * vec3(1.42, 1.30, 1.16), stands) : mix(o, o * vec3(.72, .72, .84), -stands);
   }
   if (kind == ASPHALT || kind == DIRT) o = mix(broad, o, .38);
   if (kind == SNOW) o = mix(o * (.95 + .08 * r.z) * mix(vec3(1.), vec3(.62, .68, .82), max(track, .35 * smoothstep(.85, 1., way.w))), ${vec3(GRIT)}, .62 * track);

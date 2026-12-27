@@ -152,13 +152,17 @@ def pack(name):
 def ground(M):
     """The same two kinds of light, as pictures laid over the ground."""
     from PIL import Image; sys.path.insert(0, HERE); import island; G = island._load(); c = (np.arange(M) + .5) / M * island.SIZE - island.SIZE / 2; X, Y = np.meshgrid(c, c); h = island.sample(G['h'], X, Y); on = island.sample(G['shore'], X, Y) > -2; gy, gx = np.gradient(h, island.SIZE / M); N = np.stack([-gx, -gy, np.ones_like(h)], -1); N /= np.linalg.norm(N, axis=-1)[..., None]
-    t = time.time(); S, L = np.ones((M, M, 3), 'f4'), np.zeros((M, M, 3), 'f4'); s, l, G = light(np.stack([X, Y, h + .03], -1)[on], N[on]); S[on], L[on] = s, l; from scipy.ndimage import gaussian_filter as g; soft = M / 1024 * .55; S, L = (np.stack([g(a[..., i], soft) for i in range(3)], -1) for a in (S, L))
+    t = time.time(); S, L = np.ones((M, M, 3), 'f4'), np.zeros((M, M, 3), 'f4'); s, l, G = light(np.stack([X, Y, h + .03], -1)[on], N[on]); S[on], L[on] = s, l; from scipy.ndimage import distance_transform_edt, gaussian_filter as g; soft = M / 1024 * .55
+    # Under a house it is almost black. Nobody sees that, but a stroke that begins there may be longer than the wall is thick. So what is covered takes the light of the open ground next to it
+    under = on & (island.sample(np.load(os.path.join(BUILD, 'occupied.npz'))['far'], X, Y) < .08); j, i = distance_transform_edt(under | ~on, return_distances=False, return_indices=True)
+    def open_(a): a[under] = a[j[under], i[under]]; return a
+    S, L = (np.stack([g(a[..., k], soft) for k in range(3)], -1) for a in (open_(S), open_(L)))
     for a, f in ((S, 'shade'), (np.sqrt(np.clip(L / LAMP_MAX, 0, 1)), 'lamps')): Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype('u1')[::-1]).save(os.path.join(WEB, f'ground-{f}.webp'), quality=88, method=6)
     can = {}; base = L.copy()                             # and what each group of lamps that can go out gives to it, only the part of the map that it reaches
-    for i in range(len(_g['groups'])):
-        A = np.zeros((M, M, 3), 'f4'); A[on] = np.stack([a[:, i].toarray().ravel() for a in G], -1)
+    for q in range(len(_g['groups'])):
+        A = np.zeros((M, M, 3), 'f4'); A[on] = np.stack([a[:, q].toarray().ravel() for a in G], -1); open_(A)
         if A.max() < 2e-3: continue
-        y, x = np.nonzero(A.max(2) > 1e-3); y0, y1, x0, x1 = max(y.min() - 3, 0), min(y.max() + 4, M), max(x.min() - 3, 0), min(x.max() + 4, M); B = np.stack([g(A[y0:y1, x0:x1, c], soft) for c in range(3)], -1); base[y0:y1, x0:x1] -= B; can[f'{i}|box'] = np.array([y0, y1, x0, x1]); can[f'{i}|rgb'] = B.astype('f2')
+        y, x = np.nonzero(A.max(2) > 1e-3); y0, y1, x0, x1 = max(y.min() - 3, 0), min(y.max() + 4, M), max(x.min() - 3, 0), min(x.max() + 4, M); B = np.stack([g(A[y0:y1, x0:x1, c], soft) for c in range(3)], -1); base[y0:y1, x0:x1] -= B; can[f'{q}|box'] = np.array([y0, y1, x0, x1]); can[f'{q}|rgb'] = B.astype('f2')
     np.savez_compressed(os.path.join(WEB, 'models', 'ground.sw.npz'), groups=np.array(_g['groups'], str), base=np.maximum(base, 0).astype('f2'), **can)
     print(f'ground: {on.sum()} texels, {len(can) // 2} groups of lamps, {time.time() - t:.0f} s')
 

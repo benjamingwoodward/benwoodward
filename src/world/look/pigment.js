@@ -113,6 +113,7 @@ vec3 northSheen(vec3 d) { return uNorth.g > 0. ? uNorth * pow(max(dot(d, normali
 /* What a painter mixes for a surface of color a. Every point belongs either to the light family (warm) or to the shadow family (cool), with little in between.
    sky, lamp: the baked light. sun: what comes back from sunAt. */
 vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
+  sky = max(sky, .55 + .31 * sky * sky);              // a crack or a crease is deep, never black: below .7 it gets darker much more slowly
   vec3 q = (uCarM * vec4(P, 1.)).xyz; nearCar(q, N, sky, lamp);
 
   float more = flare(P), soft = .56; vec3 warm = uSunC, cool = skylight(N);

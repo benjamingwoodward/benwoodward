@@ -112,7 +112,12 @@ export function fern(seed, { height = .6, wide = .55, fronds = 9 } = {}) {
 /** Heather and blueberry: low cushions of the autumn wood. */
 export function heather(seed, { height = .34, wide = .55 } = {}) {
   const t = plant(seed);
-  t.lump([0, 0, 0], [wide * .8, height * .62, wide * .7], { color: TONE.deep, light: .32, sky: .5, rough: .2 });
+  t.lump([0, 0, 0], [wide * .8, height * .62, wide * .7], { color: TONE.leaf, light: .4, sky: .75, rough: .2, near: true });
+  // these few are the whole cushion when all its blossoms have left in the distance. Its bare dark shape would lie in the grass like a stone
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4 + t.about(.3), far = .72 * Math.sqrt(i / 7), out = toward(a), p = add([Math.cos(a) * far * wide, 0, Math.sin(a) * far * wide * .9], UP, height * .6 * Math.sqrt(1 - far * far));
+    t.stroke(p, add(UP, out, far * 1.2), t.jitter(add(out, UP, .3), .5), { mark: 'dab', length: wide * t.between(.5, .7), width: wide * t.between(.34, .46), color: i % 4 === 3 ? TONE.leaf : i % 2 ? TONE.flower : TONE.flowerB, light: .46 + t.about(.08), sky: .95, kind: KIND.flower, lift: .02, limits: within(wide * .6, wide * .9), stay: true, wind: .3 });
+  }
   clump(t, height * .8, wide, 6, [TONE.leaf, TONE.deep, TONE.flower]);
   for (let i = 0; i < 74; i++) {
     const a = i * 2.4, far = Math.sqrt(i / 74), out = toward(a), p = add([Math.cos(a) * far * wide * .9, 0, Math.sin(a) * far * wide * .8], UP, height * .62 * Math.sqrt(1 - far * far * .9)), n = add(UP, out, far), purple = Math.sin(a * 1.3 + far * 5 + seed) > -.25;
