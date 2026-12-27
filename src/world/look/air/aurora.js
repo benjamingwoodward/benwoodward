@@ -1,6 +1,7 @@
 // Northern lights: three large curtains that sweep across the sky in calm curves, high enough for the canyon wall and the roofs of the town.
 // They are made only of upright strokes. The lower ends together draw one bright soft line, and upward the strokes thin out into violet.
 import * as T from 'three';
+import { DEPTH } from '../beyond.js';
 import { BRUSH } from '../materials.js';
 import { float, makeDabs, vec } from './dabs.js';
 
@@ -59,7 +60,7 @@ void main() {
   vec3 low = kind == HEM ? MINT : kind == TIPS ? TEAL : mix(GREEN, MINT, .5 * r.w), high = kind == HEM ? GREEN : kind == TIPS ? VIOLET : mix(TEAL, VIOLET, .35 + .6 * r.x);
   vC = mix(low, high, position.x + .5); vC *= 1. + .9 * wave; vC2 = vC * mix(vec3(.60, .76, .92), vec3(1.2, 1.08, 1.), r.w);
   dab(cameraPosition + d * FAR, D, len * DEGREE * FAR, wide * DEGREE * FAR, (r.w < .6 ? ${BRUSH.long}. : ${BRUSH.loaded}.) + floor(r.x * 4.), r.y < .5 ? 1. : -1., 0.);
-  gl_Position.z = gl_Position.w * .9999;
+  gl_Position.z = gl_Position.w * ${DEPTH.lights};
   look(min(PAINT[kind].x * light * smoothstep(0., .25, uAurora) * (.6 + .5 * uAurora), 1.), PAINT[kind].y, PAINT[kind].z, START[kind].y);
 }`;
 

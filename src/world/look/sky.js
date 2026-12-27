@@ -2,6 +2,7 @@
 // While one light of the day turns into the next, the new sky is painted over the old one, stroke by stroke: a clearer or darker one comes down from
 // above, a burning one climbs up from the horizon where the sun is. So the sky is a picture at every moment of the way. Stars, moon and northern lights are in air/.
 import * as T from 'three';
+import { APART, AT_DEPTH, DEPTH, LAYERS } from './beyond.js';
 import { DAB } from './brushes.js';
 import { MOON } from './hours.js';
 import { exactly } from './pigment.js';
@@ -68,9 +69,10 @@ void main() {
 
 /* The sky is painted after everything that stands in front of it, and its topmost strokes come first. So hardly any paint is wasted on what nobody sees.
    aSpot: angles, length, width. aWay: direction, brush + 32 * how many strokes lie on this one, dryness (and 1 more if it comes late), and the
-   number of the sky with a random number behind the point. aTint: color, and how strongly it shines (1/4 is normal). Moon, stars and northern lights hang in front of .99994, see air/. */
+   number of the sky with a random number behind the point. aTint: color, and how strongly it shines (1/4 is normal). Moon, stars and northern lights hang in front of it, see air/ and beyond.js. */
 const STROKE = /* glsl */`
 attribute vec4 aSpot, aWay, aTint;
+${AT_DEPTH}
 void main() {
   gl_Position = vec4(2., 2., 2., 1.);
   vec2 a = aSpot.xy, reach = vec2(cos(aWay.x) / max(cos(a.y), .2), sin(aWay.x)) * aSpot.z; float r = fract(aWay.w), hour = floor(aWay.w);
@@ -89,10 +91,10 @@ void main() {
   if (r > full || come <= 0.) return;
   if (whole == 1.) { whole = come; start = -1.; }
 
-  float n = mod(aWay.y, 32.), over = floor(aWay.y / 32.) + (hour == uSkies.y ? 0. : 128.); vec2 k = corner(position.xy, n, 1.);
+  float n = mod(aWay.y, 32.), over = floor(aWay.y / 32.) + (hour == uSkies.y ? 0. : ${LAYERS}.); vec2 k = corner(position.xy, n, 1.);
   vec3 E = normalize(vec3(-sin(a.x), 0., cos(a.x))), U = cross(E, d); U *= sign(U.y + 1e-5);
   vec3 D = E * cos(aWay.x) + U * sin(aWay.x), S = -E * sin(aWay.x) + U * cos(aWay.x), P = d + D * aSpot.z * start * (1. - whole * (1. - start * k.x)) + S * aSpot.w * grow / .74 * k.y;
-  gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * P, 1.); gl_Position.z = gl_Position.w * (.99994 + over * 2.2e-7);
+  gl_Position = atDepth(projectionMatrix * vec4(mat3(viewMatrix) * P, 1.), ${DEPTH.sky} + over * ${APART});
   vUv = brush(k, n, 1.); if (!leads()) return;
 
   // lamps that flare up throw their light on the strokes of the sky behind them

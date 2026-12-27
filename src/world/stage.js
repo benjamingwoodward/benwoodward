@@ -10,6 +10,7 @@ import { makeEvents } from './events.js';
 import { makeFiles } from './files.js';
 import { COMMON, MAT, VARYING, VERTEX } from './glsl.js';
 import { makeGround } from './ground.js';
+import { END } from './look/beyond.js';
 import { makeMirror, makeReflectionMeter } from './mirror.js';
 import { addPieces, chooseList, CLOSE_LAYER, factsOf, FINE_LAYER, makePlace } from './place.js';
 import { GAP } from './road.js';
@@ -178,7 +179,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   world.name = 'world'; windows.name = 'windows';
   /* More than half of all things in the picture are in the places, and three.js would ask each of them in every picture whether it has moved. stirred: see places/index.js */
   world.updateMatrixWorld = () => { for (const place of known) if (place.stirred && !place.alone) { place.stirred = false; place.group.updateMatrixWorld(); } };
-  const camera = new T.PerspectiveCamera(40, 1.6, .3, 700);
+  const camera = new T.PerspectiveCamera(40, 1.6, .3, END);
   for (const layer of [FINE_LAYER, CLOSE_LAYER]) camera.layers.enable(layer);
   /* What all places have together. Each place has its own share of it too. */
   const lists = { places: [], models: [], lamps: [], spots: [], panels: [], trees: [] };

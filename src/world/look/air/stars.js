@@ -1,5 +1,6 @@
 // Stars and the moon. A star is one small loaded dab, a large one a little cross of two. They come out one after the other as it gets dark.
 import * as T from 'three';
+import { DEPTH } from '../beyond.js';
 import { BRUSH } from '../materials.js';
 import { float, makeDabs } from './dabs.js';
 
@@ -9,7 +10,7 @@ const DISC = 26, GLOW = 34, RADIUS = 1.6;              // strokes of the moon an
 const SKY = /* glsl */`
 uniform float uStars; const float DEGREE = .0174533, FAR = 300.;
 vec3 upon(vec2 a) { return vec3(cos(a.x) * cos(a.y), sin(a.y), -sin(a.x) * cos(a.y)); }
-void far() { gl_Position.z = gl_Position.w * .99992; }
+void far() { gl_Position.z = gl_Position.w * ${DEPTH.stars}; }
 `;
 
 const STAR = /* glsl */`

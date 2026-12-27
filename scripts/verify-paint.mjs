@@ -3,7 +3,7 @@
 //   npm run build && npm run test:paint
 // CHROMIUM_PATH selects an installed Chromium. QA_OUTPUT is where the pictures go, if set.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -65,6 +65,15 @@ for (const [name, what, card] of [
 ]) await check(`No brushstroke is black on a graphics card ${what}`, async () => {
   const share = await black(card, name);
   assert.ok(share < 0.002, `${(share * 100).toFixed(1)} percent of the picture are black`);
+});
+
+/* In a sky hundreds of strokes lie on each other. Two of them with the same number would change places whenever the camera turns, and the clouds would flicker. */
+await check("In every sky each stroke has a place of its own on top of the others", async () => {
+  const [{ composeSky }, { hoursOf }, { LAYERS }] = await Promise.all(["skies", "hours", "beyond"].map(name => import(`../src/world/look/${name}.js`)));
+  for (const { name, kind, sky: colors, sun: [angle, height] } of hoursOf(JSON.parse(await readFile(new URL("../public/world/island.json", import.meta.url))))) {
+    const { ways } = composeSky(kind, colors, { az: -angle, el: height }), deepest = ways.reduce((most, way, i) => i % 4 === 1 ? Math.max(most, Math.floor(way / 32)) : most, 0);
+    assert.ok(deepest < LAYERS - 1, `${name}: ${deepest} strokes lie on each other, but only ${LAYERS} can be told apart`);
+  }
 });
 
 await browser.close();

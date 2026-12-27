@@ -17,6 +17,7 @@ import { makeFire } from './fire.js';
 import { makeHalos } from './halos.js';
 import { makeLeaves } from './leaves.js';
 import { makeMarks } from './marks.js';
+import { makeRain } from './rain.js';
 import { makeRings } from './ring.js';
 import { makeShaken } from './shaken.js';
 import { makeSkids } from './skids.js';
@@ -36,7 +37,7 @@ export function makeAir(kit) {
   U.uDark = { value: 0 };                              // 0 by day, 1 when the lamps are what gives light
   U.uCalm = { value: 0 };                              // 1 for visitors who prefer less motion
   const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit), shaken = makeShaken(kit, spray), circled = makeCircled(kit), aurora = makeAurora(kit);
-  const things = [makeStars(kit), aurora, makeSnow(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeSkids(kit), makeTrails(kit, spray, shaken), spray, circled];
+  const things = [makeStars(kit), aurora, makeSnow(kit), makeRain(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeSkids(kit), makeTrails(kit, spray, shaken), spray, circled];
   const now = { camera: null, time: 0, dt: 0, calm: false, car: null, s: 0 };                       // what every thing is told. s: the road meter where the car is, or where it left the road
   const join = thing => (thing.far ? sky : group).add(thing.group), end = root => root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
   let ride = null, pictures = 0, gone = false;

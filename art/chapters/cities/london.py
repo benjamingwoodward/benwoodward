@@ -95,12 +95,14 @@ def booth(K, x, y, z, rz):
             K.box(.8, .04, .5, at=(0, y_, .16), col=red); [K.box(.045, .04, 1.6, at=(u, y_, .6), col=red) for u in (-.17, .17)]; [K.box(.8, .04, .045, at=(0, y_, .62 + j * .27), col=red) for j in range(6)]; K.box(.78, .04, .2, at=(0, y_ - .05, 2.4), col='#fbf3df', glow=.4); K.text('TELEPHONE', .13, at=(0, y_ - .08, 2.5), col='#1d2026', font='bold')
         K.box(.3, .12, .5, at=(0, .3, 1.1), col='#22242a'); K.lamp(0, 0, 2.0, r=5, p=.6, size=.03, halo=.8)
 def cloud(K, x, y, z):
-    """The only cloud on the island that rains, and it stays over London."""
+    """The only cloud on the island that rains, and it stays over London: flat and dark below, heaped up and light on top. The rain itself is painted in the browser, see look/air/rain.js."""
     with K.part('ldn_cloud', x, y, z, 82):
-        for u, v, w, r in ((0, 0, .1, 1.5), (1.5, .2, -.1, 1.2), (-1.55, -.1, -.1, 1.25), (.75, -.6, .75, 1.05), (-.75, .5, .7, 1.05), (2.6, 0, -.42, .78), (-2.65, .2, -.42, .78)): K.ball(r, at=(u, v, w), k=(1, .92, .8), col='#e6ebf5', n=3 if r > 1.1 else 2, m='snow', glow=.16)
-    with K.part('ldn_rain', x, y, z - 1.0, 82):
-        for i in range(80): u, v = B.dice.uniform(-2.7, 2.7), B.dice.uniform(-.9, .9); K.box(.035, .035, .62, at=(u, v, -B.dice.uniform(.2, 6.2)), rot=(0, 8, 0), col='#9cc4e4', glow=.15)
-    K.act('ldn_cloud', 'swing', axis=(0, 0, 1), by=6, seconds=11); K.act('ldn_rain', 'path', points=[(x, y, z - 1.0), (x - .1, y, z - 1.7)], seconds=.62, loop=True, turn=False)
+        for u, v, w, r, k, col in (
+            (0, 0, -.62, 2.0, (1.42, .72, .26), '#7f86ab'), (-1.5, .1, -.52, 1.15, (1.15, .85, .34), '#8b92b6'), (1.6, -.1, -.5, 1.1, (1.15, .85, .34), '#8b92b6'),        # its underside
+            (-1.75, .05, -.08, 1.05, (1, .92, .72), '#c2c9de'), (1.8, -.1, -.1, .98, (1, .92, .72), '#c2c9de'), (.1, -.35, .08, 1.35, (1, .85, .72), '#ccd2e4'),            # its flanks
+            (-.75, .15, .55, 1.15, (1, .92, .86), '#ebeef5'), (.85, .1, .62, 1.05, (1, .92, .86), '#ebeef5'), (.05, .05, 1.12, .95, (1, .95, .86), '#f7f4ef'), (2.65, .05, -.3, .55, (1, .9, .7), '#d6dbe8'), (-2.6, .1, -.28, .6, (1, .9, .7), '#d6dbe8')):
+            K.ball(r, at=(u, v, w), k=k, col=col, n=3 if r > 1 else 2, m='snow', glow=.10)
+    K.act('ldn_cloud', 'swing', axis=(0, 0, 1), by=5, seconds=13); K.spot('rain', x, y, z - .75)
 def build(K):
     # the river side
     K.box(20.3, 8.9, .5, at=(-41.95, 140.2, Z - .36), col='#cfc6b4', m='stone', sub=3.4); K.box(20.4, .7, 4.6, at=(-41.9, 144.7, Z - 4.5), col='#b9a98c', m='stone'); K.box(20.4, .4, .75, at=(-41.9, 144.7, Z + .05), col='#cbbd9f', m='stone')

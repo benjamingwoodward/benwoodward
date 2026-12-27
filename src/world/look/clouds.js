@@ -1,5 +1,6 @@
 // What skies are made of: a ground of large strokes, and on it banks, heaps and streaks of cloud, rings of light and rays. skies.js puts them together.
 // Angles are in degrees: az around the horizon from east (0) over south (90), el up from the horizon.
+import { LAYERS } from './beyond.js';
 import { BRUSH } from './materials.js';
 import { mixed, shade, toLab, toRGB } from './mixing.js';
 
@@ -20,7 +21,7 @@ function dice(seed) { let s = seed * 9301 + 49297; return () => { s = (s * 16807
  * is left out, nobody misses it. But a stroke that comes late hides nothing. Also writes down how many strokes lie on each one, as a multiple of 32 on top of the number of its brush.
  */
 function stack(spots, ways) {
-  const FINE = .4 * RAD, LOW = -3 * RAD, WIDE = 900, HIGH = 116, covered = new Uint8Array(WIDE * HIGH), height = new Uint8Array(WIDE * HIGH), list = [];
+  const FINE = .4 * RAD, LOW = -3 * RAD, WIDE = 900, HIGH = 116, covered = new Uint8Array(WIDE * HIGH), height = new Uint16Array(WIDE * HIGH), list = [];
   for (let i = spots.length - 4; i >= 0; i -= 4) {
     const [az, el, length, width] = spots.slice(i, i + 4), [turn, brush, dryness] = ways.slice(i, i + 3), late = dryness >= 1,
       kind = brush - brush % 4, c = Math.cos(turn), s = Math.sin(turn), round = 1 / Math.cos(el);
@@ -38,7 +39,7 @@ function stack(spots, ways) {
       if (!late && u > begin && u < closed && Math.abs(v) < inside) full.push(k);
     }
     if (open / (along * across) < .04) continue;
-    for (const k of all) height[k] = Math.min(over + 1, 127);
+    for (const k of all) height[k] = Math.min(over + 1, LAYERS - 1);
     for (const k of full) covered[k] = 1;
     ways[i + 1] += 32 * over;
     list.push(i);

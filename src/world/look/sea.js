@@ -1,5 +1,6 @@
 // The open sea: long level strokes on rings around the island. The farther out, the flatter and the closer in value, until the sea meets the sky.
 import * as T from 'three';
+import { DEPTH } from './beyond.js';
 import { DAB } from './brushes.js';
 import { BRUSH } from './materials.js';
 import { dice } from './painter.js';
@@ -33,12 +34,13 @@ void main() {
   vec4 q = projectionMatrix * viewMatrix * vec4(P + D * len * k.x, 1.); q.y += k.y * thick / 500. * q.w;
   if (uAir > .5) {                                     // from above it sorts as what it is, a thin skin on the water, so that it ends at the islets
     vec3 ray = vec3((q.xy / q.w + projectionMatrix[2].xy) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]), -1.) * mat3(viewMatrix);
-    float far = (cameraPosition.y - .1 - .5 * r.x) / max(-ray.y, .01); q.z = min(projectionMatrix[3][2] / far - projectionMatrix[2][2], .9999 - .00001 * r.x) * q.w;
+    float far = (cameraPosition.y - .1 - .5 * r.x) / max(-ray.y, .01); q.z = min(projectionMatrix[3][2] / far - projectionMatrix[2][2], ${DEPTH.sea} - .00001 * r.x) * q.w;
   } else {                                             // seen flat its lower half would sink into the water, so it sorts as if it lay a little closer
     float closer = min(thick * dist / max(abs(cameraPosition.y) * uPx, 1.) * .6, .5); vec4 z = projectionMatrix * viewMatrix * vec4(P - E * closer, 1.);
     vec3 ray = vec3((q.xy / q.w + projectionMatrix[2].xy) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]), -1.) * mat3(viewMatrix); float skin = max(cameraPosition.y - .6, .5 * cameraPosition.y) / max(-ray.y, .01);
-    q.z = (min(max(z.z / z.w, projectionMatrix[3][2] / skin - projectionMatrix[2][2]), .9999) - .00001 * r.x) * q.w;
+    q.z = (min(max(z.z / z.w, projectionMatrix[3][2] / skin - projectionMatrix[2][2]), ${DEPTH.sea}) - .00001 * r.x) * q.w;
   }
+  if (dist > 800.) q /= q.w;                           // far out they all have the same depth, but for a little chance. See beyond.js why that is divided here
   gl_Position = q; vUv = brush(k, n, 1.); if (!leads()) return;
 
   vec3 c = openSea(P, r); c = mix(c, shining(r.y), .8 * path.x); c = gilded(turnHue(c, (r.w - .5) * .16, 1.08), P, r.z); float calm = exp(-dist * .004);
