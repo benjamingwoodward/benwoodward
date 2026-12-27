@@ -10,7 +10,7 @@
   &:not([data-state="fly"], [data-state="drive"]) .beat, &[data-map] .beat { opacity: 0; transition: opacity .3s; }
 
   @media (orientation: portrait) and (max-width: 62rem) {
-    .beat { right: var(--edge); bottom: calc(var(--under) + 8.875 * var(--unit)); width: auto; font-size: calc(1.25 * var(--unit)); line-height: calc(1.75 * var(--unit));
+    .beat { right: var(--edge); bottom: calc(var(--under) + 9.3125 * var(--unit)); width: auto; font-size: calc(1.25 * var(--unit)); line-height: calc(1.75 * var(--unit));
       &[data-kind="big"] { font-size: calc(2.25 * var(--unit)); line-height: calc(2.625 * var(--unit)); }
       &[data-kind="title"] { font-size: calc(1.875 * var(--unit)); line-height: calc(2.25 * var(--unit)); }
     }

@@ -86,7 +86,7 @@
     .skip { bottom: calc(var(--under) + 2.0625 * var(--unit) - 22px); }
     .hint { font-size: calc(1.5 * var(--unit)); }
     .said { bottom: calc(100% - var(--floor, 100%) + 1.375 * var(--unit)); }
-    .onward { right: calc(var(--edge) - .5 * var(--unit)); bottom: calc(5.25 * var(--unit) + var(--under)); }          /* right above the end of the line, in reach of a thumb */
+    .onward { right: calc(var(--edge) - .5 * var(--unit)); bottom: calc(5.9375 * var(--unit) + var(--under)); }          /* right above the end of the line, in reach of a thumb, and clear of the age when the car is near the end */
     &[data-ring] :is(.track .road, .scale) { right: var(--edge); } &[data-ring] .scale { right: 0; }
     .track[data-aside] .tools { right: var(--edge); }
     &[data-ring] .track:not([data-aside]) .tools:not(:focus-within), &:not([data-ring]) .track[data-aside] .tools:not(:focus-within) { opacity: 1; .word { pointer-events: auto; } }
