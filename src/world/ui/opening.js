@@ -29,6 +29,7 @@ export function makeOpening(section, hud, { reduced, clear }) {
   function draw(now) {
     const time = lead.time() / 1000, slid = time === Infinity, live = ready && slid && section.dataset.state === 'live';
     const before = last;
+    if (ready && hud.dataset.wish) lead.hurry();
     if (reduced || time >= SLIDES) drawn = Math.min(drawn + (now - before) / 1000 * (live ? HURRY : SLOWEST), live ? 1 : aim);
     last = now;
     drawing.style.setProperty('--drawn', drawn.toFixed(4));

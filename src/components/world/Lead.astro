@@ -63,7 +63,7 @@ const { starts } = Astro.props;
     }
 
     // ---- The same way as a flight over the sheet, drawn by a worker, see world/ui/alive/index.js. Where that is not possible everything below goes on as if it had never been there.
-    var film = null, PATIENCE = 900, GIVES = 160;          // milliseconds until its first picture has to be there, and in which its last one gives way to the page
+    var film = null, PATIENCE = 900, GIVES = 160, SPEED = 1.8;          // milliseconds until its first picture has to be there, and in which its last one gives way to the page. SPEED: for those who do not want to wait
 
     /** Where the worker finds everything on its canvas, which fills the window. The lines themselves only go along when it does not have them yet: a phone that is turned shows the other plan. */
     function places() {
@@ -145,8 +145,12 @@ const { starts } = Astro.props;
      * button. ui/opening.js goes by the hand that is furthest. Only the start is exact: whoever sets currentTime instead loses what a busy page needs until its next picture.
      */
     function together(all, since) {
-      [].forEach.call(drawing.parentNode.querySelectorAll(".part, .part svg, .spot, .spot svg, .lit i i"), function (one) { if (one.getAnimations) one.getAnimations().forEach(function (hand) { hand.startTime = since; }); });
-      all.forEach(function (move) { move.startTime = since; });
+      hands().concat(all).forEach(function (hand) { hand.startTime = since; });
+    }
+    function hands() {
+      var all = [];
+      [].forEach.call(drawing.parentNode.querySelectorAll(".part, .part svg, .spot, .spot svg, .lit i i"), function (one) { if (one.getAnimations) all = all.concat(one.getAnimations()); });
+      return all;
     }
 
     /** Lets everything move, from this moment on, in milliseconds. */
@@ -177,13 +181,20 @@ const { starts } = Astro.props;
     /** What the rest of the page knows about it, see ui/opening.js and Hud.astro. */
     drawing.lead = {
       /** So many milliseconds of it have passed. */
-      time: function () { return film ? film.began && performance.now() - film.began : moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
+      time: function () { return film ? film.began && film.moves[0].currentTime : moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
       /** After so many seconds the pencil is on the road. */
       long: function () { return drawing.hasAttribute("data-alive") ? ENDS : LEAD; },
       /** Somebody wants to go. For those who want nothing to move the plan simply takes the place of the sheet, see drawing.css. */
       begin: function () { if (still) finish(); else if (rests || !film && !moves.length && !drawing.hasAttribute("data-slid")) { rests = false; stop(); begin(APPEARS * 1000); } },
       /** The first sheet lies there, and nothing moves until somebody asks for it. */
       wait: function () { if (still || this.time() >= BEGINS * 1000) return; if (film) lay(); stop(); rests = true; begin(0); },
+      /** Somebody has pressed the button and the island is there. Then the rest of the film goes by faster, so that nobody waits longer for it than for the pencil. */
+      hurry: function () {
+        if (!film || !film.began || film.hurries) return;
+        film.hurries = true;
+        film.worker.postMessage({ speed: SPEED, at: performance.timeOrigin + performance.now() });
+        hands().concat(film.moves).forEach(function (hand) { hand.playbackRate = SPEED; });
+      },
       /** Right away to the plan. */
       skip: finish,
     };

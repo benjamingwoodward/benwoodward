@@ -9,8 +9,11 @@ import { makeMachine } from './machine.js';
 import { ripple, squares, streaks } from './sheet.js';
 import { ENDS, FIRES, FLOWS, LANDS, flight, lowOf } from './times.js';
 
-let canvas, context, scene, began = 0, held = null, share = 1, last = 0, slow = 0;
+let canvas, context, scene, began = 0, held = null, share = 1, last = 0, slow = 0, speed = 1;
 const ink = {}, later = self.requestAnimationFrame ? f => requestAnimationFrame(f) : f => setTimeout(f, 16), now = () => performance.timeOrigin + performance.now();
+
+/** So many seconds of the film have passed. */
+const clock = () => (now() - began) / 1000 * speed;
 
 /** The page tells where everything is. That happens again when the window gets another size. */
 function build({ size, ratio, middle, wide, high, plan, pen, bend, strike }) {
@@ -51,19 +54,20 @@ function pace(t) {
   if (t > ENDS - .2) share = 1;
 }
 function next() {
-  const t = held ?? (now() - began) / 1000;
+  const t = held ?? clock();
   if (held === null) pace(t);
   draw(Math.min(t, ENDS));
   if (held !== null) postMessage({ held }); else if (t < ENDS) later(next);
 }
 
 const linesOf = list => list.flatMap(one => read(one[one.length - 1]).map(points => [one[0], ...one.slice(1, -1).map(Number), points]));
-/** The first message brings everything, those after it only what is different. held: seconds. Then only this one picture is drawn, for the tests. */
+/** The first message brings everything, those after it only what is different. speed, at: from this moment on the film runs faster. held: seconds. Then only this one picture is drawn, for the tests. */
 onmessage = ({ data }) => {
+  if (data.speed) { began = data.at - (data.at - began) * speed / data.speed; speed = data.speed; return; }
   if (data.canvas) { canvas = data.canvas; context = canvas.getContext('2d'); }
   if (data.sketch) ink.sketch = linesOf(data.sketch);
   if (data.lines) Object.assign(ink, { lines: linesOf(data.lines), land: read(data.land), way: read(data.way).flat(), relief: data.relief, box: data.box });
   if (data.size) build(data);
   if (data.held !== undefined) held = data.held;
-  if (!began) { began = last = now(); next(); postMessage({ began }); } else if (held !== null) next(); else draw(Math.min((now() - began) / 1000, ENDS));
+  if (!began) { began = last = now(); next(); postMessage({ began }); } else if (held !== null) next(); else draw(Math.min(clock(), ENDS));
 };
