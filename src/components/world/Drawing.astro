@@ -22,7 +22,17 @@ const startOf = (view: View): [number, number, number] => {
 };
 ---
 {/* the plan for phones comes first, because it is the one that has to be there soon */}
-<div class="drawing" aria-hidden="true"><div class="paper">
+<div class="drawing" aria-hidden="true">
+<script is:inline>
+  // Can the first drawing come alive here, see Lead.astro? Then nobody sees it lie flat before that. Whoever is asked first keeps the sheet as it is, see scripts/start-world.ts.
+  (function (drawing, world) {
+    var line = navigator.connection || {}, falls = 0;
+    try { falls = +sessionStorage.getItem("island-falls"); } catch (error) { /* private windows may forbid it */ }
+    if (window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen && world.getAttribute("data-state") !== "off" && !falls && !line.saveData && !/[23]g/.test(line.effectiveType)
+      && !matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)").matches) drawing.setAttribute("data-alive", "");
+  })(document.currentScript.parentNode, document.getElementById("world"));
+</script>
+<div class="paper">
   <Sketch />
   <div class="plan"><Road />{[...views].reverse().map(({ view, box, ground, lines, notes }) => (
     <svg class={`draft ${view}`} viewBox={box}>

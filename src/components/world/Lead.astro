@@ -2,13 +2,16 @@
 // The pencil. It sets off from the battery on the first sheet and draws a line to the right, and the paper slides along with it, until the line arrives at the road of
 // the island. From there it goes on along the road, see Road.astro. What it does here is worked out for the window of the visitor as soon as the page has both sheets.
 // Only transforms move, so all of it goes on while the scripts are busy with the island. Style: ui/drawing.css.
+import alive from "../../world/ui/alive/index.js?packed";
+import { ENDS } from "../../world/ui/alive/times.js";
 import { LEAD } from "../../world/ui/telling.js";
 interface Props { /** Where the road begins on the plan, for wide and for upright windows: shares of its width and height, and how many meters it is wide. */ starts: Record<"wide" | "tall", [x: number, y: number, meters: number]> }
 const { starts } = Astro.props;
 ---
 <i class="lead"><svg><path /></svg></i>
 <svg class="pencil" viewBox="0 0 100 100"><path id="pencil" d="M0 0L6-20 43-72.500 48.500-80.500Q57-83 59-73L53.500-65 17-12.500ZM6-20L17-12.500M43-72.500L53.500-65M2-7L6-4.500M11.500-16.500L48-69" /></svg>
-<script is:inline define:vars={{ starts, LEAD }}>
+<script is:inline type="text/plain" id="alive" set:html={alive} />
+<script is:inline define:vars={{ starts, LEAD, ENDS }}>
   // Old browsers have to understand this as well, see Hud.astro.
   (function () {
     var world = document.getElementById("world"), drawing = world.querySelector(".drawing"), paper = drawing.querySelector(".paper"), lead = drawing.querySelector(".lead"), line = lead.firstChild, pencil = drawing.querySelector(".pencil");
@@ -42,6 +45,7 @@ const { starts } = Astro.props;
       var top = Math.min.apply(null, points.map(function (p) { return p[1]; })) - 6;
       lead.style.cssText = "left:" + (w.ax - 2) + "px;top:" + top + "px;width:" + (w.bx - w.ax + 4) + "px;height:" + (Math.max(w.ay, w.by) - top) + "px";
       line.firstChild.setAttribute("d", "M" + points.map(function (p) { return (p[0] - w.ax + 2).toFixed(1) + " " + (p[1] - top).toFixed(1); }).join("L"));
+      w.points = points;
       return w;
     }
 
@@ -57,6 +61,70 @@ const { starts } = Astro.props;
         return { x: (2 * u3 - 3 * u2 + 1) * x0 + (u3 - 2 * u2 + u) * T * v0 + (3 * u2 - 2 * u3) * w.flat + (u3 - u2) * T * 55 * w.meter - w.slide + slid, slid: slid };
       };
     }
+
+    // ---- The same way as a flight over the sheet, drawn by a worker, see world/ui/alive/index.js. Where that is not possible everything below goes on as if it had never been there.
+    var film = null, PATIENCE = 900;                       // milliseconds until its first picture has to be there
+
+    /** Where the worker finds everything on its canvas, which fills the window. The lines themselves only go along when it does not have them yet: a phone that is turned shows the other plan. */
+    function places() {
+      var w = draw(), plan = visible(drawing.querySelectorAll(".draft"));
+      if (!w || !plan) return null;
+      var frame = drawing.getBoundingClientRect(), hud = drawing.parentNode.getBoundingClientRect(), style = getComputedStyle(drawing), above = parseFloat(style.getPropertyValue("--beyond-top")) || 0, below = parseFloat(style.getPropertyValue("--beyond-end")) || 0;
+      var box = plan.viewBox.baseVal, spot = plan.getBoundingClientRect(), scale = Math.min(spot.width / box.width, spot.height / box.height), size = [hud.width, hud.height + above + below], shape = plan.classList.contains("tall") ? ".tall" : ".wide";
+      drawing.style.setProperty("--pen", Math.max(1.1, 0.85 / scale).toFixed(3));          // as in measure() of ui/opening.js
+      film.canvas.style.cssText = "top:" + -above + "px;width:" + size[0] + "px;height:" + size[1] + "px";
+      var all = {
+        size: size, ratio: Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4e6 / size[0] / size[1])), wide: frame.width, high: frame.height, middle: [frame.width / 2, above + frame.height / 2],
+        plan: [spot.left - frame.left + spot.width / 2 - (box.x + box.width / 2) * scale, above + spot.top - frame.top + spot.height / 2 - (box.y + box.height / 2) * scale, scale],
+        pen: Math.max(1.1, 0.85 / scale) * scale, white: w.points.map(function (p) { return [p[0], p[1] + above]; }), strike: [w.bx, w.by + above],
+      };
+      if (shape !== film.shape) {
+        film.shape = shape;
+        all.lines = lines(".draft" + shape + " .island-lines path", ["class", "--weight", "--strong", "d"]);
+        all.land = drawing.querySelector(".draft" + shape + " .island-land").getAttribute("d");
+        all.way = lines(".route" + shape + " .part path", ["d"]).join("");
+      }
+      return all;
+    }
+    /** What the page knows about its lines. */
+    function lines(css, names) { return [].map.call(drawing.querySelectorAll(css), function (one) { return names.map(function (name) { return name[0] === "-" ? one.style.getPropertyValue(name) : one.getAttribute(name); }); }); }
+
+    /** Returns whether it can begin. */
+    function play() {
+      var canvas = document.createElement("canvas"), all, screen;
+      canvas.className = "alive";
+      film = { canvas: canvas, began: 0 };
+      all = places();
+      try {
+        if (!all) throw 0;                             // nobody sees it
+        film.worker = new Worker(URL.createObjectURL(new Blob([document.getElementById("alive").textContent], { type: "text/javascript" })));
+        screen = all.canvas = canvas.transferControlToOffscreen();
+      } catch (error) { film = null; return false; }
+      all.sketch = lines(".sketch .wide path", ["data-of", "opacity", "d"]);
+      film.worker.onmessage = function (event) {
+        if (!film) return;
+        if (event.data.began) film.began = event.data.began - performance.timeOrigin;
+        if (event.data.ended) finish();
+      };
+      film.worker.onerror = function (event) { event.preventDefault(); if (film) fails(); };
+      film.worker.postMessage(all, [screen]);
+      film.patience = setTimeout(function () { setTimeout(function () { if (film && !film.began) fails(); }, 0); }, PATIENCE);
+      drawing.appendChild(canvas);
+      drawing.parentNode.style.setProperty("--lead", ENDS + "s");
+      drawing.style.animation = "none"; drawing.style.setProperty("--drawn", 1);          // below it the plan is complete already
+      return true;
+    }
+    /** The film is over, or somebody goes on without it. */
+    function leave() {
+      if (!film) return;
+      clearTimeout(film.patience);
+      film.worker.terminate();
+      film.canvas.remove();
+      film = null;
+      drawing.removeAttribute("data-alive");
+    }
+    /** It cannot be drawn that way after all. */
+    function fails() { leave(); drawing.parentNode.style.removeProperty("--lead"); drawing.style.animation = ""; drawing.style.removeProperty("--drawn"); begin(0); }
 
     /** Lets everything move, from this moment on, in milliseconds. */
     function begin(at) {
@@ -77,6 +145,7 @@ const { starts } = Astro.props;
 
     /** The paper lies still, and the pencil is on the road. */
     function finish() {
+      leave();
       stop();
       draw();
       drawing.setAttribute("data-slid", "");
@@ -85,7 +154,7 @@ const { starts } = Astro.props;
     /** What the rest of the page knows about it, see ui/opening.js and Hud.astro. */
     drawing.lead = {
       /** So many milliseconds of it have passed. */
-      time: function () { return moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
+      time: function () { return film ? film.began && performance.now() - film.began : moves.length ? moves[0].currentTime : drawing.hasAttribute("data-slid") ? Infinity : 0; },
       /** Somebody wants to go. For those who want nothing to move the plan simply takes the place of the sheet, see drawing.css. */
       begin: function () { if (still) finish(); else if (!moves.length && !drawing.hasAttribute("data-slid")) begin(APPEARS * 1000); },
       /** Nothing moves until somebody asks for it. */
@@ -98,9 +167,11 @@ const { starts } = Astro.props;
       var now = drawing.offsetWidth + " " + drawing.offsetHeight, at = moves.length ? moves[0].currentTime : waits;
       if (now === size) return;
       size = now;
+      if (film) return (now = places()) && film.worker.postMessage(now);
       if (drawing.hasAttribute("data-slid")) return draw();
       if (at !== null) { stop(); begin(at); }
     }).observe(drawing);
-    if (!still && world.getAttribute("data-state") !== "off") begin(0);
+    if (drawing.hasAttribute("data-alive")) { if (!play()) { drawing.removeAttribute("data-alive"); begin(0); } }
+    else if (!still && world.getAttribute("data-state") !== "off") begin(0);
   })();
 </script>

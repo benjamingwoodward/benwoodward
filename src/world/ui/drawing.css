@@ -13,6 +13,10 @@
   .sketch .wide { left: -3%; }
   .drawing[data-slid] .sketch { display: none; }
 
+  /* the first drawing comes alive, see alive/index.js. As long as that is so, its canvas shows the paper as well */
+  .alive { position: absolute; left: 0; z-index: 3; }
+  .drawing[data-alive] .paper { visibility: hidden; }
+
   /* the pencil and its line */
   .lead { position: absolute; z-index: 1; overflow: hidden; svg { position: absolute; inset: 0; width: 100%; height: 100%; } path { stroke: var(--white); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; } }
   .pencil, .spot svg { width: 4.25em; height: 4.25em; stroke: var(--white); fill: var(--blue); stroke-linejoin: round; stroke-linecap: round; path, use { stroke-width: 1.5px; vector-effect: non-scaling-stroke; } }
