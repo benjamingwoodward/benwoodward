@@ -1,6 +1,7 @@
 // Wet ground. After a night of rain, in the thaw and on trodden snow a road is a dark mirror: far ahead it carries the sky, lamps and lit windows run down it
 // in long broken pulls toward the viewer, and the car stands on its own dark image. Nothing is drawn twice for that. Every stroke of the road follows its
 // mirror ray over the maps of the island and asks what stands there and what shines there. How wet it is belongs to the light of the place, see hours.js.
+import { GLEAMS } from './gleams.js';
 
 /** How well each ground mirrors when it is wet, in the order of earth.js: grass, rock, dirt, asphalt, cobbles, snow (trodden to ice), sand. */
 const TAKES = [0, 0, .8, 1, 1, .6, .3];
@@ -9,8 +10,8 @@ const STROKES = [1.6, 4, 8, 15, 28], COAT = [3, 9, 22];
 
 const list = numbers => `float[${numbers.length}](${numbers.map(v => v.toFixed(2)).join(', ')})`;
 
-/** For both kinds of shader, after MIX and EARTH. */
-const words = AHEAD => /* glsl */`
+/** For both kinds of shader, after MIX and EARTH. columns: with one for every lamp and window, see gleams.js. The coat has none, there they would cost too much. */
+const words = (AHEAD, columns) => /* glsl */`${columns ? GLEAMS : ''}
 uniform float uWet;                                       /* 0: dry, 1: it has just stopped raining */
 const float TAKES[7] = ${list(TAKES)}, AHEAD[${AHEAD.length}] = ${list(AHEAD)};
 /* How wet a ground of this kind is. road: 1 on it, 0 a few meters beside it. What is paved is wet everywhere, dirt and snow only where wheels have pressed them. */
@@ -37,7 +38,7 @@ vec3 mirroredOn(vec3 P, vec3 V, vec4 r, float pool) {
   }
   float glass = mix(.05, .16, pool) + mix(.75, 1.25, pool) * pow(flatly, 3.);                 /* more than there is, as a painter would */
   vec3 d = normalize(vec3(way.x, rise, way.y));
-  return (skyColor(d) + northSheen(d)) * open * glass + (lights * 20. * uLamp + red * uBeams * 1.5) * (.10 + .60 * flatly * flatly);
+  return (skyColor(d) + northSheen(d)) * open * glass + (lights * 20. * uLamp + red * uBeams * 1.5) * (.10 + .60 * flatly * flatly)${columns ? ' + columnsOn(P, pool) * (.25 + 1.2 * r.w * r.w) * (.4 + .8 * flatly)' : ''};
 }
 `;
-export const WET = words(STROKES), WET_COAT = words(COAT);
+export const WET = words(STROKES, true), WET_COAT = words(COAT, false);

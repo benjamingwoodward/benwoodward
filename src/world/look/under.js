@@ -2,6 +2,7 @@
 // It carries the picture, a few long strokes on top are the second touch. It is also what the water mirrors.
 import * as T from 'three';
 import { SIZED } from '../glsl.js';
+import { GLEAMS } from './gleams.js';
 import { TILE } from './materials.js';
 import { FIGURE, GLASS, METAL, NOTICED, SIGN } from './materials.js';
 
@@ -40,7 +41,7 @@ void main() {
   }
 }`;
 
-const FRAGMENT = /* glsl */`
+const FRAGMENT = /* glsl */`${GLEAMS}
 varying vec3 vWay; varying vec2 vCoat; varying float vSlim;
 /* The color of the paint. k: the stroke of the coat that lies here, X and Y: along and across it.
    C: its middle, where it takes its light, so that shadows end in strokes and not in lines.
@@ -60,6 +61,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
   if (vGloss > .3 && !lacquered && !dark) c += around(reflect(-V, N), vP) * vSky * (vGloss - .3) * (.10 + 1.1 * pow(turned(dot(N, V)), 4.));
   if (car) {
     c *= 1. - .75 * seam;
+    if (lacquered || dark) c += gleamsIn(vP, reflect(-V, N)) * clean * (dark ? .55 : .35);                 // lamps and windows glide over it as it drives by
     // by night its outline stands out against the dark road
     c += onBlack(uHorizon) * uLamp * smoothstep(.6, .3, lum(uSunC)) * .5 * pow(turned(dot(N, V)), 5.) * (.15 + .85 * max(N.y, 0.)) * smoothstep(.99, .9, N.y) * clean;
   }

@@ -15,6 +15,7 @@ import { PAPER } from './drawing/paper.js';
 import { CELL } from './field.js';
 import { makeFinish } from './finish.js';
 import { gradeOf } from './grade.js';
+import { makeGleams } from './gleams.js';
 import { makeGround } from './ground.js';
 import { AIR, hoursOf, MORNING, skiesOf } from './hours.js';
 import { makeFlare, makeLamps } from './lamps.js';
@@ -89,7 +90,7 @@ export async function createLook(stage) {
   await pause();
   const ground = await makeGround(kit);
   await pause();
-  const water = makeWater(kit);
+  const water = makeWater(kit), gleams = makeGleams(kit);
   await pause();
   const sea = makeSea(kit), sky = makeSky(kit, skiesOf(HOURS)), finish = makeFinish(renderer, U.uFlat, { ...canvasFor(phone, frugal), grade: gradeOf(U) });
   await pause();
@@ -157,7 +158,7 @@ export async function createLook(stage) {
       camera.layers.enable(PAINT_LAYER);
       U.uPx.value = px; U.uAir.value = T.MathUtils.smoothstep(stage.aloft(), ROAD, HIGH); U.uRight.value.set(e[0], e[1], e[2]);
       U.uUpward.value.set(e[4], e[5], e[6]);
-      flare(); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
+      flare(); gleams(camera); dawn(dt, jumped); drawing.update(camera, dt); sky.update(camera, dt, jumped, haste); sea.update(camera);
       crowd.update(camera, px); ground.update(camera, px, arrival); water.field.update(camera, px, arrival);
       trees.update(camera, time, dt); air.update(camera, time, dt);
 
