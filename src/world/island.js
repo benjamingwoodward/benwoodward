@@ -81,10 +81,15 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   if (pack) loose.show(pack.models);
   stage.on('place', ({ name, models }) => { if (name === 'props') loose.show(models); });
   stage.on('painted', ({ name, models }) => { if (name === 'props') loose.paint(models); });
-  stage.on('missing', name => {
+  const gone = new Set();                              // what would stand on the island if its place had come
+  const miss = name => {
     if (name === 'props') loose.show([]);
-    for (const solid of solids.all) if (solid.place === name) solid.off = true;       // nothing invisible may stand in the way
-  });
+    for (const solid of solids.all) if (solid.place === name && !solid.off) { solid.off = true; gone.add(solid); }          // nothing invisible may stand in the way
+  };
+  stage.missing.forEach(miss);
+  stage.on('missing', miss);
+  /** Such a place has come after all. But nothing in it may close around the car. */
+  const stand = () => { for (const solid of gone) if (!stage.missing.has(solid.place) && Math.hypot(solid.x - car.x, solid.z - car.z) > solid.size + 4) { solid.off = false; gone.delete(solid); } };
 
   drive.on('land', speed => chase.shake(speed / 14));
   drive.on('hit', (speed, solid) => {
@@ -216,6 +221,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     move(dt, hands, waits = false) {
       drive.step(dt, auto.read(waits ? 0 : dt, hands));
       if (dt > 0) solids.rest();
+      if (gone.size) stand();
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; if (car.line === road) at = { ...at, s: car.s }; }
       at = whereabouts();
       heard = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;

@@ -3,7 +3,9 @@
 //   npm run measure -- laptop 60                        a laptop, every 60 meters
 //   npm run measure -- phone 200 memory                 and what the memory is used for
 // It counts, it does not time anything: how many pictures a second a real device gets says ?stats in the address of the site, see src/world/stats.js. See island.mjs for what it needs.
+import { brotliCompressSync, constants } from "node:zlib";
 import { chapters } from "../src/data/chapters.ts";
+import { TOUR } from "../src/world/film.js";
 import { openSite } from "./island.mjs";
 
 const [kind = "phone", apart = 20, more] = process.argv.slice(2);
@@ -55,14 +57,18 @@ const show = (where, { calls, triangles, strokes, memory }) => {
   console.log(`${where.padEnd(24)}${String(calls).padStart(5)} calls ${String(Math.round(triangles / 1000)).padStart(5)}k triangles ${String(Math.round(strokes / 1000)).padStart(5)}k strokes ${String(Math.round(memory)).padStart(5)} MB${over.length && kind === "phone" ? `   too many ${over.join(", ")}` : ""}`);
 };
 
-const site = await openSite();
-const island = await site.open({ kind, drives: false, prepare: page => page.addInitScript(countMemory) });
-/** Megabytes over the line, once the first picture of the island is there. The page itself notes when that is. */
-const arrived = await island.until("The first picture", () => document.querySelector("#world").dataset.state === "live" && window.hand?.island && performance.getEntriesByType("resource").reduce((sum, { encodedBodySize }) => sum + encodedBodySize, 0) + window.hand.island.stage.bytes).then(handle => handle.jsonValue());
-console.log(`first picture of the island after ${(arrived / 1048576).toFixed(1)} MB, at most ${MOST.first} MB`);
+const site = await openSite(), asked = [];
+const island = await site.open({ kind, drives: false, prepare: page => { page.on("request", request => asked.push(request.url())); return page.addInitScript(countMemory); } });
 await island.ready();
+// What comes over the line, in the order in which the page asks for it. A real server packs the texts.
+let sum = 0, first = 0;
+for (const address of new Set(asked.filter(address => address.startsWith(site.base)))) {
+  const answer = await fetch(address), bytes = Buffer.from(await answer.arrayBuffer());
+  sum += /text|json|javascript|svg/.test(answer.headers.get("content-type")) ? brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length : bytes.length;
+  if (["defender", ...TOUR[0]].some(name => address.includes(`/${name}.big.`))) first = sum;           // the first flight waits for these, see film.js
+}
 const level = await island.ask(({ island }) => island.quality.level);
-console.log(`everything around the start after ${(await island.ask(({ island }) => (performance.getEntriesByType("resource").reduce((sum, { encodedBodySize }) => sum + encodedBodySize, 0) + island.stage.bytes) / 1048576)).toFixed(1)} MB, level ${level}\n`);
+console.log(`the first flight can begin after ${(first / 1e6).toFixed(2)} MB, at most ${MOST.first} MB, and everything is there after ${(sum / 1e6).toFixed(1)} MB. Level ${level}\n`);
 
 // the first flight, as everybody sees it
 await island.hold(false);

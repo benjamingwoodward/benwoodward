@@ -67,7 +67,8 @@ export async function openSite() {
     async open({ kind = "laptop", calm = false, path = "/", pace = 33, prepare, drives = true, ...options } = {}) {
       const context = await openWindow(browser, { ...KINDS[kind], reducedMotion: calm ? "reduce" : "no-preference", ...options });
       await context.addInitScript(takeHand, { pace });
-      await context.route(/\/api\/hit|\/_vercel\//, route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+      // The live site would count this visit. Only there the browser itself has to stop that, because then it also keeps nothing in its cache.
+      if (!/^http:\/\/(localhost|127\.)/.test(site.address)) await context.route(/\/api\/hit|\/_vercel\//, route => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
       const page = await context.newPage(), problems = [];
       page.on("pageerror", error => problems.push(error.stack ?? error.message));
       page.on("console", message => { if (message.type() === "error" || message.type() === "warning" && /goes on without|Nothing moves|No paint/.test(message.text())) problems.push(message.text()); });

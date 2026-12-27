@@ -46,7 +46,7 @@ It runs the finished site together with its server part, with different settings
 
 ## What the island asks of a phone: `npm run measure`
 
-It takes the first flight and then drives the whole road by itself, on a phone held upright, and looks at one picture at every ring and every 20 meters. It counts draw calls, triangles, brush strokes and the memory of the graphics card, and names the spots that ask for more than they should. The most that one picture may ask for: 150 draw calls, 400,000 triangles, 110,000 strokes and 190 MB. On the last run nothing was over the limit for calls and strokes, one spot was a megabyte over the one for memory, and three spots on the way into the Finnish town were over the one for triangles, with 491,000 at the most.
+It takes the first flight and then drives the whole road by itself, on a phone held upright, and looks at one picture at every ring and every 20 meters. It counts draw calls, triangles, brush strokes and the memory of the graphics card, and names the spots that ask for more than they should. It also says how much has to come over the line until the first flight can begin: 3.0 MB on the last run, which is the most it may be. The most that one picture may ask for: 150 draw calls, 400,000 triangles, 110,000 strokes and 190 MB. On the last run nothing was over the limit for calls and strokes, one spot was a megabyte over the one for memory, and three spots on the way into the Finnish town were over the one for triangles, with 491,000 at the most.
 
 What saves the most, and where it lives in the code:
 

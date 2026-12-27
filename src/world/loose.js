@@ -50,6 +50,7 @@ export function makeLoose({ props, lamplight, look }) {
     quality(level) { far = level > 1 ? FAR : WEAK; },
     /** models: the meshes of the pack `props`, one per kind. Kinds without a model get a plain shape. */
     async show(models) {
+      if (part.models.length) return;                  // they have come after all, but the plain ones are in use already
       const kinds = {};
       for (const prop of props.list) (kinds[prop.kind] ??= []).push(prop);
       for (const [kind, list] of Object.entries(kinds)) {
