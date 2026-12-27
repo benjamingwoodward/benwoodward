@@ -10,7 +10,7 @@
                                              A front faces -y: K.along(s, side=8, turn=90) looks back at the road from its right side, side=-8 with turn=-90 from its left
     K.tree('pine', x, y, k=1)                pine spruce birch oak palm poplar mesquite cherry bush. K.trees('spruce', [(x, y), ...]) many of them, each a little different
     K.scatter('spruce', x, y, r, n, away=3)  n trees in a circle, never on a road, a pad of a region or in the water
-    K.person(x, y, turn, col='navy')         somebody, 1.75 m. wave='name': with an arm that can be raised
+    K.figure(x, y, turn, pose='stand', top='coat', ...)   somebody, see art/people.py. wave='name': with an arm that can be raised
     K.soil('sand', x, y, r)                  what the ground is made of there, with a soft edge
     K.photo('photo:marathon', w, h, at, rz)  a panel for a photo. Names in ../../src/data/photos.ts
 """
@@ -18,7 +18,7 @@ import math, random
 import numpy as np
 from kit import *
 from kit import BUILD as _B
-import island
+import island, people
 from island import L, LENGTH, found, from_road, from_shore, ground, lane_at, lane_length, lanes, near, old, region, ring_s, road_at, sample
 import lay as _lay
 
@@ -36,6 +36,9 @@ def _clear(x, y, away):
     for w in L.get('lakes', []):
         if float(_lay.lake(x, y, w)) < 1.2: return False
     return True
+
+WALKS = dict(hip=(0, 0, .885), pelvis=(0, 0, 0), feet=((-.085, .03, .02, -4, 4), (.085, .03, .02, 4, 4)))                 # legs that are about to be swung
+def facing(x, y, tx, ty): return math.degrees(math.atan2(ty - y, tx - x)) + 90          # the turn that makes a front at x, y look at tx, ty
 
 class Place(Kit):
     def __init__(self, *args, **kw): super().__init__(*args, **kw); self.soils = []
@@ -152,25 +155,52 @@ class Place(Kit):
             a, d = q.uniform(0, 2 * math.pi), r * math.sqrt(q.random()); px, py = x + math.cos(a) * d, y + math.sin(a) * d
             if _clear(px, py, away) and all((px - u) ** 2 + (py - v) ** 2 > apart ** 2 for u, v in done): done.append((px, py)); self.tree(kind if isinstance(kind, str) else q.choice(kind), px, py, k)
         return done
-    def person(self, x, y, turn=0, col='navy', z=None, sit=False, k=1, trousers='#3b4254', skin=None, hair=None, wave=None):
-        """Somebody, 1.75 m: shoes, trousers, a jacket, two arms and hair. Looks to -y. wave: a name. Then the right arm is a part of its own, and src/world/places can raise it."""
-        r = random.Random(round(x * 10) * 7919 + round(y * 10) + round(turn)); skin, hair = skin or r.choice(('#e8b08f', '#c98d66', '#eebf9f', '#9a6546')), hair or r.choice(('#4a3428', '#8a5a34', '#33302f', '#b98a52'))
-        with self.at(x, y, ground(x, y) if z is None else z, turn, k=k):
-            d = -.35 if sit else 0
-            for s in (1, -1):
-                if sit: self.box(.17, .52, .17, at=(s * .11, -.2, .42), col=trousers, b=0); self.box(.15, .16, .46, at=(s * .11, -.42, 0), col=trousers, b=0)
-                else: self.box(.17, .19, .8, at=(s * .11, 0, .05), col=trousers, b=0)
-                self.box(.15, .28, .1, at=(s * .11, -.47 if sit else -.04, 0), col='char', b=0)
-            self.box(.47, .28, .64, at=(0, 0, .8 + d), col=col, b=.07, seg=1, top=(.94, .9))
-            def arm(s):
-                self.box(.13, .15, .56, at=(0, 0, -.52), col=col, b=0); self.ball(.075, at=(0, -.01, -.57), col=skin, n=1)
-            for s in (1, -1):
-                if wave and s < 0:
-                    with self.part(wave, s * .27, -.01, 1.37 + d): arm(s)
-                    self.act(wave, 'free')
-                else:
-                    with self.at(s * .27, -.01, 1.37 + d, rx=-8, ry=s * -8): arm(s)
-            self.ball(.155, at=(0, -.015, 1.6 + d), col=skin, n=2); self.ball(.17, at=(0, .03, 1.65 + d), k=(1, 1, .92), col=hair, n=2)
+    def figure(self, x, y, turn=0, z=None, k=1, holds=(), wave=None, **look):
+        """Somebody, see art/people.py. Looks to -y. holds: [(what, side, {how})]. wave: a name. Then the right arm is a part of its own, and src/world/places can raise it."""
+        with self.at(x, y, float(ground(x, y)) if z is None else z, turn, k=k):
+            f = people.Figure(self, **look); f.draw(skip=('right arm',) if wave else ())
+            if wave:
+                S = [float(v) for v in f.shoulder(-1)]
+                with self.part(wave, *S), self.at(*(-v for v in S)): f.arm(-1); f.flush()
+                self.act(wave, 'free')
+            for what, s, *how in holds: f.holds(what, s, **(how[0] if how else {}))
+            f.flush()
+        return f
+    def moves(self, name, parts, at=(0, 0, 0), turn=0, k=1, up=0, step=None, holds=(), extra=None, own=True, **look):
+        """Somebody whose arms or legs are parts of their own: parts = {'left leg': '_l', ...}, what comes after the name. They hang on the body, and who moves them is in src/world/places or in an act.
+        turn: 180 for somebody who has to look to +y, as everything does that travels along a path. step: another pose for the legs. extra: {'right arm': f}, f draws more into that part, from the hand on.
+        own: False if the body belongs to the part that is open already."""
+        with self.part(name, *at) if own else self.at(*at):
+            with self.at(0, 0, up, turn, k=k):
+                f = people.Figure(self, **look); f.draw(skip=tuple(parts))
+                for what, s, *how in holds: f.holds(what, s, **(how[0] if how else {}))
+                f.flush()
+            g = people.Figure(self, **{**look, **step}) if step else f; c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn)); there = lambda v: (float(c * v[0] - s_ * v[1]) * k, float(s_ * v[0] + c * v[1]) * k, float(v[2]) * k)
+            for limb, end in parts.items():
+                side, q = 1 if limb.startswith('left') else -1, g if limb.endswith('leg') else f; J = q.thigh(side)[0] if limb.endswith('leg') else q.shoulder(side); x, y, z = there(J)
+                with self.part(name + end, x, y, z + up):
+                    with self.at(rz=turn, k=k), self.at(*(-float(v) for v in J)): (q.leg if limb.endswith('leg') else q.arm)(side); q.flush()
+                    if extra and limb in extra: extra[limb](*there(q.hand(side) - J))
+        return f
+    def walks(self, name, seconds=.9, swing=27, **how):
+        """Somebody on foot along a path (nose to +y), with legs that swing on their own."""
+        f = self.moves(name, {'left leg': '_l', 'right leg': '_r'}, turn=180, step=WALKS, **how)
+        if swing: [self.act(name + end, 'swing', axis=(1, 0, 0), by=by, seconds=seconds) for end, by in (('_l', swing), ('_r', -swing))]
+        return f
+    def ranks(self, name, people_, step=.66, **look):
+        """Several people side by side who walk in step. All their left legs are one part, and all their right ones. people_: the looks of each, or None for a place that stays empty."""
+        n = len(people_); spots = [((i - (n - 1) / 2) * step, one) for i, one in enumerate(people_) if one is not None]
+        with self.part(name):
+            for x, (holds, one) in spots:
+                with self.at(x, 0, 0, 180):
+                    f = people.Figure(self, **{**look, **one}); f.draw(skip=('left leg', 'right leg'))
+                    for what, s, *how in holds: f.holds(what, s, **(how[0] if how else {}))
+                    f.flush()
+            hip = float(people.Figure(self, **{**look, **WALKS}).thigh(1)[0][2])
+            for end, side in (('_l', 1), ('_r', -1)):
+                with self.part(name + end, 0, 0, hip):
+                    for x, (_, one) in spots:
+                        with self.at(x, 0, -hip, 180): g = people.Figure(self, **{**look, **one, **WALKS}); g.leg(side); g.flush()
     def soil(self, kind, x, y, r=None, w=None, d=None, rz=0, soft=1.2, k=1):
         """What the ground is made of here, instead of grass: sand, dirt, cobble, rock, snow, asphalt or hay, in a circle or in a box, with a soft and uneven edge."""
         self.soils.append(dict(kind=kind, at=[float(x), float(y)], soft=soft, k=k, **(dict(r=r) if r else dict(w=w, d=d, rz=rz))))

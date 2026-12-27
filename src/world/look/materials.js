@@ -61,13 +61,18 @@ const HOW = {
   ice: { along: 'down', accents: ['#ffffff'],
     layers: [layer(.14, .9, .45, [long, loaded], { value: .08 })] },
   led: { along: 'long', accents: [], layers: [] },     // what shines is clearest without strokes
+  // people: a fine brush that follows the fall of the cloth, down to the width of an arm. as: strokes know no materials beyond 15, so these count as cloth
+  figure: { along: 'down', accents: ['#ffd29a', '#8f7cc0'], least: .045, as: 8, rim: layer(.026, .20, .72, [long, loaded], { light: 1.08, over: 0 }),
+    layers: [layer(.044, .19, .80, [long, soft, loaded], { turn: .10, hue: .08, value: .09, over: 0 }), layer(.024, .10, .16, [dab, dry], { turn: .3, hue: .14, value: .12, over: 0 })] },
   sign: { along: 'long', accents: [], layers: [] },    // letters: their shape stays as it is, and the underpainting alone gives them brush marks
 };
 
 /** The same by material number, as in art/kit.py. Glass (10) is left to windows.js and to the car. */
-export const METAL = 6, SNOW = 7, GLASS = 10, SIGN = 16;
+export const METAL = 6, SNOW = 7, GLASS = 10, SIGN = 16, FIGURE = 17;
+/** People get more of the sky than they would in truth, or a face in the shade of a house is only a dark spot: light = light * the first + the second. */
+export const NOTICED = [1.1, .28];
 export const MATERIALS = ['plain', 'wood', 'boards', 'plaster', 'brick', 'stone', 'metal', 'snow', 'cloth',
-  'leaf', 'glass', 'carpaint', 'shingle', 'cobble', 'ice', 'led', 'sign'].map(name => HOW[name] ?? HOW.plain);
+  'leaf', 'glass', 'carpaint', 'shingle', 'cobble', 'ice', 'led', 'sign', 'figure'].map(name => HOW[name] ?? HOW.plain);
 
 /**
  * The car is different: only planes that look up (mean normal above `up`) and are larger than `least` square meters get a few long strokes, and that is the roof.

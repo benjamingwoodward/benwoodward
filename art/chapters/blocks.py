@@ -80,17 +80,14 @@ def letters(word, size=1.55, col='white', foot='#f4efe6', d=.42, font='wide', sp
     P = np.concatenate(K.cur.P[-1:]); M = np.linalg.inv(np.array(K.stack[-1])); x = (P @ M[:3, :3].T + M[:3, 3])[:, 0]; w = float(x.max() - x.min())
     if plinth: K.box(w + .5, d + .5, .3, at=(float(x.max() + x.min()) / 2, 0, 0), col=foot, b=0, m='stone')
     K.solid(float(x.max() + x.min()) / 2, 0, w, d + .2, h=size); return w
-def boy(k=1, sit=False, hat=None):
-    """The same boy in every city, a little taller each time. The red backpack is how one knows him. He looks to -y."""
+YELLOW = '#ffc42e'
+YOU = dict(top='parka', col=YELLOW, trim='#e8a626', hair='side', color='brown', skin='light', trousers='#3f5878', shoes='#efe9dd', sole='#c9bfae')
+def you(k=1, kid=0, turn=0, holds=(), **more):
+    """The one in yellow. In every chapter there is one, a little older each time."""
+    with K.at(rz=turn): return K.figure(0, 0, z=0, k=k, holds=holds, kid=kid, **{**YOU, **more})
+def tripod(flash, k=.66):
+    """The camera on its wooden legs, set to ten seconds. Low, because the one in the picture is not tall."""
     with K.at(k=k):
-        z = -.42 if sit else 0
-        for s in (1, -1):
-            if sit: K.box(.15, .5, .16, at=(s * .1, -.2, .36), col='#3f5878', b=0); K.box(.14, .15, .4, at=(s * .1, -.4, 0), col='#3f5878', b=0)
-            else: K.box(.15, .18, .72, at=(s * .1, 0, .06), col='#3f5878', b=0)
-            K.box(.15, .27, .1, at=(s * .1, -.44 if sit else -.04, 0), col='white', b=0); K.box(.11, .13, .5, at=(s * .28, -.03, .82 + z), rot=(0, s * -9, 0), col='#f0c75a', b=0); K.ball(.07, at=(s * .32, -.05, .82 + z), col='#e3a583', n=1)
-        K.box(.42, .25, .58, at=(0, 0, .76 + z), col='#f0c75a', b=.06, seg=1); K.box(.38, .24, .5, at=(0, .23, .82 + z), col='red', b=.07, seg=1); K.box(.28, .1, .22, at=(0, .37, .84 + z), col='#a92b22', b=0)
-        K.ball(.19, at=(0, -.01, 1.55 + z), col='#e8b08f', n=2); K.ball(.205, at=(0, .035, 1.6 + z), k=(1, 1, .92), col=hat or '#8a5a34', n=2); K.box(.17, .09, .12, at=(0, -.17, 1.05 + z), col='#2b2a2f', b=0); K.cyl(.045, .06, at=(0, -.24, 1.11 + z), rot=(90, 0, 0), col='silver', n=8, b=0, mid=True)
-def tripod():
-    """The camera he has set up, with its flash."""
-    for a in (20, 140, 260): K.box(.045, .045, 1.05, at=(.2 * math.cos(math.radians(a)), .2 * math.sin(math.radians(a)), 0), rot=(math.sin(math.radians(a)) * 12, -math.cos(math.radians(a)) * 12, 0), col='char', b=0)
-    K.box(.3, .2, .22, at=(0, 0, 1.03), col='char', b=0); K.cyl(.07, .14, at=(0, .15, 1.14), rot=(90, 0, 0), col='steel', n=8, b=0, mid=True); K.box(.2, .1, .14, at=(0, 0, 1.27), col='silver', b=0)
+        for a in (20, 140, 260): K.tube([(0, 0, 1.03), (.31 * math.cos(math.radians(a)), .31 * math.sin(math.radians(a)), 0)], .022, col='#a8743f', n=5, round=False)
+        K.box(.32, .17, .21, at=(0, -.03, 1.02), col='#8a4a32', b=0); K.box(.32, .175, .035, at=(0, -.03, 1.23), col='#d4cdc0', b=0); K.cyl(.08, .11, at=(0, .10, 1.13), rot=(90, 0, 0), col='#6a5450', n=10, b=0, mid=True); K.cyl(.06, .05, at=(0, .17, 1.13), rot=(90, 0, 0), col='#d8a545', n=10, b=0, mid=True)
+        K.cyl(.12, .03, at=(.25, .02, 1.30), rot=(90, 0, 0), col='silver', n=12, b=0, mid=True); K.box(.03, .03, .22, at=(.25, 0, 1.06), col='#6a5450', b=0); K.spot(flash, .25, .12, 1.30)

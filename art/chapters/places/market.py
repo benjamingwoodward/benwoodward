@@ -3,10 +3,10 @@
 One line runs through the picture of the stop: the door in the gable, the red slide, the bare lane, the trunk of the Defender. Nothing has been sold until it stands there. One white parcel comes down, alone. Only then does the street wake up.
 """
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from blocks import YOU
 from place import *
 import parts as P
 K = Place('market'); cos, sin, rad = math.cos, math.sin, math.radians; q = random.Random(5)
-def facing(x, y, tx, ty): return math.degrees(math.atan2(ty - y, tx - x)) + 90          # the turn that makes a front at x, y look at tx, ty
 RED, CARD, WAKE = '#d8321f', ('#c08a52', '#a87340', '#d3a468'), 2.65                      # seconds after the car stands: the first parcel lies in the trunk, everything else begins
 
 CELLS = {'1': '.X./.X./.X./.X./.X.', '2': 'XXX/..X/XXX/X../XXX', '5': 'XXX/X../XXX/..X/XXX', '9': 'XXX/X.X/XXX/..X/XXX', '$': '.X./XXX/X../XXX/..X/XXX/.X.'}
@@ -145,11 +145,12 @@ with K.on(BX, BY, rz=facing(BX, BY, 28, 99.5), k=1.14):
             K.box(2.0, .08, 1.12, at=(0, -.05, -1.1), col=N_, m='cloth', b=.03); K.box(.12, .05, .18, at=(0, -.1, -1.2), col='silver', b=0)
         K.lamp(0, -1.2, 2.4, r=6, p=1)
     K.spot('sweets', 0, -1.2, 2.0)
-def kid(name, x, y, to, col, k, **looks):
-    with K.at(x, y, float(ground(x, y)), facing(x, y, *to)), K.part(name): K.person(0, 0, 0, col, z=0, k=k, **looks)
+def kid(name, x, y, to, **looks):
+    with K.at(x, y, float(ground(x, y)), facing(x, y, *to)), K.part(name): K.figure(0, 0, z=0, **looks)
     K.act(name, 'free')
-kid('kid0', BX - 2.1, BY - 2.7, (BX, BY), 'teal', .76, trousers='#6a5a4a'); kid('kid1', BX - 3.4, BY - 2.9, (BX, BY), 'rose', .68, trousers='#4a5f86', hair='#b98a52')
-x, y = BX - 2.75, BY - .85; K.person(x, y, facing(x, y, BX - 3.2, BY - 5.5), '#f0c75a', k=.84, trousers='#3f5878', skin='#e8b08f', hair='#8a5a34', wave='seller')      # the boy from the six cities, in the same yellow jacket
+kid('kid0', BX - 2.1, BY - 2.7, (BX, BY), k=.70, kid=.8, pose='gives', top='sweater', col='#2f8f86', legs='shorts', trousers='#8a6a4a', shoes='#c8503a', hair='curls', color='black', skin='brown', pack='#e8a53a')      # has counted the change twice
+kid('kid1', BX - 3.4, BY - 2.9, (BX, BY), k=.63, kid=1, pose='leap', top='dress', col='#e2708a', legs='bare', trousers='#f3e7d6', shoes='#b8433a', hair='tail', color='blond', skin='fair', hip=(0, 0, .885), feet=((-.10, -.02, 0, -14, 0), (.11, .03, .02, 16, 14)))
+x, y = BX - 2.75, BY - .85; K.figure(x, y, facing(x, y, BX - 3.2, BY - 5.5), pose='sells', wave='seller', **{**YOU, 'top': 'jacket', 'k': .95, 'kid': .12})      # the boy from the six cities, and his first shop
 K.act('flap', 'keys', when=206, wait=.4, keys=[dict(t=0, rx=0), dict(t=.9, rx=-108), dict(t=1.2, rx=-98)])
 with K.on(43.4, 109.6, rz=facing(43.4, 109.6, 33, 99), k=1.2):                               # vending machine
     K.solid(0, 0, 1.2, .9)
@@ -182,7 +183,7 @@ for n, s in enumerate((227.4, 231.0)):
             for i in range(m): K.box((w + .02) / m, .06, 1.68, at=(-w / 2 + (i + .5) * w / m, 0, -1.68), col='white' if i % 2 else ('orange', 'teal', 'mustard')[n], m='cloth', b=0)
         K.lamp(0, -.4, 2.4, r=7, p=1)
     K.act(f'stand{n}', 'keys', when='ring', wait=WAKE + .1 + .25 * n, keys=[dict(t=0, rx=0), dict(t=.55, rx=-92), dict(t=.75, rx=-80)])
-x, y, _, _ = road_at(224.8, 4.2); K.person(x, y, facing(x, y, *road_at(227.4, 6)[:2]), 'cream', wave='wave')
+x, y, _, _ = road_at(224.8, 4.2); K.figure(x, y, facing(x, y, *road_at(227.4, 6)[:2]), k=.97, pose='sells', wave='wave', top='dress', col='#4f7fb0', legs='bare', trousers='#f0c9a8', shoes='#7a3f33', hair='bob', color='grey', skin='light', hat=('straw', '#ecd9a8', '#c8503a'), holds=[('bag', 1, dict(col='#f2ece1'))])      # carries home what she bought
 
 # ---------- the depot ----------
 DX, DF = 69.6, 116.4; DW, DH = 15.2, 4.7                                                  # middle, front, width, height

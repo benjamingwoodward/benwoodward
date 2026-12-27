@@ -7,6 +7,7 @@ One clock for everything: seconds since the car stands on the ring. The robot be
 Before 0: only the first shop, the robot's own lamps and one bedroom window. .6: the parcel lies on the belt. 1.9: it reaches the large shop. 2.4: everything is awake.
 """
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import blocks
 from place import *
 import parts as P
 K = Place('city')
@@ -247,5 +248,6 @@ for s in range(1225, 1240, 4): x, y, h, t = road_at(s, 3.7); K.box(.35, 3.8, .75
 K.solid(-26.6, 76.6, 4.4, 2.0, h=2)
 with K.at(-26.6, 76.6, 32.4, 88): K.box(1.9, 4.4, 1.9, (0, 0, .45), col='white', b=.12); K.box(1.7, 1.0, .75, (0, 1.75, 1.35), col='glass', b=.05); K.box(1.92, 4.0, .12, (0, 0, .95), col='orange', b=0); [K.cyl(.36, .24, (sx * .86, sy * 1.35, .36), (0, 90, 0), 'rubber', n=14, b=0) for sx in (-1, 1) for sy in (-1, 1)]
 K.trees('pine', [(-45.5, 65.5), (-47.5, 67)])
-K.person(-27.0, 63.4, 142 + 180 - 14, 'navy', z=T)              # somebody who stands in front of the window full of shops
+K.figure(-27.0, 63.4, 142 + 180 - 14, z=T, pose='looks', **{**blocks.YOU, 'top': 'jacket', 'trousers': '#46557f'})              # you, in front of the window full of shops
+K.figure(-21.4, 63.5, 148, z=T, pose='sells', top='coat', col='#c65a46', trousers='#5a5168', shoes='#6b4430', hair='bob', color='black', skin='tan', scarf='#f0e2c4', holds=[('bag', -1, dict(col='#ef7f3a', w=.18)), ('bag', 1, dict(col='#f4efe6'))]); K.figure(-20.3, 64.5, 322, z=T, pose='gives', top='parka', col='#4f8a9c', trousers='#4a5168', hair='curls', color='red', skin='fair', holds=[('parcel', 1, dict(size=(.34, .26, .16)))])      # and two who show each other what they have bought
 K.save()

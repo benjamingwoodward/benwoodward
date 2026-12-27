@@ -1,8 +1,9 @@
 // A small map of one face: which triangle lies under which spot. So a stroke knows where the face ends, what sits in front of it, and what color
 // and light it has there. There is only one map at a time, and its memory is used again for the next face.
 import { FACE } from './faces.js';
+import { FIGURE } from './materials.js';
 
-const CELLS = 160, FINEST = .07, map = new Int32Array(CELLS * CELLS), TAKEN = -1;
+const CELLS = 160, COARSE = .07, FINE = .016, map = new Int32Array(CELLS * CELLS), TAKEN = -1;
 const FRAME = .14;                                     // meters around a window or a picture that stay free, for its frame
 /** What `look` finds at a spot. high: where the surface is, along the normal of the face. */
 export const spot = { color: new Float64Array(3), sky: new Float64Array(3), lamp: new Float64Array(3), normal: new Float64Array(3), high: 0, gloss: 0, glow: 0 };
@@ -43,7 +44,7 @@ export function chart(shapes, { faces, start, order }, f, openings, clutter) {
   plain = size <= 2 && !holes.length && !clutter.length && faces[q + FACE.area] > LU * LW * .97;
   if (plain) return;
 
-  cell = Math.max(Math.min(LW / 5, LU / 5, FINEST), LU / (CELLS - 1), LW / (CELLS - 1));
+  cell = Math.max(Math.min(LW / 5, LU / 5, faces[q + FACE.material] === FIGURE ? FINE : COARSE), LU / (CELLS - 1), LW / (CELLS - 1));
   along = Math.min(CELLS, Math.ceil(LU / cell)); across = Math.min(CELLS, Math.ceil(LW / cell));
   map.fill(0, 0, along * across);
   for (let k = start[f]; k < start[f + 1]; k++) { const t = order[k], a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2]; fill(U(a) / cell, W(a) / cell, U(b) / cell, W(b) / cell, U(c) / cell, W(c) / cell, t + 1, 0); }

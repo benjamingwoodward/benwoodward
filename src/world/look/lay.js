@@ -1,5 +1,5 @@
 // Lays the strokes on one face: a few long pulls where a painter would put a second touch. On large planes, and along their edges.
-import { BRUSH, SNOW } from './materials.js';
+import { BRUSH, FIGURE, NOTICED, SNOW } from './materials.js';
 import { FACE } from './faces.js';
 import { chart, hit, look, room, spot } from './map.js';
 import { sidesOf } from './rim.js';
@@ -65,6 +65,7 @@ function pull(u, w, cu, su, long, broad, rank, layer, side, lift, light) {
   if (!t) return;
   look(u, w, t - 1);
   const { color, normal, sky, lamp, high, gloss, glow } = spot;
+  if (material === FIGURE) for (let i = 0; i < 3; i++) sky[i] = Math.min(sky[i] * NOTICED[0] + NOTICED[1] * 255, 255);
   n[0] = normal[0]; n[1] = normal[1]; n[2] = normal[2];
   p[0] = u * dx + w * sx + high * nx; p[1] = u * dy + w * sy + high * ny; p[2] = u * dz + w * sz + high * nz;
 
@@ -83,7 +84,7 @@ function pull(u, w, cu, su, long, broad, rank, layer, side, lift, light) {
   if (material === SNOW) { const k = (roll() - .5 + tone) * 9; color[0] += k; color[2] -= k * .8; }
 
   const kind = layer.brushes[roll() * layer.brushes.length | 0], brush = long > broad * 2.2 || kind === BRUSH.knife ? kind : BRUSH.dab;
-  out.add(p, n, d, long, broad, brush + (roll() * 4 | 0), lift + .008 * roll(), color, material, sky, gloss, lamp, glow, rank);
+  out.add(p, n, d, long, broad, brush + (roll() * 4 | 0), (lift + .008 * roll()) * (material === FIGURE ? .3 : 1), color, how.as ?? material, sky, gloss, lamp, glow, rank);
 }
 
 /** A few strokes along the outline of the face: that is where a thing gets its form. */

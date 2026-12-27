@@ -34,7 +34,7 @@ PALETTE = dict(
     glass='#1d2733', rubber='#1c1b1f', lamp='#ffc27a', candle='#ffac57', tail='#e3301f', concrete='#bdb8b0', asphalt='#4b4950')
 
 # What a surface is made of. The browser adds the matching grain, sheen or sparkle.
-MATERIALS = dict(plain=0, wood=1, boards=2, plaster=3, brick=4, stone=5, metal=6, snow=7, cloth=8, leaf=9, glass=10, carpaint=11, shingle=12, cobble=13, ice=14, led=15, sign=16)
+MATERIALS = dict(plain=0, wood=1, boards=2, plaster=3, brick=4, stone=5, metal=6, snow=7, cloth=8, leaf=9, glass=10, carpaint=11, shingle=12, cobble=13, ice=14, led=15, sign=16, figure=17)
 
 LETTERS = {}
 rng = random.Random(7)

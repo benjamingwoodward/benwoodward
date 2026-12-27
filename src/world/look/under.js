@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { SIZED } from '../glsl.js';
 import { TILE } from './materials.js';
-import { GLASS, METAL, SIGN } from './materials.js';
+import { FIGURE, GLASS, METAL, NOTICED, SIGN } from './materials.js';
 
 const ISLETS = .594;                                   // from the middle of the island, as a share of its size. Out there are only the islets
 
@@ -56,7 +56,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
   vec3 M = normalize(N + X * (k.id.x - .5) * loose + Y * (k.id.y - .5) * loose);
   if (lacquered) c = lacquer(a, vP, N, vSky, vLamp, sun, .35, clean);
   else if (dark) c = darkGlass(vP, N, vSky, vLamp);
-  else c = mixed(a, vP, M, vSky, vLamp, sun, vGlow);
+  else c = mixed(a, vP, M, kind == ${FIGURE} ? min(vSky * ${NOTICED[0].toFixed(2)} + ${NOTICED[1].toFixed(2)}, 1.) : vSky, vLamp, sun, vGlow);
   if (vGloss > .3 && !lacquered && !dark) c += around(reflect(-V, N), vP) * vSky * (vGloss - .3) * (.10 + 1.1 * pow(turned(dot(N, V)), 4.));
   if (car) {
     c *= 1. - .75 * seam;
@@ -68,7 +68,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
 }
 void main() {
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
-  float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : 1.;                       // nobody comes near the islets, so they are painted with a broad brush
+  float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : int(vMat + .5) == ${FIGURE} ? .35 : 1.;       // nobody comes near the islets, so they are painted with a broad brush, and people with a fine one
   Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = coated(settled(vP), C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);
   if (here > 0.) c = mix(c, painted(N, X, Y, k, C, edge), here);

@@ -67,8 +67,5 @@ def build(K):
     for y in (109.4, 118.4):
         with K.at(-90.4, y, 2.27): post(3.0, col='#3b5a58', light='van_glow', r=6, p=.6)
     with K.at(-87.2, 113.9, 2.27, 90): letters('VANCOUVER', 1.22, col='#17586b')
-    x, y, t = beside(98.6, 5.0)
-    with K.at(x, y, float(ground(x, y)), t - 14): boy(1.02)
-    x, y, t = beside(99.0, 3.3)
-    with K.at(x, y, float(ground(x, y)), t - 14): tripod(); K.spot('flash4', 0, .2, 1.25)
+    snapshot(92.6, 5.3, 26, 'flash4', .82, .55, pose='glides', hat=('beanie', '#2f6b6a', '#efe9dd'), pack='#c8372c')      # next to a seaplane one has to be one
     for n, w in (('van_sails', 2.3), ('van_glow', 2.5)): K.act(n, 'keys', when='harbor', wait=w, keys=[{'t': 0, 'light': .15}, {'t': .05, 'light': 1.7}, {'t': .5, 'light': 1}])

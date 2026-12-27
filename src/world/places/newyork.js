@@ -9,6 +9,7 @@ const BELL = 7.9, SECOND = 8.32, DOOR = 8.68, LEAVES = 8.9, QUIET = 2.3, SOFT = 
 const BACK = .6, HOLDS = .55, SHOWS = 3.1;             // seconds: the board turns back to what it said, waits, and then all of it happens once more
 const TIRED = 10, FORGETS = 7, SLEEPS = 3;             // touches in a row after which the board has had enough, seconds without one after which it starts to count again, and how long it sleeps
 const HALF = 4.4, LOOKS = [3, 3.8, 4.6, 5.6, 6.8, 8.2, 10], WIDE = 2.35;                                                          // meters: from the middle of a cab to where it stands still, where it looks for somebody ahead, and how near is in its way
+const STANDS_BACK = 4.2, STEP = .52, STRIDE = .47;                       // meters: how near the Defender may come to somebody on foot; seconds for one step, and how far a leg swings
 const PATIENT = 3.4, AGAIN = 9;                        // seconds that a cab waits without a word
 const SHUTS = 8.4, SHUTS_IN = .45, HURRIES = 1.5, LONG = 200;                                 // seconds after the stop when the door of the waiting cab closes, how long that takes, how much faster it goes with somebody right behind it, and what counts as long ago
 const NEAR = 48, SNORTS = 40;                          // meters from which the horn is heard
@@ -76,6 +77,16 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
     hands.ticker.turn.y = -(turned = (turned + turns.step(dt, hurry > 0 ? 1.5 : 0) * dt) % (2 * Math.PI));
   }
 
+  // ---------------------------------------------------------------- the ones who walk in step, from the subway into the tower
+
+  const rows = ['row0', 'row1'].map(id => ({ body: hand(id), left: hand(`${id}_l`), right: hand(`${id}_r`), id, phase: act(id, 'path').phase })), pace = makeSpring({ period: .9, calm: 1, at: calm ? 0 : 1 });
+  let walked = 0, steps = 0;
+  function walk(dt) {
+    const free = !calm && !rows.some(({ id }) => away(at(id), car) < STANDS_BACK);                        // they wait until the Defender is gone
+    const v = Math.max(pace.step(dt, free ? 1 : 0), 0); walked += v * dt; steps += v * dt / STEP * Math.PI;
+    for (const { body, left, right, phase } of rows) { body.time = walked + phase; left.turn.x = Math.sin(steps) * STRIDE * v; right.turn.x = -left.turn.x; }
+  }
+
   // ---------------------------------------------------------------- the cabs
 
   /** One cab on its line. `t`: how far it is, in seconds of its act. */
@@ -140,12 +151,12 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
 
   return {
     things: [
-      thing(-49.8, 27, -108.2, 6.4, rings), thing(-48.9, 21.6, -93.6, 2.4, () => snorts()), thing(-93, 21, -76.4, 1.5, tap('pages', .8)), thing(-42.9, 21.4, -84.9, 1.3, tap('ding', .8)),
+      thing(-49.8, 27, -108.2, 6.4, rings), thing(-48.9, 21.6, -93.6, 2.4, () => snorts()), thing(-93, 21, -76.4, 1.5, tap('pages', .8)), thing(-40.6, 21.4, -87.6, 1.3, tap('ding', .8)),
       thing(-138.2, 24, -121.2, 5, tap('twinkle')),
     ],
     touch: { 'bell board': rings, ticker: hurries, name: flickers, chart: climbs, 'taxi cab': id => honks(cabs.find(cab => id.startsWith(cab.id)) ?? cabs[2]) },
     tick(dt) {
-      listens(); ticks(dt); drives(dt);
+      listens(); ticks(dt); drives(dt); walk(dt);
       if ((rests += dt) > FORGETS) touches = 0;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); if (u === 1) answers.delete(id); one.run(u); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();

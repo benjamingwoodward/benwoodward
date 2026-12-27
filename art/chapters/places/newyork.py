@@ -7,6 +7,7 @@ WORKS   the windows of the venture tower climb like a chart
 DEFER   the board changes, the bell in the gable swings, and the empty cab at the fork takes Wall Street
 """
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import blocks
 from place import *
 from mathutils import geometry
 import parts as P
@@ -303,7 +304,7 @@ with K.small():
         K.box(1.5, 3.2, .06, at=(0, 0, .02), col='char', b=0); [K.box(1.4, .34, .08, at=(0, -1.3 + .36 * i, .05 - .0 * i), col=('granite', 'stone2')[i % 2], b=0) for i in range(4)]
         for x in (-.8, .8): K.box(.07, 3.3, .07, at=(x, 0, 1.0), col='#2f6b5b', b=0); [K.box(.05, .05, 1.0, at=(x, -1.6 + .53 * i, 0), col='#2f6b5b', b=0) for i in range(7)]; K.cyl(.05, 2.4, at=(x, -1.65, 0), col='#2f6b5b', n=6, b=0); K.ball(.2, at=(x, -1.65, 2.5), col='#8ff0b8', n=2, glow=.7)
         K.box(1.6, .08, .46, at=(0, -1.65, 1.8), col='#26303a', b=0); K.text('SUBWAY', .36, .03, (0, -1.71, 2.03), col='white', font='cond', space=1.1)
-    with K.on(-42.9, -84.9, rz=70):                                                      # hot dogs
+    with K.on(-40.6, -87.6, rz=100):                                                      # hot dogs
         K.box(1.7, .9, .75, at=(0, 0, .45), col='silver', b=0); K.box(1.75, .95, .1, at=(0, 0, 1.2), col='red', b=0); K.cyl(.05, 1.5, at=(.3, 0, 1.2), col='steel', n=6, b=0)
         for i in range(8): a = i * math.pi / 4; K.mesh([(.3, 0, 2.95), (.3 + 1.25 * math.cos(a), 1.25 * math.sin(a), 2.5), (.3 + 1.25 * math.cos(a + math.pi / 4), 1.25 * math.sin(a + math.pi / 4), 2.5)], [(0, 1, 2)], col=(YELLOW, '#2f5f8f')[i % 2], smooth=0)
         for x in (-.6, .6): K.cyl(.28, .08, at=(x, -.42, .28), rot=(90, 0, 0), col='rubber', n=12, b=0, mid=True)
@@ -315,10 +316,25 @@ for t, side in ((24.5, 1.9),):                                                  
         solid(.8, .8, 3)
     K.spot('steam1', *av(t, side), ground(*av(t, side)) + 2.7)
 K.spot('steam2', *av(9.5, .4), ground(*av(9.5, .4)) + .1)
-for x, y, turn, col in ((-41.8, -88.2, 100, 'navy'), (-44.2, -98.6, 40, 'graph'), (-46.2, -98.9, -60, '#7a5238'), (-52.6, -96.2, 80, 'navy'), (-59.0, -98.9, 260, 'falu'), (-56.6, -81.4, 250, 'graph'), (-61.3, -78.6, 70, 'navy')): K.person(x, y, turn, col)
-for s, side, turn, col in ((25.6, 3.9, 60, 'ochre'), (37.0, 4.0, -80, 'navy')):
-    x, y, z, t = walk(s, side)
-    with K.at(0, 0, z - ground(x, y)): K.person(x, y, t + turn, col)
+# everybody here has somewhere to be. They come up from the subway in step and walk into the tower: see src/world/places/newyork.js, they wait for whoever parks on their way. One place in the second row stays empty
+SUIT = dict(pose='stand', top='suit', legs='slim', shoes='#4a3a36', hands=((-.27, .02, .83), (.27, -.10, .84)), grip=((0, -.1, -1), None), hip=(0, 0, .885), pelvis=(0, 0, 0), chest=(0, 5, 0), head=(0, -1, 0))
+CASE = lambda col: [('briefcase', -1, dict(col=col))]
+K.ranks('row0', [(CASE('#7a4a30'), dict(col='#3d4c74', trousers='#3d4c74', tie='#c8372c', hair='side', color='brown')), (CASE('#4a3f4a'), dict(col='#565d6e', trousers='#565d6e', tie='#e8a53a', hair='bun', color='black', skin='brown'))], **SUIT)
+K.ranks('row1', [(CASE('#6b4430'), dict(col='#4a5a86', trousers='#4a5a86', tie='#2f8f86', hair='short', color='grey', skin='fair')), None], **SUIT)
+WAY = [(-46.5, -83.15, -2.4), (-45.2, -83.8, -1.15), (-44.05, -84.35, -.02), (-43.15, -84.8, .07), (-42.5, -85.8, .07), (-43.1, -86.85, .07), (-44.8, -87.0, .07), (-47.5, -85.6, .07), (-50.5, -84.3, .07), (-53.5, -84.3, .07), (-56.6, -85.0, .07), (-59.4, -83.6, .07), (-61.6, -82.3, .02), (-61.4, -81.4, -2.6), (-56, -82.4, -3.4), (-50, -82.8, -3.4)]
+WAY = [(x, y, round(float(ground(x, y)) + z, 3)) for x, y, z in WAY]; LONG = sum(math.dist(a, b) for a, b in zip(WAY, WAY[1:] + WAY[:1]))
+for i, n in enumerate(('row0', 'row1')):
+    K.act(n, 'path', points=WAY, seconds=round(LONG / 1.35, 2), phase=round(9 - i * 1.5, 2), flat=True); [K.act(n + e, 'free') for e in ('_l', '_r')]
+with K.on(-66.4, -84.2, rz=60):                                                              # the door they walk through
+    K.box(2.7, .24, 3.1, at=(4.0, -5.86, 0), col='#d8b765', b=0); K.box(2.2, .2, 2.7, at=(4.0, -5.92, 0), col='#2f3d55', b=0); K.box(.5, .12, 2.5, at=(3.2, -6.0, .1), col=WARM, b=0, glow=.3); K.box(.5, .12, 2.5, at=(4.8, -6.0, .1), col=WARM, b=0, glow=.3); K.box(3.2, 1.3, .22, at=(4.0, -6.3, 3.1), col='#2f6b5b', b=0)
+# one of them stands still at the corner, with a notebook, and looks back at the road that has no name on its sign
+K.figure(-39.0, -91.9, facing(-39.0, -91.9, -27, -95.5), pose='notes', **{**blocks.YOU, 'top': 'sweater', 'hood': 1, 'pack': '#3f8f8a'}, holds=[('book', 1, dict(col='#3f5878')), ('pencil', -1)]); K.solid(-39.0, -91.9, 1.2, h=2)
+with K.on(-40.6, -87.6, rz=100):                                                             # lunch
+    K.figure(-.1, .95, 0, z=0, pose='gives', top='shirt', sleeve=.5, col='#f4efe6', legs='slim', trousers='#4a5673', hat=('cap', '#c8372c'), hair='short', color='black', skin='tan', smile=1); K.figure(.35, -1.15, 172, z=0, pose='eats', top='jacket', col='#8a5a6e', trousers='#4a5168', hair='bob', color='chestnut', skin='light', holds=[('cup', -1)])
+x, y = -44.2, -98.6; K.figure(x, y, facing(x, y, -36, -90), pose='wave', top='coat', col='#7a86ad', tie='#c8372c', hair='bald', color='grey', skin='fair', holds=[('briefcase', 1, dict(col='#7a4a30'))])      # taxi!
+x, y, t = -47.3, -99.2, TURN + 90                                                            # and here two of them agree on something
+K.figure(x, y, t, pose='gives', top='suit', col='#46557f', trousers='#46557f', tie='#e8a53a', hair='side', color='blond', skin='fair'); a, b = math.radians(t), (-.34, -.92); K.figure(x + math.cos(a) * b[0] - math.sin(a) * b[1], y + math.sin(a) * b[0] + math.cos(a) * b[1], t + 180, pose='gives', top='suit', col='#8a5648', trousers='#5a4a52', hair='long', color='black', skin='tan')
+x, y, z, t = walk(25.6, 3.9); K.figure(x, y, 58, z=z, pose='reads', top='coat', col='#c39a68', under='#f2ece1', trousers='#5a5168', hat=('straw', '#6a6f83', '#3a4058'), hair='short', color='grey', skin='light', holds=[('paper', 1)])      # knows it all already, from the paper
 
 # ------------------------------------------------------------------ the lady out on the water, at the end of the avenue
 LX, LY = -138.2, -121.2; G = '#7db8a4'

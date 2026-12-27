@@ -10,7 +10,7 @@ import { FAR, Strokes } from './pack.js';
 import { dice, rgb } from './wander.js';
 export { dice, FAR, islandFacts, rgb, Strokes };
 
-const LEAST_AREA = SMALL * SMALL / 2;                  // square meters. A face has to have more than this to get strokes
+const LEAST_AREA = SMALL * SMALL / 2, FINEST = .004;   // square meters. A face has to have more than this to get strokes, and one that is painted with a fine brush more than the second
 const BEFORE = .25;                                    // meters: what is farther from a piece does not stand in front of it
 
 /** What the background worker calls first, together with the shapes: how the underpainting runs, and the lines of the drawing. facts: see factsOf in ../place.js. */
@@ -24,7 +24,7 @@ export function paintPart(pieces, facts, island = ANYWHERE) {
   const jobs = pieces.map((piece, i) => {
     const { place, node, windows, panels = [] } = facts[i], table = tableOf(place);
     if (node.startsWith('clear')) return null;
-    const found = findFaces(piece, table, LEAST_AREA), faces = wanted(piece, found, table);
+    const found = findFaces(piece, table, FINEST), faces = wanted(piece, found, table);
     return { piece, found, node, faces, openings: around(piece, [...windows, ...panels]), far: faces.map(({ f }) => viewOf(piece, found, f, facts[i], island)) };
   });
 
@@ -79,7 +79,7 @@ function wanted(piece, { count, faces }, table) {
   const list = [];
   for (let f = 0; f < count; f++) {
     const at = f * FACE.size, material = faces[at + FACE.material], how = howOf(table, material, faces[at + FACE.area], faces[at + 1]);
-    if (faces[at + FACE.area] < LEAST_AREA || material === GLASS || !how.layers.length || how.up === undefined && Math.min(faces[at + FACE.u + 1] - faces[at + FACE.u], faces[at + FACE.w + 1] - faces[at + FACE.w]) < SMALL) continue;
+    if (faces[at + FACE.area] < (how.least < SMALL ? FINEST : LEAST_AREA) || material === GLASS || !how.layers.length || how.up === undefined && Math.min(faces[at + FACE.u + 1] - faces[at + FACE.u], faces[at + FACE.w + 1] - faces[at + FACE.w]) < (how.least ?? SMALL)) continue;
     list.push({ f, how });
   }
   return list;

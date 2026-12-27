@@ -1,5 +1,6 @@
 """One more lap: the track of 52 laps under the horn, the pencil that keeps count, lift, expedition base, lake, climb and the finish of Helsinki."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import blocks
 from place import *
 from kit import PALETTE
 import parts as P
@@ -229,37 +230,21 @@ with K.at(CX, CY, TZ, VIEW):
     keys += [{'t': T1 + .2, 'at': (3.2, -4.6, 1.0), 'rx': 0}, {'t': T1 + .6, 'at': (5.0, -5.4, .4), 'rx': -20}, {'t': T1 + .85, 'at': (5.0, -5.4, .42), 'rx': -65}]
     K.act('pencil', 'keys', when='ring', keys=keys)
 
-def runner(pose):
-    """1.9 m, red shirt, dark shorts, light shoes, drawn 1.8 times as large. pose: 'run' or 'done'. Done, the chest breathes and the left arm can greet."""
-    skin = '#d8a284'; shirt = lambda: K.box(.46, .27, .56, at=(0, 0, 0), col='#e2402c', b=.08)
-    if pose == 'run':
-        with K.at(0, 0, 1.12): shirt()
-    else:
-        with K.part('chest', 0, 0, 1.12): shirt()
-        K.act('chest', 'free')
-    K.box(.40, .25, .30, at=(0, 0, .86), col='graph', b=.05); K.ball(.16, at=(0, .02, 1.88), col=skin, n=2); K.ball(.165, at=(0, -.03, 1.93), k=(1, 1, .8), col='walnut', n=2)
-    if pose == 'run':
-        for sx, k in ((1, 1), (-1, -1)): K.tube([(sx * .27, 0, 1.60), (sx * .34, -.22 * k, 1.34), (sx * .24, .16 * k, 1.26)], .065, col=skin, n=6)
-    else:
-        K.tube([(-.20, 0, 1.60), (-.55, 0, 1.74), (-.95, .02, 1.92)], .065, col=skin, n=6)
-        with K.part('thumb', .20, 0, 1.60): K.tube([(0, 0, 0), (.35, 0, .14), (.72, .02, .30)], .065, col=skin, n=6); K.ball(.10, at=(.79, .02, .33), col=skin, n=2); K.tube([(.80, .02, .36), (.97, .02, .47)], .045, col=skin, n=6)
-        K.act('thumb', 'free')
-        for sx in (1, -1): K.tube([(sx * .11, 0, .9), (sx * .24, 0, .46), (sx * .36, 0, .06)], .085, col=skin, n=6); K.box(.13, .26, .12, at=(sx * .38, .06, 0), col='orange' if 0 else 'white', b=0)
-with K.part('runs', CX, CY, TZ, rz=-20):
-    with K.at(10.4, 0, .08, 180, k=1.8):                                                                         # clockwise, as one drives in
-        runner('run'); [K.ball(q, at=(sx, -y_, z_), k=(1, 1.3, .8), col='#efe0cc', n=2) for q, sx, y_, z_ in ((.17, .05, .75, .12), (.24, -.12, 1.3, .22), (.2, .1, 1.95, .3))]      # with a little dust behind
-        for n, sx in (('leg_l', -1), ('leg_r', 1)):
-            with K.part(n, sx * .11, 0, .92): K.tube([(0, 0, 0), (0, .10, -.44), (0, -.08, -.84)], .088, col='#d8a284', n=6); K.box(.13, .28, .11, at=(0, 0, -.92), col='white', b=0)
-with K.part('mate', CX, CY, TZ):                                                                          # gets up again and runs beside whoever drives the loop
-    with K.at(9.1, 0, .08, 180, k=1.8):
-        runner('run')
-        for n, sx in (('mate_l', -1), ('mate_r', 1)):
-            with K.part(n, sx * .11, 0, .92): K.tube([(0, 0, 0), (0, .10, -.44), (0, -.08, -.84)], .088, col='#d8a284', n=6); K.box(.13, .28, .11, at=(0, 0, -.92), col='white', b=0)
+RUNNER = {**blocks.YOU, 'top': 'shirt', 'sleeve': .5, 'legs': 'shorts', 'trousers': '#3b4a66', 'shoes': '#f6f1e6', 'sole': '#ef6a2c', 'bib': '#3b4254'}      # in yellow, as always. Drawn 1.8 times as large
+def runs(x, legs):
+    K.moves('', legs, at=(x, 0, .08), k=1.8, own=False, step=dict(hip=(0, -.03, .90), pelvis=(0, 0, 0), feet=((-.09, .17, .10, -2, 30), (.09, .17, .10, 2, 30))), pose='runs', **RUNNER)
+with K.part('runs', CX, CY, TZ, rz=-20):                                                                     # clockwise, as one drives in, with a little dust behind
+    runs(10.4, {'left leg': 'leg_l', 'right leg': 'leg_r'}); [K.ball(q * 1.8, at=(10.4 - sx * 1.8, y_ * 1.8, .08 + z_ * 1.8), k=(1, 1.3, .8), col='#efe0cc', n=2) for q, sx, y_, z_ in ((.17, .05, .75, .12), (.24, -.12, 1.3, .22), (.2, .1, 1.95, .3))]
+with K.part('mate', CX, CY, TZ): runs(9.1, {'left leg': 'mate_l', 'right leg': 'mate_r'})                      # gets up again and runs beside whoever drives the loop
 for n in ('mate', 'mate_l', 'mate_r'): K.act(n, 'free', reach=2)
 K.act('leg_l', 'swing', axis=(1, 0, 0), by=38, seconds=.42); K.act('leg_r', 'swing', axis=(1, 0, 0), by=-38, seconds=.42)
 K.act('runs', 'keys', when='ring', keys=[{'t': 0, 'show': 1}, {'t': .9, 'rz': 0}, {'t': T1 + .1, 'rz': -1080}, {'t': T1 + .12, 'show': 1}, {'t': T1 + .14, 'show': 0}])
 with K.at(CX, CY, TZ, VIEW):
-    with K.part('done', -2.5, -6.4, .32), K.at(k=1.5): runner('done')                                                   # over to the last row, to fall into it like its third stroke
+    with K.part('done', -2.5, -6.4, .32), K.at(k=1.5):                                                       # over to the last row, to fall into it like its third stroke. The chest breathes, and the left arm can greet
+        f = people.Figure(K, pose='lies', thumb=(.7, 0, .7), **RUNNER); f.head(); f.leg(-1); f.leg(1); f.arm(-1); f.flush(); S = [float(v) for v in f.shoulder(1)]
+        with K.part('chest', 0, 0, 1.12), K.at(0, 0, -1.12): f.garment(); f.flush()
+        with K.part('thumb', *S), K.at(*(-v for v in S)): f.arm(1); f.flush()
+for n in ('chest', 'thumb'): K.act(n, 'free')
 fx, fy = page(CX + math.cos(A0) * 10.4, CY + math.sin(A0) * 10.4)
 K.act('done', 'keys', when='ring', keys=[{'t': T1 + .1, 'show': 0, 'at': (fx + 2.5, fy + 6.4, 0)}, {'t': T1 + .14, 'show': 1}, {'t': T1 + .5, 'at': (0, 0, 0), 'rx': 0}, {'t': T1 + .8, 'rx': 0 - 88}])
 with K.at(CX, CY, TZ, -20):                                                                              # posts and tape
@@ -348,7 +333,8 @@ for i, s in enumerate((9, 17, 25, 33, 41)):
 x, y, _, _ = lane_at('snowboard', 12, -1.55)
 with K.part('boarder', x, y, g_(x, y) + .1):
     K.box(1.5, .3, .05, at=(0, 0, 0), rot=(0, 0, 68), col='gold', b=0)
-    with K.at(0, 0, .05, 60, rx=-12): K.box(.5, .3, .62, col='graph', b=.05); K.box(.46, .3, .55, at=(0, .08, .6), col='orange', b=.08); K.ball(.15, at=(0, .12, 1.32), col='white', n=2); K.tube([(-.95, .1, 1.15), (-.2, .1, 1.02), (.2, .1, 1.02), (.95, .1, 1.05)], .08, col='orange', n=6)
+    K.figure(0, 0, 68, z=.05, pose='glides', top='parka', col='#ef7f3a', trim='#fbf0dc', hood=1, trousers='#4a5673', legs='wide', boots=1, shoes='#5b6275', gloves='#3f8f8a', hat=('helmet', '#3f8f8a'), hair='long', color='chestnut',
+             hip=(.02, .10, .68), pelvis=(0, 10, 0), chest=(14, 16, 0), head=(46, -4, 0), feet=((-.29, 0, 0, -16, 0), (.29, 0, 0, 16, 0)), hands=((-.60, -.02, 1.12), (.62, -.12, .98)), grip=((-1, 0, .1), (1, -.2, -.2)), knees=1.4)
 K.act('boarder', 'free', reach=60)                                                                       # goes when somebody comes over the bridge, and once more when somebody follows: src/world/places/lift.js
 
 # ---------------------------------------------------------------- the expedition base and its overlook
@@ -388,9 +374,10 @@ with K.on(83.2, 43.0, rz=-30):                                                  
 LK = [w for w in L['lakes'] if w['id'] == 'swimmer'][0]; c, s_ = math.cos(math.radians(LK['rz'])), math.sin(math.radians(LK['rz']))
 def lake(a, k): x, y = LK['rx'] * k * math.cos(a), LK['ry'] * k * math.sin(a); return LK['at'][0] + x * c - y * s_, LK['at'][1] + x * s_ + y * c
 with K.part('swimmer', *lake(0, .6), LK['h'] + .1):
-    K.box(.42, 1.0, .2, at=(0, -.2, 0), col='graph', b=.06); K.ball(.19, at=(0, .55, .1), col='gold', n=2); K.tube([(.2, .3, .1), (.42, .55, .52), (.30, 1.05, .12)], .08, col='#d8a284', n=6); K.tube([(-.2, .2, .08), (-.4, -.35, .05)], .07, col='#d8a284', n=6)
+    f = people.Figure(K, pose='lies', **{**blocks.YOU, 'top': 'sweater', 'col': '#3f5878', 'trousers': '#3f5878', 'shoes': '#f7c9a8', 'hat': ('beanie', '#ffc42e')}, head=(24, -26, 0), feet=((-.08, .10, .02, -4, 62), (.09, .02, .04, 4, 58)), hands=((-.30, .20, 1.93), (.3, 0, .8)), grip=((.2, -.5, .8), None))      # front crawl, the yellow cap first
+    with K.at(0, -1.0, .0, 180, 90): f.draw(skip=('left arm',))
     for sx in (1, -1): K.mesh([(sx * .1, .7, .02), (sx * 1.15, -2.6, .02), (sx * .85, -2.7, .02)], [(0, 1, 2) if sx < 0 else (2, 1, 0)], col='snow')
-    with K.part('hail', -.2, .3, .12): K.tube([(0, 0, 0), (-.05, .05, .45), (.03, .08, .85)], .075, col='#d8a284', n=6); K.ball(.11, at=(.03, .08, .93), k=(1, .6, 1.2), col='#d8a284', n=2)      # the other arm, for whoever honks
+    with K.part('hail', -.2, .42, .06): f.limb([people.V(0, 0, 0), people.V(-.02, .02, .27), people.V(.02, .05, .50)], [.058, .046, .034], f.col, 7); f.limb([people.V(.02, .05, .49), people.V(.03, .06, .58), people.V(.035, .06, .66)], [.030, .044, .018], f.skin, 6, .6); f.flush()      # the other arm, for whoever honks
 K.act('hail', 'free')
 K.act('swimmer', 'path', points=[(*lake(-i / 10 * 2 * math.pi, .62), LK['h'] + .1) for i in range(10)], seconds=46, flat=True)
 for a in (.4, 2.5, 4.6): x, y = lake(a, .42); K.ball(.42, at=(x, y, LK['h'] + .12), k=(1, 1, 1.15), col='mustard', n=2)

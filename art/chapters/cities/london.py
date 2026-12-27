@@ -111,12 +111,17 @@ def build(K):
         with K.at(x, 136.7, Z): post(3.6, light='ldn_faces')
     x, y, t = beside(43.2, 4.9)
     with K.at(-39.6, 138.0, Z + .12, 8): letters('LONDON', 1.5, col='#c9272b')
-    with K.at(-35.2, 137.0, Z + .12, 0): boy(.8)
-    with K.at(-35.0, 134.7, float(ground(-35, 134.7)) + .05, 0): tripod(); K.spot('flash1', 0, .2, 1.25)
+    # under the only cloud of the island there is the only puddle, and a three-year-old in a yellow raincoat knows what it is for
+    px, py = -52.55, 135.15; up = float(ground(px, py)) + .06; rim = [(1.05 * math.cos(a) * (1 + .09 * math.sin(3 * a)), .70 * math.sin(a) * (1 + .12 * math.cos(2 * a + 1)), 0) for a in (i * math.tau / 18 for i in range(18))]; K.mesh([(0, 0, .012)] + rim, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], at=(px, py, up), col='#8fb4d6', m='ice', smooth=0); K.solid(px, py, 1.3, h=2)
+    with K.part('ldn_boy', px, py, up - .06): you(.60, 1, 62, pose='leap', hat=('hood', B.YELLOW), boots=1, shoes='#d8402f', legs='slim', color='chestnut')
+    K.act('ldn_boy', 'keys', loop=1.9, keys=[dict(t=0, at=(0, 0, 0)), dict(t=.17, at=(0, 0, .30)), dict(t=.31, at=(0, 0, .37)), dict(t=.45, at=(0, 0, .30)), dict(t=.62, at=(0, 0, 0)), dict(t=1.9, at=(0, 0, 0))])
+    with K.at(-50.9, 135.9, float(ground(-50.9, 135.9)) + .05, 115): tripod('flash1')
+    # seventeen meters away it is dry, but in London one never knows
+    K.figure(-35.3, 137.0, -52, z=Z + .12, pose='asks', top='coat', col='#6b7492', under='#f1f4f8', tie='#b8434a', trousers='#535c78', shoes='#4a3f48', hair='crop', color='grey', holds=[('umbrella', 1, dict(col='#3d4a70'))])
     # the street side
     pave([(-54.0, 122.6), (-43.2, 122.6), (-43.2, 129.6), (-51.5, 129.6), (-54.0, 128.7)], '#c6bdab', .05, 3.4); terrace(K, -48.6, 127.9, 180, (3.3, 3.3, 3.3))
     x, y, h, t = road_at(42.2, -4.35); bus(K, x, y, h + .02, t + 90)
     x, y, h, t = road_at(38.0, -4.0); booth(K, x, y, h + .05, t - 90)
     K.spot('answer1', x, y, h + 1.6); K.spot('bell', -47.6, 137.4, 22.0)
-    cloud(K, -52.6, 131.0, 17.5)
+    cloud(K, -52.6, 132.9, 17.5)
     K.act('ldn_faces', 'keys', when='harbor', wait=.5, keys=[{'t': 0, 'light': .8}, {'t': .05, 'light': 2.2}, {'t': .7, 'light': 1}])

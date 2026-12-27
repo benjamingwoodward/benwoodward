@@ -2,7 +2,7 @@
 import sys, os, math, random; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from place import *
 import parts as P
-import kit, bpy
+import blocks, kit, bpy
 class Quay(Place):
     def box(self, w, d, h, *a, **kw): kw['b'] = 0; return Place.box(self, w, d, h, *a, **kw)                    # sharp corners: at this distance nobody sees a bevel
     def cyl(self, r, h, *a, **kw): kw['b'] = 0; kw['n'] = min(kw.get('n', 16), 20); return Place.cyl(self, r, h, *a, **kw)
@@ -163,7 +163,7 @@ def patagonia(S=117.5, SD=5.0):
     for i in (1, 2, 3, 5, 6, 8):                                                               # six nights
         x, y = flat[i]; X, Y, _ = pos(x + .45, y + .32); z = trail[i][2]; u = .3
         with K.at(X, Y, z, turn(x)): K.mesh([(-u, -.25, 0), (u, -.25, 0), (u, .25, 0), (-u, .25, 0), (-u, 0, .4), (u, 0, .4)], [(0, 1, 5, 4), (2, 3, 4, 5), (0, 4, 3), (1, 2, 5)], col='orange'); K.lamp(0, -.3, .2, r=1.5, p=.3, size=.03, halo=.5)
-    with K.part('walker', *trail[0], 0): K.box(.18, .15, .3, col='graph', b=0); K.box(.26, .2, .3, at=(0, 0, .28), col='navy', b=.02, seg=1); K.box(.22, .15, .32, at=(0, -.16, .28), col='orange', b=.02, seg=1); K.ball(.11, at=(0, 0, .69), col='rose', n=1)
+    K.walks('walker', seconds=.62, swing=24, k=.52, pose='walk', **{**blocks.YOU, 'pack': '#c8372c', 'hat': ('beanie', '#2f6b6a'), 'boots': 1, 'shoes': '#6b4430'})
     K.act('walker', 'path', points=trail, seconds=7, loop=False, when=100, until=126)      # keeps pace with the car
     X, Y, _ = pos(-7.9, -1.55)
     with K.at(X, Y, top - .7, turn(-7.9) - 180): K.box(4.3, .1, .8, col='white', b=0); K.text('PATAGONIA, 2017', .56, .1, at=(0, -.1, .4), col='navy', font='cond')

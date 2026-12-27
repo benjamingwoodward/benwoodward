@@ -44,46 +44,18 @@ def top(x, y): return drift_at(x, y) + .03 if y > 30 and x > 25 else ground(x, y
 
 # ---------------------------------------------------------------- people and what they carry
 BIG = 1.08                                                     # they wear winter boots and thick coats
-def walker(name, coat, scarf, cap, tall, knocks=False):
-    """One of the two young men in dark overcoats, seen from behind: they look like everybody who goes from door to door in winter. Legs, arms and lantern are parts of their own, and src/world/places/arctic.js
-    makes them walk. Nose along +y, feet at 0. Their light is not in the light that is worked out beforehand, because nobody knows where they will be."""
-    k = BIG * tall; part = lambda n, x, y, z: K.part(f'{name}{n}', x * k, y * k, z * k)
-    with K.part(name, 0, 0, 0):
-        with K.at(k=k):
-            K.lathe([(0, .46), (.28, .43), (.26, .80), (.22, 1.12), (.24, 1.32), (.13, 1.44), (0, 1.46)], col=coat, m='cloth', n=12)
-            K.ball(.15, at=(0, .03, 1.58), k=(1, 1, 1.08), col='rose', n=2); K.ball(.165, at=(0, 0, 1.66), k=(1, 1.02, .82), col=cap, n=2, m='cloth')
-            K.tube([(-.15, .03, 1.40), (0, .17, 1.35), (.15, .03, 1.40), (.02, -.18, 1.38), (-.15, .03, 1.40)], .08, col=scarf, n=6, m='cloth'); K.box(.15, .06, .46, at=(.07, -.23, .92), col=scarf, b=.02, m='cloth')
-            if not knocks: K.tube([(-.20, .02, 1.26), (-.30, -.06, 1.00), (-.26, .06, .80)], .065, col=coat, n=6, m='cloth')
-        for n, x in (('_l', -.10), ('_r', .10)):
-            with part(n, x, 0, .82), K.at(k=k): K.tube([(0, 0, .06), (0, .02, -.36), (0, -.04, -.70)], .075, col='#26323f', n=6, m='cloth'); K.box(.15, .30, .13, at=(0, .02, -.82), col='#3a2a2a', b=.03)
-        with part('_arm', .19, .02, 1.28):
-            with K.at(k=k): K.tube([(0, 0, 0), (.12, .10, -.22), (.20, .30, -.24)], .065, col=coat, n=6, m='cloth'); K.ball(.06, at=(.21, .34, -.24), col='char', n=1, m='cloth')
-            with part('_lamp', .21, .34, -.26):
-                with K.at(0, 0, -.72 * k, k=1.5 * k): lantern()
-        if knocks:
-            with part('_hand', -.20, .02, 1.28), K.at(k=k): K.tube([(0, 0, 0), (-.09, .02, -.24), (-.05, .10, -.46)], .065, col=coat, n=6, m='cloth'); K.ball(.065, at=(-.05, .12, -.50), col='char', n=1, m='cloth')
+def walker(name, tall, knocks=False, **look):
+    """One of the two young men in long dark coats. Legs, arms and lantern are parts of their own, and src/world/places/arctic.js makes them walk. Nose along +y, feet at 0.
+    Their light is not in the light that is worked out beforehand, because nobody knows where they will be."""
+    k = BIG * tall
+    def lamp(x, y, z):
+        with K.part(f'{name}_lamp', x, y, z), K.at(0, 0, -.72 * k, k=1.5 * k): lantern()
+    K.moves(name, {'left leg': '_l', 'right leg': '_r', 'right arm': '_arm', **({'left arm': '_hand'} if knocks else {})}, turn=180, k=k, extra={'right arm': lamp}, pose='stand', top='coat', hem=-.34, tie='#8f3a40', under='#f4f1ea', trousers='#4a5670', shoes='#5a4338', boots=1,
+            hip=(0, 0, .885), pelvis=(0, 0, 0), chest=(0, 3, 0), head=(0, 4, 0), feet=((-.09, .02, 0, -6, 0), (.09, .02, 0, 6, 0)), hands=((-.34, -.33, 1.10), (.26, -.10, .86) if knocks else (.27, -.02, .82)), grip=((0, -1, -.35), None), **look)
     for n in ['', '_l', '_r', '_arm', '_lamp'] + ['_hand'] * knocks: K.act(name + n, 'free', reach=60)
 def lantern(p=1.0, lit=1):
     K.box(.20, .20, .05, col='char', b=0); K.box(.16, .16, .24, at=(0, 0, .05), col='candle', b=.02, glow=1, m='led'); K.box(.21, .21, .05, at=(0, 0, .29), col='char', b=0); K.tube([(-.08, 0, .33), (0, 0, .48), (.08, 0, .33)], .02, col='char', n=4)
     if lit: K.lamp(0, 0, .2, 12, 'candle', p * 2.4, .28, 2.4); K.meta['lamps'][-1]['carried'] = 1
-def fellow(x, y, z, rz, coat='#26303f', shirt=False, arm=0, skin='rose', hair=None, bare=False):
-    """One of the two: dark overcoat in winter, white shirt and tie in summer."""
-    with K.at(x, y, z, rz=rz):
-        if shirt:                                                  # on rollerblades: knees a little bent, one skate ahead, wheels one can count
-            for s in (-1, 1):
-                y1 = s * (.26 if arm else -.22); K.tube([(s * .10, 0, .92), (s * .12, y1 * .5 - .08, .56), (s * .11, y1, .20)], .085, col='#2a2d36' if not arm else '#8d7a58', n=7, m='cloth')
-                K.box(.13, .22, .24, at=(s * .11, y1, .10), col='char', b=.03); K.box(.12, .36, .09, at=(s * .11, y1 - .04, .07), col='char', b=.02); K.box(.04, .42, .05, at=(s * .11, y1 - .04, .03), col='steel', b=0)
-                for i in range(4): K.cyl(.055, .06, at=(s * .11 - .03, y1 - .22 + .12 * i, .01), rot=(0, 90, 0), col='signal', n=8, b=0)
-            with K.at(0, 0, .90, rx=8):
-                K.lathe([(0, 0), (.19, .01), (.21, .30), (.24, .50), (.10, .60), (0, .61)], col='white', m='cloth', n=10); K.tube([(0, -.21, .50), (.03, -.30, .28), (.07, -.42, .10)], .045, col='navy' if arm else 'red', n=5); K.box(.11, .03, .07, at=(.11, -.225, .36), col='char', b=0)
-                for s in (-1, 1)[bare:]: K.tube([(s * .22, 0, .50), (s * .34, s * .10, .26), (s * .30, s * .30, .08)] if not arm else [(s * .22, 0, .50), (s * .44, -.02, .36), (s * .66, -.04, .42)], .058, col='white', n=6, m='cloth'); K.ball(.06, at=(s * .30, s * .30, .06) if not arm else (s * .70, -.04, .43), col='rose', n=1)
-                K.ball(.135, at=(0, -.02, .76), col='rose', n=2); K.ball(.145, at=(0, .025, .80), k=(1, 1, .8), col='walnut' if arm else 'hay', n=2)
-            return
-        for s in (-1, 1): K.box(.15, .17, .84, at=(s * .10, 0, .04), col='#2a2d36', b=.03)
-        K.lathe([(0, .42), (.29, .42), (.24, .95), (.26, 1.32), (.12, 1.46), (0, 1.47)], col=coat, m='cloth', n=10)
-        for s in (-1, 1): K.tube([(s * .23, 0, 1.32), (s * .33, -.05, 1.05), (s * .28, -.12, .82)], .065, col=coat, n=6, m='cloth')
-        K.ball(.135, at=(0, 0, 1.60), col=skin, n=2); K.ball(.145, at=(0, .03, 1.64), k=(1, 1, .8), col=hair or ('walnut' if coat != '#26303f' else 'hay'), n=2)
-
 # ---------------------------------------------------------------- footprints
 def print_(x, y, u, v, m='snow'):
     """One dent, .13 x .32 m: a sole and a heel, a little darker than the snow. Those that come step by step are flat paint (m='sign'), because brush strokes would be there before the feet."""
@@ -174,7 +146,7 @@ def beside(L, far):                                            # the same line, 
     for i, (x, y) in enumerate(L):
         (x0, y0), (x1, y1) = L[max(i - 1, 0)], L[min(i + 1, len(L) - 1)]; d = math.hypot(x1 - x0, y1 - y0) or 1; out.append((x + (y1 - y0) / d * far, y - (x1 - x0) / d * far))
     return out
-walker('ahead', '#33425c', 'red', '#33425c', 1.0, knocks=True); walker('other', '#4a4152', 'candle', '#5b4636', .95)
+walker('ahead', 1.0, knocks=True, col='#41507a', scarf='#ffc42e', hat=('beanie', '#41507a'), hair='side', color='brown', skin='light'); walker('other', .96, col='#7a5a48', scarf='#c8372c', hat=('beanie', '#8a90a0'), hair='short', color='blond', skin='fair')
 WAYS = dict(ahead=dense(NEAR + LAST[1:] + [DOOR(.36, 2.10)]), other=beside(dense(NEAR + LAST[1:-1]), -.62) + dense([DOOR(1.5, 3.9), DOOR(.4, 3.6), DOOR(-.42, 3.25)]))       # the first one knocks, the other one stands on the far side of the light
 HOME = list(reversed(FAR + NEAR[1:] + LAST[1:])); stand = lambda u, v: [round(float(c), 2) for c in (*DOOR(u, v), FLOOR if v < 1.4 else FLOOR - .03 if v < 2.17 and abs(u) < .66 else snow_at(*DOOR(u, v)))]
 for k, (n, L_) in enumerate(WAYS.items()):                     # way: to the door. waits: where one stands while nobody opens. into: over the step into the house. home: the way they came, when their evening is over
@@ -330,9 +302,8 @@ with K.on(30.5, -43.9, z=.12, rz=-48):
     K.lamp(0, -.2, 3.4, 9, 'lamp', 1.8, .02, 0)
     c = K.point(0, 0, .14)
 for n, arm in (('skate0', 1), ('skate1', 0)):                  # two of them, one after the other round and round. Who moves them is src/world/places/arctic.js: they stop for cars
-    with K.part(n, 0, 0, 0):
-        fellow(0, 0, 0, 180, shirt=True, arm=arm, bare=True)
-        with K.part(f'{n}_arm', .22, .06, 1.38): K.tube([(0, 0, 0), (.12, .05, -.22), (.10, .22, -.40)], .058, col='white', n=6, m='cloth'); K.ball(.06, at=(.10, .24, -.42), col='rose', n=1)
+    K.moves(n, {'right arm': '_arm'}, turn=180, up=.09, skates=1, top='shirt', col='#f6f3ec', tie=('#2f6b6a', '#a63d4f')[1 - arm], trousers='#4a5168', shoes='#3a3f52', hair=('short', 'side')[arm], color=('blond', 'black')[arm], skin=('fair', 'tan')[arm], sleeve=.5, pose='glides',
+            hip=(0, .05, .80), pelvis=(0, 5, 0), chest=(0, 15, 0), head=(0, -8, 0), feet=((-.10, -.27, 0, -5, 0), (.11, .22, .02, 12, 8)) if arm else ((-.11, .22, .02, -12, 8), (.10, -.27, 0, 5, 0)), hands=((-.31, -.12, .84), (.50, .0, 1.08)), grip=((0, -.3, -1), (1, 0, -.35)))
     for m_ in (n, f'{n}_arm'): K.act(m_, 'free', reach=int(math.dist((0, 0), c[:2]) + 5))
 with K.at(*c, rz=-48): next(a for a in K.meta['acts'] if a['node'] == 'skate0')['round'] = [[round(float(v), 2) for v in K.point(1.9 * math.cos(a), .62 * math.sin(a), 0)] for a in (i / 24 * 2 * math.pi for i in range(24))]
 

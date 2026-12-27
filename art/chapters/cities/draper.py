@@ -43,9 +43,6 @@ def build(K):
     for x in (-68.4, -60.4, -52.4): [K.box(.5, .5, .5, at=(x + u, 101.0, 3.6), col='#6f8f5a', m='leaf') for u in (-.35, .35)] if x != -60.4 else None
     x, y, t = beside(136.2, -4.5)
     with K.at(x, y, float(ground(x, y)) + .05, t): letters('DRAPER', 1.35, col='#2f6fb0')
-    x, y, t = beside(130.4, -4.4)
-    with K.at(x, y, float(ground(x, y)), t + 6): boy(1.2)
-    x, y, t = beside(129.6, -3.2)
-    with K.at(x, y, float(ground(x, y)), t + 6): tripod(); K.spot('flash6', 0, .2, 1.25)
+    snapshot(133.4, -3.9, -46, 'flash6', .97, .1, aside=-34, pose='shoulders', pack='#c8372c', holds=[('roll', -1, dict(nod=-24, yaw=10))])      # on the way to the workshop, with graph paper
     K.spot('answer6', -63.4, 100.4, 5.6); K.spot('porch', -63.4, 100.4, 5.9)
     K.act('dra_porch', 'keys', when='harbor', wait=3.5, keys=[{'t': 0, 'light': .05}, {'t': .05, 'light': 1.8}, {'t': .6, 'light': 1}])

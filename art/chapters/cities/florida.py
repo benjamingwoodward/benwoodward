@@ -82,7 +82,4 @@ def build(K):
     K.act('fla_float', 'swing', axis=(1, 0, .4), by=7, seconds=4.2)
     x, y, t = beside(64.9, 5.4)
     with K.at(x, y, float(ground(x, y)) + .1, t - 8): letters('FLORIDA', 1.3, col=CORAL)
-    x, y, t = beside(68.6, 5.0)
-    with K.at(x, y, float(ground(x, y)), t - 10): boy(.88)
-    x, y, t = beside(68.8, 3.2)
-    with K.at(x, y, float(ground(x, y)), t): tripod(); K.spot('flash2', 0, .2, 1.25)
+    snapshot(71.8, 6.0, 34, 'flash2', .68, .85, pose='eats', top='shirt', sleeve=.5, legs='shorts', trousers='#2f8f9a', shoes='#b5703f', holds=[('cone', -1)])      # there is always time for ice cream

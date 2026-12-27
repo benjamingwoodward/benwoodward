@@ -1,5 +1,6 @@
 """The Crossroads: a campus on a plateau, a fork, a construction site without a name, and a desk at the edge. New York stands in a model of its own, newyork.py."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import blocks
 from place import *
 import parts as P
 K = Place('crossroads'); GREEN, PAPER = '#23604c', '#fbf8f0'
@@ -70,7 +71,7 @@ with K.on(-12.5, -108.6):                                                       
                 K.box(.21, .29, .05, at=(.105, 0, 0), col=c, b=0); K.box(.19, .27, .03, at=(.105, 0, .05), col=PAPER, b=0)
                 with K.part(f'book{i}', 0, 0, .05): K.box(.21, .29, .03, at=(-.105, 0, -.05), col=c, b=0); K.box(.19, .27, .03, at=(-.105, 0, -.02), col=PAPER, b=0)
             K.act(f'book{i}', 'free')
-        K.person(.3, -.42, 180, 'navy', z=.24, sit=True, k=1.3, hair='#4a3428'); K.box(.5, .5, .08, at=(.3, -.5, .7), col='char', b=0); K.box(.08, .08, .46, at=(.3, -.5, .24), col='char', b=0)
+        K.figure(.3, -.42, 180, z=.29, k=1.3, pose='sit', hands=((-.13, -.42, .635), (.13, -.42, .635)), chest=(0, 15, 0), head=(0, 17, 0), **{**blocks.YOU, 'top': 'sweater', 'hood': 1}); K.box(.56, .56, .08, at=(.3, -.5, .7), col='#7a5238', b=0); K.box(.1, .1, .46, at=(.3, -.5, .24), col='#7a5238', b=0); K.box(.9, .34, .27, at=(.3, .02, 0), col='#8a6a4a', b=0)      # you, with four books and the plan
         K.lamp(.3, .5, 2.6, 8, p=1.2)
 with K.on(-25.4, -107.3, rz=-14):                                                        # lecture hall: short on the road's side, so that the crane and the site are seen past it
     K.slab([(-.6, -1), (3.9, -1), (3.9, 3.4), (-.6, 5.2)], 8.2, col='terracotta', b=0); a = math.degrees(math.atan2(1.8, 4.5)); K.box(5.5, 9.2, .36, at=(1.65, 0, 4.27), rot=(0, a, 0), col='white', b=0, mid=False)
@@ -92,7 +93,7 @@ with K.on(-13, -99.2):
     for x in (-9.6, 7.2): K.box(3.2, 1.2, .5, at=(x, 1.4, .05), col='concrete', b=0); [K.ball(.5, at=(x - 1 + i, 1.4, .7), k=(1.1, .9, .7), col='moss', n=2, m='leaf') for i in range(3)]
     for x, r in ((-5.2, 180),): P.bench(K, 1.8, (x, 2.0, .06), r)
 strip([(-13, -96.4), (-13, -89.8)], 3.4, 'concrete'); strip([(-24.5, -97.5), (-24.5, -93.2), (-22, -92)], 1.8, 'concrete')
-K.person(-9.4, -98.8, 40, 'falu'); K.person(-18.2, -97.2, 180, 'teal', z=20.75, sit=True)
+K.figure(-9.4, -98.8, facing(-9.4, -98.8, -18.2, -97.2), pose='wave', top='skirt', under='#f4efe6', col='#b8503c', legs='bare', trousers='#f3e7d6', shoes='#f4efe6', hair='tail', color='red', skin='fair', pack='#2f6b6a', holds=[('book', 1, dict(col='#2f8f86'))]); K.figure(-18.2, -97.2, 180, z=20.75, pose='sit', top='jacket', col='#4f8a7c', trousers='#4a5673', shoes='#f4efe6', hair='curls', color='black', skin='deep', hands=((-.13, -.29, .82), (.13, -.29, .82)), grip=((.2, -1, .5), (-.2, -1, .5)), head=(28, 4, 0), holds=[('book', 1, dict(col='#e8a53a'))])      # one waves, the other has just looked up from the book
 for x, y in ((-20.8, -94.6),):
     with K.on(x, y): P.lamppost(K, 3.4, r=8, p=.5)
 with K.on(3.2, -92.2, rz=168):                                                           # the entrance: a low brick wall, no name on it
@@ -214,7 +215,7 @@ with K.on(-24.2, -131.6, rz=20):
     for i in range(3): P.parcel(K, 1.2, .8, .3, (0, 0, .3 * i), 4 * i, col='brick', tape='brick2', label=False)
 for x, y in ((-39.4, -126.6), (-27.4, -126.6)):
     with K.on(x, y): K.box(.42, .42, .04, col='char', b=0); K.cyl(.17, .62, col='orange', r2=.04, n=10, b=0); K.cyl(.125, .14, at=(0, 0, .24), col='white', r2=.1, n=10, b=0)
-with K.part('guard', -26.6, -129.6, ground(-26.6, -129.6), rz=160): K.person(0, 0, 0, 'orange', z=0)                   # steps back when the crane swings
+with K.part('guard', -26.6, -129.6, ground(-26.6, -129.6), rz=160): K.figure(0, 0, 0, z=0, k=1.04, pose='halts', top='jacket', col='#ef6a2c', bands='#f6f3d2', trousers='#46557f', legs='wide', boots=1, shoes='#7a5238', gloves='#e8c46a', hat=('helmet', '#f7c531'), color='black', skin='tan')                   # steps back when the crane swings
 K.act('guard', 'free')
 
 # ------------------------------------------------------------------ the little wooden car: does not look at Wall Street

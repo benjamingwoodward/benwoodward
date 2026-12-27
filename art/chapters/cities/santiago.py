@@ -46,10 +46,11 @@ def build(K):
     for x, y in ((-90.0, 98.0), (-94.6, 96.6)): K.tree('palm', x, y, .85)
     with K.at(-80.2, 95.4, float(ground(-80.2, 95.4)), 153): K.box(9.4, 1.0, 5.0, at=(0, .1, -4.4), col='#b39a78', m='stone')
     with K.at(-80.2, 95.4, float(ground(-80.2, 95.4)) + .34, 153): letters('SANTIAGO', 1.2, col='#d2452f', plinth=False)
-    x, y, t = beside(106.4, 4.3)
-    with K.at(x, y, float(ground(x, y)), t + 8): boy(1.1)
-    x, y, t = beside(107.4, 3.2)
-    with K.at(x, y, float(ground(x, y)), t + 8): tripod(); K.spot('flash5', 0, .2, 1.25)
+    with snapshot(104.6, -5.4, -40, 'flash5', .90, .35, aside=-32, pose='kite', top='sweater', cuffs=1):      # the fourth kite is his
+        with K.part('scl_mine', -.10, -.33, 1.22):
+            top = (-2.6, -1.4, 7.4); K.tube([(0, 0, 0), (-.9, -.6, 2.9), top], .008, col='#f0ece0', n=3, round=False)
+            with K.at(*top, 24, -20, 14, .62): K.mesh([(0, 0, 1), (.85, 0, 0), (0, 0, -1), (-.85, 0, 0)], [(0, 1, 3), (1, 2, 3)], col=B.YELLOW, smooth=0, m='cloth', mods=[thicken(.03)], glow=.12); K.mesh([(0, -.03, 1), (.42, -.03, .5), (-.42, -.03, .5)], [(0, 1, 2)], col='#d2322d', smooth=0, m='cloth', mods=[thicken(.02)], glow=.12); [K.box(.2, .02, .1, at=(.12 * (-1) ** i, 0, -1.25 - i * .3), rot=(0, 25 * (-1) ** i, 0), col=('#d2322d', B.YELLOW)[i % 2]) for i in range(5)]
+        K.act('scl_mine', 'swing', axis=(0, 1, 0), by=5, seconds=5.2)
     K.spot('answer5', -87.4, 98.3, float(ground(-87.4, 98.3)) + 4)
     # kites over the hill, as in September
     with K.part('scl_kites', -87.5, 92.5, 9.0, 160):

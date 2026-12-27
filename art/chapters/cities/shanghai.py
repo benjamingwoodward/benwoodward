@@ -79,7 +79,7 @@ def movies(K, x, y, rz):
         for u in (-1.9, -.65):
             with K.at(u, .45, .1): K.box(1.1, .8, .72, col='#8a5a34', m='wood'); [K.box(.2, .06, .3, at=(-.42 + i * .165, -.1 + .02 * (i % 3), .62), rot=(-14, 0, 0), col=cols[B.dice.randrange(7)], gloss=.4) for i in range(6)]
         with K.at(1.7, 1.0, .1): K.box(1.6, .7, 1.0, col='#a8322d', m='wood'); K.box(.4, .3, .3, at=(.4, 0, 1.0), col='#d9d2bd'); K.box(.5, .06, .4, at=(-.4, .1, 1.05), rot=(-12, 0, 0), col='#24303a'); K.box(.44, .02, .34, at=(-.4, .05, 1.08), rot=(-12, 0, 0), col='#7fd0e8', glow=.6)
-        K.person(2.0, 1.9, 0, '#3f7fc0', z=.1); K.lamp(0, 1.6, 2.6, r=8, color='lamp', p=1, size=.08, halo=0)
+        K.figure(1.7, 1.75, 0, z=.1, pose='sells', top='sweater', col='#3f7fa8', trousers='#3b4254', hair='bun', color='black', skin='light', wide=1.04, holds=[('book', 1, dict(col='#c8372c'))]); K.lamp(0, 1.6, 2.6, r=8, color='lamp', p=1, size=.08, halo=0)
         K.box(5.6, .16, .95, at=(0, -.28, 2.72), col=RED)
         with lit('sha_sign'): K.text('MOVIES', .82, 0, at=(-.75, -.38, 3.2), col='#ffe9a8', font='wide', glow=.75, space=1.05); K.cyl(.42, .05, at=(1.95, -.4, 3.2), rot=(90, 0, 0), col='#ffe9a8', n=16, mid=True, glow=.6); K.lamp(0, -1.0, 2.9, r=7, color='#ffb060', p=.6, size=.03, halo=0)
         K.text('$1', .5, 0, at=(1.95, -.45, 3.2), col=RED, font='bold'); K.box(1.9, .05, .5, at=(-1.3, -.02, .2), col='#f7efe0'); K.text('A DOLLAR EACH', .23, 0, at=(-1.3, -.06, .45), col=RED, font='bold')
@@ -144,8 +144,8 @@ def build(K):
     for x in (-108.5, -101.5, -95.2):
         with K.at(x, 139.0, Q): post(3.2, light='sha_glow', r=6, p=.7)
     with K.at(-93.4, 128.3, Q + .05, 0): letters('SHANGHAI', 1.4, col=RED)
-    x, y, t = beside(87.4, 4.4)
-    with K.at(x, y, float(ground(x, y)), t + 20): boy(.95)
-    x, y, t = beside(88.6, 3.2)
-    with K.at(x, y, float(ground(x, y)), t + 20): tripod(); K.spot('flash3', 0, .2, 1.25)
+    # a dollar each, and as many as two arms can carry
+    snapshot(78.7, 3.7, 34, 'flash3', .76, .7, pose='carry', pack='#c8372c', holds=[('films', 1, dict(n=9))])
+    # the morning belongs to those who move slowly
+    for u, (x, y, turn) in enumerate(((-90.6, 129.9, 62), (-92.6, 131.6, 62))): K.figure(x, y, turn, z=float(ground(x, y)) + .06, k=(1, .95)[u], pose='flows', top='shirt', col=('#efe8d8', '#c9d8dc')[u], legs='wide', trousers=('#2f3a4a', '#6d5a66')[u], hair=('crop', 'bun')[u], color=('white', 'black')[u], skin='light', shoes='#2b2326')
     for n, w in (('sha_low', 1.7), ('sha_mid', 2.1), ('sha_top', 2.5), ('sha_glow', 1.9)): K.act(n, 'keys', when='harbor', wait=w, keys=[{'t': 0, 'light': .12}, {'t': .05, 'light': 1.6}, {'t': .5, 'light': 1}])

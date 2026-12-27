@@ -3,6 +3,7 @@
 Built from finished models of the first island (hall, arm, seismograph, electric car, plane, notebook) plus: table, house, garage, plank track, drawing boards.
 """
 import sys, os; sys.dont_write_bytecode = True; ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); sys.path.insert(0, os.path.join(ART, 'chapters')); sys.path.append(os.path.join(ART, 'first', 'places'))
+import blocks
 from place import *
 import parts as P
 import child as C, shed_arm as arm, shed_machines as mach, toys_drawing as TD              # from the first island: the drawing traced from the child's own sheet, and the machines
@@ -417,4 +418,6 @@ def slim(small, back):
     for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): setattr(u, key, [np.concatenate(getattr(u, key))[keep]])
     print('left out', int(go.sum()), 'small triangles')
 slim(.23, .55)
+# ---------------------------------------------------------------- the one who drew it, ten years old
+x, y = -26.3, 112.1; K.figure(x, y, facing(x, y, -17.5, 113.4), k=.92, kid=.35, pose='ground', **{**blocks.YOU, 'top': 'sweater', 'hood': 1}, head=(0, -14, 4), hands=((-.15, -.36, .40), (.18, -.30, .36)), holds=[('board', 1, dict(at=(.02, -.36, .33), nod=48, size=(.40, .30))), ('pencil', -1)]); K.solid(x, y, 1.2, h=2)
 print('moving parts', len(K.nodes) - 1, list(K.nodes)); K.save()
