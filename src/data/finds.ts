@@ -49,6 +49,7 @@ export const finds: Find[] = [
   },
   {
     id: "garage", name: "Garage", chapter: "workshop", at: [-38.5, 6, -120.3], reach: 3.4,
+    stand: { after: 1, view: { eye: [-45.0, 9.3, -122.7], look: [-36.4, 7.3, -119.1], lens: 46, tall: { eye: [-46.4, 9.6, -122.6], look: [-36.6, 8.0, -119.3], lens: 40 } } },
     words: "First I drew the machines. Much later I got to drive one.",
     frame: WIDE, turn: 4, sign: "M66 30l-7.5 7.5l.5 6l6 .5l7.5-7.5c2 6-.5 11.5-5 14.5c-3.5 2-7 2.5-10.5 1.5l-17 16c-2.5 2-5.5 2-7.5 0s-2-5 0-7.5l16.5-17c-1-3.5-.5-7.5 1.5-10.5c3.5-4.5 9.5-6 15.5-3.5zM35.5 64.5l.2.2",
   },

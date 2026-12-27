@@ -108,7 +108,7 @@ def gate(K, d=7.0):
         K.spot('answer3', 1.8, -.45, .5); K.tube([(1.8, -.42, 2.95), (1.8, -.45, .55)], .02, col='#3a2024', n=3, round=False); [K.box(.09, .07, .16, at=(1.8 + (.09 if i % 2 else -.09), -.45, .6 + i * .13), rot=(0, 38 if i % 2 else -38, 0), col=RED) for i in range(17)]   # firecrackers
         for u in (-3.0, 3.0):
             with K.at(u, 0, 3.35): tiled(K, 1.5, .9, 0, .35, '#c98b2f', .55)
-SIGNPOST = (-72.6, 112.4)                       # see ../places/harbor.py
+SIGNPOST = (-72.6, 113.7)                       # see ../places/harbor.py
 def strings(K):
     """Red lanterns over the road. They hang high enough for anybody who drives on the roof rack. The second string is tied to the mast of the signpost."""
     for n, a, b, up in ((1, road_at(71.4, 4.4), road_at(71.4, -4.4), (7.0, 7.0)), (2, road_at(85.6, 4.4), SIGNPOST, (7.0, 8.5))):

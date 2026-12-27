@@ -252,7 +252,17 @@ with K.at(GX, GY, GZ):
     K.lamp(-.4, 0, 2.5, r=8, p=1.3); K.lamp(1.8, 0, 2.6, r=7, p=1.2); [K.cyl(.2, .16, at=(x, 0, 2.62), col='led' if False else 'lamp', m='led', glow=.6, n=12, b=0) for x in (-.4, 1.8)]; K.lamp(-.6, -2.1, 1.25, r=5, color='signal', p=1.3, size=.16, halo=1.8); K.spot('weld', -.6, -2.1, 1.2)
     # outside: on the wall toward the road a window, tires, a workbench under it
     with K.at(0, -GD / 2 - .08, 0): P.window(K, -1.7, 1.15, 1.3, 1.1, nx=3, nz=2, room='shed'); P.window(K, 1.7, 1.15, 1.3, 1.1, nx=3, nz=2, room='shed')
-    with K.at(0, GD / 2 + .08, 0, rz=180): P.window(K, 0, 1.15, 2.2, 1.1, nx=4, nz=2, room='shed')
+    ARC = '#a9dcff'
+    with K.at(0, GD / 2 + .08, 0, rz=180):
+        P.window(K, 0, 1.15, 2.2, 1.1, nx=4, nz=2, room='shed')
+        K.spot('arc3', 0, -.9, 1.5); K.lamp(0, -.9, 1.5, r=7, p=1.5, size=.05, halo=0, color=ARC); K.meta['lamps'][-1]['carried'] = 1
+    # and one in the gable, which looks along the road to where everybody comes from
+    with K.at(GW / 2 + .08, 0, 0, rz=90): P.window(K, 0, 1.25, 2.4, 1.3, nx=4, nz=2, room='shed', cap=True); K.spot('arc1', 0, -.9, 1.7); K.lamp(0, -.9, 1.7, r=9, p=1.9, size=.3, halo=2.2, color=ARC); K.meta['lamps'][-1]['carried'] = 1
+    with K.part('arc', 0, 0, 0):                                                         # whoever drives by sees it flicker behind the glass: src/world/places/workshop.js
+        for x, y, r, w, h, z in ((0, GD / 2 + .13, 180, 2.18, 1.08, 1.16), (GW / 2 + .13, 0, 90, 2.38, 1.28, 1.26)):
+            with K.at(x, y, z, rz=r): K.box(w, .02, h, col='#9ad6ff', b=0, glow=1, m='led'); [K.box(.05, .03, h, at=((k - 1) * w / 4, -.03, 0), col='white', b=0) for k in range(3)]; K.box(w, .03, .05, at=(0, -.03, h / 2), col='white', b=0)
+    K.act('arc', 'free', reach=1)
+    K.spot('arc2', -GW / 2 - 1.0, 0, .6); K.lamp(-GW / 2 - 1.0, 0, .6, r=6, p=1.6, size=.2, halo=1.1, color=ARC); K.meta['lamps'][-1]['carried'] = 1
     for x, n_ in ((3.0, 3), (3.75, 1)):
         for i in range(n_): K.lathe([(.2, 0), (.38, .02), (.4, .12), (.38, .23), (.2, .25)], at=(x, -GD / 2 - .6, i * .25 - .1), col='rubber', n=18)
     pass
@@ -379,7 +389,7 @@ rs = random.Random(5)
 for x, y in ((25.5, 114), (24.5, 124.5)): K.tree('oak', x, y, 1.1)
 for s_, side in ((183, 15.5), (190, 15), (194, 11.5), (199, 14.5), (202, 10.5), (206, 13), (209, 9.4)): x, y, _, _ = road_at(s_, side); K.tree('cherry' if (s_ % 3) else 'oak', x, y, .95)
 for s_, side in ((140, 5.2), (147, 5.6), (189, 5.2), (207, 5.4)): x, y, _, _ = road_at(s_, side); K.tree('bush', x, y, .8)
-for x, y in ((-50.5, 118), (-52, 113.5), (-47.5, 108.2), (-26.4, 125.5), (-37.5, 125.8)): K.tree('birch', x, y, .95)
+for x, y in ((-49.3, 114.4), (-52, 113.5), (-47.5, 108.2), (-26.4, 125.5), (-33.6, 125.2)): K.tree('birch', x, y, .95)
 for i in range(16):                                                                    # reeds
     a = rs.uniform(150, 330); x, y = -43 + 7.6 * cos(rad(a)), 113 + 4.7 * sin(rad(a)); g_ = ground(x, y)
     for j in range(4): K.tube([(x + j * .14, y + .1 * (j % 2), g_ - .1), (x + j * .17, y, max(g_, 4.4) + rs.uniform(.8, 1.5))], .025, col='moss', n=3, round=False)
@@ -399,6 +409,9 @@ for i in range(4, n_, 4):
     p, t_ = on_way((i + .5) * dist[-1] / n_)
     if p[1] < 116.2:
         with K.at(*p, rz=t_): K.solid(0, 0, 2.3, 2.5, h=1.2)
+# the trail: somebody has driven something heavy from the road into the yard, more than once, and it was not quite tight
+TRAIL = [(-27.6, 131.6), (-31.2, 130.2), (-34.4, 128.0), (-36.9, 125.4), (-38.3, 122.8), (-38.6, 120.4)]; TRAIL = [tuple(p)[:2] for p in ease([Vector((*p, 0)) for p in TRAIL], k=6)]
+blocks.use(K, 3); blocks.ruts(TRAIL, seed=5); blocks.drips(TRAIL, n=15); blocks.drips([(-38.9, 119.5), (-38.2, 119.0)], r=(.12, .26), n=4, up=.12)
 # where the grass lane leaves the road: two painted stones that make its mouth narrow, and a small board with the wooden car on it. It is a path, not a fork
 for side_ in (1.75, -1.75):
     x, y, _, _ = lane_at('soapbox', 11.5 if side_ > 0 else 8.2, side_); K.rock(.42, at=(x, y, ground(x, y) + .1), k=(1, 1, .8), col='white', n=10, b=0, seed=3)

@@ -18,7 +18,7 @@ const HALF = .36, FRONT = 1.55, ALONE = 2.45, SIDE = 1.55, EDGE = 2.95, PERIOD =
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function create(world) {
-  const { car, road, place, play, look, calm, cue, clock, hand, sees, say } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
+  const { car, road, place, play, look, calm, cue, clock, hand, sees, say, finds } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
   const time = clock.since(RING, 'ring', true), over = () => time() > ENDS + 1, burst = calm ? () => {} : (...how) => look.burst?.(...how);
   const rest = name => new T.Vector3().setFromMatrixPosition(nodes[name].userData.rest), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const middle = rest('mate'), board = entry.panels.find(({ id }) => id === 'num:laps'), spots = { board: board ? new T.Vector3(...board.at) : middle, cup: rest('cup') };
@@ -121,6 +121,9 @@ export function create(world) {
 
   const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(x, h, -y), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
   const tent = lamps.filter((_, i) => { const [x, , z] = entry.lamps[i].at; return Math.hypot(x - 80, z + 34) < 2.5; });
+  let burnt = 0;
+  /** The lamp in the tent is what calls whoever is still down on the road. */
+  function burns(dt) { burnt += dt; const much = .55 + .75 * finds.calls('expedition'); for (const lamp of tent) lamp.level = much * (calm ? 1 : 1 + .1 * Math.sin(burnt * 2.3) + .05 * Math.sin(burnt * 7.1)); }
   const lights = () => reply('tent', 2.4, u => { for (const lamp of tent) lamp.level = 1 + 1.6 * hump(u); }) && play('cloth', { at: tent[0]?.p ?? car, volume: .9 });
   const things = [
     thing(79.8, 21.6, 31.2, 2.6, lights), thing(83.7, 20.6, 34.5, 1.3, tap('rustle')), thing(86.2, 21.2, 41.9, 1, tap('clack', .8, .8)), thing(83.2, 22, 43, 1.3, tap('creak', .8)),
@@ -141,6 +144,7 @@ export function create(world) {
       'swimmer hail': waves, bicycle: () => play('bicycle', { at: at('bicycle'), volume: .8 }), boarder: () => play('whoosh', { at: at('boarder'), volume: .5 }), 'pencil': () => play('pencil', { at: middle, volume: 1, pitch: .8 }),
     },
     tick(dt) {
+      burns(dt);
       steps(dt); rests(dt); laps.tick(dt); lift.tick(dt); cycles(dt); chimes(dt);
       if (!answers.has('hail')) hail.size = 0;
       sprinter.size = !over() && (laps.on || away(car, middle) < 14.4) ? 0 : 1;

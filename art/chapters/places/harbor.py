@@ -149,7 +149,7 @@ def poly(p, s3, step=7, col='navy'):
 edge(); office(); labels()
 
 # ------------------------------------------------------------------ the signpost: six homes and how far they are. Its face looks at the car that comes down to the ring
-def signpost(x=-72.6, y=112.4):                                                        # straight ahead where the road bends away: one drives toward it and passes it at a distance, and so does the camera when it climbs to the first view
+def signpost(x=-72.6, y=113.7):                                                        # straight ahead where the road bends away: one drives toward it and passes it at a distance, and so does the camera when it climbs to the first view
     with K.on(x, y, rz=196, k=1.1):                                                                   # its face looks at the car that comes down
         K.cyl(.75, .22, at=(0, 0, -.06), col='stone', n=10, b=.06); K.cyl(.13, 5.7, col='white', n=9, r2=.1); K.ball(.17, at=(0, 0, 5.75), col='gold', n=2); K.solid(0, 0, .5)
         for i, (n, mi, s, yaw, c) in enumerate([('LONDON', '4,870', 1, 8, 'blue'), ('FLORIDA', '1,900', -1, 6, 'gold'), ('SHANGHAI', '6,420', 1, -6, 'red'), ('SANTIAGO', '5,750', -1, -6, 'orange'), ('VANCOUVER', '820', 1, -4, 'teal')]):

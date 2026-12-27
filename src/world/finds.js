@@ -5,11 +5,12 @@ import { makeMemory } from './memory.js';
 
 const SLOW = 1.2, MOMENT = .5;                         // m/s: slower than that somebody stands, and for so many seconds they have to
 const LEVEL = 2.6;                                     // meters: who drives below a place, or flies over it, is not there
+const KNOWN = .3, QUIET = .6;                          // so much of its call is left where somebody has been before, and so much of it there is for everybody else at first
 const PRESSES = .9;                                    // seconds after that the stamp comes. First the place does something
 const memory = makeMemory('island-open');              // which places stand open, until the tab is closed
 
-/** passport: see passport.js. say: see places/index.js. Returns what the places get to know, and what the island calls. */
-export function makeFinds({ car, passport, say }) {
+/** passport: see passport.js. say: see places/index.js. clock: see clock.js. winter: the road meter where the winter ends. Returns what the places get to know, and what the island calls. */
+export function makeFinds({ car, passport, say, clock, winter = Infinity }) {
   const known = memory.recall(), open = new Set(finds.map(({ id }) => id).filter(id => Array.isArray(known) && known.includes(id))), runs = { found: [], stamp: [] }, soon = [];
   let here = null, stood = 0;
   const tell = (what, ...how) => { for (const run of runs[what]) run(...how); };
@@ -20,8 +21,10 @@ export function makeFinds({ car, passport, say }) {
     open: id => open.has(id),
     /** Was somebody there at any time? Then nobody has to be called there any more. */
     knows: id => open.has(id) || passport.has(id),
-    /** So many places were found in this visit. Only for how loud the others call, see calls.js. Nobody ever reads a number. */
-    get many() { return open.size; },
+    /** How much of its call a place gives, 0 to 1, see calls.js. Who has come through the whole winter without turning off anywhere is called with all there is. */
+    calls: id => (open.has(id) || passport.has(id) ? KNOWN : !open.size && clock?.s > winter ? 1 : QUIET),
+    /** Has nobody been anywhere in this visit? */
+    get none() { return !open.size; },
     /** The place where the car is right now, or null. */
     get here() { return here; },
     /** 'found': run(find) at once, in every visit. 'stamp': run(find) a little later, when it is new in the passport. */

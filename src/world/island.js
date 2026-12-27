@@ -15,6 +15,7 @@ import { makeLoose } from './loose.js';
 import { makeOverview } from './overview.js';
 import { makePanels } from './panels.js';
 import { makeParcel } from './parcel.js';
+import { makeCalls } from './calls.js';
 import { makeFinds } from './finds.js';
 import { passport } from './passport.js';
 import { makeLife } from './places/index.js';
@@ -77,9 +78,10 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const lend = s => { if (s !== borrowed) { borrowed = s; borrows = LENDS; } };
   const indicator = makeIndicator({ car, model: stage.carModel, play });
   const unlessFilm = run => run && ((...how) => (film?.scene ? undefined : run(...how)));                          // in the first flight no place speaks
-  const finds = makeFinds({ car, passport, say: unlessFilm(say) });
+  const finds = makeFinds({ car, passport, say: unlessFilm(say), clock, winter: chapters.find(({ id }) => id === 'mountains').from });
   const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say: unlessFilm(say), talk, hour: unlessFilm(lend), add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel, finds }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
   finds.on('found', ({ id }) => life.found(id));
+  const calls = makeCalls({ car, finds, play });
   view.add(loose.group);
   const pack = stage.places.find(({ name }) => name === 'props');
   if (pack) loose.show(pack.models);
@@ -231,6 +233,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (hands.horn && !honking) life.honk();
       honking = hands.horn;
       finds.update(dt);
+      if (!film?.scene) calls.update(dt, at);
       life.tick(dt);
       parcel.update(dt);
       loose.update(camera);

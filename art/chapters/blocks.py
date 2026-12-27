@@ -70,6 +70,27 @@ def post(h=3.4, col='#2f3b3a', light=None, p=1, r=8):
     """A plain street lamp, a fifth of the triangles of parts.lamppost."""
     K.cyl(.13, .5, col=col, n=6, b=0, r2=.08); K.cyl(.055, h - .5, at=(0, 0, .45), col=col, n=5, b=0); K.cyl(.2, .1, at=(0, 0, h + .3), col=col, n=6, b=0, r2=.05); K.solid(0, 0, .22, h=3)
     with lit(light) if light else K.at(): K.cyl(.12, .34, at=(0, 0, h - .04), col='lamp', n=6, b=0, r2=.17, glow=1, m='led'); K.lamp(0, 0, h + .1, r, p=p, size=.13)
+def ruts(points, apart=1.5, w=.30, col='#5d4836', up=.05, seed=1, gaps=.16):
+    """What a car leaves that has gone the same way again and again: two worn tracks along these points of the plan. Every piece is about as long as a stroke of the brush, and here and there the ground shows."""
+    r = random.Random(seed); q = [np.array(p[:2], float) for p in points]; d = np.r_[0, np.cumsum([np.linalg.norm(b - a) for a, b in zip(q, q[1:])])]; X, Y = (np.array([p[i] for p in q]) for i in (0, 1))
+    def at(s): s = min(max(s, 0), d[-1]); e = .3; a, b = (np.array([np.interp(t, d, X), np.interp(t, d, Y)]) for t in (max(s - e, 0), min(s + e, d[-1]))); v = (b - a) / (np.linalg.norm(b - a) or 1); return (a + b) / 2, np.array([-v[1], v[0]])
+    V, F = [], []
+    for side in (1, -1):
+        s = r.uniform(0, .5)
+        while s < d[-1] - .5:
+            l = min(r.uniform(1.3, 2.9), d[-1] - s); n = max(2, int(l / .55)); k = w * r.uniform(.78, 1.12); base = len(V)
+            for i in range(n + 1):
+                p, v = at(s + l * i / n); u = i / n; half = k / 2 * min(1, .35 + 2.6 * min(u, 1 - u)); mid = side * apart / 2 + .035 * math.sin(s * 1.7 + i)
+                for h in (half, -half): x, y = p + v * (mid + h); V.append((x, y, float(ground(x, y)) + up))
+                if i: j = base + i * 2; F.append((j - 2, j - 1, j + 1, j))
+            s += l + (r.uniform(.1, .5) if r.random() < .7 else gaps * 6)
+    K.mesh(V, F, col=col, m='plain', keep=True)
+def drips(points, r=(.05, .15), col='#37323d', n=9, up=.055, seed=2):
+    """Drops of oil on the way of a machine that is not quite tight yet."""
+    q = random.Random(seed)
+    for i in range(n):
+        u = (i + q.uniform(.1, .8)) / n * (len(points) - 1); j = min(int(u), len(points) - 2); a, b = points[j], points[j + 1]; x, y = a[0] + (b[0] - a[0]) * (u - j) + q.uniform(-.12, .12), a[1] + (b[1] - a[1]) * (u - j) + q.uniform(-.12, .12); R = q.uniform(*r)
+        K.mesh([(x + math.cos(t) * R * (1 + .18 * math.sin(3 * t + i)), y + math.sin(t) * R * (1 + .18 * math.cos(2 * t + i)), float(ground(x, y)) + up) for t in (k * math.tau / 9 for k in range(9))], [tuple(range(9))], col=col, m='plain', keep=True)
 def rail(points, h=.95, col='#2f3b3a', r=.035, every=1):
     """A railing through points of the ground."""
     for z in (h, h * .5): K.tube([(x, y, q + z) for x, y, q in points], r, col=col, n=4, round=False)
