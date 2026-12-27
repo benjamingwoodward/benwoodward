@@ -60,7 +60,7 @@
   .keys svg:last-child { fill: var(--white); animation: press 1.8s infinite; path { fill: var(--ink); } }
   .finger { width: 4em; height: 4em; border: 1.25px solid; border-radius: 50%; background: var(--ground); > i { position: absolute; left: 50%; top: 50%; width: 1.25em; height: 1.25em; margin: -.625em; border-radius: 50%; background: var(--white); transform: translateY(-1.3125em); animation: drag 2.4s infinite; } }
   .said .word { min-height: 0; font: inherit; &::after { top: -10px; bottom: -10px; } }
-  &[data-told] .hint, &[data-map] .said { visibility: hidden; transition: none; }
+  &[data-told] .hint, &[data-marked] .hint, &[data-map] .said { visibility: hidden; transition: none; }
   &[data-told="lost"] .said { bottom: 50%; }
   [role="status"] { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
   /* on the way down from the air only the sound, which has just begun, and "Skip", where the last of the four words will stand */

@@ -37,7 +37,7 @@ export class Ride {
     this.stones = PACES.map((_, i) => new Loop(desk, `cobble:${i}`, desk.car));
     this.tires = ['dirt', 'asphalt', 'grass', 'snow', 'deck', 'sand', 'ice', 'water'].map(name => new Loop(desk, name, desk.car, { hall: .04 }));
     this.scrape = new Loop(desk, 'scrape', desk.car, { hall: .05 });
-    Object.assign(this, { fires: IDLE, gear: 0, shifting: 0, steady: 0, lean: 0, habit: 0, speed: 0, way: 0, springs: [0, 0, 0, 0], quiet: 0, clock: 0, honked: -1 });
+    Object.assign(this, { fires: IDLE, gear: 0, shifting: 0, steady: 0, lean: 0, habit: 0, speed: 0, way: 0, runs: 1, rests: false, springs: [0, 0, 0, 0], quiet: 0, clock: 0, honked: -1 });
   }
 
   /** What it needs soon, the most important first. The rest is made when a wheel gets there. */
@@ -54,7 +54,8 @@ export class Ride {
     const v = Math.abs(car.speed), standing = v < .3, near = 1 - .75 * far, change = Math.abs(v - this.speed) / Math.max(dt, .001);
     this.speed = v;
     this.habit = clamp(this.habit + (change < 1.2 ? dt / 12 : -dt / 2), 0, 1);                                // after a while of the same it steps back
-    this.engine(dt, car, v, near * mix(1, standing ? .6 : .72, this.habit));
+    this.runs = clamp(this.runs + (this.rests && standing && !car.throttle ? -dt / 1.2 : dt / .3), 0, 1);        // at a quiet place somebody turns the key, see rest in ../sound.js
+    this.engine(dt, car, v, near * mix(1, standing ? .6 : .72, this.habit) * this.runs);
     this.roll(car, v, near * mix(1, .8, this.habit));
     if (!car.carried) { this.boards(dt, car, v, near); this.bounce(dt, car, near); }
   }

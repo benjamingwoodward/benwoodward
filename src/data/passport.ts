@@ -55,20 +55,3 @@ export const leaves: Leaf[] = [
     },
   },
 ];
-
-/** What can be noted in pencil under the remarks: only what the visitor has really done. The last ones happened on the island as it was before. */
-export const notes = {
-  swim: "Took the car into the sea. It still runs.",
-  hop: "Left the ground, briefly.",
-  horn: "Said hello with the horn.",
-  passenger: "Let the car do some of the driving.",
-  laps: "Ran a few laps, and stopped at a reasonable number.",
-  ice: "Came out of the river as an ice cube.",
-  apart: "Took the car apart. One screw left over.",
-  boat: "Was rescued by a paper boat.",
-  parcel: "Delivered a parcel.",
-  arm: "Came too close to a robot.",
-  bike: "Was overtaken by a bicycle.",
-  lightning: "Met the engine in person.",
-} as const;
-export type NoteId = keyof typeof notes;

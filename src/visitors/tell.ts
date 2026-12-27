@@ -1,6 +1,6 @@
 // Everything that the page says about visits. Each sentence is put together from what was recorded, and says nothing where nothing was.
 import type { ChapterId } from "../data/story";
-import { FINDS } from "../world/toys/words.js";
+import { NOTES } from "../data/notes";
 import { between, type Drive } from "./drive";
 import { DIRECT, isRecorded, median, people, READ, SPANS, stops, TOP, type Pick, type Visit } from "./visit";
 
@@ -13,7 +13,7 @@ export const at = (stop: number) => { if (stop < 0) return "at the start"; const
 export const asFar = (stop: number) => stop < 0 ? "a few meters" : stop === TOP ? "all the way to the top" : `as far as ${NAMES[stops[stop].id]}`;
 
 /** A surprise, in the words that the visitor has read: “Then you came too close”. */
-export const wordsOf = (find: string) => `“${(FINDS as Record<string, string>)[find] ?? find}”`;
+export const wordsOf = (find: string) => `“${NOTES[find] ?? find}”`;
 
 // ---------------------------------------------------------------- numbers, times and places
 

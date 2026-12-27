@@ -2,7 +2,8 @@
 // nothing says what is missing. Two pages lie side by side, on upright phones one. The words turn them, the arrow keys, and a finger.
 import { chapters } from '../../data/chapters.ts';
 import { finds } from '../../data/finds.ts';
-import { leaves, notes } from '../../data/passport.ts';
+import { HABITS, NOTES } from '../../data/notes.ts';
+import { leaves } from '../../data/passport.ts';
 import data from '../../data/stamps.json';
 import { holder } from '../holder.js';
 import { passport } from '../passport.js';
@@ -83,8 +84,8 @@ export function makeBook(hud, { reduced, trip, tell }) {
     if (last) { here.setAttribute('cx', last[0] * 2); here.setAttribute('cy', last[1] * 2); }
     holder.note([facts.splashes && 'swim', facts.hops && 'hop', facts.horns >= HORNS && 'horn', facts.self > RAN && facts.driven > RAN && 'passenger', ...passport.notes()].filter(Boolean));
     find(remarks, '.remarks').replaceChildren(...holder.notes.slice(0, MANY).map(id => {
-      const text = notes[id].toUpperCase(), size = 13, wide = widthOf(text, size, .38);
-      return make(`<li>${picture({ box: [-2, -4, wide + 4, 24], svg: `<path d="${onLine(text, { x: 0, y: 16, size, align: 0, apart: .38 })}" stroke-width="1.25"/>` })}<span class="sr-only">${notes[id]}</span></li>`);
+      const words = NOTES[id] ?? HABITS[id], text = words.toUpperCase(), size = 13, wide = widthOf(text, size, .38);
+      return make(`<li>${picture({ box: [-2, -4, wide + 4, 24], svg: `<path d="${onLine(text, { x: 0, y: 16, size, align: 0, apart: .38 })}" stroke-width="1.25"/>` })}<span class="sr-only">${words}</span></li>`);
     }));
   }
 

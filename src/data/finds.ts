@@ -40,11 +40,16 @@ const OVAL = "M5 48a43 33 0 1 0 86 0a43 33 0 1 0-86 0", WIDE = "M7 20h82v56h-82z
 export const finds: Find[] = [
   {
     id: "maproom", name: "Map room", chapter: "harbor", at: [-106.4, 2.2, -129.8], reach: 4,
+    stand: { after: 0.8, view: {
+      eye: [-111.7, 7.3, -117.6], look: [-113.2, 7.7, -136], lens: 42, then: { eye: [-113.8, 7.5, -126.2], look: [-114.3, 7.05, -137], lens: 40, from: 1.6, to: 4.2 },
+      tall: { eye: [-112.6, 7.0, -116.2], look: [-113.8, 7.4, -135], lens: 32, then: { eye: [-114.1, 7.4, -124.8], look: [-114.3, 7.0, -137], lens: 33, from: 1.6, to: 4.2 } },
+    } },
     words: "Every pin is a place that was home for a while.",
     frame: OVAL, turn: -6, sign: "M27 48a21 21 0 1 0 42 0a21 21 0 1 0-42 0M58 35l-6.5 16.5l-13.5 9.5l6.5-16.5zM44.5 44.5l7 7M48 27v4M48 65v4M27 48h4M65 48h4",
   },
   {
     id: "garage", name: "Garage", chapter: "workshop", at: [-38.5, 6, -120.3], reach: 3.4,
+    stand: { after: 1, view: { eye: [-45.0, 9.3, -122.7], look: [-36.4, 7.3, -119.1], lens: 46, tall: { eye: [-46.4, 9.6, -122.6], look: [-36.6, 8.0, -119.3], lens: 40 } } },
     words: "First I drew the machines. Much later I got to drive one.",
     frame: WIDE, turn: 4, sign: "M66 30l-7.5 7.5l.5 6l6 .5l7.5-7.5c2 6-.5 11.5-5 14.5c-3.5 2-7 2.5-10.5 1.5l-17 16c-2.5 2-5.5 2-7.5 0s-2-5 0-7.5l16.5-17c-1-3.5-.5-7.5 1.5-10.5c3.5-4.5 9.5-6 15.5-3.5zM35.5 64.5l.2.2",
   },
@@ -68,12 +73,16 @@ export const finds: Find[] = [
   },
   {
     // nobody says anything here. There are a fire, five seats and the sea
-    id: "campfire", name: "Campfire", chapter: "observatory", at: [-117.1, 2.1, -52.5], reach: 4.5,
+    id: "campfire", name: "Campfire", chapter: "observatory", at: [-117.2, 2.1, -51.4], reach: 3.8,
+    stand: { after: 1.4, view: {
+      eye: [-114.5, 4.3, -59.9], look: [-120.7, 3.0, -53.3], lens: 40, then: { eye: [-117.0, 3.35, -58.1], look: [-123.6, 2.45, -51.2], lens: 38, from: 6, to: 20 },
+      tall: { eye: [-116.6, 3.95, -58.8], look: [-122.9, 3.8, -53.9], lens: 40, then: { eye: [-117.4, 3.5, -57.8], look: [-123.8, 3.5, -53.0], lens: 37, from: 6, to: 20 } },
+    } },
     words: null, quiet: true,
     frame: null, turn: -3, sign: "M50 14c2.5 13 18 19 18 37c0 11-8 19-19.5 19s-20-8-20-18.5c0-9 6-13 8.5-21c3 4 5 6.5 7.5 8c3.5-8 5-15 5.5-24.5zM48.5 70c-6.5 0-10-4-10-9.5c0-6.5 6.5-9 8.5-16c5.5 5.5 11.5 9.5 11.5 16c0 5.5-3.5 9.5-10 9.5zM25 84l46-8M26 75.5l45 9",
   },
   {
-    id: "notebook", name: "Notebook", chapter: "crossroads", at: [-6.4, 20, 77.2], reach: 7.6,
+    id: "notebook", name: "Notebook", chapter: "crossroads", at: [-6.4, 20, 77.2], reach: 7,          // a car that stays in its lane passes 7.6 meters away
     stand: { after: 0.9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 } },
     words: "This is where I wrote down what I wanted from my life.",
     frame: TALL, turn: 5, sign: "M31 67l3.5-12.5l23.5-27l9.5 8l-23.5 27.5zM34.5 54.5l9.5 8.5M54 32l9.5 8.3M33.5 60l5 4.5M30 74c8-3 13 2 20-.5s10-1.5 16-1",

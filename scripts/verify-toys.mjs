@@ -7,16 +7,16 @@ import test from "node:test";
 import { KINDS } from "../src/world/look/air/spray.js";
 import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { makeSound } from "../src/world/sound.js";
-import { FINDS } from "../src/world/toys/words.js";
+import { chapters } from "../src/data/chapters.ts";
+import { notes } from "../src/data/notes.ts";
+import { makeRoad } from "../src/world/road.js";
 
-// The surprises are not on the new island yet (toys: null in src/world/island.js). What has to wait for them is written down here as "to do", and still runs.
-const LATER = { todo: "the surprises do not stand on the new island yet" };
 const HERE = new URL("..", import.meta.url), TOYS = "src/world/toys/", LONGEST = 52;
 const read = file => readFileSync(new URL(file, HERE), "utf8");
 const { places } = JSON.parse(read("public/world/places.json"));
-const files = readdirSync(new URL(TOYS, HERE)).filter(file => file.endsWith(".js") && !["index.js", "typed.js", "words.js"].includes(file)).map(file => ({ file, text: read(TOYS + file) }));
+const files = readdirSync(new URL(TOYS, HERE)).filter(file => file.endsWith(".js")).map(file => ({ file, text: read(TOYS + file) }));
 
-/** The words in the first argument of every call of a function. play(fast ? "zip" : "clack", { at }) has two of them. */
+/** The words in the first argument of every call of a function. play(fast ? "zip" : "clack", { at }) has two of them, and what something is only compared with is none. */
 function namesIn(text, called) {
   const names = [];
   for (const { index, 0: { length } } of text.matchAll(new RegExp(`(?<![\\w])${called}\\(`, "g"))) {
@@ -27,13 +27,13 @@ function namesIn(text, called) {
       else if ("([{".includes(text[i])) depth++;
       else if (")]}".includes(text[i])) depth--;
     }
-    names.push(...text.slice(from, i).match(/(?<=')\w+(?=')/g) ?? []);
+    names.push(...text.slice(from, i).replace(/[!=]==\s*'\w+'/g, "").match(/(?<=')\w+(?=')/g) ?? []);
   }
   return names;
 }
-/** Every toy's names have to be among these. */
-function known(called, list) {
-  const wrong = files.flatMap(({ file, text }) => namesIn(text, called).filter(name => !list.includes(name)).map(name => `${file}: ${name}`));
+/** Every name has to be among these. */
+function known(called, list, where = files) {
+  const wrong = where.flatMap(({ file, text }) => namesIn(text, called).filter(name => !list.includes(name)).map(name => `${file}: ${name}`));
   assert.deepEqual(wrong, []);
 }
 
@@ -49,35 +49,39 @@ test("no two parts of the picture give a value to the same uniform", () => {
   assert.ok(Object.keys(givers).length > 40, "the names are found at all");
   assert.deepEqual(Object.entries(givers).filter(([, files]) => files.length > 1), []);
 });
-test("every toy stands in the list", () => {
-  const listed = read(`${TOYS}index.js`).match(/^const TOYS = \{([^}]*)\}/m)[1];
-  for (const { file, text } of files) if (/^export function create\(/m.test(text)) assert.match(listed, new RegExp(`\\b${file.slice(0, -3)}\\b`), file);
+test("the yard knows every toy", () => {
+  const yard = read(`${TOYS}yard.js`);
+  for (const { file, text } of files) if (/^\/\*\* world: see yard\.js/m.test(text)) assert.ok(yard.includes(`from './${file}'`), file);
 });
 test("every sound has been recorded", () => {
   const sound = makeSound();
-  known("play", sound.sounds);
+  known("play", sound.sounds, island.filter(({ file }) => /^(toys|sea|places)\/|^(calls|finds|parcel)\.js$/.test(file)));
   sound.dispose();
 });
 test("every cloud of paint exists", () => known("burst", Object.keys(KINDS)));
-test("every model is there, and is loaded only when somebody comes near", LATER, () => {
-  for (const { file, text } of files) for (const name of namesIn(text, "bring")) {
-    assert.ok(places[name]?.later && places[name].alone, `${file}: ${name}`);
+test("every model is there, and is loaded only when somebody comes near", () => {
+  const packs = new Set(island.flatMap(({ text }) => namesIn(text, "copies\\.bring")));
+  assert.ok(packs.has("yard"));
+  for (const name of packs) {
+    assert.ok(places[name]?.later && places[name].alone, name);
     assert.ok(existsSync(new URL(`public/world/places/${name}.big.bin`, HERE)), name);
   }
 });
-test("every surprise has a line, and every line a surprise", () => {
-  known("found", Object.keys(FINDS));
-  const told = files.flatMap(({ text }) => namesIn(text, "found"));
-  for (const [id, line] of Object.entries(FINDS)) {
+test("everything that can happen has its line in the passport, and every line something that happens", () => {
+  const ids = notes.map(({ id }) => id), places = island.filter(({ file }) => /^(toys|sea|places)\/|^island\.js$/.test(file)), told = places.flatMap(({ text }) => [...namesIn(text, "note"), ...namesIn(text, "(?:world\\.)?found")]);
+  known("note", ids, places);
+  for (const { id, chapter, words } of notes) {
     assert.ok(told.includes(id), `nobody finds "${id}"`);
-    assert.match(line, /^Then /);
-    assert.ok(line.length <= LONGEST, line);
+    assert.ok(words.length <= LONGEST, words);
+    assert.ok(chapter === null || chapters.some(one => one.id === chapter), id);
   }
 });
-test("every short link leads to its toy", LATER, () => {
-  const { redirects } = JSON.parse(read("vercel.json"));
-  for (const [id, { toy }] of Object.entries(SHORTCUTS)) {
+test("every short link leads onto the island", () => {
+  const { redirects } = JSON.parse(read("vercel.json")), road = makeRoad(JSON.parse(read("public/world/island.json")));
+  for (const [id, { s, x, z }] of Object.entries(SHORTCUTS)) {
     assert.ok(redirects.some(({ source, destination }) => source === `/${id}` && destination === `/#world/${id}`), id);
-    assert.ok(files.some(({ file }) => file === `${toy}.js`), `${id}: there is no "${toy}"`);
+    assert.ok(s >= 0 && s < road.length, id);
+    if (x !== undefined) assert.ok(road.closest(x, z).distance < 12, `${id} is far from every road`);
   }
+  assert.ok(redirects.some(({ source, destination }) => source === "/house" && destination === "/#world"), "/house, whose surprise is gone, leads to the start");
 });

@@ -6,6 +6,8 @@ const STAYS = 2500;                                    // milliseconds
 export function makeMark(hud) {
   const mark = hud.querySelector('button.mark'), told = hud.querySelector('[data-found]');
   let timer = 0, shows = false;
+  /** Until it has gone, the line that tells how to drive makes room for it: both stand in the same corner. */
+  const stands = yes => { shows = yes; hud.toggleAttribute('data-marked', yes); };
   return {
     /** It stands in the picture right now, so the light behind it goes down a little, see shade.js. */
     get shows() { return shows; },
@@ -20,9 +22,9 @@ export function makeMark(hud) {
       mark.classList.remove('on');
       void mark.offsetWidth;                           // so it begins again if there was one just before
       mark.classList.add('on');
-      shows = true;
-      timer = setTimeout(() => { shows = false; mark.classList.remove('on'); }, STAYS);
+      stands(true);
+      timer = setTimeout(() => { stands(false); mark.classList.remove('on'); }, STAYS);
     },
-    stop() { clearTimeout(timer); },
+    stop() { clearTimeout(timer); stands(false); },
   };
 }

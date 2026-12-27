@@ -28,8 +28,8 @@ void main() {
   put(uScreen > .5 ? fogged(mixed(a, vP, N, vec3(.5), uLampHere * .3, sunAt(vP, N), 0.) + glowing(a, uGlow), vP) : lit(a, vP, N, vec3(.9), uLampHere, uGlow), 1.);
 }`;
 
-/** How the picture of a sign is drawn, also for toys/boards.js. */
-export const boardShader = [vertexShader, fragmentShader];
+/** How the picture of a sign is drawn. */
+const boardShader = [vertexShader, fragmentShader];
 
 /** The matrix that turns places on a face (0 to 1) into places in a picture, so that its corners land on the given four: upper left, upper right, lower right, lower left. */
 function cutOut([[ax, ay], [bx, by], [cx, cy], [dx, dy]]) {

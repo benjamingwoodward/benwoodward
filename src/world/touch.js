@@ -9,6 +9,7 @@ import { photoOf, signFor } from './signs.js';
 
 const MOUSE = [0, 8], FINGER = [0, 8, 16, 24];         // pixels beside a thing that still mean it, tried one after the other
 const FAR = 80;                                        // meters: further away nobody would see a tree shake or a splash
+const TELLS = 1.8;                                     // seconds that a finger has a name in front of it, because it cannot rest on a thing like a mouse
 const PAUSE = .1, RESTS = 1.5;                         // seconds between two looks under the mouse, and after which a mouse that rests is forgotten on the road
 const LETTER_BOX = new Box3(new Vector3(-.72, -.45, -1.4), new Vector3(.72, .75, .1));                     // around the door with the name
 const DEFENDER = new Box3(new Vector3(-1, .2, -2.3), new Vector3(1, 2.1, 2.3));
@@ -18,7 +19,7 @@ export function makeTouch({ island, hud, canvas, play }) {
   const { stage, look, life, behind, drive: { props, solids, car } } = island, { camera } = stage, { eye, hidden } = behind;
   const ray = new Ray(eye), local = new Ray(), inverse = new Matrix4(), around = new Box3(), point = new Vector3(), boxes = new Map();
   let pixel = 0;                                       // how wide a pixel is one meter away from the eye, in meters
-  let mouse = null, moved = false, rested = 0, wait = 0, shown = null;           // where the mouse is, or null. shown: what it points at
+  let mouse = null, moved = false, rested = 0, wait = 0, tells = 0, shown = null;           // where the mouse is, or null. shown: what it points at
 
   /** Lays the line through a point of the window. */
   function aim(x, y) {
@@ -61,7 +62,7 @@ export function makeTouch({ island, hud, canvas, play }) {
 
   /** Everything that answers right now: a ball { at, r } or a box { matrix, box, r }, and what it does. label: what the mouse says. quiet: the mouse says nothing. */
   function things(state) {
-    const parts = [...life.touchable(), ...island.toys?.touchable() ?? []], list = [], doors = new Set();
+    const parts = life.touchable(), list = [], doors = new Set();
     for (const panel of stage.panels) {
       const { place, node, id, w, h, matrix } = panel, { href, label, photo, ink, honks } = signFor(place, id) ?? {};
       if (href) {
@@ -75,9 +76,9 @@ export function makeTouch({ island, hud, canvas, play }) {
       }
     }
     for (const part of parts) {
-      const { place, node, at, r, photo, touch: act, stays } = part;
+      const { place, node, at, r, photo, touch: act, stays, label } = part;
       if (photo) list.push({ at, r, what: 'page', act: () => hud.photo(photoOf(photo)) });
-      else if (at) list.push({ at, r, act, what: stays ? 'toy' : undefined });
+      else if (at) list.push({ at, r, act, label, what: stays ? 'toy' : undefined });
       else if (place.nodes[node].visible && !doors.has(part)) { const box = boxOf(place, node); list.push({ matrix: place.nodes[node].matrixWorld, box, r: box.getSize(point).length() / 2, act }); }
     }
     for (const prop of props.list) {
@@ -152,7 +153,11 @@ export function makeTouch({ island, hud, canvas, play }) {
     press(x, y, finger, state) {
       if (state !== 'drive' && state !== 'end') return;
       const thing = find(x, y, finger ? FINGER : MOUSE, state);
-      if (thing) { thing.act?.(thing.mark, finger); return thing.what ?? 'thing'; }
+      if (thing) {
+        thing.act?.(thing.mark, finger);
+        if (finger && thing.what === 'toy' && thing.label) { hud.label(thing.label, x, y); tells = TELLS; }
+        return thing.what ?? 'thing';
+      }
       const end = behind.follow(ray.direction, FAR, .5), goal = behind.point.clone();
       const tree = findTree(end ? goal.distanceTo(eye) : FAR);                // whoever touches the road does not mean a tree far behind it
       if (tree) { shake(tree); return 'nature'; }
@@ -169,6 +174,7 @@ export function makeTouch({ island, hud, canvas, play }) {
     update(dt, state) {
       wait -= dt;
       rested += dt;
+      if (tells > 0 && (tells -= dt) <= 0) hud.label();
       const drives = Math.abs(car.speed) > .3;
       if (wait > 0 || !mouse && !shown || !moved && !drives && state) return;
       wait = PAUSE;

@@ -80,9 +80,11 @@ Every chapter has its own hour and weather, see `src/world/light.js`. Whoever le
 
 For visitors who prefer less motion, the camera cuts instead of moving.
 
-## Surprises along the road
+## Off the road
 
-`src/world/toys/` holds the surprises of the first, smaller island. They are switched off (`toys: null` in `src/world/island.js`) until each of them has found its place on the new one. `index.js` says what a module may return and what it gets.
+Whoever leaves the road finds twelve small places. `src/data/finds.ts` is their table: where each of them is, what the camera shows there, and what it says. The browser remembers them (`src/world/passport.js`).
+
+What can happen to somebody besides has one line in `src/data/notes.ts`. The surprises of the workshop are in `src/world/toys/`, and only load when a car comes near: `yard.js` holds them together. What waits in the water is in `src/world/sea/`.
 
 ## The two sides of the page
 

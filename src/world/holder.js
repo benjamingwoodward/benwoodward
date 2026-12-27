@@ -1,6 +1,6 @@
 // Whom the passport belongs to: the signature on its first page, the 52 laps if somebody has driven them, what is noted in pencil, and which stamps somebody has seen in ink already.
 // The stamps themselves are in passport.js. Like there, nothing of it is ever sent anywhere, and a browser that keeps nothing is fine: then it lasts until the page is closed.
-import { notes } from '../data/passport.ts';
+import { HABITS, NOTES } from '../data/notes.ts';
 
 const NAME = 'island-holder', VERSION = 1, MOST = 4000;                       // characters of a signature
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value), today = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-');
@@ -33,7 +33,7 @@ export function makeHolder(store = () => localStorage, day = today) {
     /** Calls run() when somebody has driven them. Returns a function that ends that. */
     on(run) { listeners.add(run); return () => listeners.delete(run); },
     /** The ids of all notes, the latest first. */
-    get notes() { const { notes: kept } = all(); return Array.isArray(kept) ? kept.filter(id => id in notes) : []; },
+    get notes() { const { notes: kept } = all(); return Array.isArray(kept) ? kept.filter(id => Object.hasOwn(NOTES, id) || Object.hasOwn(HABITS, id)) : []; },
     note(ids) { const fresh = ids.filter(id => !this.notes.includes(id)); if (fresh.length) keep({ notes: [...fresh, ...this.notes] }); },
     /** Has this stamp come down in the passport already? */
     knows(id) { const { seen } = all(); return Array.isArray(seen) && seen.includes(id); },

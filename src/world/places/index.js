@@ -18,9 +18,11 @@ import { viewOf } from '../views.js';
 import * as animals from './animals.js';
 import * as arctic from './arctic.js';
 import * as cities from './cities.js';
+import * as campfire from './campfire.js';
 import * as city from './city.js';
 import * as crossroads from './crossroads.js';
 import * as hackathon from './hackathon.js';
+import * as maproom from './maproom.js';
 import * as market from './market.js';
 import * as mountains from './mountains.js';
 import * as newyork from './newyork.js';
@@ -29,7 +31,7 @@ import * as snowtown from './snowtown.js';
 import * as texas from './texas.js';
 import * as workshop from './workshop.js';
 
-const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: cities, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_hackathon: hackathon, ch_city: city, ch_observatory: observatory };                           // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: maproom, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_hackathon: hackathon, ch_city: city, ch_observatory: observatory, ch_campfire: campfire };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 
@@ -58,6 +60,8 @@ function makeMovable(object) {
  *   finds               { open(id), knows(id) }: which places off the road stand open in this visit, and which ones somebody has found at any time, see ../finds.js. What a module does when its place
  *                       is found is its `found(id)`
  *   parcel              what rides in the trunk, see ../parcel.js
+ *   hands               (it changes) { steer, gas, brake }: what the visitor wants the car to do right now, also while something else holds it
+ *   note(id)            something has happened to the visitor that belongs into the passport, see data/notes.ts
  *   copies              small models of packs that nobody has met yet, see ../toys/copies.js
  *   add(object)         puts something new into the picture
  *   look, lamplight     for modules that make copies, see loose.js
@@ -96,7 +100,7 @@ export function makeLife(stage, world) {
     };
     try {
       const life = words.life = module.create(words);
-      life.stands = life.stands?.map(one => ({ ...one, view: viewOf(one.view, world) }));
+      for (const one of life.stands ?? []) if (!one.view.fit) one.view = viewOf(one.view, world);                       // the same objects, so a place can still change when one of them begins
       lives.push({ place, life, there: false, distance: Infinity });
     } catch (error) { report(place, error); }
     place.stirred = true;
@@ -136,6 +140,8 @@ export function makeLife(stage, world) {
       const near = lives.filter(({ life, distance }) => life.stands && distance < CLOSE).flatMap(({ life }) => life.stands);
       return near.find(({ at, r, after }) => seconds > after && Math.hypot(car.x - at.x, car.z - at.z) < r) ?? null;
     },
+    /** Something at a place has the car, and shows it from aside: no view of a place begins now. */
+    get busy() { return lives.some(({ life }) => life.busy); },
     /** Somebody has found a place off the road, see ../finds.js: its module opens it. */
     found(id) { for (const one of lives) if (one.life.found) ask(one, 'found', id); },
     begin() { for (const one of lives) if (distanceTo(one.place) < AROUND) ask(one, 'begin'); },
@@ -150,7 +156,7 @@ export function makeLife(stage, world) {
     touchable: () => lives.filter(({ place, distance }) => distance < CLOSE && (place.view?.near ?? true)).flatMap(one => {
       const { place, life: { touch = {}, things = [] } } = one, begins = Object.entries(touch).flatMap(([names, answer]) => names.split(' ').map(name => [name, answer]));
       const safely = answer => at => { try { answer(at); } catch (error) { one.life = {}; report(place, error); } };
-      return [...things.map(({ at, r, photo, stays, touch }) => ({ at, r, photo, stays, touch: touch && safely(touch) })), ...Object.keys(place.nodes).flatMap(node => {
+      return [...things.map(({ at, r, photo, touch, stays, label }) => ({ at, r, photo, stays, label, touch: touch && safely(touch) })), ...Object.keys(place.nodes).flatMap(node => {
         const answer = begins.find(([name]) => node.startsWith(name))?.[1];
         return answer ? { place, node, touch: safely(at => answer(node, at)) } : [];
       })];

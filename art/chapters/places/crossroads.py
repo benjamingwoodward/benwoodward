@@ -1,9 +1,15 @@
 """The Crossroads: a campus on a plateau, a fork, a construction site without a name, and a desk at the edge. New York stands in a model of its own, newyork.py."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import sys, os; ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); sys.path.insert(0, os.path.join(ART, 'chapters')); sys.path.append(os.path.join(ART, 'first', 'places'))
 import blocks
 from place import *
 import parts as P
-K = Place('crossroads'); GREEN, PAPER = '#23604c', '#fbf8f0'
+import child as C, toys_drawing                                                          # the handwriting of the childhood drawing
+K = Place('crossroads'); GREEN, PAPER = '#23604c', '#fbf8f0'; WALL = C.wall(0)
+
+def hand(names, w, at, thick):
+    """The child's own handwriting, w meters wide, with the middle at `at` on a board."""
+    p = np.concatenate([q for n in names for q in C.strokes(n)]); lo, hi = p.min(0), p.max(0); s = w / (hi[0] - lo[0]); m = (lo + hi) / 2
+    for n in names: C.ink(K, WALL, n, lambda x, y: (at[0] + (x - m[0]) * s, at[1] + (m[1] - y) * s), thick)
 
 def strip(pts, w, col, up=.06, m='stone', step=2.0):
     """A flat band on the ground along points: paths, drives."""
@@ -33,10 +39,29 @@ with K.on(-41.5, -125.8, rz=-145):                                              
     for x in (-1.4, 1.4): K.box(.12, .12, 2.3, at=(x, .1, -.2), col='oak', b=0)
     K.box(3.8, .1, 1.1, at=(0, 0, 1.0), col='white', b=0); K.box(3.9, .14, .1, at=(0, .02, 2.05), col='oak', b=0); K.text('I considered it.', .68, .04, (0, -.07, 1.56), col='char', font='cond', space=1.05)
 with K.at(-83.2, -55.8, 19.35, 55):                                                      # beside the run-up to the jump, where Wall Street turns away from the edge. Read by who drives toward it, and its back by who comes back
-    for x in (-1.1, 1.1): K.box(.12, .12, 2.85, at=(x, 0, -1.9), col='oak', b=0)
-    K.box(3.5, .1, 1.35, at=(0, 0, .9), col='mustard', b=0)
-    for words_, size, z in (('Could cause', .62, 1.88), ('severe damage.', .62, 1.28)): K.text(words_, size, .04, (0, -.07, z), col='char', font='cond', space=1.04)
-    K.text('Prob not.', .8, .04, (0, .07, 1.57), rot=(90, 0, 180), col='char', font='cond', space=1.04)
+    for x in (-1.25, 1.25): K.box(.13, .13, 3.15, at=(x, 0, -1.9), col='oak', b=0)
+    K.box(3.9, .1, 1.9, at=(0, 0, .75), col='mustard', b=0); K.box(4.0, .14, .1, at=(0, 0, 2.62), col='oak', b=0)
+    with K.at(0, -.06, 0): hand(('could', 'cause'), 2.5, (-.1, 2.12), .1); hand(('severe',), 1.42, (-.92, 1.3), .1); hand(('damage',), 1.6, (.88, 1.3), .1)                  # the child's own warning, from a drawing of a car with far too many volts
+    with K.at(0, .06, 0, 180): hand(('probnot',), 2.7, (0, 1.68), .13)
+
+# Somebody has done it before: two worn tracks go on over the edge, and the rail has a gap where they do.
+end_x, end_y, end_h, end_turn = lane_at('jump', lane_length('jump'), 0); go_x, go_y = -.819, .573                    # which way it goes there
+def past(on, aside=0): return end_x + go_x * on + go_y * aside, end_y + go_y * on - go_x * aside                   # meters beyond the end of the lane, and to the right of it
+blocks.use(K, 5)
+blocks.ruts([lane_at('jump', lane_length('jump') - d, 0)[:2] for d in (13, 11, 9, 7, 5, 3, 1)] + [past(d) for d in (.6, 1.4, 2.1)], apart=1.62, w=.34, col='#5b4436', gaps=.05, seed=5)
+for side in (-1, 1):
+    posts = [past(.9 - .12 * k * k, side * (2.45 + 1.9 * k)) for k in range(3)]
+    for k, (x, y) in enumerate(posts):
+        with K.on(x, y): K.box(.17, .17, 1.35, at=(0, 0, -.3), rot=(4 * side, 0, 12 * k), col='oak', b=0); K.solid(0, 0, .2, 0, 1.0)
+    for (ax, ay), (bx, by) in zip(posts, posts[1:]):
+        az, bz = ground(ax, ay), ground(bx, by); long, turn = math.hypot(bx - ax, by - ay), math.degrees(math.atan2(by - ay, bx - ax)); tip = -math.degrees(math.atan2(bz - az, long))
+        for z in (.42, .86): K.box(long + .16, .07, .17, at=((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2 + z), rot=(0, tip, turn), col='oak', b=0)
+    x, y = posts[0]; h = ground(x, y)                                                    # what is left of the piece that was in the way: splinters, and a board that hangs down
+    for z, long, tip in ((.86, .62, -14 * side), (.42, .95, 38 * side)):
+        a = math.radians(math.degrees(math.atan2(-side * -go_x, -side * go_y))); dx, dy = math.cos(a), math.sin(a)
+        K.box(long, .07, .15, at=(x + dx * long / 2, y + dy * long / 2, h + z - abs(math.sin(math.radians(tip))) * long / 2), rot=(0, abs(tip), math.degrees(a)), col='oak', b=0)
+for on, aside, turn, long in ((-1.6, 1.9, 70, 1.1), (.4, -1.75, 20, .8)):
+    x, y = past(on, aside); K.box(long, .16, .06, at=(x, y, ground(x, y) + .05), rot=(0, 0, turn), col='oak', b=0)
 
 # ------------------------------------------------------------------ campus: brick and glass
 def fins(w, h, n, y, z, lit=.6):

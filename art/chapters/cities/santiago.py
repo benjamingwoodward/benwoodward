@@ -19,7 +19,7 @@ def glass(K, x, y, w, h):
     """The tall one: a glass needle that gets narrower at the top."""
     z = float(ground(x, y)); g = '#79b3cf'
     with K.at(x, y, z - .6, 10):
-        solid(w + .6, w + .6); K.box(w + 1.3, w + 1.3, 2.8, col='#e2ddd0', m='stone'); K.box(w, w, h, at=(0, 0, .6), col='#c6e0ec', top=(.72, .72), sub=4); K.box(w * .5, w * .5, 2.6, at=(0, 0, h + .5), col='#dfe9ee', top=(.7, .7)); K.box(.1, .1, 2.2, at=(0, 0, h + 3.0), col='silver')
+        solid(w + .6, w + .6); K.box(w + 1.3, w + 1.3, 5.8, at=(0, 0, -3), col='#e2ddd0', m='stone'); K.box(w, w, h, at=(0, 0, .6), col='#c6e0ec', top=(.72, .72), sub=4); K.box(w * .5, w * .5, 2.6, at=(0, 0, h + .5), col='#dfe9ee', top=(.7, .7)); K.box(.1, .1, 2.2, at=(0, 0, h + 3.0), col='silver')
         for wa, y_, r in sides(w, w):
             for j in range(2, int(h / 1.5)): t_ = (j * 1.5) / h; k = 1 - .28 * t_; K.box(w * k - .42, .06, .8, at=(0, y_ * k - .03, .6 + j * 1.5 + .28), rot=(0, 0, 0), col=g, m='glass', gloss=.6)
             if r in (180, 90):
@@ -39,11 +39,11 @@ def cable(K, a, b):
             for u in (-.5, .5): K.box(.07, 1.3, .5, at=(u, 0, -1.4), col='white')
         lo, hi = tuple(v * f0 for v in D), tuple(v * f1 for v in D); lo, hi = (lo, hi) if i == 0 else (hi, lo); K.act(f'scl_cabin{i + 1}', 'keys', loop=26, keys=[{'t': 0, 'at': lo}, {'t': 1, 'at': lo}, {'t': 13, 'at': hi}, {'t': 14, 'at': hi}, {'t': 26, 'at': lo}])
 def build(K):
-    glass(K, -91.2, 95.0, 3.4, 23.0)
-    for x, y, w, h, c in ((-95.6, 94.3, 3.0, 4.4, 8), (-87.2, 95.2, 2.7, 4.4, 0), (-83.4, 94.4, 3.0, 4.2, 2), (-97.4, 91.4, 2.8, 4.2, 5), (-94.0, 91.0, 2.9, 2.5, 3), (-90.4, 91.6, 2.8, 4.3, 1), (-86.8, 91.8, 2.9, 2.5, 4), (-83.0, 91.2, 2.7, 4.2, 9), (-96.0, 88.0, 2.8, 2.4, 6), (-92.2, 88.2, 2.9, 4.2, 7), (-88.4, 88.6, 2.7, 2.5, 3), (-84.6, 88.2, 2.8, 2.6, 0)): casa(K, x, y, w, 2.6, h, COLS[c])
+    glass(K, -93.2, 90.2, 3.4, 23.0)                   # everything stands far enough up the hill for the track to the cove to pass below, on the sand
+    for x, y, w, h, c in ((-100.4, 89.2, 3.0, 4.4, 8), (-85.9, 95.6, 2.7, 4.4, 0), (-82.6, 93.7, 3.0, 4.2, 2), (-97.2, 90.1, 2.8, 4.2, 5), (-89.4, 91.2, 2.8, 4.3, 1), (-86.4, 91.8, 2.9, 2.5, 4), (-83.0, 90.6, 2.7, 4.2, 9), (-97.0, 86.8, 2.8, 2.4, 6), (-88.4, 88.2, 2.7, 2.5, 3), (-84.6, 87.6, 2.8, 2.6, 0)): casa(K, x, y, w, 2.6, h, COLS[c])
     for x, y, c in ((-94.4, 85.2, 2), (-91.6, 85.0, 5), (-88.8, 85.4, 1), (-86.0, 85.0, 8), (-90.2, 82.6, 3), (-87.4, 82.4, 7), (-93.2, 82.6, 4)): casa(K, x, y, 2.1, 1.9, 1.9, COLS[c], 180 + B.dice.uniform(-8, 8), True, .6, 2.2)
-    cable(K, (-87.4, 98.3), (-82.0, 83.4))
-    for x, y in ((-90.0, 98.0), (-94.6, 96.6)): K.tree('palm', x, y, .85)
+    cable(K, (-88.9, 94.2), (-82.0, 83.4))
+    for x, y in ((-95.6, 92.6), (-98.6, 98.2)): K.tree('palm', x, y, .85)
     with K.at(-80.2, 95.4, float(ground(-80.2, 95.4)), 153): K.box(9.4, 1.0, 5.0, at=(0, .1, -4.4), col='#b39a78', m='stone')
     with K.at(-80.2, 95.4, float(ground(-80.2, 95.4)) + .34, 153): letters('SANTIAGO', 1.2, col='#d2452f', plinth=False)
     with snapshot(104.6, -5.4, -40, 'flash5', .90, .35, aside=-32, pose='kite', top='sweater', cuffs=1):      # the fourth kite is his
@@ -51,7 +51,7 @@ def build(K):
             top = (-2.6, -1.4, 7.4); K.tube([(0, 0, 0), (-.9, -.6, 2.9), top], .008, col='#f0ece0', n=3, round=False)
             with K.at(*top, 24, -20, 14, .62): K.mesh([(0, 0, 1), (.85, 0, 0), (0, 0, -1), (-.85, 0, 0)], [(0, 1, 3), (1, 2, 3)], col=B.YELLOW, smooth=0, m='cloth', mods=[thicken(.03)], glow=.12); K.mesh([(0, -.03, 1), (.42, -.03, .5), (-.42, -.03, .5)], [(0, 1, 2)], col='#d2322d', smooth=0, m='cloth', mods=[thicken(.02)], glow=.12); [K.box(.2, .02, .1, at=(.12 * (-1) ** i, 0, -1.25 - i * .3), rot=(0, 25 * (-1) ** i, 0), col=('#d2322d', B.YELLOW)[i % 2]) for i in range(5)]
         K.act('scl_mine', 'swing', axis=(0, 1, 0), by=5, seconds=5.2)
-    K.spot('answer5', -87.4, 98.3, float(ground(-87.4, 98.3)) + 4)
+    K.spot('answer5', -88.9, 94.2, float(ground(-88.9, 94.2)) + 4)
     # kites over the hill, as in September
     with K.part('scl_kites', -87.5, 92.5, 9.0, 160):
         for u, v, z, k, a, b, r in ((-5.2, 0, 11.5, 1.25, '#d2322d', 'white', 14), (0.4, 1.5, 15.5, 1.45, '#2f6fb0', '#f2c13a', -10), (5.4, -.6, 12.6, 1.2, '#3f9a5c', '#f2c13a', 8)):
