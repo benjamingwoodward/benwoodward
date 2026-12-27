@@ -14,7 +14,7 @@ def first_shop(K, sx, sy, z, sturn):
     st = K.nodes['static']; keep = np.repeat(house(st.P[-1].reshape(-1, 3, 3).mean(1)), 3)
     for key in ('P', 'N', 'C', 'gloss', 'glow', 'mat', 'small'): getattr(st, key)[-1] = getattr(st, key)[-1][keep]
     for n in [n for n in K.nodes if n not in nodes]: del K.nodes[n]
-    for k in ('lamps', 'windows', 'floors'): K.meta[k] = old[k] + [l for l in K.meta.get(k, [])[len(old[k]):] if l.get('node', 'static') == 'static' and (house(np.array(l['at'])) or (k == 'lamps' and yard(l['at'])[1] > -.8 and yard(l['at'])[0] < 6))]
+    for k in ('lamps', 'windows', 'floors'): K.meta[k] = old[k] + [l for l in K.meta.get(k, [])[len(old[k]):] if l.get('node', 'static') == 'static' and (house(np.array(l['at'])) or (k == 'lamps' and -.8 < yard(l['at'])[1] < 6.6 and yard(l['at'])[0] < 6))]
     for k in ('panels', 'solids'): K.meta[k] = old[k]
     K.meta['spots'] = old['spots'] + [q for q in K.meta.get('spots', [])[len(old['spots']):] if q['id'].startswith('smoke')]; K.meta['acts'] = [q for q in K.meta.get('acts', []) if q in old['acts'] or q['node'] in K.nodes]
     with K.at(sx, sy, z, rz=sturn):

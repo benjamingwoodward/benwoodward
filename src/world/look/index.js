@@ -147,6 +147,8 @@ export async function createLook(stage) {
     burst: air.burst, chalk: air.chalk, wave: air.wave,
     /** A small light that somebody carries, and that shines on whatever is around it: where it is, or null, and how strong. There is one of them, see flame in pigment.js. */
     flame(at, strength = 1) { const { value } = U.uFlame; if (at) value.set(at.x, at.y, at.z, strength); else value.w = 0; },
+    /** The lamps of the city, from the east to the west. line: as far as here they are on (x). asleep: 0 to 1, how dark it is beyond that. edge: meters from bright to dark. north: only beyond this line (z). See awake in pigment.js. */
+    wake(line, asleep, edge = 2.6, north = -41) { U.uWake.value.set(line, edge, asleep, north); },
     shake: trees.shake, shed: air.shed,
     shade: finish.shade,
 

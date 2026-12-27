@@ -1,5 +1,5 @@
 // The first thing that a stranger ever ordered: a white parcel with an orange band. On the market it comes down the slide and into the trunk of the car, see places/market.js. From then on
-// it rides along where nobody sees it, and is heard when the road throws the car about, until somebody in the city has it.
+// it rides along where nobody sees it, and is heard when the road throws the car about, until the robot in the city takes it out, see places/city.js.
 //
 // There is no room behind the tailgate, so the inside of the trunk is a picture, see art/places/trunk.py. What lies in there is a picture too, and a little smaller, as if it were further away.
 import * as T from 'three';
@@ -31,7 +31,7 @@ export function makeParcel({ stage, look, copies, car, drive, chase, play, calm,
   });
 
   return {
-    /** 'none': it has never come into this car. 'rides': it is in the trunk. */
+    /** 'none': it has never come into this car. 'rides': it is in the trunk. 'delivered': somebody has taken it out. */
     get state() { return state; },
     /** Where it comes into the trunk, as a point on the island. */
     get mouth() { return drive.point(MOUTH); },
@@ -53,6 +53,12 @@ export function makeParcel({ stage, look, copies, car, drive, chase, play, calm,
       drive.push({ y: -1.4, pitch: .5 });
       chase.shake(.2);
       look.burst?.('dust', 3, drive.point([0, .9, 2.3]), { wide: .5, out: 1.2, up: .8 });
+    },
+    /** Somebody takes it out: it has arrived. */
+    give() {
+      is('delivered');
+      play('rustle', { at: car, volume: .7 });
+      if (!calm) drive.push({ y: 1.2, pitch: -.35 });                      // the car is lighter now
     },
     /** Closes the trunk. */
     close() { open = false; },
