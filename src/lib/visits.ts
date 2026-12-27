@@ -47,6 +47,8 @@ export type Totals = {
   splashes: number;
   /** Surprises that somebody met. */
   finds: number;
+  /** One for every chapter that somebody reached, and for every place off the road that they found. */
+  stamps: number;
   endings: number;
   /** Visits of each day (UTC), as "2026-12-24". */
   days: Record<string, number>;
@@ -142,13 +144,14 @@ export async function recordDuration(id: string, ms: number) {
 }
 
 /** What a trip adds to the totals. */
-const worth = ({ driven = 0, self = 0, horns = 0, hops = 0, splashes = 0, finds = [], end }: Partial<Trip>) => ({
+const worth = ({ driven = 0, self = 0, horns = 0, hops = 0, splashes = 0, finds = [], reached = [], found = [], end }: Partial<Trip>) => ({
   drives: driven + self > 0 ? 1 : 0,
   meters: driven + self,
   horns,
   hops,
   splashes,
   finds: finds.length,
+  stamps: reached.length + found.length,
   endings: end == null ? 0 : 1,
 });
 
@@ -220,7 +223,7 @@ const isTablet = ({ client }: Visit, report?: Trip | null) => client.endsWith("m
 
 /** Days in which nobody came are missing. One command. */
 export async function readTotals(): Promise<Totals> {
-  const totals: Totals = { visits: 0, drives: 0, meters: 0, horns: 0, hops: 0, splashes: 0, finds: 0, endings: 0, days: {} };
+  const totals: Totals = { visits: 0, drives: 0, meters: 0, horns: 0, hops: 0, splashes: 0, finds: 0, stamps: 0, endings: 0, days: {} };
   // Keys and values take turns.
   const [counted = []] = await command<[string[]]>(["HGETALL", TOTALS_KEY]);
   for (let i = 0; i < counted.length; i += 2) {

@@ -1,10 +1,13 @@
 // The diary: every visit is a small story, with its drive drawn beside it. Whoever only read has the lines that they have read.
+import { COAST, onPaper, ROAD } from "../lib/first-island";
+import { pointsOf } from "../lib/way";
 import { el, fill, nameOf } from "./dom";
 import { coastOn, roadOn, type Paper } from "./ground";
 import { clock, clockThere, dayKey, dayName, number, placeOf, storyOf, sumUp, upper } from "./tell";
 import { isRecorded, type Visit } from "./visit";
 
 const VIEW = "tall", EDGE = 4; // meters
+const JUMP = 12; // meters, as in drive.ts
 const path = (at: Paper, cut?: Uint8Array) => { let d = ""; for (let i = 0; i < at.length / 2; i++) d += `${i && !cut?.[i] ? "L" : "M"}${at[i * 2].toFixed(1)} ${at[i * 2 + 1].toFixed(1)}`; return d; };
 let coast = "", road = "", island = "";
 /** What is around this line, with a small edge. */
@@ -13,11 +16,19 @@ const around = (at: Paper) => {
   return [left, top, Math.max(...xs) + EDGE - left, Math.max(...ys) + EDGE - top].map(Math.round).join(" ");
 };
 
+/** The first island had a coast and a road of its own. A drive that was put somewhere else there goes on with a new line. */
+function firstStamp({ kind, trip }: Visit) {
+  const paper = (list: number[]) => Float32Array.from({ length: list.length }, (_, i) => onPaper(list[i & ~1], list[i | 1])[i & 1]), points = kind === "drove" ? pointsOf(trip!.way, true) : [], land = paper(COAST);
+  const cut = Uint8Array.from(points, ({ x, z }, i) => +(i > 0 && Math.hypot(x - points[i - 1].x, z - points[i - 1].z) > JUMP));
+  return el("svg.stamp", { viewBox: around(land), "aria-hidden": "true" }, el("path.land", { d: `${path(land)}Z` }), el("path.land", { d: path(paper(ROAD)) }), points.length > 1 && el("path.way", { d: path(paper(points.flatMap(({ x, z }) => [x, z])), cut) }));
+}
 /** The island as small as a stamp, with one drive on it. Or a page as small, with the lines that somebody has read. It stays empty where nothing was recorded. */
-function stamp({ kind, drive, trip }: Visit, head?: number) {
+function stamp(visit: Visit, head?: number) {
+  const { kind, drive, trip } = visit;
   const page = { viewBox: "-73 -51 146 104", "aria-hidden": "true" };
   if (kind === "unknown") return el("svg.stamp", page);
   if (kind !== "read") {
+    if (visit.first) return firstStamp(visit);
     coast ||= `${path(coastOn(VIEW))}Z`;
     road ||= path(roadOn(VIEW));
     island ||= around(coastOn(VIEW));

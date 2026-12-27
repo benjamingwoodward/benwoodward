@@ -22,6 +22,8 @@ export function makeTrip(section, { input, sound, tale, visit }) {
   let clock = 0, still = 0;                            // seconds in which the island could be seen, and since the car has come to rest
   let car = null, cuts = 0, moved = false;             // moved: somebody has put it elsewhere, which is not driving
   let place = null, bumped = -Infinity, broken = false;
+  const found = new Set();                             // the places off the road, see data/finds.ts
+  let beside = null;                                   // who tells about them
 
   const add = (fact, much = 1) => { facts[fact] = (facts[fact] ?? 0) + much; };
 
@@ -40,6 +42,13 @@ export function makeTrip(section, { input, sound, tale, visit }) {
       if (now - bumped > AGAIN) add('hits');
       bumped = now;
     });
+  }
+
+  /** The same with whoever tells what is found off the road. */
+  function listen({ finds }) {
+    if (!finds || finds === beside) return;
+    beside = finds;
+    beside.on('found', ({ id }) => found.add(id));
   }
 
   /** Every second point goes, and from now on they come half as often. */
@@ -95,12 +104,12 @@ export function makeTrip(section, { input, sound, tale, visit }) {
     return text || undefined;
   }
 
-  section.trip = () => ({ ...facts, fps: median(), reached: Object.entries(stays), finds: [...finds], way: written() });
+  section.trip = () => ({ ...facts, fps: median(), reached: Object.entries(stays), found: [...found], finds: [...finds], way: written() });
 
   return {
     watch(passed, island) {
       if (broken) return;
-      try { look(passed, island); } catch (error) {    // the drive goes on whatever happens in here
+      try { listen(island); look(passed, island); } catch (error) {    // the drive goes on whatever happens in here
         broken = true;
         globalThis.reportError?.(error);
       }

@@ -1,4 +1,6 @@
 // What is known about a visit, and what follows from it. Visits from before the drives were recorded only know when, where from and how long.
+import { finds as beside } from "../data/finds";
+import { FIRST } from "../lib/first-island";
 import type { Row } from "../lib/known";
 import { story } from "../world/story.js";
 import { readDrive, type Drive } from "./drive";
@@ -17,7 +19,9 @@ export type Visit = Row & {
   size: "phone" | "tablet" | "computer" | null;
   kind: Kind;
   drive: Drive | null;
-  /** The farthest place reached, as its number in world/story.js, or -1. */
+  /** It was on the first, small island. That had ten places as well, but others, see lib/first-island.ts. */
+  first: boolean;
+  /** The farthest place reached, as its number on the road of that island, or -1. The last one is the top on both. */
   got: number;
   here: boolean;
 };
@@ -66,8 +70,8 @@ export function inflate(rows: Row[], now: number, own?: string | null): Visit[] 
     const { trip, ip } = row, key = row.id ?? String(row.ts), nth = (so.get(ip) ?? 0) + 1, drove = (trip?.driven ?? 0) + (trip?.self ?? 0) >= MOVED, far = trip?.far ?? 0;
     so.set(ip, nth);
     const kind: Kind = !trip ? "unknown" : drove ? "drove" : (trip.read ?? 0) > READ ? "read" : trip.state === "off" ? "failed" : "looked";
-    const got = drove ? story.findLastIndex(({ id, s }) => far >= s - 4 || !!trip!.reached?.some(([place]) => place === id)) : -1;
-    return { ...row, key, nth, of: total.get(ip)!, mine: !!own && homeOf(own) === homeOf(ip), source: sourceOf(row), on: row.client.replace("macOS", "Mac"), size: sizeOf(row), kind, drive: drove ? driveOf(key, trip?.way) : null, got, here: !!trip?.at && !trip.away && now - trip.at < HERE };
+    const first = trip?.v === 1, got = drove ? roadOf(first).findLastIndex(({ id, s }) => far >= s - 4 || !!trip!.reached?.some(([place]) => place === id)) : -1;
+    return { ...row, key, nth, of: total.get(ip)!, mine: !!own && homeOf(own) === homeOf(ip), source: sourceOf(row), on: row.client.replace("macOS", "Mac"), size: sizeOf(row), kind, drive: drove && !first ? driveOf(key, trip?.way) : null, first, got, here: !!trip?.at && !trip.away && now - trip.at < HERE };
   }).reverse();
 }
 export const isRecorded = ({ kind }: Visit) => kind !== "unknown";
@@ -75,20 +79,24 @@ export const isRecorded = ({ kind }: Visit) => kind !== "unknown";
 /** The places of the road, and how many. */
 export const stops = story;
 export const TOP = story.length - 1;
+export function roadOf(first: boolean): readonly { id: string; s: number }[] { return first ? FIRST : story; }
+/** The stamps that a drive was good for: one for every chapter, and one for every place off the road. The passport itself stays in the browser of its owner, and tells nobody how full it is. */
+export const stampsOf = ({ first, trip }: Visit) => first ? 0 : (trip?.reached?.length ?? 0) + (trip?.found?.length ?? 0);
+export const STAMPS = story.length + beside.length;
 /** Whoever reads is where the story is. The places have the same order there. In meters along the road. */
 export const placeOfReader = (share: number) => { const at = Math.min(Math.max(share, 0), .999) * TOP, i = Math.floor(at); return stops[i].s + (stops[i + 1].s - stops[i].s) * (at - i); };
 
 // ---------------------------------------------------------------- what to look at
 
 export type Span = "day" | "week" | "month" | "all";
-export type Pick = { span: Span; from?: number; to?: number; country?: string; city?: string; source?: string; on?: string; size?: string; reached?: number; turned?: number; kind?: Kind; photo?: string; find?: string; who?: string; again?: boolean; others?: boolean };
+export type Pick = { span: Span; from?: number; to?: number; country?: string; city?: string; source?: string; on?: string; size?: string; reached?: number; turned?: number; kind?: Kind; photo?: string; find?: string; found?: string; /** Only drives on the first island. Then `reached` and `turned` are places of its road. */ first?: boolean; who?: string; again?: boolean; others?: boolean };
 export const DAY = 864e5;
 export const SPANS: Record<Span, { word: string; long: number }> = { day: { word: "24 hours", long: DAY }, week: { word: "7 days", long: 7 * DAY }, month: { word: "30 days", long: 30 * DAY }, all: { word: "All", long: Infinity } };
 
 export const inTime = ({ span, from, to }: Pick, now: number) => ({ ts }: Row) => from != null ? ts >= from && ts < to! : now - ts <= SPANS[span].long;
-export const fits = ({ country, city, source, on, size, reached, turned, kind, photo, find, who, again, others }: Pick) => (visit: Visit) =>
+export const fits = ({ country, city, source, on, size, reached, turned, kind, photo, find, found, first, who, again, others }: Pick) => (visit: Visit) =>
   (country == null || (visit.country ?? "") === country) && (city == null || (visit.city ?? "") === city) && (source == null || visit.source === source) && (on == null || visit.on === on) && (size == null || visit.size === size) &&
-  (reached == null || visit.got >= reached) && (turned == null || visit.got === turned) && (kind == null || visit.kind === kind) && (photo == null || !!visit.trip?.photos?.includes(photo as never)) && (find == null || !!visit.trip?.finds?.includes(find)) &&
+  (!first || visit.first && visit.kind === "drove") && (reached == null || visit.got >= reached && (visit.first === !!first || reached === TOP)) && (turned == null || visit.got === turned && visit.first === !!first) && (kind == null || visit.kind === kind) && (photo == null || !!visit.trip?.photos?.includes(photo as never)) && (find == null || !visit.first && !!visit.trip?.finds?.includes(find)) && (found == null || !!visit.trip?.found?.includes(found as never)) &&
   (who == null || visit.ip === who) && (again == null || visit.nth > 1 === again) && (!others || !visit.mine);
 
 // ---------------------------------------------------------------- counting

@@ -1,5 +1,6 @@
 // The page for Ben: who came, where from, and what they did on the island. Everything on it follows from the visits and from what was picked of them.
 import type { Known, Row } from "../lib/known";
+import { drawBeside } from "./beside";
 import { drawDiary, MORE } from "./diary";
 import { el, fill, find, phrase } from "./dom";
 import { drawFinds } from "./finds";
@@ -7,7 +8,8 @@ import { makeFirst } from "./first";
 import { makePlaces } from "./places";
 import { drawRoad, type Photo } from "./road";
 import { drawRuns } from "./runs";
-import { at, count as counted, date, list, many, number, placeOf, times, upper, weekday, wordsOf, type Part } from "./tell";
+import { FIRST } from "../lib/first-island";
+import { at, count as counted, date, list, many, number, placeOf, theOne, times, upper, weekday, wordsOf, type Part } from "./tell";
 import { drawTimes } from "./times";
 import { reachOf } from "./timeline";
 import { DAY, DIRECT, fits, inflate, inTime, SPANS, TOP, type Pick, type Span, type Visit } from "./visit";
@@ -35,7 +37,7 @@ let pick: Pick = history.state?.pick ?? { span: spans.find(span => visits.some(i
 const SIZES = { phone: "On a phone", tablet: "On a tablet", computer: "On a computer" }, KINDS = { drove: "Drove", read: "Read the story", looked: "Only looked", failed: "Could not run it", unknown: "Not recorded" };
 /** Each thing that was picked, in words, and its name. */
 function picked(): [words: string, name: keyof Pick][] {
-  const { from, to, country, city, source, on, size, reached, turned, kind, photo, find, who, again, others } = pick, found: [string, keyof Pick][] = [];
+  const { from, to, country, city, source, on, size, reached, turned, kind, photo, find, found: place, first, who, again, others } = pick, found: [string, keyof Pick][] = [];
   if (from != null) found.push([(to! - from) / DAY < 1.5 ? `${weekday(from).slice(0, 3)}, ${date(from)}` : `${date(from)} to ${date(to! - 1)}`, "from"]);
   if (country != null) found.push([country || "Somewhere unknown", "country"]);
   if (city) found.push([city, "city"]);
@@ -43,8 +45,10 @@ function picked(): [words: string, name: keyof Pick][] {
   if (size) found.push([SIZES[size as "phone"], "size"]);
   if (on) found.push([on, "on"]);
   if (kind) found.push([KINDS[kind], "kind"]);
-  if (reached != null) found.push([reached === TOP ? "To the top" : `Got to ${places[reached]}`, "reached"]);
-  if (turned != null) found.push([`Turned back ${at(turned)}`, "turned"]);
+  if (first) found.push(["On the first island", "first"]);
+  if (reached != null) found.push([reached === TOP ? "To the top" : `Got to ${first ? FIRST[reached].place : places[reached]}`, "reached"]);
+  if (turned != null) found.push([`Turned back ${at(turned, first)}`, "turned"]);
+  if (place) found.push([`Found ${theOne(place)}`, "found"]);
   if (photo) found.push([`“${caption(photo)}”`, "photo"]);
   if (find) found.push([wordsOf(find), "find"]);
   if (who) found.push([who, "who"]);
@@ -54,8 +58,8 @@ function picked(): [words: string, name: keyof Pick][] {
 }
 function choose(change: Partial<Pick>) {
   first.leave(() => {
-    // whoever picks another time wants all of it, and another country has other cities
-    pick = { ...pick, ...("span" in change && { from: undefined, to: undefined }), ...("country" in change && { city: undefined }), ...change };
+    // whoever picks another time wants all of it, another country has other cities, and another island other places
+    pick = { ...pick, ...("span" in change && { from: undefined, to: undefined }), ...("country" in change && { city: undefined }), ...("first" in change && { reached: undefined, turned: undefined }), ...change };
     count = few();
     history.replaceState({ ...history.state, pick }, "");
     if ("others" in change) try { localStorage.setItem(ALONE, change.others ? "yes" : "no"); } catch { /* then it is only for now */ }
@@ -81,8 +85,8 @@ function drawBar() {
 
 /** Everything since counting began, and what this page leaves out. */
 function drawAll(box: HTMLElement) {
-  const { drives, meters, horns, hops, splashes, finds, endings } = totals, miles = meters / 1609.344, bots = rows.size - visits.length, mine = visits.filter(({ mine }) => mine).length;
-  const did = [horns && `honked ${times(horns)}`, hops && `jumped ${times(hops)}`, splashes && `drove into the water ${times(splashes)}`, finds && `met ${many(finds, "surprise")}`].filter(Boolean) as string[];
+  const { drives, meters, horns, hops, splashes, finds, stamps, endings } = totals, miles = meters / 1609.344, bots = rows.size - visits.length, mine = visits.filter(({ mine }) => mine).length;
+  const did = [horns && `honked ${times(horns)}`, hops && `jumped ${times(hops)}`, splashes && `drove into the water ${times(splashes)}`, finds && `met ${many(finds, "surprise")}`, stamps && `collected ${many(stamps, "stamp")}`].filter(Boolean) as string[];
   const words = [`All together ${list([many(Math.max(totals.visits, visits.length), "visit"), ...(drives ? [many(drives, "drive"), miles < .2 ? counted(meters, "meter") : `${miles < 10 ? miles.toFixed(1) : number(miles)}\u00a0miles`] : [])])}.`, did.length ? `They ${list(did)}.` : "", endings ? `${endings === 1 ? "One saw" : `${number(endings)}\u00a0saw`} the end.` : ""].filter(Boolean).join(" ");
   const notes = [rows.size >= KEEP ? `This page shows the newest ${number(KEEP)} visits, and the numbers above count all.` : "", bots ? `${upper(many(bots, "visit"))} by bots ${bots === 1 ? "is" : "are"} left out.` : "", mine && !pick.others ? `${upper(many(mine, "visit"))} came from the address that you have now.` : ""].filter(Boolean).join(" ");
   box.hidden = !visits.length;
@@ -98,19 +102,22 @@ function greet(live: Visit[]) {
 }
 function render() {
   const now = time(), shown = visits.filter(inTime(pick, now)).filter(fits(pick)), live = visits.filter(({ here, mine }) => here && !(mine && pick.others)), open = (visit: Visit) => first.open(visit);
+  const here = shown.filter(({ first }) => !first), before = shown.filter(({ first }) => first);      // two islands: what is said about places, surprises and speed is only true for one of them
   document.documentElement.toggleAttribute("data-nobody", !visits.length);
   document.title = live.length ? `${live.length} here now · Visitors` : "Visitors";
   first.draw({ visits, shown, live, pick, silent });
   greet(live);
   drawBar();
-  drawRoad(part("road"), shown, pick, { choose, open, places, photos });
-  drawFinds(part("finds"), shown, pick, choose);
+  drawRoad(part("road"), here, pick, { choose, open, places, photos });
+  drawBeside(part("beside"), here, pick, spoken, choose);
+  drawFinds(part("finds"), here, pick, choose);
   const drawVisits = () => drawDiary(part("diary"), shown, count, now, { open, where: first.where, headOf: first.headOf, more: () => { count += MORE; drawVisits(); } });
   drawVisits();
   drawPlaces(shown, pick, now);
   drawTimes(part("times"), visits.filter(fits(pick)), reachOf(pick, visits.at(-1)?.ts ?? now, now), pick, now, picked().length ? {} : totals.days, choose);
   drawWays(part("ways"), shown, pick, spoken, choose);
-  drawRuns(part("runs"), shown, pick, choose, open);
+  drawRuns(part("runs"), here, pick, choose, open);
+  drawRoad(part("before"), before, pick, { choose, open, places, photos }, true);
   drawAll(part("all"));
 }
 

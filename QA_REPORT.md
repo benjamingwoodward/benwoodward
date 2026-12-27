@@ -41,6 +41,7 @@ It runs the finished site together with its server part, with different settings
 - The page fits seven window widths from 320 to 2560 pixels, also with letters twice as large, and all words have enough contrast.
 - Somebody who is on the island is marked, drives on by themselves and comes first. News arrive without a reload, and the page says when the store is silent.
 - A visit opens and closes with the keyboard, with the browser's way back and by its own address. Whatever is picked can be taken away again.
+- A drive tells the chapters that it reached and how long it stood there, the places off the road that it found, and its stamps. A drive on the first, small island is told in the names that things had there, and drawn on its own coast.
 - Words that a visitor sends stay words, also when they look like HTML.
 - It is right with no visits, with one, with only visits from before the drives were recorded, without JavaScript, and with a broken or missing store. Opening it costs the store three commands.
 

@@ -5,9 +5,11 @@
 import { photos, portraits, story, type ChapterId, type PhotoId } from "../data/story.ts";
 import { FINDS } from "../world/toys/words.js";
 import { POINT } from "./way.ts";
+import { finds as beside, type FindId } from "../data/finds.ts";
+import type { FirstId } from "./first-island.ts";
 
 export type Trip = {
-  /** 1: the first, small island. Its places and its road were others. 2: this one. */
+  /** 1: the first, small island. Its places, its road and its surprises were others, see lib/first-island.ts. 2: this one. */
   v: 1 | 2;
   /** When the last report came. The server sets it. */
   at?: number;
@@ -36,7 +38,9 @@ export type Trip = {
   driven?: number;
   self?: number;
   /** The places in the order they were reached, with the seconds spent there. */
-  reached?: [ChapterId, number][];
+  reached?: [ChapterId | FirstId, number][];
+  /** The places off the road that they found, by their names in data/finds.ts, in the order in which they found them. */
+  found?: FindId[];
   /** The photos that they saw large, by their names in data/story.ts. The page tells their addresses. */
   photos?: PhotoId[];
   /** The surprises that they met, by their names in world/toys/words.js. */
@@ -86,6 +90,7 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
     const stays = new Map(listOf(value, one => { const [id, seconds] = Array.isArray(one) ? one : [], place = oneOf(...PLACES)(id); return place && [place, upTo(DAY / 1000)(seconds) ?? 0] as const; }, PLACES.length));
     return stays.size ? [...stays] : undefined;
   },
+  found: value => { const been = new Set(listOf(value, oneOf(...beside.map(({ id }) => id)), 99)); return been.size ? [...been] : undefined; },
   photos: value => { const seen = new Set(listOf(value, photoAt, 24)); return seen.size ? [...seen] : undefined; },
   finds: value => { const met = new Set(listOf(value, oneOf(...Object.keys(FINDS)), 99)); return met.size ? [...met] : undefined; },
   horns: count,
@@ -97,10 +102,9 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
   way: value => typeof value === "string" && value.length <= LONGEST * POINT && value.length % POINT === 0 && /^[\w-]+$/.test(value) ? value : undefined,
 };
 
-/** A trip that was saved some time ago, without the surprises that the island has lost since. Of a drive on the first island only what both have in common is left. */
+/** A trip that was saved some time ago, without the surprises that the island has lost since. The first island does not change any more, so its drives stay as they are. */
 export function today({ finds, ...facts }: Trip): Trip {
-  if (facts.v === 1) { const { s, far, reached, way, ...rest } = facts; return rest; }
-  const there = checks.finds(finds);
+  const there = facts.v === 1 ? finds : checks.finds(finds);
   return there ? { ...facts, finds: there } : facts;
 }
 

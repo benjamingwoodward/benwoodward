@@ -140,9 +140,11 @@ npm run drawing                              # so that the line drawing on the f
 
 ## Visitors
 
-`/visitors` is a private page that shows who came by and what they did on the island: everybody's drives as white lines on the drawing of the first window, the day in a few sentences, the road with its ten places, every visit as a small story, a globe, the hours of the week, and how well the island runs in each browser. Everything on it can be pressed to see only those visits, and a visit that is opened drives once more. While the page is in front it asks `/api/visitors` for news every 15 seconds.
+`/visitors` is a private page that shows who came by and what they did on the island: everybody's drives as white lines on the drawing of the first window, the day in a few sentences, the road with its ten places, the places off the road that were found, every visit as a small story, a globe, the hours of the week, and how well the island runs in each browser. Everything on it can be pressed to see only those visits, and a visit that is opened drives once more. While the page is in front it asks `/api/visitors` for news every 15 seconds.
 
 It is plain TypeScript with canvas and SVG, in `src/visitors/`: `main.ts` puts the page together, `visit.ts` holds what follows from the things that were recorded, `tell.ts` every sentence, and `sheet.ts` the drives on the drawing. `scripts/made-up-visits.mjs` invents visits for the tests.
+
+Before this island there was a smaller one with another road. Its drives are told and drawn as they were, from what is written in `src/lib/first-island.ts`. That file can go when the last of them has left the store.
 
 The homepage pings `/api/hit`, which reads the place from Vercel's headers and stores the visit.
 

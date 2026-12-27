@@ -111,7 +111,7 @@
 .bars i i { height: 3px; margin-top: -1px; background: var(--ink); }
 .bars b { font-weight: 400; text-align: right; }
 #finds .bars button { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) 3rem; }
-#finds .caption { max-width: 48em; margin-top: 1.5rem; }
+#finds .caption, #beside .caption { max-width: 48em; margin-top: 1.5rem; }
 .cities { padding: 0 0 .75rem 1.5rem; }
 .cities button, .cities li > span { font: var(--control); }
 .cities button { grid-template-columns: minmax(0, 1fr) 3rem; min-height: 36px; }

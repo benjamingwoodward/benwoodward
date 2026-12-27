@@ -8,14 +8,14 @@
     "photos": "node scripts/photos.mjs",
     "world": "node scripts/pack-world.mjs",
     "drawing": "node scripts/draw-island.mjs",
-    "views": "node scripts/take-views.mjs",
-    "measure": "node scripts/measure-island.mjs",
     "test:page": "node scripts/verify-page.mjs",
     "test:drive": "node scripts/verify-drive.mjs",
     "test:paint": "node scripts/verify-paint.mjs",
     "test:toys": "node scripts/verify-toys.mjs",
     "test:trips": "node scripts/verify-trips.mjs",
-    "test:visitors": "node scripts/verify-visitors.mjs"
+    "test:visitors": "node scripts/verify-visitors.mjs",
+    "views": "node scripts/take-views.mjs",
+    "measure": "node scripts/measure-island.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^10.0.8",

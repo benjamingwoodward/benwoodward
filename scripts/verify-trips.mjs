@@ -85,10 +85,10 @@ await check("A visit is stored once, with the place, the clock and the app", asy
 await check("The latest report counts, and however often it comes nothing counts twice", async () => {
   forget();
   await arrive("visit-one"); await arrive("visit-two");
-  const drives = [{ driven: 120, horns: 2 }, { driven: 300, self: 40, horns: 7, hops: 3, splashes: 1 }, { driven: 480, self: 40, horns: 7, hops: 4, splashes: 1, finds: ["arm", "pat"], end: 200_000 }];
+  const drives = [{ driven: 120, horns: 2 }, { driven: 300, self: 40, horns: 7, hops: 3, splashes: 1 }, { driven: 480, self: 40, horns: 7, hops: 4, splashes: 1, finds: ["arm", "boat"], reached: [["harbor", 4], ["workshop", 9]], found: ["maproom"], end: 200_000 }];
   for (const [i, trip] of drives.entries()) for (let again = 0; again < 3; again++) await report("visit-one", 20_000 * (i + 1), trip);
   await report("visit-two", 5000, { state: "ask" });
-  const day = new Date().toISOString().slice(0, 10), after = { visits: 2, drives: 1, meters: 520, horns: 7, hops: 4, splashes: 1, finds: 2, endings: 1, days: { [day]: 2 } };
+  const day = new Date().toISOString().slice(0, 10), after = { visits: 2, drives: 1, meters: 520, horns: 7, hops: 4, splashes: 1, finds: 2, stamps: 3, endings: 1, days: { [day]: 2 } };
   assert.deepEqual(await readTotals(), after);
   await Promise.all([drives[0], drives[2], drives[1], drives[2]].map(trip => report("visit-one", 60_000, trip)));          // they overtake one another on the way
   await report("visit-one", 61_000, drives[2]);
@@ -104,7 +104,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   const way = line([1, 2, 0], [4, 2, .5], [-7.5, 100.25, 409.5]);
   await report("visit-one", 1234.5, {
     at: 5, ms: 9, away: true, side: "moon", state: "off", why: `<img src=x onerror=alert(1)>\u0000\n${"very ".repeat(100)}long`, ready: 4200.4, press: -5, end: 1e12, screen: [390, 844, 3], touch: "yes", level: 9, fps: 59.6, s: "12", far: 1e9,
-    driven: null, self: Infinity, reached: [["harbor", 12.4], ["harbor", 13], ["moon", 3], "market", ["observatory"], ["mountains", -3]], photos: [photos[0].src, photos[0].src, "/etc/passwd", { a: 1 }, portraits[1].src], horns: 1e7, hops: "3", splashes: 2, hits: [], finds: ["arm", "toString", "arm", 7], sound: false, read: 7, way, more: "x", __proto__: { a: 1 },
+    driven: null, self: Infinity, reached: [["harbor", 12.4], ["harbor", 13], ["moon", 3], "market", ["observatory"], ["mountains", -3]], photos: [photos[0].src, photos[0].src, "/etc/passwd", { a: 1 }, portraits[1].src], horns: 1e7, hops: "3", splashes: 2, hits: [], finds: ["arm", "toString", "arm", 7], found: ["garage", "pantry", "garage", "bridge", 3], sound: false, read: 7, way, more: "x", __proto__: { a: 1 },
   });
   const [{ duration, trip: { at, why, ...trip } }] = await readVisits(10);
   assert.ok(Math.abs(Date.now() - at) < 5000);
@@ -112,7 +112,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   assert.match(why, /^<img src=x onerror=alert\(1\)> very [ -~]*$/);
   assert.equal(why.length, 80);
   assert.deepEqual(trip, {
-    v: 2, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 1999, reached: [["harbor", 13], ["observatory", 0], ["mountains", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, finds: ["arm"], sound: false, read: 1, way,
+    v: 2, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 1999, reached: [["harbor", 13], ["observatory", 0], ["mountains", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, finds: ["arm"], found: ["garage", "bridge"], sound: false, read: 1, way,
   });
   assert.deepEqual(pointsOf(trip.way), [{ x: 1, z: 2, t: 0 }, { x: 4, z: 2, t: .5 }, { x: -7.5, z: 100.25, t: 409.5 }]);
   for (const wrong of ["short", "<script>", `${way}\n`, line([0, 0, 0]).repeat(1201), 12]) {
@@ -131,12 +131,12 @@ await check("A surprise that the island has lost since is gone from the visits t
   assert.deepEqual(["finds" in two.trip, two.trip.driven], [false, 90]);
 });
 
-await check("Of a drive on the first, small island only that is left which both islands have", async () => {
+await check("A drive on the first, small island stays as it was", async () => {
   forget();
-  const way = line([1, 2, 0], [4, 2, .5]), trip = { v: 1, state: "live", driven: 430, horns: 3, s: 310, far: 456, reached: [["child", 12], ["top", 4]], way };
+  const way = line([1, 2, 0], [4, 2, .5]), trip = { v: 1, state: "live", driven: 430, horns: 3, s: 310, far: 456, reached: [["child", 12], ["top", 4]], finds: ["arm", "bear"], way };
   await arrive("visit-one"); await report("visit-one", 2000, { driven: 1 });
   kept.set([...kept.keys()].find(key => key.endsWith("visit-one") && kept.get(key).startsWith("{")), JSON.stringify(trip));
-  assert.deepEqual((await readVisits(1))[0].trip, { v: 1, state: "live", driven: 430, horns: 3 });
+  assert.deepEqual((await readVisits(1))[0].trip, trip);
   await report("visit-one", 3000, { ...trip, driven: 9999 });
   assert.equal((await readVisits(1))[0].trip.driven, 430, "a page that is still open since then cannot report any more");
 });
@@ -226,6 +226,19 @@ await check("A store that is down or used up holds nobody up", async () => {
 });
 
 // ---------------------------------------------------------------- the island, with a car of this test
+
+await check("A place off the road is told once it is found, also when the island had to be built again", () => {
+  const quiet = { on() {} }, section = {}, trip = makeTrip(section, { input: quiet, sound: {}, tale: quiet, visit: { state: "drive" } });
+  const islandWith = finds => ({ at: { s: 0, distance: 0 }, auto: { active: false }, drive: { car: { x: 0, z: 0, speed: 0, cuts: 0, carried: false }, on() {} }, quality: { level: 3 }, finds });
+  for (const id of ["garage", "chapel"]) {
+    let find;
+    const island = islandWith({ on: (what, run) => { if (what === "found") find = run; } });
+    for (let i = 0; i < 3; i++) trip.watch(1 / 60, island);
+    find({ id });
+  }
+  trip.watch(1 / 60, islandWith());
+  assert.deepEqual(section.trip().found, ["garage", "chapel"]);
+});
 
 await check("The way that the island writes is the way that the car went", () => {
   const quiet = { on() {} }, car = { x: 0, z: 0, speed: 0, cuts: 0, carried: false }, visit = { state: "drive", drives: true }, section = {}, went = [];

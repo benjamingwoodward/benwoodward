@@ -92,14 +92,14 @@ export function makeFirst({ time, places, caption, spoken }: Around) {
     return [list[at - 1], list[at + 1]] as (Visit | undefined)[];
   }
   function drawOpen() {
-    const visit = opened!, there = clockThere(visit), told = factsOf(visit), [newer, older] = around(), again = !!visit.drive && !visit.here, story = visit.here ? `${upper(where(visit))} right now. ${storyOf(visit)}` : storyOf(visit);
+    const visit = opened!, there = clockThere(visit), told = factsOf(visit, places), [newer, older] = around(), again = !!visit.drive && !visit.here, story = visit.here ? `${upper(where(visit))} right now. ${storyOf(visit)}` : storyOf(visit);
     fill(telling, ["one", visit.key, story], () => [
       el("h2", { tabindex: -1 }, nameOf(visit.mine ? `You, ${placeOf(visit)}` : placeOf(visit), visit.here)),
       el("p.caption", null, `${dayName(visit.ts, time())} at ${clock(visit.ts)}${there ? `, ${there} there` : ""}`),
       el("p.story", null, story),
     ]);
     fill(facts, told, () => told.map(([name, said]) => el("div", null, el("dt", null, name), el("dd", null, ...spoken(said)))));
-    fill(note, ["one", visit.kind], () => [visit.drive ? "The line climbs as they drive up the road, and is flat where they stood." : visit.kind === "read" ? "The dots on the road show how far they read the story." : ""]);
+    fill(note, ["one", visit.kind, visit.first], () => [visit.drive ? "The line climbs as they drive up the road, and is flat where they stood." : visit.first && visit.kind === "drove" ? "The first island had another road, so this drive is only drawn in the diary." : visit.kind === "read" ? "The dots on the road show how far they read the story." : ""]);
     const step = (words: string, to?: Visit) => el("button.word", { type: "button", "data-key": words, "aria-disabled": to ? null : "true", onclick: () => to && open(to) }, el("span", null, words));
     fill(words, ["one", visit.key, newer?.key, older?.key, again], () => [
       again && el("button.word.again", { type: "button", "data-key": "again", onclick: () => sheet.toggle() }, el("span", null, label.textContent)),

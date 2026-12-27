@@ -8,6 +8,9 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { madeUpProgress, madeUpStore, madeUpVisits } from "./made-up-visits.mjs";
+import { finds } from "../src/data/finds.ts";
+import { story as chapters } from "../src/data/story.ts";
+import { FIRST, SURPRISES } from "../src/lib/first-island.ts";
 import { get, listen, makeChecks, openWindow, serverPart, serveSite, wordsInSight } from "./testing.mjs";
 
 const password = "only-for-this-test";
@@ -160,10 +163,10 @@ await check("Whoever is here stands on the road, drives on by themselves and com
   await picture("live");
 });
 
-/** The first visit of the diary with a drive, and what is known about it. Whoever read the story has a small drawing there too. */
-async function oneDrive() {
+/** The first visit of the diary with a drive on this island, and what is known about it. Whoever read the story has a small drawing there too. */
+async function oneDrive(is = ({ v, way }) => way && v === 2) {
   const keys = await page.locator(".visit:not([data-here])").evaluateAll(list => list.map(visit => visit.dataset.key));
-  const row = keys.map(key => visits.find(({ id }) => id === key)).find(({ trip }) => trip?.way);
+  const row = keys.map(key => visits.find(({ id }) => id === key)).find(({ trip }) => trip && is(trip));
   return { visit: page.locator(`.visit[data-key="${row.id}"]`), row };
 }
 await check("A visit opens with all that is known about it, and closes again, with the keyboard alone", async () => {
@@ -197,6 +200,41 @@ await check("A visit opens with all that is known about it, and closes again, wi
   assert.equal(new URL(page.url()).hash, "");
 });
 
+/** Opens a visit and reads what is said about it. */
+async function readOne(is) {
+  const { visit, row } = await oneDrive(is);
+  await visit.click();
+  await page.locator(".sheet[data-one] h2").waitFor();
+  const plain = async what => (await words(what)).replaceAll("\u00a0", " "), told = { ...row, story: await plain(".telling .story"), facts: await plain(".facts"), note: await plain(".foot > p"), lines: await visit.locator(".stamp path").count() };
+  await page.keyboard.press("Escape");
+  await page.locator(".sheet:not([data-one])").waitFor();
+  return told;
+}
+await check("A drive tells its chapters, the places off the road that it found, and its stamps", async () => {
+  await open();
+  const { trip: { reached, found }, story, facts } = await readOne(({ v, found }) => v === 2 && found?.length > 1), name = id => finds.find(find => find.id === id).name;
+  for (const [id] of reached) assert.ok(facts.includes(chapters.find(chapter => chapter.id === id).place), `${id} is missing in: ${facts}`);
+  for (const id of found) assert.ok(facts.includes(name(id)), `${name(id)} is missing in: ${facts}`);
+  assert.ok(facts.includes(`${reached.length + found.length} of ${chapters.length + finds.length}`), facts);
+  assert.match(story, new RegExp(`found ${found.length} places off the road`));
+  assert.match(await words("#beside"), /drives found a place off the road/);
+});
+
+await check("A drive on the first island is told in the names that things had there", async () => {
+  await page.locator(".bar .spans button", { hasText: "30 days" }).click();
+  const more = page.locator("[data-key=more]");
+  while (await more.count()) await more.click();
+  const { trip: { reached, finds }, story, facts, note, lines } = await readOne(({ v, way, finds }) => v === 1 && way && finds);
+  assert.match(story, /(as far as|a few meters|all the way to the top).* (on|of) the first island/);
+  for (const [id] of reached) assert.ok(facts.includes(FIRST.find(place => place.id === id).place), `${id} is missing in: ${facts}`);
+  for (const id of finds) assert.ok(facts.includes(SURPRISES[id]), `${id} is missing in: ${facts}`);
+  assert.doesNotMatch(facts, /Stamps/);
+  assert.match(note, /first island/);
+  assert.equal(lines, 3, "its coast, its road and the drive");
+  assert.match(await words("#before"), /The first island[^]*Graph paper[^]*Marathon[^]*Top/);
+  await picture("first");
+});
+
 await check("With less motion a drive is there at once", async () => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open();
@@ -222,7 +260,7 @@ await check("Times, places, countries, links, days and browsers can be picked, a
   assert.match(await picked(), /Finland/, "it is still picked after a reload");
   await page.locator(".bar .picked button").click();
   assert.equal(await picked(), "Everybody");
-  for (const [press, said] of [["#road li:nth-child(3) > button", /Got to Marketplace/], ["#ways .bars button >> nth=0", /./], ["#times .days button[data-chosen] >> nth=-1", /\w{3}, \w+ \d+/], ["#runs .browsers li button >> nth=0", / on /], ["#finds .bars button >> nth=0", /“Then .+”/], ["#ways .phrase >> nth=0", /First time/]]) {
+  for (const [press, said] of [["#road li:nth-child(3) > button", /Got to Marketplace/], ["#ways .bars button >> nth=0", /./], ["#times .days button[data-chosen] >> nth=-1", /\w{3}, \w+ \d+/], ["#runs .browsers li button >> nth=0", / on /], ["#finds .bars button >> nth=0", /“.+”/], ["#beside .bars button >> nth=0", /Found the /], ["#before li:nth-child(6) > button", /On the first island[^]*Got to Finland/], ["#ways .phrase >> nth=0", /First time/]]) {
     await page.locator(press).click();
     assert.match(await picked(), said);
     await page.locator(".bar .picked button").first().click();
