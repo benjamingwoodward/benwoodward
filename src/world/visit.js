@@ -8,6 +8,7 @@
 //
 // The island itself is a drawing too, and looks just like the one on the sheet when it takes its place. Paint comes only where somebody drives.
 import { opening, START } from '../data/chapters.ts';
+import { finds } from '../data/finds.ts';
 import { makeArrival } from './arrival.js';
 import { across, down, shotOf } from './flights.js';
 import { LANE } from './island.js';
@@ -191,7 +192,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     const { auto, camera, car, overview } = island, air = inAir();
     auto.stop();
     arrival.leave();
-    island.goTo(story.find(chapter => chapter.id === id), home ? START : undefined);
+    const off = finds.find(find => find.id === id), chapter = story.find(chapter => chapter.id === (off?.chapter ?? id));          // a place off the road: to the road beside it
+    island.goTo(chapter, home ? START : off && island.road.nearest(off.at[0], off.at[2], chapter.s).s);
     beats.clear();
     fly(air ? down(overview.view, car) : across(shotOf(camera), car), itself);
   }
@@ -444,7 +446,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (state === 'end' && (over += dt) > STAYS && !risen) rise();
       if (state === 'end' && over > (calm ? STAYS : DRAWS)) island.look.next();
 
-      hud.where(at.s);
+      hud.where(at.s, at.on);
       if (charted) hud.car(car.x, car.z, car.yaw, car.y);
       if (now !== age) hud.age(age = now);
 

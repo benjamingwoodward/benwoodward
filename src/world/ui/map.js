@@ -1,62 +1,116 @@
-// The map: the drawing of the island, which part of the road was driven, which places were reached, and where the car is. Whoever points at a place sees its part of the sentence, and the other
-// way round. A press on either of them drives there.
-import { onPaper, VIEWS } from './air.js';
+// The map: the island as a drawing on paper. It begins in pencil. The road is inked where somebody has driven, and a place with everything that stands there as soon as it has a stamp in the passport.
+// What is new since the last look is drawn in front of one's eyes. Whoever points at a place sees its part of the sentence, and the other way round. A press on either of them drives there.
+// Places off the road are only on the map when somebody has found them. After the end of the road a small pencil cross stands at the others.
+import { finds } from '../../data/finds.ts';
+import { chapters } from '../../data/chapters.ts';
+import { passport } from '../passport.js';
 import { chapterAt, story } from '../story.js';
+import { onPaper, VIEWS } from './air.js';
+import { onLine, widthOf } from './lettering.js';
 
 const STEP = 3;                                        // meters of road between two points of its middle line, as in scripts/draw-island.mjs
+const LEAP = 12;                                       // meters between two pictures: more than that nobody drives, so the car was put there
 const NEAR = 44;                                       // pixels around a point in which it is meant. Some lie closer to each other than that, and then the next one counts
 const CLOSE = 1.2;                                     // a point closer to the car than that lies under its mark, in hundredths of the width of the plan
-const LONG = 9;                                        // letters of a long name, see ui/map.css
 const FADE = 40;                                       // pixels in which the sentence fades where it goes on
+const DRAWS = 900;                                     // milliseconds until the new part of the road is drawn, as in ui/map.css
+const LETTER = { place: 8.6, find: 6.6, years: 6.4 }, LINE = 5.5, EM = 16;                       // how high the letters are, and how much air is between two lines, in pixels of a usual window
+const USUAL = 2.9;                                     // decimeters of the island in one pixel of a usual window
+/** On which side of its point a name stands, and how many pixels farther to the right and down, on the wide sheet. On the tall one a name only comes when somebody points at it, and stands above. */
+const SIDES = {
+  harbor: ['below', 6, 2], workshop: ['right'], market: ['right'], arctic: ['left', 0, 6], mountains: ['above'], crossroads: ['right'], desert: ['above'], hackathon: ['above'], city: ['right'], observatory: ['right', 0, 9],
+  telescope: ['left', 0, -2], notebook: ['left'],
+};
+const known = new Map([...chapters.map(({ id, place, years }) => [id, { id, name: place, years }]), ...finds.map(({ id, name, at, chapter }) => [id, { id, name, at, chapter }])]);
+
+/** A name in the letters of the draftsman, on a little paper of its own, so that no line of the drawing runs through it. */
+function lettered({ name, years }, [side, x = 0, y = 0], size) {
+  const align = { left: 1, right: 0 }[side] ?? .5, words = [[name.toUpperCase(), size, ''], ...(years ? [[years.toUpperCase(), LETTER.years, 'years']] : [])], wide = Math.max(...words.map(([text, size]) => widthOf(text, size)));
+  let foot = 0;
+  const lines = words.map(([text, size, kind]) => { foot += size; const d = onLine(text, { x: align * wide, y: foot, size, align }); foot += LINE; return `<g class="${kind}"><path class="under" d="${d}"/><path d="${d}"/></g>`; });
+  return `<svg class="label" data-side="${side}" viewBox="0 0 ${wide.toFixed(1)} ${size}" style="width:${(wide / EM).toFixed(3)}em;height:${size / EM}em;--x:${x / EM}em;--y:${y / EM}em">${lines.join('')}</svg>`;
+}
+
+const isOver = () => passport.has(story.at(-1).id);         // has somebody been at the end of the road?
 
 /** line: how far the car is, see line.js. early(event) says that a press does not count yet, see hud.js. */
 export function makeMap(hud, { line, early } = {}) {
-  const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), tale = chart.querySelector('.tale'), title = chart.querySelector('.name'), mark = chart.querySelector('.mark');
-  const parts = [...tale.querySelectorAll('[data-jump]')], names = {};
+  const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), tale = chart.querySelector('.tale'), beside = chart.querySelector('.beside'), mark = chart.querySelector('.mark');
+  const parts = [...tale.querySelectorAll('[data-jump]')];
   const plans = [...chart.querySelectorAll('.view')].map(sheet => {
-    const numbers = sheet.dataset.way.split(' ').map(Number), points = [...sheet.querySelectorAll('.point')];
-    for (const { dataset } of points) names[dataset.jump] = dataset.place;
-    return { sheet, points, view: VIEWS[sheet.classList.contains('tall') ? 'tall' : 'wide'], box: sheet.querySelector('svg').viewBox.baseVal, driven: sheet.querySelector('.driven'), here: sheet.querySelector('.here'), way: Array.from({ length: numbers.length / 2 }, (_, i) => numbers.slice(i * 2, i * 2 + 2)) };
+    const numbers = sheet.dataset.way.split(' ').map(Number), of = name => sheet.querySelector(name), tall = sheet.classList.contains('tall');
+    return { sheet, tall, view: VIEWS[tall ? 'tall' : 'wide'], points: [...sheet.querySelectorAll('.point')], box: of('svg').viewBox.baseVal, planned: of('.planned'), bed: of('.bed'), driven: of('.driven'), fresh: of('.fresh'), here: of('.here'), way: Array.from({ length: numbers.length / 2 }, (_, i) => numbers.slice(i * 2, i * 2 + 2)) };
   });
+  const [{ way: { length } }] = plans, been = new Uint8Array(length), seen = new Uint8Array(length), inked = new Set();          // the road in steps: where somebody has driven, and what the map has shown of that. And the places that it has shown in ink
   const shown = () => plans.find(({ sheet }) => sheet.clientHeight) ?? plans[0];
   /** The drawing is a file of its own, because nobody needs it before the drive. Without it the map still has the road and the places. */
   async function fetchLines(plan) {
     if (plan.asked) return;
     plan.asked = true;
     try {
-      const answer = await fetch(`/island/lines-${plan.view === VIEWS.tall ? 'tall' : 'wide'}.svg`);
+      const answer = await fetch(`/island/map-${plan.tall ? 'tall' : 'wide'}.svg`);
       if (!answer.ok) throw new Error(answer.status);
       const drawing = new DOMParser().parseFromString(await answer.text(), 'image/svg+xml').documentElement;
       plan.sheet.querySelector('.sheet').replaceChildren(...drawing.childNodes);
+      if (isOpen) ink();
     } catch { plan.asked = false; }                    // the next time that the map is opened there is another try
   }
-  let isOpen = false;
-  let car = [0, 2, 0], at = 0, drawn = 0;              // where the car is, in meters: on the island, along the road, and up to where the road is white already
+  let isOpen = false, last = -1;                       // last: the step of the road where the car was in the last picture
+  let car = [0, 2, 0], at = 0;                         // where the car is, in meters: on the island, and along the road
   let here = '', lit = null;                           // the place that the car is at, and the one that somebody points at
 
   // ---------------------------------------------------------------- the plan
 
-  /** The road from the start to the car. */
+  /** The parts of the road for which is(step) is true, as path data. */
+  const roadOf = (way, is) => { let d = '', on = false; way.forEach((spot, i) => { const now = is(i); if (now) d += `${on ? 'L' : 'M'}${spot.join(' ')}`; on = now; }); return d; };
+  /** The road that was driven. What nobody has seen on the map yet is drawn now. */
   function fill() {
-    drawn = at;
-    for (const { driven, way } of plans) {
-      const i = Math.min(at / STEP, way.length - 1.001), k = Math.floor(i), tip = way[k].map((v, axis) => +(v + (way[k + 1][axis] - v) * (i - k)).toFixed(1));
-      driven.setAttribute('d', `M${[...way.slice(0, k + 1), tip].map(spot => spot.join(' ')).join('L')}`);
+    for (const { planned, bed, driven, fresh, way } of plans) {
+      const old = i => !!seen[i], is = i => !!been[i], next = i => is(i) && (!old(i) || !old(i - 1) && is(i - 1) || !old(i + 1) && is(i + 1));
+      if (!planned.hasAttribute('d')) planned.setAttribute('d', roadOf(way, () => true));
+      bed.setAttribute('d', roadOf(way, is));
+      driven.setAttribute('d', roadOf(way, old));
+      fresh.setAttribute('d', roadOf(way, next));
     }
   }
+  /** Everything that stands at a place is inked when it has its stamp, and the places that have been found come onto the map. */
+  function ink() {
+    const list = finds.filter(({ id }) => passport.has(id) || isOver());
+    for (const { sheet, points, view, box, tall } of plans) {
+      for (const point of points) {
+        const { jump: id } = point.dataset, place = known.get(id);
+        if (!point.firstChild) point.innerHTML = lettered(place, tall ? ['above'] : SIDES[id] ?? ['right'], place.at ? LETTER.find : LETTER.place);
+        point.classList.toggle('reached', passport.has(id));
+      }
+      for (const { id, at: [x, y, z] } of list) {
+        if (sheet.querySelector(`[data-find="${id}"]`)?.hasAttribute('data-jump') === passport.has(id)) continue;
+        sheet.querySelector(`[data-find="${id}"]`)?.remove();
+        const point = document.createElement(passport.has(id) ? 'button' : 'i'), [a, b] = onPaper([x, y, z], view);
+        point.className = passport.has(id) ? 'point reached find' : 'cross';
+        point.dataset.find = id;
+        Object.assign(point.style, { left: `${((a * 10 - box.x) / box.width * 100).toFixed(2)}%`, top: `${((b * 10 - box.y) / box.height * 100).toFixed(2)}%` });
+        if (passport.has(id)) { Object.assign(point, { type: 'button', tabIndex: -1, innerHTML: lettered(known.get(id), tall ? ['above'] : SIDES[id] ?? ['right'], LETTER.find) }); point.dataset.jump = id; points.push(point); }
+        sheet.querySelector('.here').before(point);
+      }
+      for (const place of sheet.querySelectorAll('[data-place]')) {
+        const id = place.dataset.place, has = passport.has(id);
+        place.toggleAttribute('data-inked', has);
+        place.toggleAttribute('data-fresh', has && !inked.has(id));
+      }
+    }
+    // for everybody who hears the map, or goes through it with the keys
+    for (const { id, name } of finds) if (passport.has(id) && !beside.querySelector(`[data-jump="${id}"]`)) beside.insertAdjacentHTML('beforeend', `<button type="button" data-jump="${id}">${name}</button> `);
+  }
+  /** Where a point is on its sheet, in hundredths. */
+  const spotOf = ({ style }) => [parseFloat(style.left), parseFloat(style.top)];
   /** The mark is where the car is, or exactly on the point of its place. A point that would lie under it gives way. */
   function point(place) {
     for (const { here: dot, points, view, box } of plans) {
-      const [a, b] = onPaper(car, view), at = points.find(({ dataset }) => dataset.jump === place)?.style, x = at ? parseFloat(at.left) : (a * 10 - box.x) / box.width * 100, y = at ? parseFloat(at.top) : (b * 10 - box.y) / box.height * 100;
+      const [a, b] = onPaper(car, view), stands = points.find(({ dataset }) => dataset.jump === place), [x, y] = stands ? spotOf(stands) : [(a * 10 - box.x) / box.width * 100, (b * 10 - box.y) / box.height * 100];
       dot.style.left = `${x.toFixed(2)}%`;
       dot.style.top = `${y.toFixed(2)}%`;
-      for (const { classList, style } of points) classList.toggle('taken', Math.hypot(parseFloat(style.left) - x, (parseFloat(style.top) - y) * box.height / box.width) < CLOSE);
+      for (const each of points) { const [px, py] = spotOf(each); each.classList.toggle('taken', Math.hypot(px - x, (py - y) * box.height / box.width) < CLOSE); }
     }
-  }
-  /** The name of a place, in large letters. The longest ones are set a little smaller, or they would touch the disc. */
-  function name(id) {
-    title.textContent = names[id];
-    title.toggleAttribute('data-long', names[id].length > LONG);
   }
   /** The part of the sentence that belongs to this stretch of the road. On the first one it has not begun yet. */
   function stand() {
@@ -65,7 +119,6 @@ export function makeMap(hud, { line, early } = {}) {
     here = id;
     for (const part of parts) if (part.dataset.jump === id) { part.setAttribute('aria-current', 'location'); part.append(mark); } else part.removeAttribute('aria-current');
     mark.hidden = !parts.some(part => part.contains(mark) && part.dataset.jump === id);
-    if (!lit) name(id);
   }
 
   /** s: the car is so many meters from the start. While it stands at a place it is right there, so that mark, point and road meet. */
@@ -74,7 +127,6 @@ export function makeMap(hud, { line, early } = {}) {
     at = story.find(({ id }) => id === place)?.s ?? s;
     point(place);
     stand();
-    if (Math.abs(at - drawn) > 1) fill();
   }
 
   // ---------------------------------------------------------------- pointing at a place
@@ -84,19 +136,18 @@ export function makeMap(hud, { line, early } = {}) {
     if (id === lit) return;
     lit = id;
     for (const each of chart.querySelectorAll('[data-jump]')) each.toggleAttribute('data-lit', each.dataset.jump === id);
-    name(id ?? here);
   }
   /** The place that is meant by this spot of the window, or null. */
   function nearest({ clientX, clientY }) {
     const { sheet, points } = shown(), { left, top, width, height } = sheet.getBoundingClientRect();
-    const [best] = points.map(({ dataset, style }) => ({ id: dataset.jump, away: Math.hypot(left + parseFloat(style.left) / 100 * width - clientX, top + parseFloat(style.top) / 100 * height - clientY) })).sort((a, b) => a.away - b.away);
+    const [best] = points.map(point => { const [x, y] = spotOf(point); return { id: point.dataset.jump, away: Math.hypot(left + x / 100 * width - clientX, top + y / 100 * height - clientY) }; }).sort((a, b) => a.away - b.away);
     return best.away < NEAR ? best.id : null;
   }
   // The points are far smaller than a fingertip. So a finger that lies on the plan shows which place it means, may slide on to another one, and drives there when it lifts.
   let pressed = false;
   const aim = event => { const id = nearest(event); light(id); island.toggleAttribute('data-near', !!id); };
   island.addEventListener('pointerdown', event => { pressed = event.isPrimary && event.button === 0 && !early(event); if (pressed) aim(event); });
-  island.addEventListener('pointermove', event => { if (event.isPrimary) aim(event); });
+  island.addEventListener('pointermove', event => { if (event.isPrimary && (event.movementX !== 0 || event.movementY !== 0)) aim(event); });          // a mouse that lies still while the map comes points at nothing
   island.addEventListener('pointerup', event => {
     const id = pressed && nearest(event);
     pressed = false;
@@ -106,9 +157,11 @@ export function makeMap(hud, { line, early } = {}) {
   island.addEventListener('touchend', event => { if (event.cancelable) event.preventDefault(); });          // or the same tap would also press what lies under the map. After a slide nothing is pressed anyway
   for (const type of ['pointerleave', 'pointercancel']) island.addEventListener(type, () => { pressed = false; light(null); });
   const placeOf = ({ target }) => target.closest('[data-jump]')?.dataset.jump ?? null;
-  for (const type of ['pointerover', 'focusin']) tale.addEventListener(type, event => light(placeOf(event)));
-  for (const type of ['pointerleave', 'focusout']) tale.addEventListener(type, () => light(null));
-  tale.addEventListener('click', event => event.preventDefault());          // the same links lead to the written story where nobody can drive
+  for (const list of [tale, beside]) {
+    for (const type of ['pointerover', 'focusin']) list.addEventListener(type, event => light(placeOf(event)));
+    for (const type of ['pointerleave', 'focusout']) list.addEventListener(type, () => light(null));
+    list.addEventListener('click', event => event.preventDefault());          // the same links lead to the written story where nobody can drive
+  }
 
   /** Where the sentence has not enough room it scrolls, and fades on the side where there is more. */
   const more = () => {
@@ -119,17 +172,31 @@ export function makeMap(hud, { line, early } = {}) {
   };
   tale.addEventListener('scroll', more, { passive: true });
 
-  /** The lines are as wide as on the first screen, and the road is 3 pixels wide. */
+  /** The lines have the same width on every sheet, however large it is. */
   function measure() {
     if (chart.hidden) return;
     const { sheet, box } = shown(), pixel = box.height / sheet.clientHeight;          // how much of the island is one pixel, in decimeters
-    sheet.style.setProperty('--pen', Math.max(1.1, .85 * pixel).toFixed(3));
     sheet.style.setProperty('--pixel', pixel.toFixed(3));
+    sheet.style.setProperty('--fine', Math.min(Math.max((USUAL / pixel) ** .36, .6), 1).toFixed(3));          // on a small sheet everything is a little finer, or the houses would be blots
     sheet.toggleAttribute('data-sized', true);
     more();
   }
+  /** What the map has shown once is not new any more. */
+  let shows = 0;
+  function show() {
+    seen.set(been);
+    for (const id of known.keys()) if (passport.has(id)) inked.add(id);
+  }
 
   return {
+    /** Call it with every picture. s: meters along the road. on: is the car on it? Else it has not been driven. */
+    ride(s, on = true) {
+      const step = on ? Math.min(Math.round(s / STEP), length - 1) : -1;
+      if (step === last) return;
+      if (step >= 0) for (let i = last < 0 || Math.abs(step - last) * STEP > LEAP ? step : last; ; i += Math.sign(step - i)) { been[i] = 1; if (i === step) break; }
+      last = step;
+      if (isOpen) fill();
+    },
     /** Where the car is: x, y, z in meters. It is only told while the map is open. */
     car(x, z, yaw, y = 2) {
       if (Math.hypot(x - car[0], z - car[2]) < .1) return;
@@ -141,15 +208,23 @@ export function makeMap(hud, { line, early } = {}) {
     open(s) {
       isOpen = true;
       here = '';
-      drawn = -9;
       fetchLines(shown());
+      fill();
+      ink();
       follow(s);
       measure();
       tale.scrollTop = (parts.find(part => part.dataset.jump === here)?.offsetTop ?? 0) - tale.clientHeight / 2;
+      clearTimeout(shows);
+      shows = setTimeout(show, DRAWS);
     },
     close() { isOpen = false; light(null); },
+    /** To the next or the last place along the road, with the keys. Enter drives there. */
+    step(by) {
+      const all = [...parts, ...beside.children], now = all.findIndex(({ dataset }) => dataset.jump === (lit ?? here));
+      all[Math.min(Math.max(now + by, 0), all.length - 1)].focus({ preventScroll: true });
+    },
     measure() { measure(); if (isOpen) fetchLines(shown()); },
     /** Somebody drives, so the map will be wanted soon. */
-    prepare() { fetchLines(plans.find(({ view }) => (view === VIEWS.tall) === matchMedia('(orientation: portrait)').matches)); },
+    prepare() { fetchLines(plans.find(({ tall }) => tall === matchMedia('(orientation: portrait)').matches)); },
   };
 }

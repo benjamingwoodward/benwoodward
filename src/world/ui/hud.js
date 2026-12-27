@@ -137,8 +137,9 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   // ---------------------------------------------------------------- the way
 
   let here = null;
-  function where(s) {
+  function where(s, on) {
     line.where(s);
+    chart.ride(s, on);
     papers.where(s);
     const now = story.findIndex(({ to }) => s < to);
     if (now === here || !isOpen()) return;             // behind the drawing the island itself comes first

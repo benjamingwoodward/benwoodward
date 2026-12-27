@@ -8,7 +8,6 @@ import sharp from 'sharp';
 import { chapters } from '../src/data/chapters.ts';
 import { contour } from '../src/world/look/drawing/contour.js';
 import { plantsOf, sunkIn } from '../src/world/look/trees/planting.js';
-import { onArc, onLine } from '../src/world/ui/lettering.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { lengthOf, range, simplify } from './drawing/paper.mjs';
 import { drawSubject } from './drawing/subject.mjs';
@@ -49,7 +48,7 @@ async function load(name) {
 
 // ---------------------------------------------------------------- the shapes, in pixels as they are on a laptop
 
-const [FRAME, INNER, PICTURE, FOLDS, LETTERS] = [2.6, 1.1, 1.7, 1, 1.5], INSET = 7, CRUMB = 22, FEW = 11;       // how wide the lines are, how far the inner one lies inside the outer one, how long the way around something has to be that stands alone, and how many lines a part has at most in the drive
+const INSET = 7, CRUMB = 22, FEW = 11;       // how far the inner line lies inside the outer one, how long the way around something has to be that stands alone, and how many lines a part has at most in the drive
 const ellipse = (x, y, rx, ry) => `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0${-2 * rx} 0`;
 const box = (w, h, r, d) => r ? `M${d + r} ${d}h${w - 2 * (d + r)}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * (d + r)}a${r} ${r} 0 0 1${-r} ${r}h${2 * (d + r) - w}a${r} ${r} 0 0 1${-r}${-r}v${2 * (d + r) - h}a${r} ${r} 0 0 1 ${r}${-r}z` : `M${d} ${d}h${w - 2 * d}v${h - 2 * d}h${2 * d - w}z`;
 const poly = points => `M${points.map(p => p.map(v => +v.toFixed(1)).join(' ')).join('L')}z`;
