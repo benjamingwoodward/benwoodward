@@ -10,6 +10,7 @@ import { CORNER } from './shapes.js';
 import { PLACE } from './strokes.js';
 import { ALONG, LAP } from './survey.js';
 import { COAT } from './under.js';
+import { WET, WET_COAT } from './wet.js';
 
 const { long, loaded, soft, dry, dab, knife, flick, drop } = BRUSH;
 
@@ -121,10 +122,12 @@ void main() {
   }
   // color and light are those of O: the stroke may have moved since, and on a slope into the ground or under a wall
   float sun = sunAt(O, N); vec3 M = normalize(e.N + (q.xyz - .5) * (kind == SNOW ? .08 : road ? .14 : .26 - .09 * wall));
-  vec3 c = tone(fogged(mixed(color, P, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.), P)); vC = c;
+  vec3 c = mixed(color, P, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.); float wet = wetness(kind, e.road);
+  if (wet > .01) { float pool = puddle(p); wet *= mix(.4, 1., pool); c = c * (1. - .42 * wet) + mirroredOn(P, V, q, pool) * wet; }
+  c = tone(fogged(c, P)); vC = c;
   vC2 = kind == SNOW ? turnHue(c, (q.x - .5) * .2, 1.06) * (.95 + .09 * q.y)
     : road ? turnHue(c, (q.x - .5) * .3, 1.08) * (.92 + .16 * q.y) : turnHue(c, (q.x - .5) * (.5 - .17 * wall), 1.1) * (.86 + .28 * q.y + wall * .1 * (.5 - q.y));
-  relief(P, F, D, S, sun * smoothstep(-.05, .2, dot(N, uSun)), kind == SNOW ? .30 : .1, c);
+  relief(P, F, D, S, sun * smoothstep(-.05, .2, dot(N, uSun)), (kind == SNOW ? .30 : .1) + .5 * wet, c);
   vRelief *= vec4(1., flip, 1., flip); vDry = .30 + .28 * r.y + away * .5 + much * .4;
 }`;
 
@@ -150,7 +153,9 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
   float sun = sunOn(C + vec3(X.x, -dot(X.xz, N.xz) / max(N.y, .3), X.z) * along, N) * vSlow.x;
   vec3 a = richer(e.color, 1.12) * (e.kind == SNOW ? .90 : .74), M = normalize(e.N + (k.id.x - .5) * .16 * X + (k.id.y - .5) * .16 * Y);
   float h = embossed(k.slope, vStudio, X, Y, sun);
-  return tone(mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.) * vHaze.a + vHaze.rgb) * (1. + h * (h > 0. ? .4 : .32));
+  float wet = wetness(e.kind, e.road); vec3 c = mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.);
+  if (wet > .01) { float pool = puddle(C.xz); wet *= mix(.4, 1., pool); c = c * (1. - .42 * wet) + mirroredOn(C, normalize(cameraPosition - C), vec4(k.id, k.id.yx), pool) * wet; }
+  return tone(c * vHaze.a + vHaze.rgb) * (1. + h * (h > 0. ? .4 : .32));
 }
 void main() {
   vec3 N = normalize(vN), c = vec3(0.); vec2 p = vP.xz, dx = dFdx(p), dy = dFdy(p), size, d, o;
@@ -175,10 +180,10 @@ const SIZES = [.16, .32, .64, 1.28, 2.56];             // meters from one stroke
 export async function makeGround(kit) {
   const { stage, U, GLSL } = kit;
   const earth = await makeEarth(kit);
-  const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${STROKE}`,
+  const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${WET}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
   const under = new T.ShaderMaterial({
-    uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${UNDER}`,
+    uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${WET_COAT}${UNDER}`,
     vertexShader: GLSL.LIT + CORNERS,
   });
   const field = new Field(strokes, { sizes: SIZES, wide: .5, least: LEAST, low: 0, high: stage.ground.info.hhi, edge: stage.ground.info.size / 2, land: stage.ground });
