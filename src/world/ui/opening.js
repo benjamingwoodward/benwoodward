@@ -1,10 +1,10 @@
-// The opening. The page begins with a drawing that Ben made as a child. A pencil draws a line from there to the next sheet, where the plan of the island draws itself while the
-// island loads (components/world/Lead.astro). Then the island itself takes the place of its plan and looks just the same, so nobody sees it happen.
-import { LEAD, secondsUntil, toldAfter } from './telling.js';
+// The opening. The page begins with a drawing that Ben made as a child. It comes alive, and its bolt draws the plan of the island on the next sheet (alive/index.js). Or, in older browsers,
+// a pencil draws a line from there to the next sheet, where the plan draws itself while the island loads (components/world/Lead.astro has both). Then the island itself takes the place of its plan and looks just the same, so nobody sees it happen.
+import { secondsUntil, toldAfter } from './telling.js';
 
 const SLIDES = 1.9;                                    // seconds until the paper slides, as in drawing.css. Before that nobody sees the plan
 const SLOWEST = 1 / 1.8, HURRY = 1 / .9;               // shares of the plan per second at most: so long as the island loads, and once it waits
-const REST = 1.6, QUICK = .9;                          // seconds in which the pencil draws the rest of the road when the island is there: for all of it, and at least. Or for everybody who has pressed the button
+const REST = 1.6, QUICK = .9, SWIFT = .65;             // seconds in which the pencil draws the rest of the road when the island is there: for all of it, and at least. Or for everybody who has pressed the button. And where a light has run along the road already
 const FADE = 400;                                      // milliseconds in which the plan gives way, as in drawing.css
 const PEN = 1.1, THINNEST = .85;                       // how wide a line is: in decimeters of the island, and in pixels at least, as in ../look/drawing/sheet.js
 
@@ -22,7 +22,7 @@ export function makeOpening(section, hud, { reduced, clear }) {
   function together() {
     const all = hands(), time = Math.max(0, ...all.map(({ currentTime }) => currentTime));
     for (const hand of all) hand.currentTime = time;
-    return Math.max(time / 1000 - LEAD, 0);
+    return Math.max(time / 1000 - lead.long(), 0);
   }
 
   /** Draws on, a little with every frame, until the island is there and its plan is complete. */
@@ -34,8 +34,8 @@ export function makeOpening(section, hud, { reduced, clear }) {
     drawing.style.setProperty('--drawn', drawn.toFixed(4));
     if (live && told < 0) told = toldAfter(together());
     if (told >= 0) {
-      share = Math.min(share + (now - before) / 1000 / (hud.dataset.wish || reduced ? QUICK : Math.max(QUICK, REST * (1 - told))), 1);
-      for (const hand of hands()) hand.currentTime = 1000 * (LEAD + secondsUntil(told + (1 - told) * smooth(share)));
+      share = Math.min(share + (now - before) / 1000 / ('alive' in drawing.dataset ? SWIFT : hud.dataset.wish || reduced ? QUICK : Math.max(QUICK, REST * (1 - told))), 1);
+      for (const hand of hands()) hand.currentTime = 1000 * (lead.long() + secondsUntil(told + (1 - told) * smooth(share)));
     }
     if (share > .8) drawing.dataset.lifts = '';
     if (!timer && live && drawn >= 1 && (share >= 1 || reduced)) fade();

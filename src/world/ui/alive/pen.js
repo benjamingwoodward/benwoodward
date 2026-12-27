@@ -1,116 +1,164 @@
-// The hand of the opening: a camera over the sheet, and lines that are wide in front and thin far away. See index.js.
+// The hand of the opening: an eye over the sheet, and chalk lines that are wide in front and thin far away. See index.js.
 // The sheet lies flat: x goes to the right and y down, as on the page, and z stands up from it. One step is one pixel of the page.
 
-const { abs, cos, hypot, max, min, sin, sqrt } = Math;
+const { cos, floor, hypot, max, min, sin, sqrt } = Math;
+export const CHALK = '#cfe3ff', WARM = '#ffc766', HOT = '#fff1d0', EMBER = '#ff8a3a', LAND = '#2a62c8', PAPER = '#122a62';          // chalk and land as in ui/drawing.css, and the paper where something covers it
 export const clamp = (v, a = 0, b = 1) => min(max(v, a), b);
 export const mix = (a, b, t) => a + (b - a) * t;
 /** How much of the time from a to b has passed, from 0 to 1. */
 export const part = (t, a, b) => clamp((t - a) / (b - a));
 /** Begins and ends softly. */
 export const soft = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+/** Begins at once and ends softly, as a hand does that knows the line. */
+export const quick = t => 1 - (1 - clamp(t)) ** 2.2;
 /** Goes a little too far, and comes back. */
-export const over = t => { t = clamp(t) - 1; return 1 + t * t * (2.9 * t + 1.9); };
-/** Always the same chance for the same number, from 0 to 1. */
-export const chance = n => { n = sin(n * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+export const over = t => { t = clamp(t) - 1; return 1 + t * t * (2.7 * t + 1.7); };
+/** Any number from 0 to 1, but always the same one for the same n. */
+export const chance = n => { n = sin(n * 127.1 + 311.7) * 43758.5453; return n - floor(n); };
+/** From -1 to 1: goes up and down without a rule. corners: with corners, like a bolt. */
+export const rough = (w, seed, corners) => { const i = floor(w), u = w - i; return mix(chance(i + seed), chance(i + 1 + seed), corners ? u : soft(u)) * 2 - 1; };
 
-const NEAR = 6;                                        // nothing can be seen that is closer to the eye
-export let ctx, lens = 900;                            // lens: how far the eye is from the page when it sees it in its real size
+// ---------------------------------------------------------------- the eye
+
+const NEAR = 6;                                        // nothing can be seen that is closer to it
+export let ctx, lens = 900;                            // lens: how far away it is from the page when it sees it in its real size
 let cx = 0, cy = 0, ex, ey, ez, fx, fy, fz, rx, ry, ux, uy, uz;
 /** The last point that was put on the page, and how large things are there. */
 export let X = 0, Y = 0, K = 1;
 
 export function paper(context, middle, far) { ctx = context; [cx, cy] = middle; lens = far; }
-
-/** Looks at a point of the sheet, which then is in the middle. large: how large things are there. turn: from the upper edge of the sheet to the right. down: how far the eye looks down, a quarter of a circle is straight from above. */
+/** Looks at a point of the sheet, which then is in the middle. large: how large things are there. turn: from the upper edge of the sheet to the right. down: how far it looks down, a quarter of a circle is straight from above. */
 export function look(x, y, z, large, turn, down) {
   const s = sin(turn), c = cos(turn), flat = cos(down), steep = sin(down), away = lens / large;
   fx = s * flat; fy = -c * flat; fz = -steep; rx = c; ry = s; ux = s * steep; uy = -c * steep; uz = flat;
   ex = x - fx * away; ey = y - fy * away; ez = z - fz * away;
 }
-/** Where a point is on the page: X, Y, and K. Returns whether it is in front of the eye. */
+/** Finds out where a point is on the page: X, Y and K. Returns whether it is in front of the eye. */
 export function put(x, y, z) {
   x -= ex; y -= ey; z -= ez;
   const far = x * fx + y * fy + z * fz, k = lens / max(far, NEAR);
   X = cx + (x * rx + y * ry) * k; Y = cy - (x * ux + y * uy + z * uz) * k; K = k;
   return far > NEAR;
 }
-/** The eye itself, and where it looks on the ground. */
-export const eye = () => ({ x: ex, y: ey, z: ez, ahead: [fx, fy, fz], right: [rx, ry, 0], up: [ux, uy, uz], cx, cy });
+/** Where the eye is and what its directions are, for the squares. */
+export const eye = () => ({ x: ex, y: ey, z: ez, ahead: [fx, fy, fz], right: [rx, ry, 0], up: [ux, uy, uz], cx, cy, near: NEAR });
 
 // ---------------------------------------------------------------- lines
 
-/** A line that knows how long it is: points as x, y and z in turn, and for each of them how far it is from the beginning. */
+/** A line that knows how long it is. points: x, y and z in turn. way: how far each point is from the beginning. */
 export function line(points) {
   const p = Float32Array.from(points), way = new Float32Array(p.length / 3);
   for (let i = 1; i < way.length; i++) way[i] = way[i - 1] + hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2], p[i * 3 + 2] - p[i * 3 - 1]);
   return { p, way, long: way[way.length - 1] };
 }
+/** More points, so that no corners are left. Works for points with any number of values. */
+export function curve(points, count = 6) {
+  const last = points.length - 1, one = i => points[clamp(i, 0, last)];
+  return points.flatMap((p, i) => i === last ? [p] : Array.from({ length: count }, (_, k) => {
+    const t = k / count, [a, b, c] = [one(i - 1), one(i + 1), one(i + 2)];
+    return p.map((v, n) => v + .5 * t * (b[n] - a[n] + t * (2 * a[n] - 5 * v + 4 * b[n] - c[n] + t * (3 * (v - b[n]) + c[n] - a[n]))));
+  }));
+}
 
 const MOST = 4096, sx = new Float32Array(MOST), sy = new Float32Array(MOST), sw = new Float32Array(MOST);
-let count = 0;
-/** What has been collected becomes a band and belongs to the path. */
+let count = 0, widest = Infinity;
+/** The points so far become a band, which belongs to the path. */
 function close() {
   if (count > 1) {
-    let lx = 0, ly = 0;
-    const left = [];
+    const back = [];
     for (let i = 0; i < count; i++) {
-      const a = max(i - 1, 0), b = min(i + 1, count - 1);
-      let dx = sx[b] - sx[a], dy = sy[b] - sy[a];
-      const d = hypot(dx, dy) || 1;
-      lx = -dy / d * sw[i]; ly = dx / d * sw[i];
-      if (i) ctx.lineTo(sx[i] + lx, sy[i] + ly); else ctx.moveTo(sx[i] + lx, sy[i] + ly);
-      left.push(sx[i] - lx, sy[i] - ly);
+      const a = max(i - 1, 0), b = min(i + 1, count - 1), dx = sx[b] - sx[a], dy = sy[b] - sy[a], d = hypot(dx, dy) || 1, x = -dy / d * sw[i], y = dx / d * sw[i];
+      if (i) ctx.lineTo(sx[i] + x, sy[i] + y); else ctx.moveTo(sx[i] + x, sy[i] + y);
+      back.push(sx[i] - x, sy[i] - y);
     }
-    for (let i = left.length - 2; i >= 0; i -= 2) ctx.lineTo(left[i], left[i + 1]);
+    for (let i = back.length - 2; i >= 0; i -= 2) ctx.lineTo(back[i], back[i + 1]);
     ctx.closePath();
   }
   count = 0;
 }
-/** One more point of the band. */
 function add(x, y, z, half) {
-  if (z !== z || !put(x, y, z)) return close();
+  if (!put(x, y, z)) return close();
   if (count === MOST) close();
   if (count > 1) {                                     // at a sharp corner another band begins
-    const ax = sx[count - 1] - sx[count - 2], ay = sy[count - 1] - sy[count - 2], bx = X - sx[count - 1], by = Y - sy[count - 1];
-    if (ax * bx + ay * by < .35 * hypot(ax, ay) * hypot(bx, by)) { const [x0, y0, w0] = [sx[count - 1], sy[count - 1], sw[count - 1]]; close(); sx[0] = x0; sy[0] = y0; sw[0] = w0; count = 1; }
+    const l = count - 1, ax = sx[l] - sx[l - 1], ay = sy[l] - sy[l - 1], bx = X - sx[l], by = Y - sy[l];
+    if (ax * bx + ay * by < .3 * hypot(ax, ay) * hypot(bx, by)) { const x0 = sx[l], y0 = sy[l], w0 = sw[l]; close(); sx[0] = x0; sy[0] = y0; sw[0] = w0; count = 1; }
   }
-  sx[count] = X; sy[count] = Y; sw[count++] = max(half * K, .2);
+  sx[count] = X; sy[count] = Y; sw[count++] = clamp(half * K, .2, widest);
 }
-/** Adds a line to the path. wide: on the sheet. from, to: only this part of it. soft: over how much of it the chalk is set down and lifted. at: moves each point ([x, y, z], index). */
-export function band({ p, way, long }, wide, from = 0, to = long, gentle = 0) {
+/** Adds a line to the path. wide: on the sheet. from, to: only this part of it. hand: over how much of it the chalk is set down and lifted. Then its pressure is not even either. most: see free(). */
+export function band({ p, way, long }, wide, from = 0, to = long, hand = 0, most = Infinity) {
   to = min(to, long);
   if (to <= from) return;
-  const half = w => wide / 2 * (gentle ? mix(.35, 1, sqrt(clamp(min(w - from, to - w) / min(gentle, (to - from) / 2 + .01)))) : 1);
+  widest = most / 2;
+  const half = w => wide / 2 * (hand ? mix(.3, 1, sqrt(clamp(min(w - from, to - w) / min(hand, (to - from) / 2 + .01)))) * (1 + .2 * rough(w / 21, long)) : 1);
   const between = (i, w) => { const t = (w - way[i - 1]) / (way[i] - way[i - 1] || 1), k = i * 3; add(mix(p[k - 3], p[k], t), mix(p[k - 2], p[k + 1], t), mix(p[k - 1], p[k + 2], t), half(w)); };
-  for (let i = 0, n = way.length; i < n; i++) {
+  for (let i = 0; i < way.length; i++) {
     const w = way[i];
     if (i && way[i - 1] < from && w > from) between(i, from);
     if (w >= from && w <= to) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], half(w));
     if (w > to) { between(i, to); break; }
   }
-  close();
+  close(); widest = Infinity;
 }
-/** Adds a line from points that are only made now: each(add) calls add(x, y, z, half of the width). */
-export function free(each) { each(add); close(); }
+/** Adds a line whose points are only made now: each() calls the function that it gets with x, y, z and half of the width. most: so many pixels it is wide at most, even right in front of the eye. */
+export function free(each, most = Infinity) { widest = most / 2; each(add); close(); widest = Infinity; }
 
-/** Everything that draw() adds to the path gets one color. */
-export function fill(color, strong, draw) {
+/** The point of a line that is so far from its beginning. */
+export function spot({ p, way, long }, w) {
+  w = clamp(w, 0, long);
+  let i = 1; while (i < way.length - 1 && way[i] < w) i++;
+  const t = (w - way[i - 1]) / (way[i] - way[i - 1] || 1);
+  return [0, 1, 2].map(k => mix(p[i * 3 - 3 + k], p[i * 3 + k], t));
+}
+
+/** Everything that draw() adds to the path gets one color. light: what falls onto it, as a second color. */
+export function fill(color, strong, draw, light) {
   if (strong < .004) return;
   ctx.globalAlpha = min(strong, 1); ctx.fillStyle = color; ctx.beginPath(); draw(); ctx.fill();
+  if (light) { ctx.fillStyle = light; ctx.fill(); }
 }
+/** A closed shape. */
+export function shape(points) { points.forEach((p, i) => { if (put(...p)) i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); }
+/** What draw() does adds light to what is there. */
+export function shining(draw) { ctx.globalCompositeOperation = 'lighter'; draw(); ctx.globalCompositeOperation = 'source-over'; }
 
-let spot;
-/** A soft light. */
-export function glow(x, y, z, large, strong, flat = 1, color = 0) {
+// ---------------------------------------------------------------- light and grain
+
+let spots, tile;
+/** A soft light. large: how far it reaches. flat: how high it is for its width. color: 0 warm, 1 almost white. */
+export function glow([x, y, z], large, strong, flat = 1, color = 0) {
   if (strong < .004 || !put(x, y, z)) return;
-  spot ||= ['255,199,102', '255,236,200', '150,190,255'].map(c => {
-    const small = new OffscreenCanvas(128, 128), g = small.getContext('2d'), light = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    for (let i = 0; i <= 8; i++) light.addColorStop(i / 8, `rgba(${c},${((1 - i / 8) ** 2.4).toFixed(3)})`);
+  spots ||= [[[255, 196, 104], [255, 112, 40]], [[255, 246, 226], [255, 190, 90]]].map(([inside, outside]) => {          // on blue paper a warm light has to become more red toward its edge, or it looks gray
+    const one = new OffscreenCanvas(128, 128), g = one.getContext('2d'), light = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 12; i++) light.addColorStop(i / 12, `rgba(${inside.map((v, k) => mix(v, outside[k], min(i / 7, 1)) | 0)},${((1 - i / 12) ** 2.4).toFixed(3)})`);
     g.fillStyle = light; g.fillRect(0, 0, 128, 128);
-    return small;
+    return one;
   });
   const r = large * K;
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = min(strong, 1);
-  ctx.drawImage(spot[color], X - r, Y - r * flat, 2 * r, 2 * r * flat);
-  ctx.globalCompositeOperation = 'source-over';
+  shining(() => { ctx.globalAlpha = min(strong, 1); ctx.drawImage(spots[color], X - r, Y - r * flat, 2 * r, 2 * r * flat); });
+}
+/** Sparks that fly off from a point and fall. since: seconds, fast: pixels per second. */
+export function sparks([x, y, z], since, count, fast, seed) {
+  if (since < 0 || since > .55) return;
+  shining(() => fill(HOT, 1 - since / .55, () => {
+    for (let i = 0; i < count; i++) {
+      const a = chance(seed + i) * 2 * Math.PI, v = fast * (.25 + .75 * chance(seed + i + .3)), up = fast * (.35 + .65 * chance(seed + i + .6)), at = s => [x + cos(a) * v * s, y + sin(a) * v * s, z + up * s - fast * 2.6 * s * s], b = at(since);
+      if (b[2] > 0) band(line([...at(max(since - .05, 0)), ...b]), 1.2 * (1 - since), 0, Infinity, 0, 2.5);
+    }
+  }));
+}
+/** Chalk never covers all of the paper: takes small holes out of what has been drawn. It is a little different twelve times a second, as if somebody drew every picture anew. */
+export function grain(t, [w, h], strong) {
+  if (strong < .02) return;
+  if (!tile) {
+    const size = 160, one = new OffscreenCanvas(size, size), g = one.getContext('2d'), dots = g.createImageData(size, size);
+    for (let i = 0; i < size * size; i++) { const c = Math.random(); dots.data[i * 4 + 3] = c < .5 ? 0 : c < .86 ? 110 * (c - .5) / .36 : 235; }
+    g.putImageData(dots, 0, 0);
+    tile = ctx.createPattern(one, 'repeat');
+  }
+  const n = floor(t * 12);
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = strong; ctx.fillStyle = tile;
+  ctx.translate(-160 * chance(n), -160 * chance(n + .5)); ctx.fillRect(0, 0, w + 160, h + 160);
+  ctx.restore();
 }

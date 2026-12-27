@@ -1,6 +1,6 @@
 // The lines of the page, as points. The page has them already as paths, see lib/pencil.ts and lib/lines.ts. So nothing has to be sent twice.
 
-const CURVE = 5;                                       // points on every piece of a curve
+const FINE = 9;                                        // so far apart are the points of a curve
 
 /** Reads a path with the steps M, m, L, l, c and s. Returns its lines, each as a list of [x, y]. */
 export function read(path) {
@@ -14,7 +14,8 @@ export function read(path) {
     if (step === 'c' || step === 's') {
       if (step === 's') n.unshift(hx, hy);          // the first handle mirrors the last one of the curve before
       const [a, b, c, d, e, f] = n;
-      for (let i = 1; i <= CURVE; i++) { const t = i / CURVE, u = 1 - t, p = 3 * u * u * t, q = 3 * u * t * t, r = t * t * t; one.push([x + p * a + q * c + r * e, y + p * b + q * d + r * f]); }
+      const count = Math.min(Math.max(Math.ceil(Math.hypot(e, f) / FINE), 2), 6);
+      for (let i = 1; i <= count; i++) { const t = i / count, u = 1 - t, p = 3 * u * u * t, q = 3 * u * t * t, r = t * t * t; one.push([x + p * a + q * c + r * e, y + p * b + q * d + r * f]); }
       x += e; y += f; hx = e - c; hy = f - d;
     }
   }

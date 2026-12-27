@@ -1,44 +1,58 @@
-// The bolt: from the machine down to the paper, over it to the next sheet, and there along the road.
-import { band, chance, clamp, ctx, fill, free, glow, line, mix, part, soft } from './pen.js';
-import { HOT, WARM } from './machine.js';
+// The bolt: from the machine down to the paper, over it to the next sheet, and there into the road. Behind it lies the white line of the page, see components/world/Lead.astro.
+import { EMBER, HOT, K, WARM, band, chance, clamp, fill, free, glow, line, mix, part, put, quick, rough, shining, soft, sparks } from './pen.js';
+import { lit } from './sheet.js';
 import { FIRES, LANDS } from './times.js';
 
-const { abs, exp, floor, max, min, sin } = Math;
-/** Uneven, but without a jump: the same for the same number. */
-const rough = (w, seed) => { const i = floor(w), u = w - i; return mix(chance(i + seed), chance(i + 1 + seed), u) * 2 - 1; };
-const jag = (w, seed) => rough(w / 60, seed) + .6 * rough(w / 26, seed + 71) + .35 * rough(w / 11, seed + 139);
+const { cos, exp, floor, max, min, PI, sin } = Math;
+const jag = (w, seed) => rough(w / 62, seed, true) + .55 * rough(w / 27, seed + 71, true) + .3 * rough(w / 11, seed + 139, true);
 
-/** white: the line that it leaves on the paper, up to the road. strike: where it hits. */
-export function makeBolt(white, strike) {
-  const trace = line([[-4000, white[0][1]], ...white].flatMap(p => [...p, 0]));
-  let muzzle = null;
-  return (t, from, { large, unit }) => {
-    muzzle = from ?? muzzle ?? [strike[0] - 900, strike[1], 100];
-    const head = flash(t, muzzle, strike, unit), far = trace.long - (strike[0] - muzzle[0]);
-    if (t > FIRES) { ctx.globalAlpha = 1; fill('#fff', 1, () => band(trace, 3, far + 60, t > LANDS ? trace.long : far + head)); }
+/** bend: the last points of the white line, from the level part of it into the road. strike: where it hits. */
+export function makeBolt(bend, strike, foot) {
+  const trace = line([[foot[0] + 330, bend[0][1]], ...bend].flatMap(p => [...p, 0])), rays = Array.from({ length: 13 }, (_, i) => [i / 13 * 2 * PI + .3 * chance(i), mix(.45, 1, chance(i + .5))]);
+  let muzzle = [foot[0], foot[1], 140];
+
+  /** t: the time. from: where the muzzle is now. unit: 1 in a large window. Returns a function that adds the light, as the others do. */
+  return (t, from, unit) => {
+    if (from) muzzle = from;
+    const far = strike[0] - muzzle[0], u = part(t, FIRES, LANDS), head = far * mix(u, soft(u), .3), since = t - LANDS;
+    if (t < FIRES) return null;
+    const drawn = t < LANDS ? head - 330 : trace.long;
+    fill('#fff', 1, () => band(trace, 3, 0, drawn, 0, 5)); fill(WARM, exp(-max(since, 0) * 7), () => band(trace, 3, drawn - 260, drawn, 200, 5));
+    return since < .55 && (() => light(t, far, u, head, since, unit));
   };
-}
 
-/** Returns how far its head has come. t: the time. */
-function flash(t, muzzle, strike, wide) {
-  const far = strike[0] - muzzle[0], u = part(t, FIRES, LANDS), head = far * mix(u, soft(u), .35), since = t - LANDS;
-  if (t < FIRES || since > .3) return 0;
-  const seed = floor(t * 26) * 17, tail = max(0, head - far * mix(.55, .4, u)) + (since > 0 ? far * .4 * soft(since / .2) : 0), gone = since > 0 ? exp(-since * 9) : 1;
-  const at = w => { const fall = soft(w / 300), low = soft((far - w) / 160); return [muzzle[0] + w, muzzle[1] + (strike[1] - muzzle[1]) * soft((w - far + 60) / 60), mix(muzzle[2], 24, fall) * low + 2]; };
-  const calm = w => min(w / 40, 1) * min((far - w) / 30 + .1, 1);
-  const jagged = (add, half, from, to, amp) => { for (let w = from; w < to + 9; w += 9) { const s = min(w, to), [x, y, z] = at(s), a = amp * calm(s), fade = clamp((s - from) / 160 + .15); add(x, y + jag(s, seed) * a, max(z + jag(s + 500, seed + 9) * a, 1), half * fade); } };
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [w, s, c] of [[34, .1, WARM], [13, .22, WARM], [5, .8, WARM], [2.2, 1, HOT]]) fill(c, s * gone, () => {
-    free(add => jagged(add, wide * w / 2, tail, head, 15));
-    for (let k = floor(tail / 90) + 1; k * 90 < head; k++) {          // some of it finds another way down
-      const b = seed + k * 31, w0 = k * 90 - 40 * chance(b), side = chance(b + 1) < .5 ? -1 : 1, long = 40 + 90 * chance(b + 2), [x, y, z] = at(w0);
-      if (chance(b + 3) < .45 || w > 20) continue;
-      free(add => { for (let i = 0; i <= 6; i++) { const q = i / 6; add(x + long * q * .8 + 7 * rough(i, b), y + side * long * q * .7 + 9 * rough(i * 1.7, b + 5) + jag(w0, seed) * 15, max(z * (1 - q) + 6 * rough(i, b + 9) * (1 - q), .5), wide * w / 4 * (1 - q * .8)); } });
+  function light(t, far, u, head, since, unit) {
+    const seed = floor(t * 28) * 17, tail = since > 0 ? far * mix(.6, 1, quick(since / .16)) : max(0, head - far * mix(.6, .42, u)), gone = since > 0 ? exp(-since * 11) : 1;
+    // it falls down to the paper, runs low over it, and strikes
+    const at = w => { const low = soft((far - w) / 150); return [muzzle[0] + w, muzzle[1] + (strike[1] - muzzle[1]) * soft((w - far + 70) / 70), mix(muzzle[2], 26, soft(w / 320)) * low + 1]; };
+    const point = (w, seed, much) => { const [x, y, z] = at(w), a = much * min(w / 40, 1) * clamp((far - w) / 40 + .06); return [x, y + jag(w, seed) * a, max(z + jag(w + 500, seed + 9) * a * .8, 1)]; };
+    const arc = (half, seed, much, most) => free(add => { for (let w = tail; w < head + 7; w += 7) { const s = min(w, head); add(...point(s, seed, much), half * clamp((s - tail) / 130 + .1)); } }, most);
+    const forks = (half, most) => {                    // some of it finds another way down
+      for (let k = floor(tail / 74) + 1; k * 74 < head; k++) {
+        const b = seed + k * 31, w0 = k * 74 - 40 * chance(b), side = chance(b + 1) < .5 ? -1 : 1, long = 50 + 110 * chance(b + 2);
+        if (chance(b + 3) < .4) continue;
+        const [x, y, z] = point(max(w0, 0), seed, 17);
+        free(add => { for (let i = 0; i <= 8; i++) { const q = i / 8; add(x + long * q * .9, y + side * long * q * .75 + 22 * q * rough(i, b, true), max(z * (1 - q * q) + 8 * rough(i, b + 9, true) * q * (1 - q), .5), half * (1 - q * .85)); } }, most);
+      }
+    };
+    if (tail < head && gone > .02) {
+      for (let i = 0; i < 9; i++) { const w = head - (head - tail) * i / 9, p = at(w); if (put(...p)) { const r = min(74, 190 / K); glow(p, r, .34 * gone * (1 - i / 11)); glow([p[0], p[1], 0], r * 1.7, .22 * gone * (1 - i / 11), .4); } }
+      shining(() => { fill(EMBER, .22 * gone, () => arc(8 * unit, seed, 17, 26)); fill(EMBER, .4 * gone, () => arc(4 * unit, seed, 17, 13)); });
+      fill(WARM, .8 * gone, () => { arc(.8 * unit, seed + 400, 30, 3); forks(1.5 * unit, 4); });
+      fill(WARM, gone, () => arc(2.4 * unit, seed, 17, 9));
+      fill('#fffaf0', gone, () => { arc(1.3 * unit, seed, 17, 5); forks(.7 * unit, 2); });
     }
-  });
-  ctx.globalCompositeOperation = 'source-over';
-  const [x, y, z] = at(head);
-  glow(x, y, z, 150, .5 * gone); glow(x, y, z, 46, .9 * gone, 1, 1);
-  for (let i = 1; i < 6; i++) glow(...at(max(head - i * 90, 0)).map((v, k) => k === 2 ? 0 : v), 120, .2 * gone * (1 - i / 6), .35);
-  return head;
+    const tip = at(head);
+    if (since < 0) { lit(tip, 230 * unit, .9); glow(tip, 60, 1, 1, 1); glow(tip, 170, .55); }
+
+    // the discharge and the strike: light, rays on the paper, and what flies off
+    glow(muzzle, 150, exp((FIRES - t) * 16), 1, 1); glow(muzzle, 380, .6 * exp((FIRES - t) * 10));
+    sparks(muzzle, t - FIRES, 18, 260 * unit, 40);
+    if (since >= 0) {
+      const dies = exp(-since * 9), place = [...strike, 0];
+      lit(place, 420 * unit * quick(since / .2), exp(-since * 6)); glow(place, 210 * unit, exp(-since * 14), .75, 1); glow(place, 330 * unit, .6 * dies, .7);
+      shining(() => fill(HOT, dies, () => { for (const [a, r] of rays) { const to = 190 * unit * r * quick(since / .13), from = to * mix(.25, .9, part(since, .05, .4)); band(line([strike[0] + cos(a) * from, strike[1] + sin(a) * from, .5, strike[0] + cos(a) * to, strike[1] + sin(a) * to, .5]), 3.4 * unit, 0, Infinity, 60); } }));
+      sparks(place, since, 34, 420 * unit, 90);
+    }
+  };
 }

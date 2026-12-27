@@ -1,16 +1,19 @@
 // When everything happens in the opening, in seconds, and how the view flies through it. See index.js.
-import { clamp, look, mix, soft } from './pen.js';
+import { clamp, look, mix, rough, soft } from './pen.js';
 
 export const STANDS = [1.0, 1.55];                     // the machine leaves the paper
-export const TOUCHES = 1.55;                           // the wire that the child has left open reaches the machine
-export const LIT = [1.6, 2.05];                        // the current runs from the battery through the coil
-export const FIRES = 2.3, LANDS = 2.98;                // the bolt leaves the machine, and strikes the next sheet
-export const RUNS = [LANDS, 3.95];                     // from there it runs along the road up to the summit
+export const TOUCHES = 1.6;                            // the wire that the child has left open reaches the machine
+export const FLOWS = [1.62, 1.92];                     // the current runs from the battery up to the coil
+export const LIGHTS = 1.86, EACH = .05;                // there the first ring lights up, and then one after another
+export const HOLDS = 2.14;                             // all of it glows and nothing else happens
+export const FIRES = 2.36, LANDS = 2.98;               // the bolt leaves the machine, and strikes the next sheet
+export const RUNS = [LANDS, 3.86];                     // from there it runs along the road up to the summit
+export const LIES = [3.72, 4.26];                      // the island, which has risen around the road, becomes flat again
 export const ENDS = 4.35;                              // everything lies as it does in the plan
 
-const QUARTER = Math.PI / 2;
-/** Goes through all of the keys, each [time, ...values], without a stop in between. Where the time of the next key is the same, it stands still. */
-export function along(keys, t) {
+const { exp, max, min } = Math, QUARTER = Math.PI / 2;
+/** Goes through all of the keys, each [time, ...values], without a stop in between. */
+function along(keys, t) {
   let i = keys.findIndex(([at]) => at > t);
   if (i === 0) return keys[0].slice(1);
   if (i < 0) return keys[keys.length - 1].slice(1);
@@ -21,27 +24,32 @@ export function along(keys, t) {
     return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * d * from + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * d * to;
   });
 }
-const { max, min } = Math;
 
-/** The way of the view. place: { wide, high (the part of the window that no words cover), middle, foot (the machine), strike }. Returns a function of the time. */
+/** The way of the view. wide, high: the part of the window that no words cover, middle: of that. foot: the machine. Returns a function of the time. */
 export function flight({ wide, high, middle, foot, strike }) {
-  const m = min(high * .5 / 182, wide * .6 / 215), [x, y] = foot, far = strike[0] - x, upright = high > wide;
+  const m = min(high * .5 / 182, wide * .6 / 215), [x, y] = foot, far = strike[0] - x, upright = high > wide * .8;
   //  time   x, y, z of the point in the middle                      size       turn   down
   const keys = [
-    [0, x - 6, y - 150, 0, 4.2 * m, -.62, .5],
-    [.5, x - 118, y - 104, 0, 1.75 * m, -.22, .62],
-    [1.0, x - 62, y - 30, 0, .92 * m, .16, .74],
-    [1.55, x - 40, y + 6, 58, .98 * m, .62, .44],
-    [2.05, x - 36, y, 78, 1.12 * m, .88, .3],
-    [2.3, x - 30, y, 84, 1.2 * m, .95, .27],
-    [2.5, x + far * .2, y, 40, 1.5 * m, 1.24, .22],
-    [2.8, x + far * .74, y, 14, 1.7 * m, 1.38, .22],
-    [3.02, x + far * .99, y, 4, 1.55 * m, 1.3, .32],
-    [3.5, mix(strike[0], middle[0], .62), mix(strike[1], middle[1], .7), 0, mix(1.45 * m, 1, .7), .62, .92],
-    [ENDS - .1, ...middle, 0, 1, 0, QUARTER],
+    [0, x - 10, y - 152, 0, 4.4 * m, -.66, .5],
+    [.5, x - 104, y - 100, 0, 1.8 * m, -.24, .62],
+    [1.0, x - (upright ? 40 : 58), y - 26, 0, (upright ? .8 : .94) * m, .16, .74],
+    [1.55, x - 36, y + 4, 60, 1.02 * m, .6, .42],
+    [2.05, x - 34, y, 80, 1.2 * m, .86, .28],
+    [2.36, x - 30, y, 86, 1.3 * m, .93, .25],
+    [2.53, x + far * .2, y, 42, 1.5 * m, 1.2, .2],
+    [2.8, x + far * .74, y, 16, 1.75 * m, 1.36, .2],
+    [3.02, x + far * .985, y, 6, 1.6 * m, 1.28, .3],
+    [3.4, mix(strike[0], middle[0], .8), mix(strike[1], middle[1], .8), 0, 1.04, .78, .58],
+    [3.8, ...middle, 0, .95, .3, .92],
+    [ENDS - .08, ...middle, 0, 1, 0, QUARTER],
   ];
-  return t => { const [a, b, c, large, turn, down] = along(keys, t); look(a, b, c, large, turn, min(down, QUARTER)); return { large, turn, down }; };
+  return t => {
+    const [a, b, c, large, turn, down] = along(keys, t), shakes = [[FIRES, 5], [LANDS, 9]].reduce((sum, [at, strong]) => sum + (t > at ? strong * exp((at - t) * 9) : 0), 0) / large;
+    look(a + shakes * rough(t * 31, 3), b + shakes * rough(t * 27, 5), c + shakes * rough(t * 37, 7), large, turn, min(down, QUARTER));
+    return { x: a, y: b, large, down };
+  };
 }
 /** How low the eye is, from 0 (straight above) to 1. */
 export const lowOf = down => 1 - soft((down - .4) / 1.1);
+/** From 0 to 1 and back, around a moment. */
 export const near = (t, at, takes) => clamp(1 - Math.abs(t - at) / takes);
