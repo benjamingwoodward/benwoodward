@@ -1,11 +1,13 @@
-// Drives the whole island by itself: with "Drive for me", with less motion, with one key held down, all the way back, into every side road, and over the map. The car must never be stuck,
-// nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can and nothing is drawn, so a ride of five minutes takes half a minute.
+// Drives the whole island by itself: with "Drive for me", with less motion, with one key held down, all the way back, into every side road, to every place beside the road, and over the map.
+// The car must never be stuck or be held for good, nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can and nothing is drawn, so a ride of five minutes takes half a minute.
 //   npm run build && npm run test:drive            npm run test:drive -- roads map: only these parts, see PARTS
 //   CHROMIUM_PATH, SITE: see island.mjs, a running site leaves out the part "late". QA_OUTPUT=folder: a picture of every place where something went wrong.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chapters } from "../src/data/chapters.ts";
+import { finds } from "../src/data/finds.ts";
+import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { openSite } from "./island.mjs";
 import { makeChecks } from "./testing.mjs";
 
@@ -13,12 +15,17 @@ const { check, finish } = makeChecks(), site = await openSite(), PICTURES = proc
 const STEP = .1, TURN = 10;                            // seconds from one look to the next, and seconds of the island after which files get a chance to arrive
 const HARBOR = 12, TOP = chapters.at(-1).s - 16;       // road meters between which it drives: at the ring of the summit the drive would be over
 const ENDS = 8;                                        // meters: as close as that to its end counts as the end of a side road
+const LONGEST = 200;                                   // seconds: the longest thing that anybody does with the car is to sail it around, and then the wind takes the paper boat back, see sea/boat.js
+const LEAVES = 9;                                      // meters: so far away somebody has left a place
 
 /** What may touch the car, and why. */
 const MAY = {
   "harbor stamp": "a ring around it, flat on the road",
   "market first": "the first parcel, which flies into its trunk",
   "crossroads sheet0": "a sheet of paper that slaps against its rear window",
+  "workshop claw_l": "a finger of the claw, which takes it by the roof",
+  "workshop claw_r": "the other one",
+  "observatory lines": "the bridge that is only drawn: the car stands between its rails",
 };
 
 // ---------------------------------------------------------------- in the page
@@ -37,10 +44,13 @@ const drawsNothing = () => {
 const watch = ({ island }) => {
   const { car, drive, road, acts } = island, { hand } = window, line = document.querySelector(".hud .beat"), boxes = new Map(), down = new Set();
   const Matrix = car.matrix?.constructor ?? acts.places[0].parts[0].node.matrixWorld.constructor;
-  let seen;
+  let seen, cuts = 0, free = 0;                        // free: seconds since somebody has let go of the car, or it was somewhere else all of a sudden
   hand.where = () => `${Object.entries(road.lanes).find(([, lane]) => lane === car.line)?.[0] ?? "road"} ${car.s.toFixed(0)}`;
   hand.report = () => { const all = seen; seen = { words: [], rescues: [], rings: [], through: {}, seconds: 0 }; return all; };
   hand.report();
+  const plain = text => text.replace(/\s+/g, " ").trim();
+  /** Has somebody said this since the last report? */
+  hand.said = words => seen.words.some(said => plain(said) === plain(words));
   drive.on("rescue", () => seen.rescues.push(hand.where()));
 
   /** Holds these keys down, and lets go of all others. */
@@ -83,7 +93,8 @@ const watch = ({ island }) => {
     if (said && seen.words.at(-1) !== said) seen.words.push(said);
     const { id } = island.ring ?? {}, stay = seen.rings.at(-1);
     if (id && stay?.id !== id) seen.rings.push({ id, s: car.s, seconds: 0 }); else if (id) { stay.seconds += dt; stay.s = car.s; }
-    if (car.carried) return;
+    if (car.carried || car.cuts !== cuts) { ({ cuts } = car); free = 0; return; }
+    if ((free += dt) < 1) return;                      // whoever stands where the hand has set it down needs a moment to step aside
     for (const { own, parts } of acts.places) {
       let others;
       for (const { id, node } of parts) {
@@ -204,19 +215,65 @@ async function sideRoads() {
     const goes = await island.ride(({ island: { car, drive }, keys }, i) => {
       const fork = drive.forks.list[i], meters = drive.forks.left(fork, car.s), steers = car.line === fork.line && drive.forks.taken !== fork && meters < 17 && meters > 0;
       keys("ArrowUp", ...steers ? [fork.side > 0 ? "ArrowRight" : "ArrowLeft"] : []);
-      window.hand.far = 0;
+      Object.assign(window.hand, { far: 0, taken: false });
       return car.line === fork.lane;
     }, i, 20);
     if (!goes.done) { wrong.push([`nobody gets from ${from} into "${name}"`, from], ...wrongOn({ ...goes, done: true })); continue; }
-    const comes = await island.ride(({ island: { car, drive } }, i) => {
-      const fork = drive.forks.list[i];
-      if (car.line !== fork.lane) return !car.carried;
-      window.hand.far = Math.max(window.hand.far, drive.forks.inside(fork, car.s));
-    }, i, 90), far = await island.ask(hand => hand.far);
+    const comes = await island.ride(({ island: { car, drive } }, [i, end]) => {
+      const { hand } = window, fork = drive.forks.list[i];
+      if (car.carried && hand.far > end) hand.taken = true;                              // by the hand, the paper boat or the plane, which then have to give it back
+      if (car.line !== fork.lane || hand.taken) return !car.carried;
+      hand.far = Math.max(hand.far, drive.forks.inside(fork, car.s));
+    }, [i, long - ENDS], LONGEST), after = await island.ride(() => false, null, 2), far = await island.ask(hand => hand.far);
     if (far < long - ENDS) wrong.push([`"${name}" ends after ${far.toFixed(0)} of ${long.toFixed(0)} meters for somebody who comes from ${from}`, `${name} ${far.toFixed(0)}`]);
-    wrong.push(...wrongOn(goes), ...wrongOn(comes, +dead));
+    wrong.push(...wrongOn(goes), ...wrongOn(comes, +dead), ...wrongOn({ ...after, done: true }));
   }
   await drives(`Every side road can be entered from every side and driven to its end, and nobody is stuck in one: ${roads.length} turns`, wrong);
+  return island;
+}
+
+/**
+ * The places that no road leads through, and the spots of the short addresses. Somebody comes to rest there and has a look for a while: the place is found and says its line. Then they hold down one
+ * key. A claw, a lift or the sea may have taken the car by then, and has to give it back.
+ */
+async function besideTheRoad() {
+  const island = await open({ kind: "phone" }), wrong = [], names = chapters.map(({ id }) => id);
+  const spots = [...finds.map(({ id, at: [x, y, z], words, reach }) => ({ id, x, y, z, words, reach })), ...Object.entries(SHORTCUTS).filter(([id]) => !names.includes(id)).map(([id, spot]) => ({ id, ...spot }))];
+  /** Forward. Where the story has come to its end meanwhile, the first push brings the camera down from the air, and the next one drives. */
+  const forward = (until, value, seconds) => island.ride((hand, [until, value]) => {
+    hand.stood = (hand.stood ?? 0) + 1;
+    hand.keys(...hand.visit.state === "drive" || hand.stood % 20 < 10 ? ["ArrowUp"] : []);
+    return hand.visit.state === "drive" && (0, eval)(`(${until})`)(hand, value);
+  }, [until.toString(), value], seconds);
+  // whoever has not driven a bit by hand yet is taken along by "Drive for me" after a few seconds, see giveHints in visit.js
+  await forward(({ island }) => island.at.s > 60, null, 60);
+  for (const { id, words, ...spot } of spots) {
+    await forward(() => true, null, 20);
+    await island.keys();
+    const from = await island.ask(({ island }, { s, side, x, y, z, yaw, reach = 0, top }) => {
+      const { auto, drive, road, car } = island;
+      auto.stop();
+      if (x === undefined) drive.place(s, side, road.at(s).yaw);
+      else {
+        // where the thing itself stands there is no room for a car: then right beside it. At the end of the road it looks back
+        const { line, s: meters } = road.closest(x, z), turned = yaw ?? line.at(meters).yaw + (line === road && meters > top ? Math.PI : 0);
+        search: for (let far = 0; far <= reach * .9; far += .6) for (let i = 0; i < 12; i++) {
+          const to = [x + Math.sin(i * Math.PI / 6) * far, z + Math.cos(i * Math.PI / 6) * far];
+          drive.put(...to, far ? turned : turned + i * Math.PI / 6, y);
+          if (Math.hypot(car.x - to[0], car.z - to[1]) < .1 && (y === undefined || Math.abs(car.y - y) < 2)) break search;
+        }
+      }
+      island.cut();
+      return [car.x, car.z];
+    }, { ...spot, top: TOP });
+    // longer than it takes the claw or the lift to come, and until its line has been said: something else may still have to be said first
+    const looks = await island.ride((hand, words) => (hand.stood = (hand.stood ?? 0) + 1) > 140 && (!words || hand.said(words)), words, 60), open = !spot.reach || await island.ask(({ island }, id) => island.finds.open(id), id);
+    await island.ask(hand => { hand.stood = 0; });
+    const goes = await forward(({ island: { car } }, [x, z, far]) => !car.carried && Math.hypot(car.x - x, car.z - z) > far, [...from, LEAVES], LONGEST);
+    wrong.push(...open ? [] : [[`"${id}" is not found by whoever stands there`, looks.where]], ...!words || looks.done ? [] : [[`"${id}" does not say its line`, looks.where]],
+      ...[...wrongOn({ ...looks, done: true }, 1), ...wrongOn(goes, 1)].map(([what, at]) => [`${id}: ${what}`, at]));
+  }
+  await drives(`At all ${finds.length} places beside the road, and wherever a short address leads, somebody finds what is there and gets away again with one key`, wrong);
   return island;
 }
 
@@ -247,6 +304,7 @@ const PARTS = {
   calm: () => byItself("With less motion", { kind: "phone", calm: true }),
   key: async () => { const island = await withOneKey(); await overTheMap(island); return island; },
   roads: sideRoads,
+  beside: besideTheRoad,
   late: withoutTheMarket,
 };
 const wanted = process.argv.slice(2), problems = [];

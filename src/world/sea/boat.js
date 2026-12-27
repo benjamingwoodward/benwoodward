@@ -41,6 +41,7 @@ export function makeBoat(world) {
   let level = 0, sent = false;                         // how high this water is, and whether they jumped: then the wind always goes to the fire
   let holds = false, back = null;                      // does the paper carry the car? And what gives the camera back
   let alone = 0, steered = 0, pressed = 0, touches = false, blown = false;                                // seconds without anybody at the wheel, with somebody, and with a pedal against something. Does the wind steer?
+  let vain = false;                                    // the pedal that led nowhere is still held. The wind does not mind it, or whoever just keeps pressing would lie at the shore for minutes
   let berth = null;                                    // how the boat lies on the beach
   let leads = false, left = false, invites = false;    // the car rolls to the fire by itself, it has driven away from the boat on the beach, and that has unfolded for it
   let enters = false, slow = 0;                        // the wind has come to the beach, and for how many seconds it has not moved the boat any more
@@ -126,7 +127,7 @@ export function makeBoat(world) {
     lift.set(car.y - level); heel.set(car.roll); dips.set(car.pitch); turn.set(0);
     for (const one in boat) { wants[one] = +calm; boat[one].set(+calm); }
     if (calm) told = FOLDS.length;
-    folded = 'boat'; sheet.size = 1; alone = steered = pressed = slow = 0; blown = enters = false;
+    folded = 'boat'; sheet.size = 1; alone = steered = pressed = slow = 0; blown = enters = vain = false;
     paper.uniforms.uSheetSea.value = level;
     play('bubble', { at: car });
     play('cloth', { at: car, pitch: .7 });
@@ -407,8 +408,9 @@ export function makeBoat(world) {
       splashes(dt);
     },
     sails(dt) {
-      const { steer, gas, brake } = world.hands, steers = Math.abs(steer) > .15, late = t > LONGEST;
-      if ((steers || gas > .1 || brake > .1) && !late) { if (blown) blown = false; alone = steers ? 0 : Math.max(alone - dt, 0); } else alone += dt;
+      const { steer, gas, brake } = world.hands, steers = Math.abs(steer) > .15, pedal = gas > .1 || brake > .1, late = t > LONGEST;
+      vain &&= pedal;
+      if ((steers || pedal && !vain) && !late) { if (blown) blown = false; alone = steers ? 0 : Math.max(alone - dt, 0); } else alone += dt;
       if (steers) steered += dt;
       pressed = touches && (gas || brake) && Math.hypot(hull.sx, hull.sz) < 1.5 ? pressed + dt : 0;
       splashes(dt);
@@ -417,6 +419,7 @@ export function makeBoat(world) {
       slow = blown && Math.hypot(hull.sx, hull.sz) < .8 ? slow + dt : 0;
       if (slow > 5) return blows();
       if (blown || !(late || pressed > 1.5 || alone > (sent ? 2 : steered > .8 ? PLAYS : PATIENT))) return;
+      vain = pressed > 1.5;
       if (!level && shore.wind(hull.x, hull.z, GATE, next).far < (sent || late ? Infinity : REACH)) {
         if (calm) { blown = true; return returns(true); }
         blown = true; pressed = 0;

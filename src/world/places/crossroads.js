@@ -9,6 +9,7 @@ const RING = 'crossroads', SITE = 749, RACES = 7, RACE = 7.5;                   
 const DECIDES = 10.4, PASSED = 742, BEAT = .5;         // from this second after the stop on the sign without a name blinks, up to this road meter, on and off for so many seconds
 const { at: DESK } = standOf('notebook'), LETS = 14;                                                          // where the notebook lies, and from how far away the pages get up again
 const COMES = 2, LATER = .55;                          // seconds that a page needs to come back, and how much later than the first one the second does
+const BOW = 1.1, OVER = 2.4, LIES = .7;                // meters that it rises on its way, how many more over a car that stands right at the desk, and from which share of the way on it comes down from there
 const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]];                                    // x, height and z of the two open pages
 const SLAPS = [687, 706], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
 const PASSES = { from: 20, beside: 5, until: 17, turns: 9 }, HALF = [1, 2.4], RACER = 1.4;      // meters: how far behind the Defender the wooden car moves over, how far it stays there, and when it is back; half the Defender; half the wooden car and the gap between the two
@@ -31,14 +32,14 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
 
   const sheets = ['sheet0', 'sheet1'].map((id, i) => ({ id, i, hand: hand(id), t: act(id, 'path').phase ?? 0, away: 0, from: new T.Vector3(), turned: new T.Quaternion() }));
   const goal = new T.Vector3(), turn = new T.Quaternion(), half = new T.Quaternion(), size = new T.Vector3(), heading = new T.Quaternion(), UP = new T.Vector3(0, 1, 0);
-  let home = 0, wants = false, stuck = null, landed = clock.s > SLAPS[1];
+  let home = 0, high = 0, wants = false, stuck = null, landed = clock.s > SLAPS[1];
 
   /** Takes a page off its way around: from here on it goes where `carry` puts it. */
   const takes = sheet => { nodes[sheet.id].matrixWorld.decompose(sheet.from, sheet.turned, size); };
-  /** Puts a page that has been taken so far (0 to 1) toward a place, with a bow of this many meters. */
-  function carry(sheet, to, quaternion, u, bow = 0) {
-    const { hand, from, turned } = sheet;
-    hand.by.set(mix(0, to.x - from.x, u), mix(0, to.y - from.y, u) + bow * hump(u), mix(0, to.z - from.z, u));
+  /** Puts a page that has been taken so far (0 to 1) toward a place, with a bow of this many meters. high: something stands in between. It flies so many meters above that, and lies down from there. */
+  function carry(sheet, to, quaternion, u, bow = 0, high = 0) {
+    const { hand, from, turned } = sheet, goes = high ? Math.min(u / LIES, 1) : u, over = high * smooth(0, .25, u) * (1 - smooth(LIES, 1, u));
+    hand.by.set(mix(0, to.x - from.x, goes), mix(0, to.y - from.y, goes) + bow * hump(goes) + over, mix(0, to.z - from.z, goes));
     hand.turn.setFromQuaternion(half.copy(turned).invert().multiply(turn.copy(turned).slerp(quaternion, u)), 'YXZ');
   }
   const lets = ({ hand }) => { hand.by.set(0, 0, 0); hand.turn.set(0, 0, 0); };
@@ -67,12 +68,12 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     if (wants && away(car, DESK) > LETS) wants = false;
     const before = home;
     home = clamp(home + (wants && !stuck ? dt : -dt * 1.4), 0, COMES + LATER);
-    if (before === 0 && home > 0) { sheets.forEach(takes); play('pages', { at: DESK_AT, volume: 1 }); }
+    if (before === 0 && home > 0) { sheets.forEach(takes); high = away(car, DESK) < 5 ? OVER : 0; play('pages', { at: DESK_AT, volume: 1 }); }
     if (before > 0 && home === 0) sheets.forEach(lets);
     for (const sheet of sheets) {
       if (home === 0) { if (stuck?.sheet !== sheet) sheet.t += dt; sheet.hand.time = sheet.t; continue; }
       const start = sheet.i * LATER, u = smooth(start, start + COMES, home), [x, y, z] = BOOK[sheet.i];
-      carry(sheet, goal.set(x, y, z), FLAT, u, 1.1);
+      carry(sheet, goal.set(x, y, z), FLAT, u, BOW, high);
       if (wants && before < start + COMES && home >= start + COMES) play(sheet.i ? 'pencil' : 'rustle', { at: DESK_AT, volume: sheet.i ? .6 : .8 });
     }
   }

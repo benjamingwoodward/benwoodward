@@ -113,11 +113,11 @@ export function makeLift({ car, drive, chase, road, place, play, look, calm, han
   // ---------------------------------------------------------------- the run
 
   const boarder = hand('boarder'), begin = rest('boarder'), LAST = run.length - 4.6;
-  let board = -1, pace = 0, line = SIDE, edge = 0, seen = false, easy = null, passed = 0, slides = null;         // board: the meter on the run, or -1 while the rider waits. pace: m/s. line: the side of the run the rider is on. edge: 0 to 1, how far out of the way
+  let board = -1, pace = 0, line = SIDE, edge = 0, beside = -2.9, seen = false, easy = null, passed = 0, slides = null;         // board: the meter on the run, or -1 while the rider waits. pace: m/s. line: the side of the run the rider is on. edge: 0 to 1, how far out of the way
 
   /** Where the rider is at a meter of the run. */
   function carve(m, to) {
-    const side = mix(mix(line + .35 * Math.sin(m * CARVES), -2.25, smooth(LAST - 10, LAST - 1, m)), -2.9, edge), { x, y, z } = run.at(m, side);
+    const side = mix(mix(line + .35 * Math.sin(m * CARVES), -2.25, smooth(LAST - 10, LAST - 1, m)), beside, edge), { x, y, z } = run.at(m, side);
     return to.set(x, drive.floor.height(x, z, y + 1) + .1, z);
   }
 
@@ -132,6 +132,7 @@ export function makeLift({ car, drive, chase, road, place, play, look, calm, han
       if (down) board = Math.max(board, Math.min(car.s + 4.5, LAST));
     } else pace = 0;
     const m = board < 0 ? WAITS_AT : Math.min(board, LAST), rides = m < LAST ? Math.min(pace / 3, 1) : 0;
+    if (edge < .05) beside = car.side < -1.3 ? 2.9 : -2.9;             // somebody comes up: the rider goes by on the side where the car is not
     edge += ((on && !down && Math.abs(m - car.s) < 14 ? 1 : 0) - edge) * Math.min(dt * 4, 1);
     if (down && rides) {                               // a little to the left of where the car is heading: there neither the car nor the bank of snow hides the rider from whoever drives
       const far = m - car.s, x = car.x - Math.sin(car.yaw) * far - Math.cos(car.yaw) * LEFT, z = car.z - Math.cos(car.yaw) * far + Math.sin(car.yaw) * LEFT, p = run.at(m);

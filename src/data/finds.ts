@@ -61,7 +61,7 @@ export const finds: Find[] = [
     frame: null, turn: 0, sign: "M32 76v-34c0-10 7-18 16-22c9 4 16 12 16 22v34zM48 22v54M32.5 50h31M27 80.5h42",
   },
   {
-    id: "skilift", name: "Ski lift", chapter: "mountains", at: [66, 11.2, -3.5], reach: 2.4,
+    id: "skilift", name: "Ski lift", chapter: "mountains", at: [69.8, 11.5, -6], reach: 2.4,
     words: "In winter, I snowboard in the mountains around Utah.",
     frame: TALL, turn: 3, sign: "M48 26v44M29 37l38 22M29 59l38-22M42.5 30.5l5.5 5l5.5-5M42.5 65.5l5.5-5l5.5 5M30 44l7-2.3l-1.5-7.2M66 52l-7 2.3l1.5 7.2M35.5 61.5l1.5-7.2l-7-2.3M60.5 34.5l-1.5 7.2l7 2.3",
   },

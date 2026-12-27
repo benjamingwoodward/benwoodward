@@ -47,13 +47,14 @@ It runs the finished site together with its server part, with different settings
 
 ## The drive: `npm run test:drive`
 
-It drives the whole island by itself, in under two minutes. The clock of the island runs as fast as the computer can, and nothing is drawn. Only if something fails, and `QA_OUTPUT` names a folder, a second look leaves a picture of the spot.
+It drives the whole island by itself, in about three minutes. The clock of the island runs as fast as the computer can, and nothing is drawn. Only if something fails, and `QA_OUTPUT` names a folder, a second look leaves a picture of the spot.
 
 - "Drive for me" takes the car from the harbor to the last words at the summit, on a laptop and on a phone with less motion. It stands at all ten rings for as long as there is something to see, and every line of every chapter is said, except those that are only for somebody who drives themselves.
 - One key held down is enough for the whole road, up to the summit and all the way back. Backward works as well.
 - The map leads to every chapter, a few meters before its ring, and there it says its words.
-- Every side road is entered from every side that has a turn, with a little steering, and driven to its end while one key is held down. Nobody stays stuck in one: where a road just ends, the hand turns the car around, once.
-- On all these ways nothing goes through the car. Three things may touch it: the ring at the harbor, the first parcel, and a sheet of paper.
+- Every side road is entered from every side that has a turn, with a little steering, and driven to its end while one key is held down. Nobody stays stuck in one: where a road just ends, the hand turns the car around, once, and where it ends at the sea, the paper boat brings it back, also while the key is still held down.
+- The car stands for a while at all twelve places beside the road, and wherever a short address leads. The place is found and says its line, and whoever has taken the car there, such as the claw or the ski lift, gives it back. Then one key is enough to get away again.
+- On all these ways nothing goes through the car. A few things may touch it, each on purpose: the ring at the harbor, the first parcel, a sheet of paper, and the claw that lifts it.
 - A place whose files do not come holds nobody up and leaves nothing invisible in the way. When they do come after all, it is there.
 
 ## What the island asks of a phone: `npm run measure`

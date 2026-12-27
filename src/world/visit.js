@@ -443,7 +443,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       hud.rests(arrival.holds && chase.there > 0 && tale.current !== summit && !auto.active);
       beats.update(state === 'end' ? 0 : dt, at, { quiet: state !== 'drive' && !(state === 'fly' && greeted) || reading, auto: auto.active, speed: Math.abs(car.speed) });
       hud.replies.update();
-      if (state === 'drive' && !reading && (beats.done || arrival.enough)) finish();
+      if (state === 'drive' && !reading && !island.finds.here && (beats.done || arrival.enough)) finish();                        // whoever stands at the telescope or on the bridge by then may stay there
       if (state === 'end' && (over += dt) > STAYS && !risen) rise();
       if (state === 'end' && over > (calm ? STAYS : DRAWS)) island.look.next();
 
