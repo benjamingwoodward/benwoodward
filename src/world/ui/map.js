@@ -7,11 +7,10 @@ const STEP = 3;                                        // meters of road between
 const NEAR = 44;                                       // pixels around a point in which it is meant. Some lie closer to each other than that, and then the next one counts
 const CLOSE = 1.2;                                     // a point closer to the car than that lies under its mark, in hundredths of the width of the plan
 const LONG = 9;                                        // letters of a long name, see ui/map.css
-const GOES = 300;                                      // milliseconds until the map is gone, as in ui/map.css
 const FADE = 40;                                       // pixels in which the sentence fades where it goes on
 
-/** line: how far the car is, see line.js. rest() takes the focus away from what is about to go, and early(event) says that a press does not count yet, see hud.js. */
-export function makeMap(hud, { line, rest, early } = {}) {
+/** line: how far the car is, see line.js. early(event) says that a press does not count yet, see hud.js. */
+export function makeMap(hud, { line, early } = {}) {
   const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), tale = chart.querySelector('.tale'), title = chart.querySelector('.name'), mark = chart.querySelector('.mark');
   const parts = [...tale.querySelectorAll('[data-jump]')], names = {};
   const plans = [...chart.querySelectorAll('.view')].map(sheet => {
@@ -31,7 +30,7 @@ export function makeMap(hud, { line, rest, early } = {}) {
       plan.sheet.querySelector('.sheet').replaceChildren(...drawing.childNodes);
     } catch { plan.asked = false; }                    // the next time that the map is opened there is another try
   }
-  let isOpen = false, leaves = 0, before = null;       // before: what had the focus when the map was opened
+  let isOpen = false;
   let car = [0, 2, 0], at = 0, drawn = 0;              // where the car is, in meters: on the island, along the road, and up to where the road is white already
   let here = '', lit = null;                           // the place that the car is at, and the one that somebody points at
 
@@ -138,29 +137,17 @@ export function makeMap(hud, { line, rest, early } = {}) {
       if (!isOpen) return;
       follow(line?.at ?? at);
     },
-    get isOpen() { return isOpen; },
-    /** s: the car is so many meters from the start. */
-    show(open, s) {
-      clearTimeout(leaves);
-      isOpen = open;
-      chart.toggleAttribute('data-leaves', !open);
-      if (!open) {
-        const inside = chart.contains(document.activeElement);
-        leaves = setTimeout(() => { chart.hidden = true; }, GOES);
-        light(null);
-        if (inside) { rest(); queueMicrotask(() => { if (hud.dataset.state === 'drive') before?.focus({ preventScroll: true }); }); }          // the word "Map" can only take it when it can be seen again, and that comes right after this. After a jump it is about to go
-        return;
-      }
-      before = document.activeElement;
+    /** It lies there now, see papers.js. s: the car is so many meters from the start. */
+    open(s) {
+      isOpen = true;
       here = '';
       drawn = -9;
-      chart.hidden = false;
       fetchLines(shown());
       follow(s);
       measure();
       tale.scrollTop = (parts.find(part => part.dataset.jump === here)?.offsetTop ?? 0) - tale.clientHeight / 2;
-      chart.focus({ preventScroll: true });
     },
+    close() { isOpen = false; light(null); },
     measure() { measure(); if (isOpen) fetchLines(shown()); },
     /** Somebody drives, so the map will be wanted soon. */
     prepare() { fetchLines(plans.find(({ view }) => (view === VIEWS.tall) === matchMedia('(orientation: portrait)').matches)); },

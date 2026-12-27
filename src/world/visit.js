@@ -330,14 +330,15 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   hud.on('jump', id => jump(id));
   hud.on('sound', listen);
   hud.on('map', open => { charted = open; sound.play('map'); });
+  hud.on('press', () => sound.play('stamp'));
+  hud.on('turn', () => sound.play('open'));
   hud.on('grab', finger => input.grab(finger));
   hud.on('photo', open => { reading = open; shareHands(); sound.play(open ? 'open' : 'close'); });
   for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
 
-  tale.on('enter', id => { sound.music.reach(id); });
+  tale.on('enter', id => { sound.music.reach(id); passport.stamp(id); });
   tale.on('first', id => {
     hud.stamp(id);
-    passport.stamp(id);
     sound.play('paint', { amount: 1 });
   });
 

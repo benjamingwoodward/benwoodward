@@ -8,6 +8,7 @@
     "photos": "node scripts/photos.mjs",
     "world": "node scripts/pack-world.mjs",
     "drawing": "node scripts/draw-island.mjs",
+    "stamps": "node scripts/draw-stamps.mjs",
     "view": "node scripts/view.mjs",
     "test:finds": "node scripts/verify-finds.mjs",
     "test:page": "node scripts/verify-page.mjs",

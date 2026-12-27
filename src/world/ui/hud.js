@@ -8,13 +8,14 @@ import { makeLine } from './line.js';
 import { makeMap } from './map.js';
 import { makeMark } from './mark.js';
 import { makeOpening } from './opening.js';
+import { makePapers } from './papers.js';
 import { makePhotos } from './photos.js';
 import { groundOf, makeShade, UPRIGHT } from './shade.js';
 
 const DRIVING = ['fly', 'drive'];                      // somebody is on the road
 const MEMORY = 'island-hints';
 const TALL = 15.875;                                   // em: so high the words of the story reach on upright windows
-const PREPARES = 6000;                                 // milliseconds after the landing until the map fetches its drawing, so that it is there when somebody opens it
+const PREPARES = 6000;                                 // milliseconds after the landing until the map and the passport are fetched, so that they are there when somebody opens them
 const PULL = 12;                                       // pixels after which a finger shows that it does not want to press
 const BESIDE = .05;                                    // of the width of an upright window stays free on both sides of the island from the air, as in ui/drawing.css
 
@@ -61,7 +62,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
   const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } }), photos = makePhotos(hud, { reduced, tell, groundOf, ignore });
-  const line = makeLine(hud, { story }), mark = makeMark(hud), chart = makeMap(hud, { line, rest, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told || mark.shows, tell });
+  const line = makeLine(hud, { story }), mark = makeMark(hud), chart = makeMap(hud, { line, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told || mark.shows, tell });
   const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), upright = matchMedia(UPRIGHT), prints = makePrints(hud);
   /** Where words stand the picture gets darker. */
   function darken(atOnce = reduced) {
@@ -116,12 +117,12 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     delete hud.dataset.lands;
     if (before !== 'loading') { rest(); if (next !== 'fly') ignore(); }
     if (next !== 'drive') rests(false);
-    if (!isOpen()) { map(false); hint(null); label(null); }
+    if (!isOpen()) { paper(null); hint(null); label(null); }
     if (next === 'island' && before === 'loading') { opening.begin(); if (!hud.dataset.wish) say(`The island is ready.${touch ? '' : ' Press Enter to start.'}`); }
     if (before === 'island' && isOpen()) opening.finish();
     if (next === 'end') { hud.dataset.page = 'ending'; delete last.dataset.seen; }
     if (next === 'still') { delete hud.dataset.page; note(null); }             // the island is gone for good, and what belongs to it goes as well
-    if (next === 'drive') { release(); setTimeout(chart.prepare, PREPARES); }
+    if (next === 'drive') { release(); setTimeout(papers.prepare, PREPARES); }
     moved(before === 'loading');
   }
 
@@ -138,6 +139,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   let here = null;
   function where(s) {
     line.where(s);
+    papers.where(s);
     const now = story.findIndex(({ to }) => s < to);
     if (now === here || !isOpen()) return;             // behind the drawing the island itself comes first
     here = now;
@@ -152,16 +154,15 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     hud.toggleAttribute('data-ring', yes);
   }
 
-  // ---------------------------------------------------------------- the map
+  // ---------------------------------------------------------------- the map and the passport
 
-  function map(open) {
-    if (open === chart.isOpen || (open && !isOpen())) return;
-    chart.show(open, line.at);
-    hud.toggleAttribute('data-map', open);
-    mapButton.setAttribute('aria-expanded', open);
-    tell('map', open);
+  const papers = makePapers(hud, { chart, line, mark, clock, trip: () => section.trip?.(), isOpen, rest, tell, reduced });
+  /** which: 'map', 'passport' or null. at: the id of a stamp. */
+  function paper(which, at) {
+    papers.lay(which, at);
+    mapButton.setAttribute('aria-expanded', papers.on === 'map');
   }
-  const changed = closeWithBack(() => chart.isOpen || photos.isOpen(), () => { map(false); photos.close(); });
+  const changed = closeWithBack(() => !!papers.on || photos.isOpen(), () => { paper(null); photos.close(); });
   for (const over of ['map', 'photo']) on(over, () => { changed(); ignore(); });
 
   // ---------------------------------------------------------------- the wheel, sound, hints, messages
@@ -219,16 +220,18 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
 
   const wants = {
     wheel: () => tell(wheel.getAttribute('aria-pressed') === 'true' ? 'drive' : 'auto'),
-    map: () => map(!chart.isOpen),
+    map: () => paper(papers.on ? null : 'map'),
+    passport: button => paper('passport', button.dataset.find),
     sound: () => { const playing = soundButton.getAttribute('aria-pressed') !== 'true'; sound(playing); tell('sound', playing); },
   };
   hud.addEventListener('click', ({ target }) => {
     const button = target.closest('button, a');
     if (!button || button.closest('dialog') || state === 'loading') return;
-    const { tell: want, jump, close } = button.dataset;
-    if (want) wants[want] ? wants[want]() : tell(want);
-    if (jump) { map(false); tell('jump', jump); }
-    if (close === 'map') map(false);
+    const { tell: want, jump, close, paper: which } = button.dataset;
+    if (want) wants[want] ? wants[want](button) : tell(want);
+    if (which) paper(which);
+    if (jump) { paper(null); tell('jump', jump); }
+    if (close === 'map') paper(null);
   });
   // A click must not take the focus away from the road, or the space bar would press the button again.
   hud.addEventListener('mousedown', event => { if (event.target.closest('button, a') && !event.target.closest('dialog')) event.preventDefault(); });
@@ -238,7 +241,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   hud.addEventListener('pointerdown', ({ target, pointerType, pointerId, buttons, clientX: x, clientY: y }) => {
     const button = target.closest('button, a'), mouse = pointerType === 'mouse';
     pulled = false;
-    finger = buttons === 1 && (button || !mouse) && isOpen() && !chart.isOpen && !target.closest('dialog') ? { pointerId, x, y, on: target, mouse } : null;
+    finger = buttons === 1 && (button || !mouse) && isOpen() && !papers.on && !target.closest('dialog') ? { pointerId, x, y, on: target, mouse } : null;
     if (finger && mouse) button.setPointerCapture(pointerId);          // as the browser does it for a finger, else a quick pull is over the picture before it is noticed
   });
   for (const end of ['pointerup', 'pointercancel']) hud.addEventListener(end, () => { finger = null; });          // the mouse goes on moving after that
@@ -261,9 +264,10 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   function keydown({ code, key, ctrlKey, metaKey, altKey, repeat }) {
     pulled = false;                                    // Firefox counts Enter on a link as a click
     if (ctrlKey || metaKey || altKey || repeat || photos.isOpen() || !isOpen() || !seen()) return;
-    if (code === 'KeyM') map(!chart.isOpen);
+    if (code === 'KeyM') paper(papers.on === 'map' ? null : 'map');
+    if (code === 'KeyP') paper(papers.on === 'passport' ? null : 'passport');
     if (key !== 'Escape') return;
-    if (state === 'fly') tell('skip'); else if (chart.isOpen) map(false); else if ('ring' in hud.dataset) tell('onward');
+    if (state === 'fly') tell('skip'); else if (papers.on) paper(null); else if ('ring' in hud.dataset) tell('onward');
   }
   addEventListener('keydown', keydown);
   /** In a window of another size the style sheets start much of what moves again. It is there at once instead. Only the loading goes on, and what has no end. */
@@ -315,14 +319,15 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     },
     /** The last words stand beside the next island. x, y: shares of the picture. */
     beside([x, y]) { last.dataset.seen = ''; last.style.setProperty('--x', x.toFixed(4)); last.style.setProperty('--y', y.toFixed(4)); },
-    /** The world opens or closes the map. When it closes it, the visitor drives, so the keys belong to the car again. */
+    /** The world opens or closes the map. When it closes it, the visitor drives, so the keys belong to the car again, and the passport goes as well. */
     map(open) {
       if (!open) rest();
-      map(open);
+      paper(open ? 'map' : null);
     },
     stop() {
       opening.stop();
       mark.stop();
+      papers.stop();
       watcher.disconnect();
       clearTimeout(noteTimer);
       removeEventListener('keydown', keydown);

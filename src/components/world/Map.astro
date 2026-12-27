@@ -34,5 +34,6 @@ const views = (["wide", "tall"] as const).map(view => {
   </div>
   <p class="tale">{road.map(({ id, title }) => <Fragment><a href={`#${id}`} data-jump={id}><span>{keep(title)}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
   <p class="name"></p>
+  <button type="button" class="word" data-paper="passport"><span>Passport</span></button>
   <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the map" />
 </section>

@@ -1,10 +1,12 @@
 // The passport: where somebody has been, with the day, for as long as the browser keeps it. This file is the only one that reads and writes it. Whoever wants to know anything about it, or to
-// show it, asks the four functions below.
+// show it, asks the functions below.
 //
 //   has(id)     is there a stamp for this place? id: of a chapter (data/chapters.ts) or of a place off the road (data/finds.ts)
 //   stamp(id)   presses it. Returns whether it is new: a place has one stamp, and its day is that of the first time
 //   all()       every stamp in the order in which they came: [{ id, kind: 'place' | 'discovery', day: '2026-12-25' }]
 //   on(run)     calls run(stamp) after every new one. Returns a function that ends that
+//   notes()     what the first island remembered of a visitor: ids of notes in data/passport.ts
+//   empty()     tears out all pages
 //
 // Nothing of it is ever sent anywhere. A browser that keeps nothing (private windows, a full or broken store) is fine: then the passport is as good as any other until the page is closed.
 import { chapters } from '../data/chapters.ts';
@@ -65,6 +67,8 @@ export function makePassport(store = () => localStorage, day = today) {
       return [...order.keys()].map(stampOf).filter(Boolean).sort((a, b) => a.day.localeCompare(b.day) || order.get(a.id) - order.get(b.id));
     },
     on(run) { listeners.add(run); return () => listeners.delete(run); },
+    notes: () => { const { notes } = pages(); return Array.isArray(notes) ? NOTES.filter(id => notes.includes(id)) : []; },
+    empty() { own = null; for (const name of [NAME, OLD]) try { store().removeItem(name); } catch { /* there was nothing */ } },
   };
 }
 

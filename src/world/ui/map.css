@@ -48,6 +48,7 @@
   .chart .tale[data-scrolls] { --fade: linear-gradient(transparent, #000 var(--above, 0px), #000 calc(100% - var(--below, 0px)), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
   .chart .name { grid-area: place; align-self: end; z-index: 2; margin-bottom: calc(.9375 * var(--unit)); --share: 1.09; font: var(--title); font-size: min(3.8125 * var(--unit), var(--share) * (var(--column) - 7.25 * var(--unit)) / 5.55); line-height: 1.082; letter-spacing: -.02em; white-space: nowrap; }
   .chart .name[data-long] { --share: 1; }          /* "Graph paper" is 5.55em wide, and ends 24 px before the disc */
+  .chart > .word { grid-area: place; align-self: end; justify-self: start; z-index: 2; margin-bottom: calc(5.5 * var(--unit)); }
   .chart .disc { grid-area: place; align-self: end; justify-self: end; z-index: 2; margin-right: calc(-.25 * var(--unit)); }
   &[data-map] .slot { visibility: hidden; }
   @media (max-height: 49.99em) { .chart .tale { font-size: calc(1.375 * var(--unit)); line-height: calc(2.25 * var(--unit)); } }
@@ -58,12 +59,14 @@
     .chart::after { grid-area: 2 / 1 / 4 / 3; }
     .chart .tale { font-size: max(.96875 * var(--unit), min(1.25 * var(--unit), 6.43vw - .317 * var(--unit))); line-height: 1.3; a { display: block; padding: calc(1.375 * var(--unit) - .65em) 0; } }
     .chart .name { align-self: center; margin: calc(.25 * var(--unit)) 0 0; font-size: min(1.8125 * var(--unit), (100vw - 2 * var(--edge) - var(--small) - var(--unit)) / 5.55); line-height: 1.138; }
+    .chart > .word { align-self: center; justify-self: end; margin: 0 calc(var(--small) + var(--unit)) 0 0; }
     .chart .disc { align-self: center; margin: calc(-.125 * var(--unit)) calc(-.5 * var(--unit)) calc(.375 * var(--unit)) 0; }
     /* low ones have no room for the name of the place, and the disc stands beside the last two rows. In even lower ones the sentence scrolls, and in narrower ones a row reaches as far as the disc, so there it needs its own row again */
     @container (min-width: 19.99em) and (min-height: 34.375em) and (max-height: 43.99em) {
       .chart { grid-template: "island island" minmax(24%, 1fr) "tale tale" fit-content(74%) / minmax(0, 1fr) auto; }
       .chart::after { grid-area: 2 / 1 / 3 / 3; }
       .chart .name { display: none; }
+      .chart > .word { grid-area: tale; align-self: end; }
       .chart .disc { grid-area: tale; align-self: end; }
     }
     /* there the upright drawing would be narrower than the window, and its lines on the water would end at a straight edge. The wide one fills it */
