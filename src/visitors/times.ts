@@ -42,7 +42,7 @@ export function drawTimes(part: HTMLElement, visits: Visit[], [from, to]: [numbe
             type: "button", "data-key": `day${column.start}`, "data-chosen": column.start + DAY > from && column.start < to, "aria-pressed": pick.from === column.start, "aria-label": label(column), title: label(column),
             onclick: () => choose(pick.from === column.start ? { from: undefined, to: undefined } : { from: column.start, to: +morning(column.start + DAY * 1.5) }),
           }, el("svg", { height: high(column.count), viewBox: `0 0 10 ${high(column.count)}`, preserveAspectRatio: "none", "aria-hidden": "true" }, dashes("drove", column.count, 0, column.drove), dashes(drives ? "other" : "drove", column.count, column.drove, column.count)))))),
-          el("p.axis", { "aria-hidden": "true" }, ...columns.filter((_, i) => (long - 1 - i) % 14 === 0 && i < long - 1).map(({ start }) => el("span", { style: `left:${((start - columns[0].start) / DAY / long * 100).toFixed(2)}%` }, date(start).replace(/(?<=^.{3})\w+/, ""))), el("span.end", null, "today")),
+          el("p.axis", { "aria-hidden": "true" }, ...columns.filter((_, i) => (long - 1 - i) % 14 === 0 && i < long - 1).map(({ start }) => el("span", { style: `left:${((start - columns[0].start) / DAY / long * 100).toFixed(2)}%` }, date(start).replace(/^(\w{3})\w+/, "$1"))), el("span.end", null, "today")),
           el("figcaption.caption", null, `Every dash is a visit${drives ? ", and the dark ones drove" : ""}. Press a day to see only that one.`)),
         el("figure", null, el("div.week"), el("figcaption.caption", null, "The hours of the week, by your clock."))),
     ];

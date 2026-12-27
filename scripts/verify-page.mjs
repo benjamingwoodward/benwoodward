@@ -2,7 +2,7 @@
 //   npm run build && npm run test:page
 // CHROMIUM_PATH selects an installed Chromium. QA_OUTPUT is where the screenshots go, if set.
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
@@ -290,6 +290,12 @@ await check("The styles also work in browsers that do not know nested rules", as
   const styles = [...sheets, ...[...html.matchAll(/<style[^>]*>([^]*?)<\/style>/g)].map(([, text]) => text)];
   assert.ok(styles.join("").length > 10_000, "found the styles");
   assert.deepEqual(styles.flatMap(nestedRules).slice(0, 5), []);
+});
+
+await check("No script needs a pattern that Safari only knows since 16.4: the whole script would fail there", async () => {
+  const folder = new URL("../dist/client/_astro/", import.meta.url), files = (await readdir(folder)).filter(name => name.endsWith(".js"));
+  assert.ok(files.length > 3);
+  for (const name of files) assert.doesNotMatch(await readFile(new URL(name, folder), "utf8"), /\(\?<[=!]/, `${name} looks behind`);
 });
 
 await check("Old addresses of photos lead to the new ones", async () => {

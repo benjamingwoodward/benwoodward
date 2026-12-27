@@ -12,7 +12,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 - Title, description, canonical address and link previews. The preview picture is a JPEG below 250 KB in the size that the page promises.
 - Structured data: every reference leads somewhere, names, links, photos and sizes match the page and the files, and the picture that stands for the page is really shown on it.
 - Every address of a picture in the page and in the sitemap answers with a picture of the promised width that carries no camera data.
-- The style sheets hold no nested rules, which older browsers cannot read. The oldest ones that get the island are Safari 15.4, Chrome 99 and Firefox 115.
+- The style sheets hold no nested rules, which older browsers cannot read. No script holds a pattern that Safari only reads since 16.4. The oldest ones that get the island are Safari 15.4, Chrome 99 and Firefox 115.
 - Old addresses of photos lead to the new photos, and the one of a logo that is gone to the page.
 - Order of headings and names of links and buttons, on both sides of the page and where they stand on one page. Landmarks, double ids, links to places on the page. The sentences at the top lead to the ten chapters, word for word.
 - All words of the page stand out from what is really behind them, be it paper or a picture, and nothing covers them, also not while the page scrolls. This is measured on screenshots everywhere on the page, on a laptop, a small tablet and a phone. The first words over the island are measured in the same way in five windows, from 320 to 1280 pixels wide, and none lies outside, because nothing scrolls there.
@@ -68,5 +68,6 @@ What saves the most, and where it lives in the code:
 ## What these checks do not cover
 
 - How fast the drive runs on real phones and graphics cards, and how it feels.
-- Other browsers than Chromium, real devices, and a full test with a screen reader.
+- Other browsers than Chromium: these commands open no other. Looked at by hand on the last run: the story and the visitors page in WebKit, Firefox, and the oldest browsers that get the island (Safari 15.4 as WebKit 2.36, Chrome 99, Firefox 115), and the first flight and all ten chapters of the island in WebKit and Firefox, in the size of a phone.
+- Real devices, and a full test with a screen reader.
 - The published site: redirects, caching and the real store of visits.
