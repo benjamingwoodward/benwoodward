@@ -19,11 +19,11 @@ const AFTER = 99;                                      // seconds: when everythi
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t * t * (3 - 2 * t), ramp = (t, from, long) => smooth(clamp((t - from) / long)), mix = (a, b, t) => a + (b - a) * t, up = half => 2 ** (half / 12);
 
 export function create({ car, drive, place, play, look, calm, cue, clock, hand, spot, sound, sees }) {
-  const time = clock.since(RING, 'ring', true), laptop = spot('laptop'), deep = spot('deep'), stage = spot('stage'), middle = spot('middle'), screen = spot('screen'), shelf = spot('case');
+  const time = clock.since(RING, 'ring', true), laptop = spot('laptop'), deep = spot('deep'), stage = spot('stage'), middle = spot('middle'), screen = spot('screen'), shelf = spot('case'), prize = spot('winner');
   const into = new T.Vector3().subVectors(deep, laptop).setY(0).normalize(), glow = laptop.clone().addScaledVector(into, -.45).add(new T.Vector3(0, .12, 0)), row = i => laptop.clone().addScaledVector(into, 4 + i * STRIDE);
   const people = [hand('sit'), hand('stand')], prizes = [hand('third')], speaker = [hand('last')];
   const board = spot('board'), lamps = place.lamps.filter(({ p }) => p.distanceTo(board) < 7).sort((a, b) => a.p.x - b.p.x);
-  let pressed = false, eager = false, lit = false, silent = false, settled = false, began = 0, went = -1, seen = false, flares = -9, call = -9, calls = 0, fast = 0, brakes = 0;
+  let pressed = false, eager = false, lit = false, silent = false, settled = false, began = 0, went = -1, seen = false, shown = false, flares = -9, call = -9, calls = 0, fast = 0, brakes = 0;
 
   // ---------------------------------------------------------------- power
 
@@ -85,8 +85,9 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
 
   // ---------------------------------------------------------------- the billboard
 
-  /** It gets its paint when the car is still far away, so there is one warm light in a dark drawing. And its lamps come on one after the other, then and whenever somebody honks. */
-  function shows() {
+  /** Both boards get their paint when the car is still far away, the second one after the win, so there is one warm light in a dark drawing. And the lamps of the first come on one after the other, then and whenever somebody honks. */
+  function shows(t) {
+    if (t < 0) shown = false; else if (!shown && t > OVER) { shown = true; look.arrive?.('also', prize.x, prize.z, ROUND); }
     if (clock.s < BOARD[0] - 20) seen = false;
     if (!seen && clock.s > BOARD[0] && clock.s < BOARD[1]) { seen = true; look.arrive?.('also', board.x, board.z, ROUND); flares = began + .5; }
     const u = began - flares;
@@ -132,7 +133,7 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
   // ---------------------------------------------------------------- what answers
 
   const always = [{ at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else play('key', { at: laptop }); } }, { at: board, r: 4.5, touch: flare }];
-  const won = [...always, { at: screen, r: 3.4, stays: true, touch: demo }, { at: shelf, r: 1.6, stays: true, photo: 'first-place' }, { at: spot('winner'), r: 5, photo: 'billboard' }];
+  const won = [...always, { at: screen, r: 3.4, stays: true, touch: demo }, { at: shelf, r: 1.6, stays: true, photo: 'first-place' }, { at: prize, r: 5, photo: 'billboard' }];
   drive.on('hop', () => { if (waits(time())) press(); });
   return {
     get things() { return time() > OVER ? won : always; },
@@ -140,7 +141,7 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
       const t = time();
       began += dt;
       if (t < 0) pressed = eager = false;                // the map has taken somebody back to before it, and everything happens once more
-      hurries(t); look.power?.(laptop, grid(t)); shines(t); screens(t, dt); listens(t); stands(t); shows(); stops(dt);
+      hurries(t); look.power?.(laptop, grid(t)); shines(t); screens(t, dt); listens(t); stands(t); shows(t); stops(dt);
     },
     leave() { look.power?.(null); if (lit) look.flame?.(null); if (silent) sound?.hush(false, .5); lit = silent = false; },
     /** A tap anywhere, or Enter. In the dark there is only one thing to do. */
