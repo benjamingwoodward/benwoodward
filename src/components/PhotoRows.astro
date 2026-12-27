@@ -1,0 +1,47 @@
+---
+// Photos of the story in rows. All of a row are equally high, and each is as wide as its shape asks for.
+// On a phone two of them share a row. Where their number is odd, the first one has a row for itself.
+import Photo from "./Photo.astro";
+import type { Photo as Picture } from "../data/story";
+import { sizesOf } from "../lib/rows";
+
+interface Props { photos: Picture[] }
+const { photos } = Astro.props;
+
+const cut = <Item,>(items: Item[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+const shape = ({ width, height }: Picture) => width / height;
+const odd = photos.length % 2, rows = cut(photos, photos.length > 4 ? 3 : 4), pairs = [photos.slice(0, odd), ...cut(photos.slice(odd), 2)];
+const sizes = (photo: Picture) => sizesOf(phone => {
+  const row = (phone ? pairs : rows).find(row => row.includes(photo))!;
+  return [shape(photo) / row.map(shape).reduce((a, b) => a + b), row.length - 1];
+});
+---
+<div class="photos">
+  {rows.map(row => (
+    <div class="row">
+      {row.map(photo => (
+        <figure class:list={{ alone: odd && photo === photos[0] }} style={`--shape: ${shape(photo).toFixed(3)}`}>
+          <a href={photo.src} data-photo><Photo photo={photo} sizes={sizes(photo)} /></a>
+          <figcaption class="caption">{photo.caption.replace(/ a /g, " a\u00a0")}</figcaption>
+        </figure>
+      ))}
+    </div>
+  ))}
+</div>
+<style>
+  .photos { display: flex; flex-wrap: wrap; gap: 1.25rem .5rem; margin-top: 1.25rem; }
+  .row { display: contents; }
+  /* Wide enough that never three stand in a row, and where the letters are very large, one below the other. */
+  figure { flex: calc(var(--shape) * 100) 1 calc(var(--shape) * 45%); min-width: 6rem; }
+  a { display: block; cursor: zoom-in; }
+  figure :global(img) { width: 100%; }
+  figcaption { margin-top: .5rem; font: var(--caption); color: var(--ink-dim); text-wrap: balance; }
+  @media (max-width: 34.99rem) { .alone { flex-basis: 100%; } }
+  @media (min-width: 35rem) {
+    .photos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
+    .row { display: flex; gap: 1.5rem; }
+    figure { flex: calc(var(--shape) * 100) 1 0; min-width: 0; }
+  }
+  @media (min-width: 47.5625rem) { figcaption { margin-top: .625rem; } }
+  @media print { figure { break-inside: avoid; } }
+</style>

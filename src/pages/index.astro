@@ -7,12 +7,12 @@ import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import VisitCounter from "../components/VisitCounter.astro";
 import World from "../components/World.astro";
-import { share } from "../data/poster";
-import { description, graph, site, title } from "../data/search";
+import { card } from "../data/poster";
+import { description, graph, shared, site, title } from "../data/search";
 import large from "../styles/fonts/literata-300.woff2?url";
 import text from "../styles/fonts/literata-400-500.woff2?url";
 
-const shareUrl = new URL(share.src, site).href;
+const shareUrl = new URL(card.src, site).href;
 // "<" would let a text end the script element early.
 const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
 ---
@@ -38,23 +38,23 @@ const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
     <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="profile" />
     <meta property="og:site_name" content="Ben Woodward" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <meta property="og:title" content={shared.title} />
+    <meta property="og:description" content={shared.description} />
     <meta property="og:url" content={site} />
     <meta property="og:image" content={shareUrl} />
     <meta property="og:image:secure_url" content={shareUrl} />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:width" content={String(share.width)} />
-    <meta property="og:image:height" content={String(share.height)} />
-    <meta property="og:image:alt" content={share.alt} />
+    <meta property="og:image:width" content={String(card.width)} />
+    <meta property="og:image:height" content={String(card.height)} />
+    <meta property="og:image:alt" content={card.alt} />
     <meta property="profile:first_name" content="Ben" />
     <meta property="profile:last_name" content="Woodward" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:creator" content="@benjaminbuilt" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
+    <meta name="twitter:title" content={shared.title} />
+    <meta name="twitter:description" content={shared.description} />
     <meta name="twitter:image" content={shareUrl} />
-    <meta name="twitter:image:alt" content={share.alt} />
+    <meta name="twitter:image:alt" content={card.alt} />
     <script is:inline type="application/ld+json" set:html={structuredData} />
     <VisitCounter />
   </head>

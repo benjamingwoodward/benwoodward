@@ -1,75 +1,38 @@
 ---
-// One chapter of the story: the age, a title, what happened, the numbers that count and the photos. The words come first, wherever they stand.
+// One chapter of the story: when it was, a title, what happened and the numbers that count, then its place on the island and the photos. The words come first, wherever they stand.
 import Painting from "./Painting.astro";
 import Photo from "./Photo.astro";
+import PhotoRows from "./PhotoRows.astro";
 import SunOverTampere from "./SunOverTampere.astro";
 import Words from "./Words.astro";
 import type { View } from "../data/poster";
-import { formerly, onPage, type Chapter, type ChapterId, type Photo as Picture, type PhotoId } from "../data/story";
+import { formerly, inChapter, type Chapter, type ChapterId } from "../data/story";
+import { sizesOf } from "../lib/rows";
 
 interface Props {
   chapter: Chapter;
-  /** The painted view of its place on the island, if there is one. */
-  view?: View;
+  /** The painted view of its place on the island. */
+  view: View;
 }
 const { chapter, view } = Astro.props;
-const { id, age, stamp, title, text, numbers, links } = chapter, photos = onPage(chapter.photos);
+const { id, age, stamp, title, paragraphs, numbers, links } = chapter, photos = inChapter(chapter);
 
-/** Above a painting, and where there are no photos, the title stands left and the text right. Otherwise the first photo stands left and all words right. */
-const apart = !!view || !photos.length;
-/** The photo that carries the chapter, where it is not the first one of the story. */
-const carriers: Partial<Record<ChapterId, PhotoId>> = { workshop: "drawing" };
-/** The other photos stand in a row below, but "under" the words here. A "pair" is one of each. A "cutout" stands on the paper without its white ground, in the column of the words. */
-const places: Partial<Record<ChapterId, "under" | "pair" | "cutout">> = { hackathon: "pair", crossroads: "cutout" };
+/** A single photo stands under the title, beside the words. More of them stand in rows below. */
+const [single] = photos.length === 1 ? photos : [];
+/** This one stands on the paper without its white ground, as wide as the column. */
+const cutouts: Partial<Record<ChapterId, true>> = { crossroads: true }, cutout = !!single && !!cutouts[id];
+/** The part of the column that the photo takes, as in the styles. The cutout is a little wider than what is seen of it. */
+const sizes = sizesOf(phone => cutout ? [phone ? 1.079 : 1.079 / 2, phone ? 0 : 1] : [phone ? 1 : 0.62 / 2, phone ? 0 : 1]);
 
-const place = places[id];
-const first = apart ? undefined : photos.find(photo => photo.id === carriers[id]) ?? photos[0];
-const others = photos.filter(photo => photo !== first);
-/** At most so many of the others stand beside each other. */
-const ROW = others.length > 4 ? 3 : 4, rows = Array.from({ length: Math.ceil(others.length / ROW) }, (_, i) => others.slice(i * ROW, i * ROW + ROW));
-const groups = [{ name: "first", list: first ? [first] : [] }, ...rows.map(list => ({ name: "others", list }))].filter(({ list }) => list.length);
-
-// ---------- How wide a photo is. The browser chooses a file before it knows the layout, so this says the same as the styles below.
-
-const shape = ({ width, height }: Picture) => width / height;
-/** The windows from wide to narrow: from which width on, how wide the text is there, the gap between two photos, and whether the other photos stand in the right column. In rem. */
-const windows = [
-  { from: 90.0625, vw: 0, rem: 81, gap: 1.5, half: place === "under" },
-  { from: 73.75, vw: 90, rem: 0, gap: 1.5, half: place === "under" },
-  { from: 47.5625, vw: 90, rem: 0, gap: 1.5, half: false },
-  { from: 35, vw: 100, rem: -3, gap: 1.5, half: false },
-  { from: 0, vw: 100, rem: -3, gap: 0.5, half: false },
-];
-const sizes = (photo: Picture) => windows.map(({ from, vw, rem, gap, half }) => {
-  const alone = photo === first || place === "pair" || place === "cutout", halved = alone ? from > 0 : half, all = rows.find(list => list.includes(photo)) ?? [photo], at = all.indexOf(photo) & ~1;
-  const row = alone ? [photo] : from ? all : all.slice(at, at + 2);
-  // All photos of a row are equally high, so each is as wide as its shape asks for.
-  const part = shape(photo) / row.map(shape).reduce((a, b) => a + b) * (place === "cutout" ? 1.079 : 1), share = halved ? part / 2 : part;
-  const rest = rem * share - part * gap * (row.length - 1 + (halved ? 0.5 : 0));
-  const width = vw ? `calc(${+(vw * share).toFixed(2)}vw - ${+(-rest).toFixed(2)}rem)` : `${+rest.toFixed(2)}rem`;
-  return from ? `(min-width: ${from}rem) ${width}` : width;
-}).join(", ");
-
-// ---------- Numbers
-
+/** Where the text itself names every number, each stands beside its own paragraph and only repeats it. Otherwise it brings its words with it. */
 const amount = (value: string) => value.match(/\$?[\d.]+[MB]?/)![0];
-/** Where the text itself names every number, each stands beside its own sentence and only repeats it. Otherwise it brings its words with it. */
-const named = numbers.length > 0 && numbers.every(({ value }) => text.includes(amount(value)));
-/** The text in parts: what comes before the first number, then one part for each of them. */
-const parts = [{ value: "", words: "" }];
-for (const words of named ? text.split(/(?<=\.) /) : []) {
-  const number = numbers.find(({ value }) => words.includes(amount(value))), last = parts[parts.length - 1];
-  if (number) parts.push({ value: number.value, words });
-  else last.words = `${last.words} ${words}`.trim();
-}
+const amounts = numbers.map(({ value }) => ({ value, at: paragraphs.findIndex(text => text.includes(amount(value))) }));
+const named = numbers.length > 0 && amounts.every(({ at }) => at >= 0);
 
-// ---------- Words that belong on one line
-
-/** In a text these are "I" and what follows, a number and what it counts, and the last two words. In a caption only "a" and what follows. */
+/** Words that belong on one line: "I" and what follows, a number and what it counts, and the last two words. */
 const tied = (words: string) => words.replace(/\b(I|\d+) /g, "$1\u00a0").replace(/ (?=\S+$)/, "\u00a0");
-const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
 ---
-<section class:list={["chapter", { apart, named, single: photos.length === 1 && !view }, place]} id={id} aria-labelledby={`${id}-title`}>
+<section class:list={["chapter", { named, single, cutout }]} id={id} aria-labelledby={`${id}-title`}>
   {formerly[id]?.map(id => <i class="anchor" id={id}></i>)}
   <div class="said">
     <div class="head">
@@ -77,25 +40,21 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
       <h3 id={`${id}-title`}><span class="sr-only">{age}: </span>{title}</h3>
     </div>
     <div class="told">
-      <p>{named ? parts.map(({ words }, i) => words && <Fragment><span class:list={["part", { opening: !i }]} style={`--at: ${i}`}><Words text={tied(words)} /></span>{" "}</Fragment>) : <Words text={tied(text)} />}</p>
-      {links.length > 0 && <ul class="words" style={named ? `--at: ${parts.length}` : undefined}>{links.map(({ label, href }) => <li><a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a></li>)}</ul>}
+      {paragraphs.map((text, i) => <Fragment><p style={named ? `--at: ${i}` : undefined}><Words text={tied(text)} /></p>{" "}</Fragment>)}
+      {!named && id !== "arctic" && numbers.length > 0 && <dl class="numbers">{numbers.map(({ value, label }) => <div><dt>{value}</dt><dd>{tied(label)}</dd></div>)}</dl>}
+      {links.length > 0 && <ul class="words" style={named ? `--at: ${paragraphs.length}` : undefined}>{links.map(({ label, href }) => <li><a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a></li>)}</ul>}
     </div>
-    {named && <p class="amounts" aria-hidden="true">{parts.slice(1).map(({ value }, i) => <Fragment><span style={`--at: ${i + 1}`}>{value}</span>{" "}</Fragment>)}</p>}
-    {!named && numbers.length > 0 && (id === "arctic" ? <SunOverTampere days={numbers} /> : (
-      <dl class="numbers">{numbers.map(({ value, label }) => <div><dt>{value}</dt><dd>{tied(label)}</dd></div>)}</dl>
-    ))}
+    {named && <p class="amounts" aria-hidden="true">{amounts.map(({ value, at }) => <Fragment><span style={`--at: ${at}`}>{value}</span>{" "}</Fragment>)}</p>}
+    {id === "arctic" && <SunOverTampere days={numbers} />}
+    {single && (
+      <figure>
+        <a href={single.src} data-photo><Photo photo={single} sizes={sizes} /></a>
+        <figcaption class="caption">{single.caption}</figcaption>
+      </figure>
+    )}
   </div>
-  {view && <Painting view={view} />}
-  {groups.map(({ name, list }) => (
-    <div class={name}>
-      {list.map(photo => (
-        <figure style={`--shape: ${shape(photo).toFixed(3)}`}>
-          <a href={photo.src} data-photo><Photo photo={photo} sizes={sizes(photo)} /></a>
-          <figcaption class="caption">{caption(photo.caption)}</figcaption>
-        </figure>
-      ))}
-    </div>
-  ))}
+  <Painting view={view} there={chapter} />
+  {photos.length > 1 && <PhotoRows photos={photos} />}
 </section>
 <style>
   .chapter { position: relative; padding: 5.5rem var(--margin) 0; scroll-margin-top: -3.25rem; }
@@ -106,96 +65,56 @@ const caption = (words: string) => words.replace(/ a /g, " a\u00a0");
   /* However large the letters of the visitor are, the longest word of a title still fits. */
   .phrase { display: inline-block; font-size: min(1em, 14.5vw); }
   .told { margin-top: .875rem; color: var(--ink-soft); }
-  .told p, .part { max-width: 32em; text-wrap: pretty; }
+  .told p { max-width: 32em; text-wrap: pretty; }
+  .told p + p { margin-top: .75em; }
   .words { margin-top: .375rem; }
   .word { font: var(--reading); color: var(--ink); }
 
-  .numbers { margin-top: 1.125rem; color: var(--ink-soft); }
+  .numbers { margin-top: 1.5rem; }
   .numbers div { display: flex; flex-wrap: wrap; align-items: baseline; }
   dt { flex: none; width: 6.5rem; font: var(--number); letter-spacing: -.015em; white-space: nowrap; color: var(--ink); }
   dd { flex: 1 1 8rem; text-wrap: pretty; }
 
-  /* A number stands above its own sentence, or beside it where there are two columns. The text stays one piece for everybody who hears it. */
+  /* A number stands above its own paragraph, or beside it where there are two columns. The text stays one piece for everybody who hears it. */
   .named .said { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .named .told, .named .told p, .amounts { display: contents; }
-  .part, .named .words { grid-row: calc(2 * var(--at) + 2); margin-top: .375rem; color: var(--ink-soft); }
-  .opening { margin-top: .875rem; }
-  .amounts span { grid-row: calc(2 * var(--at) + 1); margin-top: 1.5rem; font: 300 1.875rem/2.25rem var(--serif); letter-spacing: -.02em; white-space: nowrap; }
-  .amounts span:first-child { margin-top: 1.75rem; }
+  .named .told, .amounts { display: contents; }
+  .named .told p, .named .words { grid-row: calc(2 * var(--at) + 3); margin-top: .75rem; color: var(--ink-soft); }
+  .amounts span { grid-row: calc(2 * var(--at) + 2); margin-top: 1.5rem; font: 300 1.875rem/2.25rem var(--serif); letter-spacing: -.02em; white-space: nowrap; }
 
-  a[data-photo] { display: block; cursor: zoom-in; }
+  figure a { display: block; cursor: zoom-in; }
   figure :global(img) { width: 100%; }
   figcaption { margin-top: .5rem; font: var(--caption); color: var(--ink-dim); text-wrap: balance; }
-  /* On a phone the first photo is as wide as the text. The others stand two in a row, equally high and each as wide as its shape asks for.
-     Where the letters are very large, one below the other. */
-  .first { margin-top: 1.75rem; }
-  .others { display: flex; flex-wrap: wrap; gap: 1.25rem .5rem; margin-top: 1.25rem; }
-  .others figure { flex: calc(var(--shape) * 100) 1 calc(var(--shape) * 50%); min-width: 6rem; }
-  .pair .others figure { flex-basis: 100%; }
-  @media (max-width: 34.99rem), (min-width: 73.75rem) {
-    .pair .others :global(img) { aspect-ratio: 3 / 2; object-fit: cover; object-position: 50% 15%; }
-  }
+  .said > figure { margin-top: 1.75rem; }
   /* White times paper is paper. The margins cut off the white around the laptop, so that the laptop itself stands on the lines of the page. */
-  .cutout .others a { isolation: isolate; overflow: hidden; background: var(--paper); }
-  .cutout .others :global(img) { width: 107.89%; max-width: none; margin: -3.74% -3.74% -3.94% -4.15%; mix-blend-mode: multiply; background: none !important; }
-  /* The drawing lay in the shade when its photo was taken. */
-  #workshop .first :global(img) { filter: brightness(1.1) saturate(.9); }
+  .cutout .said > figure a { isolation: isolate; overflow: hidden; background: var(--paper); }
+  .cutout .said > figure :global(img) { width: 107.89%; max-width: none; margin: -3.74% -3.74% -3.94% -4.15%; mix-blend-mode: multiply; background: none !important; }
 
-  /* Two columns on one axis: tablets, and phones on their side. Here all other photos stand in one row. */
+  /* Two columns on one axis: tablets, and phones on their side. The title stands left, with what there is to see below it, and the words right. */
   @media (min-width: 35rem) {
-    .chapter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
+    .said, .named .said { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 1.5rem; align-items: first baseline; }
     .phrase { font-size: min(1em, 7vw); }
-    .said { grid-column: 2; grid-row: 1; }
-    .first { grid-column: 1; grid-row: 1; margin-top: 0; }
-    .others { grid-column: 1 / -1; gap: 1.5rem; margin-top: 1.5rem; }
-    .others figure { flex-basis: calc(var(--shape) * 25%); }
-    .chapter > :global(.painting) { grid-column: 1 / -1; }
-
-    .apart .said, .pair .said { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; align-items: first baseline; }
-    .apart .head, .pair .head, .amounts span { grid-column: 1; }
-    .said > :global(.sun) { grid-column: 1 / -1; }
-    .apart .told, .pair .told { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
-    .part, .named .words { grid-column: 2; grid-row: calc(2 * var(--at) + 1); }
-    .part { margin-top: 0; }
-    .amounts span { justify-self: end; }
-    .pair .first, .pair .others { grid-row: 2; margin-top: 2rem; }
-    .pair .others, .cutout .others { grid-column: 2; }
+    .head { grid-column: 1; grid-row: 1; }
+    .told { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+    .said > :global(.sun), .said > figure { grid-column: 1; grid-row: 2; align-self: start; }
+    .said > figure { width: 62%; margin-top: 2rem; }
+    .cutout .said > figure { width: auto; }
+    .named .said { grid-template-rows: none; }
+    .named .told p, .named .words { grid-column: 2; grid-row: calc(var(--at) + 1); margin-top: 1.25rem; }
+    .named .told p:first-child { margin-top: 0; }
+    .amounts span { grid-column: 1; grid-row: calc(var(--at) + 1); justify-self: end; margin-top: 1.25rem; }
   }
   /* The large letters of wide windows. */
   @media (min-width: 47.5625rem) {
     .chapter { padding-top: 8rem; scroll-margin-top: -5.5rem; }
-    /* The top of the letters stands on the line where the photo begins. */
-    .age { margin-top: -.248em; }
-    .told { margin-top: 1.25rem; }
     figcaption { margin-top: .625rem; }
-    .numbers { margin-top: 1.5rem; }
     dt { width: 10.5rem; }
-    .amounts span { margin-top: 1.75rem; font-size: clamp(2.5rem, 4.45vw, 4rem); line-height: 1.125; }
-    .amounts span:first-child { margin-top: 3.25rem; }
-    .said > :global(.sun) { grid-column: 1; }
-  }
-  @media (min-width: 73.75rem) {
-    h3 { text-wrap: wrap; }
-    /* More photos under the words. They end on the same line as the large one, which gives way a little where the words need more room. */
-    .under, .pair { grid-template-rows: auto 1fr; }
-    .pair .said { grid-column: 2; display: block; }
-    .pair .told { margin-top: 1.25rem; }
-    .under .first, .pair .first { grid-row: 1 / 3; align-self: stretch; display: flex; margin-top: 0; }
-    .under .first figure, .pair .first figure, .under .first a, .pair .first a { flex: 1 0 auto; display: flex; flex-direction: column; }
-    .under .first figure, .pair .first figure { width: 100%; }
-    .under .first :global(img), .pair .first :global(img) { flex: 1 0 auto; object-fit: cover; }
-    .under .others, .pair .others { grid-column: 2; grid-row: 2; align-self: end; margin-top: 2rem; }
-    .under .others figcaption { height: 1.375rem; }
-  }
-  /* The words stay beside a single photo that is higher than they are. With more photos below they would slide over them. */
-  @media screen and (min-width: 35rem) and (min-height: 37.5rem) {
-    .single .said { position: sticky; top: 6.25rem; }
+    .amounts span { font-size: clamp(2.5rem, 4.45vw, 4rem); line-height: 1.125; }
   }
 
   @media print {
     .chapter { padding-top: 2.5rem; }
     .chapter, .said, figure { break-inside: avoid; }
-    .cutout .others :global(img) { width: 100%; margin: 0; }
+    .cutout .said > figure :global(img) { width: 100%; margin: 0; }
     .word { display: inline; white-space: normal; overflow-wrap: anywhere; }
     .word::after { content: attr(href); position: static; display: block; width: auto; font-size: .8em; line-height: 1.4; transform: none; }
   }

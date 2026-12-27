@@ -6,7 +6,7 @@ Two scripts check the finished site. They print one line for every check and fai
 
 It opens the built site in Chromium, with the redirects of `vercel.json` as Vercel reads them.
 
-- Without JavaScript: the name, the picture of the island, every chapter with its numbers, and every photo and painted view once, with its size, description and caption.
+- Without JavaScript: the name, the picture of the island, the short story, the three acts above their chapters, every chapter with its numbers, and every photo and painted view once, with its size, description and caption.
 - A number that stands without words beside it is explained by the text of its chapter and hidden from screen readers.
 - Printed, the story has the name above it, dark letters on white paper, and links with their addresses, also when the island is on the screen.
 - Title, description, canonical address and link previews. The preview picture is a JPEG below 250 KB in the size that the page promises.
@@ -23,6 +23,7 @@ It opens the built site in Chromium, with the redirects of `vercel.json` as Verc
 - Crawlers with windows 9,000 and 12,000 pixels high, and browsers that cannot draw the island, get everything on one page: the name, the island at a limited height, and right below it every chapter and every photo.
 - A click turns the page over between the island and the story, and the back button turns it back, with almost no layout shift. Whoever comes back to the story reads on where they were, also after loading the page again. An address such as `/#arctic` opens the story at its chapter, a link to a single sentence at that sentence, and an address that no longer exists the island.
 - Nothing of the side that is not up can be seen, scrolled to or reached with the keyboard.
+- "Drive there" under a painting turns the page over and tells the island which place it is to go to. Without the island there is no such link.
 - Pressing twice does not press what comes up under the finger.
 - A press on the button before any script has arrived is kept, an answer is seen and heard, and nothing on the first screen moves when the island begins to load. While it loads, a click on the picture, a swipe, the wheel and the keys that drive mean the same as the button. Where the island waits for a click, a swipe and the wheel are not enough.
 - The island waits for a click when less motion is preferred, when the visitor saves data, on slow connections, and after a phone has ended the page once while the island ran. After the second time its picture stays. It does not load for visitors of the article, and gives way to its picture where WebGL 2 is missing. There a line says why, and no button offers the drive.

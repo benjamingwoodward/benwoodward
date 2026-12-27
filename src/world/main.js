@@ -91,6 +91,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
     island.stage.on('stirs', pace.stir);
     island.resize(screen);
     visit.enter(island);
+    section.dispatchEvent(new CustomEvent('island', { bubbles: true, detail: { island, visit, hud, clock, tale, sound, trip, input, picture } }));          // nobody listens but the scripts that test the island, see scripts/island.mjs
   }
 
   const picture = dt => {

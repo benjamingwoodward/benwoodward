@@ -25,7 +25,7 @@ The tests look at the last build, so build first. They open Chromium. `npx playw
 
 | Path | What |
 | --- | --- |
-| `src/data/story.ts` | The written story with its photos: the short one, and the ten chapters. The article, the image sitemap and the structured data read it from here. |
+| `src/data/story.ts` | The written story with its photos: the short one, the three acts and their ten chapters. The article, the image sitemap and the structured data read it from here. |
 | `src/data/chapters.ts` | The same ten chapters on the road: where they begin, what the island says at which meter or second, and the view at every ring. |
 | `src/data/profile.ts` | The current role and the links to other sites. |
 | `src/data/search.ts` | Title, description and structured data for search engines. |
@@ -80,7 +80,7 @@ For visitors who prefer less motion, the camera cuts instead of moving.
 
 `data-view` on `<html>` says which side is up. `island` fills the window, and nothing scrolls. `story` is the page to read. What is not up cannot be seen or reached.
 
-The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#arctic`, is the story. So the back button and links from outside work by themselves. A link to a single sentence, as Google makes them (`/#:~:text=…`), leads to the story in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there it leads to the island. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
+The address decides: `/` and `/#world` are the island, every other place on the page, such as `/#story` or `/#arctic`, is the story. So the back button and links from outside work by themselves. A link to a single sentence, as Google makes them (`/#:~:text=…`), leads to the story in Chrome and Edge. Safari and Firefox do not tell the page about the sentence, so there it leads to the island. `/#world/arctic` is the island too, and it goes to that place. The words "Drive there" under a painting lead there, and so do short addresses such as `/arctic`. `/read` is the story. A small script in `src/components/world/Hud.astro` turns the page over and remembers how far somebody has read. `src/styles/home.css` hides the other side. For a moment after turning, a click or a tap does nothing, because whoever presses twice does not mean what has just come up.
 
 Safari 26 on the iPhone lets the page show through behind the clock and behind the address, but only where the page goes on. So there the island is higher than the window, by `--beyond-top` and `--beyond-end`, and the window always looks at the same part of it (`data-beyond` on `<html>`). The interface and the camera only know the window, see `src/world/screen.js`. All other browsers color their bars themselves, with the blue of the drawing.
 
@@ -106,10 +106,12 @@ When the island has changed, its pictures need a refresh:
 
 ```sh
 npm run drawing                          # the line drawing on the first screen, and what stands in for the island where it cannot run
-npm run view -- arctic screenshot.png    # a painted view in the story. The one of the town (arctic) is also the card for shared links
+npm run build && npm run views           # the painted views in the story, one for each place, the whole island in the morning, and the card for shared links
+npm run views -- city card               # only these
+npm run views -- --try some/folder city  # a small one to look at, which changes nothing
 ```
 
-`view` starts from a large screenshot of the running island without its interface: 3200 x 1680 pixels, or 2400 x 1500 for the whole island. Take it when all of the island is painted, as it is at the ending. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes and descriptions.
+`views` opens the island in a browser nobody sees, drives to every place, looks at it and takes its picture in every size. It takes about five minutes, and longer on a busy machine. The list `TAKEN` at its top says from where. Both write their pictures to `public/island/`. `src/data/poster.ts` holds the names, sizes, captions and descriptions, so read those again after a place has changed. The card is half a drawing and half a painting, as the island is while somebody drives. All scripts that hold the island in the hand use `scripts/island.mjs`.
 
 ## Changing the island
 

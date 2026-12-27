@@ -2,30 +2,38 @@
 // A painted view of the island, over the whole width of the window. What stands in the slot lies on the picture.
 import Photo from "./Photo.astro";
 import type { View } from "../data/poster";
+import type { Chapter } from "../data/story";
 
 interface Props {
   view: View;
   /** Phones see all of it too. Otherwise an upright phone sees a part as high as it is wide, with the car in it. */
   whole?: boolean;
+  /** The chapter whose place it shows, for the way there. scripts/drive-there.ts shows it where the island can run. */
+  there?: Chapter;
 }
-const { view, whole = false } = Astro.props;
+const { view, whole = false, there } = Astro.props;
 
-/** How far to the right the car is. */
-const cars: Partial<Record<View["id"], string>> = { };
+/** Which part of it that is: how far to the right its middle is, from 0% to 100%. */
+const parts: Partial<Record<View["id"], string>> = { harbor: "52%", market: "71%", arctic: "83%", mountains: "44%", crossroads: "52%", desert: "38%", hackathon: "46%", city: "50%", observatory: "40%" };
 const sizes = whole ? "100vw" : "(min-width: 35rem) 100vw, (orientation: landscape) 100vw, 130vw";
 ---
-<figure class:list={["painting", { part: !whole }]} style={whole ? undefined : `--car: ${cars[view.id] ?? "62%"}`}>
+<figure class:list={["painting", { part: !whole }]} style={whole ? undefined : `--part: ${parts[view.id] ?? "62%"}`}>
   <a href={view.src} data-photo><Photo photo={view} sizes={sizes} /></a>
   <slot />
-  <figcaption class="caption">{view.caption}</figcaption>
+  <div class="under">
+    <figcaption class="caption">{view.caption}</figcaption>
+    {there && <a class="word there" href={`#world/${there.id}`} aria-label={`Drive there: ${there.place}`} hidden><span>Drive there</span></a>}
+  </div>
 </figure>
 <style>
   .painting { position: relative; margin: 2rem calc(var(--margin) * -1) 0; }
   a[data-photo] { display: block; cursor: zoom-in; }
   .painting :global(img) { width: 100%; }
-  figcaption { margin-top: .5rem; padding: 0 var(--margin); font: var(--caption); color: var(--ink-dim); text-wrap: balance; }
+  .under { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: first baseline; column-gap: 1.5rem; padding: 0 var(--margin); }
+  figcaption { flex: 1 1 9rem; margin-top: .5rem; font: var(--caption); color: var(--ink-dim); text-wrap: balance; }          /* with very large letters the way there gets its own line */
+  .there { flex: none; min-height: 0; padding: .75rem 0; margin: -.75rem 0; font: var(--caption); }
   @media (max-width: 34.99rem) and (orientation: portrait) {
-    .part :global(img) { aspect-ratio: 39 / 40; object-fit: cover; object-position: var(--car) 50%; }
+    .part :global(img) { aspect-ratio: 39 / 40; object-fit: cover; object-position: var(--part) 50%; }
   }
   @media (min-width: 47.5625rem) {
     .painting { margin-top: 4rem; }
@@ -39,6 +47,7 @@ const sizes = whole ? "100vw" : "(min-width: 35rem) 100vw, (orientation: landsca
   /* Paper has its own white edge, so here a painting is as wide as the text. */
   @media print {
     .painting { margin: 1.5rem 0 0; break-inside: avoid; }
-    figcaption { padding: 0; }
+    .under { padding: 0; }
+    .there { display: none; }
   }
 </style>

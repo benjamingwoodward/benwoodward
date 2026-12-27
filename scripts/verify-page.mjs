@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { share, views } from "../src/data/poster.ts";
+import { card, views } from "../src/data/poster.ts";
 import { currentRole } from "../src/data/profile.ts";
-import { name, now, onPage, photos, portraits, story } from "../src/data/story.ts";
+import { name, now, onPage, parts, photos, portraits, story, written as minute } from "../src/data/story.ts";
 import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { get, leadsNowhere, makeChecks, openWindow, redirects, serveSite, within, wordsInSight } from "./testing.mjs";
 
@@ -133,8 +133,13 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.equal(await sides(page), "island and story");
   assert.ok(await shows(page, ".sketch"), "the drawing is shown");
   assert.ok(await readIt(page).isVisible());
-  for (const { id, title, text, numbers, links: ways } of story) {
-    const part = page.locator(`#story #${id}`), words = oneLine(await part.innerText());
+  for (const text of minute) assert.ok(oneLine(await page.locator("#story .intro").innerText()).includes(text.replace(/\[([^\]]+)\]\(#\w+\)/g, "$1")), text);
+  for (const { name, asks, chapters } of parts) {
+    const said = page.locator("#story > .act", { hasText: asks }), next = said.locator("xpath=following-sibling::section[1]");
+    assert.ok(oneLine(await said.innerText()).includes(name) && await next.getAttribute("id") === chapters[0].id, `${name} stands above its first chapter`);
+  }
+  for (const { id, title, paragraphs, numbers, links: ways } of story) {
+    const part = page.locator(`#story #${id}`), words = oneLine(await part.innerText()), text = paragraphs.join(" ");
     assert.ok(words.includes(title) && words.includes(text), `${id}: title and text in one piece`);
     for (const { value, label } of numbers) {
       assert.ok(words.includes(value), `${id}: ${value}`);
@@ -145,7 +150,7 @@ await check("Without JavaScript the whole story can be read", async () => {
     }
     for (const { label, href } of ways) assert.equal(await part.getByRole("link", { name: label, exact: true }).getAttribute("href"), href);
   }
-  assert.ok(!(await wayBack(page).isVisible()), "no link promises a drive");
+  assert.equal(await page.locator('#story a[href^="#world"]:visible').count(), 0, "no link promises a drive");
 });
 
 await check("On paper the story has the name above it, dark letters on white, and links with their addresses", async () => {
@@ -204,10 +209,10 @@ await check("Title, description and link previews are complete", async () => {
   for (const kind of ["og", "twitter"]) assert.ok(meta[`${kind}:title`] && meta[`${kind}:description`] && meta[`${kind}:image`].startsWith(site) && meta[`${kind}:image:alt`], kind);
   const { width, height, format, size } = await picture(meta["og:image"]);
   assert.deepEqual([width, height], [+meta["og:image:width"], +meta["og:image:height"]]);
-  assert.deepEqual([meta["og:image"], format], [site + share.src, "jpeg"]);
+  assert.deepEqual([meta["og:image"], format], [site + card.src, "jpeg"]);
   assert.ok(size < 250_000, `the card has ${size} bytes`);
   assert.equal((await (await get(`${base}/site.webmanifest`)).json()).description, now, "the manifest says what the page says");
-  for (const words of [now, meta.description, story.find(({ id }) => id === "city").text]) assert.ok(words.includes(currentRole.title), `"${words}" names the job`);
+  for (const words of [now, meta.description, story.find(({ id }) => id === "city").paragraphs.join(" ")]) assert.ok(words.includes(currentRole.title), `"${words}" names the job`);
 });
 
 await check("The structured data is sound and says what the page says", async () => {
@@ -229,6 +234,8 @@ await check("The structured data is sound and says what the page says", async ()
   const outside = await still.page.locator("footer nav a").evaluateAll(all => all.map(link => link.href));
   assert.deepEqual(person.sameAs.map(address => new URL(address).href), outside);
   assert.equal(person.image.length, portraits.length);
+  assert.deepEqual(profile.image.map(image => image["@id"].split("#photo-")[1]).sort(), onPage(photos).map(({ id }) => id).sort(), "the profile shows photos, no paintings");
+  for (const { id, title } of story) assert.ok(profile.hasPart.some(part => part.url === `${site}/#${id}` && part.name === title), `${id} is a part of the page`);
 
   const standsForPage = all.filter(item => item.representativeOfPage);
   assert.deepEqual(standsForPage.map(item => item["@id"]), [profile.primaryImageOfPage["@id"]]);
@@ -318,7 +325,7 @@ await check("Headings, landmarks and names make sense to a screen reader", async
   assert.equal(await page.getByRole("contentinfo").count(), 1);
   const double = await page.evaluate(() => [...document.querySelectorAll("[id]")].map(part => part.id).filter((id, i, all) => all.indexOf(id) !== i));
   assert.deepEqual(double, []);
-  const nowhere = await page.locator('a[href^="#"]').evaluateAll(links => links.map(link => link.hash.slice(1)).filter(id => !document.getElementById(id)));
+  const nowhere = (await page.locator('a[href^="#"]').evaluateAll(links => links.map(link => link.hash.slice(1)).filter(id => !document.getElementById(id)))).filter(id => !Object.hasOwn(SHORTCUTS, id.replace("world/", "")));
   assert.deepEqual(nowhere, [], "Places on the page that are not there");
   await close();
 });
@@ -490,7 +497,7 @@ await check("Crawlers in their very high windows, and browsers that cannot draw 
     // Where the browser only promises 3D, the island has to fail first.
     await within(`Both sides for ${who}`, (async () => { while (await sides(page) !== "island and story") await page.waitForTimeout(50); })());
     assert.ok(await page.locator("h1").isVisible() && await readIt(page).isVisible(), who);
-    const words = oneLine(await page.locator("#story").innerText()), missing = story.filter(({ title, text }) => !words.includes(title) || !words.includes(text));
+    const words = oneLine(await page.locator("#story").innerText()), missing = story.filter(({ title, paragraphs }) => ![title, ...paragraphs].every(part => words.includes(part)));
     assert.deepEqual(missing.map(({ id }) => id), [], `chapters that ${who} does not see`);
     const hidden = await page.locator("#story :is(img, figcaption)").evaluateAll(parts => parts.filter(part => !part.checkVisibility({ visibilityProperty: true })).map(part => part.alt || part.textContent));
     assert.deepEqual(hidden, [], `photos and captions that ${who} does not see`);
@@ -538,7 +545,7 @@ await check("A click turns the page over, the back button turns it back, and who
 });
 
 await check("A link to a single sentence, as Google makes them, opens the story at that sentence", async () => {
-  const { id, text } = story.at(-3), [sentence] = text.split(/[.,;:–-]/);
+  const { id, paragraphs } = story.at(-3), [sentence] = paragraphs[0].split(/[.,;:–-]/);
   const { page, close } = await open({ path: `/#:~:text=${encodeURIComponent(sentence)}` });
   await turned(page, "story", "#story");
   await page.waitForFunction(() => scrollY > 0);
@@ -547,7 +554,17 @@ await check("A link to a single sentence, as Google makes them, opens the story 
   await close();
 });
 
-await check("A short address leads to the island, and says which surprise it is for", async () => {
+await check("The word below a painting leads to that place on the island", async () => {
+  const { page, close } = await openStory({ loads: true, reducedMotion: "reduce" }), { id } = story[3];
+  await page.locator(`#${id} a[href="#world/${id}"]`).click();
+  await turned(page, "island", `#world/${id}`);
+  assert.equal(await wish(page), `jump ${id}`, "the island goes there as soon as it is ready");
+  await page.goBack();
+  await turned(page, "story", "#story");
+  await close();
+});
+
+await check("A short address leads to the island, and says which place or surprise it is for", async () => {
   const short = redirects.filter(({ destination }) => destination.startsWith("/#world/"));
   assert.deepEqual(short.map(({ source, destination }) => [source.slice(1), destination.split("/").at(-1)]), Object.keys(SHORTCUTS).map(name => [name, name]));
   for (const { source, destination } of short) {
@@ -555,6 +572,9 @@ await check("A short address leads to the island, and says which surprise it is 
     await turned(page, "island", destination.slice(1));
     await close();
   }
+  const { page, close } = await open({ path: "/read" });
+  await turned(page, "story", "#story");
+  await close();
 });
 
 await check("Nothing of the side that is not up can be seen, scrolled to or reached with the keyboard", async () => {

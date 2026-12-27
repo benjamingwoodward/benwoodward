@@ -1,12 +1,18 @@
 /** What search engines and link previews get to know about the page. */
 import { currentRole, socials } from "./profile";
-import { share, views, type View } from "./poster";
-import { name, now, onPage, photos, portraits, updated, type Photo } from "./story";
+import { card, views, type View } from "./poster";
+import { first, name, now, onPage, photos, portraits, story, updated, type Photo } from "./story";
 
 export const site = "https://www.benwoodward.bio/";
 export const title = "Ben Woodward | Exited Founder & Operator";
 export const description =
   "Ben Woodward is an exited founder. Now GM of Storefront at Redo, running a $1B business line. Drive through the story on a 3D island, or read it with photos.";
+
+/** What a shared link says. People read that, not search engines, so it is said the way the page begins. */
+export const shared = { title: `${name}: my life as an island you can drive`, description: first.join(" ") };
+
+/** All photos on the page, those that show Ben first. */
+export const pictures = [...onPage(photos)].sort((a, b) => Number(b.ofBen) - Number(a.ofBen));
 
 const absolute = (path: string) => new URL(path, site).href;
 const person = { "@id": `${site}#person` };
@@ -43,11 +49,10 @@ const storyImage = (id: string, { src, width, height, alt, caption }: Photo | Vi
   creditText: name,
   isPartOf: page,
 });
-const storyImages = [
-  // Somebody else held the camera in the other photos, so nobody is named as their creator.
-  ...onPage(photos).map(photo => ({ ...storyImage(`photo-${photo.id}`, photo), ...(photo.byBen && { creator: person, copyrightNotice: `© ${name}` }) })),
-  ...views.map(view => storyImage(`view-${view.id}`, view)),
-];
+// Somebody else held the camera in the other photos, so nobody is named as their creator.
+const photoImages = pictures.map(photo => ({ ...storyImage(`photo-${photo.id}`, photo), ...(photo.ofBen && { about: person }), ...(photo.byBen && { creator: person, copyrightNotice: `© ${name}` }) }));
+/** Pictures of the island, not of Ben. So they belong to the page, but the profile does not call them its own. */
+const paintings = views.map(view => storyImage(`view-${view.id}`, view));
 
 export const graph = {
   "@context": "https://schema.org",
@@ -82,11 +87,13 @@ export const graph = {
       hasPart: [
         { "@type": "WebPageElement", "@id": `${site}#world`, name: "The island", url: `${site}#world` },
         { "@type": "WebPageElement", "@id": `${site}#story`, name: "How I got here", url: `${site}#story` },
+        ...story.map(({ id, title, short }) => ({ "@type": "WebPageElement", "@id": `${site}#${id}`, name: title, description: short, url: `${site}#${id}` })),
       ],
       primaryImageOfPage: { "@id": portraitId(shown) },
-      image: storyImages.map(({ "@id": id }) => ({ "@id": id })),
-      thumbnailUrl: absolute(share.src),
+      image: photoImages.map(({ "@id": id }) => ({ "@id": id })),
+      thumbnailUrl: absolute(card.src),
     },
-    ...storyImages,
+    ...photoImages,
+    ...paintings,
   ],
 };

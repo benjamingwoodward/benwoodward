@@ -12,18 +12,6 @@ import Ticks from "./world/Ticks.astro";
     </a>
   </Painting>
 </div>
-<script>
-  // The disc presses the button of the first screen. It is only there where the island can run.
-  const world = document.querySelector<HTMLElement>("#world")!;
-  const link = document.querySelector<HTMLAnchorElement>(".way-back .disc")!;
-  const follow = () => { link.hidden = world.dataset.state === "off"; };
-  new MutationObserver(follow).observe(world, { attributeFilter: ["data-state"] });
-  follow();
-  link.addEventListener("click", event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;          // a new tab or window
-    world.querySelector<HTMLElement>('[data-tell="drive"]')!.click();
-  });
-</script>
 <style>
   .way-back { padding: 0 var(--margin); }
   /* At the lower right there is only water. The disc hangs from the edge of the painting, not from the caption: it stands between the two, takes no room there, and is pulled up. */
