@@ -243,7 +243,10 @@ export function afterHours(world) {
   return (dt) => {
     desk.root.visible = clock.s >= roadMeter(656) && clock.s <= roadMeter(825);
     const t = clock.cinema === 'full' ? clock.elapsed - 443 : clock.cinema === 'short' ? clock.elapsed - 133 : ((age += dt) % 21) - 7;
-    const flip = calm ? +(t > 7) : smooth(6.8, 7.05, t);
+    // In the short film the contrast with real sales comes in the same
+    // sentence. Change the cell on “improve sales” and hold the result.
+    const edit = clock.cinema === 'short' ? 2.7 : 7;
+    const flip = calm ? +(t > edit) : smooth(edit - .2, edit + .05, t);
     desk.report.visible = t < 0;
     desk.sheet.visible = !desk.report.visible;
     desk.extra.visible = flip > 0.5;
