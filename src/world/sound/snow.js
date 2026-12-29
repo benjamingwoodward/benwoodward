@@ -14,7 +14,7 @@ export const snow = {
   }),
 
   /** One line of the departure board turns: forty small leaves in half a second, and the last one stays. */
-  leaves: hit(.62, FULL, .42, (out, rate, roll) => {
+  departures: hit(.62, FULL, .42, (out, rate, roll) => {
     for (let i = 0; i < 34; i++) { const t = i / 33, at = .47 * t ** .92 + .006 * roll(); burst(out, rate, roll, { at, low: 1100, high: 6800, fade: .009, rise: .0002, loud: mix(.4, .8, roll()) * (1 - .3 * t) }); ring(out, rate, [[mix(700, 900, roll()), .12, .02]], 1, at); }
     burst(out, rate, roll, { at: .5, low: 500, high: 4200, fade: .024, loud: .9 }); ring(out, rate, [[430, .3, .05]], 1, .5);
   }),

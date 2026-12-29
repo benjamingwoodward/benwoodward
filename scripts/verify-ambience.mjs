@@ -4,8 +4,9 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { openSite } from './island.mjs';
 import { makeLine } from '../src/world/road.js';
-import { beds, join, levels, sources } from '../src/world/sound/ambience.js';
-import { winterAt, nightAt } from '../src/world/sound/around.js';
+import { Ambience, beds, join, levels, sources } from '../src/world/sound/ambience.js';
+import { make } from '../src/world/sound/make.js';
+import { Around, winterAt, nightAt } from '../src/world/sound/around.js';
 
 const info = JSON.parse(await readFile('public/world/island.json', 'utf8'));
 const points = sources(info);
@@ -27,11 +28,38 @@ test('The orchard, falls and café are anchored in the world, including off-road
   assert.equal(at(746, {}, road.at(400)).town[0], 0);
 });
 
+test('Ambient layers use continuous recordings and the station board only turns once', () => {
+  const around = new Around({ filter: () => ({ connect() {} }) }, null, info);
+  const loops = [...Object.values(around.water), ...Object.values(around.air), around.rain, ...around.things.map(t => t.sound)];
+  for (const name of new Set(loops.map(loop => loop.name))) {
+    assert.equal(make(name, true).loop, true, name);
+  }
+  assert.equal(make('departures', true).loop, false);
+});
+
+test('The opening flight leaves close-up recordings unloaded until touchdown', () => {
+  const field = new Ambience({ filter: () => ({ connect() {}, frequency: {} }), ease() {} });
+  field.points = points;
+  const asked = [];
+  field.get = name => { asked.push(name); };
+  const quay = { ...weather, coast: 3, winter: 0, night: 0 };
+  field.listen(road.at(250), { ...quay, airborne: true });
+  field.listen(road.at(1150), { ...quay, winter: 1, airborne: true });
+  assert.deepEqual(asked, []);
+  field.listen(road.at(250), quay);
+  assert.ok(asked.includes('shore'));
+});
+
 test('The frozen shore stays quiet, the storm eases and the overlap stays bounded', () => {
-  assert.ok(at(50, { coast: 5 }).shore[0] > .4);
+  const quay = at(50, { coast: 5 }).shore[0];
+  assert.ok(quay > .15 && quay < .25);
+  assert.ok(at(50, { coast: 24 }).shore[0] < .25 * quay);
+  assert.equal(at(50, { coast: 32 }).shore[0], 0);
+  assert.equal(at(0).rain[0], 0);
   assert.equal(at(1150, { coast: 5 }).shore[0], 0);
   assert.ok(at(1150).snow[0] > .3);
-  assert.ok(at(1465, { storm: { rain: .7 } }).rain[0] > .3);
+  const rain = at(1465, { storm: { rain: .7 } }).rain[0];
+  assert.ok(rain > .18 && rain < .25);
   assert.equal(at(1465, { storm: { rain: 0 } }).rain[0], 0);
   for (let s = 0; s <= 3900; s += 2) {
     const mix = at(s, { coast: 8, storm: { rain: .37 } });
@@ -79,22 +107,30 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
     await session.pass(.6, { blind: true });
     assert.deepEqual(requests, []);
     assert.ok(await session.ask(async ({ sound }) => await sound.start()));
-    for (const s of [258, 424, 746, 1140, 1618.3]) {
-      await session.ask(({ island }) => { island.chase.skip(); island.auto.stop(); });
-      await session.ask(({ island }, s) => { island.drive.place(s, .5, island.road.at(s).yaw); island.cut(); }, s);
-      await session.pass(.5, { blind: true });
-      await session.page.waitForTimeout(230);
-      await session.pass(.4, { blind: true });
+    // The audio clock, fetch and decode run in real time. Keep the car
+    // within earshot until the browser actually starts the local loop.
+    const durations = { shore: 11.93, grove: 13.94, snow: 13.78, rain: 14.42, falls: 8.88, town: 12.7 };
+    async function hear(name) {
+      for (let tries = 0; tries < 32; tries++) {
+        await session.pass(.15, { blind: true });
+        const played = await session.page.evaluate(() => window.ambienceLoops);
+        if (played.some(n => Math.abs(n - durations[name] + .43) < .07)) return;
+        await session.page.waitForTimeout(80);
+      }
+      assert.fail('Did not hear ' + name + ' after ' + JSON.stringify(requests));
+    }
+    for (const [s, name] of [[258, 'shore'], [424, 'grove'], [746, 'town'], [1140, 'snow'], [1618.3, 'falls']]) {
+      await session.ask(({ island }, s) => {
+        island.chase.skip();
+        island.auto.stop();
+        island.drive.place(s, .5, island.road.at(s).yaw);
+        island.cut();
+      }, s);
+      await hear(name);
     }
     await session.ask(({ visit }) => { visit.movie.start('full'); visit.movie.seek(347.2); });
-    await session.pass(.5, { blind: true });
-    await session.page.waitForTimeout(280);
-    await session.pass(.6, { blind: true });
-    const played = await session.page.evaluate(() => window.ambienceLoops);
+    await hear('rain');
     assert.deepEqual(requests.sort(), beds.map(n => ['/audio/' + n + '.mp3', 200]).sort());
-    for (const seconds of [11.93, 13.94, 13.78, 14.42, 8.88, 12.7]) {
-      assert.ok(played.some(n => Math.abs(n - seconds + .43) < .07), JSON.stringify({ seconds, played }));
-    }
     assert.equal(await session.ask(({ sound }) => { sound.mute(true); return sound.playing; }), false);
     assert.equal(await session.page.evaluate(() => localStorage.getItem('island-sound')), 'off');
     assert.deepEqual(session.problems, []);

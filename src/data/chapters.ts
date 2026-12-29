@@ -55,7 +55,7 @@ export interface Chapter {
   looks?: number;
   view: View;
   /** From here to there the view behind the car turns a little toward something beside the road: so much of the way there. */
-  glances?: { from: number; to: number; at: Point; much: number; lens?: number }[];
+  glances?: { from: number; to: number; at: Point; much: number; lens?: number; frame?: boolean }[];
   beats: Beat[];
 }
 
@@ -70,8 +70,7 @@ const original: Chapter[] = [
       { from: -8, to: 32, at: [-36, 13, -136], much: .49, lens: 56 },
       { from: 50, to: 70, at: [-62, 6, -141], much: .2 },
       { from: 72, to: 91, at: [-94, 12, -132], much: .55 },
-      { from: 101, to: 116, at: [-88, 13, -92], much: .5 },
-      { from: 118, to: 128, at: [-59, 6, -103], much: .35 },
+      { from: 98, to: 129, at: [-68.85, 9.1, -86.5], much: .77, lens: 56, frame: true },
     ],
     beats: [
       { s: 18, text: "I was born in London in 2003. By nineteen, I’d lived in six countries." },

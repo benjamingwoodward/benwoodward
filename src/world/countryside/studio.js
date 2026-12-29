@@ -84,7 +84,7 @@ const fragment = /* glsl */ `
     if (ink > 0.) {
       float sun = sunAt(C, N);
       vec3 paint = turnHue(toLinear(vPaint.rgb), .24 * (k.id.x - .5), 1.08) * (.79 + .34 * k.id.y);
-      if (vRock > .5) paint = mineral(paint, vDry, N);
+      if (vRock > .5) paint = mineral(paint, vDry, N, vRock);
       vec3 M = normalize(N + X * .26 * (k.id.x - .5) + Y * .26 * (k.id.y - .5));
       vec3 light = mixed(paint, vP, M, vec3(.93 + .06 * M.y), vec3(0.), sun, vPaint.a);
       float relief = embossed(k.slope, studioAt(vP), X, Y, sun);
@@ -257,6 +257,7 @@ export function gallery(kit, scene) {
     mesh.matrixAutoUpdate = false;
     mesh.userData.shadow = shadow;
     mesh.userData.cover = 1;
+    // A miniature needs finer seams than a full-scale cliff.
     mesh.userData.veins = +mineral;
     mesh.onBeforeRender = prepare;
     if (!shadow || reach < 114) mesh.layers.set(FINE_LAYER);

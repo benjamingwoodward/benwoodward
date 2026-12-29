@@ -4,11 +4,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { CatmullRomCurve3, Vector3 } from 'three';
+import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { frontages } from '../art/frontages.mjs';
 import { chapters } from '../src/data/chapters.ts';
 import { checkTrip } from '../src/lib/trip.ts';
 import { pointsOf, toText } from '../src/lib/way.ts';
+import { andes } from '../src/world/countryside/andes.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
 import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
@@ -127,6 +128,33 @@ test('Every terrain patch finishes blending at the position and normal of the ne
       assert.equal(to, after.index.length);
     }
   }
+});
+
+test('The Andes meet the hiker’s boots and stay clear of the harbour bend', () => {
+  const harbor = places.ch_harbor;
+  const walker = harbor.acts.find(a => a.node === 'walker');
+  assert.ok(walker.flat, 'keep the hiker upright while climbing');
+  const path = new CatmullRomCurve3(walker.points.map(([x, z, y]) => new Vector3(x, y, -z)));
+  const footsteps = path.getSpacedPoints(walker.points.length * 12);
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  for (const phone of [false, true]) {
+    const meshes = [];
+    andes({ phone, display: (_, b) => meshes.push(new Mesh(b.finish(), material)) }, harbor);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    const surface = ({ x, z }) => {
+      ray.ray.origin.set(x, 20, z);
+      return ray.intersectObjects(meshes)[0]?.point.y;
+    };
+    for (const [i, foot] of footsteps.entries()) {
+      const offset = surface(foot) - foot.y;
+      assert.ok(Math.abs(offset) < .05, 'trail sample ' + i + ' off by ' + offset);
+    }
+    for (let s = 100; s <= 142; s += .5) {
+      assert.equal(surface(road.at(s, road.width(s) / 2)), undefined, 'road at ' + s);
+    }
+    for (const mesh of meshes) mesh.geometry.dispose();
+  }
+  material.dispose();
 });
 
 test('The paper boat can find its way to the relocated harbour from the open sea', () => {

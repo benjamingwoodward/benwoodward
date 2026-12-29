@@ -66,16 +66,16 @@ export function levels(points, ear, { coast, seaSide, winter, night, sheltered, 
   const [trees, leaves] = neighborhood(points.grove, ear);
   const [pines, ridge] = neighborhood(points.pines, ear);
   const rain = storm?.rain ?? 0;
-  const sea = Math.max(afloat, falloff(coast, 8, 67)) * (1 - winter);
+  const sea = Math.max(afloat, falloff(coast, 5, 32)) * (1 - winter);
   const open = (1 - .6 * far) * (1 - .65 * rain);
   const inland = (1 - afloat) * open;
   // Pair each gain with its position in the stereo field. Weather surrounds
   // the listener. The falls and the nearest windows have distinct bearings.
   const mix = {
-    shore: [.43 * sea * open, .54 * seaSide],
+    shore: [.22 * sea * open, .54 * seaSide],
     grove: [.365 * trees * inland * (1 - .55 * sea) * (1 - .62 * flow) * (1 - winter) * (1 - .96 * night) * (1 - .75 * people), .38 * leaves],
     snow: [.34 * Math.max(winter, pines) * inland * sheltered, .23 * ridge * (1 - winter)],
-    rain: [.5 * rain * (1 - .64 * far), 0],
+    rain: [.32 * rain * (1 - .64 * far), 0],
     falls: [.52 * flow * inland, .66 * bank],
     town: [.27 * people * inland, .55 * street],
   };
@@ -149,6 +149,12 @@ export class Ambience {
   forget(name) { if (this.desk.light) this.clips.delete(name); }
 
   listen(ear, weather) {
+    // The opening camera crosses several districts in seconds. Wait
+    // until it lands before loading or playing close-up recordings.
+    if (weather.airborne) {
+      for (const name of beds) this.loops[name].set(0);
+      return;
+    }
     const mix = levels(this.points, ear, weather);
     for (const name of beds) {
       const [volume, pan] = mix[name];

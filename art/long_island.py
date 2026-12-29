@@ -248,6 +248,61 @@ for name,entry in places.items():
 # formations in this area are provided by the countryside kit instead.
 places.pop('ch_between')
 
+def remove_old_relief(harbor):
+    """The new Andes follow the walker's original trail. The last static
+    piece also contains the Patagonia sign and a distant dock. Copy those
+    two runs without changing their positions, lighting or materials.
+    """
+    # Follow the trail's heading while keeping the hiker upright on the climb.
+    next(a for a in harbor['acts'] if a['node']=='walker')['flat']=True
+    big=harbor['big']
+    path=big['file'].split('?')[0]
+    raw=gzip.decompress((src/path).read_bytes())
+    pieces=big['pieces']
+    last=pieces[-1]
+    assert harbor['nodes']['static']['big'][-1]==len(pieces)-1
+    assert (last['nv'],last['ni'])==(7288,12156)
+    nv=sum(p['nv'] for p in pieces)
+    ni=sum(p['ni'] for p in pieces)
+    assert len(raw)==21*nv+3*ni
+    # The old spires, glacier, trees and steppe came first. One final
+    # summit was packed separately between the sign and the dock.
+    keep=np.r_[5478:5950,6058:7288]
+    split=nv-last['nv']
+    data=np.frombuffer(raw,dtype='u1',count=21*nv).reshape(21,nv)
+    v=data[:,split:].astype('i8')
+    result=v[:,keep].copy()
+    def decode(delta):
+        return np.cumsum((delta>>1)^-(delta&1))
+    def encode(points):
+        d=np.diff(points,prepend=0)
+        return (d<<1)^(d>>63)
+    for k in (0,2,4):
+        points=decode(v[k]+(v[k+1]<<8))[keep]
+        d=(np.diff(points,prepend=0)+32768)%65536-32768
+        z=(d<<1)^(d>>15)
+        result[k],result[k+1]=z&255,z>>8
+    for k in (*range(6,16),18):
+        result[k]=np.diff(np.cumsum(v[k])[keep],prepend=0)&255
+    # Indices refer to vertices within this piece. Cut whole triangles
+    # and re-index them contiguously, starting at the sign's first point.
+    faces=np.frombuffer(raw,dtype='u1',offset=21*nv).reshape(3,ni)
+    head=ni-last['ni']
+    lo,mid,hi=faces[:,head:].astype('i8')
+    lookup=np.full(last['nv'],-1)
+    lookup[keep]=np.arange(len(keep))
+    tris=lookup[decode(lo+(mid<<8)+(hi<<16))].reshape(-1,3)
+    assert np.all((tris>=0).all(axis=1)|(tris<0).all(axis=1))
+    z=encode(tris[tris[:,0]>=0].reshape(-1))
+    verts=np.concatenate((data[:,:split],result.astype('u1')),axis=1)
+    indices=np.concatenate((faces[:,:head],np.array([z,z>>8,z>>16]).astype('u1')),axis=1)
+    last.update(nv=len(keep),ni=len(z),hi=[-82.314,7.636,-213.42])
+    blob=gzip.compress(verts.tobytes()+indices.tobytes(),compresslevel=9,mtime=0)
+    (out/path).write_bytes(blob)
+    big.update(bytes=len(blob),file=path+'?'+hashlib.sha256(blob).hexdigest()[:8])
+
+remove_old_relief(places['ch_harbor'])
+
 def remove_old_exit(hall):
     """Keep the hall, prize board and bridge, without the old floating exit.
 

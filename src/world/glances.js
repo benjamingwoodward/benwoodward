@@ -70,8 +70,10 @@ export function glancesAlong(road, chapters) {
     // Look down over the five arms of the harbour signpost as the road
     // doubles back. The post is solid but its painted arrows reach 4m
     // beyond it, enough to come between the driver and the camera.
-    const harbour = smooth(54, 85, s) * smooth(124, 102, s);
-    cards.push({ s, turn, tilt, back: 1 + 1.5 * attention, up: .2 + 11.7 * harbour + .7 * attention,
+    // Start the descent once past the sign so the Andes clear the top of the frame.
+    const harbour = smooth(54, 85, s) * smooth(120, 94, s);
+    const ridge = smooth(93, 109, s) * smooth(130, 116, s);
+    cards.push({ s, turn, tilt, back: 1 + 1.5 * attention + 2.7 * ridge, up: .2 + 11.7 * harbour + .7 * attention,
       lens: Math.min(lens, 14) + 9 * harbour, tall: 0, far: 3 * attention, attention, subject });
   }
   return cards;

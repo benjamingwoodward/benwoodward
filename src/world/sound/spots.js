@@ -63,7 +63,7 @@ const STREET = {
 };
 const SNOW = {
   knock: { loud: .36, far: 11, hall: .2, loose: true },
-  leaves: { loud: .30, far: 10, hall: .25 },
+  departures: { loud: .30, far: 10, hall: .25 },
   icesong: { loud: .26, far: 24, hall: .6 },
   floe: { loud: .20, far: 10, hall: .4, loose: true, kinds: 3 },
   howl: { loud: .16, far: 60, hall: .85, loose: true, kinds: 2 },

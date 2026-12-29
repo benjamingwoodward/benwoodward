@@ -2,11 +2,14 @@
 // terrain, the cut faces and the individual stones set into them. On a steep
 // face, XZ textures alone would stretch into long vertical bands.
 export const STRATA = /* glsl */ `
-vec3 mineral(vec3 pigment, vec3 p, vec3 N) {
+vec3 mineral(vec3 pigment, vec3 p, vec3 N, float scale) {
   float strength = (1. - smoothstep(.48, .9, abs(N.y))) *
                    (1. - smoothstep(42., 103., distance(p,cameraPosition)));
   if (strength <= .001) return pigment;
 
+  // Measure visibility in world metres before scaling the bedding.
+  p *= scale;
+  strength *= inversesqrt(scale);
   vec2 plan = vec2(p.x * .86 - p.z * .51, p.z * .86 + p.x * .51);
   float h = p.y + dot(plan, vec2(.139,.178));
   vec2 face = vec2(plan.x + .46 * plan.y, h);
@@ -29,4 +32,7 @@ vec3 mineral(vec3 pigment, vec3 p, vec3 N) {
   stone *= 1. - .38 * line - .29 * crack;
   stone += (vec3(.12,.10,.08) + .28 * pigment) * (lips + .45 * glint);
   return mix(pigment, stone, strength);
+}
+vec3 mineral(vec3 pigment, vec3 p, vec3 N) {
+  return mineral(pigment, p, N, 1.);
 }`;

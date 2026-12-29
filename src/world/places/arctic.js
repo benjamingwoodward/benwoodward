@@ -228,12 +228,12 @@ export function create(world) {
   // ---------------------------------------------------------------- the board of the station
 
   const { when: TURNED } = actOf('word0'), turned = clock.since(RING, TURNED, true), words = entry.acts.filter(({ node }) => node.startsWith('word')), lines = Object.fromEntries(words.map(({ node }) => [node, hand(node)]));
-  if (!calm) for (const { wait } of words) cue(TURNED, wait, () => play('leaves', { at: spots.board }));
+  if (!calm) for (const { wait } of words) cue(TURNED, wait, () => play('departures', { at: spots.board }));
   /** A line turns back to Finnish, and then to English again. */
   function turns(id) {
     if (turned() < words.at(-1).wait + .5 || !reply(id, TURNS, u => { lines[id].turn.x = -Math.PI * smooth(0, .14, u) * (1 - smooth(.86, 1, u)); })) return;
-    play('leaves', { at: spots.board });
-    later(TURNS * .86, () => play('leaves', { at: spots.board, pitch: 1.06 }));
+    play('departures', { at: spots.board });
+    later(TURNS * .86, () => play('departures', { at: spots.board, pitch: 1.06 }));
   }
 
   // ---------------------------------------------------------------- everything else that is heard

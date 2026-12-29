@@ -62,7 +62,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     device.wake();
     shelf ??= new Shelf();
     shelf.light = light > 0;
-    shelf.ask('button', ...Film.recordings(light), ...Ride.recordings.slice(0, 5), ...Around.recordings.slice(0, 2), ...Paint.recordings.slice(0, 6));
+    shelf.ask('button', ...Film.recordings, ...Ride.recordings.slice(0, 5), ...Around.recordings.slice(0, 2), ...Paint.recordings.slice(0, 6));
     desk = new Desk(device.context, shelf, light);
     ambience = new Ambience(desk);
     if (hushed) desk.ambience.gain.value = .35;
@@ -154,7 +154,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       const ear = scene?.ear ?? { x: ex, y: ey, z: ez, yaw: where.yaw ?? yaw };
       const distance = where.subject ? where.subjectFar : far;
       ride.update(dt, car, scene?.car ?? far);
-      around.update(dt, ear, { s, far: scene?.far ?? distance, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
+      around.update(dt, ear, { s, airborne: !!scene?.ear, far: scene?.far ?? distance, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
       spots.update(dt);
       if (!scene) spots.near(original(s));
       desk.furnish(night);
@@ -163,7 +163,8 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     play: safely((name, options = {}) => {
       const { at, volume = 1, pitch = 1, pan = 0, amount = 0, seconds = 0 } = options;
       if (!live() || !Number.isFinite(volume + pitch + pan + amount + seconds)) return;
-      if (sounds[name] && !(at && placed.has(name))) sounds[name](options); else spots.play(name, options);
+      if (sounds[name] && !(at && placed.has(name))) sounds[name](options);
+      else spots.play(name, at && film.last ? { ...options, volume: .24 * volume } : options);
     }),
     hush: safely((yes, soft = 1) => {
       hushed = !!yes;

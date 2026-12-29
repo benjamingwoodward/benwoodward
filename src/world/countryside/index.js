@@ -12,6 +12,7 @@ import { ferry } from './ferry.js';
 import { testHill } from './test-hill.js';
 import { flock } from '../look/air/currents-flight.js';
 import { garden } from '../look/air/currents-garden.js';
+import { andes } from './andes.js';
 import { landmarks } from './landmarks.js';
 
 export function countryside({ scene, road, kit, trees, solids, clock, phone = kit.stage.phone }) {
@@ -22,6 +23,8 @@ export function countryside({ scene, road, kit, trees, solids, clock, phone = ki
   viaduct(ctx);
   quay(ctx);
   landmarks(ctx);
+  const harbor = kit.stage.known?.find(place => place.name === 'ch_harbor');
+  if (harbor) andes(ctx, harbor.entry);
   outcrops(ctx, kit);
   tide(ctx, kit);
   ctx.motion(headland(kit, ctx.beacon));
