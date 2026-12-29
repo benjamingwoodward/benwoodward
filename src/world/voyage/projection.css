@@ -104,12 +104,19 @@
   inset: 0;
   --lift: 64px;
 }
+/* The controls stay in the visible window. Continue just the two shades
+   over the extra canvas behind Safari's translucent bars (Hud.astro). */
 .projection .playing:before {
+  --fade: max(142px, 22vh);
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: max(142px, 22vh);
-  background: linear-gradient(#06132bb0, #06132b89 37%, transparent);
+  inset: calc(-1 * var(--beyond-top)) 0 auto;
+  height: calc(var(--beyond-top) + var(--fade));
+  background: linear-gradient(
+    #06132bb0 var(--beyond-top),
+    #06132b89 calc(var(--beyond-top) + .37 * var(--fade)),
+    transparent
+  );
 }
 .projection .marquee,
 .projection .controls,
@@ -174,9 +181,9 @@
   --fade: clamp(50px, 11vh, 112px);
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--fade)) -15vw calc(-2px - var(--floor));
+  inset: calc(-1 * var(--fade)) -15vw calc(-2px - var(--floor) - var(--beyond-end));
   z-index: -1;
-  background: linear-gradient(transparent, #08142ca3 var(--fade), #05132cb8);
+  background: linear-gradient(transparent, #08142ca3 var(--fade), #05132cb8 calc(100% - var(--beyond-end)));
 }
 .projection[data-quiet] :is(.marquee, .controls, .timeline) {
   opacity: 0;
@@ -426,7 +433,7 @@
     --lift: 37px;
   }
   .projection .playing:before {
-    height: 88px;
+    --fade: 88px;
   }
   .projection .projection-foot:before {
     --fade: 36px;

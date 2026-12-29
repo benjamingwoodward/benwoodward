@@ -135,6 +135,43 @@ test('A slower drive and a detour keep every sentence, with time for speech to f
   assert.equal(waiting.time, at);
 });
 
+test('Film shading fills the iPhone screen while the controls stay between the browser bars', async () => {
+  const site = await openSite();
+  try {
+    const { page, ask, pass } = await site.open({
+      kind: 'phone',
+      viewport: { width: 430, height: 777 },
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+      // iPhone reports portrait screen dimensions even after rotation.
+      prepare: page => page.addInitScript(() => {
+        Object.defineProperties(screen, { width: { value: 430 }, height: { value: 932 } });
+      }),
+    });
+    for (const [width, height, mode] of [[430, 777, 'full'], [932, 368, 'full'], [430, 850, 'short']]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => document.querySelector('#world .hud').clientHeight === innerHeight, null, { polling: 30 });
+      await ask(({ visit }, mode) => visit.movie.start(mode), mode);
+      await pass(.2, { blind: true });
+      const box = await page.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const shade = selector => getComputedStyle(document.querySelector(selector), '::before');
+        const world = rect('#world');
+        return {
+          top: world.top, bottom: world.bottom,
+          start: rect('.playing').top + parseFloat(shade('.playing').top),
+          end: rect('.projection-foot').bottom - parseFloat(shade('.projection-foot').bottom),
+          title: rect('.projection .marquee').top, controls: rect('.projection .controls').bottom,
+        };
+      });
+      assert.ok(box.top < 0 && box.bottom > height, 'simulated Safari must show the extended canvas');
+      assert.ok(box.start <= box.top && box.end >= box.bottom, JSON.stringify(box));
+      assert.ok(box.title >= 0 && box.controls <= height, JSON.stringify(box));
+    }
+  } finally {
+    await site.close();
+  }
+});
+
 test('The original landing opens the player, which pauses, seeks, resumes and hands back the wheel', async () => {
   const site = await openSite();
   try {
