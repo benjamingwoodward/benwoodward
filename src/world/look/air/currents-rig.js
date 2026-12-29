@@ -97,29 +97,41 @@ export function rig(kit, name, flying = false) {
     positions.push(point.x, point.y, point.z);
     colors.push((color >> 16) & 255, (color >> 8) & 255, color & 255, color >>> 24);
     joints.push(joint);
+    return joints.length - 1;
+  }
+  function polygon(a, b, c, d) {
+    indices.push(a, b, c);
+    if (d !== undefined) indices.push(a, c, d);
   }
   function face(color, a, b, c, d) {
-    const n = joints.length;
-    vertex(a, color);
-    vertex(b, color);
-    vertex(c, color);
-    indices.push(n, n + 1, n + 2);
-    if (d) {
-      vertex(d, color);
-      indices.push(n, n + 2, n + 3);
-    }
+    polygon(vertex(a, color), vertex(b, color), vertex(c, color), d ? vertex(d, color) : undefined);
+  }
+  // A hoop belongs to a single joint and local frame. Reuse its corners on
+  // both sides, splitting them only where adjacent faces change pigment.
+  function hoop(points) {
+    const corners = [];
+    return (i, color) => {
+      const prev = corners[i];
+      if (prev && prev.color === color) return prev.index;
+      const index = vertex(points[i], color);
+      corners[i] = { color, index };
+      return index;
+    };
   }
   // Loft through hoops of equal cardinality. A top or bottom may be a point.
   function skin(rows, color, close = true) {
+    let right = hoop(rows[0]);
     for (let j = 1; j < rows.length; j++) {
-      const a = rows[j - 1],
-        b = rows[j];
-      for (let i = 0, n = Math.max(a.length, b.length); i < n - (close ? 0 : 1); i++) {
+      const left = right,
+        a = rows[j - 1].length,
+        b = rows[j].length;
+      right = hoop(rows[j]);
+      for (let i = 0, n = Math.max(a, b); i < n - (close ? 0 : 1); i++) {
         const k = (i + 1) % n;
         const c = typeof color === 'function' ? color(j - 1, i) : color;
-        if (a.length === 1) face(c, a[0], b[i], b[k]);
-        else if (b.length === 1) face(c, a[i], b[0], a[k]);
-        else face(c, a[i], b[i], b[k], a[k]);
+        if (a === 1) polygon(left(0, c), right(i, c), right(k, c));
+        else if (b === 1) polygon(left(i, c), right(0, c), left(k, c));
+        else polygon(left(i, c), right(i, c), right(k, c), left(k, c));
       }
     }
   }
@@ -161,12 +173,15 @@ export function rig(kit, name, flying = false) {
         [1, -1],
         [1, 1],
         [-1, 1],
-      ].map(([u, v]) => [x + (u * w) / 2, y + (sign * h) / 2, z + (v * d) / 2]);
+      ].map(([u, v]) => vertex([x + (u * w) / 2, y + (sign * h) / 2, z + (v * d) / 2], color));
     const a = row(-1),
       b = row(1);
-    skin([a, b], color);
-    face(color, ...a);
-    face(color, ...b);
+    for (let i = 0; i < 4; i++) {
+      const k = (i + 1) % 4;
+      polygon(a[i], b[i], b[k], a[k]);
+    }
+    polygon(...a);
+    polygon(...b);
   }
   function place(x, y, z, yaw = 0, pitch = 0, roll = 0, size = 1) {
     pose(root, x, y, z, yaw, pitch, roll, size);

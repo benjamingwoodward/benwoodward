@@ -206,7 +206,7 @@ function batch(parts, shape, material, moving, bounds, lights, phone) {
   }
   mesh.computeBoundingSphere();
   parts.length = 0;
-  const update = staticRange(mesh, horizon);
+  const update = staticRange(mesh, horizon, shape);
   return { mesh, update, horizon, shape };
 }
 
@@ -215,6 +215,11 @@ function batch(parts, shape, material, moving, bounds, lights, phone) {
 // in the active prefix in that case. Leave all matrices in place for the
 // separate shadow passes, and keep a margin around each painted edge.
 const testBall = new T.Sphere();
+function pieceRadius(matrices, offset, box) {
+  let size2 = 0;
+  for (let j = offset; j < offset + 12; j += 4) size2 += matrices[j] ** 2 + matrices[j + 1] ** 2 + matrices[j + 2] ** 2;
+  return 0.074 + (box ? 0.5 : 1.073) * Math.sqrt(size2);
+}
 function inPicture({ mesh, shape }, sight, eye) {
   if (!sight.intersectsSphere(mesh.boundingSphere)) return false;
   const matrices = mesh.instanceMatrix.array;
@@ -224,9 +229,7 @@ function inPicture({ mesh, shape }, sight, eye) {
     const offset = i * 16,
       center = testBall.center.fromArray(matrices, offset + 12);
     if (center.distanceToSquared(eye) > (ranges[i * 4 + 3] + 0.23) ** 2) continue;
-    let size2 = 0;
-    for (let j = offset; j < offset + 12; j += 4) size2 += matrices[j] ** 2 + matrices[j + 1] ** 2 + matrices[j + 2] ** 2;
-    testBall.radius = 0.074 + (box ? 0.5 : 1.073) * Math.sqrt(size2);
+    testBall.radius = pieceRadius(matrices, offset, box);
     if (sight.intersectsSphere(testBall)) return true;
   }
   return false;
@@ -236,7 +239,7 @@ function inPicture({ mesh, shape }, sight, eye) {
 // Repartition only as the eye travels. Retire a piece *after* its last
 // pixel has faded, and restore it a little before the reverse journey.
 // This keeps the same three GPU buffers, one draw and no per-frame garbage.
-function staticRange(mesh, horizon) {
+function staticRange(mesh, horizon, shape) {
   const matrices = mesh.instanceMatrix,
     colors = mesh.geometry.attributes.pigment,
     illumination = mesh.geometry.attributes.light,
@@ -247,7 +250,7 @@ function staticRange(mesh, horizon) {
     n = mesh.count,
     back = new T.Vector3(),
     last = new T.Vector3(Infinity, Infinity, Infinity);
-  let active = n;
+  let edges = null, changed;
   const swap = (a, i, j) => {
     const tmp = a[i];
     a[i] = a[j];
@@ -266,26 +269,27 @@ function staticRange(mesh, horizon) {
     // they clear the eye by six metres plus the angular safety margin.
     return r >= 100 || x * back.x + y * back.y + z * back.z < 6 + 0.125 * r;
   }
-  return function rebalance(eye, d, axis) {
-    if (d > horizon + 2) {
-      mesh.visible = false;
-      return;
-    }
-    if (last.distanceToSquared(eye) <= 1.44 && (!axis || back.distanceToSquared(axis) < 0.01)) {
-      mesh.visible = active > 0;
-      return;
-    }
-    last.copy(eye);
-    if (axis) back.copy(axis);
-    let a = 0,
-      b = n - 1,
-      changed = false;
+  // Hold an extra 1.2 m of travel and 0.1 radians of pan, roll or zoom
+  // outside each edge, so even a fast turn never uncovers a missing piece.
+  function onScreen(i, eye, sight) {
+    const offset = i * 16;
+    testBall.center.fromArray(m, offset + 12);
+    testBall.radius = pieceRadius(m, offset, shape === 'block') + 1.3 + 0.11 * data[i * 4 + 3];
+    return sight.intersectsSphere(testBall);
+  }
+  function sameView(sight) {
+    if (!sight || !edges) return !sight && !edges;
+    for (let j = 0; j < 4; j++) if (edges[j].distanceToSquared(sight.planes[j].normal) >= 0.01) return false;
+    return true;
+  }
+  function pack(count, keep, eye, sight) {
+    let a = 0, b = count - 1;
     while (a <= b) {
-      if (near(a, eye)) {
+      if (keep(a, eye, sight)) {
         a++;
         continue;
       }
-      if (!near(b, eye)) {
+      if (!keep(b, eye, sight)) {
         b--;
         continue;
       }
@@ -296,9 +300,33 @@ function staticRange(mesh, horizon) {
       b--;
       changed = true;
     }
-    active = a;
-    mesh.count = active;
-    mesh.visible = active > 0;
+    return a;
+  }
+  return function rebalance(eye, d, axis, sight) {
+    if (d > horizon + 2) {
+      mesh.visible = false;
+      return;
+    }
+    if (last.distanceToSquared(eye) <= 1.44 && (!axis || back.distanceToSquared(axis) < 0.01) && sameView(sight)) {
+      mesh.visible = mesh.count > 0;
+      return;
+    }
+    last.copy(eye);
+    if (axis) back.copy(axis);
+    changed = false;
+    const active = pack(n, near, eye);
+    // The sun can see buildings to either side of the street. Keep all
+    // their matrices immediately after the ones needed for the phone.
+    mesh.userData.shadowCount = active;
+    if (sight) {
+      edges ??= Array.from({ length: 4 }, () => new T.Vector3());
+      for (let j = 0; j < 4; j++) edges[j].copy(sight.planes[j].normal);
+      mesh.count = pack(active, onScreen, eye, sight);
+    } else {
+      edges = null;
+      mesh.count = active;
+    }
+    mesh.visible = mesh.count > 0;
     if (changed) {
       matrices.needsUpdate = true;
       colors.needsUpdate = true;
@@ -530,7 +558,7 @@ export function sharedDetails(ctx) {
     const eye = camera.position;
     if (camera.quaternion) back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     for (const b of sets) {
-      b.update(eye, b.bounds.distanceToPoint(eye), back);
+      b.update(eye, b.bounds.distanceToPoint(eye), back, sight);
       if (sight && b.mesh.visible && !inPicture(b, sight, eye)) b.mesh.visible = false;
     }
   });

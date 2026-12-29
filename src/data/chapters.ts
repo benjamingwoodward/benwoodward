@@ -70,7 +70,9 @@ const original: Chapter[] = [
       { from: -8, to: 32, at: [-36, 13, -136], much: .49, lens: 56 },
       { from: 50, to: 70, at: [-62, 6, -141], much: .2 },
       { from: 72, to: 91, at: [-94, 12, -132], much: .55 },
-      { from: 98, to: 129, at: [-68.85, 9.1, -86.5], much: .77, lens: 56, frame: true },
+      // Release the view of the Andes at the harbour boundary. The next
+      // metre stretches across the new approach to the bakery and its trees.
+      { from: 98, to: 128, at: [-68.85, 9.1, -86.5], much: .77, lens: 56, frame: true },
     ],
     beats: [
       { s: 18, text: "I was born in London in 2003. By nineteen, I’d lived in six countries." },

@@ -15,6 +15,10 @@ import { thriftOf } from './thrift.js';
 /** Strokes live here, so that the mirrored picture can leave them out. */
 export const PAINT_LAYER = 2;
 
+// The painter targets 140k / 700k model strokes (outlook.js). Leave extra
+// space for window paint and rounding. Trees have their own store.
+export const MODEL_STROKES = { phone: 180000, computer: 748000 };
+
 const RUNS = 16384;                                    // blocks per picture, at most
 const PARTS = 8;                                       // lanes that a stroke can fall into near the camera, see strokes.js
 const ARRIVE = .9;                                     // seconds until strokes that come late have settled
@@ -23,8 +27,8 @@ const ARRIVE = .9;                                     // seconds until strokes 
  * room: strokes that can be stored. places: chunks of copies that can stand on the island. cell: size of a chunk in meters.
  * kind: its name on the bill, see thrift.js, and in FAR, see pack.js. free, bend, light: see strokeMaterial. uniforms: what those two need.
  */
-export function makeCrowd(kit, { room = kit.stage.phone ? 90000 : 170000, places = 4096, cell, kind = 'models', uniforms = {}, free = 0, ...shader } = {}) {
-  const { renderer, U } = kit, store = makeStore(renderer, kind === 'models' ? Math.round(room * 4.4) : room), copies = makeCopies(places, free), { balls, whole } = copies, thrift = thriftOf(U);
+export function makeCrowd(kit, { room = kit.stage.phone ? MODEL_STROKES.phone : MODEL_STROKES.computer, places = 4096, cell, kind = 'models', uniforms = {}, free = 0, ...shader } = {}) {
+  const { renderer, U } = kit, store = makeStore(renderer, room), copies = makeCopies(places, free), { balls, whole } = copies, thrift = thriftOf(U);
   const far = FAR[kind] ?? FAR.trees, broad = { value: 1 };
   const { shapes, fitted } = fitShapes(renderer, U.uAtlas.value);
   U.uShapes = { value: shapes };                       // for all that is painted with this atlas, see CORNER in shapes.js

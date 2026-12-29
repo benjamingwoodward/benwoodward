@@ -14,13 +14,18 @@ import { andes } from '../src/world/countryside/andes.js';
 import { easternDetails } from '../src/world/countryside/eastern-details.js';
 import { middleDetails } from '../src/world/countryside/middle-details.js';
 import { westernDetails } from '../src/world/countryside/western-details.js';
+import { MODEL_STROKES } from '../src/world/look/crowd.js';
+import { FAR, Strokes, islandFacts, paintPart } from '../src/world/look/painter.js';
+import { paintWindows } from '../src/world/look/windows.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
+import { addPieces, factsOf, makePlace } from '../src/world/place.js';
 import { lineOf } from '../src/world/places/motion.js';
+import { liftFigures } from '../src/world/places/still-cast.js';
 import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
 import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
 import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
-import { heightReader, unpackLand } from '../src/world/unpack.js';
+import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { full } from '../src/world/voyage/storyboard.js';
 
 const world = (file) => readFileSync(new URL('../public/world/' + file, import.meta.url));
@@ -145,6 +150,31 @@ test('The stone footing of the red cottage reaches the ground at all four corner
       assert.ok(grade >= y - 3.98 && grade < y, `Ground at the corner is ${grade} m high`);
     }
   }
+});
+
+test('The phone can hold the paint for every place, including moving windows and optional models', () => {
+  const phone = true, island = islandFacts(info, heights, places, phone);
+  let total = 0;
+  const panes = (mesh) => {
+    if (!mesh) return;
+    const strokes = new Strokes(256, FAR.models);
+    paintWindows(mesh, strokes);
+    total += strokes.count;
+  };
+  for (const [name, entry] of Object.entries(places)) {
+    const place = makePlace(name, entry, { info, height });
+    panes(place.windows);
+    for (const kind of ['big', 'fine']) {
+      if (!entry[kind]) continue;
+      const { file, pieces } = entry[kind];
+      const shapes = unpackPieces(gunzipSync(world(file.split('?')[0])), pieces, entry.step);
+      const facts = factsOf(name, entry, kind, { phone });
+      liftFigures(shapes, facts);
+      for (const strokes of paintPart(shapes, facts, island)) total += strokes?.count ?? 0;
+      if (kind === 'big') for (const mesh of addPieces(place, kind, shapes)) panes(mesh.userData.panes);
+    }
+  }
+  assert.ok(total <= MODEL_STROKES.phone, `Need ${total} strokes, have ${MODEL_STROKES.phone}`);
 });
 
 test('Every terrain patch finishes blending at the position and normal of the next mesh', () => {

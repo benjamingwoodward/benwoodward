@@ -14,8 +14,9 @@ import { makeGround } from './ground.js';
 import { END } from './look/beyond.js';
 import { makeMirror, makeReflectionMeter } from './mirror.js';
 import { addPieces, chooseList, CLOSE_LAYER, factsOf, FINE_LAYER, makePlace } from './place.js';
-import { GAP } from './road.js';
+import { GAP, makeRoad } from './road.js';
 import { makeSight } from './sight.js';
+import { loadSurface } from './surface.js';
 
 const CAR = 'defender';
 const MAPS = { color: 'ground-color', mixA: 'ground-mix-a', mixB: 'ground-mix-b', shade: 'ground-shade', lamps: 'ground-lamps', shore: 'shore' };
@@ -54,6 +55,16 @@ async function picture(url, smaller, gray, half) {
   if (gray) texture.format = T.RedFormat;
   texture.onUpdate = () => { texture.source.data = null; texture.onUpdate = null; };
   return texture;
+}
+
+/** Read the wheel surfaces while the worker prepares the terrain. Once uploaded, the ground textures forget their images. */
+async function groundPictures(base, info, phone) {
+  const pictures = await Promise.all(Object.entries(MAPS).map(async ([key, file]) => {
+    const texture = await picture(`${base}/${file}.webp`, SMALLER.includes(key), GRAY.includes(key), phone && HALF.includes(key));
+    return [key, texture];
+  }));
+  const maps = Object.fromEntries(pictures), road = makeRoad(info);
+  return { maps, road, surface: await loadSurface(maps, info, road) };
 }
 
 /** Everything a shader can ask about the light. light.js and shadow.js change the values, never the objects around them. */
@@ -197,11 +208,11 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const landing = files.load({ url: `${base}/${index.land.file}`, land: index.land, info, places: index.places, phone }, () => -3);
   const big = Object.fromEntries(names.map(name => [name, loadPart(name, 'big').then(arrays => { if (arrays.length) count(index.places[name].big); return arrays; })]));
   for (const promise of Object.values(big)) promise.catch(() => {});  // load() below deals with what is missing
-  const [[{ island, ...land }], ...pictures] = await Promise.all([landing, ...Object.entries(MAPS).map(([key, file]) => picture(`${base}/${file}.webp`, SMALLER.includes(key), GRAY.includes(key), phone && HALF.includes(key)))]);
+  const [[{ island, ...land }], { maps, road, surface }] = await Promise.all([landing, groundPictures(base, info, phone)]);
   count(index.land);
   loaded += index.land.bytes;
 
-  const maps = Object.fromEntries(Object.keys(MAPS).map((key, i) => [key, pictures[i]])), ground = makeGround(info, land, phone);
+  const ground = makeGround(info, land, phone);
   const known = names.map(name => makePlace(name, index.places[name], ground));
   const world = new T.Group(), windows = new T.Group(), sight = makeSight(ground, phone), meter = makeReflectionMeter(ground);
   world.name = 'world'; windows.name = 'windows';
@@ -290,7 +301,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     renderer, U: makeUniforms(maps, ground.info), maps, COMMON, VERTEX, VARYING, MAT,
     /** How high the camera is above the land: above the ground under it, or above the car while that is near. */
     aloft() { const { x, y, z } = camera.position, { position: car } = carModel.group, near = T.MathUtils.smoothstep(Math.hypot(x - car.x, z - car.z), 30, 90); return y - Math.max(ground.height(x, z), car.y * (1 - near), 0); },
-    ground, groundMesh: ground.mesh, world, windows, car: carModel.group, carModel, camera, sight, ...lists,
+    ground, road, surface, groundMesh: ground.mesh, world, windows, car: carModel.group, carModel, camera, sight, ...lists,
     /** For more work in the background, see files.js and worker.js. */
     files,
     /** Every place, also those whose shapes are not here yet. `places` holds only what can be seen. */

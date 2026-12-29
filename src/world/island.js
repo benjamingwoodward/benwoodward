@@ -22,10 +22,8 @@ import { makeFinds } from './finds.js';
 import { passport } from './passport.js';
 import { makeLife } from './places/index.js';
 import { makeQuality } from './quality.js';
-import { makeRoad } from './road.js';
 import { collect } from './solids.js';
 import { ageAt } from './story.js';
-import { loadSurface } from './surface.js';
 import { makeCopies } from './toys/copies.js';
 import { looksOf, viewOf } from './views.js';
 import { openView } from './view.js';
@@ -67,8 +65,8 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
  */
 export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, say = () => {}, talk = null, ...options }) {
   const tour = calm || frugal || spot?.s > START ? null : TOUR;           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
-  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
-  const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
+  const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera, road, surface } = stage, { info } = ground;
+  const drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
   for (const [start, end] of info.bridges) {
     for (let s = start + .25; s < end; s += .5) {
       const { x, y, z, yaw } = road.at(s);

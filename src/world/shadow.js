@@ -128,7 +128,7 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
 
   const draw = (map, { scene, pairs }, clear) => {
     const { autoClear } = renderer, before = renderer.getRenderTarget();
-    for (const { mesh, copy } of pairs) if (mesh.isInstancedMesh) copy.count = mesh.count;
+    for (const { mesh, copy } of pairs) if (mesh.isInstancedMesh) copy.count = mesh.userData.shadowCount ?? mesh.count;
     renderer.autoClear = false;
     renderer.setRenderTarget(map.target);
     if (clear) renderer.clear();
