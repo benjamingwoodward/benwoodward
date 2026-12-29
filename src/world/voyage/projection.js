@@ -153,8 +153,6 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     if (fromFilm && current) captions.show(full.cues, current, true, false);
     island.chase.cut();
     island.hold(null);
-    island.look.arrive('all');
-    island.look.arrive('done');
     island.look.shade({}, true);
     uiState();
     root.focus({ preventScroll: true });
@@ -391,10 +389,6 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     if (jump) {
       island.goTo(chapters[index], s);
       clock.seek(film.parts, elapsed);
-      // Seeking can also cross the watershed. Finish painting both banks
-      // before changing viewpoint, even when the film is paused.
-      island.look.arrive('all');
-      island.look.arrive('done');
       island.chase.cut();
       island.cut();
       jump = false;
@@ -452,10 +446,6 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     },
     show(on) {
       active = on;
-      // The last swoop lands in a painted London. Let the wash carry on
-      // across the whole island, including slopes visible from the next
-      // bend, even for a driver who skips the story and explores freely.
-      if (active) island?.look.arrive('all');
       if (!active && (mode || choosing)) leave(false);
       uiState();
     },

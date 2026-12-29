@@ -12,11 +12,31 @@ const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(posit
    The test for that looks at the bits, because Safari's compiler removes every other one. */
 const BRIGHT = /* glsl */`${MISTY}
 uniform sampler2D uPicture; uniform vec2 uPixel; uniform float uFlat; varying vec2 vUv;
+uniform vec4 uSource;
+uniform vec3 uLight;
 vec3 sane(vec3 c) { return any(greaterThanEqual(floatBitsToUint(c) & 0x7fffffffu, uvec3(0x7f800000u))) ? vec3(0.) : c; }
+/* Let the gaps between roofs and branches shape the low sun. Trace toward
+   its projected disc in the existing quarter-size glow pass. The sample
+   offset is fixed to the canvas so the shafts stay still when paused. */
+vec3 shafts(vec2 uv) {
+  if (uSource.z <= 0.) return vec3(0.);
+  vec2 ray = uSource.xy - uv;
+  float d = length(ray * vec2(uSource.w, 1.));
+  if (d > .92) return vec3(0.);
+  float start = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+  float light = 0.;
+  for (int i = 0; i < 12; i++) {
+    float t = (float(i) + start) / 12.;
+    vec3 sampleC = sane(texture2D(uPicture, uv + ray * t).rgb);
+    float bright = dot(sampleC, vec3(.36, .51, .13));
+    light += smoothstep(.44, .96, bright) * (.45 + t);
+  }
+  return uLight * (light / 12. * uSource.z * (1. - smoothstep(.07, .92, d)));
+}
 void main() {
   vec3 c = vec3(0.);
   for (int i = 0; i < 4; i++) c += misty(min(sane(texture2D(uPicture, vUv + (vec2(i & 1, i >> 1) - .5) * 2. * uPixel).rgb), 6.), uFlat) * .25;
-  gl_FragColor = vec4(c, 1.);
+  gl_FragColor = vec4(c + shafts(vUv), 1.);
 }`;
 const BLUR = /* glsl */`
 uniform sampler2D uPicture; uniform vec2 uStep; varying vec2 vUv;
@@ -76,7 +96,9 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade 
   const picture = target({ ...(small && smaller(renderer, samples) || drawable(renderer, samples)), depthBuffer: true, resolveDepthBuffer: false });
   const kept = target(), a = target(), b = target(), pixel = { value: new T.Vector2() }, size = { value: new T.Vector2() }, shade = makeShade();
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: FULL, fragmentShader, depthTest: false, depthWrite: false });
-  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat, ...grade });
+  const source = new T.Vector4(), sunlight = new T.Vector3();
+  const bright = pass(BRIGHT, { uPicture: { value: picture.texture }, uPixel: pixel, uFlat, ...grade,
+    uSource: { value: source }, uLight: { value: sunlight } });
   const blur = pass(BLUR, { uPicture: { value: null }, uStep: { value: new T.Vector2() } });
   let full = false;                                    // is there a picture in the big target?
   const wiping = { value: new T.Vector2(1, 0) }, keep = pass(KEEP, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uFlat, ...grade });
@@ -125,8 +147,20 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade 
       shade.resize(w / dpr, h / dpr, beyond);
     },
     /** dt: seconds since the last picture. */
-    show(dt) {
+    show(dt, eye, U) {
       shade.step(dt);
+      // Direction, never position. The same projection works through
+      // the low windscreen and through a moving, off-axis film lens.
+      const sun = U.uSun.value, strength = U.uSunC.value;
+      source.set(sun.x, sun.y, sun.z, 0).applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix);
+      const low = 1 - T.MathUtils.smoothstep(sun.y, .13, .52);
+      if (source.w > .1 && low > 0 && strength.x > 1 && !uFlat.value) {
+        const x = .5 + source.x * .5 / source.w, y = .5 + source.y * .5 / source.w;
+        const edge = Math.max(Math.abs(x - .5), Math.abs(y - .5));
+        const visible = 1 - T.MathUtils.smoothstep(edge, .42, .57);
+        source.set(x, y, visible * low * (1 - U.uAir.value) * Math.min(strength.x - 1, 1) * .21, picture.width / picture.height);
+        sunlight.copy(strength).multiplyScalar(1 / strength.x);
+      } else source.z = 0;
       if (wiping.value.x < 1 && (wiping.value.x = Math.min(wiping.value.x + Math.min(dt, SLOW) / WIPES, 1)) === 1) kept.setSize(8, 8);
       draw(bright, a);
       for (const reach of [1, 2.2]) { smear(a, b, reach / a.width, 0); smear(b, a, 0, reach / a.height); }

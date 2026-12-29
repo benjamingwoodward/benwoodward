@@ -34,9 +34,9 @@ const BASE = '/world';
 export const LANE = 1.1;                               // meters from the middle of the road to the middle of a lane
 const LANDS = 14;                                      // meters before a ring where the map puts the car
 const START = 12;                                      // the first so many meters of the road, where the first flight ends
-const PAINTED = 38, PLACE = 54, WIDE = 60;             // meters around the car that are painted: on the road, at a ring, and where the drive begins
+const PAINTED = 31, PLACE = 46, WIDE = 36;             // metres around the car, at a ring and on the opening bend
 const NEAR = 20;                                       // meters before and after a ring that belong to the place
-const SEEN = [48, 72], EXPECTS = 45;                   // meters around what the view of a place shows that are painted too, on a phone and elsewhere, and so far before the ring that begins
+const SEEN = [41, 52], EXPECTS = 33;                   // metres around the subject on phones and elsewhere, and how far before the ring the paint starts
 const LEVEL = 2.2;                                     // meters: a car so far above or below a road is not on it. The road crosses itself twice
 const RESTS = .8, AT = 5;                              // seconds that somebody has to stand, and meters around a ring, until the camera shows the place once more
 const THERE = .85, LATE = 3, READS = 4;                // by hand, a ring begins when the camera has come so far toward its view, or when the car has stood for so many seconds. If somebody is still reading, it waits for so many more
@@ -78,7 +78,12 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       }
     }
   }
-  const chase = makeChase(camera, { ground, solids, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
+  // Each large paper star in Porvoo has a light at its centre. Give the
+  // camera clearance below the points without adding obstacles to the road.
+  const stars = stage.known.find(place => place.name === 'ch_snowtown')?.lamps
+    .filter(lamp => lamp.r === 6 && lamp.size === .15)
+    .map(({ p }) => ({ x: p.x, z: p.z, bottom: p.y - .6 }));
+  const chase = makeChase(camera, { ground, solids, overhead: stars, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
   const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, leftAt: () => at.s, reads: id => island.reads(id) }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
   props.seen = chase.sees;
@@ -291,7 +296,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     follow(dt, wish) { chase.update(dt, followed(dt), wish); copies.update(camera); },
     /** Paints what is around the car, and the place that comes next, with the open sea behind it. From the end of the road one sees the whole island. Call it in every frame in which the car is on the road. */
     paint() {
-      const next = chapters.find(({ s }, i) => at.s > (i ? s - EXPECTS : -1) && at.s < s + NEAR);
+      const next = chapters.find(({ s }) => at.s > s - EXPECTS && at.s < s + NEAR);
       if (next !== place) { place = next; if (place) { const [x, , z] = place.view.look; panels.expect({ x, z }, EXPECTS); } }
       if (ring === summit) { look.arrive('all'); return; }
       look.arrive(car.x, car.z, quiet?.paints ?? (place && Math.abs(place.s - at.s) < NEAR ? PLACE : at.s < START ? WIDE : PAINTED));

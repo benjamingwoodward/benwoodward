@@ -136,6 +136,10 @@ vec3 mixed(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float glow) {
     float gold = morning(P.xz).y; warm *= mix(vec3(1.), vec3(1.2, .66, .28), gold); soft = mix(.56, .26, gold);
   }
   warm *= smoothstep(.015, soft, dot(N, uSun)) * sun;
+  /* A low sun throws warm light back off the road onto signs, faces
+     and shaded walls. Leave the ground and the night sky alone. */
+  float bounce = (1. - smoothstep(.12, .48, uSun.y)) * (1. - abs(N.y));
+  warm += uSunC * sky * bounce * vec3(.105, .13, .16);
   if (dot(lamp, lamp) > 0.) warm += lamplight(lamp) * more * on.x;
   warm += vec3(.30, .52, .80) * on.z;
   if (uBeams > 0.) warm += worldBeams(q, mat3(uCarM) * N) * uBeams;
@@ -177,7 +181,7 @@ vec3 lacquer(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float r, fl
   float toSun = smoothstep(.1, .7, dot(normalize(N.xz + 1e-4), normalize(uSun.xz)));
   vec3 day = rays * max(dot(N, uSun), 0.); day /= 1. + .9 * lum(day);           // a high sun behind the car would bleach the dark metal over the spare wheel
   vec3 c = a * (day + skylight(N) * sky * sky) * .8 + uCool * .010;
-  vec3 shine = sky * (above * (up * mix(.03, .16, r * r) + .07 * edge * smoothstep(-.3, .3, N.y)) + bevel * mix(onBlack(uHorizon) * .05, uHorizon * .26, toSun));
+  vec3 shine = sky * (above * (up * mix(.03, .16, r * r) + .10 * edge * smoothstep(-.3, .3, N.y)) + bevel * mix(onBlack(uHorizon) * .07, uHorizon * .32, toSun));
   /* doors and tail stand upright. They show the land and the light of the sky over it, in a few strokes: black paint is never only black */
   if (up < .5) { vec3 seen = landscape(q, P, R, vec2(r, fract(r * 7.3))); seen = mix(onBlack(seen), min(seen, .8), .55); shine += sky * seen * (1. - 2. * up) * mix(.02, .075, r) * (1. + 2. * edge); }
   shine += rays * pow(max(dot(R, uSun), 0.), 120.) * mix(.4, 1.6, smoothstep(.4, 1.2, lum(uSunC))) * smoothstep(-.1, .3, N.y) * (1. - .93 * up);

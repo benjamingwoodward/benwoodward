@@ -177,7 +177,7 @@ export async function createLook(stage) {
       reflection.update(camera, dt, jumped);
       renderer.setRenderTarget(finish.picture);
       renderer.render(scene, camera);
-      finish.show(dt);
+      finish.show(dt, camera, U);
       U.uBeams.value = beams;
     },
     /** Has the skies of these road meters composed before all others, because they will be needed out of order. */

@@ -101,7 +101,10 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     finished = earned = all;
     if (all) return island.look.arrive('all');
     const { look, car, road } = island;
-    look.arrive('here', car.x, car.z, tale.reached.size ? PAINTED : SPOT);
+    // A skipped flight already left the driveway painted. Starting a new
+    // clearing wave here would peel it away under a parked car.
+    if (!tale.reached.size) return look.arrive(car.x, car.z, SPOT);
+    look.arrive('here', car.x, car.z, PAINTED);
     for (const { id, s } of story) if (tale.reached.has(id)) { const { x, z } = road.at(s); look.arrive(x, z, PAINTED); }
   }
 
@@ -504,7 +507,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
       if (clear && finished === null && island.look.rise.stands) paint();
-      if (!finished && !inAir() && island.look.rise.stands) island.paint();
+      island.look.arrive('film', !!reel, car.x, car.z, PAINTED);
+      if (!reel && !finished && !inAir() && island.look.rise.stands) island.paint();
 
       touch.update(dt, reading ? null : state);
       if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera, chase.flying.key.id);

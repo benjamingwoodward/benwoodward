@@ -14,6 +14,8 @@ const LEAD = .5;                                       // seconds of its way tha
 
 /** The packs that each scene needs, in the order in which they load, see `tour` in stage.js. What stands around the car comes first. */
 const HOME = ['ch_harbor', 'ch_shanghai', 'ch_vancouver', 'ch_london'], AROUND_HOME = [-119.75, -248, 74];
+// Leave the skyline in ink for the approach, even if the film was skipped.
+const DRIVEWAY = [-77, -253, 32];
 export const TOUR = [HOME, ['ch_mountains'], ['ch_newyork', 'ch_crossroads'], ['ch_desert'], ['ch_snowtown', 'ch_arctic', 'spans']];
 
 /**
@@ -102,7 +104,7 @@ function scenesOf({ road, car, nodes, wide }) {
       ],
     },
     {
-      id: 'home', needs: HOME, s: null, paints: AROUND_HOME, looks: null, plays: null,
+      id: 'home', needs: HOME, s: null, paints: DRIVEWAY, looks: null, plays: null,
       // along the road that the car will take in a moment
       keys: () => [
         { at: on(60, 5.2, -.4), look: on(36, 4), lens: lens(50), dt: .7 },
@@ -121,7 +123,7 @@ function scenesOf({ road, car, nodes, wide }) {
       const [a, , b] = location(local, [x, 0, z]);
       return [a, b, ...tail];
     };
-    if (scene.paints !== AROUND_HOME) scene.paints = moved(scene.paints);
+    if (scene.paints !== AROUND_HOME && scene.paints !== DRIVEWAY) scene.paints = moved(scene.paints);
     if (scene.looks) scene.looks = moved(scene.looks);
     if (scene.s !== null) scene.s = distance(scene.s);
     if (scene.plays) scene.plays.s = distance(scene.plays.s);
@@ -178,6 +180,6 @@ export function makeFilm({ stage, road, car, chase, change }) {
     flight,
     /** The camera is behind the car, or on another way there. The island is again as the car finds it. */
     end() { if (!scene) return; const home = scene.id === 'home'; scene = null; change(null, false, home); },
-    last: { paints: AROUND_HOME },
+    last: { paints: DRIVEWAY },
   };
 }

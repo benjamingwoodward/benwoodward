@@ -165,12 +165,19 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   texture.minFilter = texture.magFilter = T.LinearFilter;
   for (let i = 0; i < COUNT; i++) data[i * 2 + 1] = low[i];
 
-  // Many ask in every picture whether there is paint in some part of the map. So each corner of a cell knows how many cells north and west of it have
-  // any, and how many are dry. Then four numbers are enough for a box of any size.
-  const CORNERS = CELLS + 1, wet = new Uint32Array(CORNERS * CORNERS), dry = new Uint32Array(CORNERS * CORNERS);
+  // The front moves along a small part of the island. Keep independent
+  // running counts per row so a new stroke doesn't invalidate the whole
+  // map below it. Test boxes only until the first wet cell or dry gap.
+  const stride = CELLS + 1, wet = new Uint16Array(stride * CELLS), dry = new Uint16Array(stride * CELLS);
+  const active = new Uint8Array(CELLS).fill(1), edges = new Uint8Array(CELLS);
+  const pad = (SQUARE - 1) / 2;
   const inBox = (sums, west, north, east, south) => {
-    const top = north * CORNERS, bottom = (south + 1) * CORNERS;
-    return sums[bottom + east + 1] - sums[bottom + west] - sums[top + east + 1] + sums[top + west];
+    const all = sums === dry, width = east - west + 1;
+    for (let row = north; row <= south; row++) {
+      const start = row * stride, count = sums[start + east + 1] - sums[start + west];
+      if (all ? count < width : count > 0) return !all;
+    }
+    return all;
   };
 
   // shore: from which share of the tide on this water gets its paint. 2 is never
@@ -181,14 +188,21 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   // The front: where it started, how far it has come (edge) and how far it will go (goal). It either comes or leaves.
   // second: a circle somewhere else that gets painted meanwhile.
   // washed: the water has its paint, or is getting it.
-  let front = null, measured = null, leaving = false, busy = true, first = true, second = null, washed = false;
+  let front = null, measured = null, leaving = false, first = true, second = null, washed = false, watching = false;
+  const mark = (i, value) => {
+    if (painted[i] === value) return;
+    painted[i] = value;
+    active[Math.floor(i / CELLS)] = 1;
+  };
   const reach = () => {
     const { edge, goal, meter, wide } = front, rough = Math.min(goal / 30, 1), most = leaving ? goal : edge;
-    for (let i = 0; i < COUNT; i++) {
+    const visit = i => {
       const far = way[i] - wobble[i] * rough;
-      if (most > 0 && far <= most && (wide || far < BESIDE || meters[i] <= meter + most) || leaving && kept[i]) painted[i] = 1;
-      else if (leaving && (far > edge || edge <= goal)) painted[i] = 0;
-    }
+      if (most > 0 && far <= most && (wide || far < BESIDE || meters[i] <= meter + most) || leaving && kept[i]) mark(i, 1);
+      else if (leaving && (far > edge || edge <= goal)) mark(i, 0);
+    };
+    if (leaving || wide) { for (let i = 0; i < COUNT; i++) visit(i); }
+    else around(front.x, front.z, most + 6, visit);
   };
   const all = () => {
     if (front?.wide) return;
@@ -198,7 +212,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     wave(x, z);
     measured = { ...front };
   };
-  const none = () => { front = second = null; washed = false; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
+  const none = () => { front = second = null; washed = false; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; active.fill(1); };
   const here = (x, z, radius = 38) => {
     // A skipped descent can finish the road handover before the last
     // raised stroke. Its late starting circle mustn't unpaint the island.
@@ -242,7 +256,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
   /** The paint runs over this whole circle, whatever road its parts belong to. only: it is there at once, and nowhere else. */
   const over = (x, z, radius, only) => {
-    if (only) { front = null; leaving = false; for (const list of [painted, since, kept]) list.fill(0); }
+    if (only) { front = null; leaving = false; for (const list of [painted, since, kept]) list.fill(0); active.fill(1); }
     second = { x, z, looks: null, over: new Uint8Array(COUNT), radius, last: Infinity, edge: only ? radius : 0, goal: radius };
     if (only) { spread(0); done(); }
   };
@@ -250,9 +264,8 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     const { x, z, goal, radius, last, over } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
     around(x, z, edge + 4, i => {
       const far = Math.hypot(xOf(i) - x, zOf(i) - z) - wobble[i];
-      if (far < edge && (over[i] || far < radius && meters[i] <= last)) painted[i] = kept[i] = 1;
+      if (far < edge && (over[i] || far < radius && meters[i] <= last)) { mark(i, 1); kept[i] = 1; }
     });
-    busy = true;
   };
   /** How many meters the wave has come. For somebody who stands on the hill it moves evenly: that is slowly through the town, and then faster and faster over the water. */
   const waveAt = ({ time, from, goal }) => (time < WAVE ? from * HALF / T.MathUtils.lerp(HALF, from, time / WAVE) : goal);
@@ -260,7 +273,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   const bare = circles => {
     bared.fill(0);
     for (const { x, z, r } of circles) around(x, z, r, i => { if (Math.hypot(xOf(i) - x, zOf(i) - z) < r) bared[i] = 1; });
-    busy = true;
+    active.fill(1);
   };
 
   /** What moves about in there: the car, and what it pushes. */
@@ -268,46 +281,64 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
 
   const update = dt => {
     if (calm) dt = 1e3;
-    const { uHeaven, uBeyond } = uniforms, wants = uBeyond.value > .4, wide = front?.wide;
+    const { uHeaven, uBeyond } = uniforms, beforeTide = uBeyond.value, wants = beforeTide > .4, wide = front?.wide;
     first = false;
     if (wide) front.time += dt;
     const tide = uBeyond.value = Math.max(washed ? Math.min(uBeyond.value + dt / TIDE, 1) : 0, wide ? Math.min(Math.max(front.time - WAVE, 0) / TIDE, 1) : 0);
-    if (tide && tide < 1) busy = true;
+    if (tide !== beforeTide) active.fill(1);
     uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
     if (front) {
       const before = front.edge;
       front.edge = wide ? waveAt(front) : leaving ? Math.max(front.edge - LEAVES * dt, front.goal) : Math.min(front.edge + COMES * dt, front.goal);
       const moved = !measured || Math.hypot(measured.x - front.x, measured.z - front.z) > 1 || measured.wide !== front.wide || measured.goal !== front.goal;
       if (moved && !(leaving && front.edge > front.goal)) { measure(front.x, front.z, front.goal + 6); measured = { ...front }; }
-      if (moved || front.edge !== before) { reach(); busy = true; }
+      if (moved || front.edge !== before) reach();
       if (leaving && front.edge <= front.goal) leaving = false;
     }
     if (second && second.edge < second.goal) spread(dt);
-    if (!busy) return;
-    busy = false;
+    if (!active.includes(1)) return;
     const fast = dt * 2 * LAST / TIDE, dries = wide ? fast : dt;                          // in the wave and on the water as fast as on the open sea, so that there is no seam between them
-    for (let i = 0, row = 0; row < CELLS; row++) {
-      let corner = (row + 1) * CORNERS, wetHere = 0, dryHere = 0;
-      for (const end = i + CELLS; i < end; i++) {
-        const water = tide > shore[i], wants = !bared[i] && (painted[i] || water);
-        const t = since[i] = wants ? Math.min(since[i] + (water ? fast : dries), LAST) : Math.max(since[i] - dt * (bared[i] ? PEELS : DRIES), 0);
-        if (t !== (wants ? LAST : 0)) busy = true;
-        data[i * 2] = t < LAST ? t / LAST * 255 : 254;
+    edges.fill(0);
+    for (let row = 0; row < CELLS; row++) {
+      if (!active[row]) continue;
+      active[row] = 0;
+      let corner = row * stride, wetHere = 0, dryHere = 0, changed = false;
+      for (let i = row * CELLS, end = i + CELLS; i < end; i++) {
+        const water = tide > shore[i], wants = watching || (!bared[i] && (painted[i] || water));
+        const old = since[i], t = since[i] = wants ? Math.min(old + (water ? fast : dries), LAST) : Math.max(old - dt * (bared[i] ? PEELS : DRIES), 0);
+        if (t !== (wants ? LAST : 0)) active[row] = 1;
+        if (old !== LAST || t !== LAST) data[i * 2] = t < LAST ? t / LAST * 255 : 254;
+        if ((old === LAST) !== (since[i] === LAST)) changed = true;
         if (since[i] > 0) wetHere++;
         if (since[i] >= LAST) dryHere++;
         corner++;
-        wet[corner] = wet[corner - CORNERS] + wetHere;
-        dry[corner] = dry[corner - CORNERS] + dryHere;
-        // the highest number says that the whole square around a spot is dry. This cell is the last one of such a square
-        const above = corner - SQUARE * CORNERS;
-        if (dryHere >= SQUARE && row >= SQUARE - 1 && dry[corner] - dry[corner - SQUARE] - dry[above] + dry[above - SQUARE] === SQUARE * SQUARE) data[(i - (SQUARE - 1) / 2 * (CELLS + 1)) * 2] = 255;
+        wet[corner] = wetHere;
+        dry[corner] = dryHere;
+      }
+      if (changed) edges.fill(1, Math.max(0, row - pad), row + pad + 1);
+    }
+    // 254 is dry. 255 also guarantees every neighbour in the square is dry.
+    for (let row = pad; row < CELLS - pad; row++) {
+      if (!edges[row]) continue;
+      for (let x = pad, i = row * CELLS + pad; x < CELLS - pad; x++, i++) {
+        if (since[i] === LAST) data[i * 2] = inBox(dry, x - pad, row - pad, x + pad, row + pad) ? 255 : 254;
       }
     }
     texture.needsUpdate = true;
   };
   const sea = () => { washed = true; };
   const done = () => update(LAST + 1);
-  const orders = { all, none, here, also, sea, bare, keep, done, over, only: (x, z, radius) => over(x, z, radius, true) };
+  // A film cut may look far beyond the wheels. Temporarily show all the
+  // paint, keeping the driver's exploration in `painted` intact. On handover
+  // the new stretch of road is already dry, with ink waiting just beyond it.
+  const film = (on, x, z, radius) => {
+    if (watching === on) return;
+    watching = on;
+    if (!on && !front?.wide) over(x, z, radius, false);
+    active.fill(1);
+    done();
+  };
+  const orders = { all, none, here, also, sea, bare, keep, done, over, film, only: (x, z, radius) => over(x, z, radius, true) };
 
   return {
     uniforms, meterAt,
@@ -322,16 +353,17 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
      * arrive('keep', balls)     what moves inside of these balls, at most two { x, y, z, r }, keeps its paint in the bare circles. Call it in every frame while there are any
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island
+     * arrive('film', on, x, z, radius)   show every shot in colour until the driver returns at (x, z)
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins
      */
     arrive(what, ...rest) { if (orders[what]) orders[what](...rest); else follow(what, ...rest); },
     /** Is there any paint in a square that reaches r meters to all sides? */
-    reached: (x, z, r) => inBox(wet, cell(x - r), cell(z - r), cell(x + r), cell(z + r)) > 0,
+    reached: (x, z, r) => inBox(wet, cell(x - r), cell(z - r), cell(x + r), cell(z + r)),
     /** Is everything in this box painted? It asks half a cell farther to all sides, because in between the shaders mix two cells. */
     finished({ min, max }) {
       if (Math.max(-min.x, -min.z, max.x, max.z) > HALF && uniforms.uBeyond.value < 1) return false;
       const west = cell(min.x - STEP / 2), north = cell(min.z - STEP / 2), east = cell(max.x + STEP / 2), south = cell(max.z + STEP / 2);
-      return inBox(dry, west, north, east, south) === (east - west + 1) * (south - north + 1);
+      return inBox(dry, west, north, east, south);
     },
     /** Call once per frame. */
     update,

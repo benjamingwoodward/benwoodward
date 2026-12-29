@@ -70,7 +70,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
 const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI;
 
 /** camera: a three.js PerspectiveCamera. calm: for visitors who prefer less motion. cards: how the view turns along the road, see glances.js. */
-export function makeChase(camera, { ground, solids, road, calm = false, cards }) {
+export function makeChase(camera, { ground, solids, overhead = [], road, calm = false, cards }) {
   const { between, foreground, hill, inWall, blocked, toll } = makeObstacles({ ground, solids }), scenic = makeScenic({ toll, height: ground.height }), aside = makeAside({ height: ground.height });
 
   // Everything that moves softly.
@@ -85,7 +85,8 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
   const card = { turn: 0, tilt: 0, back: 0, up: 0, lens: 0, tall: 0, far: 0 }, view = { at: [0, 0, 0], look: [0, 0, 1], lens: 44, roll: 0 };
   const orbit = { yaw: makeSoft(), up: makeSoft(), rest: 9 };                                             // how far somebody has turned the view
   const costs = new Float32Array(DIRECTIONS.length), triedAt = new Float32Array(DIRECTIONS.length);
-  const gates = solids.all.filter(({ m }) => m === 'board').map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
+  const gates = solids.all.filter(({ m }) => m === 'board').concat(overhead)
+    .map(({ x, z, bottom }) => ({ ...road?.nearest(x, z), bottom })).filter(({ distance }) => distance < 2);
   let dt = 0, time = 0, cuts = -1, jump = true;        // jump: be there at once in this frame, instead of moving there
   let fits = false;                                    // the window has another shape. What depends on that is there at once
   let leaps = false, jumped = false;                   // the next picture, and this one, comes from quite another place than the one before

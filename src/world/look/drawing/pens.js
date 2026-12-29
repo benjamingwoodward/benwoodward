@@ -77,7 +77,7 @@ void main() {
     look = mix(vec2(.85, .20 + .35 * weight), vec2(1.45 + .25 * outline, .86 + .14 * outline), firm);
     page = kind == 1. ? mix(vec2(.8, .6), vec2(1.2, 1.), weight) * vec2(1., outline) : mix(vec2(.8, 2. * weight), kind == 0. ? mix(vec2(.8, .78), vec2(1.2, 1.), outline) : vec2(1.6, 1.), firm);
   }
-  look *= mix(vec2(1.), vec2(.75, .50), smoothstep(45., 150., far));                                  /* the farther away, the finer the pen */
+  look *= mix(vec2(1.), vec2(.77, .46), smoothstep(32., 115., far));                                  /* the farther away, the finer the pen */
   look = mix(look * vec2(sharp, 1.), page * vec2(uPen, 1.), air);
   float most = max(inkA.x, inkB.x), wide = look.x, strong = look.y * most * shown * smoothstep(1., 1.7, size * mix(1., more * mix(1., ${SMALLER}, outline), air)); if (strong <= 0.) return;
   strong *= ink.x / most * smoothstep(0., .25, own);                                                                            /* where only one end has ink, the line runs out toward the other */

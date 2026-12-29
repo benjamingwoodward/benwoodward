@@ -160,11 +160,30 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
         side: island.car.line === island.road.lanes.loop,
         s: clock.s,
       }));
+    const paintedAt = metres => ask(({ island }, s) => {
+      const { x, z } = island.road.at(s ?? island.at.s);
+      return island.look.arrival.reached(x, z, 1);
+    }, metres);
     assert.ok(await ask(({ visit }) => visit.movie.choosing));
+    assert.ok(await paintedAt(), 'the driveway is painted');
+    const staysDry = await ask(({ island }) => {
+      const { x, z } = island.road.at(20);
+      const verge = { min: { x: x - 1, z: z - 1 }, max: { x: x + 1, z: z + 1 } };
+      // Let the paint settle without advancing the car or the menus.
+      for (let i = 0; i < 140; i++) {
+        island.paint();
+        island.look.arrival.update(.1);
+        if (!island.look.arrival.finished(verge)) return false;
+      }
+      return true;
+    });
+    assert.ok(staysDry, 'waiting after a skipped descent does not erase the driveway');
+    assert.equal(await paintedAt(98), false, 'the far side of London is still a drawing');
     await action('full');
     await step(5);
     const first = await snapshot();
     assert.equal(first.mode, 'full');
+    assert.ok(await paintedAt(2816), 'distant film subjects have their paint');
     assert.equal(first.caption, full.cues[0].text);
     assert.ok(await page.locator('.projection .caption-nav').isHidden());
     await action('play');
@@ -220,6 +239,8 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await action('drive');
     await step();
     assert.ok(await ask(({ visit }) => visit.movie.guided));
+    assert.ok(await paintedAt(), 'a film handover settles the road under the wheels');
+    assert.equal(await paintedAt(2816), false, 'watching the film did not paint the entire drive');
     assert.equal((await snapshot()).caption, reached.caption);
     await action('choose');
     await action('resume');

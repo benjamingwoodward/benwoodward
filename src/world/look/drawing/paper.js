@@ -36,7 +36,15 @@ vec3 paper(vec3 P, vec3 N, float heights, float v, float slim) {
     float slope = smoothstep(.03, .12, length(N.xz)), fine = max(rule(P.x, .6), rule(P.z, .6)), wide = max(rule(P.x / 5., .9), rule(P.z / 5., .9));
     ink = max(ink, heights * max(max(fine * .11 * near, wide * .16 * (.35 + .65 * near)), slope * max(rule(P.y * 2., .7) * .28 * near, rule(P.y / 2.5, 1.1) * .55)));
   }
-  return mix(mix(uPaper * wash + uLine * ink * .60, uPaper, 1. - exp(-far * .0018)), flatly, uSheet);
+  /* Let the silhouettes recede in layers. Keep the ruled contours blue,
+     even with the sun behind them. The flat opening sheet has its own ink. */
+  float depth = 1. - exp(-max(far - 22., 0.) * .012);
+  float edge = (1. - slim) * (1. - smoothstep(.05, .38, abs(facing)));
+  vec3 cyan = vec3(.22, .69, 1.) * uLine;
+  vec3 cobalt = uPaper * (.74 + .76 * wash) + cyan * (.018 * wash + .06 * edge);
+  vec3 distanceInk = mix(uPaper * 1.6 + cyan * .18, uHaze, .19);
+  vec3 blue = mix(cobalt, distanceInk, depth) + uLine * ink * (.72 - .38 * depth);
+  return mix(blue, flatly, uSheet);
 }
 vec3 paper(vec3 P, vec3 N, float heights) { return paper(P, N, heights, .30, 0.); }
 vec3 chart(vec3 P) {
