@@ -6,7 +6,7 @@ import { linkChapter } from '../ui/line.js';
 import { full, short, clock as time, number, clamp } from './storyboard.js';
 import { reader } from './reader.js';
 import { direct, momentKey, momentPose } from './shots.js';
-import { guidedDrive, timeAt } from './driven.js';
+import { guidedDrive, progress, timeAt } from './driven.js';
 import { captionCarousel } from './captions.js';
 
 const savedKey = 'island-biography-v1';
@@ -76,14 +76,21 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     if (!mode || elapsed < 2) return;
     try {
       if (elapsed >= film.duration - 1) localStorage.removeItem(savedKey);
-      else localStorage.setItem(savedKey, JSON.stringify({ mode, elapsed }));
+      else {
+        // A guided drive and the long film share a clock. Keep the wheel
+        // and the road position, even when the reader is waiting for us.
+        const metre = clock.reading ? (island.at.on && island.car.line === island.road ? island.at.s : progress(elapsed)) : undefined;
+        localStorage.setItem(savedKey, JSON.stringify({ mode, elapsed, metre }));
+      }
     } catch {}
   }
   function saved() {
     try {
       const p = JSON.parse(localStorage.getItem(savedKey));
-      if (['full', 'short'].includes(p?.mode) && Number.isFinite(p.elapsed) && p.elapsed > 0 && p.elapsed < pick(p.mode).duration)
+      if (['full', 'short'].includes(p?.mode) && Number.isFinite(p.elapsed) && p.elapsed > 0 && p.elapsed < pick(p.mode).duration) {
+        if (p.mode !== 'full' || !Number.isFinite(p.metre) || p.metre < 0 || p.metre > island.road.length) delete p.metre;
         return p;
+      }
     } catch {}
     return null;
   }
@@ -98,7 +105,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     if (choosing) {
       const p = saved();
       button('resume').hidden = !p;
-      if (p) label(button('resume').querySelector('span'), 'Resume · ' + time(p.elapsed));
+      if (p) label(button('resume').querySelector('span'), (p.metre === undefined ? 'Resume film · ' : 'Resume drive · ') + time(p.elapsed));
     }
   }
   function pause(yes) {
@@ -130,11 +137,16 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   // Hand the frame to the physical wheels without changing the screenplay.
   // From the menu, start at the current road position. A takeover during
   // the full film keeps its exact caption and any speech already in flight.
-  function takeWheel() {
+  function takeWheel(bookmark) {
     if (!island || !active || clock.reading) return;
     const fromFilm = mode === 'full';
     captions.reset();
-    if (!fromFilm) {
+    if (bookmark) {
+      elapsed = bookmark.elapsed;
+      island.auto.stop();
+      island.goTo(chapters[full.sample(elapsed).index], bookmark.metre);
+      island.cut();
+    } else if (!fromFilm) {
       elapsed = timeAt(island.at.s);
       speech.stop();
       current = null;
@@ -232,7 +244,9 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     explore: () => leave(),
     resume: () => {
       const p = saved();
-      if (p) start(p.mode, p.elapsed);
+      if (!p) return;
+      if (p.metre !== undefined) takeWheel(p);
+      else start(p.mode, p.elapsed);
     },
     play: () => pause(!paused && !captions.reviewing()),
     prev: () => chapter(film.sample(elapsed).index - 1),

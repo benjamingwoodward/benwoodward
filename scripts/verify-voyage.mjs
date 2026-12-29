@@ -330,9 +330,14 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     assert.equal(await paintedAt(2816), false, 'watching the film did not paint the entire drive');
     assert.equal((await snapshot()).caption, reached.caption);
     await action('choose');
+    assert.match(await page.locator('[data-show=resume]').textContent(), /Resume drive/);
+    const parked = await ask(({ island }) => island.at.s);
+    await ask(({ island }) => island.goTo({ id: 'harbor' }, 16));
     await action('resume');
     await step();
     assert.ok(Math.abs((await snapshot()).time - reached.time) < 0.5);
+    assert.ok(await ask(({ visit }) => visit.movie.guided));
+    assert.ok(Math.abs(await ask(({ island }) => island.at.s) - parked) < 0.5);
     await page.keyboard.press('Escape');
     await step();
     assert.equal((await snapshot()).mode, null);
