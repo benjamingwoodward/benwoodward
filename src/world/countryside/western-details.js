@@ -2,6 +2,7 @@
 // tucked into the first snow. Both use the same joinery and warm glass.
 import { glow, seeds, sides, tau, workshop } from './studio.js';
 import { rig, red, amber, navy, ivory } from '../look/air/currents-rig.js';
+import { waterfront } from './shanghai.js';
 
 const { sin, cos } = Math;
 const oak = 0x84533e, pine = 0xcb925b, slate = 0x334455, trim = 0xf0e1c2;
@@ -329,6 +330,7 @@ function firstSnow(ctx) {
 }
 
 export function westernDetails(ctx, kit) {
+  waterfront(ctx, kit.stage?.known);
   boatyard(ctx);
   poweredGlider(ctx, kit);
   schoolyard(ctx);
