@@ -104,18 +104,23 @@
 
 /* The text and arrows fit inside the safe area even on a narrow phone.
    Reserve this gutter up front so the second caption never shifts sideways. */
-@media (orientation: portrait) and (max-width: 62rem), (max-height: 480px) {
+@media (orientation: portrait) and (max-width: 62rem) {
   #world[data-reading] .hud .caption-stack {
     --gutter: 4px;
+    right: calc(var(--edge) + var(--step) - 7px);
   }
   .hud .caption-nav {
     left: calc(100% + var(--gutter));
     right: auto;
   }
 }
-@media (orientation: portrait) and (max-width: 62rem) {
+/* On the short side of a phone the car is in the right half of the shot.
+   Keep the arrows on the outside of the text, clear of the rear lights. */
+@media (orientation: landscape) {
   #world[data-reading] .hud .caption-stack {
-    right: calc(var(--edge) + var(--step) - 7px);
+    --start: max(var(--edge), env(safe-area-inset-left) + var(--step) + var(--gutter) + 12px);
+    left: var(--start);
+    max-width: calc(55% - var(--start));
   }
 }
 @media (max-width: 880px) {
@@ -130,6 +135,8 @@
   }
   .caption-past {
     mask-image: linear-gradient(to top, black 0 min(100%, 13vh), transparent 22vh);
+    /* A transparent part of the history must not intercept a touch. */
+    clip-path: inset(max(0px, 100% - 22vh) 0 0);
   }
 }
 

@@ -194,7 +194,23 @@ test('The iPhone film controls fit between the browser bars, open the current ch
       assert.ok(box.top < 0 && box.bottom > height, 'simulated Safari must show the extended canvas');
       assert.ok(box.start <= box.top && box.end >= box.bottom, JSON.stringify(box));
       assert.ok(box.title >= 0 && box.controls <= height, JSON.stringify(box));
-      if (width > height) continue;
+      if (width > height) {
+        await ask(({ visit }, t) => visit.movie.seek(t), full.cues[2].from + .25);
+        await pass(.1, { blind: true });
+        const layout = selector => page.locator(selector + ' .caption-stack').evaluate(stack => {
+          const nav = stack.querySelector('.caption-nav').getBoundingClientRect();
+          const text = stack.getBoundingClientRect();
+          const bar = document.querySelector('.projection .timeline').getBoundingClientRect();
+          return { first: nav.left, last: nav.right, base: nav.bottom, timeline: bar.top, begin: text.left, end: text.right };
+        });
+        const film = await layout('.projection');
+        assert.ok(film.first >= film.end && film.last <= width && film.base <= film.timeline, JSON.stringify(film));
+        await ask(({ visit }) => visit.movie.takeWheel());
+        await pass(.1, { blind: true });
+        const drive = await layout('.hud');
+        assert.ok(drive.first >= 0 && drive.last <= drive.begin && drive.end <= width * .56, JSON.stringify(drive));
+        continue;
+      }
 
       const film = films[mode], chapter = film.parts.at(-2), next = page.locator('.projection [data-show=next]');
       const frame = () => pass(.1, { blind: true });
