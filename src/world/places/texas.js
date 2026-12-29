@@ -8,6 +8,7 @@ import { lasts, speaking } from '../sound/speech.js';
 import { STEP } from '../sound/numbers.js';
 import { makeSpring } from './motion.js';
 import { makeShed } from './shed.js';
+import { makeWellhead } from './wellhead.js';
 import { makeTippers, makeWeed, makeWire } from './street.js';
 
 const RING = 'desert';
@@ -35,6 +36,7 @@ export function create({ car, solids, place, play, look, calm, cue, clock, hand,
   const answers = new Map(), soon = [], later = (seconds, run) => soon.push({ seconds, run });
   const reply = (id, seconds, run) => { if (answers.has(id)) return false; answers.set(id, { seconds, t: 0, run }); return true; };
   const shed = makeShed({ car, solids, place, play, calm, spot, hand, say, reply, later, burst });
+  const wellhead = makeWellhead({ place, copies, solids }, ground);
 
   // ---------------------------------------------------------------- what comes in numbers
 
@@ -242,6 +244,7 @@ export function create({ car, solids, place, play, look, calm, cue, clock, hand,
     stands: shed.stands,
     tick(dt) {
       if (!brought) bring().catch(error => console.warn('The small things of the street in Texas are not there:', error));
+      wellhead();
       began.t += dt;
       listens(); shakes(); runs(); leads(dt); waves(dt); signs(dt); adds(dt); sprinkles(dt); works(dt); boothRings(dt); shed.tick(dt); tips.tick(dt); set?.weed.tick(dt);
       for (const [id, that] of answers) { that.t += dt; const u = Math.min(1, that.t / that.seconds); if (u === 1) answers.delete(id); that.run(u); }

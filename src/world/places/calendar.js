@@ -97,6 +97,41 @@ function cottage(b) {
   }
 }
 
+// The family tends the same flowers on the low road as on the porch above.
+function lowRoad(b) {
+  for (const side of [-1, 1]) {
+    const x = 1.322 * side;
+    b.box([x, -1.381, -2.095], [1.432, 0.186, 0.211], '#324d42');
+    b.box([x, -1.293, -2.095], [1.474, 0.044, 0.237], '#60816b');
+    b.box([x, -1.436, -2.203], [1.419, 0.027, 0.025], oak);
+    for (let i = 0; i < 7; i++) {
+      const u = x + (i - 3) * 0.196, y = -1.218 + 0.043 * Math.cos(i * 2.4 + side);
+      b.ball([u, y, -2.152], [0.168, 0.122, 0.142], i % 3 ? '#4f7142' : '#6b823f', [0.18, 0, 0.53 * Math.sin(i)], 5);
+      b.ball([u + 0.023 * side, y + 0.097, -2.22], [0.093, 0.083, 0.089], [red, '#efa858', '#d95137', paper][(i + 1 + side) % 4], null, 5);
+    }
+  }
+  // A shallow stone sill under the green door. Keep it within the line of the handle.
+  b.box([0, -4.153, -1.911], [1.461, 0.382, 0.34], '#867464');
+  b.box([0, -3.964, -1.928], [1.52, 0.087, 0.349], '#c9bba5');
+  b.box([0, -3.858, -2.012], [1.012, 0.112, 0.026], brass);
+  // A hanging brass lantern, framed by the two windows.
+  b.box([0, -1.118, -1.786], [0.153, 0.273, 0.097], iron);
+  b.box([0, -1.057, -2.052], [0.066, 0.063, 0.564], iron);
+  b.shaft([0, -1.038, -2.23], [0, -1.204, -2.23], 0.032, brass);
+  b.shaft([0, -1.293, -2.23], [0, -1.184, -2.23], 0.223, brass, 0.058, 6);
+  b.shaft([0, -1.596, -2.23], [0, -1.284, -2.23], 0.135, lit('#ffe695', 0.87), 0.165, 6);
+  b.shaft([0, -1.671, -2.23], [0, -1.587, -2.23], 0.085, brass, 0.182, 6);
+  for (const s of [-1, 1]) b.shaft([s * 0.127, -1.617, -2.23], [s * 0.167, -1.277, -2.23], 0.016, iron, 0.016, 4);
+  // Rainwater runs down the far corner and into the rock garden.
+  b.shaft([-2.72, -3.483, -2.12], [-2.72, 2.236, -2.12], 0.064, iron, 0.064, 6);
+  b.shaft([-2.72, 2.226, -2.12], [-2.992, 2.473, -1.995], 0.064, iron, 0.064, 6);
+  b.shaft([-2.72, -3.452, -2.12], [-2.99, -3.725, -2.083], 0.064, iron, 0.064, 6);
+  for (const y of [-3.046, -1.72, -0.04, 2.102]) {
+    b.box([-2.72, y, -1.953], [0.066, 0.062, 0.339], iron);
+    b.shaft([-2.72, y - 0.04, -2.12], [-2.72, y + 0.04, -2.12], 0.082, brass, 0.082, 6);
+  }
+}
+
 /** The hillside drops more than two metres between the back and the front.
  * A stone basement, three rows of siding and a trellised porch carry the room. */
 function porch(b) {
@@ -106,10 +141,10 @@ function porch(b) {
   b.box([0, -1.56, 0], [5.44, 2.94, 3.53], slate);
   // Both elevations are seen from the road. From the switchback above
   // the clinic the eye first meets the kitchen, cellar and chimney.
-  b.box([0, -2.841, 0], [5.599, 2.314, 3.642], '#827462');
+  b.box([0, -3.022, 0], [5.599, 2.676, 3.642], '#827462');
   // The entrance from the low road is in the stone basement. Stagger
   // each course of the retaining wall and set the door into the lintel.
-  for (let row = 0; row < 8; row++) {
+  for (let row = 0; row < 9; row++) {
     const n = 7 + (row % 2);
     for (let i = 0; i < n; i++) {
       const x = 5.59 * ((i + 0.5) / n - 0.5);
@@ -122,6 +157,7 @@ function porch(b) {
   for (let i = -3; i <= 3; i++) b.box([i * 0.158, -2.939, -1.976], [0.15, 1.93, 0.058], spruce);
   for (const y of [-2.275, -3.46]) b.box([0, y, -2.02], [1.12, 0.102, 0.052], sage);
   b.ball([0.411, -2.93, -2.065], [0.067, 0.07, 0.065], brass);
+  lowRoad(b);
   for (const side of [-1, 1]) {
     b.box([side * 1.46, -2.39, -1.916], [0.93, 0.56, 0.113], dark);
     b.box([side * 1.46, -2.39, -1.98], [0.805, 0.445, 0.04], lit('#ffa959', 0.42));
