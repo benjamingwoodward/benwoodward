@@ -72,17 +72,15 @@ export function glancesAlong(road, chapters) {
       const { left } = toward(ring - FROM, view.look);
       if (Math.abs(left) < TOO_FAR) turn += clamp(left * TURNS, -MOST, MOST) * part;
     }
-    // Look down over the five arms of the harbour signpost as the road
-    // doubles back. The post is solid but its painted arrows reach 4m
-    // beyond it, enough to come between the driver and the camera.
-    // Start the descent once past the sign so the Andes clear the top of the frame.
-    const harbour = smooth(54, 85, s) * smooth(120, 94, s);
+    // Pass under both strings of lanterns. Stay close through the turn
+    // so the long harbour arrows slide past the edge of the frame.
+    const harbour = smooth(52, 74, s) * smooth(113, 101, s);
     const ridge = smooth(93, 109, s) * smooth(130, 116, s);
     // Rise just above the bluff to see the boat below the power lines.
     // The view comes back down as the car crosses the first arch.
     const coast = smooth(2924, 2946, s) * smooth(2982, 2960, s);
-    cards.push({ s, turn, tilt, back: 1 + 1.5 * attention + 2.7 * ridge + 1.5 * coast, up: .2 + 11.7 * harbour + .7 * attention + 5.15 * coast,
-      lens: Math.min(lens, 14) + 9 * harbour, tall: 0, far: 3 * attention, attention, subject });
+    cards.push({ s, turn, tilt, back: 1 - 2.35 * harbour + 1.5 * attention + 2.7 * ridge + 1.5 * coast, up: .2 - .65 * harbour + .7 * attention + 5.15 * coast,
+      lens: Math.min(lens, 14) + 11 * harbour, tall: 0, far: 3 * attention, attention, subject });
   }
   return cards;
 }

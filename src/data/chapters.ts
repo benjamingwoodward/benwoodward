@@ -11,6 +11,8 @@ export type Point = [x: number, y: number, z: number];
 export interface View {
   eye: Point;
   look: Point;
+  /** Optional point to fly through between the road and the overlook. */
+  via?: Point;
   lens: number;
   /** A second view. The camera glides there from one second to the other. */
   then?: { eye: Point; look: Point; lens: number; from: number; to: number };
@@ -63,7 +65,8 @@ const original: Chapter[] = [
   {
     id: "harbor", title: "Where I’m from", place: "Six homes", years: "2003–2018", age: "Ages 0 to 15", from: 0, s: 98, seconds: 6.5, looks: 5.4,
     view: {
-      eye: [-17, 30, -118], look: [-68, 14, -122], lens: 58,
+      // Climb over the lanterns before crossing the rooftops to the clock.
+      eye: [-17, 30, -118], look: [-68, 14, -122], via: [-65.25, 31, -120], lens: 58,
       tall: { eye: [-22, 33, -118], look: [-57, 11, -136], lens: 60, then: { eye: [-24, 32, -112], look: [-78, 11, -109], lens: 62, from: 2.8, to: 6.8 } },
     },
     glances: [
@@ -201,7 +204,7 @@ const original: Chapter[] = [
 export function relocate(s: number, value: unknown): void {
   if (!value || typeof value !== "object") return;
   for (const [key, part] of Object.entries(value)) {
-    if ((key === "eye" || key === "look" || key === "at") && Array.isArray(part)) {
+    if ((key === "eye" || key === "look" || key === "at" || key === "via") && Array.isArray(part)) {
       Object.assign(part, location(s, part as Point));
     } else relocate(s, part);
   }
