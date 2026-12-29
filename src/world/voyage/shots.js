@@ -143,8 +143,13 @@ const brief = [
   [128.15, 131.45, 'pureflow'],
   [131.45, 133, 438.8],
   [133, 140.75, 442],
-  [144, 151, 'street'],
-  [152, 163, 'place'],
+  [146, 153, 'street'],
+  [153, 158, 'porch'],
+  [160, 163.25, 524],
+  // Inside the garage when the calls begin. Hold the board until the
+  // amount is actually said.
+  [163.25, 165.95, [73.37, 24.01, 109.16], [71.58, 23.47, 105.17], 46, [72.6, 23.83, 108.58], [71.58, 23.47, 105.17]],
+  [165.95, 171, 'place'],
   // The performance starts at 184.5 (storyboard.js).
   [174, 179.8, 'sign'],
   [179.8, 183.5, 595],     // the family and the phone
@@ -320,7 +325,7 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     // Keep both people in a conversation, even when the available
     // horizontal angle of view is less than half the vertical one.
     if (narrow) {
-      const widen = { 82: 7, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
+      const widen = { 82: 7, 163.25: 18, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
       if (shot[0] === 9) look = towards(look, [-40, 9, -132], narrow);
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);
