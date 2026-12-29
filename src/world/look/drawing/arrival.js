@@ -252,7 +252,12 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
         goal = Math.max(goal, Math.hypot(xOf(i) - x, zOf(i) - z) + 4);
       });
     }
-    second = { x, z, looks, over, radius, last: meterAt(x, z) + radius, edge: 0, goal };
+    // A distant skyline can sit well beyond the paint around the car. Start on the side
+    // facing the driver so the buildings in front take colour before the towers behind.
+    const dx = (front?.x ?? x) - x, dz = (front?.z ?? z) - z, distance = Math.hypot(dx, dz);
+    const gap = distance - (front?.goal ?? 0) - BESIDE;
+    const lead = Math.min(BESIDE, radius / 2, Math.max(0, gap)) / Math.max(distance, 1);
+    second = { x, z, looks, over, radius, last: meterAt(x, z) + radius, edge: 0, goal, leadX: dx * lead, leadZ: dz * lead };
   };
   /** The paint runs over this whole circle, whatever road its parts belong to. only: it is there at once, and nowhere else. */
   const over = (x, z, radius, only) => {
@@ -261,10 +266,14 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     if (only) { spread(0); done(); }
   };
   const spread = dt => {
-    const { x, z, goal, radius, last, over } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
-    around(x, z, edge + 4, i => {
-      const far = Math.hypot(xOf(i) - x, zOf(i) - z) - wobble[i];
-      if (far < edge && (over[i] || far < radius && meters[i] <= last)) { mark(i, 1); kept[i] = 1; }
+    const { x, z, goal, radius, last, over, leadX = 0, leadZ = 0 } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
+    // Drift back to the original centre by the last frame. Limiting the offset to half
+    // the radius keeps the trailing edge moving forward, too. The footprint stays fixed.
+    const offset = goal ? 1 - (edge / goal) ** 2 : 0, u = x + leadX * offset, v = z + leadZ * offset;
+    around(u, v, edge + 4, i => {
+      const a = xOf(i), b = zOf(i), limit = radius + wobble[i];
+      if (Math.hypot(a - u, b - v) - wobble[i] >= edge) return;
+      if (over[i] || meters[i] <= last && limit > 0 && (a - x) ** 2 + (b - z) ** 2 < limit * limit) { mark(i, 1); kept[i] = 1; }
     });
   };
   /** How many meters the wave has come. For somebody who stands on the hill it moves evenly: that is slowly through the town, and then faster and faster over the water. */
