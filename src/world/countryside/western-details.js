@@ -231,11 +231,51 @@ function schoolyard(ctx) {
   ctx.display('A game interrupted by the bell', b, 75, false);
 }
 
+// The room under the counter, seen end-on before the loading doors open.
+// Three steel casements share a packing shelf under the high amber panes.
+function packingRoom(b) {
+  const p = (u, v, out) => [154.5 - out, 6 + v, -250.15 + u];
+  const box = (u, v, out, w, h, d, color) => b.box(p(u, v, out), [d, h, w], color);
+  const pane = (u, v, out, w, h, color) =>
+    b.face(color, p(u, v, out), p(u + w, v, out), p(u + w, v + h, out), p(u, v + h, out));
+  const steel = 0x30595a;
+  box(0, 2.58, .054, 5.57, 2.78, .141, slate);
+  for (const k of [-1, 0, 1]) {
+    const u = 1.8 * k;
+    pane(u - .85, 1.39, .141, 1.7, 1.81, glow(k ? 0x995737 : 0xc57640, .2));
+    pane(u - .85, 3.24, .145, 1.7, .58, glow(0xfdb65b, .36));
+    box(u, 3.54, .173, .054, .59, .09, steel);
+  }
+  // The same kraft parcels and paper tape as the stacks outside.
+  function parcel(u, bottom, w, h, paint) {
+    box(u, bottom + h / 2, .251, w, h, .197, paint);
+    pane(u - .057, bottom, .359, .114, h, 0xe8d6b0);
+    pane(u + .117, bottom + h - .193, .362, .154, .114, ivory);
+  }
+  parcel(-2.15, 1.42, .777, .622, pine);
+  parcel(-1.4, 1.42, .692, .49, 0xbb7844);
+  parcel(-2.091, 2.042, .687, .529, 0xd69e64);
+  parcel(-.332, 1.42, .91, .57, 0x996033);
+  parcel(1.56, 1.42, .936, .739, pine);
+  parcel(1.636, 2.159, .663, .425, 0xb96c43);
+  for (const k of sides) {
+    box(k * 2.7, 2.58, .216, .162, 2.76, .442, steel);
+    box(k * .9, 2.58, .391, .122, 2.61, .141, steel);
+    b.rod(p(k * 2.7, 3.53, .417), p(k * 2.7, 4, .851), .056, steel, 4);
+  }
+  box(0, 1.334, .265, 5.95, .172, .571, 0x668079);
+  box(0, 3.218, .385, 5.47, .116, .14, steel);
+  box(0, 3.89, .219, 5.59, .185, .46, steel);
+  box(0, 4.034, .438, 6.033, .119, .939, 0x437972);
+  box(0, 3.984, .903, 6.072, .134, .075, steel);
+}
+
 // The vans follow an authored path out of the loading bays. The headland
 // underneath falls away by two metres at the turn. Build the apron at the
 // height of the tyres and give off-road drivers the same surface.
 function loadingBays(ctx) {
   const b = workshop();
+  packingRoom(b);
   const concrete = 0x968e89, curb = 0xc6bdb0, edge = 174.91;
   const slab = (left, right, near, far, start, end) => {
     const section = (z, y) => [[left, y, -z], [right, y, -z], [right, y - .28, -z], [left, y - .28, -z]];
