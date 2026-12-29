@@ -2,7 +2,8 @@
 // the counter will recur in a diary and then, much larger, on the screen.
 import { hedge, urn, wall, vine, verge } from './edges.js';
 import { location } from '../route.js';
-import { PI, pair, block, lit, metal, blockwork } from './kit.js';
+import { switchboard } from '../glances.js';
+import { CLOSE, PI, pair, block, lit, metal, blockwork, smooth } from './kit.js';
 import { paper, pine, dark, wood, black, blue, red, green, gold, steel, brass, iron, chair, bookPile, bench, flowers } from './goods.js';
 import { address, roof, nameplate, door, sash } from './houses.js';
 import { person } from './people.js';
@@ -182,7 +183,7 @@ export function clinic(ctx) {
     const { plot, parcel, walks, light } = lane(k, ctx);
     walks(2628, 2662, 0xb7aca1, 1.489);
     medicalRow(k, ctx);
-    plot(2631.85, 1, 5.12, (w) => exchange(k, w), 1.508);
+    plot(switchboard.s, 1, 5.12, (w) => exchange(k, w), switchboard.setback);
     plot(2637.669, 1, 6.619, (w) => waiting(k, w), 1.622);
     plot(2642.731, 1, 3.722, (w) => entrance(k, w), 1.966);
     plot(
@@ -255,6 +256,38 @@ export function clinic(ctx) {
   });
 }
 
+// The second pair carries a call from one row to the next. Solve the
+// socket, grip and loose end of the lead from the same plug position.
+function patchCall(k, x, coat) {
+  const plug = { y: 1.347, z: -1.059 };
+  k.hinge(x, plug.y, plug.z, 0, (o, { time }) => {
+    const u = (time % 4.4) / 4.4;
+    const p = Math.min(u, 1 - u) * 2;
+    plug.y = 1.347 + .176 * smooth(.26, .62, p);
+    plug.z = -1.059 + .143 * (smooth(.11, .29, p) - smooth(.6, .79, p));
+    o.position.set(x, plug.y, plug.z);
+  }, () => {
+    k.pole(0, 0, -.097, .023, .139, brass, PI / 2);
+    k.pole(0, 0, .022, .041, .142, gold, PI / 2);
+    k.pole(0, 0, -.032, .045, .019, black, PI / 2);
+  });
+  k.pole(x, 1.095, -.945, .052, .019, brass);
+  k.hinge(x, 1.095, -.945, 0, o => {
+    const y = plug.y - 1.095, z = plug.z + .079 + .945;
+    o.rotation.x = Math.atan2(z, y);
+    o.scale.y = Math.hypot(y, z);
+  }, () => k.pole(0, .5, 0, .013, 1, black));
+  person(k, x + .218, .041, -.575, PI, {
+    role: 'exchange', shirt: cream, coat,
+    nod: t => .173 * Math.cos(t.time * 1.24),
+    grip(side, _t, palm) {
+      if (side > 0) palm.set(x, plug.y, plug.z + .008);
+      else palm.set(x + .48, 1.151, -.883);
+      return true;
+    },
+  });
+}
+
 // A telephone exchange recedes into the background just as the medical
 // centre comes into view. Dozens of lights, then a single raised receiver.
 function exchange(k, w) {
@@ -290,55 +323,50 @@ function exchange(k, w) {
   box(0, 0.939, -0.006, w - 0.465, 0.134, 0.511, limestone);
   box(0, 2.537, 0.076, w + 0.143, 0.085, 0.574, limestone);
   for (let i = -1; i <= 1; i++) box(i * (w - 0.551) * 0.39, 1.761, 0.026, 0.037, 1.681, 0.094, pine);
-  k.shade(0.52, 0.936, () => {
+  k.shade(0.47, 0.51, () => {
     box(0, 1.73, -1.484, w - 0.603, 1.558, 0.341, 0x423840);
-    box(0, 1.044, -0.707, w - 0.584, 0.091, 1.159, wood);
+    box(0, 1.044, -1.067, w - 0.584, 0.091, .493, wood);
+    box(0, .513, -1.233, w - .69, .976, .137, dark);
+    const gap = (w - .916) / 9;
     // Small porcelain plugs and pairs of insulated leads.
     for (let i = 0; i < 10; i++) {
-      const x = (w - 0.916) * (i / 9 - 0.5);
-      box(x, 1.722, -1.302, 0.346, 1.163, 0.089, i % 2 ? 0x644939 : 0x53616c);
+      const x = (i - 4.5) * gap, socket = x - .069;
+      box(x, 1.722, -1.302, .411, 1.163, .089, i % 2 ? 0x483539 : 0x284347);
+      box(x, 2.213, -1.248, .334, .088, .022, brass);
+      box(x, 2.213, -1.232, .281, .058, .012, paper);
+      box(x, 1.204, -1.245, .336, .051, .043, black);
       for (let n = 0; n < 5; n++) {
         const y = 1.347 + n * 0.176;
-        pole(x - 0.069, y, -1.237, 0.05, 0.067, steel, PI / 2);
-        pole(x + 0.063, y, -1.212, 0.041, 0.076, (n + i) % 3 ? brass : lit(0xffc56b, 0.756), PI / 2);
+        pole(socket, y, -1.237, .055, .067, brass, PI / 2);
+        grade(CLOSE, () => pole(socket, y, -1.206, .035, .015, black, PI / 2));
+        pole(x + .083, y, -1.232, .051, .062, 0x543c2f, PI / 2);
       }
-      if (i % 2 === 1)
-        k.line(
-          [
-            [x, 1.521, -1.169],
-            [x - 0.083, 1.242, -0.968],
-            [x - 0.26, 1.161, -0.846],
-            [x - 0.462, 1.346, -0.872],
-            [x - 0.536, 1.719, -1.171],
-          ],
-          0.016,
-          i % 3 ? red : gold,
-        );
-      k.hinge(
-        x,
-        2.183,
-        -1.169,
-        0,
-        (o, t) => {
-          o.position.z = -1.219 + 0.111 * Math.min(1, 5 * Math.sin(t.time * 2.11 + i));
-        },
-        () => {
-          ball(0, 0, 0, 0.067, 0.069, 0.062, lit(0xffad69, 0.961));
-        },
-      );
+      // Recess a bank of lights behind the brass collars when it goes
+      // dark. Two alternating circuits keep every lamp on the same socket.
+      for (let bank = 0; bank < 2; bank++) {
+        k.hinge(x + .083, 1.347, -1.209, 0, (o, t) => {
+          const pulse = Math.sin(t.time * (1.48 + .27 * bank) + i * 2.4 + bank * 2.1);
+          o.position.z = -1.244 + .047 * smooth(-.55, .1, pulse);
+        }, () => {
+          for (let j = bank; j < 5; j += 2) ball(0, j * .176, 0, .039, .039, .036, lit(bank ? 0xffb44f : 0xffdd9a, .78));
+        });
+      }
+      if (i === 3) patchCall(k, socket, greenGrey);
+      else if (i % 2) {
+        const other = socket - gap;
+        pole(socket, 1.523, -1.147, .037, .154, black, PI / 2);
+        pole(other, 1.699, -1.147, .037, .154, black, PI / 2);
+        k.line([[socket, 1.523, -1.089], [socket - .05, 1.313, -.985],
+          [socket - .164, 1.202, -.928], [socket - .31, 1.181, -.922],
+          [other + .072, 1.279, -.946], [other, 1.463, -1.012],
+          [other, 1.699, -1.089]], .016, i % 3 ? red : gold);
+      }
     }
     for (const s of pair) {
       box(0.982 * s, 2.406, -0.566, 1.293, 0.101, 0.277, lit(0xffce71, 0.746));
       k.gleam(0.992 * s, 2.405, -0.486, 0.528);
-      chair(k, 1.224 * s, 0.036, -0.573, PI, wood);
+      chair(k, 1.491 * s, 0.036, -0.545, PI, wood);
     }
-    person(k, -0.752, 0.041, -0.521, PI - 0.143, {
-      role: 'exchange',
-      shirt: cream,
-      coat: greenGrey,
-      nod: (t) => 0.44 * Math.cos(t.time * 1.24),
-      gesture: (t) => 1.161 + 0.317 * Math.cos(t.time * 3.68),
-    });
   });
   at(0.437, 5.367, -1.933, 0, () => {
     for (const s of pair) {

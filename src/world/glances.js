@@ -12,6 +12,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 // Road metre, offset and angle of each workbench. Both the model
 // and its close-ups use the same local frame.
 export const benches = { arm: [588, -6.65, -.596], plane: [671, -6.4, -.582], exchange: [2482, -7.84, -.653] };
+export const switchboard = { s: 2631.85, setback: 1.508 };
 
 // On the stretches between the old towns the exhibits stand at measured
 // offsets from the new road. These marks also block the film's closer views.

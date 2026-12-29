@@ -10,7 +10,7 @@ import { pageAt } from '../look/air/currents-glider.js';
 import { mix, smooth, clamp, moments, short } from './storyboard.js';
 import { distance, location } from '../route.js';
 import { ferryAt } from '../countryside/ferry.js';
-import { benches, stops } from '../glances.js';
+import { benches, stops, switchboard } from '../glances.js';
 
 // The hillside below the house is lower than the old town pad. Move
 // camera and subject together to preserve the sight line onto the diary.
@@ -90,10 +90,17 @@ const shots = [
   [549.45, 555.7, [78.74, 23.43, 113.86], [76.13, 22.81, 112.4], 43,
     [77.48, 23.57, 113.97], [76.12, 22.78, 112.41]],
   [555.7, 562, 'valum'],
-  [562, 575, 'high'],
-  [577, 584, 'airmail'],
-  [584, 595, diary([109, 31.8, 63]), diary([99.4, 31.4, 60]), 37, diary([107, 31.8, 62]), diary([99.4, 31.4, 60])],
-  [595, 601, diary([103.7, 31.25, 59.1]), diary([99.4, 31.02, 60]), 31],
+  [562, 570, 'high'],
+  [570, 576.6, 'airmail'],
+  // Thousands of calls, then just the one in the kitchen.
+  [576.6, 580, 'exchange'],
+  [580, 584.1, 'patch'],
+  [584.1, 588.6, diary([100.44, 31.05, 60.86]), diary([99.85, 30.75, 60.08]), 40,
+    diary([100.65, 31.29, 60.42]), diary([99.77, 30.783, 60.01])],
+  [588.6, 594, diary([109, 31.8, 63]), diary([99.4, 31.4, 60]), 37, diary([106.9, 31.8, 62]), diary([99.4, 31.4, 60])],
+  [594, 597, diary([99.54, 31.44, 57.87]), diary([97.99, 31.81, 58.46]), 38,
+    diary([99.18, 31.74, 58.16]), diary([97.99, 31.88, 58.419])],
+  [597, 601, diary([103.7, 31.25, 59.1]), diary([99.4, 31.02, 60]), 31],
   [601, 606, diary([100.8, 31.56, 59.5]), diary([99.77, 30.72, 59.71]), 21],
   [606, 613.1, diary([103.5, 31.47, 61.68]), diary([99.5, 30.98, 60.08]), 30, diary([103.53, 31.49, 60.87]), diary([99.5, 31, 60.15])],
   [613.1, 618.8, 'sign'],
@@ -159,7 +166,7 @@ const brief = [
   [165.95, 171, 'place'],
   // The performance starts at 184.5 (storyboard.js).
   [174, 179.8, 'sign'],
-  [179.8, 183.5, 595],     // the family and the phone
+  [179.8, 183.5, 597],     // the family and the phone
   [183.5, 186.6, 618.8],   // countdown
   [186.6, 191.8, 629],     // failed call, blackout and restart
   [191.8, 194.1, 637.7],   // the appointment is booked
@@ -329,9 +336,21 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     look = on(distance(mix(872, 842, u)), 3.2);
     lens = 50;
   } else if (kind === 'airmail') {
-    at = location(1084, [101, 47, 27]);
-    look = towards(location(1084, [134, 39, 10]), point(airmailAt(elapsed)), 0.72 + 0.28 * narrow);
-    lens = 49;
+    at = [mix(254, 264, u), mix(50, 45, u), mix(2, 17, u)];
+    look = point(airmailAt(elapsed));
+    lens = 44;
+  } else if (kind === 'exchange' || kind === 'patch') {
+    const { s: meter, setback } = switchboard;
+    const bank = atBench(road, [meter, road.width(meter) * .5 + setback, 0]);
+    if (kind === 'exchange') {
+      at = bank(mix(3.2, .68, u), mix(3.02, 2.39, u), mix(6.19, 4.52, u));
+      look = bank(-.15, 2.19, -.35);
+      lens = 41 + 26 * narrow;
+    } else {
+      at = bank(mix(1.49, .31, u), 1.69, mix(-.49, -.29, u));
+      look = bank(-.52, 1.53, -.87);
+      lens = 37 + 21 * narrow;
+    }
   } else if (kind === 'letter') {
     const { x, y, z } = pageAt(elapsed),
       pull = 1 + 0.62 * narrow;
@@ -375,7 +394,7 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     // Keep both people in a conversation, even when the available
     // horizontal angle of view is less than half the vertical one.
     if (narrow) {
-      const widen = { 82: 7, 137: 36, 163.25: 18, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
+      const widen = { 82: 7, 137: 36, 163.25: 18, 354: 18, 442: 11, 584.1: 12, 594: 22, 597: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
       if (shot[0] === 9) look = towards(look, [-40, 9, -132], narrow);
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);

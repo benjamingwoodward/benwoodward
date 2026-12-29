@@ -200,6 +200,17 @@ export function head(k, c) {
     for (const s of pair) b(0.032 * s, 0.082, 0.138, 0.04, 0.016, 0.016, hair, 0.085, 0, -s * 0.177);
     b(0, 0.014, 0.099, 0.062, 0.035, 0.033, base);
   }
+  if (c.role === 'exchange') {
+    // The earpieces, spring band and mouthpiece travel with the head.
+    for (const s of pair) {
+      b(.166 * s, .15, -.007, .049, .079, .073, ink);
+      b(.197 * s, .15, -.007, .026, .054, .049, wheat);
+      k.line([[s * .182, .183, -.007], [s * .166, .311, -.018],
+        [s * .107, .378, -.023], [0, .401, -.026]], .014, ink);
+    }
+    k.line([[-.186, .142, .01], [-.161, .057, .118], [-.063, .065, .183]], .009, ink);
+    b(-.055, .067, .183, .029, .024, .024, ink);
+  }
   if (!hat || !cap) return;
   const brim = vary(hat, 0.747);
   if (cap === 'beret') {

@@ -269,9 +269,11 @@ function porch(b) {
 const steps = 32;
 const trace = (t) => [0.463 + 0.025 * Math.sin(t * Math.PI * 2), 0.823, 0.357 - 0.024 * Math.cos(t * Math.PI * 2)];
 const figures = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
-function date(b, day, x, z, weekend) {
-  const ink = weekend ? '#b26955' : '#756d70';
-  for (const digit of String(day)) {
+function numerals(b, value, x, z, ink, buttonY = 0) {
+  // The keypad is tilted up towards the seated caller. The same narrow
+  // figures on the diary face the opposite side of the table.
+  const step = buttonY ? -.005 : .003, tilt = buttonY ? .14 : 0;
+  for (const digit of String(value)) {
     for (const segment of figures[digit]) {
       const [dx, dz, vertical] = [
         [0, -2],
@@ -282,7 +284,9 @@ function date(b, day, x, z, weekend) {
         [-1, -1, 1],
         [0, 0],
       ][segment];
-      b.box([x + dx * 0.003, 0.819, z + dz * 0.003], vertical ? [0.0014, 0.001, 0.006] : [0.006, 0.001, 0.0014], ink);
+      const w = buttonY ? .0026 : .0014, h = Math.abs(step) * 2;
+      const y = buttonY ? buttonY + .0116 - tilt * step * dz : .819;
+      b.box([x + dx * step, y, z + step * dz], vertical ? [w, .001, h] : [h, .001, w], ink, 0, [tilt, 0, 0]);
     }
     x += 0.01;
   }
@@ -316,7 +320,14 @@ function furniture(b) {
     ]);
   b.box([-1.729, 1.391, -1.337], [0.778, 0.092, 0.023], '#38586d');
   b.shaft([1.631, 2.007, -1.605], [1.631, 2.007, -1.48], 0.282, dark, 0.281, 20);
+  b.shaft([1.631, 2.007, -1.481], [1.631, 2.007, -1.472], .248, brass, .245, 32);
   b.shaft([1.631, 2.007, -1.477], [1.631, 2.007, -1.459], 0.235, paper, 0.235, 20);
+  b.shaft([1.631, 2.007, -1.45], [1.631, 2.007, -1.397], .019, brass);
+  for (let i = 0; i < 60; i++) {
+    if (i % 5 === 0) continue;
+    const a = Math.PI * i / 30;
+    b.box([1.631 + .213 * Math.sin(a), 2.007 + .213 * Math.cos(a), -1.456], [.005, .011, .004], dark, 0, [0, 0, -a]);
+  }
   for (let i = 0; i < 12; i++) {
     const t = (Math.PI * i) / 6;
     b.box([1.631 + 0.201 * Math.sin(t), 2.007 + 0.201 * Math.cos(t), -1.439], [0.011, 0.034, 0.012], iron, 0, [
@@ -325,7 +336,6 @@ function furniture(b) {
       -t,
     ]);
   }
-  b.shaft([1.631, 2.007, -1.431], [1.755, 2.033, -1.431], 0.011, iron);
   // Upholstered chair, buttoned back, arms and a striped throw.
   const moss = '#4e8679';
   b.box([-1.218, 0.258, -0.337], [1.115, 0.438, 0.92], moss, 0.116);
@@ -381,7 +391,7 @@ function furniture(b) {
   for (let day = 1; day <= 31; day++) {
     const col = (day + 2) % 7,
       row = Math.floor((day + 2) / 7);
-    date(b, day, 0.159 + col * 0.074, 0.219 + row * 0.069, !col || col === 6);
+    numerals(b, day, .159 + col * .074, .219 + row * .069, !col || col === 6 ? '#b26955' : '#756d70');
   }
   for (const [i, day] of [2, 6, 11, 14, 17, 21, 25, 30].entries()) {
     const u = 0.165 + 0.074 * ((day + 2) % 7),
@@ -392,14 +402,12 @@ function furniture(b) {
   }
   for (let i = 0; i < 9; i++) b.hoop([0.172 + i * 0.052, 0.824, 0.187], 0.016, 0.002, iron, [0, Math.PI / 2, 0], 9);
   b.box([-0.088, 0.819, 0.466], [0.3, 0.082, 0.296], iron, 0.022, [0.14, 0, 0]);
-  for (let i = 0; i < 12; i++)
-    b.box(
-      [-0.088 + ((i % 3) - 1) * 0.06, 0.86 + ((i / 3) | 0) * 0.01, 0.573 - ((i / 3) | 0) * 0.068],
-      [0.046, 0.022, 0.043],
-      paper,
-      0.004,
-      [0.14, 0, 0],
-    );
+  for (let i = 0; i < 12; i++) {
+    const row = Math.floor(i / 3), x = -.088 + (1 - i % 3) * .06, y = .86 + row * .01, z = .573 - row * .068;
+    const digit = i < 9 || i === 10;
+    b.box([x, y, z], [.046, .022, .043], digit ? paper : teal, .004, [.14, 0, 0]);
+    if (digit) numerals(b, i === 10 ? 0 : i + 1, x, z, '#3a3437', y);
+  }
   b.wire(
     [
       [-0.22, 0.823, 0.392],
@@ -438,7 +446,9 @@ function room(root, part) {
   cottage(b);
   furniture(b);
   const clock = joint(root, 1.631, 2.007, -1.418);
-  part(clock).shaft([0, 0, 0], [0, 0.177, 0], 0.008, iron);
+  part(clock).shaft([0, -.032, 0], [0, .177, 0], .008, iron);
+  const hour = joint(root, 1.631, 2.007, -1.431);
+  part(hour).shaft([0, -.017, 0], [0, .129, 0], .011, iron);
   const father = person(part, root, {
     job: 'elder',
     resting: [1],
@@ -498,7 +508,7 @@ function room(root, part) {
   const circle = joint(root),
     graphite = part(circle);
   for (let i = 0; i < steps; i++) graphite.shaft(trace(i / steps), trace((i + 1) / steps), 0.00155, '#365371', 0.00155, 4);
-  return { clock, father, caller, circle };
+  return { clock, hour, father, caller, circle };
 }
 
 // Ceiling pendant and the lamp by the armchair. Each contributes the most to
@@ -518,7 +528,7 @@ function warmth(p, n) {
 
 export function makeCalendar(world) {
   const { clock, calm } = world;
-  const { root, clock: minutes, caller, father, circle } = clay(world, 'The appointment diary', room, { range: 160, warmth, sky: 0.69 });
+  const { root, clock: minutes, hour, caller, father, circle } = clay(world, 'The appointment diary', room, { range: 160, warmth, sky: 0.69 });
   world.solids.add({
     at: [BASE[0], BASE[1] - 2.89, BASE[2]],
     w: 3.82,
@@ -535,6 +545,7 @@ export function makeCalendar(world) {
     const write = smooth(15.5, 17.7, t) * (1 - smooth(19.8, 21, t));
     const turn = smooth(22, 24, t) * (1 - smooth(29, 31, t));
     minutes.rotation.z = calm ? -0.81 : -time * 0.132 - 0.81;
+    hour.rotation.z = minutes.rotation.z / 12 - Math.PI / 3;
     const ink = smooth(17.7, 19.8, t);
     circle.visible = ink > 0;
     const line = circle.children[0].geometry;
