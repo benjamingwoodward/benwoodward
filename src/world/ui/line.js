@@ -2,6 +2,14 @@
 // usable on narrow screens, where each is given an equal share instead.
 import { makeWords } from './words.js';
 
+// Both book icons use the article's own anchors so opening a chapter in
+// another tab and returning with the browser's Back button work as usual.
+export function linkChapter(book, { id, title }) {
+  book.setAttribute('href', '#' + id);
+  book.title = 'Read chapter “' + title + '”';
+  book.setAttribute('aria-label', book.title);
+}
+
 export function makeLine(hud, { story }) {
   const track = hud.querySelector('.track');
   const road = track.querySelector('.road');
@@ -10,6 +18,7 @@ export function makeLine(hud, { story }) {
   const number = age.querySelector('b');
   const count = track.querySelector('.chapter-count b');
   const title = track.querySelector('.who');
+  const book = track.querySelector('[data-chapter-link]');
   const next = track.querySelector('.up-next');
   const told = track.querySelector('[data-line]');
   const words = makeWords(hud);
@@ -45,6 +54,7 @@ export function makeLine(hud, { story }) {
     });
     count.textContent = String(here + 1).padStart(2, '0');
     title.textContent = story[here].title;
+    linkChapter(book, story[here]);
     const upcoming = story[here + 1];
     next.hidden = !upcoming;
     if (upcoming) {

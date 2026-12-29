@@ -2,6 +2,7 @@
 // There is one time source. Captions, steering, chapters, ambience, the
 // traveller and even the counter in the stadium all seek to that time.
 import { chapters, detour } from '../../data/chapters.ts';
+import { linkChapter } from '../ui/line.js';
 import { full, short, clock as time, number, clamp } from './storyboard.js';
 import { reader } from './reader.js';
 import { direct, momentKey, momentPose } from './shots.js';
@@ -22,6 +23,8 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     menu = $('.choose'),
     watch = button('choose');
   const play = button('play'),
+    forward = button('next'),
+    book = $('[data-chapter-link]'),
     range = $('input'),
     select = $('select'),
     caption = $('.subtitle'),
@@ -234,9 +237,9 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     play: () => pause(!paused && !captions.reviewing()),
     prev: () => chapter(film.sample(elapsed).index - 1),
     next: () => {
-      const p = film.sample(elapsed).part;
-      if (p.index === 9) seek(film.duration - 7);
-      else chapter(p.index + 1);
+      const next = film.parts[film.sample(elapsed).index + 1];
+      const target = next?.start ?? film.cues.at(-1).from;
+      if (target > elapsed) seek(target);
     },
     sound: () => listen(!sound.playing),
     map: () => hud.map(true),
@@ -316,6 +319,9 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     const { cue, part, index } = sample;
     if (chapterShown !== index) {
       chapterShown = index;
+      linkChapter(book, part);
+      forward.title = film.parts[index + 1] ? 'Next chapter' : 'Skip to final line';
+      forward.setAttribute('aria-label', forward.title);
       reveal();
     }
     if (!clock.reading && !calm && !frozen() && performance.now() > awakeUntil && !ui.hasAttribute('data-quiet') && !ui.querySelector(':focus-visible'))
@@ -330,6 +336,8 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     }
     label(stamp, number(index) + ' / 10   ·   ' + part.stamp);
     label(title, part.title);
+    const closing = elapsed >= film.cues.at(-1).from;
+    if (forward.disabled !== closing) forward.disabled = closing;
     if (select.selectedIndex !== index) select.selectedIndex = index;
     if (!seeking) range.value = elapsed;
     line.style.setProperty('--at', (100 * elapsed) / film.duration + '%');

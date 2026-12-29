@@ -60,9 +60,9 @@ const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], up
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg>
       <span>Map</span>
     </button>
-    <a class="word glass" href="#story" data-tell="read" aria-label="Read my story" title="Read my story">
+    <a class="word glass" href={`#${road[0].id}`} data-tell="read" data-chapter-link aria-label="Read chapter" title="Read chapter">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14"/></svg>
-      <span>Read my story</span>
+      <span>Read chapter</span>
     </a>
   </div>
 </div>

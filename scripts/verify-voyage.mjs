@@ -135,11 +135,38 @@ test('A slower drive and a detour keep every sentence, with time for speech to f
   assert.equal(waiting.time, at);
 });
 
-test('Film shading fills the iPhone screen while the controls stay between the browser bars', async () => {
+// Use the real fragment and history machinery. The harness holds animation
+// frames, so keyboard activation also avoids the landing's double-tap guard.
+async function readChapter(page, scope, { id, title }, back = true) {
+  const selector = scope + ' [data-chapter-link]', book = page.locator(selector);
+  const hash = back ? new URL(page.url()).hash : '#world';
+  const position = () => page.evaluate(() => {
+    const { visit, island, clock } = window.hand;
+    return [clock.cinema, visit.movie.guided, visit.movie.time, island.at.s];
+  });
+  const before = await position();
+  assert.equal(await book.getAttribute('href'), '#' + id);
+  assert.equal(await book.getAttribute('aria-label'), 'Read chapter “' + title + '”');
+  await book.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.documentElement.dataset.view === 'story' &&
+    location.hash === '#' + id && document.activeElement.id === id, id, { polling: 30 });
+  const heading = await page.locator('#' + id + '-title').boundingBox();
+  const bar = await page.locator('.story-bar').boundingBox();
+  assert.ok(heading.y >= bar.y + bar.height - 1 && heading.y < page.viewportSize().height, title + ' is visible below the header');
+  if (back) await page.goBack();
+  else await page.getByRole('link', { name: 'Back to the island', exact: true }).evaluate(el => el.click());
+  await page.waitForFunction(({ selector, hash }) => document.documentElement.dataset.view === 'island' &&
+    location.hash === hash && document.activeElement === document.querySelector(selector), { selector, hash }, { polling: 30 });
+  assert.deepEqual(await position(), before, 'reading keeps the same drive or film and position');
+}
+
+test('The iPhone film controls fit between the browser bars, open the current chapter and skip forward to the final line', async () => {
   const site = await openSite();
   try {
     const { page, ask, pass } = await site.open({
       kind: 'phone',
+      path: '/#world/full',
       viewport: { width: 430, height: 777 },
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
       // iPhone reports portrait screen dimensions even after rotation.
@@ -166,6 +193,29 @@ test('Film shading fills the iPhone screen while the controls stay between the b
       assert.ok(box.top < 0 && box.bottom > height, 'simulated Safari must show the extended canvas');
       assert.ok(box.start <= box.top && box.end >= box.bottom, JSON.stringify(box));
       assert.ok(box.title >= 0 && box.controls <= height, JSON.stringify(box));
+      if (width > height) continue;
+
+      const film = films[mode], chapter = film.parts.at(-2), next = page.locator('.projection [data-show=next]');
+      const frame = () => pass(.1, { blind: true });
+      await ask(({ visit }, index) => { visit.movie.pause(true); visit.movie.chapter(index); }, chapter.index);
+      await frame();
+      await readChapter(page, '.projection', chapter);
+      assert.equal(await next.getAttribute('aria-label'), 'Next chapter');
+      await next.evaluate(el => el.click());
+      await frame();
+      assert.equal(await ask(({ visit }) => visit.movie.time), film.parts.at(-1).start);
+      assert.equal(await next.getAttribute('aria-label'), 'Skip to final line');
+      await next.evaluate(el => el.click());
+      await frame();
+      assert.equal(await ask(({ visit }) => visit.movie.time), film.cues.at(-1).from);
+      assert.ok(await next.isDisabled());
+      await ask(({ visit }, t) => visit.movie.seek(t), film.duration - 3);
+      await frame();
+      await next.evaluate(el => el.click());
+      assert.equal(await ask(({ visit }) => visit.movie.time), film.duration - 3, 'Next cannot rewind the ending');
+      await ask(({ visit }, index) => visit.movie.chapter(index), chapter.index);
+      await frame();
+      assert.ok(await next.isEnabled());
     }
   } finally {
     await site.close();
@@ -286,6 +336,7 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await page.keyboard.press('Escape');
     await step();
     assert.equal((await snapshot()).mode, null);
+    await readChapter(page, '.hud', full.sample(reached.time).part);
     await action('choose');
     // Approach in the full film, take the wheel with the accelerator still
     // pressed, then turn. The shot must end without losing the same line.
@@ -339,6 +390,7 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     assert.ok(await ask(({ visit }) => visit.movie.guided));
     assert.equal(await page.locator('.hud .milestone[aria-current="step"]').getAttribute('data-jump'), full.parts[2].id);
     assert.equal(await page.locator('.hud .track .who').textContent(), full.parts[2].title);
+    await readChapter(page, '.hud', full.parts[2], false);
     await action('choose');
     await action('short');
     await step();

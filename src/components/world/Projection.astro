@@ -38,9 +38,9 @@ const icons = {
         </select>
       </div>
       <div class="tools">
-        <button data-show="drive" title="Take the wheel" aria-label="Take the wheel"><svg><use href="#screen-compass"/></svg><span>Take the wheel</span></button>
+        <button data-show="drive" title="Take the wheel" aria-label="Take the wheel"><SteeringWheel /><span>Take the wheel</span></button>
         <button data-show="map" title="Map" aria-label="Map"><svg><use href="#screen-map"/></svg><span>Map</span></button>
-        <a href="#story" title="Read my story" aria-label="Read my story"><svg><use href="#screen-book"/></svg><span>Read my story</span></a>
+        <a href={`#${full.parts[0].id}`} data-chapter-link title="Read chapter" aria-label="Read chapter"><svg><use href="#screen-book"/></svg><span>Read chapter</span></a>
       </div>
     </div>
     <div class="projection-foot">
@@ -65,3 +65,6 @@ const icons = {
     <div class="announcement" role="status" hidden></div>
   </div>
 </div>
+<style is:global>
+  .projection .controls button:disabled { opacity: .43; cursor: default; }
+</style>

@@ -112,14 +112,27 @@ import "../../world/ui/closer.css";
         return true;
       }
       // The page is turned before the browser follows the link, so it finds its goal by itself.
+      var book = null;
       document.addEventListener("click", function (event) {
         var link = event.target.closest('a[href^="#"]');
-        if (link && !link.hasAttribute("data-jump") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) turn(sideOf(link.hash));
+        if (!link || link.hasAttribute("data-jump") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (link.hasAttribute("data-chapter-link")) {
+          // The browser focuses the named chapter when it follows the fragment.
+          // This adds no Tab stop. Keyboard readers can return to the book.
+          var chapter = document.getElementById(link.hash.slice(1));
+          if (chapter) chapter.tabIndex = -1;
+          book = event.detail ? null : link;
+        }
+        turn(sideOf(link.hash));
       }, true);
       // "Back" and "forward", or an address that somebody has typed. The browser has looked for its goal on the wrong side. Whoever comes back to the story reads on where they were.
       function follow(event) {
         turned = turn(sideOf(location.hash)) || turned && event.type === "hashchange";          // older Firefox scrolls between the two events
         here = location.hash;
+        if (book && event.type === "hashchange" && page.getAttribute("data-view") === "island") {
+          book.focus({ preventScroll: true });
+          book = null;
+        }
         var goal = turned && document.getElementById(here.slice(1));
         if (!goal) return;
         if (read.hash === here) scrollTo(0, read.y); else goal.scrollIntoView();
