@@ -231,16 +231,43 @@
   align-items: center;
 }
 .projection .timeline div {
-  display: flex;
-  gap: 4px;
+  position: relative;
   height: 4px;
   width: 100%;
 }
 .projection .timeline i {
-  flex: var(--length) 1 0;
-  border-radius: 6px;
+  /* Keep each gap centred on the actual cut, including on a narrow screen. */
+  position: absolute;
+  left: var(--start);
+  width: calc(100% * var(--length));
+  height: 100%;
+  box-sizing: border-box;
+  border-inline: 2px solid transparent;
+  border-radius: 4px / 2px;
   /* Convert the film playhead to a percentage inside this chapter. */
   background: linear-gradient(to right, white calc((var(--at) - var(--start)) / var(--length)), var(--rule) 0);
+  background-origin: border-box;
+  background-clip: padding-box;
+}
+.projection .timeline i:first-child { border-left: 0; }
+.projection .timeline i:last-child { border-right: 0; }
+.projection .seek-preview {
+  position: absolute;
+  bottom: calc(50% + 8px);
+  left: var(--point);
+  transform: translateX(calc(-1 * var(--point)));
+  width: max-content;
+  background: #071a32c9;
+  box-shadow: inset 0 0 0 1px #ffffff38, 0 2px 6px #020b1b30;
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+@media (max-height: 520px), (max-width: 660px) {
+  .projection .seek-preview { display: none; }
 }
 .projection .timeline div:after {
   content: '';
@@ -255,6 +282,7 @@
   box-shadow: 0 0 0 3px #fff3, 0 1px 6px #06173788;
 }
 .projection input {
+  appearance: none;
   position: absolute;
   inset: 0;
   margin: 0;
@@ -263,6 +291,10 @@
   opacity: 0;
   touch-action: none;
 }
+/* The visible playhead is painted separately. A wide invisible native
+   thumb otherwise shortens the seek range at both ends. */
+.projection input::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+.projection input::-moz-range-thumb { width: 1px; border: 0; }
 .projection .controls {
   gap: 6px;
 }

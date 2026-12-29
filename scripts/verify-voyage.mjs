@@ -480,6 +480,30 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await action('play');
     await step(1);
     assert.equal((await snapshot()).time, first.time);
+    // Looking ahead must not disturb the film. The chapter boundaries
+    // and the slider use the same coordinate, even at phone widths.
+    for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 720 }]) {
+      await page.setViewportSize(viewport);
+      const starts = await page.locator('.projection .timeline').evaluate(line => {
+        const { left, width } = line.getBoundingClientRect();
+        return [...line.querySelectorAll('i')].map(p => (p.getBoundingClientRect().left - left) / width);
+      });
+      assert.equal(starts.length, full.parts.length);
+      starts.forEach((start, i) => assert.ok(Math.abs(start * full.duration - full.parts[i].start) < .1));
+    }
+    const input = page.locator('.projection input'), tip = page.locator('.seek-preview');
+    const track = await input.boundingBox();
+    for (const fraction of [.001, .52, .999]) {
+      const clientX = track.x + fraction * track.width;
+      await input.dispatchEvent('pointermove', { clientX, pointerType: 'mouse' });
+      const panel = await tip.boundingBox();
+      assert.ok(panel && panel.x >= track.x - 1 && panel.x + panel.width <= track.x + track.width + 1);
+      assert.ok((await tip.innerText()).includes(full.sample(fraction * full.duration).part.title));
+    }
+    await input.dispatchEvent('pointerleave');
+    assert.ok(await tip.isHidden());
+    await page.setViewportSize(original);
+    assert.equal((await snapshot()).time, first.time);
     // Browsing earlier lines holds the current shot. Returning to a
     // deliberately paused film must leave it paused.
     await ask(({ visit }, t) => visit.movie.seek(t), full.cues[2].from + .2);
@@ -496,7 +520,7 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await step();
     assert.deepEqual(await snapshot(), held);
     await captionStep('previous');
-    for (const t of [349, 86, 172, 276, 616, 617, 624, 811, 450, 721, 33]) {
+    for (const t of [349, 86, 172, 276, 610, 616, 617, 624, 811, 450, 721, 33]) {
       await page.locator('.projection input').evaluate((el, t) => {
         el.value = String(t);
         el.dispatchEvent(new Event('input', { bubbles: true }));

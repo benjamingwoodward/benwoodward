@@ -26,6 +26,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     forward = button('next'),
     book = $('[data-chapter-link]'),
     range = $('input'),
+    preview = $('.seek-preview'),
     select = $('select'),
     caption = $('.subtitle'),
     line = $('.timeline');
@@ -95,6 +96,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     return null;
   }
   function uiState() {
+    preview.hidden = true;
     menu.hidden = !choosing;
     root.toggleAttribute('data-select', choosing);
     root.toggleAttribute('data-film', !!mode && !clock.reading);
@@ -120,8 +122,9 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       save();
       speech.stop();
     }
-    play.title = yes ? 'Play' : 'Pause';
-    play.setAttribute('aria-label', play.title);
+    const action = yes ? 'Play' : 'Pause';
+    play.title = action + ' (K)';
+    play.setAttribute('aria-label', action);
     play.querySelector('use').setAttribute('href', yes ? '#screen-play' : '#screen-pause');
   }
   function seek(t) {
@@ -280,7 +283,21 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   on(root, 'pointermove', reveal);
   on(root, 'pointerdown', reveal);
   on(ui, 'focusin', reveal);
+  // Looking down the timeline must leave the scene, narration and bookmark
+  // alone. Only the native slider seeks, including while dragging on touch.
+  on(range, 'pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || seeking) return;
+    const { left, width } = range.getBoundingClientRect();
+    if (!width) return;
+    const fraction = clamp((e.clientX - left) / width), t = fraction * film.duration;
+    const part = film.parts.findLast(p => p.start <= t);
+    label(preview, part.title + '  ·  ' + time(t));
+    preview.style.setProperty('--point', 100 * fraction + '%');
+    preview.hidden = false;
+  });
+  on(range, 'pointerleave', () => { preview.hidden = true; });
   on(range, 'pointerdown', () => {
+    preview.hidden = true;
     seeking = true;
     speech.stop();
   });
@@ -338,8 +355,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       forward.setAttribute('aria-label', forward.title);
       reveal();
     }
-    if (!clock.reading && !calm && !frozen() && performance.now() > awakeUntil && !ui.hasAttribute('data-quiet') && !ui.querySelector(':focus-visible'))
+    if (!clock.reading && !calm && !frozen() && performance.now() > awakeUntil && !ui.hasAttribute('data-quiet') && !ui.querySelector(':focus-visible')) {
+      preview.hidden = true;
       ui.setAttribute('data-quiet', '');
+    }
     if (current !== cue) {
       current = cue;
       captions.show(film.cues, cue, clock.reading, !seeking);

@@ -15,6 +15,9 @@ npm run test:page       # checks the finished homepage, and the page for wrong a
 npm run test:route      # checks the packed world, including the original Porvoo grid and both road levels
 npm run test:drive      # drives the whole island by itself, on every road
 npm run test:voyage     # compares both scripts and tests the cameras and player
+npm run test:finds      # checks the twelve side stops and local passport records
+npm run test:toys       # checks the names of models, sounds and actions used by the island
+npm run test:ambience   # checks all six loops, spatial mixing, seeking and mute
 npm run test:paint      # checks that no brushstroke is black, on four kinds of graphics cards
 npm run test:visitors   # checks the private visitors page, with made-up visits
 npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
@@ -23,7 +26,7 @@ npm run measure         # drives the whole road and counts what its pictures ask
 
 They need Node 22.18 or newer: some scripts read TypeScript files directly.
 
-The tests look at the last build, so build first. They open Chromium. `npx playwright install chromium` downloads it, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots. On a busy machine, `QA_PATIENCE=5` makes their time limits five times as long.
+The browser tests use the last build, so build first. `npx playwright install chromium` downloads Chromium, or `CHROMIUM_PATH` names one that is already there. With `QA_OUTPUT` set to a folder they also leave screenshots. On a busy machine, `QA_PATIENCE=5` makes their time limits five times as long. The route, finds and toys checks run directly in Node.
 
 ## Where things are
 
@@ -64,7 +67,9 @@ Choose **Drive the story** to drive through all ten chapters. Holding the accele
 
 The long drive and full film share the paragraphs in `src/data/story.ts`. The short film uses the lines in `src/data/chapters.ts`. The route has 16 side roads including the garage drive. Edit the schedule in `src/world/voyage/storyboard.js`, camera positions in `shots.js` and the driving pace and interruptions in `driven.js`.
 
-Press Space or K to pause, use the left and right arrows to seek ten seconds, and press C to change cameras. Move the pointer or touch the screen to bring back the controls. The chapter menu and map both seek within the film. Steering or pressing Escape returns the wheel. **Watch the story** offers the last saved position on this device. Optional spoken narration uses the browser’s speech synthesis and can lengthen a passage while a sentence finishes.
+Press Space or K to pause, J or L to move ten seconds back or forward, and C to change cameras. A mouse over the timeline previews the chapter and time on larger screens. The chapter menu and map both seek within the film. Steering or pressing Escape returns the wheel.
+
+The arrows beside the captions and the `[` and `]` keys let you reread earlier lines. **Back to current** returns to the same shot and preserves a deliberate pause. **Watch the story** offers the last saved film or driving position on this device. Optional spoken narration uses the browser’s speech synthesis and can lengthen a passage while a sentence finishes.
 
 To check the movie on a local GPU, set `QA_NATIVE=1` when running `npm run test:voyage`. By default the test uses software rendering, like the other driving checks.
 
@@ -82,7 +87,9 @@ Side roads need no button. Whoever turns the wheel a little in front of one has 
 
 At the summit the whole road lights up in gold behind the car. After the last words the camera rises over the island, and out on the sea a pen draws the next one (`src/world/look/drawing/next.js`).
 
-Three sheets of paper can lie over the picture (`src/world/ui/papers.js`). The map (M) shows the road that was driven, and a tap travels to a chapter. The passport (P) gets a stamp for every place where somebody has been. It stays on the visitor's own device, and nothing in it is counted or missing. At a ring and beside some places off the road, "Look closer" (L) shows the photos there, or a drawing. Everything on these sheets is drawn from the models of the island, so run these again when a building has changed:
+The map (M) traces your drive and lets you revisit the ten chapters and the side stops you have discovered. Tap a new stamp or press P to open the passport. On the route page, **Keep this page** saves a 1080 × 1350 PNG with your route and up to two recent stamps. The browser draws it locally. A signature appears only if you select **Include signature**.
+
+At a ring and beside some places off the road, **Look closer** (L) shows the photos there or a drawing. The three sheets share their controls in `src/world/ui/papers.js`. Regenerate their artwork after changing a building.
 
 ```sh
 npm run map                              # the island on the map, wide and tall
@@ -161,6 +168,8 @@ art/build.sh --all                           # the whole island. About a quarter
 art/build.sh harbor london                   # only these chapters. About three minutes
 
 npm run world -- art/build/world             # packs the ground and all places into public/world/
+node scripts/pack-terrain.mjs                # refreshes the smaller terrain file in src/data/
+node scripts/pack-terrain.mjs --check        # compares every decoded value with the original
 npm run drawing                              # so that the line drawing on the first screen shows the same island
 ```
 

@@ -50,16 +50,17 @@ const icons = {
       </CaptionStack>
       <div class="timeline">
         <div aria-hidden="true"></div>
-        <input aria-label="Position in the story" type="range" min="0" max={full.duration} value="0" step=".1"/>
+        <span class="seek-preview" aria-hidden="true" hidden></span>
+        <input aria-label="Position in the story" aria-keyshortcuts="J L" type="range" min="0" max={full.duration} value="0" step=".1"/>
       </div>
       <div class="controls">
         <button data-show="prev" title="Previous chapter" aria-label="Previous chapter"><svg><use href="#screen-prev"/></svg></button>
-        <button data-show="play" title="Pause" aria-label="Pause"><svg><use href="#screen-pause"/></svg></button>
+        <button data-show="play" title="Pause (K)" aria-label="Pause" aria-keyshortcuts="K Space"><svg><use href="#screen-pause"/></svg></button>
         <button data-show="next" title="Next chapter" aria-label="Next chapter"><svg><use href="#screen-next"/></svg></button>
         <span class="elapsed"></span>
         <button data-show="speed" title="Playback speed" aria-label="Playback speed">1×</button>
         <button data-show="voice" title="Read aloud with a device voice" aria-label="Device narration" aria-pressed="false"><svg><use href="#screen-voice"/></svg></button>
-        <button data-show="view" title="Change camera" aria-label="Change camera"><svg><use href="#screen-camera"/></svg></button>
+        <button data-show="view" title="Change camera (C)" aria-label="Change camera" aria-keyshortcuts="C"><svg><use href="#screen-camera"/></svg></button>
         <button data-show="sound" title="Island sound" aria-label="Island sound" aria-pressed="false"><svg><use href="#screen-mute"/></svg></button>
       </div>
     </div>
