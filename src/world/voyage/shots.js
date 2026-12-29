@@ -246,6 +246,14 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     at = on(post + mix(from, end, u), h + mix(1.58, .88, u), Math.sign(side) * (setback - 1.45 * narrow));
     look = on(post, h + (kind === 'pureflow' || kind === 'merchant' ? .39 : 0), side);
     lens = (facade ? 50 : 42) + 14 * narrow;
+    if (kind === 'merchant') {
+      // Let the sign and shutter establish the shop. Move in over the
+      // passing car to see the first product changing hands at the counter.
+      const close = smooth(.07, .82, u);
+      look = on(post + .09 * close, h + .39 - .35 * close, side);
+      at = towards(at, look, (.39 + .04 * narrow) * close);
+      lens += (25 * narrow - 11) * close;
+    }
   } else if (kind === 'street') {
     at = on(distance(mix(910, 875, u)), mix(10, 2.9, u), 0.6);
     look = on(distance(mix(872, 842, u)), 3.2);

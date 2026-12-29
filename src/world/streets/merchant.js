@@ -94,7 +94,71 @@ function dial(k) {
   pole(0, 0, 0.294, 0.046, 0.069, brass, PI / 2);
 }
 
-function counter(k, w) {
+// The first order is the coral jar on the till and the shelf behind it.
+// Drive the whole gesture by road distance so a reversed film retraces it.
+function firstOrder(k, calm) {
+  const { box, turn } = k;
+  const x = 0.611,
+    z = -0.474;
+  k.at(x, 0.928, z, 0, () => {
+    box(0, 0.014, 0, 0.488, 0.028, 0.354, dark);
+    for (const side of pair) {
+      box(0, 0.11, side * 0.178, 0.488, 0.22, 0.021, wood);
+      box(side * 0.234, 0.11, 0, 0.02, 0.22, 0.34, 0x975833);
+      box(side * 0.303, 0.192, 0, 0.145, 0.016, 0.337, pine, 0, 0, -side * 0.4);
+      // Two points of folded tissue above the rim.
+      box(side * 0.172, 0.188, 0.047, 0.051, 0.109, 0.134, paper, side * 0.43, 0, -side * 0.32);
+    }
+    box(-0.049, 0.11, 0.193, 0.248, 0.133, 0.009, paper);
+    box(-0.086, 0.132, 0.199, 0.127, 0.031, 0.006, ink);
+    box(0.031, 0.114, 0.199, 0.055, 0.068, 0.006, jade);
+    box(-0.098, 0.083, 0.199, 0.103, 0.012, 0.006, dark);
+  });
+
+  // The product moves first. Both palms follow its sides until the base
+  // meets the packing paper, then the merchant lets go and looks up at Ben.
+  let across, down, release, jar;
+  k.hinge(
+    0,
+    0,
+    0,
+    0,
+    (o, frame) => {
+      const s = calm ? 3216 : frame.s;
+      across = smooth(3209.7, 3217.4, s);
+      down = smooth(3216, 3223.2, s);
+      release = smooth(3223.2, 3228.5, s);
+      jar = o.position.set(x - 0.408 * (1 - across), 1.19 + 0.022 * Math.sin(PI * across) - 0.234 * down, z - 0.12 * (1 - across));
+    },
+    () => {
+      turn(0, 0.135, 0, 0.143, 0.27, 0.143, coral, PI);
+      turn(0, 0.294, 0, 0.098, 0.073, 0.098, jade);
+      box(0, 0.133, 0.127, 0.109, 0.111, 0.014, paper, -0.1);
+      box(0, 0.133, 0.137, 0.045, 0.045, 0.011, jade, -0.1, 0, PI / 4);
+    },
+  );
+  person(k, 0.478, 0.081, -0.974, -0.18, {
+    role: 'founder',
+    shirt: paper,
+    reach: true,
+    grip: (side, _, palm) =>
+      palm.set(
+        jar.x + side * (0.161 - 0.03 * down + 0.144 * release),
+        jar.y + 0.143 + 0.141 * down + 0.035 * Math.sin(PI * release),
+        jar.z - 0.023 - 0.078 * release,
+      ),
+    nod: () => -0.28 + 0.69 * across - 1.05 * release,
+  });
+  person(k, -1.022, 0.081, -0.996, 0.572, {
+    role: 'ben',
+    coat: ink,
+    shirt: paper,
+    nod: () => 0.061 + 0.34 * across,
+    gesture: () => 1.02 - 0.47 * down,
+  });
+}
+
+function counter(k, w, calm) {
   const { box, pole, ball } = k;
   k.shade(0.76, 0.971, () => {
     box(0, 0.413, -0.411, w * 0.719, 0.826, 0.408, jade);
@@ -117,7 +181,7 @@ function counter(k, w) {
       box(x, 1.201, -0.342, 0.111, 0.116, 0.021, [coral, jade, wood, ink][j]);
       box(x, 1.093, -0.342, 0.106, 0.024, 0.021, dark);
     }
-    parcel(k, 0.563, 0.924, -0.426, 0.412, 0.348, 0.374);
+    firstOrder(k, calm);
     for (const s of pair) {
       box(s * 0.91, 1.23, -2.415, 1.664, 2.344, 0.234, ink);
       for (let j = 0; j < 4; j++) {
@@ -137,23 +201,10 @@ function counter(k, w) {
       ball(s * 1.182, 2.047, -0.682, 0.157, 0.115, 0.171, lit(0xffcc71, 0.817));
       k.gleam(s * 1.182, 2.047, -0.682, 0.667);
     }
-    person(k, 0.316, 0.081, -1.035, -0.183, {
-      role: 'founder',
-      shirt: paper,
-      nod: (t) => 0.221 * Math.sin(t.time * 0.82),
-      gesture: (t) => 0.989 + 0.121 * Math.sin(t.time * 1.641),
-    });
-    person(k, -1.022, 0.081, -0.996, 0.572, {
-      role: 'ben',
-      coat: ink,
-      shirt: paper,
-      nod: (t) => 0.213 * Math.sin(t.time),
-      gesture: (t) => 0.668 + 0.17 * Math.cos(t.time),
-    });
   });
 }
 
-export function openStore(k, w) {
+export function openStore(k, w, calm) {
   const { box, at, grade } = k;
   const a = w * 0.5;
   k.solid(0, -0.51, -2.137, w, 4.493, 8.342, 'stone');
@@ -195,7 +246,7 @@ export function openStore(k, w) {
   nameplate(k, 'STOREFRONT', 0, 3.005, 0.682, Math.min(0.286, (w - 0.884) / 11), cream, false);
   for (const s of pair)
     for (let j = 0; j < 4; j++) k.ball((w * 0.392 - j * 0.164) * s, 2.829, 0.689, 0.039, 0.039, 0.036, lit(0xffdc85, 0.85));
-  counter(k, w);
+  counter(k, w, calm);
   for (const s of pair) box((a - 0.352) * s, 1.33, 0.061, 0.096, 2.694, 0.145, iron);
   // Laths nest as they arrive at the top. No solid slab pokes through
   // the room above when the door is open.

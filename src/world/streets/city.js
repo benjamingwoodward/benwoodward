@@ -230,7 +230,7 @@ export function city(ctx) {
         if (i === 0) plot(s, -1, 4.382, (w) => shopEnd(k, w, 'bank'));
         if (i === 5) plot(s, -1, 5.13, (w) => ledger(k, w));
         if (i === 2) {
-          plot(s, -1, 5.017, (w) => openStore(k, w));
+          plot(s, -1, 5.017, (w) => openStore(k, w, ctx.calm));
           continue;
         }
         if (i === 3 || i === 4) {
