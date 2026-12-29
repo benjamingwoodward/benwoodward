@@ -6,7 +6,7 @@ import { FINE_LAYER } from '../place.js';
 
 import { groves as rows } from './groves.js';
 import { foliage, sprays } from './brushwood.js';
-import { oak, spruce, scrub, sedge, blossom, ivy, rush } from './specimens.js';
+import { oak, spruce, shorePine, plumeGrass, scrub, sedge, blossom, ivy, rush } from './specimens.js';
 const { sin, cos } = Math;
 const fir = [0x567f6c, 0x386967, 0x50816c, 0x587753, 0x649675, 0x426960];
 const birch = [0x86a849, 0x88bb6b, 0xb8c555, 0x8fb650, 0x76a663, 0x679b59, 0xc0ba54];
@@ -428,7 +428,29 @@ export function woods(ctx, kit) {
       }
     }
   }
+  // The wind off the sea bends the pines inland. Keep the road and
+  // the single billboard in view, with a gap at the late bus shelter.
+  const coast = [], plumes = [];
+  for (const [s, side, h, w, yaw, tint] of [
+    [2709.2, -6.71, 7.58, 8.45, 0.26, 0x638478],
+    [2715.7, -10.05, 6.47, 6.31, -0.92, 0x72957e],
+    [2735.4, -7.09, 9.54, 9.03, -0.16, 0x597769],
+    [2751.8, -7.38, 7.09, 6.71, 0.58, 0x73927a],
+  ]) {
+    const { x, y, z } = land(s, side);
+    put(coast, x, y, z, w, h, tint, h, yaw);
+  }
+  // Clumps of pale seed heads in the light of the three street lamps.
+  for (const [s, side] of [[2708, -5.57], [2714, -5.14], [2736, -5.25], [2751, -5.18]]) {
+    for (let i = -1; i <= 1; i++) {
+      const { x, y, z } = land(s + i * 1.11, side + jitter(0.96));
+      put(plumes, x, y, z, 1.63 + jitter(0.38), 1.04 + jitter(0.52), 0x91a782);
+    }
+  }
   const layers = [
+    // About 70 m on both screens after scaling, just shy of the running track.
+    stand(ctx, 'Pines above the late bus', leaves, shorePine, coast, ctx.phone ? 96 : 70),
+    stand(ctx, 'Pale plumes in the lamplight', leaves, plumeGrass, plumes, 73, true),
     stand(ctx, 'Ivy spilling over the rocks', leaves, ivy, tendrils, 73, true),
     stand(ctx, 'Reeds at low tide', leaves, rush, rushes, 68, true),
     stand(ctx, 'The pine woods', leaves, (b) => spruce(b), pines, 115, false, 224),

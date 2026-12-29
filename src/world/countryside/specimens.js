@@ -7,6 +7,75 @@ const bark = 0x62413b,
   warm = 0x915941;
 const turn = 2.399963;
 
+// On the exposed ridge the crowns have grown inland. Follow each bend
+// of the trunk with a paler stroke, then fan the needles out in shelves.
+export function shorePine({ mark }) {
+  const r = seeds(2738);
+  function limb(a, b, w) {
+    mark('loaded', mix(a, b, -0.14), mix(a, b, 1.13), w, bark, 0.58, 0.018, 0);
+    if (w > 0.029) {
+      mark('dry', move(a, w * 0.21, 0, 0), move(b, w * 0.22, 0, 0), w * 0.29, 0x876758, 0.59, 0.035, 0);
+    }
+  }
+  const foot = [0, -0.084, 0], base = [0.023, 0.13, 0.017], crook = [0.017, 0.251, -0.014];
+  const fork = [-0.079, 0.458, 0.012], elbow = [-0.103, 0.664, -0.037], top = [-0.246, 0.823, 0.037];
+  limb(foot, base, 0.082);
+  limb(base, crook, 0.069);
+  limb(crook, fork, 0.052);
+  limb(fork, elbow, 0.043);
+  limb(elbow, top, 0.036);
+  limb(move(foot, 0.017, 0, 0.016), crook, 0.028);
+  for (let j = 0; j < 7; j++) {
+    const x = 0.099 * cos(turn * j), z = 0.099 * sin(turn * j);
+    const start = [x * 0.65, -0.077, z * 0.65], tip = [x, 0.049 + (j % 3) * 0.02, z];
+    mark('tuft', start, tip, 0.107, 0xc6c072, 0.66, 0.67);
+    mark('leaves', [0, -0.027, 0], tip, 0.069, 0xd3e1b8, 0.66, 0.73);
+  }
+  mark('twigs', fork, [-0.217, 0.497, 0.051], 0.088, 0xaf8875, 0.7, 0.36, 0);
+  mark('twigs', elbow, [-0.031, 0.729, -0.159], 0.084, 0x977e69, 0.7, 0.28, 0);
+  function bough(root, joint, end, w) {
+    limb(root, joint, 0.026);
+    limb(joint, end, 0.019);
+    const sky = 0.47 + 0.4 * end[1];
+    const sprig = (x, y, z) => move(end, w * x, w * y, w * z);
+    mark('twigs', mix(root, joint, 0.74), sprig(0.33, 0.19, 0.32), w * 0.42, 0x876758, sky, 0.36, 0);
+    mark('needles', mix(joint, end, 0.64), sprig(-0.19, 0.01, 0.63), w * 0.57, 0xacc6bb, sky, 0.8);
+    mark('dry', sprig(0.56, -0.13, 0), sprig(-0.87, 0.29, 0), w * 0.68, 0xa5bfb0, sky, 0.36, 1, [0.13, 1, 0.11]);
+    for (let j = 0; j < 5; j++) {
+      const x = j * 0.39 - 0.9, y = 0.33 + r() * 0.39 - 0.25 * x * x, z = (r() - 0.5) * 1.41;
+      const a = sprig(x + 0.25, -0.27 + 0.18 * r(), z * 0.29), b = sprig(x - 0.081, y, z);
+      const n = [x * 0.46, 0.91 + y, z * 0.44];
+      mark('dab', a, b, w * 0.774, 0xaac4bd, sky, 0.54, 1, n);
+      mark('needles', a, sprig(x - 0.42, y + 0.08, z + 0.09), w * 0.794, 0xd3dcc7, sky, 0.94, 1, n);
+      mark('needles', mix(a, b, 0.43), sprig(x - 0.42, y + 0.168, z * 1.25), w * 0.564, 0xc7d9cb, sky, 1, 0.47, n);
+      if (j % 2) mark('needles', b, sprig(x - 0.59, -0.31, z * 1.49), w * 0.59, 0xc3d5d2, sky, 1, 0.94, n);
+    }
+  }
+  bough(crook, [-0.145, 0.328, 0.089], [-0.233, 0.42, 0.138], 0.149);
+  bough(fork, [0.045, 0.496, 0.061], [0.127, 0.561, 0.143], 0.167);
+  bough(fork, [-0.201, 0.547, -0.138], [-0.329, 0.59, -0.197], 0.2);
+  bough(fork, [-0.061, 0.558, -0.137], [0.017, 0.691, -0.202], 0.181);
+  bough(elbow, [-0.137, 0.698, 0.081], [-0.093, 0.748, 0.171], 0.218);
+  bough(top, [-0.337, 0.82, 0.12], [-0.41, 0.854, 0.182], 0.159);
+  bough(top, [-0.187, 0.881, -0.005], [-0.199, 0.925, -0.062], 0.216);
+}
+
+// The plumes catch the cold light above darker, salt-stained blades.
+export function plumeGrass({ mark }) {
+  for (let i = 0; i < 6; i++) {
+    const u = cos(turn * i), v = sin(turn * i);
+    const root = [u * 0.33, -0.24, v * 0.31], stem = [u * 0.43, 0.46 + v * 0.1, v * 0.58];
+    mark('tuft', root, stem, 0.769, 0xbec982, 0.71, 0.91);
+    mark('spray', root, move(stem, 0, 0.07, 0), 0.44, 0xd7e7be, 0.86, 0.82);
+    if (i % 2) {
+      const base = move(stem, 0.07, 0.217, 0.084), tip = move(base, 0.109, 0.314, 0.074);
+      mark('flick', root, base, 0.024, 0x91ac7e, 0.88, 0.91, 0);
+      mark('flick', base, tip, 0.075, 0xffebbe, 1.04, 1, 0);
+      mark('spray', base, tip, 0.164, 0xfff5d9, 1.02, 1, 0);
+    }
+  }
+}
+
 export function spruce({ mark }, fine = false, snow = false) {
   const r = seeds(2691);
   if (!fine) {
