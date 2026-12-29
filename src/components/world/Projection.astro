@@ -1,6 +1,9 @@
 ---
 import { full, short, clock, number } from '../../world/voyage/storyboard.js';
+import SteeringWheel from './SteeringWheel.astro';
+import CaptionStack from './CaptionStack.astro';
 import '../../world/voyage/projection.css';
+import '../../world/voyage/captions.css';
 const icons = {
   sound: 'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
   mute: 'M3 9h4l5-4v14l-5-4H3z M16 10l5 5m0-5-5 5',
@@ -19,13 +22,13 @@ const icons = {
     {Object.entries(icons).map(([id,d])=><symbol id={'screen-'+id} viewBox="0 0 24 24"><path d={d}/></symbol>)}
   </defs></svg>
   <div class="choose" hidden>
-    <button data-show="drive"><svg><use href="#screen-compass"/></svg>Drive the story</button>
-    <button data-show="full"><svg class="solid"><use href="#screen-play"/></svg>Full film <small>{clock(full.duration)}</small></button>
-    <button data-show="short"><svg class="solid"><use href="#screen-play"/></svg>Short film <small>{clock(short.duration)}</small></button>
-    <button data-show="explore"><svg><use href="#screen-compass"/></svg>Explore freely</button>
-    <button data-show="resume" hidden><svg><use href="#screen-restart"/></svg><span></span></button>
+    <button class="glass" data-show="drive"><SteeringWheel />Drive the story</button>
+    <button class="glass" data-show="full"><svg class="solid"><use href="#screen-play"/></svg>Full film <small>{clock(full.duration)}</small></button>
+    <button class="glass" data-show="short"><svg class="solid"><use href="#screen-play"/></svg>Short film <small>{clock(short.duration)}</small></button>
+    <button class="glass" data-show="explore"><svg><use href="#screen-compass"/></svg>Explore freely</button>
+    <button class="glass" data-show="resume" hidden><svg><use href="#screen-restart"/></svg><span></span></button>
   </div>
-  <button data-show="choose" hidden><svg class="solid"><use href="#screen-play"/></svg>Watch the story</button>
+  <button class="glass" data-show="choose" hidden><svg class="solid"><use href="#screen-play"/></svg>Watch the story</button>
   <div class="playing" hidden>
     <div class="marquee">
       <div class="current">
@@ -41,7 +44,9 @@ const icons = {
       </div>
     </div>
     <div class="projection-foot">
-      <p class="subtitle" role="status" aria-atomic="true"></p>
+      <CaptionStack>
+        <p class="subtitle" role="status" aria-atomic="true"></p>
+      </CaptionStack>
       <div class="timeline">
         <div></div><span></span>
         <input aria-label="Position in the story" type="range" min="0" max={full.duration} value="0" step=".1"/>

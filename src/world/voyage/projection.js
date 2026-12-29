@@ -6,6 +6,7 @@ import { full, short, clock as time, number, clamp } from './storyboard.js';
 import { reader } from './reader.js';
 import { direct, momentKey, momentPose } from './shots.js';
 import { guidedDrive, timeAt } from './driven.js';
+import { captionCarousel } from './captions.js';
 
 const savedKey = 'island-biography-v1';
 const label = (el, text) => {
@@ -32,6 +33,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   const guide = guidedDrive(), speech = reader(notify),
     ears = new AbortController();
   const on = (el, event, fn, capture = false) => el.addEventListener(event, fn, { signal: ears.signal, capture });
+  const captions = captionCarousel({ root, hud, on, calm, reviewChanged: syncPause });
   let view = null;
   let island,
     mode = null,
@@ -57,7 +59,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     awakeUntil = performance.now() + 4100;
     ui.removeAttribute('data-quiet');
   }
-  const frozen = () => paused || seeking || covered || !screen.visible;
+  const frozen = () => paused || captions.reviewing() || seeking || covered || !screen.visible;
   const sounds = () => button('sound').setAttribute('aria-pressed', String(sound.playing));
   button('voice').hidden = !speech.available;
   function notify(text) {
@@ -98,6 +100,11 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   }
   function pause(yes) {
     paused = yes;
+    if (!yes && captions.reviewing()) captions.resume();
+    else syncPause();
+  }
+  function syncPause() {
+    const yes = paused || captions.reviewing();
     reveal();
     if (yes) {
       save();
@@ -108,6 +115,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     play.querySelector('use').setAttribute('href', yes ? '#screen-play' : '#screen-pause');
   }
   function seek(t) {
+    captions.reset();
     reveal();
     elapsed = clamp(t, 0, film.duration);
     speech.stop();
@@ -122,6 +130,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   function takeWheel() {
     if (!island || !active || clock.reading) return;
     const fromFilm = mode === 'full';
+    captions.reset();
     if (!fromFilm) {
       elapsed = timeAt(island.at.s);
       speech.stop();
@@ -141,7 +150,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     pause(false);
     clock.seek(full.parts, elapsed);
     hud.beats.clear();
-    if (fromFilm && current) hud.beats.caption(current);
+    if (fromFilm && current) captions.show(full.cues, current, true, false);
     island.chase.cut();
     island.hold(null);
     island.look.arrive('all');
@@ -152,6 +161,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   }
   function start(next, t = 0) {
     if (!island || !active) return;
+    captions.reset();
     begin();
     clock.reading = false;
     island.drive.storySpeed = null;
@@ -179,6 +189,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     root.focus({ preventScroll: true });
   }
   function leave(byHand = true) {
+    captions.reset();
     save();
     speech.stop();
     if (mode) {
@@ -219,7 +230,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       const p = saved();
       if (p) start(p.mode, p.elapsed);
     },
-    play: () => pause(!paused),
+    play: () => pause(!paused && !captions.reviewing()),
     prev: () => chapter(film.sample(elapsed).index - 1),
     next: () => {
       const p = film.sample(elapsed).part;
@@ -268,10 +279,13 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       reveal();
       if (e.target === select || e.target === range || e.target.closest?.('dialog,textarea')) return;
       if (e.code === 'Space' && e.target.closest?.('button,a') && e.target.matches(':focus-visible')) return;
-      if (e.code === 'KeyK' || e.code === 'Space') {
+      if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+        if (!seeking) captions.step(e.code === 'BracketLeft' ? -1 : 1);
+      } else if (e.code === 'KeyK' || e.code === 'Space') {
         if (!e.repeat) actions.play();
       } else if (e.code === 'Escape') {
-        if (!interrupt()) leave();
+        if (captions.reviewing()) captions.resume();
+        else if (!interrupt()) leave();
       } else if (clock.reading) return;
       else if (e.code === 'KeyL' || e.code === 'KeyJ') seek(elapsed + (e.code === 'KeyL' ? 10 : -10));
       else if (e.code === 'KeyC') {
@@ -307,16 +321,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       ui.setAttribute('data-quiet', '');
     if (current !== cue) {
       current = cue;
-      if (clock.reading) hud.beats.caption(cue);
-      label(caption, cue?.text ?? '');
-      if (cue && !clock.reading && !seeking && !calm)
-        caption.animate(
-          [
-            { opacity: 0.1, transform: 'translateY(4px)' },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: 350 },
-        );
+      captions.show(film.cues, cue, clock.reading, !seeking);
     }
     if (clock.reading) {
       speech.update(cue, frozen(), 1);
@@ -458,6 +463,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     },
     toggle: actions.play,
     stop() {
+      captions.reset();
       save();
       speech.stop();
       clearTimeout(notice);

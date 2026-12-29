@@ -1,0 +1,134 @@
+/* Keep history outside the paragraph measured by the driving camera. */
+.caption-stack {
+  --step: 38px;
+  --gutter: 8px;
+  --origin: bottom center;
+}
+#world[data-reading] .beat .line {
+  display: block;
+}
+#world[data-reading] .hud .caption-stack {
+  --origin: bottom left;
+}
+#world .caption-stack [hidden],
+#world:not([data-reading]) .hud .caption-stack :is(.caption-nav, [data-caption], .caption-past),
+.hud:is([data-map], [data-paper]) .caption-stack,
+.hud:not([data-state='drive'], [data-state='fly']) .caption-stack {
+  display: none;
+}
+
+.caption-past {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  transform-origin: var(--origin);
+  text-shadow: 0 1px 2px #07102c, 0 2px 6px #07102c, 0 2px 14px #07102c;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 0;
+}
+.caption-past:not(:empty)::before {
+  content: '';
+  position: absolute;
+  inset: -2em -3em;
+  background: radial-gradient(ellipse, #081a31d1 10%, #081a317d 48%, transparent 73%);
+  z-index: -1;
+  pointer-events: none;
+}
+.caption-nav {
+  --pill-inset: 1px;
+  --pill-side: 3px;
+  position: absolute;
+  right: calc(100% + var(--gutter));
+  bottom: -.2em;
+  display: grid;
+}
+.projection .caption-nav {
+  right: auto;
+  left: calc(100% + var(--gutter));
+}
+#world .caption-stack [data-caption] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--step);
+  min-width: var(--step);
+  padding: 0;
+  color: var(--white);
+  pointer-events: auto;
+  cursor: pointer;
+}
+#world .caption-stack svg {
+  height: 20px;
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#world .caption-stack .caption-nav button {
+  opacity: .93;
+  border-radius: 50%;
+}
+#world .caption-stack .caption-nav button:disabled {
+  opacity: .43;
+  cursor: default;
+}
+#world .caption-stack [data-caption='current'] {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  gap: 7px;
+  padding-inline: 13px;
+  font: 520 13px/1.2 var(--ui-font);
+  --pill-inset: 2px;
+  min-height: 38px;
+}
+.projection [data-caption='current'] {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#world .caption-stack button:focus-visible {
+  outline: 1px solid white;
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  #world .caption-stack .caption-nav button:enabled:hover {
+    opacity: 1;
+    background: #ffffff20;
+  }
+}
+
+/* The text and arrows fit inside the safe area even on a narrow phone.
+   Reserve this gutter up front so the second caption never shifts sideways. */
+@media (orientation: portrait) and (max-width: 62rem), (max-height: 480px) {
+  #world[data-reading] .hud .caption-stack {
+    --gutter: 4px;
+  }
+  .hud .caption-nav {
+    left: calc(100% + var(--gutter));
+    right: auto;
+  }
+}
+@media (orientation: portrait) and (max-width: 62rem) {
+  #world[data-reading] .hud .caption-stack {
+    right: calc(var(--edge) + var(--step) - 7px);
+  }
+}
+@media (max-width: 880px) {
+  .projection .caption-stack {
+    max-width: calc(100% - 2 * var(--step) + 12px);
+    --gutter: 2px;
+  }
+}
+@media (max-height: 520px) {
+  .caption-stack {
+    --step: 32px;
+  }
+  .caption-past {
+    mask-image: linear-gradient(to top, black 0 min(100%, 13vh), transparent 22vh);
+  }
+}

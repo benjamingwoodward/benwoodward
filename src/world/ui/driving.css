@@ -33,11 +33,10 @@
   /* where the car stands beside something that can be looked at, one more word says so */
   .chapter > .word { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; }
   &[data-look]:not([data-map]) .chapter > .word { visibility: visible; opacity: 1; transition: opacity .5s .2s; }
-  .tools { right: var(--edge); flex-wrap: nowrap; transition: opacity .2s; }
+  .tools { display: flex; align-items: center; right: var(--edge); gap: 8px; transition: opacity .2s; }
   .onoff { display: inline-grid; margin-left: .3em; color: var(--white-soft); > i { grid-area: 1 / 1; } }          /* "off" and "on" have the same place, so nothing moves */
   .onoff > :last-child, [aria-pressed="true"] > .onoff > :first-child { visibility: hidden; }
   [aria-pressed="true"] > .onoff > :last-child { visibility: inherit; }          /* not "visible": in the flight the whole button is hidden, and its "on" with it */
-  [data-tell="wheel"][aria-pressed="false"] > .onoff { display: none; }          /* "Drive for me" makes room for its "on" only when it is on, and grows to the left */
   .track[data-words] .tools:not(:focus-within) .word { pointer-events: none; }          /* on their way, and gone: nobody presses what cannot be seen */
   .track:is([data-words="gone"], [data-words="moving"]) .tools:not(:focus-within) { opacity: 0; }
   .track[data-words="gone"] .tools { transition-duration: .6s; }
@@ -81,8 +80,7 @@
     .chapter { bottom: calc(var(--under) + 7.25 * var(--unit) - 22px); > .word { margin: 0; } }
     /* here there is no room for both, so the word stands where the name was */
     &[data-look] .who, &:not([data-look]) .chapter > .word { display: none; }
-    .tools { left: var(--edge); margin: 0; justify-content: space-between; > * { margin: 0; } .word { font-size: calc(.9375 * var(--unit)); } }
-    [data-tell="sound"][aria-pressed="true"] > .onoff { display: none; }          /* there is no room for both, so only "off" is said */
+    .tools { left: var(--edge); justify-content: center; }
     .skip { bottom: calc(var(--under) + 2.0625 * var(--unit) - 22px); }
     .hint { font-size: calc(1.5 * var(--unit)); }
     .said { bottom: calc(100% - var(--floor, 100%) + 1.375 * var(--unit)); }
@@ -93,19 +91,21 @@
   }
   /* ---- low ones: the picture of a hint stands beside its words. Above them it would touch the car ---- */
   @container (orientation: portrait) and (max-height: 39em) { .hint { display: flex; align-items: center; gap: calc(.875 * var(--unit)); } .shows { margin: 0; } .finger { font-size: calc(.875 * var(--unit)); } }
-  /* ---- the narrowest phones, and others with large letters: "Read my story" stands beside the name of the chapter ---- */
-  @container (orientation: portrait) and (max-width: 23.5em) {
-    .tools > :last-child { position: absolute; right: 0; bottom: calc(5.1875 * var(--unit)); }
-    &[data-ring] .tools > :last-child { visibility: hidden; }
-  }
   /* ---- lying windows in which the four words would run into the name of the chapter: at a ring it goes ---- */
   @container (orientation: landscape) and (max-width: 53em) { &[data-ring] .who { display: none; } &[data-ring] .chapter > .word { margin-left: 0; } }
-  /* ---- the smallest of them: the words move together, and in the end the name has no room at all ---- */
-  @container (orientation: landscape) and (max-width: 46em) { .tools { --between: calc(1.125 * var(--unit)); } [data-tell="sound"][aria-pressed="true"] > .onoff { display: none; } }
+  /* At stops, leave the full width of the four buttons beside the photo link. */
+  @container (orientation: landscape) and (max-width: 65em) {
+    &[data-ring][data-look] .who { display: none; }
+    &[data-ring] .chapter > .word { margin-left: 0; }
+  }
+  @container (orientation: landscape) and (max-width: 49em) {
+    &[data-look] .who { display: none; }
+    .chapter > .word { margin-left: 0; }
+  }
   @container (orientation: landscape) and (max-width: 37em) { .who { display: none; } .chapter > .word { margin-left: 0; } }
   /* ---- phones on their side ---- */
   @media (orientation: landscape) and (max-height: 30rem) {
-    .track { --level: calc(3.5 * var(--unit)); --row: calc(1.5 * var(--unit)); }
+    .track { --level: max(50px, calc(3.5 * var(--unit))); --row: max(22px, calc(1.5 * var(--unit))); }
     .age { font-size: calc(1.75 * var(--unit)); }
     .skip { bottom: calc(var(--under) + 1.5 * var(--unit) - 22px); }
     .onward { bottom: calc(.25 * var(--unit) + var(--under)); }

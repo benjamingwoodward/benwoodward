@@ -166,9 +166,26 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     const first = await snapshot();
     assert.equal(first.mode, 'full');
     assert.equal(first.caption, full.cues[0].text);
+    assert.ok(await page.locator('.projection .caption-nav').isHidden());
     await action('play');
     await step(1);
     assert.equal((await snapshot()).time, first.time);
+    // Browsing earlier lines holds the current shot. Returning to a
+    // deliberately paused film must leave it paused.
+    await ask(({ visit }, t) => visit.movie.seek(t), full.cues[2].from + .2);
+    await step();
+    const held = await snapshot();
+    const captionStep = (button) => click('.caption-stack [data-caption=' + button + ']:visible');
+    await captionStep('previous');
+    assert.equal((await snapshot()).caption, full.cues[1].text);
+    await page.keyboard.press('[');
+    assert.equal((await snapshot()).caption, full.cues[0].text);
+    assert.ok(await page.locator('.projection [data-caption=previous]').isDisabled());
+    await page.keyboard.press(']');
+    await captionStep('next');
+    await step();
+    assert.deepEqual(await snapshot(), held);
+    await captionStep('previous');
     for (const t of [349, 86, 172, 276, 616, 617, 624, 811, 450, 721, 33]) {
       await page.locator('.projection input').evaluate((el, t) => {
         el.value = String(t);
@@ -182,6 +199,8 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
       assert.equal(snap.caption, sample.cue?.text ?? '');
       assert.equal(snap.side, sample.lane > 0);
       assert.equal(snap.s, sample.s);
+      assert.ok(await page.locator('.projection [data-caption=current]').isHidden());
+      assert.equal(await page.locator('.projection .caption-past').textContent(), '');
     }
     await action('play');
     await action('map');
@@ -229,9 +248,40 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
       await step(.3);
       await action('choose');
     }
+    await action('full');
+    await ask(({ visit }, t) => visit.movie.seek(t), full.cues[2].from - .2);
+    await step(.1);
+    await action('drive');
+    await page.keyboard.down('ArrowUp');
+    await step(.6);
+    const position = () => ask(({ visit, island }) => [visit.movie.time, island.at.s]);
+    const live = await position();
+    assert.equal(await page.locator('.hud .caption-past').textContent(), full.cues[1].text);
+    await captionStep('previous');
+    await captionStep('previous');
+    await step(.8);
+    assert.deepEqual(await position(), live);
+    assert.equal(await page.locator('.hud .beat .line').textContent(), full.cues[0].text);
+    await captionStep('current');
+    assert.equal(await page.locator('.hud .beat .line').textContent(), full.cues[2].text);
+    await step(.4);
+    assert.ok((await position())[0] > live[0]);
+    await page.keyboard.up('ArrowUp');
+    await action('choose');
     await action('short');
     await step();
     assert.equal((await snapshot()).mode, 'short');
+    await ask(({ visit }, t) => visit.movie.seek(t), short.cues[1].from - .1);
+    await step(.4);
+    const echo = page.locator('.projection .caption-past');
+    assert.equal(await echo.textContent(), short.cues[0].text);
+    await click('.projection .caption-past');
+    assert.equal((await snapshot()).caption, short.cues[0].text);
+    await action('play');
+    assert.equal((await snapshot()).paused, false);
+    assert.equal((await snapshot()).caption, short.cues[1].text);
+    await echo.evaluate(el => el.getAnimations().forEach(a => a.finish()));
+    await page.waitForFunction(() => !document.querySelector('.projection .caption-past').textContent, null, { polling: 30 });
     await ask(({ visit }) => visit.movie.seek(268));
     await step(3);
     assert.equal((await snapshot()).state, 'end');

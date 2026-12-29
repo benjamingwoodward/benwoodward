@@ -1,0 +1,20 @@
+---
+// Only the active passage in the slot is announced. The fading copy
+// offers the same action as the previous-caption button.
+---
+<div class="caption-stack">
+  <div class="caption-past" aria-hidden="true"></div>
+  <slot />
+  <div class="caption-nav" role="group" aria-label="Caption history" hidden>
+    <button type="button" data-caption="previous" title="Previous caption ([)" aria-label="Previous caption" aria-keyshortcuts="[">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>
+    </button>
+    <button type="button" data-caption="next" title="Next caption (])" aria-label="Next caption" aria-keyshortcuts="]">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+    </button>
+  </div>
+  <button type="button" class="glass" data-caption="current" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v8a3 3 0 0 0 3 3h11m-5-5 5 5-5 5"/></svg>
+    Back to current
+  </button>
+</div>

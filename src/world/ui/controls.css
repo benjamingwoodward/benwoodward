@@ -1,0 +1,136 @@
+/* The backdrop moves with the road. Keep the rim and highlights in a
+   second layer so the glass never blurs its own lettering or hit area. */
+#world {
+  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --pill-inset: 2px;
+  --glass-tint: rgb(20 25 35 / 35%);
+  --frost: saturate(165%) blur(9px) brightness(.72);
+}
+#world .glass,
+#world .caption-nav,
+#world[data-reading] .projection .controls {
+  isolation: isolate;
+  border-radius: 99px;
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    inset: var(--pill-inset) var(--pill-side, 0);
+    width: auto;
+    transform: none;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  &::before {
+    background:
+      radial-gradient(85% 115% at 12% -40%, #ffffff60, transparent 82%),
+      linear-gradient(165deg, #ffffff18, #ffffff03 58%, #ffffff15),
+      var(--glass-tint);
+    box-shadow:
+      inset 0 1px 3px #ffffff49,
+      inset 0 -1px 3px #ffffff2b,
+      inset 0 0 0 1px #ffffff25,
+      0 1px 2px #0002, 0 4px 14px #07101d26;
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+    transition: background-color .25s;
+  }
+  &::after {
+    padding: 1px;
+    background: linear-gradient(148deg, #fff4 4%, #fffd 20%, #fff1 44%, #fff1 61%, #fff9 85%, #fff3) 35% 0 / 130% 100%;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: background-position .55s ease;
+  }
+}
+#world .glass {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding-inline: 16px;
+  font: 520 clamp(14px, 1.05vw, 17px)/1.2 var(--ui-font);
+  letter-spacing: -.017em;
+  color: white;
+  text-shadow: 0 1px 3px #07132657;
+  transition: scale .36s cubic-bezier(.2,.9,.34,1.45), color .2s;
+  span { text-decoration: none; }
+  svg {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  &:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+  &:active { scale: .955; transition-duration: 95ms; }
+}
+#world .hud .tools .word svg { margin-right: 8px; }
+#world .hud .skip, #world .projection [data-show='choose'] {
+  position: absolute;
+  gap: 7px;
+  svg { fill: currentColor; width: 14px; }
+}
+#world[data-reading] .projection .controls {
+  gap: 0;
+  padding-inline: 3px;
+  min-height: 44px;
+  button { min-height: 38px; min-width: 38px; width: 38px; }
+  svg { width: 18px; height: 18px; }
+}
+.hud .tools {
+  [aria-pressed='false'] .audible, [aria-pressed='true'] .muted { display: none; }
+}
+#world .choose [data-show='drive'],
+#world .glass[data-tell='wheel'][aria-pressed='true'] {
+  --glass-tint: #fff8eadb;
+  --frost: saturate(155%) blur(14px);
+  color: #142339;
+  text-shadow: none;
+}
+@media (hover: hover) {
+  #world .glass:hover::after { background-position: 92% 0; }
+  #world .glass:hover:not(:active) { scale: 1.025; }
+}
+@media (max-width: 960px) {
+  #world .hud .tools {
+    gap: 6px;
+    .word { padding-inline: 12px; font-size: 13px; }
+    .word svg { margin-right: 6px; width: 18px; height: 18px; }
+  }
+}
+@media (max-width: 560px), (orientation: landscape) and (max-width: 865px) {
+  #world .hud .tools .word:is([data-tell='map'], [data-tell='read']) {
+    padding: 0;
+    span { display: none; }
+    svg { margin: 0; }
+  }
+}
+@media (max-width: 389px), (orientation: landscape) and (max-width: 685px) {
+  #world .hud .tools .word[data-tell='sound'] {
+    padding: 0;
+    span, .onoff { display: none; }
+    svg { margin: 0; }
+  }
+}
+@media (orientation: landscape) and (max-width: 625px) {
+  #world .hud .track[data-aside] [data-tell='wheel'] {
+    padding: 0;
+    span { display: none; }
+    svg { margin: 0; }
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #world { --pill-inset: 5px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #world { --glass-tint: #1b2639; --frost: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #world { --glass-tint: #142036d9; }
+}
