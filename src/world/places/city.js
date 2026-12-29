@@ -7,6 +7,7 @@ const local = p => location(1206, p);
 //
 // Everything follows one moment, `own`: seconds since the stop. Before the stop it does not follow the clock but the car, so that the hand is always above the trunk when the trunk is below the hand.
 import { makeBookseller } from './bookseller.js';
+import { makeBench } from './bench.js';
 import * as T from 'three';
 import { awakeAt } from '../look/pigment.js';
 
@@ -30,7 +31,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) 
 
 export function create(world) {
   const { car, road, place, play, look, calm, cue, clock, hand, parcel } = world;
-  const bookseller = makeBookseller(world);
+  const bookseller = makeBookseller(world), bench = makeBench(world);
   const { nodes, lamps, entry } = place, since = clock.since(RING, 'ring', true), point = new T.Vector3(), turned = new T.Quaternion();
   const arm = ['arm_base', 'arm_lower', 'arm_upper', 'arm_wrist'].map(id => hand(id)), hands = Object.fromEntries(['held', 'first', 'stream', 'minute'].map(id => [id, hand(id)]));
   const spots = { letters: new T.Vector3(...local([-30.6, 40.4, -61.4])), window: new T.Vector3(...local([-29.6, 36.4, -60.6])), week: new T.Vector3(...local([-14.9, 35, -73.6])) };
@@ -121,6 +122,7 @@ export function create(world) {
   return {
     tick(dt) {
       bookseller.tick(dt);
+      bench(dt);
       const t = since(), before = own;
       if (calm) own = t < 0 ? WAITS : AWAKE + 1;
       else {

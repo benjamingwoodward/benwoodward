@@ -318,6 +318,14 @@ async function besideTheRoad() {
     }, { ...spot, top: TOP });
     // longer than it takes the claw or the lift to come, and until its line has been said: something else may still have to be said first
     const looks = await island.ride((hand, words) => (hand.stood = (hand.stood ?? 0) + 1) > 140 && (!words || hand.said(words)), words, 60), open = !spot.reach || await island.ask(({ island }, id) => island.finds.open(id), id);
+    if (id === "notebook") await check("Both loose sheets settle without hiding the sketch of the crossroads", async () => {
+      const state = await island.ask(({ island }) => {
+        const { sheet0, sheet1 } = island.life.of("ch_crossroads").place.nodes;
+        const page = island.look.scene.getObjectByName("Two pencilled roads"), ink = page.children[0];
+        return { loose: sheet0.visible || sheet1.visible, complete: page.visible && ink.visible && ink.geometry.drawRange.count === ink.geometry.index.count };
+      });
+      assert.deepEqual(state, { loose: false, complete: true });
+    });
     await island.ask(hand => { hand.stood = 0; });
     const goes = await forward(({ island: { car } }, [x, z, far]) => !car.carried && Math.hypot(car.x - x, car.z - z) > far, [...from, LEAVES], LONGEST);
     wrong.push(...open ? [] : [[`"${id}" is not found by whoever stands there`, looks.where]], ...!words || looks.done ? [] : [[`"${id}" does not say its line`, looks.where]],

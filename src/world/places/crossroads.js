@@ -1,6 +1,7 @@
 import { location, distance as roadMeter } from '../route.js';
 const local = p => location(718, p);
 import { afterHours } from './after-hours.js';
+import { makeGoals } from './goals.js';
 // The fork of the sixth chapter, see art/chapters/places/crossroads.py: a campus, a desk at the edge of the plateau with a notebook on it, and a construction site that nobody has given a name yet.
 // What happens by itself is in the model, see ../acts.js: the sheets on the site fall, and Pureflow stands there. Here is what one hears of it, and what answers: the pages, which come back to
 // the notebook for whoever stops at the desk, the lamps on the two signs, which blink along with the car, the room where the light is still on, the old pickup, and the crane.
@@ -29,7 +30,7 @@ const FLAT = BOOK.map((_, i) => new T.Quaternion().setFromAxisAngle(new T.Vector
 const UPRIGHT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
 
 export function create(world) {
-  const desk = afterHours(world);
+  const desk = afterHours(world), goals = makeGoals(world);
   const { car, drive, road, chase, solids, place, play, look, calm, cue, clock, hand, spot, say, finds, stage } = world;
   const { nodes, entry, lamps } = place, act = (name, what) => entry.acts.find(one => one.node === name && (!what || one.do === what)), time = clock.since(RING, 'ring', true);
   const at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld), burst = calm ? () => {} : (...how) => look.burst?.(...how), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
@@ -51,7 +52,7 @@ export function create(world) {
     hand.by.set(mix(0, to.x - from.x, goes), mix(0, to.y - from.y, goes) + bow * hump(goes) + over, mix(0, to.z - from.z, goes));
     hand.turn.setFromQuaternion(half.copy(turned).invert().multiply(turn.copy(turned).slerp(quaternion, u)), 'YXZ');
   }
-  const lets = ({ hand }) => { hand.by.set(0, 0, 0); hand.turn.set(0, 0, 0); };
+  const lets = ({ hand }) => { hand.by.set(0, 0, 0); hand.turn.set(0, 0, 0); hand.size = 1; };
 
   /** One of them slaps against the rear window, once in every visit. There is nothing on it. */
   function slaps(dt) {
@@ -77,12 +78,16 @@ export function create(world) {
     if (wants && away(car, DESK) > LETS) wants = false;
     const before = home;
     home = clamp(home + (wants && !stuck ? dt : -dt * 1.4), 0, COMES + LATER);
+    goals(dt, wants && home === COMES + LATER);
     if (before === 0 && home > 0) { sheets.forEach(takes); high = away(car, DESK) < 5 ? OVER : 0; play('pages', { at: DESK_AT, volume: 1 }); }
     if (before > 0 && home === 0) sheets.forEach(lets);
     for (const sheet of sheets) {
       if (home === 0) { if (stuck?.sheet !== sheet) sheet.t += dt; sheet.hand.time = sheet.t; continue; }
       const start = sheet.i * LATER, u = smooth(start, start + COMES, home), [x, y, z] = BOOK[sheet.i];
       carry(sheet, goal.set(x, y, z), FLAT[sheet.i], u, BOW, high);
+      // The bound page takes over at contact. The blank flying copy can
+      // otherwise cover part of the writing, especially at low frame rates.
+      sheet.hand.size = u === 1 ? 0 : 1;
       if (wants && before < start + COMES && home >= start + COMES) play(sheet.i ? 'pencil' : 'rustle', { at: DESK_AT, volume: sheet.i ? .6 : .8 });
     }
   }
