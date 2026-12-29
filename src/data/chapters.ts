@@ -172,7 +172,7 @@ const original: Chapter[] = [
   },
   {
     id: "city", title: "Redo", place: "City", years: "2025–present", age: "Ages 22 to 23", from: 1160, s: 1206, seconds: 10.4,
-    view: { eye: [8.2, 36.9, -73.4], look: [-12.5, 37, -62.6], lens: 48, then: { eye: [-3.4, 36, -71.8], look: [-23.8, 37.2, -63.8], lens: 46, from: 2.4, to: 6.9 }, tall: { eye: [2.5, 36.4, -70.5], look: [-14.5, 37.4, -62.5], lens: 46, then: { eye: [-6.5, 35.8, -70.6], look: [-26.5, 37.6, -62.4] } } },
+    view: { eye: [8.2, 36.9, -73.4], look: [-12.5, 37, -62.6], lens: 48, then: { eye: [-3.4, 36, -71.8], look: [-23.8, 37.2, -63.8], lens: 46, from: 2.4, to: 6.9 }, tall: { eye: [8.2, 36.9, -73.4], look: [-2.4, 36.2, -65.7], lens: 46, then: { eye: [-6.5, 35.8, -70.6], look: [-26.5, 37.6, -62.4] } } },
     beats: [
       { s: 1159, text: "At twenty-two, I sold Pureflow for six figures, left BYU and joined Redo." },
       { after: 0.3, text: "I cut the time it took to get a merchant up and running from over a week to about 20 minutes." },

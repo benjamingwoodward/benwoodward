@@ -28,7 +28,8 @@ import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
 import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
 import { prepareTrackBed } from '../src/world/track-bed.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
-import { full } from '../src/world/voyage/storyboard.js';
+import { direct } from '../src/world/voyage/shots.js';
+import { full, short } from '../src/world/voyage/storyboard.js';
 
 const world = (file) => readFileSync(new URL('../public/world/' + file, import.meta.url));
 const info = JSON.parse(world('island.json'));
@@ -320,6 +321,30 @@ test('The lift follows the station cables from the pickup ring to the top of the
   assert.ok(above(wheel, base) && Math.abs(wheel.y - base.y - .1) < .002, 'chairs turn around the station wheel');
 });
 
+test('The Redo shot includes both the parcel pickup and its release onto the belt', () => {
+  const { start, ring } = full.parts.find(p => p.id === 'city');
+  const { nodes, acts } = places.ch_city;
+  const belt = acts.find(a => a.node === 'first' && a.do === 'path');
+  // Follow the actual arrival of the trunk at the claw (places/city.js).
+  let pickup = start;
+  while (pickup < ring && full.sample(pickup).s < distance(1193.2)) pickup += 1 / 30;
+  const { x, y, z, yaw } = road.at(full.sample(pickup).s, 1.1);
+  const trunk = [x + 2.35 * Math.sin(yaw), y + 1.3, z + 2.35 * Math.cos(yaw)];
+  for (const aspect of [390 / 844, 16 / 9]) {
+    for (const [elapsed, parcel] of [[pickup, trunk], [ring + belt.wait, nodes.first.at]]) {
+      const { pose } = direct({ sample: full.sample(elapsed), elapsed, mode: 'full', road, aspect });
+      const camera = new PerspectiveCamera(pose.lens, aspect, .3, 2200);
+      camera.position.set(...pose.at);
+      camera.lookAt(...pose.look);
+      camera.updateMatrixWorld();
+      for (const point of [nodes.arm_base.at, parcel]) {
+        const p = new Vector3(...point).project(camera);
+        assert.ok(Math.abs(p.x) < .95 && Math.abs(p.y) < .95 && Math.abs(p.z) < 1, `Out of shot at ${elapsed}s, aspect ${aspect}`);
+      }
+    }
+  }
+});
+
 test('The drone clears a parked car throughout its flight over the lab', () => {
   const { points } = places.ch_city.acts.find((act) => act.node === 'drone');
   const path = new CatmullRomCurve3(points.map(([x, z, y]) => new Vector3(x, y, -z)), true);
@@ -404,4 +429,27 @@ test('All the supplied long biography survives in the driving captions', () => {
   assert.equal(copy.split(/\s+/).length, 1868);
   assert.equal(new Set(full.cues.map((c) => c.index + '-' + c.paragraph)).size, 53);
   assert.equal(full.cues.at(-1).text, 'I’m looking forward to finding out.');
+});
+
+test('The short film holds the Texas counter in view as the run rate is announced', () => {
+  const part = short.parts.find(p => p.id === 'desert');
+  const { wait, seconds } = places.ch_desert.acts.find(a => a.node === 'sales' && a.do === 'count');
+  const reveal = part.actionAt + wait + seconds;
+  const board = makePlace('ch_desert', places.ch_desert, { info, height }).panels.find(p => p.id === 'num:sales');
+  for (const elapsed of [reveal, reveal + 2]) {
+    const sample = short.sample(elapsed);
+    assert.ok(sample.rests && sample.cue?.text.includes('$1.04M'), 'show the total with its line at ' + elapsed);
+    for (const aspect of [390 / 844, 16 / 9]) {
+      const { pose } = direct({ sample, elapsed, mode: 'short', road, aspect, camera: 0, calm: false });
+      assert.ok(pose, 'hold on the counter');
+      const camera = new PerspectiveCamera(pose.lens, aspect, .3, 2200);
+      camera.position.set(...pose.at);
+      camera.lookAt(...pose.look);
+      camera.updateMatrixWorld();
+      for (const x of [-.5, .5]) for (const y of [-.5, .5]) {
+        const p = new Vector3(board.w * x, board.h * y, 0).applyMatrix4(board.matrix).project(camera);
+        assert.ok(Math.abs(p.x) < .95 && Math.abs(p.y) < .8 && Math.abs(p.z) < 1, 'fit the whole number above the caption');
+      }
+    }
+  }
 });

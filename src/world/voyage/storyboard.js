@@ -71,7 +71,9 @@ function directions(i, ring) {
       [47.5, detour.at - detour.back], [48, detour.at - detour.back],
       [55, ring], [67, ring + 12],
     ];
-    case 8: return [[49.56, ring], [54.56, ring + 6]];
+    // Let the arm lift the parcel and set it on the belt while the camera
+    // is still on the warehouse. Ease past the bookshop during the sale.
+    case 8: return [[40, ring], [54.56, ring + 6]];
     case 9: return [[84, ring - 12], [92, ring], [100, ring]];
   }
 }
@@ -104,8 +106,10 @@ const shortDirections = [
     [13, 718],
   ],
   [
-    [6, 872],
-    [17, 872],
+    // Let the conversation at the door play first. The garage counter
+    // reaches $1.04M 8.3 seconds after arrival, during the closing line.
+    [14, 872],
+    [25, 872],
   ],
   [
     [14, 1044],
