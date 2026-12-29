@@ -4,13 +4,13 @@
  */
 import { photos, portraits, story, type ChapterId, type PhotoId } from "../data/story.ts";
 import { NOTES } from "../data/notes.ts";
-import { POINT } from "./way.ts";
+import { POINT, type IslandVersion } from "./way.ts";
 import { finds as beside, type FindId } from "../data/finds.ts";
 import type { FirstId } from "./first-island.ts";
 
 export type Trip = {
-  /** 1: the first, small island. Its places, its road and its surprises were others, see lib/first-island.ts. 2: this one. */
-  v: 1 | 2;
+  /** The original island, the short road and the 3.9 km road each use their own map. */
+  v: IslandVersion;
   /** When the last report came. The server sets it. */
   at?: number;
   /** The page was hidden or closed with that report, so nobody is there any more. */
@@ -82,8 +82,8 @@ const checks: { [Key in Exclude<keyof Trip, "v" | "at">]-?: (value: unknown) => 
   touch: flag,
   level: upTo(3),
   fps: upTo(240),
-  s: upTo(1999),
-  far: upTo(1999),
+  s: upTo(3900),
+  far: upTo(3900),
   driven: meters,
   self: meters,
   reached: value => {
@@ -110,7 +110,10 @@ export function today({ finds, ...facts }: Trip): Trip {
 
 /** The trip without anything that does not belong there, or null if it is none. */
 export function checkTrip(told: unknown): Trip | null {
-  if (!told || typeof told !== "object" || (told as Trip).v !== 2) return null;
-  const facts = Object.entries(checks).map(([key, check]) => [key, check((told as Record<string, unknown>)[key])]);
-  return { v: 2, ...Object.fromEntries(facts.filter(([, value]) => value !== undefined)) };
+  if (!told || typeof told !== "object") return null;
+  const { v } = told as Trip;
+  if (v !== 2 && v !== 3) return null;
+  const limits = v === 2 ? { ...checks, s: upTo(1999), far: upTo(1999) } : checks;
+  const facts = Object.entries(limits).map(([key, check]) => [key, check((told as Record<string, unknown>)[key])]);
+  return { v, ...Object.fromEntries(facts.filter(([, value]) => value !== undefined)) };
 }

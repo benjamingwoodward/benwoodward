@@ -37,7 +37,7 @@ export function makeBeats(hud, { chapters, clock, changed, aloud }) {
       line.shows = partOf(line, waiting.length > 0);
       slot.dataset.kind = line.title ? 'title' : line.big ? 'big' : 'small';
       years.textContent = line.years ?? '';
-      words.textContent = line.title ? line.shows : tied(line.shows);
+      words.textContent = line.title || line.verbatim ? line.shows : tied(line.shows);
       if (line.short && line.shows !== line.short && slot.offsetHeight > (ROWS + .5) * parseFloat(getComputedStyle(slot).lineHeight)) words.textContent = tied(line.shows = line.short);
       if (!line.title) aloud(line.shows);
     }
@@ -102,6 +102,12 @@ export function makeBeats(hud, { chapters, clock, changed, aloud }) {
 
   return {
     say,
+    // A sentence from the article has already been timed for reading.
+    // It must never enter the short free-roaming queue.
+    caption(cue) {
+      waiting.length = 0;
+      show(cue ? { text: cue.text, verbatim: true } : null);
+    },
     /** The line that stands there now, or null: { text, big, title, chapter }. */
     get now() { return now; },
     /** What was said on the way to a stop is still being read, so its first own line would come too late, and with it the words that belong to a moment. The stop waits for that, see island.js. */

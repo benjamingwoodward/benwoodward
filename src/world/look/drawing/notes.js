@@ -16,7 +16,7 @@ function write(table, text, point, { size = 1, x = 0, y = 0, align = .5, weight 
 
 /** Which way is north: a compass rose on the sea behind the island, where the page leaves a corner free when the visit begins. Lengths in its radius. */
 function rose(table) {
-  const X = 234.5, Z = -110.5, SIZE = 17.5, look = { begin: .3, reach: ALWAYS }, turn = Math.PI * 2;
+  const X = 469, Z = -221, SIZE = 35, look = { begin: .3, reach: ALWAYS }, turn = Math.PI * 2;
   const at = (angle, r) => [X + Math.sin(angle) * r * SIZE, LIFT, Z - Math.cos(angle) * r * SIZE];
   for (const [r, weight] of [[1, .5], [.92, .2]]) table.add(Array.from({ length: 73 }, (_, i) => at(i / 72 * turn, r)).flat(), { ...look, weight });
   for (let i = 0; i < 36; i++) table.add([...at(i / 36 * turn, .92), ...at(i / 36 * turn, i % 3 ? .85 : .77)], { ...look, weight: .2 });

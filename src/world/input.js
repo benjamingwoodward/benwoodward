@@ -85,7 +85,7 @@ function makeRing() {
  *
  * Actions for on(): go (the visitor begins to drive), hop, horn, rescue, map, sound, enter, back, kind (kind),
  * look (yaw, up: radians to turn the camera), point (x, y: the mouse is here now; without a place it has left the picture, or it steers),
- * held (a finger has rested on the picture, and is gone again), tap (x, y: a click or a short touch on the picture). Whoever hears a tap may answer what it was, see touch.js. A finger on nothing in particular honks,
+ * interrupt (a tap in a guided close view), held (a finger has rested on the picture, and is gone again), tap (x, y: a click or a short touch on the picture). Whoever hears a tap may answer what it was, see touch.js. A finger on nothing in particular honks,
  * because a phone has no key for that.
  */
 export function makeInput(element, { ring = true } = {}) {
@@ -272,6 +272,9 @@ export function makeInput(element, { ring = true } = {}) {
     if (finger.drives && finger.moved) pulled = event.timeStamp;
     if (event.type === 'pointercancel' || finger.moved || (finger.mouse && finger.looks)) return;
     if (!paused && event.timeStamp - finger.since > TAP_TIME) { if (finger.drives) tell('held'); return; }          // on the island from the air a finger that rests can only mean a tap
+    // Even the second thumb of somebody holding the accelerator must get
+    // the road back on this tap, before a double tap becomes a hop.
+    if (!paused && tell('interrupt')) { lastTap = -Infinity; return; }
     const again = event.timeStamp - lastTap < DOUBLE_TIME;
     lastTap = again ? -Infinity : event.timeStamp;
     if (again || (finger.looks && fingers.size)) act('hop');                                              // a double tap, or a tap with the other hand while driving

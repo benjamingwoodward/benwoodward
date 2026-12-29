@@ -15,7 +15,7 @@ const CLOSE = 1.2;                                     // a point closer to the 
 const FADE = 40;                                       // pixels in which the sentence fades where it goes on
 const DRAWS = 900;                                     // milliseconds until the new part of the road is drawn, as in ui/map.css
 const LETTER = { place: 8.6, find: 6.6, years: 6.4 }, LINE = 5.5, EM = 16;                       // how high the letters are, and how much air is between two lines, in pixels of a usual window
-const USUAL = 2.9;                                     // decimeters of the island in one pixel of a usual window
+const USUAL = 5.8;                                     // decimeters of the island in one pixel of a usual window
 /** On which side of its point a name stands, and how many pixels farther to the right and down, on the wide sheet. On the tall one a name only comes when somebody points at it, and stands above. */
 const SIDES = {
   harbor: ['below', 6, 2], workshop: ['right'], market: ['right'], arctic: ['right', 26, 17], mountains: ['above'], crossroads: ['right'], desert: ['above'], hackathon: ['above'], city: ['right'], observatory: ['below', -26, 31],

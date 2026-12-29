@@ -99,7 +99,7 @@ export function makeFirst({ time, places, caption, spoken }: Around) {
       el("p.story", null, story),
     ]);
     fill(facts, told, () => told.map(([name, said]) => el("div", null, el("dt", null, name), el("dd", null, ...spoken(said)))));
-    fill(note, ["one", visit.kind, visit.first], () => [visit.drive ? "The line climbs as they drive up the road, and is flat where they stood." : visit.first && visit.kind === "drove" ? "The first island had another road, so this drive is only drawn in the diary." : visit.kind === "read" ? "The dots on the road show how far they read the story." : ""]);
+    fill(note, ["one", visit.kind, visit.trip?.v], () => [visit.drive ? "The line climbs as they drive up the road, and is flat where they stood." : visit.trip?.v === 2 && visit.kind === "drove" ? "This drive followed the shorter road. Its route appears in the diary." : visit.first && visit.kind === "drove" ? "The first island had another road, so this drive is only drawn in the diary." : visit.kind === "read" ? "The dots on the road show how far they read the story." : ""]);
     const step = (words: string, to?: Visit) => el("button.word", { type: "button", "data-key": words, "aria-disabled": to ? null : "true", onclick: () => to && open(to) }, el("span", null, words));
     fill(words, ["one", visit.key, newer?.key, older?.key, again], () => [
       again && el("button.word.again", { type: "button", "data-key": "again", onclick: () => sheet.toggle() }, el("span", null, label.textContent)),

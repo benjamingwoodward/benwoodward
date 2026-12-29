@@ -164,7 +164,7 @@ await check("Whoever is here stands on the road, drives on by themselves and com
 });
 
 /** The first visit of the diary with a drive on this island, and what is known about it. Whoever read the story has a small drawing there too. */
-async function oneDrive(is = ({ v, way }) => way && v === 2) {
+async function oneDrive(is = ({ v, way }) => way && v === 3) {
   const keys = await page.locator(".visit:not([data-here])").evaluateAll(list => list.map(visit => visit.dataset.key));
   const row = keys.map(key => visits.find(({ id }) => id === key)).find(({ trip }) => trip && is(trip));
   return { visit: page.locator(`.visit[data-key="${row.id}"]`), row };
@@ -215,7 +215,7 @@ await check("A drive tells its chapters, the places off the road that it found, 
   await page.locator(".bar .spans button", { hasText: "30 days" }).click();          // early in the day nobody may have found two of them yet
   const more = page.locator("[data-key=more]");
   while (await more.count()) await more.click();
-  const { trip: { reached, found }, story, facts } = await readOne(({ v, found }) => v === 2 && found?.length > 1), name = id => finds.find(find => find.id === id).name;
+  const { trip: { reached, found }, story, facts } = await readOne(({ v, found }) => v === 3 && found?.length > 1), name = id => finds.find(find => find.id === id).name;
   for (const [id] of reached) assert.ok(facts.includes(chapters.find(chapter => chapter.id === id).place), `${id} is missing in: ${facts}`);
   for (const id of found) assert.ok(facts.includes(name(id)), `${name(id)} is missing in: ${facts}`);
   assert.ok(facts.includes(`${reached.length + found.length} of ${chapters.length + finds.length}`), facts);

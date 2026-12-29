@@ -1,3 +1,5 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(872, p);
 // The seventh chapter, see art/chapters/places/desert.py: a street of houses that all look the same. One door after the other opens when the car comes along. Then a garage opens, a machine says hello, and every
 // phone in the street rings at once. The doors, the garage and the board move by themselves, see ../acts.js. Here is what one hears of it, what comes in numbers (mailboxes, signs, the marks of a phone that
 // rings: art/places/street.py), the orange light that leaves the street along the wires, and what answers: houses, horn, mailboxes, the phone booth, and the machine itself, which one can talk to.
@@ -15,7 +17,7 @@ const NEAREST = [6, 7, 4, 5, 2, 3, 0, 1], OWN = 8;     // the houses in the orde
 const BEATS = ['rr......rr......', '....rr......rr..', '..rr......rr....', '......rr......rr', 'rr..rr..rr..rr..'];                                             // as in ../sound/texas.js
 const SCALE = [0, 4, 7, 9, 12, 16, 19, 24];            // half tones: every door is a note higher
 const SUM = 1040000, RUNS = 2.3;
-const LEAVES = 877.5, ENDS = 941, AHEAD = 30;          // road meters where the orange light sets out and where it goes out, and how far it runs ahead of the car
+const LEAVES = roadMeter(877.5), ENDS = roadMeter(941), AHEAD = 30;          // road meters where the orange light sets out and where it goes out, and how far it runs ahead of the car
 const BARS = 13, CALM = 7;                             // lines of the voice. Seconds between two calls, once everything has been said
 const HEARS = 44, BOOTH = 17, STAYS = 4.4;             // meters: the horn, the phone that begins to ring when a car comes, and who stops beside it
 const RAD = Math.PI / 180, ASKS = '“Hi, do you have a minute?”', ANSWERS = ['Are you a real person?', 'I’m not interested.', 'Can you come on Tuesday?'];
@@ -24,7 +26,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t 
 export function create({ car, solids, place, play, look, calm, cue, clock, hand, spot, sound, say, talk, copies, acts, stage: { ground } }) {
   const { entry } = place, time = clock.since(RING, 'ring', true), over = () => time() > WORKS, burst = calm ? () => {} : (...how) => look.burst?.(...how);
   const list = (name, n) => Array.from({ length: n }, (_, i) => spot(name + i)), phones = list('phone', 9), boxes = list('box', 9), lawns = list('sold', 9), drops = list('drop', 9), poles = list('pole', 4), out = list('out', 5);
-  const voice = spot('voice'), desk = spot('desk'), booth = spot('booth'), tower = spot('tower'), hose = spot('sprinkler'), middle = { x: 58, y: 24, z: 117.6 }, garage = { x: 72.1, y: 23, z: 109.6 }, board = { x: 72.1, y: 25.4, z: 110.7 };
+  const voice = spot('voice'), desk = spot('desk'), booth = spot('booth'), tower = spot('tower'), hose = spot('sprinkler'), middle = new T.Vector3(...local([58, 24, 117.6])), garage = new T.Vector3(...local([72.1, 23, 109.6])), board = new T.Vector3(...local([72.1, 25.4, 110.7]));
   const houses = Array.from({ length: 8 }, (_, i) => hand(`h${i}`)), doors = Array.from({ length: 8 }, (_, i) => hand(`d${i}`)), light = hand('call'), receiver = hand('receiver'), pump = hand('pump'), counter = acts.counter(place, 'sales');
   const south = i => i === 1 || i === 3 || i === 5 || i === 6, yaw = i => (south(i) ? Math.PI : 0), at = new T.Vector3();
 
@@ -53,7 +55,7 @@ export function create({ car, solids, place, play, look, calm, cue, clock, hand,
     phones.forEach((p, i) => { const mark = things.rings[i]; mark.position.set(p.x, p.y + .35, p.z); mark.rotation.y = yaw(i); });
     const no = things.no[0]; no.position.copy(spot('no')); no.rotation.y = Math.PI + 40 * RAD; no.visible = true; tips.add(no, { most: 1.15, wide: .5 });
     things.bar.forEach((bar, i) => bar.position.set(voice.x + (i - (BARS - 1) / 2) * .29, voice.y, voice.z));
-    set = { ...things, weed: makeWeed({ thing: things.weed[0], car, ground, calm, field: { x: [27, 91], z: [114.6, 120.8] }, bounces: (p, fast) => burst('dust', 2, p, { wide: .3, out: .5, up: .3 + fast * .08 }) }) };
+    set = { ...things, weed: makeWeed({ thing: things.weed[0], car, ground, calm, field: { x: [27, 91].map(x => local([x, 0, 0])[0]), z: [114.6, 120.8].map(z => local([0, 0, z])[2]) }, bounces: (p, fast) => burst('dust', 2, p, { wide: .3, out: .5, up: .3 + fast * .08 }) }) };
   }
 
   // ---------------------------------------------------------------- phones
@@ -103,7 +105,7 @@ export function create({ car, solids, place, play, look, calm, cue, clock, hand,
     const t = time(), { s } = clock;
     if (calm || !bright.on && !(t > STANDS && s > LEAVES && s < ENDS - 20 && !bright.gone)) { if (t < 1) bright.gone = 0; return; }
     if (!bright.on) { bright.on = true; bright.far = 0; bright.gone = 0; play('runs', { at: start }); }
-    const there = 868 + (ENDS - 868) * bright.far / wire.length, fast = clamp(9 + (s + AHEAD - there) * 1.3, 0, 30);
+    const there = roadMeter(868) + (ENDS - roadMeter(868)) * bright.far / wire.length, fast = clamp(9 + (s + AHEAD - there) * 1.3, 0, 30);
     bright.far = Math.min(bright.far + fast * dt, wire.length);
     if (bright.far >= wire.length) bright.gone += dt;
     wire.at(bright.far, at);
@@ -229,7 +231,7 @@ export function create({ car, solids, place, play, look, calm, cue, clock, hand,
       h: id => one(+id[1]),
       d: id => { const i = +id[1]; if (before(i)) { play('rap', { at: phones[i], volume: .8 }); return; } if (spin(id)) { play('rap', { at: phones[i] }); play('latch', { at: phones[i], volume: .4 }); } },
       receiver: lifts, board: counts, sales: counts, garage: () => play('sheet', { at: garage, volume: .4, pitch: 1.2 }),
-      pump: () => reply('pump', 2.6, u => { pump.turn.x = .13 * Math.sin(u * 6 * Math.PI) * hump(u); }) && play('squeak', { at: { x: 116, y: 29, z: 89 }, pitch: .7 }),
+      pump: () => reply('pump', 2.6, u => { pump.turn.x = .13 * Math.sin(u * 6 * Math.PI) * hump(u); }) && play('squeak', { at: new T.Vector3(...local([116, 29, 89])), pitch: .7 }),
     },
     things: [
       ...shed.things, { at: voice, r: 2.3, touch: () => talks() }, { at: board, r: 1.9, touch: counts }, { at: booth, r: 1.3, touch: lifts }, { at: desk, r: .9, touch: () => play('rings', { at: desk }) },

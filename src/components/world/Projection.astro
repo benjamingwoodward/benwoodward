@@ -19,8 +19,9 @@ const icons = {
     {Object.entries(icons).map(([id,d])=><symbol id={'screen-'+id} viewBox="0 0 24 24"><path d={d}/></symbol>)}
   </defs></svg>
   <div class="choose" hidden>
-    <button data-show="full"><svg class="solid"><use href="#screen-play"/></svg>Full story <small>{clock(full.duration)}</small></button>
-    <button data-show="short"><svg class="solid"><use href="#screen-play"/></svg>Short drive <small>{clock(short.duration)}</small></button>
+    <button data-show="drive"><svg><use href="#screen-compass"/></svg>Drive the story</button>
+    <button data-show="full"><svg class="solid"><use href="#screen-play"/></svg>Full film <small>{clock(full.duration)}</small></button>
+    <button data-show="short"><svg class="solid"><use href="#screen-play"/></svg>Short film <small>{clock(short.duration)}</small></button>
     <button data-show="explore"><svg><use href="#screen-compass"/></svg>Explore freely</button>
     <button data-show="resume" hidden><svg><use href="#screen-restart"/></svg><span></span></button>
   </div>
@@ -34,7 +35,7 @@ const icons = {
         </select>
       </div>
       <div class="tools">
-        <button data-show="explore" title="Take the wheel" aria-label="Take the wheel"><svg><use href="#screen-compass"/></svg><span>Take the wheel</span></button>
+        <button data-show="drive" title="Take the wheel" aria-label="Take the wheel"><svg><use href="#screen-compass"/></svg><span>Take the wheel</span></button>
         <button data-show="map" title="Map" aria-label="Map"><svg><use href="#screen-map"/></svg><span>Map</span></button>
         <a href="#story" title="Read my story" aria-label="Read my story"><svg><use href="#screen-book"/></svg><span>Read my story</span></a>
       </div>

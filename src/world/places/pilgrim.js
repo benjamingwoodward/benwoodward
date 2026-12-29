@@ -3,6 +3,7 @@
 // time, including when somebody skips ahead or rewinds to see her again.
 import { clay, FIGURE, joint } from './clay.js';
 import { smooth } from './motion.js';
+import { distance } from '../route.js';
 
 const STEP = 0.615,
   SPEED = 1.24,
@@ -420,9 +421,9 @@ export function makeTraveler(world) {
   root.visible = false;
   return (dt) => {
     const film = !!clock.cinema;
-    if (!film && (clock.s < 315 || walked < 4 || walked > LAST + 8)) walked = 38;
+    if (!film && (clock.s < distance(315) || walked < 4 || walked > LAST + 8)) walked = 38;
     if (film) walked = location(clock.cinema, clock.elapsed);
-    else if (clock.s > 350 || car.line === road.lanes.chapel) walked = Math.min(walked + SPEED * dt, LAST);
+    else if (clock.s > distance(350) || car.line === road.lanes.chapel) walked = Math.min(walked + SPEED * dt, LAST);
     root.visible = walked >= 4 && walked <= LAST + 8;
     if (!root.visible) return;
     const d = Math.min(walked, LAST),

@@ -1,5 +1,6 @@
 // The diary: every visit is a small story, with its drive drawn beside it. Whoever only read has the lines that they have read.
 import { COAST, onPaper, ROAD } from "../lib/first-island";
+import short from "../data/island-v2.json";
 import { pointsOf } from "../lib/way";
 import { el, fill, nameOf } from "./dom";
 import { coastOn, roadOn, type Paper } from "./ground";
@@ -16,11 +17,14 @@ const around = (at: Paper) => {
   return [left, top, Math.max(...xs) + EDGE - left, Math.max(...ys) + EDGE - top].map(Math.round).join(" ");
 };
 
-/** The first island had a coast and a road of its own. A drive that was put somewhere else there goes on with a new line. */
-function firstStamp({ kind, trip }: Visit) {
-  const paper = (list: number[]) => Float32Array.from({ length: list.length }, (_, i) => onPaper(list[i & ~1], list[i | 1])[i & 1]), points = kind === "drove" ? pointsOf(trip!.way, true) : [], land = paper(COAST);
+// A saved drive stays with the shoreline, road and coordinate grid it used.
+const oldRoad = short.road.filter((_, i) => i % 3 !== 2).map(v => v / 10);
+const oldCoast = short.coast.map(v => v / 10);
+function earlierStamp({ kind, trip, first }: Visit) {
+  const paper = (list: number[]) => first ? Float32Array.from({ length: list.length }, (_, i) => onPaper(list[i & ~1], list[i | 1])[i & 1]) : Float32Array.from(list);
+  const points = kind === "drove" ? pointsOf(trip!.way, trip!.v) : [], land = paper(first ? COAST : oldCoast);
   const cut = Uint8Array.from(points, ({ x, z }, i) => +(i > 0 && Math.hypot(x - points[i - 1].x, z - points[i - 1].z) > JUMP));
-  return el("svg.stamp", { viewBox: around(land), "aria-hidden": "true" }, el("path.land", { d: `${path(land)}Z` }), el("path.land", { d: path(paper(ROAD)) }), points.length > 1 && el("path.way", { d: path(paper(points.flatMap(({ x, z }) => [x, z])), cut) }));
+  return el("svg.stamp", { viewBox: around(land), "aria-hidden": "true" }, el("path.land", { d: `${path(land)}Z` }), el("path.land", { d: path(paper(first ? ROAD : oldRoad)) }), points.length > 1 && el("path.way", { d: path(paper(points.flatMap(({ x, z }) => [x, z])), cut) }));
 }
 /** The island as small as a stamp, with one drive on it. Or a page as small, with the lines that somebody has read. It stays empty where nothing was recorded. */
 function stamp(visit: Visit, head?: number) {
@@ -28,7 +32,7 @@ function stamp(visit: Visit, head?: number) {
   const page = { viewBox: "-73 -51 146 104", "aria-hidden": "true" };
   if (kind === "unknown") return el("svg.stamp", page);
   if (kind !== "read") {
-    if (visit.first) return firstStamp(visit);
+    if (trip && trip.v < 3) return earlierStamp(visit);
     coast ||= `${path(coastOn(VIEW))}Z`;
     road ||= path(roadOn(VIEW));
     island ||= around(coastOn(VIEW));

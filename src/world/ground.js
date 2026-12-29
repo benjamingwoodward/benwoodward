@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { heightReader } from './unpack.js';
 
-const PARTS = 8;                                       // the shadow draws the ground in so many parts
+const PARTS = 16;                                       // the shadow draws the ground in so many parts
 
 function geometryOf({ position, normal, index }) {
   const geometry = new T.BufferGeometry();
@@ -30,8 +30,9 @@ function partsOf(ground, count) {
  * info: island.json. land: from the background worker, { heights, patches, survey }, see patches.js and look/survey.js.
  * Returns { info, heights, height(x, z), survey, mesh, parts, choose }. The look gives the mesh its material. parts: see partsOf.
  */
-export function makeGround(info, { heights, patches, survey }) {
+export function makeGround(info, { heights, patches, survey }, phone = false) {
   const count = patches.length, shapes = [...patches.map(({ fine }) => fine), ...patches.map(({ rough }) => rough)];
+  if (phone) for (const patch of patches) shapes.push(patch.horizon);
   const sum = name => shapes.reduce((n, shape) => n + shape[name].length, 0);
   const mesh = new T.BatchedMesh(shapes.length, sum('position') / 3, sum('index')), boxes = [];
   mesh.colorTexture = null;                            // three.js asks for a field of this name, and as long as there is none it looks for the shader again in every picture
@@ -46,9 +47,11 @@ export function makeGround(info, { heights, patches, survey }) {
   /** Up to `far` meters from the eye a patch is drawn with all its triangles, from there on with few. hidden(box): nobody sees this one. */
   const choose = (eye, far, hidden = () => false) => {
     for (let i = 0; i < count; i++) {
-      const near = boxes[i].distanceToPoint(eye) < far, seen = !hidden(boxes[i]);
+      const distance = boxes[i].distanceToPoint(eye), near = distance < far, seen = !hidden(boxes[i]);
+      const horizon = phone && !near && distance > 90;
       mesh.setVisibleAt(i, seen && near);
-      mesh.setVisibleAt(count + i, seen && !near);
+      mesh.setVisibleAt(count + i, seen && !near && !horizon);
+      if (phone) mesh.setVisibleAt(2 * count + i, seen && horizon);
     }
   };
   choose(new T.Vector3(), Infinity);

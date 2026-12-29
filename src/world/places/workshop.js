@@ -1,3 +1,5 @@
+import { location } from '../route.js';
+const local = p => location(174, p);
 import { makeParents } from './parents.js';
 // The workshop of the second chapter, see art/chapters/places/workshop.py. That the drawing of the arm gets up, waves, takes the pencil and draws the car is in the model itself,
 // see ../acts.js. Here is what one hears of it, and what answers: the arm waves back at the horn, the welder looks up from the work, the seismometer writes down every hop, and
@@ -27,9 +29,9 @@ const MOMENT = [
 
 /** In front of the garage lies the outline of a car, in chalk. Whoever parks in it for a while sees the car slide apart into all its parts, see ../toys/apart.js. This is what the camera shows then: all of them, and the open garage behind. */
 const OUTLINE = {
-  at: { x: -38.5, z: -120.3 }, r: 3, view: {
-    eye: [-42.2, 11.2, -127.4], look: [-38.2, 7.1, -119.8], lens: 51, then: { eye: [-41.2, 10.3, -127.6], look: [-38.3, 7.2, -119.7], lens: 50, from: 3, to: 13 },
-    tall: { eye: [-42.4, 14.4, -126], look: [-38.4, 8.4, -120.4], lens: 46 },
+  at: { x: local([-38.5, 0, -120.3])[0], z: local([-38.5, 0, -120.3])[2] }, r: 3, view: {
+    eye: local([-42.2, 11.2, -127.4]), look: local([-38.2, 7.1, -119.8]), lens: 51, then: { eye: local([-41.2, 10.3, -127.6]), look: local([-38.3, 7.2, -119.7]), lens: 50, from: 3, to: 13 },
+    tall: { eye: local([-42.4, 14.4, -126]), look: local([-38.4, 8.4, -120.4]), lens: 46 },
   },
 };
 
@@ -64,6 +66,12 @@ export function create(world) {
   const race = actOf('racer'), flight = actOf('plane');
   let rolls = 0, was = racer().clone(), won = clock.s > race.until;
   function run(dt) {
+    // A driver can now approach the garage straight from the harbour.
+    // Roll the little car around the first bend of its own plank track
+    // before the Defender reaches the chalk outline in front of the door.
+    const clear = .34 * (1 - smooth(clamp((away(car, weld) - 9) / 9, 0, 1)));
+    const progress = clamp((clock.s - race.when) / (race.until - race.when), 0, 1);
+    hands.racer.time = progress < clear ? race.seconds * clear : null;
     const now = racer(), goes = now.distanceTo(was) > .01;
     was.copy(now);
     if (goes && (rolls -= dt) <= 0) { rolls = 1; play('roll', { at: now, volume: 1.4, seconds: 1.3 }); }
@@ -83,8 +91,14 @@ export function create(world) {
 
   /* Its light falls out of the window toward the road, and out of the door that stands half open. That is all one sees from the road: whoever comes into the yard finds out who it is. */
   const pane = hand('arc'), falls = ['arc1', 'arc2', 'arc3'].map(id => nearest(spot(id)));
+  // Low enough to let the wooden car out, but the Defender needs the
+  // shutter fully raised. The welder and hoist occupy the back of the bay.
+  const sill = door().clone();
+  const shutter = world.solids.add({ at: [sill.x, sill.y - 1, sill.z], w: .2, d: 4.7, h: 2.6, m: 'metal', place: place.name });
+  world.solids.add({ at: [sill.x + 4.9, sill.y - 1, sill.z], w: 4.6, d: 6.7, h: 2.2, m: 'metal', place: place.name });
   let opened = finds.open('garage') ? Infinity : -1;
   function lifts(dt) {
+    shutter.off = door().y > sill.y + 1.24;
     if (opened < 0) return;
     opened += dt;
     hands.door.time = ROLLS + (calm ? 9 : opened);

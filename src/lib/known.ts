@@ -6,7 +6,7 @@ import type { AstroCookies } from "astro";
 import { SESSION_COOKIE, sameSecret, sessionToken, visitsSecret } from "./auth";
 import { clientIp } from "./visitor";
 import { readTotals, readVisits, type Totals, type Visit } from "./visits";
-import { POINT, pointsOf, toText } from "./way";
+import { POINT, pointsOf, toText, type IslandVersion } from "./way";
 
 export const PRIVATE = { "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" };
 
@@ -19,13 +19,13 @@ export async function isBen(cookies: AstroCookies) {
 // An answer cannot be larger than 4.5 MB on Vercel, and the page should open quickly on a phone. A long drive has 7 KB.
 const PLENTY = 900_000;                                // characters for the newest drives
 const FEW = 120;                                       // points for each of the older ones, when there are more than that
-function lighter(way: string) {
-  const points = pointsOf(way), every = Math.ceil(points.length / FEW);
+function lighter(way: string, v: IslandVersion) {
+  const points = pointsOf(way, v), every = Math.ceil(points.length / FEW);
   let text = "", seconds = 0;
   points.forEach(({ x, z, t }, i) => {
     seconds += t;
     if (i % every && i < points.length - 1) return;
-    text += toText(x, z, seconds);
+    text += toText(x, z, seconds, v);
     seconds = 0;
   });
   return text;
@@ -49,7 +49,7 @@ export async function lookUp(limit: number, headers: Headers): Promise<Known> {
     const way = row.trip?.way;
     if (!way) return row;
     room -= way.length;
-    return room > 0 || way.length <= FEW * POINT ? row : { ...row, trip: { ...row.trip!, way: lighter(way) } };
+    return room > 0 || way.length <= FEW * POINT ? row : { ...row, trip: { ...row.trip!, way: lighter(way, row.trip!.v) } };
   });
   return { now: Date.now(), own: clientIp(headers), rows, totals };
 }

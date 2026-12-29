@@ -117,7 +117,7 @@ function scaled(letter, rest, k, w, h) {
 
 // ---------------------------------------------------------------- the island from above, for the paper and for the way of a visitor
 
-const SIDES = [-170, 170], COAST = .25, LEVEL = 6, FEWER = 2;                          // meters: the part of the island that is drawn, how high the coast lies, and from one line of equal height to the next. Of so many points of the ground one is asked
+const SIDES = [-320, 320], COAST = .25, LEVEL = 6, FEWER = 2;                          // meters: the part of the island that is drawn, how high the coast lies, and from one line of equal height to the next. Of so many points of the ground one is asked
 const { n, size } = island, meter = size / n, wide = size / 2;
 const linesAt = (level, slack, least) => contour((i, j) => land.heights[j * FEWER * n + i * FEWER], n / FEWER, n / FEWER, level)
   .map(line => line.map(([i, j]) => [(i * FEWER + .5) * meter - wide, wide - (j * FEWER + .5) * meter])).filter(([p]) => p.every(v => v > SIDES[0] && v < SIDES[1])).filter(line => lengthOf(line) > least).map(line => simplify(line, slack));

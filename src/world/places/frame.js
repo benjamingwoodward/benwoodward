@@ -7,12 +7,16 @@ const BACK = .7;                                       // m/s: so gently it turn
 
 export function create({ car, place, hand }) {
   const wood = hand('woodcar'), { elements } = place.nodes.woodcar.matrixWorld;
+  const axle = place.nodes.woodcar_f.matrixWorld.elements;
   let aside = 0;
   return {
     tick(dt) {
       const x = elements[12] - wood.by.x - car.x, z = elements[14] - wood.by.z - car.z, cos = Math.cos(car.yaw), sin = Math.sin(car.yaw);              // where it would be by itself
       const beside = 1 - smooth(...LONG, Math.abs(x * sin + z * cos));
-      aside = Math.max(beside * (WIDE - (x * cos - z * sin)), aside - BACK * dt, 0);
+      // At reading speed the wooden car can turn before we're past it.
+      // Keep the front wheel clear, including the next step of its turn.
+      const corner = Math.abs((axle[12] - elements[12]) * cos - (axle[14] - elements[14]) * sin);
+      aside = Math.max(beside * (WIDE + 2.4 * corner - (x * cos - z * sin)), aside - BACK * dt, 0);
       wood.by.set(cos * aside, 0, -sin * aside);
     },
   };

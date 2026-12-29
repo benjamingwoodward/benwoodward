@@ -1,3 +1,5 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(718, p);
 import { afterHours } from './after-hours.js';
 // The fork of the sixth chapter, see art/chapters/places/crossroads.py: a campus, a desk at the edge of the plateau with a notebook on it, and a construction site that nobody has given a name yet.
 // What happens by itself is in the model, see ../acts.js: the sheets on the site fall, and Pureflow stands there. Here is what one hears of it, and what answers: the pages, which come back to
@@ -6,16 +8,16 @@ import * as T from 'three';
 import { findOf, standOf } from '../../data/finds.ts';
 import { facing, lineOf, smooth, wrap } from './motion.js';
 
-const RING = 'crossroads', SITE = 749, RACES = 7, RACE = 7.5;                                   // the chapter, the road meter where the site shows what it is, and the seconds after the stop in which the wooden car rolls by
-const DECIDES = 10.4, PASSED = 742, BEAT = .5;         // from this second after the stop on the sign without a name blinks, up to this road meter, on and off for so many seconds
+const RING = 'crossroads', SITE = roadMeter(749), RACES = 7, RACE = 7.5;                                   // the chapter, the road meter where the site shows what it is, and the seconds after the stop in which the wooden car rolls by
+const DECIDES = 10.4, PASSED = roadMeter(742), BEAT = .5;         // from this second after the stop on the sign without a name blinks, up to this road meter, on and off for so many seconds
 const { at: DESK } = standOf('notebook'), LETS = 14;                                                          // where the notebook lies, and from how far away the pages get up again
 const COMES = 2, LATER = .55;                          // seconds that a page needs to come back, and how much later than the first one the second does
 const BOW = 1.1, OVER = 2.4, LIES = .7;                // meters that it rises on its way, how many more over a car that stands right at the desk, and from which share of the way on it comes down from there
-const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]];                                    // x, height and z of the two open pages
-const SLAPS = [687, 706], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
+const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]].map(local);                                    // x, height and z of the two open pages
+const SLAPS = [roadMeter(687), roadMeter(706)], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
 const PASSES = { from: 20, beside: 5, until: 17, turns: 9 }, HALF = [1, 2.4], RACER = 1.4;      // meters: how far behind the Defender the wooden car moves over, how far it stays there, and when it is back; half the Defender; half the wooden car and the gap between the two
-const LEADS = { from: 676, until: 692, ahead: 24, fast: 13, joins: 2 };                          // the road meters between which it leads somebody, how many meters ahead, m/s, and the seconds in which it goes back to its own way
-const PARKS = { at: [-30.4, 21.27, 127.9], ax: [.928, 0, -.371] };                              // where it stands in the end
+const LEADS = { from: roadMeter(676), until: roadMeter(692), ahead: 24, fast: 13, joins: 2 };                          // the road meters between which it leads somebody, how many meters ahead, m/s, and the seconds in which it goes back to its own way
+const PARKS = { at: local([-30.4, 21.27, 127.9]), ax: [.928, 0, -.371] };                              // where it stands in the end
 const SHUT = 1.62, CLAPS = .4, HEARS = 40;             // radians: the tailgate; seconds between two books; meters from which the crane hears the horn
 const RAD = Math.PI / 180;
 
@@ -89,7 +91,7 @@ export function create(world) {
     say(findOf('notebook').words, { aside: true, hold: 4 });
   }
   /** From further away a touch is enough. */
-  function opens() { chase.watch({ at: [-3.3, 22.6, 79.9], look: [-6.9, 20.9, 76.9], lens: 42, seconds: 6 }); reads(); }
+  function opens() { chase.watch({ at: local([-3.3, 22.6, 79.9]), look: local([-6.9, 20.9, 76.9]), lens: 42, seconds: 6 }); reads(); }
 
   // ---------------------------------------------------------------- the two signs
 
@@ -97,7 +99,7 @@ export function create(world) {
   let blink = 0;
   /** The lamp over an arrow blinks along with the car. When the decision has been made, the road without a name says once more where it is. */
   function points(dt) {
-    const decided = time() > DECIDES && clock.s < PASSED && clock.s > 700 && !car.fork && !car.signal, near = car.fork?.name === 'wallstreet' || car.line === road.lanes.wallstreet;
+    const decided = time() > DECIDES && clock.s < PASSED && clock.s > roadMeter(700) && !car.fork && !car.signal, near = car.fork?.name === 'wallstreet' || car.line === road.lanes.wallstreet;
     blink = decided ? blink + dt : 0;
     winks[1].level = near && car.signal === 1 ? 1 : 0;
     winks[-1].level = decided && (calm || Math.floor(blink / BEAT) % 2 === 0) ? 1 : 0;
@@ -138,14 +140,14 @@ export function create(world) {
   }
 
   /* Whoever has come through the first five chapters without leaving the road once meets it sooner. It drives ahead of them, turns in where the notebook lies, and waits there. Once in a visit, and nobody is told why. */
-  const yaw0 = facing(...[0, 1].map(i => ({ x: start[i][0], z: -start[i][1] }))), toDesk = [[-1.2, 84.1], [-4.3, 83.3], [-5.9, 81.9]];
+  const yaw0 = facing(...[0, 1].map(i => ({ x: start[i][0], z: -start[i][1] }))), toDesk = [[-1.2, 84.1], [-4.3, 83.3], [-5.9, 81.9]].map(([x,z]) => { const [a,,b] = local([x,0,z]); return [a,b]; });
   let led = calm, lead = null;
   function leads(dt) {
     if (!lead) {
       if (led || !finds.none || car.line !== road || car.s < LEADS.from || car.s > LEADS.until || car.speed < 3 || time() >= 0) return;
       led = true;
       const s = car.s + LEADS.ahead, points = [];
-      for (let m = s; m < 703; m += 3) { const { x, z } = road.at(m, 1.2); points.push([x, z]); }
+      for (let m = s; m < roadMeter(703); m += 3) { const { x, z } = road.at(m, 1.2); points.push([x, z]); }
       const way = lineOf([...points, ...toDesk].map(([x, z]) => [x, -z, stage.ground.height(x, z) + .06]));
       lead = { way, s, d: 0, speed: 0, beat: 0, at: new T.Vector3(), next: new T.Vector3(), origin: new T.Vector3(start[0][0], start[0][2], -start[0][1]), gone: 0 };
       play('toot', { at: way.at(0, lead.at), volume: .7, pitch: 1.2 });
@@ -186,7 +188,7 @@ export function create(world) {
   const flaps = () => reply('gate', .5, u => { const goes = shut ? 1 - smooth(0, .55, u) + .10 * hump((u - .55) / .45) : smooth(0, .8, u); gate.turn.x = -SHUT * goes; if (u === 1) shut = !shut; })
     && (bed ??= at('gate'), shut ? [.27, .48].forEach((late, i) => later(late, () => play('thud', { at: bed, volume: i ? .3 : .7, pitch: 1.3 }))) : later(.38, () => { play('thud', { at: bed, volume: .5, pitch: 1.5 }); play('latch', { at: bed, volume: .8, pitch: .8 }); }));
 
-  const books = [0, 1, 2, 3].map(i => ({ hand: hand(`book${i}`), at: at(`book${i}`) })), room = new T.Vector3(-3.8, 22.2, 103.1), bulb = nearest(room);
+  const books = [0, 1, 2, 3].map(i => ({ hand: hand(`book${i}`), at: at(`book${i}`) })), room = new T.Vector3(...local([-3.8, 22.2, 103.1])), bulb = nearest(room);
   let closed = false;
   /** Four textbooks fall shut, one after the other, and then only the laptop is on. Or they open again. */
   function studies() {
@@ -196,15 +198,15 @@ export function create(world) {
       bulb.level = closed ? mix(.25, 1, u) : mix(1, .25, smooth(.8, 1, u));
       if (u === 1) closed = !closed;
     })) return;
-    chase.watch({ at: [-2.6, 22.9, 99.2], look: [-4.1, 21.7, 103.2], lens: 40, seconds: all + 2.6 });
+    chase.watch({ at: local([-2.6, 22.9, 99.2]), look: local([-4.1, 21.7, 103.2]), lens: 40, seconds: all + 2.6 });
     books.forEach(({ at }, i) => later(i * CLAPS + (closed ? .1 : .42), () => play(closed ? 'pages' : 'thud', { at, volume: closed ? .5 : .6, pitch: 1.3 - i * .06 })));
     if (!closed) later(all, () => play('latch', { at: room, volume: .6, pitch: 1.3 }));
   }
-  const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(x, h, -y), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
+  const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(...local([x, h, -y])), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
 
   return {
     things: [
-      thing(DESK.x, 20.7, -DESK.z, 1.5, opens), { at: room, r: 2.2, touch: studies }, thing(6.7, 21.6, -100.6, 2.6, flaps), thing(-26.6, 21.8, -129.6, 1.1, steps), thing(.6, 31, -105.6, 2, tap('bell', .7, 1.3)),
+      { at: DESK_AT, r: 1.5, touch: opens }, { at: room, r: 2.2, touch: studies }, thing(6.7, 21.6, -100.6, 2.6, flaps), thing(-26.6, 21.8, -129.6, 1.1, steps), thing(.6, 31, -105.6, 2, tap('bell', .7, 1.3)),
       thing(-27.6, 23.5, -81.9, 2, tap('clack', .6, .8)), thing(-26.4, 23.5, -95.6, 2, tap('clack', .6, .8)),
     ],
     touch: { sheet: id => play('rustle', { at: at(id), volume: .9 }), book: studies, gate: flaps, jib: swings, guard: steps, name: () => play('ding', { at: name, volume: .9 }), 'v_racer v_wheels': () => play('toot', { at: at('v_racer'), pitch: 1.2 }) },

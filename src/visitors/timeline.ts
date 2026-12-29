@@ -3,7 +3,7 @@
 import { el, letters } from "./dom";
 import { between, headAt } from "./drive";
 import { hourName, long } from "./tell";
-import { DAY, placeOfReader, roadOf, SPANS, stops, TOP, type Pick, type Visit } from "./visit";
+import { DAY, placeOfReader, progressOf, roadOf, SPANS, stops, TOP, type Pick, type Visit } from "./visit";
 
 const LOW = 7, HIGH = 46, FLOOR = 54; // pixels: a visit without a drive, one to the top, and where the line lies
 const LONG = 10 * 60e3; // milliseconds. As long as nobody has driven, the strokes tell how long they stayed, and this is as high as they get
@@ -46,7 +46,7 @@ export const reachOf = ({ span, from, to }: Pick, oldest: number, now: number): 
 
 export function drawVisits(box: HTMLElement, visits: Visit[], [from, to]: [number, number], now: number, { open, mean }: { open: (visit: Visit) => void; mean: (visit: Visit | null, x: number, y: number) => void }) {
   const width = box.clientWidth, x = (ts: number) => (ts - from) / (to - from) * width, crisp = (value: number) => Math.min(Math.max(Math.round(value - .5) + .5, .5), width - .5);
-  const drives = visits.some(({ kind }) => kind === "drove"), high = ({ kind, trip, duration, first }: Visit) => kind === "drove" ? Math.max(FLOOR - climb(trip!.far ?? 0, roadOf(first)[TOP].s), LOW + 3) : drives ? LOW : LOW + (HIGH - LOW) * Math.sqrt(Math.min((duration ?? 0) / LONG, 1)), path = (some: Visit[]) => some.map(visit => `M${crisp(x(visit.ts))} ${FLOOR}v${-high(visit).toFixed(1)}`).join("");
+  const drives = visits.some(({ kind }) => kind === "drove"), high = ({ kind, trip, duration, first }: Visit) => kind === "drove" ? Math.max(FLOOR - climb(progressOf(trip), roadOf(first)[TOP].s), LOW + 3) : drives ? LOW : LOW + (HIGH - LOW) * Math.sqrt(Math.min((duration ?? 0) / LONG, 1)), path = (some: Visit[]) => some.map(visit => `M${crisp(x(visit.ts))} ${FLOOR}v${-high(visit).toFixed(1)}`).join("");
   const texts = labels(from, to, width), { parts, cursor } = twice(width, [el("path.was", { d: path(visits.filter(({ kind, here }) => kind !== "drove" && !here)) }), el("path", { d: path(visits.filter(({ kind, here }) => kind === "drove" && !here)) }), el("path.is", { d: path(visits.filter(({ here }) => here)) })]);
   box.replaceChildren(el("svg", { "aria-hidden": "true" }, ...parts, el("path.base", { d: `M0 ${FLOOR + .5}H${width}${texts.map(([ts]) => `M${crisp(x(ts))} ${FLOOR}v5`).join("")}` }), ...words(texts.map(([ts, text]) => [x(ts), text]), width, to === now ? "now" : "")));
   const near = (event: MouseEvent) => {

@@ -112,6 +112,7 @@ export function person(
     hands = [],
     elbows = [],
     collar = true,
+    walking = false,
   },
 ) {
   const root = joint(parent, ...at, yaw);
@@ -209,15 +210,23 @@ export function person(
     );
     return { joint: arm, hand: joint(arm, ...palm) };
   });
+  const legs = [];
   for (const s of sides) {
     const hip = [s * 0.084, hips, 0],
       knee = [s * 0.114, 0.45, seated ? 0.387 : 0.009],
       ankle = [s * 0.135, 0.085, seated ? 0.458 : 0.002];
-    b.shaft(hip, knee, 0.091, pants, 0.074, 10);
-    b.ball(knee, 0.075, pants);
-    b.shaft(knee, ankle, 0.071, pants, 0.057, 10);
+    let upper = b, lower = b;
+    if (walking) {
+      const thigh = joint(root, 0, hips), shin = joint(thigh, 0, knee[1] - hips);
+      upper = part(joint(thigh, 0, -hips), FIGURE);
+      lower = part(joint(shin, 0, -knee[1]), FIGURE);
+      legs.push({ thigh, shin, side:s });
+    }
+    upper.shaft(hip, knee, 0.091, pants, 0.074, 10);
+    upper.ball(knee, 0.075, pants);
+    lower.shaft(knee, ankle, 0.071, pants, 0.057, 10);
     const [x, , z] = ankle;
-    b.loft(
+    lower.loft(
       [
         [0.004, 0.065, 0.135],
         [0.024, 0.067, 0.136],
@@ -226,7 +235,7 @@ export function person(
       10,
       [x, 0, z + 0.056],
     );
-    b.loft(
+    lower.loft(
       [
         [0.024, 0.069, 0.136, -0.056],
         [0.069, 0.067, 0.136, -0.056],
@@ -238,7 +247,7 @@ export function person(
       [x, 0, z],
     );
   }
-  return { root, head, arms };
+  return { root, head, arms, legs };
 }
 
 /** A stoneware mug, with a half-full dark surface and the handle facing a hand. */

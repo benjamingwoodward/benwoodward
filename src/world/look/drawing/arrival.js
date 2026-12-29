@@ -11,8 +11,8 @@ const COMES = 25, LEAVES = 70;                         // meters per second
 const LAST = 2.625;                                    // seconds until the last drop at a spot has landed
 const DRIES = 1.6, PEELS = 4;                         // how much faster the paint goes than it comes: when the car is far away, and where somebody rubs it out
 const WAVE = 1.05;                                     // seconds that the wave at the end needs to the edge of the map
-const TIDE = 2.6, HALFWAY = 160, QUAY = [-104, -126];  // seconds in which the water gets its paint, from the quay of the first cities out to the horizon. So many meters from there it begins after a quarter of them, and at the horizon after half. QUAY: x and z of the harbor
-const FARTHEST = 330;                                  // meters: further than anything on the map, and than anything on land from any other place on it
+const TIDE = 2.6, HALFWAY = 160, QUAY = [-177.75, -246];  // seconds in which the water gets its paint, from the quay of the first cities out to the horizon. So many meters from there it begins after a quarter of them, and at the horizon after half. QUAY: x and z of the harbor
+const FARTHEST = 700;                                  // meters: further than anything on the map, and than anything on land from any other place on it
 const SPACING = .5;                                    // meters between two points of the road
 const JUMP = 12;                                       // meters: a car that moves further than this between two frames was put somewhere else
 const BESIDE = 20;                                     // meters around the car that are painted in any case, whenever the road comes there
@@ -78,11 +78,33 @@ float flooded(vec3 P) {
 
 /** The meter of a road that is closest to (x, z), as a function. */
 function meterOn(road) {
-  const points = Float64Array.from(road.filter((_, i) => i % 4 === 0).flatMap(([x, z]) => [x, z]));
-  return (x, z) => {
-    let best = 0, least = Infinity;
-    for (let i = 0; i < points.length; i += 2) { const d = (points[i] - x) ** 2 + (points[i + 1] - z) ** 2; if (d < least) { least = d; best = i; } }
-    return best * 2 * SPACING;
+  const points = road.filter((_, i) => i % 4 === 0), sections = [];
+  // Each group covers at most 32 m along the road. Rule out whole groups
+  // before comparing samples, preserving the first match at a crossing.
+  for (let start = 0; start < points.length; start += 16) {
+    const chunk = points.slice(start, start + 16), xs = chunk.map(p => p[0]), zs = chunk.map(p => p[1]);
+    sections.push({ start, end: start + chunk.length, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...zs), bottom: Math.max(...zs) });
+  }
+  let last = 0;
+  return (x, z, high = Infinity, radius = Infinity, fallback = 0) => {
+    let best = -1, least = radius * radius;
+    if (high === Infinity) {
+      // Neighbouring cells usually share the same few road samples.
+      const p = points[last];
+      least = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+      best = last;
+    }
+    for (const group of sections) {
+      const u = Math.max(0, group.left - x, x - group.right), v = Math.max(0, group.top - z, z - group.bottom);
+      if (u * u + v * v > least) continue;
+      for (let i = group.start; i < group.end; i++) {
+        const p = points[i], d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+        if ((d < least || d === least && i < best) && p[2] < high) { least = d; best = i; }
+      }
+    }
+    if (best < 0) return fallback;
+    last = best;
+    return best * 4 * SPACING;
   };
 }
 
@@ -108,8 +130,7 @@ export function cellsOf(height, roads, houses = [], size = 160) {
   for (let i = 0; i < COUNT; i++) {
     if (kind[i] === SEA || points[Math.min(Math.round(meters[i] / ofPoint), points.length - 1)][2] < heights[i] + ABOVE) continue;
     const x = xOf(i), z = zOf(i), most = heights[i] + RISES;
-    let least = SEEN * SEEN;
-    for (let k = 0; k < points.length; k++) { const at = points[k], far = (at[0] - x) ** 2 + (at[1] - z) ** 2; if (far < least && at[2] < most) { least = far; meters[i] = k * ofPoint; } }
+    meters[i] = meterAt(x, z, most, SEEN, meters[i]);
   }
   for (let i = CELLS; i < COUNT - CELLS; i++) {
     if (Math.max(Math.abs(heights[i + 1] - heights[i - 1]), Math.abs(heights[i + CELLS] - heights[i - CELLS])) < STEEP * 2 * STEP) continue;

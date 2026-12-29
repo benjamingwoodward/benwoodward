@@ -57,6 +57,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   let over = 0, risen = false;                         // for how many seconds the drive has been over, and whether the camera has left the last ring
   let told = null, toldFor = 0, knows = false;         // the hint that shows, and for how long already; the visitor has driven some way, so they know how
   let rolled = 0, urged = 0;                           // how far the mouse wheel has been turned; when somebody has tapped in this flight
+  let retake = false;
   let alone = false;                                   // the car drives by itself, or will as soon as it has landed
   let flown = false, greeted = 0;                      // the camera has come down to the car once in this visit; how many of the first words have been said
   let clear = false, finished = null, earned = false;  // nothing covers the island any more; it is painted all over (null: nowhere); it has been once, and then it stays like that for the rest of the visit
@@ -149,8 +150,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       brighten();
       if (hidden) { island.look.arrive('done'); island.look.shade(shade, true); island.cut(); }
       greet(opening.length);
+      if (retake) { retake = false; movie.takeWheel(); }
       if (alone) island.auto.start();
-      else if (leaves && !ended) {
+      else if (!movie.guided && leaves && !ended) {
         const path = location.hash.split('/')[1];
         if (path === 'full' || path === 'short') movie.start(path);
         else if (island.at.s < START + HOME || (!path && movie.hasProgress)) movie.choose();
@@ -208,11 +210,12 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     }
     if (state === 'loading') return;
     if (!clear) return hud.wish(`jump ${id}`);
+    retake = movie.guided;
     const { auto, camera, car, overview } = island, air = inAir();
     auto.stop();
     arrival.leave();
     const off = finds.find(find => find.id === id), chapter = story.find(chapter => chapter.id === (off?.chapter ?? id));          // a place off the road: to the road beside it
-    island.goTo(chapter, home ? START : off && island.road.nearest(off.at[0], off.at[2], chapter.s).s);
+    island.goTo(chapter, home ? START : off ? island.road.nearest(off.at[0], off.at[2], chapter.s).s : retake ? chapter.from : undefined);
     beats.clear();
     fly(air ? down(overview.view, car) : across(shotOf(camera), car), itself);
   }
@@ -271,7 +274,8 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   function goOn() {
     if (state !== 'drive') return false;
     if (movie.playing) { movie.toggle(); return true; }
-    if (movie.choosing) { movie.start('full'); return true; }
+    if (movie.choosing) { movie.takeWheel(); return true; }
+    if (movie.guided && movie.interrupt()) return true;
     const { auto, chase } = island;
     if (island.life.onward()) return true;
     if (auto.active) { if (auto.waits && chase.there) auto.goOn(); return true; }
@@ -297,7 +301,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   /** Everything has been said at the last ring, or somebody has seen enough. Its view stays with the last words, and the sun rises. */
   function finish() {
     tell(null);
-    if (movie.playing) movie.leave(false);
+    if (movie.guided || movie.playing) movie.leave(false);
     island.auto.stop();
     arrival.leave();
     island.hold(summit);
@@ -374,13 +378,14 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   });
 
   input.on('go', () => {
-    if (movie.playing || movie.choosing) movie.leave();
+    if (movie.playing || movie.choosing) movie.takeWheel();
     if (state === 'end' && !risen) return stay();
     hud.map(false);
     skip();
   });
   input.on('hop', () => !TAPS.includes(input.kind) && (skip() || state === 'island' && begin()));
   input.on('enter', () => skip() || state === 'island' && begin() || goOn());
+  input.on('interrupt', () => movie.guided && movie.interrupt());
   input.on('tap', tap);
   input.on('held', () => (state === 'fly' ? urge() : goOn()));
   input.on('point', (x, y) => touch?.point(x, y));
@@ -432,7 +437,11 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       sound.music.reach([...tale.reached]);
       letDrive(false);
       island.finds.on('stamp', find => { hud.found(find); if (!find.quiet) sound.play('stamp'); });
-      island.auto.on('start', () => { if (movie.choosing || movie.playing) movie.leave(false); letDrive(true); tell('auto'); });
+      island.auto.on('start', () => {
+        if (movie.choosing || movie.playing || (!movie.guided && island.at.s < START + HOME)) movie.takeWheel();
+        letDrive(true);
+        tell('auto');
+      });
       island.auto.on('stop', () => letDrive(false));
       if (state === 'loading') { island.look.rise.lie(); island.stage.complete.then(whole); return; }                  // also when the graphics card was away for a moment: the island that is there now counts
       island.look.finish?.();                          // the drawing was complete already
@@ -454,20 +463,23 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     update(dt) {
       const { stick } = input, { width, height } = screen, { chase, car, overview, camera } = island;
       if (inAir() && stick && pulls(stick)) begin();
-      const wishes = toWheels(input.read()), hands = state === 'end' ? NOTHING : arrival.hands(wishes), moves = hands.gas > .1 || hands.brake > .1;
+      const wishes = toWheels(input.read());
+      const hands = state === 'end' ? NOTHING : movie.guided ? wishes : arrival.hands(wishes);
+      const moves = hands.gas > .1 || hands.brake > .1;
       acts = moves || Math.abs(hands.steer) > .1;
       island.auto.talks = beats.waits;
       island.reads = id => !arrival.hurries && beats.early(id);
-      if (acts && (movie.choosing || movie.playing)) movie.leave();
-      const reel = movie.advance(dt);
+      if (acts && (movie.choosing || movie.playing)) movie.takeWheel();
+      const reel = movie.advance(dt, hands), view = reel ?? movie.view;
       if (reel) dt = reel.dt;
+      else if (movie.guided && movie.paused) dt = 0;
       island.move(dt, hands, reading, reel);
       const { at, auto } = island, now = ageAt(at.s), air = inAir();
 
       if (state === 'drive') {
         tale.update(at);
         if (!reel && !movie.choosing) {
-          arrival.update(dt, reading);
+          if (!movie.guided) arrival.update(dt, reading);
           giveHints(dt, moves);
         }
       }
@@ -477,10 +489,10 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
         if (t > seconds - LEAVES) hud.lands();                                     // and after it only the car
       }
       hud.rests(arrival.holds && chase.there > 0 && tale.current !== summit && !auto.active);
-      if (!reel) beats.update(state === 'end' ? 0 : dt, at, { quiet: state !== 'drive' && !(state === 'fly' && greeted) || reading, auto: auto.active, speed: Math.abs(car.speed) });
+      if (!reel && !movie.guided) beats.update(state === 'end' ? 0 : dt, at, { quiet: state !== 'drive' && !(state === 'fly' && greeted) || reading, auto: auto.active, speed: Math.abs(car.speed) });
       hud.replies.update();
       if (movie.over) finish();
-      if (!reel && state === 'drive' && !reading && !island.finds.here && (beats.done || arrival.enough)) finish();                        // whoever stands at the telescope or on the bridge by then may stay there
+      if (!reel && !movie.guided && state === 'drive' && !reading && !island.finds.here && (beats.done || arrival.enough)) finish();                        // whoever stands at the telescope or on the bridge by then may stay there
       if (state === 'end' && (over += dt) > STAYS && !risen) rise();
       if (state === 'end' && over > (calm ? STAYS : DRAWS)) island.look.next();
 
@@ -493,7 +505,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       const fitting = (fits -= dt) > 0;
       if (fitting && air) chase.cut();
       if (fitting || air && !clear) chase.fit();       // under the drawing the island lies exactly where that shows it
-      island.follow(dt, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active || !!reel, air, shot: reel?.pose, cut: reel?.cut }));
+      island.follow(dt, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active || !!reel, air, shot: view?.pose, cut: view?.cut }));
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
       if (clear && finished === null && island.look.rise.stands) paint();

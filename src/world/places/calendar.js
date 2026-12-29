@@ -1,10 +1,12 @@
+import { location } from '../route.js';
+const local = p => location(1084, p);
 // A cutaway just before the empty stretch of highway. There is one phone
 // call going on here, in the same yellow lamplight as the billboard ahead.
 import { clay, joint, lit, steel, wood } from './clay.js';
 import { books, chair, cup, person } from './neighbors.js';
 import { smooth } from './motion.js';
 
-const BASE = [99.4, 29.86, 60.05],
+const BASE = local([99.4, 29.86, 60.05]),
   TURN = Math.PI / 2;
 const oak = wood('#c78e5c'),
   dark = wood('#694433'),

@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The lift of the fifth chapter, and the run down from its top. Two chairs go round and round. Whoever stops in the orange ring at the valley station is lifted by the roof, car and all,
 // and set down on the ledge beside the camp. From there the snow run leads back to the road: little grip, five flags, a snowboarder ahead, and at its foot the car comes to a stop as a snowboard does.
 import * as T from 'three';
@@ -10,8 +11,8 @@ const TAKES = 1, LIFTS = 1.3, RIDES = 7.6, SETS = 1.4, HIGH = 1.55, BACK = 7;   
 const LETS = 3;                                        // in the last so many seconds, a pedal lets the car drop into the snow
 const ROUND = 48;                                      // seconds of a chair for once around
 const EASY = { grip: .8, brisk: 1.5 }, FLAGS = [9, 17, 25, 33, 41], ASIDE = 2.4, NEAR = 3.4;                          // on the run: how the car is, see mood in ../drive.js, the flags in meters from the top and from the middle, and how close counts
-const FOOT = 7, STOPS = 1.5, TO = 543.5, LANE = 1.1;   // meters before the end of the run where the car begins to turn, the seconds that takes, and the road meter where it then stands
-const BRIDGE = 497, WAITS_AT = 12, GOES = 11;          // the snowboarder: the road meter where one sees the rider for the first time, how many meters down the run the rider waits, and how near somebody has to come until the ride begins,
+const FOOT = 7, STOPS = 1.5, TO = roadMeter(543.5), LANE = 1.1;   // meters before the end of the run where the car begins to turn, the seconds that takes, and the road meter where it then stands
+const BRIDGE = roadMeter(497), WAITS_AT = 12, GOES = 11;          // the snowboarder: the road meter where one sees the rider for the first time, how many meters down the run the rider waits, and how near somebody has to come until the ride begins,
 const LEAD = 7.5, LEFT = 2.6, SIDE = -1.55, PACE = 6.4, CARVES = .37;                                 // how many meters the rider keeps ahead of a car and to its left, the waiting place beside the middle, the own pace in m/s, and how closely the turns follow each other
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, soft = t => smooth(0, 1, t);

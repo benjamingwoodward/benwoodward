@@ -1,13 +1,15 @@
 // How this painting is mixed: from the light that arrives on a surface to a color on the palette.
 // A painter does not add up light. They decide whether a spot belongs to the warm family or to the cool one, and mix for that.
 import * as T from 'three';
+import { location } from '../route.js';
+const [cityX, , cityZ] = location(1206, [0, 0, 0]);
 import { POWER, powerUniforms } from './power.js';
 
 const EXPOSURE = 1.5, PAPER = [.010, .009, .020];      // PAPER lies under every color that `tone` mixes, so that no black is empty
 
 /** awake() of the shaders below, for whoever counts in JavaScript: 1 where the lamps of the city are on. wake: uWake. */
 export const awakeAt = ({ x: line, y: edge, z: asleep, w: north }, { x, y, z }) => (
-  !asleep || x > line || z > north || x < -47.5 || y < 31 || z < -81 || y > 41.4 && x < -26.5 ? 1 : 1 - asleep * Math.min((line - x) / edge, 1));
+  !asleep || x > line || z > north || x < cityX - 47.5 || y < 31 || z < cityZ - 81 || y > 41.4 && x < cityX - 26.5 ? 1 : 1 - asleep * Math.min((line - x) / edge, 1));
 
 /** A color as it should look in the finished picture, turned back into light: the opposite of `tone` below. */
 export function pigment(hex) {
@@ -102,7 +104,7 @@ vec3 lamplight(vec3 lamp) { vec3 c = lamp * lamp * 6. * uLamp; return c * mix(.6
    uWake: how far west the light has come, in how many meters it goes from bright to dark, how deep the sleep is beyond that (0: nobody sleeps), and which line it does not cross to the south.
    One window high up in the large gable is always lit. */
 float awake(vec3 P) {
-  if (uWake.z == 0. || P.x > uWake.x || P.z > uWake.w || P.x < -47.5 || P.y < 31. || P.z < -81. || P.y > 41.4 && P.x < -26.5) return 1.;
+  if (uWake.z == 0. || P.x > uWake.x || P.z > uWake.w || P.x < ${(cityX-47.5).toFixed(2)} || P.y < 31. || P.z < ${(cityZ-81).toFixed(2)} || P.y > 41.4 && P.x < ${(cityX-26.5).toFixed(2)}) return 1.;
   return 1. - uWake.z * min((uWake.x - P.x) / uWake.y, 1.);
 }
 /* How much brighter than usual the lamps around P burn at this moment: more than 1, or less where they are not on yet. */

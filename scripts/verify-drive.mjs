@@ -1,11 +1,12 @@
 // Drives the whole island by itself: with "Drive for me", with less motion, with one key held down, all the way back, into every side road, to every place beside the road, and over the map.
-// The car must never be stuck or be held for good, nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can and nothing is drawn, so a ride of five minutes takes half a minute.
+// The car must never be stuck or be held for good, nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can. No frames are rendered during the 14:30 drive.
 //   npm run build && npm run test:drive            npm run test:drive -- roads map: only these parts, see PARTS
 //   CHROMIUM_PATH, SITE: see island.mjs, a running site leaves out the part "late". QA_OUTPUT=folder: a picture of every place where something went wrong.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chapters } from "../src/data/chapters.ts";
+import { full, moments } from "../src/world/voyage/storyboard.js";
 import { finds } from "../src/data/finds.ts";
 import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { openSite } from "./island.mjs";
@@ -41,12 +42,12 @@ const drawsNothing = () => {
 };
 
 /** Watches a ride and writes down what happens on it, and holds the keys. */
-const watch = ({ island }) => {
+const watch = ({ island, visit }) => {
   const { car, drive, road, acts } = island, { hand } = window, line = document.querySelector(".hud .beat"), boxes = new Map(), down = new Set();
   const Matrix = car.matrix?.constructor ?? acts.places[0].parts[0].node.matrixWorld.constructor;
   let seen, cuts = 0, free = 0;                        // free: seconds since somebody has let go of the car, or it was somewhere else all of a sudden
   hand.where = () => `${Object.entries(road.lanes).find(([, lane]) => lane === car.line)?.[0] ?? "road"} ${car.s.toFixed(0)}`;
-  hand.report = () => { const all = seen; seen = { words: [], rescues: [], rings: [], through: {}, seconds: 0 }; return all; };
+  hand.report = () => { const all = seen; seen = { words: [], shots: [], rescues: [], rings: [], through: {}, seconds: 0 }; return all; };
   hand.report();
   const plain = text => text.replace(/\s+/g, " ").trim();
   /** Has somebody said this since the last report? */
@@ -89,6 +90,8 @@ const watch = ({ island }) => {
   /** Called after every step. */
   hand.look = dt => {
     seen.seconds += dt;
+    const shot = visit.movie.moment;
+    if (shot && seen.shots.at(-1) !== shot) seen.shots.push(shot);
     const said = line.classList.contains("on") ? line.querySelector(".line").textContent : "";
     if (said && seen.words.at(-1) !== said) seen.words.push(said);
     const { id } = island.ring ?? {}, stay = seen.rings.at(-1);
@@ -111,18 +114,19 @@ const watch = ({ island }) => {
 // ---------------------------------------------------------------- a ride
 
 /** Opens the island. */
-async function open(options, from = site) {
+async function open({ guided = false, ...options } = {}, from = site) {
   const island = await from.open({ drives: false, pace: STEP * 1000, deviceScaleFactor: .1, prepare: page => page.addInitScript(drawsNothing), ...options });
   await island.ready();
   await island.ask(watch);
   await island.start();
+  if (!guided) await island.ask(({ visit }) => visit.movie.leave());
   return Object.assign(island, {
     keys: (...codes) => island.ask((hand, codes) => hand.keys(...codes), codes),
     /**
      * Lets time go on until something is true in the page, so many seconds at most. It is asked after every step.
      * Returns { done: what it was, where, and what has happened on the way: words, rescues, rings, through, seconds }.
      */
-    async ride(until, value, seconds = 400) {
+    async ride(until, value, seconds = full.duration + 180) {
       let done;
       for (let left = seconds; left > 0 && !done; left -= TURN) {
         done = await island.ask((hand, [until, value, step, seconds]) => {
@@ -155,26 +159,36 @@ const drives = (what, wrong) => check(what, async () => {
 
 /** "Drive for me", from the harbor to the last words at the summit. */
 async function byItself(name, options) {
-  const island = await open(options);
+  const island = await open({ ...options, guided: true });
   await island.ask(({ island }) => island.auto.start());
-  const all = await island.ride(({ visit }) => visit.state === "end"), stays = id => all.rings.find(ring => ring.id === id);
+  const all = await island.ride(({ visit }) => visit.state === "end");
   await drives(`${name}: the car comes from the harbor to the summit without help, and nothing goes through it`, wrongOn(all));
-  await drives(`${name}: it stands at all ten rings, as long as there is something to see`, chapters.flatMap(({ id, s, seconds }) =>
-    (Math.abs(stays(id)?.s - s) < 1.5 && stays(id).seconds > seconds * .7 ? [] : [[`${id}: ${stays(id) ? `${stays(id).seconds.toFixed(1)} of ${seconds} seconds at ${stays(id).s.toFixed(1)}` : "not at all"}`, `road ${s}`]])));
-  await drives(`${name}: every chapter says its words`, chapters.flatMap(chapter => silent(all.words, chapter, chapter.beats.filter(({ aside }) => !aside))));
+  await check(`${name}: all 94 captions play once, in order`, () => {
+    assert.deepEqual(all.words.map(plain), full.cues.map(c => plain(c.text)));
+    assert.deepEqual(all.shots, options.calm ? [] : moments.map(m => m.id));
+  });
   return island;
 }
 
 /** Somebody who holds down one key and touches nothing else. */
 async function withOneKey() {
-  const island = await open({ kind: "phone" });
+  const island = await open({ kind: "phone", guided: true });
   const from = async (key, s, way, ...until) => {
     await island.keys();
     await island.ask(({ island: { road }, put }, [s, way]) => put(road, s, way), [s, way]);
     await island.keys(key);
     return wrongOn(await island.ride(...until));
   };
-  await drives("One key is enough to get from the harbor to the summit", await from("ArrowUp", 3, 1, ({ island }, top) => island.at.s > top, TOP));
+  await island.keys("ArrowUp");
+  // Read through the ferry, stopping one frame before the end card so
+  // the same visitor can turn around and test the reverse route.
+  const outbound = await island.ride(({ visit }, t) => visit.movie.time >= t, full.duration - STEP * 1.5);
+  await drives("One key is enough to get from the harbor to the summit", wrongOn(outbound));
+  await check("A driver holding the accelerator sees every caption and all six moments", () => {
+    assert.deepEqual(outbound.words.map(plain), full.cues.map(c => plain(c.text)));
+    assert.deepEqual(outbound.shots, moments.map(m => m.id));
+  });
+  await island.ask(({ visit }) => visit.movie.leave());
   await drives("The same key takes the car all the way back to the harbor", await from("ArrowUp", TOP, -1, ({ island }, harbor) => island.at.s < harbor, HARBOR));
   await drives("It drives backward along the road as well", await from("ArrowDown", 90, 1, ({ island }, harbor) => island.at.s < harbor, HARBOR, 60));
   return island;
@@ -286,14 +300,20 @@ async function withoutTheMarket() {
     /** The ten seconds until the page asks again (AGAIN in stage.js) are over when this test says so. */
     await page.addInitScript(() => { const { setTimeout } = window, late = window.late = []; window.setTimeout = (run, ms, ...more) => (ms === 1e4 ? -late.push(run) : setTimeout(run, ms, ...more)); });
   } }, other);
-  const drivesPast = async () => { await island.keys(); await island.ask(({ island: { road }, put }) => put(road, 200)); await island.keys("ArrowUp"); return wrongOn(await island.ride(({ island }) => island.at.s > 300, null, 60)); };
+  const market = chapters.find(c => c.id === "market");
+  const drivesPast = async () => {
+    await island.keys();
+    await island.ask(({ island: { road }, put }, s) => put(road, s), market.from - 10);
+    await island.keys("ArrowUp");
+    return wrongOn(await island.ride(({ island }, s) => island.at.s > s, chapters[3].from, 90));
+  };
   const was = await island.ask(({ island: { stage } }) => stage.missing.has("ch_market")), without = await drivesPast();
   comes = true;
   await island.page.evaluate(() => window.late.forEach(run => run()));
   await island.until("The market", () => !window.hand.island.stage.missing.size);
   await drives("A place whose files do not come holds nobody up, and later it is there after all", [
-    ...was ? [] : [["the island does not know that the market is missing", "road 246"]], ...without, ...await drivesPast(),
-    ...await island.ask(({ island: { drive } }) => (drive.solids.all.some(({ place, off }) => place === "ch_market" && off) ? [["the car can drive through the houses of the market", "road 246"]] : [])),
+    ...was ? [] : [["the island does not know that the market is missing", `road ${market.s}`]], ...without, ...await drivesPast(),
+    ...await island.ask(({ island: { drive } }, s) => (drive.solids.all.some(({ place, off }) => place === "ch_market" && off) ? [["the car can drive through the houses of the market", `road ${s}`]] : []), market.s),
   ]);
   await other.close();
   return { problems: island.problems.filter(text => !/market|Failed to load resource/.test(text)) };

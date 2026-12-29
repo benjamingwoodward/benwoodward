@@ -1,11 +1,13 @@
 // The island around the car: where every sound comes from, how loud it is from here, and the birds that call now and then.
 import { Loop } from './desk.js';
+import { starts, length, original, location } from '../route.js';
 import { clamp, mix } from './numbers.js';
 import { BEAT } from './song.js';
 
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Reads a value off a list of [meters along the road, value]. */
-function along(list, s) {
+function along(list, meters) {
+  const s = original(meters);
   const i = list.findIndex(([at]) => at > s);
   if (i < 1) return list[i < 0 ? list.length - 1 : 0][1];
   const [a, from] = list[i - 1], [b, to] = list[i];
@@ -14,9 +16,12 @@ function along(list, s) {
 
 /** The hour and the season at a point of the road, 0 to 1. The light tells the same story, see ../look/hours.js. */
 const NIGHT = [[0, .3], [90, 0], [284, 0], [316, 1], [509, 1], [541, 0], [815, 0], [845, .3], [909, .3], [941, 1], [1235, 1], [1255, .6], [1e9, .6]];
-const WINTER = [[284, 0], [316, 1], [509, 1], [541, 0], [1e9, 0]];
-export const nightAt = s => along(NIGHT, s);
-export const winterAt = s => along(WINTER, s);
+export const winterAt = s => smooth(starts[3]-16, starts[3]+16, s) * (1-smooth(starts[4]-16, starts[4]+16, s));
+export const nightAt = s => {
+  if (s >= starts[3] - 16 && s < starts[4] + 60) return winterAt(s);
+  const dawn = (s - starts[9]) / (length + 16 - starts[9]);
+  return along(NIGHT, s) * (1 - smooth(.72, .97, dawn));
+};
 /** How much of it there is along the road: [meters, 0 to 1]. */
 const WIND = [
   [0, .3], [60, .45], [110, .5], [150, .25], [240, .25], [290, .5], [330, .75], [420, .45], [500, .6], [560, .85], [650, .7], [700, .35], [800, .3], [850, .45], [960, .7], [1080, .4], [1160, .45], [1242, .8], [1330, 1.1], [1e9, 1.1],
@@ -50,6 +55,15 @@ const SOURCES = [
 const SPOTS = { campfire: { at: [-121.7, -53.2], h: 2 }, cove: { at: [-112.5, -57], h: 3 }, lift: { at: [66, -3.5], h: 13 }, avenue: { at: [-82, 104], h: 24 }, exchange: { at: [-50, 94], h: 24 }, crane: { at: [-21.6, 137.6], h: 30 },
   texas: { at: [56, 117], h: 23 }, shed: { at: [112, 106], h: 22 }, sprinkler: { at: [44.7, 112.4], h: 22 }, pump: { at: [116, 89], h: 29 }, fan: { at: [96.5, -61.7], h: 30.8 } };
 /** Single calls. every: seconds between them. away: meters. where: tells how much of it there is, 0 to 1. */
+// Directional sources follow the same rigid streets as the moving models.
+const moved = (district, [x,z]) => {
+  const [east, , south] = location(district, [x,0,z]);
+  return [east, south];
+};
+for (const [name, anchor] of Object.entries({
+  campfire:103, cove:103, lift:571, avenue:718, exchange:718, crane:718,
+  texas:872, shed:872, sprinkler:872, pump:872, fan:1084,
+})) SPOTS[name].at = moved(anchor, SPOTS[name].at);
 const CALLS = [
   { name: 'gull', kinds: 3, every: [6, 15], loud: .040, dull: 2400, away: [25, 60], where: ({ s, night, coast }) => (1 - night) * smooth(26, 8, coast) * along(GULLS, s) },
   { name: 'bird', kinds: 6, every: [2.5, 8], loud: .016, dull: 5200, away: [8, 30], where: ({ s, night, winter }) => (1 - night) * (1 - winter) * along(BIRDS, s) },
@@ -62,14 +76,16 @@ const CALLS = [
  * by the names of the calls and of the lists above.
  */
 const CORNERS = [
-  { at: [-118, -50.5], h: 2, near: 14, far: 36, wind: .3, leaves: .4, gull: .1, bird: 0, owl: .35 },                 // the hidden beach: it is evening there, whatever the road says. The road to the summit passes high above
-  { at: [-114, 39], h: 18, near: 9, far: 34, wind: 1.05, leaves: .1, gull: .9, bird: .1 },                          // the edge of the cliff: nothing stands between it and the sea
+  // Gulls gather around the old harbour market as well as the outer coast.
+  { at: moved(60, [-53.5, -131.8]), h: 4.6, near: 22, far: 45, sea: .05, gull: .8 },
+  { at: moved(103, [-118, -50.5]), h: 2, near: 14, far: 36, sea: .078, wind: .3, leaves: .4, gull: .1, bird: 0, owl: .35 },                 // the hidden beach: it is evening there, whatever the road says. The road to the summit passes high above
+  { at: moved(718, [-114, 39]), h: 18, near: 9, far: 34, wind: 1.05, leaves: .1, gull: .9, bird: .1 },                          // the edge of the cliff: nothing stands between it and the sea
 ];
 /** Out on the water, from where the car swims. */
 const AFLOAT = { sea: .115, leaves: 0, bird: 0 };
 
 /** Where water falls down the rock beside the road, see art/chapters/places/between.py. It sounds like a river. */
-const FALLS = [[-43.2, -94.8]];
+const FALLS = [moved(174, [-43.2, -94.8])];
 
 export class Around {
   /** music: machines keep time with it. info: see settle(). still: names of places whose machines do not run yet. */
@@ -101,7 +117,11 @@ export class Around {
     // The arm of the sea at the arctic town lies still under its bridge, like the lakes, and waves only break on the outside. The lake in the forest is frozen.
     const calm = ([x, z]) => x > -5 && x < 21 && z > -12 && z < 49, coast = (info?.coast ?? []).filter((_, i) => i % 2 === 0), lakes = info?.lakes ?? [];
     const around = ({ at: [x, z], rx }) => [0, 1, 2, 3].map(i => [x + Math.cos(i * Math.PI / 2) * rx * .7, z + Math.sin(i * Math.PI / 2) * rx * .5]);
-    this.shores = { sea: coast.filter(point => !calm(point)), river: [...coast.filter(calm), ...FALLS, ...lakes.filter(({ frozen }) => !frozen).flatMap(around)], ice: lakes.filter(({ frozen }) => frozen).flatMap(around) };
+    // The inner basin and the quay sit within the outer coastline.
+    const basin = [[-144,-201], [-127,-201], [-110,-196], [-92,-191]];
+    const [from, to] = info?.bridges?.[0] ?? [0, 0];
+    const quay = (info?.road ?? []).slice(2 * from, 2 * to).filter((_, i) => i % 12 === 0);
+    this.shores = { sea: [...coast.filter(point => !calm(point)), ...basin, ...quay], river: [...coast.filter(calm), ...FALLS, ...lakes.filter(({ frozen }) => !frozen).flatMap(around)], ice: lakes.filter(({ frozen }) => frozen).flatMap(around) };
   }
 
   /** Direction and distance of a point, for somebody who sits in the car: [meters, -1 left to 1 right]. */

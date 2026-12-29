@@ -1,8 +1,9 @@
+import { distance as roadMeter } from '../route.js';
 // The campfire in the cove. Nothing opens here and nothing is explained. There is the hour of the evening when the sun stands low over the sea, a fire, and five seats that do not match.
 import { breeze, smooth } from './motion.js';
 import { standOf } from '../../data/finds.ts';
 
-const EVENING = 570;                                   // the road meter whose light shines here: a low sun over the sea in the west
+const EVENING = roadMeter(570);                                   // the road meter whose light shines here: a low sun over the sea in the west
 const COVE = 30, WARM = 46, QUIET = [22, 30];          // meters from the fire. So near it is evening, from so near one sees its light on the sand, and between these two the music goes and comes back
 const WIND = 20, POPS = [4, 9];                        // seconds until the wind finds the blanket, and between two cracks of the wood that throw a few sparks
 /** What answers a touch: the angle around the fire in degrees from east toward north, meters from its middle, height above the sand there, how large it is, and what one hears: a sound, its pitch, its volume. */

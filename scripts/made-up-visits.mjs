@@ -95,13 +95,13 @@ function drive(random, far, { roams, back, self }) {
 
 /** A drive on the first island. Its road is a list of points, nine meters apart, and its way was written in sixteenths of a meter, counted from 128 meters before the middle. */
 function firstDrive(random) {
-  const top = FIRST.at(-1).s, far = random() < .3 ? top : Math.round(15 + random() * (top - 40)), points = [], put = value => (value + 128) * 16 / 12 - 170;
+  const top = FIRST.at(-1).s, far = random() < .3 ? top : Math.round(15 + random() * (top - 40)), points = [];
   for (let s = FIRST[0].s; s <= far; s += 3) {
     const at = s / 9, i = Math.min(Math.floor(at), ROAD.length / 2 - 2), [x, z, nextX, nextZ] = ROAD.slice(i * 2, i * 2 + 4);
-    points.push([put(x + (nextX - x) * (at - i)), put(z + (nextZ - z) * (at - i)), points.length ? .4 + random() * .5 : 0]);
+    points.push([x + (nextX - x) * (at - i), z + (nextZ - z) * (at - i), points.length ? .4 + random() * .5 : 0]);
   }
   const finds = Object.keys(SURPRISES).filter(() => random() < .08);
-  return { s: far, far, driven: far, self: 0, reached: FIRST.filter(({ s }) => s <= far).map(({ id }) => [id, Math.round(random() ** 3 * 45)]), ...(finds.length && { finds }), way: asText(points) };
+  return { s: far, far, driven: far, self: 0, reached: FIRST.filter(({ s }) => s <= far).map(({ id }) => [id, Math.round(random() ** 3 * 45)]), ...(finds.length && { finds }), way: points.map(point => toText(...point, 1)).join("") };
 }
 
 /** old: "none", "mix" (everything older than a week was stored before the drives were, and what is older than four days was on the first island) or "only". live: how many of them are here right now. */
@@ -121,7 +121,7 @@ export function madeUpVisits({ count = 40, old = "mix", live = 0, days = 30, see
     const visit = { ts, id: `made-up-${seed}-${i}`, ip: person.ip, place: [city, region, country].filter(Boolean).join(", ") || "an unknown location", city, region, country, lat, lng, client, path: "/", referrer, sentence: "Made up." };
     if (old === "only" || (old === "mix" && now - ts > 7 * DAY)) return { ...visit, client: client.replace(/iPhone|iPad/, "iOS"), duration: random() < .85 ? Math.round(4e3 + random() ** 3 * 4e5) : null };
     Object.assign(visit, { tz, app, device: /iPad/.test(client) ? "tablet" : touch ? "phone" : "computer" }, app && { client: client.replace(/^\w+/, app) });
-    const luck = random(), ready = Math.round(seconds * 1e3 * (.7 + random() * .9)), first = old === "mix" && now - ts > 4 * DAY, trip = { v: first ? 1 : 2, at: here ? now - Math.round(random() * 18e3) : 0, screen: [wide, high], touch };
+    const luck = random(), ready = Math.round(seconds * 1e3 * (.7 + random() * .9)), first = old === "mix" && now - ts > 4 * DAY, trip = { v: first ? 1 : 3, at: here ? now - Math.round(random() * 18e3) : 0, screen: [wide, high], touch };
     if (!here && luck < fails) return finish({ ...trip, side: "story", state: "off", why: WHY[Math.floor(random() * WHY.length)], read: random() ** .5 }, 8 + random() ** 2 * 200);
     if (!here && luck < .12) return finish({ ...trip, side: "island", state: "loading" }, 1 + random() * seconds);
     if (!here && luck < .42 || here && i % 4 === 3) return finish({ ...trip, side: "story", state: "live", ready, read: Math.min(random() ** .6 * 1.1, 1) }, 9 + random() ** 2 * 300);
@@ -155,7 +155,7 @@ export function madeUpProgress(visit, now = Date.now()) {
 
 /** What readTotals() would have added up. */
 export function madeUpTotals(visits) {
-  const sum = of => visits.reduce((all, visit) => all + (of(visit) || 0), 0), totals = { drives: sum(({ trip }) => trip?.way && 1), meters: sum(({ trip }) => (trip?.driven ?? 0) + (trip?.self ?? 0)), horns: sum(({ trip }) => trip?.horns), hops: sum(({ trip }) => trip?.hops), splashes: sum(({ trip }) => trip?.splashes), finds: sum(({ trip }) => trip?.finds?.length), stamps: sum(({ trip }) => trip?.v === 2 && (trip.reached?.length ?? 0) + (trip.found?.length ?? 0)), endings: sum(({ trip }) => trip?.end && 1) };
+  const sum = of => visits.reduce((all, visit) => all + (of(visit) || 0), 0), totals = { drives: sum(({ trip }) => trip?.way && 1), meters: sum(({ trip }) => (trip?.driven ?? 0) + (trip?.self ?? 0)), horns: sum(({ trip }) => trip?.horns), hops: sum(({ trip }) => trip?.hops), splashes: sum(({ trip }) => trip?.splashes), finds: sum(({ trip }) => trip?.finds?.length), stamps: sum(({ trip }) => trip?.v >= 2 && (trip.reached?.length ?? 0) + (trip.found?.length ?? 0)), endings: sum(({ trip }) => trip?.end && 1) };
   for (const { ts } of visits) { const day = `day:${new Date(ts).toISOString().slice(0, 10)}`; totals[day] = (totals[day] ?? 0) + 1; }
   return totals;
 }

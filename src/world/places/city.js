@@ -1,3 +1,5 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(1206, p);
 // The city, see art/chapters/places/city.py. It sleeps: only the first shop, the warehouse with the robot and one window high up in the large gable have a light on. The robot takes the parcel out of the
 // trunk that passes below its hand and lays it on the belt, and wherever the parcel runs, the lamps go on: the week in the long hall, the tower, the stalls, and in the end the large shop, whose
 // letters light up one after the other. What moves is in the model itself, see ../acts.js. Here is when it moves, the light, what one hears, and what answers.
@@ -7,18 +9,19 @@ import { makeBookseller } from './bookseller.js';
 import * as T from 'three';
 import { awakeAt } from '../look/pigment.js';
 
-const RING = 'city', NIGHT = [1116, 1144], LATE = 1216;                                          // the chapter, the road meters between which the lamps go out while everything is still a drawing, and one from which nobody sleeps any more
-const OPENS = 1185, NEARS = 1187.6, BELOW = 1193.2;    // road meters of the car: the trunk opens, the hand comes down, and the trunk is below it
+const RING = 'city', NIGHT = [roadMeter(1116), roadMeter(1144)], LATE = roadMeter(1216);                                          // the chapter, the road meters between which the lamps go out while everything is still a drawing, and one from which nobody sleeps any more
+const OPENS = roadMeter(1185), NEARS = roadMeter(1187.6), BELOW = roadMeter(1193.2);    // road meters of the car: the trunk opens, the hand comes down, and the trunk is below it
 const WAITS = -4.4, OVER = -3.4, GRIPS = -2.86, SHUTS = -2.2, HOLDS = -1.2;                      // moments in the keys of the arm: above the road, on its way down, it has the parcel, the trunk closes, it holds the parcel over the belt
 const LIES = .6, ARRIVES = 6.6, AWAKE = 8.6;           // the parcel begins to run, is in the shop, and all lamps are on
 const CATCHES = .3, REACH = 9;                         // seconds from the trunk into the claw, and meters from which the arm can take something
-const EAST = -5.4, SHOP = -28.4, WEST = -50, LEADS = 1.2, SWEEPS = 9.2, EDGE = 2.6;               // where the light begins, where it stands when the parcel is in the shop, and where it ends (x). Meters that it is ahead of the parcel, m/s over the front of the shop, and how soft its edge is
-const WAVES = [2.8, 5.2], WEEK = 2.3, SOUTH = -72.9;   // seconds in which the arm waves. How long a week takes when somebody touches it, and the line behind which it lies
+const [dx, , dz] = local([0,0,0]);
+const EAST = dx - 5.4, SHOP = dx - 28.4, WEST = dx - 50, LEADS = 1.2, SWEEPS = 9.2, EDGE = 2.6;               // where the light begins, where it stands when the parcel is in the shop, and where it ends (x). Meters that it is ahead of the parcel, m/s over the front of the shop, and how soft its edge is
+const WAVES = [2.8, 5.2], WEEK = 2.3, SOUTH = dz - 72.9;   // seconds in which the arm waves. How long a week takes when somebody touches it, and the line behind which it lies
 const HEARS = 60, NEAR = 30;                           // meters from which the horn is heard
 /** The seven windows from Monday to Sunday (x), and the steps of a scale. The eighth step is the shop. */
-const DAYS = [-7.8, -10.2, -12.5, -14.9, -17.3, -19.6, -22], SCALE = [0, 2, 4, 5, 7, 9, 11].map(step => 2 ** (step / 12));
+const DAYS = [-7.8, -10.2, -12.5, -14.9, -17.3, -19.6, -22].map(x => x + dx), SCALE = [0, 2, 4, 5, 7, 9, 11].map(step => 2 ** (step / 12));
 /** Rows of lamps that one hears going on: x, how high, z. */
-const ROWS = [[-6.4, 37, -60], [-13.5, 40, -63], [-17.2, 35, -60], [-22, 36, -58], [-26, 36, -72], [-31, 36, -61.5], [-38, 36, -47]];
+const ROWS = [[-6.4, 37, -60], [-13.5, 40, -63], [-17.2, 35, -60], [-22, 36, -58], [-26, 36, -72], [-31, 36, -61.5], [-38, 36, -47]].map(local);
 /** What the arm and the parcel sound like: moment, what, where, how loud, how high. */
 const MOMENT = [[-3.3, 'servo', 'arm_wrist', 1.2, .9], [-2.86, 'claw', 'held', .9], [-2.7, 'servo', 'arm_base', 1.1, .8], [-1.9, 'servo', 'arm_wrist', .7, 1.1], [.22, 'servo', 'arm_wrist', 1, .85], [.55, 'claw', 'first', .6, 1.2], [.6, 'parcel', 'first', .7, 1],
   [.62, 'rollers', 'first', 1], [.8, 'servo', 'arm_wrist', .7, 1], [2.8, 'servo', 'arm_base', .7, 1.2], [3.3, 'servo', 'arm_base', .7, 1.3], [3.9, 'servo', 'arm_base', .7, 1.2], [6.62, 'parcel', 'first', .6, 1.1], [6.9, 'storefront', 'letters', 1]];
@@ -29,9 +32,9 @@ export function create(world) {
   const bookseller = makeBookseller(world);
   const { nodes, lamps, entry } = place, since = clock.since(RING, 'ring', true), point = new T.Vector3(), turned = new T.Quaternion();
   const arm = ['arm_base', 'arm_lower', 'arm_upper', 'arm_wrist'].map(id => hand(id)), hands = Object.fromEntries(['held', 'first', 'stream', 'minute'].map(id => [id, hand(id)]));
-  const spots = { letters: new T.Vector3(-30.6, 40.4, -61.4), window: new T.Vector3(-29.6, 36.4, -60.6), week: new T.Vector3(-14.9, 35, -73.6) };
+  const spots = { letters: new T.Vector3(...local([-30.6, 40.4, -61.4])), window: new T.Vector3(...local([-29.6, 36.4, -60.6])), week: new T.Vector3(...local([-14.9, 35, -73.6])) };
   const at = name => spots[name] ?? point.setFromMatrixPosition(nodes[name].matrixWorld).clone(), burst = calm ? () => {} : (...how) => look.burst?.(...how);
-  const rest = nodes.held.position.clone(), hangs = new T.Vector3(), runs = { x: EAST, y: 36, z: -60 };
+  const rest = nodes.held.position.clone(), hangs = new T.Vector3(), runs = { x: EAST, y: 36, z: dz - 60 };
 
   // ---------------------------------------------------------------- the parcel, from the trunk into the claw and onto the belt
 
@@ -69,7 +72,7 @@ export function create(world) {
 
   // ---------------------------------------------------------------- the light
 
-  let line = WEST, depth = 0, slept = false, north = -41, shown = '', flash = null;
+  let line = WEST, depth = 0, slept = false, north = dz - 41, shown = '', flash = null;
   const plain = lamps.filter(({ node }) => node === 'static' || !entry.nodes[node]?.moves);
   const awake = p => awakeAt({ x: line, y: EDGE, z: depth, w: north }, p);
   const far = t => (t < LIES ? EAST : t < ARRIVES ? Math.max(Math.min(EAST, at('first').x - LEADS), SHOP) : Math.max(SHOP - (t - ARRIVES) * SWEEPS, WEST));
@@ -78,7 +81,7 @@ export function create(world) {
   function lights(dt) {
     const s = onRoad(), t = since(), before = line;
     if (t < 0) slept = s < LATE;                       // whoever comes from the other side finds everything awake
-    depth = slept && (calm ? t < 0 : own < AWAKE) ? smooth(clamp((s - NIGHT[0]) / (NIGHT[1] - NIGHT[0]))) : 0; north = -41;
+    depth = slept && (calm ? t < 0 : own < AWAKE) ? smooth(clamp((s - NIGHT[0]) / (NIGHT[1] - NIGHT[0]))) : 0; north = dz - 41;
     line = !depth ? WEST : calm ? EAST : far(own);
     if (week !== null) {                               // the week goes dark, and the seven days come one after the other
       week += dt;
@@ -87,7 +90,7 @@ export function create(world) {
     }
     look.wake(line, depth, EDGE, north);
     if (line < before && before <= EAST + .01 && !calm) {
-      DAYS.forEach((x, i) => { if (line - 1 < x && before - 1 >= x) play('weekday', { at: { x, y: 35, z: -73.6 }, pitch: SCALE[i], volume: week === null ? 1 : .8 }); });
+      DAYS.forEach((x, i) => { if (line - 1 < x && before - 1 >= x) play('weekday', { at: { x, y: 35, z: dz - 73.6 }, pitch: SCALE[i], volume: week === null ? 1 : .8 }); });
       if (week === null) for (const [x, y, z] of ROWS) if (line - 1 < x && before - 1 >= x) play('relay', { at: { x, y, z }, volume: .8 });
     }
     const now = `${line.toFixed(1)} ${depth.toFixed(2)} ${north} ${flash ? flash.much.toFixed(2) : 0}`;
@@ -144,9 +147,9 @@ export function create(world) {
       return near;
     },
     touch: { arm_: waves, held: waves, minute: again },
-    things: [bookseller.thing, ...[-9, -14.9, -20.8].map(x => ({ at: new T.Vector3(x, 34.8, -74.2), r: 2.9, touch: again })), { at: spots.window, r: 3.2, touch: sells }, { at: spots.letters, r: 2.6, touch: shines }],
+    things: [bookseller.thing, ...[-9, -14.9, -20.8].map(x => ({ at: new T.Vector3(...local([x, 34.8, -74.2])), r: 2.9, touch: again })), { at: spots.window, r: 3.2, touch: sells }, { at: spots.letters, r: 2.6, touch: shines }],
     stands: [
-      { at: new T.Vector3(-28.4, 33.4, -66.4), r: 4.6, after: 2.6, view: { eye: [-24.4, 35.5, -68.3], look: [-30.3, 36.5, -60.6], lens: 48, tall: { eye: [-24.6, 35.7, -69.4], look: [-30.2, 37, -61], lens: 44 } } },         // the window full of shops
+      { at: new T.Vector3(...local([-28.4, 33.4, -66.4])), r: 4.6, after: 2.6, view: { eye: local([-24.4, 35.5, -68.3]), look: local([-30.3, 36.5, -60.6]), lens: 48, tall: { eye: local([-24.6, 35.7, -69.4]), look: local([-30.2, 37, -61]), lens: 44 } } },         // the window full of shops
     ],
   };
 }

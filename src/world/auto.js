@@ -50,6 +50,11 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     if (lure && s > lure.s + PASSES) lure = null;
     const ring = chapters[next], left = ring.s - s;
     if (!turned && s > exit.at - BEFORE / 2 && s < exit.at) { phase = 'misses'; along = BEFORE - (exit.at - s); return miss(dt); }
+    if (clock.reading && !patient) {
+      if (left <= 0 && next < chapters.length - 1) next++;
+      pace = Math.min(limits(s), pace + SETS_OFF * dt, drive.storySpeed ?? USUAL);
+      return drives(road, s, pace);
+    }
     if (left < LAST) {
       drive.stop = ring.s;
       if (Math.abs(left) < .2 && Math.abs(car.speed) < .15 && ((idle += dt) > READS || !reads(ring.id))) { phase = 'stands'; idle = 0; waits = patient ? Infinity : ring.seconds; pace = 0; clock.begin(ring.id); tell('wait', ring); }
@@ -88,7 +93,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
 
   /** From where the car is, to the end of the road. From a side lane, or from far out, it goes back to where it has left the road: another part of the road may pass close by, high above. */
   function begin() {
-    const spot = road.nearest(car.x, car.z), there = road.at(spot.s), isFar = spot.distance > FAR || Math.abs(there.y - car.y) > LEVEL;
+    const spot = road.nearest(car.x, car.z, leftAt()), there = road.at(spot.s), isFar = spot.distance > FAR || Math.abs(there.y - car.y) > LEVEL;
     s = isFar ? leftAt() : spot.s;
     if (isFar || Math.cos(car.yaw - there.yaw) < 0) drive.rescue(s);
     phase = 'road'; held = idle = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
@@ -124,7 +129,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     /** Does a line still wait to be said? */
     set talks(yes) { talks = yes; },
     /** The chapter whose view belongs in the picture now, because the car is just about to reach its ring or stands there, or null. */
-    get ring() { const ring = chapters[next]; return active && ring && (phase === 'stands' || phase === 'road' && ring.s - s < LOOKS) ? ring : null; },
+    get ring() { const ring = chapters[next]; return active && !clock.reading && ring && (phase === 'stands' || phase === 'road' && ring.s - s < LOOKS) ? ring : null; },
     /** At the exit: 'misses', 'sees', 'backs' or 'turns', and null anywhere else. */
     get detour() { return active && !['road', 'stands'].includes(phase) ? phase : null; },
     /** The road meter of the car. Beyond the exit, on the wrong way, more than that. */
@@ -136,7 +141,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
       if (active && (Math.abs(hands.steer) > .1 || hands.gas > .1 || hands.brake > .1 || hands.hop)) stop();
       if (!active) return hands;
       if (car.carried) return NOTHING;
-      held = phase === 'road' && (astray || Math.abs(car.speed) < CRAWLS) ? held + dt : 0;
+      held = phase === 'road' && (astray || Math.abs(car.speed) < CRAWLS && (drive.storySpeed ?? USUAL) > .75) ? held + dt : 0;
       if (held > HELD) { held = pace = 0; astray = false; drive.rescue(); return NOTHING; }
       const own = phase === 'road' ? follow(dt) : phase === 'misses' ? miss(dt) : phase === 'backs' ? back() : wait(dt);
       return hands.horn ? { ...own, horn: true } : own;

@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The bridge behind the last bend, see art/chapters/places/observatory.py: a few meters of wood, a few of bare boards, and from there on only lines, because the next island is not built yet. Whoever
 // drives out sees the pencil draw them ahead of the wheels, as far as it has got. And nobody falls off its end: a folded sheet of the same paper takes the car, and brings it back to the road.
 import * as T from 'three';
@@ -7,7 +8,7 @@ const AHEAD = 9, DRAWS = 15, RUBS = 40, LEAVES = 34;   // meters that the pencil
 const WIDE = 2.2, STROKE = 1.9;                        // meters: how far the tip goes to both sides, and how many meters it gets on meanwhile
 const YIELDS = 5.4;                                    // meters: so far to the side it goes when it can not get on and the car still comes
 const FELL = .9, LOW = 14;                             // meters below the end where the paper takes the car, and how far below it is too late
-const LANDS = 1317, SIDE = 1;                          // the road meter where it lands, and how far to the right of the middle
+const LANDS = roadMeter(1317), SIDE = 1;                          // the road meter where it lands, and how far to the right of the middle
 const PACE = 15.5, SETS = .75, GOES = 1.7;             // m/s, how evenly it flies (1 begins and ends softly), and seconds until the empty plane is gone
 /** The way over the sea and back: how far beyond the end of the bridge, how far to its left, and how much higher. */
 const ROUND = [[15, 1, -2.6], [28, 12, -1], [29, 29, 2.5], [14, 41, 6], [-12, 41, 8.5], [-38, 28, 9]];

@@ -1,3 +1,4 @@
+import { distance, location } from './route.js';
 // The first flight, one day long: it comes down over the sea to the first cities at dawn, runs beside somebody who counts laps while the sun rises, meets a boy in a yellow raincoat who
 // has found a puddle in the morning, races through New York at noon and down a street in Texas at sunset, follows the river into a snowy town under the northern lights, and is back at
 // dawn on the road to the driveway. There it goes low around the two cars and swings in behind the one that drives.
@@ -13,7 +14,7 @@ const RAISES = 17, STEEPEST = 66;                      // degrees that it looks 
 const LEAD = .5;                                       // seconds of its way that lie before the first picture of a scene, and at least as many after the last one, so that it neither starts nor stops
 
 /** The packs that each scene needs, in the order in which they load, see `tour` in stage.js. What stands around the car comes first. */
-const HOME = ['ch_harbor', 'ch_shanghai', 'ch_vancouver', 'ch_london'], AROUND_HOME = [-46, -128, 74];
+const HOME = ['ch_harbor', 'ch_shanghai', 'ch_vancouver', 'ch_london'], AROUND_HOME = [-119.75, -248, 74];
 export const TOUR = [HOME, ['ch_mountains'], ['ch_newyork', 'ch_crossroads'], ['ch_desert'], ['ch_snowtown', 'ch_arctic', 'spans']];
 
 /**
@@ -28,7 +29,7 @@ function scenesOf({ road, car, nodes, wide }) {
     return [at[0] + x / flat * Math.cos(up) * far, at[1] + Math.sin(up) * far, at[2] + z / flat * Math.cos(up) * far];
   };
   /** A point above the road: at meter s, so many meters above it and to its right. */
-  const on = (s, up, side = 0) => { const { x, y, z } = road.at(s, side); return [x, y + up, z]; };
+  const on = (s, up, side = 0) => { const { x, y, z } = road.at(distance(s), side); return [x, y + up, z]; };
   const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw), beside = wide > 1 ? 1.24 : 1;
   /** A point beside the parked car: so many meters ahead of it, to its right and above the ground. */
   const by = (ahead, right, up) => [car.x - sin * ahead + cos * right, car.y + up, car.z - cos * ahead - sin * right];
@@ -85,7 +86,7 @@ function scenesOf({ road, car, nodes, wide }) {
         { at: on(875, 2.3, -.4), look: on(842, 3.6), lens: lens(53), dt: .9 },
         { at: on(859, 2.5, -.4), look: on(822, 6.4), lens: lens(51), dt: .8 },
         // the towers of the plan lie in the last sun at the end of the street
-        { at: on(846, 4.4), look: on(800, 12), lens: lens(44) },
+        { at: on(846, 4.4), look: on(818, 12), lens: lens(44) },
       ],
     },
     {
@@ -115,6 +116,23 @@ function scenesOf({ road, car, nodes, wide }) {
       ],
     },
   ];
+  for (const scene of scenes) {
+    const local = scene.id === 'puddle' ? 0 : scene.s ?? 0;
+    const moved = ([x, z, ...tail]) => {
+      const [a, , b] = location(local, [x, 0, z]);
+      return [a, b, ...tail];
+    };
+    if (scene.paints !== AROUND_HOME) scene.paints = moved(scene.paints);
+    if (scene.looks) scene.looks = moved(scene.looks);
+    if (scene.s !== null) scene.s = distance(scene.s);
+    if (scene.plays) scene.plays.s = distance(scene.plays.s);
+    if (['dawn', 'puddle', 'noon'].includes(scene.id)) {
+      const { keys } = scene;
+      scene.keys = from => keys(from).map((key, i) =>
+        scene.id === 'dawn' && (i === 0 || i >= 3) ? key :
+          { ...key, at: location(local, key.at), look: location(local, key.look) });
+    }
+  }
   if (lift) for (const one of scenes) if (one.keys) { const { keys } = one; one.keys = from => keys(from).map(key => (key.v === 0 ? key : { ...key, look: raised(key) })); }
   return scenes;
 }

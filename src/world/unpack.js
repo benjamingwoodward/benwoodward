@@ -47,12 +47,16 @@ function sum24(bytes, at, rows, count, out) {
 export function unpackPieces(bytes, pieces, step) {
   const rows = pieces.reduce((n, p) => n + p.nv, 0), corners = pieces.reduce((n, p) => n + p.ni, 0);
   let row = 0, corner = 0;
-  return pieces.map(({ nv, ni, lo }) => {
+  return pieces.map(({ nv, ni, lo, origin = lo, leftBank }) => {
     const column = k => k * rows + row;
     const position = new Float32Array(nv * 3), normal = new Int8Array(nv * 4);
     const tint = new Uint8Array(nv * 4), sky = new Uint8Array(nv * 4), lamp = new Uint8Array(nv * 4);
     const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-    for (let axis = 0; axis < 3; axis++) sum16(bytes, column(axis * 2), column(axis * 2 + 1), nv, position, axis, 3, lo[axis], step);
+    for (let axis = 0; axis < 3; axis++) sum16(bytes, column(axis * 2), column(axis * 2 + 1), nv, position, axis, 3, origin[axis], step);
+    // The duck pond and the frozen lake share one packed piece.
+    if (leftBank) for (let k = 0; k < position.length; k += 3) {
+      if (position[k] < 0) { position[k] += leftBank[0]; position[k + 2] += leftBank[1]; }
+    }
     sum8(bytes, column(6), nv, sky, 3);                   // gloss
     sum8(bytes, column(7), nv, lamp, 3);                  // glow
     for (let k = 0; k < 3; k++) { sum8(bytes, column(8 + k), nv, normal, k); sum8(bytes, column(12 + k), nv, tint, k); }

@@ -447,3 +447,44 @@
     --fade: 36px;
   }
 }
+
+/* In the car the regular driving HUD measures and positions the exact
+   caption above the pedals. Retain pause, narration and access to films. */
+#world[data-reading] .projection {
+  .marquee, .playing:before, .timeline, .subtitle, .projection-foot:before,
+  .controls > :not([data-show='play'], [data-show='voice']) {
+    display: none;
+  }
+  .projection-foot {
+    top: max(env(safe-area-inset-top), 15px, 3.6vh);
+    right: auto;
+    bottom: auto;
+    transform: none;
+  }
+  .controls {
+    gap: 4px;
+    opacity: 1;
+    filter: drop-shadow(0 1px 3px #06132be8);
+  }
+  .controls button {
+    pointer-events: auto;
+    min-width: 42px;
+  }
+}
+#world[data-reading] .hud .beat:not([data-kind='title']) .line {
+  padding-right: 0;
+}
+@media (orientation: portrait) {
+  #world[data-reading] .hud .beat {
+    font-size: clamp(17px, 4.85vw, 23px);
+    line-height: 1.32;
+  }
+  #world[data-reading] .hud .mark { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #world[data-reading] .hud .beat {
+    width: min(61%, 45rem);
+    font-size: clamp(15px, 4vh, 18px);
+    line-height: 1.27;
+  }
+}

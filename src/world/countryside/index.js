@@ -1,0 +1,44 @@
+// All of the longer island's outdoor sets share the existing light, weather,
+// paper, and height field. The old drive has no additional scenery.
+import { trace } from './trace.js';
+import { gallery } from './studio.js';
+import { acre, nursery } from './acre.js';
+import { viaduct, quay } from './crossings.js';
+import { woods } from './woods.js';
+import { ferry } from './ferry.js';
+import { testHill } from './test-hill.js';
+import { flock } from '../look/air/currents-flight.js';
+import { garden } from '../look/air/currents-garden.js';
+import { landmarks } from './landmarks.js';
+
+export function countryside({ scene, road, kit, trees, solids, clock, phone = kit.stage.phone }) {
+  if (!road || road.length < 3000) return Object.assign(() => {}, { dispose() {} });
+  const { height } = kit.stage.ground;
+  const art = gallery(kit, scene);
+  const ctx = { ...art, ...acre(road, height), ...nursery(trees, solids), road, height, phone, solids };
+  viaduct(ctx);
+  quay(ctx);
+  landmarks(ctx);
+  testHill(ctx, kit);
+  ctx.motion(flock(kit, 'gull', [-108, 10.12, -187], 12.7, 7.5, 0.43));
+  ctx.motion(flock(kit, 'hawk', [-232, 46.2, -88], 13, 17, 0.39));
+  const pasture = ctx.land(2196, -3.78);
+  ctx.motion(garden(kit, pasture.x, pasture.z, true));
+  ctx.motion(ferry(kit));
+  ctx.motion(ferry(kit, true));
+  ctx.plant(ctx);
+  const forest = woods(ctx), lights = trace(ctx, clock);
+  art.root.updateMatrixWorld(true);
+  function tick({ camera = kit.stage.camera, time = 0, calm = !!kit.U.uCalm.value, clock }) {
+    // At this height the camera sees the flat pencil drawing. Detail from
+    // the road would both compete with its lines and waste the flight budget.
+    art.root.visible = camera.position.y < 97 || kit.U.uBeyond?.value > 0.98;
+    if (!art.root.visible) return;
+    forest(camera);
+    lights(calm);
+    const elapsed = clock?.cinema || clock?.reading ? clock.elapsed : kit.U.cinemaTime;
+    art.tick(camera, calm ? 0 : (elapsed ?? time), calm);
+  }
+  tick.dispose = art.dispose;
+  return tick;
+}

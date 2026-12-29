@@ -4,6 +4,7 @@
  *
  * Points are [x, y up, z south] in meters on the island, as in chapters.ts.
  */
+import { relocate } from "./chapters.ts";
 import type { ChapterId, Point, View } from "./chapters";
 
 export type FindId =
@@ -73,7 +74,7 @@ export const finds: Find[] = [
   },
   {
     // nobody says anything here. There are a fire, five seats and the sea
-    id: "campfire", name: "Campfire", chapter: "observatory", at: [-117.2, 2.1, -51.4], reach: 3.8,
+    id: "campfire", name: "Campfire", chapter: "harbor", at: [-117.2, 2.1, -51.4], reach: 3.8,
     stand: { after: 1.4, view: {
       eye: [-114.5, 4.3, -59.9], look: [-120.7, 3.0, -53.3], lens: 40, then: { eye: [-117.0, 3.35, -58.1], look: [-123.6, 2.45, -51.2], lens: 38, from: 6, to: 20 },
       tall: { eye: [-116.6, 3.95, -58.8], look: [-122.9, 3.8, -53.9], lens: 40, then: { eye: [-117.4, 3.5, -57.8], look: [-123.8, 3.5, -53.0], lens: 37, from: 6, to: 20 } },
@@ -124,3 +125,7 @@ export const standOf = (id: FindId) => {
   const { at: [x, y, z], reach, stand } = findOf(id);
   return { at: { x, y, z }, r: reach, ...stand! };
 };
+
+// The campfire is reached from the harbour lane.
+const sites: Record<ChapterId, number> = { harbor: 98, workshop: 174, market: 246, arctic: 448, mountains: 571, crossroads: 718, desert: 872, hackathon: 1084, city: 1206, observatory: 1342 };
+for (const place of finds) relocate(sites[place.chapter], place);

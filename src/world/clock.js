@@ -41,7 +41,7 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
     if (once && one.id === 'mountains') return () => {
       if (played?.id === one.id) return played.time;
       const t = real();
-      if (clock.cinema !== 'full' || t <= 1 || t >= LONG) return t;
+      if ((!clock.reading && clock.cinema !== 'full') || t <= 1 || t >= LONG) return t;
       return t < 18 ? 1 + (t - 1) * (5.4 - 1) / 17 : 5.4 + (t - 18);
     };
     return () => (played?.id === one.id ? played.time : real());
@@ -51,7 +51,7 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
     since,
     // Reconstruct the clocks when a film is scrubbed. One-shot cues are
     // fast-forwarded silently, including when rewinding before a ring.
-    cinema: null, elapsed: 0,
+    cinema: null, reading: false, elapsed: 0,
     seek(parts, elapsed) {
       clock.elapsed = elapsed;
       for (const [i, one] of list.entries()) {
@@ -111,11 +111,12 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
         const skips = one.soon === null || !one.clock ? 0 : Math.max(one.soon - one.clock.time - dt, 0); one.soon = null;
         // A frame can cross the start of a scene partway through. Count
         // only the time after that point so the same seek gives the same lap.
-        const step = clock.cinema && one.clock && one.filmStart !== undefined
+        const step = (clock.cinema || clock.reading) && one.clock && one.filmStart !== undefined
           ? Math.max(0, clock.elapsed - one.filmStart - one.clock.time) : dt + skips;
         if (one.first >= 0) one.first += step;
         if (one.clock) { one.clock.before = one.clock.time; one.clock.time += step; }
         one.away = near ? 0 : one.away + dt;
+        if (clock.reading || clock.cinema) continue;
         if (byHand && near && looks && (!one.clock || again)) begin(one.id);
         else if (again && far > LEFT) one.left = true;
         else if (one.left && on) { one.left = false; one.clock = null; one.idle = NEVER; }       // somebody comes back

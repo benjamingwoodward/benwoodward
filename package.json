@@ -12,6 +12,7 @@
     "plates": "node scripts/draw-plates.mjs",
     "map": "node scripts/draw-map.mjs",
     "view": "node scripts/view.mjs",
+    "test:route": "node scripts/verify-route.mjs",
     "test:finds": "node scripts/verify-finds.mjs",
     "test:page": "node scripts/verify-page.mjs",
     "test:drive": "node scripts/verify-drive.mjs",

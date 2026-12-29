@@ -55,8 +55,11 @@ const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
  */
 export const REGIONS = {
   harbor: [['spring dawn', { toward: 38, fog: .0025 }]], workshop: [['spring morning', { toward: 150 }]], market: [['summer morning', { toward: 160 }]], arctic: [['northern lights']],
-  mountains: [['first thaw', { at: [.11, .24] }], ['first sun', { at: [.30, .31], toward: -142, height: 7 }], ['first sun', { at: [.39, .55], toward: -142, height: 11.5 }], ['low winter sun', { at: [.70, .89], toward: -150 }]],
-  crossroads: [['summer afternoon', { petals: 0 }]], desert: [['autumn evening', { leaves: 0 }]], hackathon: [['winter night', { snow: 0, aurora: 0 }]], city: [['deep blue night']], observatory: [['blue hour', { snow: 0 }]],
+  mountains: [['first thaw', { at: [.18, .30] }], ['first sun', { at: [.35, .37], toward: -142, height: 7 }], ['first sun', { at: [.39, .55], toward: -142, height: 11.5 }], ['low winter sun', { at: [.70, .89], toward: -150 }]],
+  crossroads: [['summer afternoon', { petals: 0 }]], desert: [['autumn evening', { leaves: 0 }]], hackathon: [['winter night', { snow: 0, aurora: 0 }]], city: [['deep blue night']], observatory: [
+    ['blue hour', { at: [.04, .72], snow: 0 }],
+    ['sunrise', { at: [.97, .99], toward: 117, height: 7, snow: 0 }],
+  ],
 };
 /** At the ring of this region the night goes by while the car stands: before, the light is that of so many meters ahead of the ring, and after so many seconds that of so many meters behind it. */
 export const DAWN = { id: 'mountains', before: 14, after: 14, seconds: 5.4 };

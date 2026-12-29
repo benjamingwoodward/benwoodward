@@ -7,7 +7,7 @@ import { MARGIN } from './spread.js';
 export const THIN = .3;
 /** Heights of the ground that the map in uArrival can hold, see arrival.js. */
 export const LOW = -4, HIGH = 60;
-const FAST = 240;                                      // meters per second: how fast the wave runs
+const FAST = 480;                                      // meters per second: how fast the wave runs
 const GROUND = [0, 1.1], BUILT = [.55, .9], GROWN = [.9, .8];         // seconds after the wave until each of them begins, and how long it takes
 const HIDES = .5;                                      // meters below the ground: there lies what has not begun to rise
 /** Seconds until all of it stands. */

@@ -165,7 +165,7 @@ export function flock(kit, kind, [x, y, z], rx, rz, rate, up = 1.56) {
       // Transverse acceleration is balanced by the lift on the banked wings.
       const lateral = ((a - 2 * u + m) * -dz + (c - 2 * w + n) * dx) / hypot(dx, dz) / 0.0025;
       // The flock lifts over the top of the mast before the glide to shore.
-      const rise = kind === 'gull' ? 3.8 * Math.max(0, 1 - hypot(x + u + 48, z + w + 157) / 8.5) : 0;
+      const rise = kind === 'gull' ? 3.8 * Math.max(0, 1 - hypot(u - 8, w + 6) / 8.5) : 0;
       birds[i](t, u, v + rise, w, atan2(-dx, -dz), 0.8 * pitch, -0.87 * Math.atan(lateral / 9.81));
     }
   });

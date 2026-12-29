@@ -133,7 +133,7 @@ void main() {
 
 /** Adds the maps of the island to the uniforms. uLand, uWay, uRun: see mapsOf in survey.js. uEarthA, uEarthB: see EARTH. */
 export async function makeEarth({ stage, renderer, U, GLSL }) {
-  const { info: { n }, survey: { maps } } = stage.ground, side = stage.phone ? SIDE / 2 : SIDE, earth = new T.WebGLRenderTarget(side, side, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const { maps } = stage.ground.survey, { n } = maps, side = stage.phone ? SIDE / 2 : SIDE, earth = new T.WebGLRenderTarget(side, side, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   /** The page forgets the numbers as soon as the graphics card has them. */
   const texture = (data, type, format = T.RGBAFormat) => {
     const t = new T.DataTexture(data, n, n, format, type);

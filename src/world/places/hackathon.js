@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The eighth chapter, see art/chapters/places/hackathon.py: a hall full of people who have nine minutes left. Row by row their screens go out, and then every lamp as far as one can see, until one laptop is
 // all the light there is. It asks one thing. Whoever taps, or waits, gets it back: the rows, the stage, and then everything at once. People, cup and billboard change by themselves, see ../acts.js. Here is the
 // power, what the two screens show (../screens.js), what one hears of it, and what answers. And 130 meters earlier there is one lit billboard in the dark, long before anything else has any paint.
@@ -12,8 +13,8 @@ const ROWS = [10.9, 3], PACE = [.75, .7];              // meters behind the lapt
 const FAR = 170, HALF = .6;                            // meters: there is no lamp farther away. How dark it gets in a flicker
 const NOTES = [0, 4, 7, 12], STRIDE = 1.95;            // half tones: every row that comes back is a note higher, and each one that goes out was lower than the last. Meters between two rows
 const PAPER = [1, .74, .42, 9.5], WIDE = [.80, .88, 1, 21];                // the light of the laptop, and that of the screen above the stage: color, and how far it reaches in meters
-const BOARD = [932, 1050], ROUND = 9, SWITCH = .13, FLARE = 2.6;               // road meters between which the billboard is the only thing there is, so many meters around it. Seconds from one of its lamps to the next, and how much brighter one burns then
-const HARD = 4.6, FAST = 6, EXIT = [1036, 1070];       // m/s2, m/s and road meters: who brakes like that there has seen it too late
+const BOARD = [roadMeter(932), roadMeter(1050)], ROUND = 9, SWITCH = .13, FLARE = 2.6;               // road meters between which the billboard is the only thing there is, so many meters around it. Seconds from one of its lamps to the next, and how much brighter one burns then
+const HARD = 4.6, FAST = 6, EXIT = [roadMeter(1036), roadMeter(1070)];       // m/s2, m/s and road meters: who brakes like that there has seen it too late
 const BUSYDAYS = 2.6, FREE = [8, 20, 3, 13];           // seconds that a call on the big screen takes when somebody asks for one, and the days that are left for it
 const WAITS = 55, BUSY = 600, LEAVES = 2.5;            // seconds: the clock on the wall counts from ten minutes on, and from there again as long as nobody has come. Meters: who is so far from the ring has driven on
 const AFTER = 99;                                      // seconds: when everything has happened

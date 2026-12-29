@@ -6,8 +6,8 @@ import { viewOf } from './views.js';
 const SWAY = .1, SWING = 50;                           // at the beginning it sways by so many radians to both sides, there and back in so many seconds
 const SOFTLY = 8;                                      // seconds in which that begins, so softly that nobody sees it begin
 const RISE = 7;                                        // seconds from the last ring up into the air
-const LAST = { eye: [120, 120, 90], look: [-60, -18, -40], lens: 50 };                   // the last picture: the whole road, still lit, in the light of the morning. Behind the summit lies the open sea with the next island, which is only drawn yet
-const UPRIGHT = .8, TALL = { eye: [140, 180, 125], look: [-80, -50, -55], high: 62, wide: 31 };                // the same for windows narrower than this. high, wide: so many degrees of it are in the picture at least
+const LAST = { eye: [240, 240, 180], look: [-120, -36, -80], lens: 50 };                   // the last picture: the whole road, still lit, in the light of the morning. Behind the summit lies the open sea with the next island, which is only drawn yet
+const UPRIGHT = .8, TALL = { eye: [280, 360, 250], look: [-160, -100, -110], high: 62, wide: 31 };                // the same for windows narrower than this. high, wide: so many degrees of it are in the picture at least
 const NEXT = [-303, 8, -239];                          // its right end, see ../../art/next.py. The last words stand beside it
 const DRIFT = .06, SLOW = 90;                          // there the camera still goes around the island, by so many radians to one side and back, in so many seconds
 

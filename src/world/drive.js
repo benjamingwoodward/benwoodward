@@ -156,6 +156,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0, halt: 0, ring: null };     // what the driver wants, and the help they get
   let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
   let air = 0, wet = 0, kind = 'dirt', hopWanted = 0, hopAgain = 0, hitAgain = 0, held = 0, heldTo = 0, outward = 0, leaves = 0, owed = 0, help = .8, calm = false;
+  let storySpeed = null;
   let rings = [], places = [], stop = null, line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, thrown = false, soaked = 0, stuck = 0;
   let flip = null, wants = 0, anew = false;            // the car turns over in the air; for how long somebody has pressed a pedal although a toy holds the car; and have they let go of it since then
   const tail = { x: 0, z: 0 }, circle = { x: 0, z: 0, time: 0 };
@@ -283,9 +284,9 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const aside = way * spot.side, askew = way > 0 ? off : wrap(off + Math.PI), comesBack = askew * aside > 0;
     const intoBend = turned * way * line.bend(spot.s + way * v * .5) > .015;                              // who steers into a bend wants to follow it
     const fork = forks.choose({ line, s: spot.s, way, steers, bends: intoBend && v > 1, dt: STEP }), toFork = fork ? forks.left(fork, spot.s) : Infinity;
-    if (v < 1 || line.open && line.length - spot.s < 4) { leaves = 1; return; }
+    if (v < (storySpeed === null ? 1 : .15) || line.open && line.length - spot.s < 4) { leaves = 1; return; }
     const close = fork ? 1 : 1 - smooth(half + .1, half + (comesBack ? 4 : 1.5), spot.distance), along = fork ? 1 : 1 - smooth(.5, 1, Math.abs(askew));
-    const trust = smooth(1.2, 3.5, v) * close * along * (1 - clamp((back ? input.gas : input.brake) * 4));
+    const trust = (storySpeed === null ? smooth(1.2, 3.5, v) : smooth(.18, .85, v)) * close * along * (1 - clamp((back ? input.gas : input.brake) * 4));
     if (!trust) { leaves = 1; return; }
 
     outward = turned * aside > -.2 * half && turned ? outward + STEP : 0;
@@ -296,7 +297,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const limit = Math.min(7 * help, under.grip * .62 * mood.brisk), left = line.round || line.open && way > 0 ? Infinity : way > 0 ? line.length - spot.s : spot.s;
     let bend = .002;
     for (let d = 2; d < 4 + v * 1.2; d += 2) bend = Math.max(bend, Math.abs(line.bend(spot.s + way * d)));
-    const nextRing = line === road ? toRing(spot.s, way) : Infinity, ahead = nextRing > toFork ? Infinity : nextRing;
+    const nextRing = line === road && storySpeed === null ? toRing(spot.s, way) : Infinity, ahead = nextRing > toFork ? Infinity : nextRing;
     const pace = Math.min(Math.sqrt(limit / bend), 3.5 + left * .5, Math.sqrt(2 * EASES * ahead) - LEANS, fork ? forks.pace(fork, toFork, REACH, limit, EASES) : Infinity);
     if (ahead < CLOSE && close * along > .5) hint.ring = spot.s + way * ahead;
 
@@ -364,7 +365,12 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const rolling = mix(idle ? Math.max(1.5 + .17 * fast, hint.halt) : .05 * fast, 3.5 + .1 * fast, hint.ease) + 1.5 * Math.max(fast - (v > 0 ? under.top * 1.08 : 5.2), 0);
     const scrub = .55 * Math.abs(speed.yaw * v * Math.sin(steer)), wading = wet > made.wading / 2 ? (.35 + 2.1 * wet) * fast : 0;
     const drag = Math.min((rolling + scrub + wading) * rests, fast / STEP);
-    const ahead = parked ? -v * toward(14) / STEP : comes !== null ? clamp(comes, -under.grip * .8, under.grip * .8) * rests : push * weight - climb * heavy - Math.sign(v) * drag;
+    let ahead = parked ? -v * toward(14) / STEP : comes !== null ? clamp(comes, -under.grip * .8, under.grip * .8) * rests : push * weight - climb * heavy - Math.sign(v) * drag;
+
+    // A held accelerator follows the reading pace. This governor can only
+    // ease the forward motion. Brake, reverse and side roads stay physical.
+    if (storySpeed !== null && line === road && v >= 0 && input.gas && !input.brake && !parked)
+      ahead = Math.min(ahead, Math.max(-4.2 * rests, (storySpeed - v) * 6));
 
     // Sideways, tires resist up to their grip. Gas and brakes use some of it up. Beyond that the car slides.
     const aside = speed.x * right.x + speed.z * right.z, slide = aside + speed.yaw * made.base / 2;        // of the whole car, and of its rear wheels
@@ -499,7 +505,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     spot = line.nearest(now.x, now.z, spot.s);
     if (forks.taken) turnsOff(forks.taken);
     else if (spot.distance > line.width(spot.s) / 2 + .6) { // maybe it took a side lane, or came back from one
-      const other = road.closest(now.x, now.z);
+      const other = road.closest(now.x, now.z, now.y);
       if (other.line !== line && other.distance < other.line.width(other.s) / 2 + .2) { line = other.line; spot = other; }
     } else if (!air && wet < .2) { home.line = line; home.s = spot.s; }
     const [, , left, right] = car.wheels, below = wet > made.wading ? 'water' : left.surface === right.surface ? left.surface : kind;
@@ -519,7 +525,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
   // ---------- out of trouble ----------
   /** Notices when the car cannot get on by itself, and brings it back to the road. */
   function trouble() {
-    const trying = input.gas > .2 || input.brake > .2, lost = Math.max(Math.abs(now.x), Math.abs(now.z)) > ground.info.size / 2 - 1;
+    const trying = input.gas > .2 && (storySpeed === null || storySpeed > .75) || input.brake > .2, lost = Math.max(Math.abs(now.x), Math.abs(now.z)) > ground.info.size / 2 - 1;
     const dx = now.x - tail.x, dz = now.z - tail.z, gap = Math.hypot(dx, dz), follow = Math.max(1 - .5 / gap, toward(2));
     tail.x += dx * follow; tail.z += dz * follow;      // like something on a short string. When it catches up, the car gets nowhere, even if it shakes
     soaked = wet > made.floating || lost ? soaked + STEP : 0;
@@ -570,7 +576,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (held) letGo('freed');                          // whoever holds the car gives it back
     if (carry && !(held && to !== null)) return;       // from out at sea that has already sent it on its way, but to the shore it came from, and somebody may want it elsewhere
     let { line: way, s } = to === null ? home : { line: road, s: to }, p = way.at(s);
-    if (to === null && Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z));
+    if (to === null && Math.hypot(p.x - now.x, p.z - now.z) > 24) ({ line: way, s } = road.closest(now.x, now.z, now.y));
     // At the end of a side lane it goes on to the main road. A fence may stand in between, and back on the lane it would only meet it again. If the lane just ends there, the car looks back to where it came from.
     const ends = way !== road && !way.round && Math.min(s, way.length - s) < MOUTH, main = ends ? meets(way, s) : null;
     if (main !== null) { way = road; s = main; }
@@ -645,7 +651,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
       wheel.x = now.x + right.x * a - nose.x * b; wheel.z = now.z + right.z * a - nose.z * b; wheel.load = 0;
     }
     air = stands ? 0 : air + STEP; bump *= 1 - 5 * STEP; wet = throttle = braking = slip = climb = tilt = pushAhead = pushRight = 0; steer *= 1 - 8 * STEP;
-    ({ line, ...spot } = road.closest(now.x, now.z));
+    ({ line, ...spot } = road.closest(now.x, now.z, now.y));
     box.y = now.y; box.vx = speed.x; box.vz = speed.z; box.turn = speed.yaw;
     props.step(STEP, box, slower);                     // what it swings into falls over
     return true;
@@ -694,7 +700,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     if (carry?.where) { const { ends } = carry; carry = null; ends?.('taken'); }
     flip = null;
     forks.forget();
-    ({ line, ...spot } = road.closest(x, z));
+    ({ line, ...spot } = road.closest(x, z, y));
     let from = y ?? Math.max(ground.height(x, z), spot.distance < 4 ? line.at(spot.s).y : -Infinity);
     if (!isFree({ x, y: from, z, yaw }, .3)) {
       ({ x, y: from, z, yaw } = line.at(roomOn(line, spot.s)));
@@ -824,6 +830,8 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
       show(clamp(owed));
     },
     /** The rings where the car is going to stop, in meters along the main road. It eases down before them, from both sides, and who lets go shortly before one rolls on to it. */
+    get storySpeed() { return storySpeed; },
+    set storySpeed(mps) { storySpeed = mps; },
     set rings(list) { rings = list; },
     /** The car drives by itself to this meter of the main road, which is not far away any more, and stands there. Null: it is free again. */
     set stop(s) { stop = s; },

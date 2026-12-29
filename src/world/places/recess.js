@@ -1,3 +1,5 @@
+import { location } from '../route.js';
+const local = p => location(246, p);
 // The exchange is played by the original schoolyard figures. The positions of
 // their palms come from the two poses 'gives' and 'sells' in art/people.py.
 import * as T from 'three';
@@ -51,7 +53,8 @@ export function makeRecess(world) {
     buyer = place.nodes.kid0.userData.rest;
   const from = new T.Vector3(),
     to = new T.Vector3(),
-    paid = new T.Vector3(36.728, 7.137, -107.89);
+    paid = new T.Vector3(...local([36.728, 7.137, -107.89]));
+  const [x, , z] = local([37.3, 6.026, -106.3]);
   const turn = new T.Matrix4(),
     ground = stage.ground.height;
   let seconds = 0,
@@ -72,7 +75,7 @@ export function makeRecess(world) {
     const angle = -1.034 * reach,
       yaw = 0.761 * approach;
     kid.by.set(-0.88 * approach, 0.063 * moving * Math.abs(step), -0.932 * approach);
-    kid.by.y += ground(37.3 + kid.by.x, -106.3 + kid.by.z) - 6.026;
+    kid.by.y += ground(x + kid.by.x, z + kid.by.z) - 6.026;
     kid.turn.y = yaw;
     kid.turn.z = 0.067 * step * moving;
     seller.turn.x = angle;

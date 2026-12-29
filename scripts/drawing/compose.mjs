@@ -1,15 +1,27 @@
 // Several things of the island in one drawing: each has its place and its width, and what stands in front leaves out the lines behind it. For draw-stamps.mjs and draw-plates.mjs.
+import { districts } from '../../src/world/route.js';
 import { lengthOf, simplify } from './paper.mjs';
 import { drawSubject } from './subject.mjs';
 
 /** Everything that a place has, in meters. */
 export const ALL = [-300, 300, -20, 100, -300, 300];
+// The plates and postmarks are cropped in the model maker's coordinates.
+const sets = { london: 'harbor', shanghai: 'harbor', vancouver: 'harbor', snowtown: 'arctic', newyork: 'crossroads' };
+function translated(model, how) {
+  const name = model?.replace(/^ch_/, ''), area = districts.find(([id]) => id === (sets[name] ?? name));
+  if (!area) return;
+  const [, , , , , dx, dz] = area;
+  const shift = ([a, b, c, d, e, f]) => [a + dx, b + dx, c, d, e + dz, f + dz];
+  if (how.box) how.box = shift(how.box);
+  if (how.without) how.without = how.without.map(shift);
+}
 const CRUMB = 22;                            // pixels: how long the way around something has to be that stands alone
 
 /** The lines of all parts, in pixels: [{ kind, lines }], from back to front. load: see models.mjs. What a nearer part covers is left out of those behind it. most: no more than so many lines of each part. */
 export async function picture(parts, most, load) {
   const drawn = [];
   for (const { of, nodes, tree, foot: [fx, fy], fills, until = Infinity, ...how } of parts) {
+    translated(of, how);
     const { parts: all, plants } = of ? await load(of) : { parts: [], plants: [] }, isOne = node => !nodes || nodes.some(name => name.endsWith('*') ? node.startsWith(name.slice(0, -1)) : node === name);
     const spruces = tree === undefined ? plants : [plants.filter(({ kind }) => kind === 'spruce').sort((a, b) => b.high - a.high)[tree]];
     const subject = tree !== undefined ? drawSubject([], spruces, { box: ALL, from: 0, tilt: 8, trees: 0 }) : drawSubject(all.filter(({ node }) => isOne(node)), plants, { ...how, most: Math.min(most, how.most ?? 120) }), scale = fills / subject.width, left = fx - fills / 2, top = fy - subject.height * scale;

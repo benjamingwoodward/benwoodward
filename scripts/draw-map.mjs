@@ -30,7 +30,7 @@ const BELONGS = { ch_harbor: 'harbor', ch_shanghai: 'harbor', ch_london: 'harbor
 const LEVEL = 5, FEW = 2;                              // meters between two lines of equal height, and every so many points of the ground one is asked
 const WATER = [[3.4, .8], [8.4, 1.8], [15.4, 3.2]], FINE = 2, SEA = 600;                                         // the lines in the water: how many meters from the coast, and how calm. Points for a meter to find them with, and so many decimeters of sea beyond the edges
 const LEAST = 2000;                                     // square decimeters: a smaller rock is only a dot in the water
-const CUTS = { wide: [-1700, -1062.5, 3400, 2125], tall: [-1560, -2246, 3120, 6240] };                                // as in components/world/Map.astro
+const CUTS = { wide: [-3400, -2125, 6800, 4250], tall: [-3120, -4492, 6240, 12480] };                                // as in components/world/Map.astro
 
 const island = await json('island.json'), index = await json('places.json'), land = unpackLand(await open(index.land.file), index.land, island), ground = { info: island, heights: land.heights, height: heightReader(island, land.heights) };
 const places = Object.entries(index.places).filter(([, place]) => !place.alone).map(([name, place]) => ({ name, ...place }));

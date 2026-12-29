@@ -1,3 +1,5 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(1342, p);
 import { makeGlobe } from './globe.js';
 // The summit, see art/chapters/places/observatory.py. Nobody asks for anything here: the band goes silent, the dome turns with the car, and in the cabin somebody is still drawing. At the end of
 // the road a line of light runs along the whole way, from the harbor up to here. That is in the model itself, see ../acts.js. Here is what one hears of it, and what answers.
@@ -5,11 +7,11 @@ import { makeAfternoon } from './afternoon.js';
 import * as T from 'three';
 import { makePencil } from './pencil.js';
 
-const RING = 'observatory', STARTS = .15, RUNS = 3.2, FROM = 2, TO = 1338.6;                         // the light: seconds after the stop, seconds it needs, and its road meters. The same as in the model
+const RING = 'observatory', STARTS = .15, RUNS = 3.2, FROM = 2, TO = roadMeter(1338.6);                         // the light: seconds after the stop, seconds it needs, and its road meters. The same as in the model
 const SCALE = [-12, -8, -5, -3, 0, 4, 7, 9, 12, 16];   // half steps: one note for each chapter that the light passes, up to the summit
 const FAR = [['ship', .7, 1], ['ratchet', .3, 1.1], ['bell', .4, 1], ['crunch', .5, 1], ['latch', .35, 1.5], ['toot', .22, 1.1], ['porch', .4, 1], ['closing', .3, 1], ['relay', .5, 1], ['latch', .3, .8]];    // and what answers there, very softly: what, how loud, how high
-const EYE = [-87, 60, -47], NEAR = 9;                  // from where one looks back over the island, and how far away from there the notes are heard
-const TURNS = [1298, [0, 2.1, 4.2, 9.5, 11.6, 13.3]];  // the road meter from which the dome turns with the car, and the seconds of its crank
+const EYE = local([-87, 60, -47]), NEAR = 9;                  // from where one looks back over the island, and how far away from there the notes are heard
+const TURNS = [roadMeter(1298), [0, 2.1, 4.2, 9.5, 11.6, 13.3]];  // the road meter from which the dome turns with the car, and the seconds of its crank
 const OPENS = 5.4;                                     // seconds after the stop: a pencil begins to scratch behind the cabin, where the bridge is
 const LINE = 24, RESTS = 6, LIFTS = .5;                // seconds: so long the pencil needs for the next island, then it is looked at, and so long the hand is on its way to the paper
 const REACH = [.85, 1.18];                             // the arm is one piece. So much shorter or longer it may get so that the pencil stays on the paper
@@ -37,7 +39,7 @@ export function create(world) {
   const afternoon = makeAfternoon(world);
   const { car, road, place, play, look, calm, cue, clock, hand } = world;
   const { nodes, lamps } = place, since = clock.since(RING, 'ring', true), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
-  const spots = { desk: new T.Vector3(-74.2, 44.6, -51.6), shelf: new T.Vector3(-79, 44.6, -51.7), lamp: new T.Vector3(-70.9, 44.7, -44.9), dome: new T.Vector3(-62, 46, -47.2), bridge: new T.Vector3(-106, 39, -52) };
+  const spots = { desk: new T.Vector3(...local([-74.2, 44.6, -51.6])), shelf: new T.Vector3(...local([-79, 44.6, -51.7])), lamp: new T.Vector3(...local([-70.9, 44.7, -44.9])), dome: new T.Vector3(...local([-62, 46, -47.2])), bridge: new T.Vector3(...local([-106, 39, -52])) };
   const arm = hand('draws'), sketch = hand('sketch'), dome = hand('dome'), racer = hand('valley_racer');
   const around = (p, r) => lamps.filter(lamp => lamp.p.distanceTo(p) < r && lamp.node === 'static'), desk = around(spots.desk, 1.9), shelf = around(spots.shelf, 3), lamp = lamps.filter(one => one.p.distanceTo(spots.lamp) < 1);
 
@@ -123,8 +125,8 @@ export function create(world) {
     touch: { dome: turns, valley_racer: rocks, draws: greets },
     things: [afternoon.thing, { at: spots.dome, r: 3.4, touch: turns }, { at: spots.desk, r: 1.7, touch: greets }, { at: spots.shelf, r: 2.6, touch: reads }, { at: spots.lamp, r: .7, touch: lantern }],
     stands: [
-      { at: new T.Vector3(-79, 43, -39.6), r: 3.3, after: 1.6, begins, view: { eye: [-75.62, 44.94, -48.23], look: [-79.72, 44.44, -51.73], lens: 44, tall: { eye: [-75.9, 44.9, -48.2], look: [-79.4, 44.5, -51.7], lens: 40 } } },      // through the window: the shelf, and there is still room on it
-      { at: new T.Vector3(-72.6, 43, -40.6), r: 3.2, after: 1.6, begins: watches, view: { eye: [-73.05, 45.5, -49.2], look: [-74.2, 44.64, -52.1], lens: 46, tall: { eye: [-73.35, 45.62, -48.9], look: [-74.2, 44.45, -52.1], lens: 56 } } },         // and the desk, where somebody is still drawing
+      { at: new T.Vector3(...local([-79, 43, -39.6])), r: 3.3, after: 1.6, begins, view: { eye: local([-75.62, 44.94, -48.23]), look: local([-79.72, 44.44, -51.73]), lens: 44, tall: { eye: local([-75.9, 44.9, -48.2]), look: local([-79.4, 44.5, -51.7]), lens: 40 } } },      // through the window: the shelf, and there is still room on it
+      { at: new T.Vector3(...local([-72.6, 43, -40.6])), r: 3.2, after: 1.6, begins: watches, view: { eye: local([-73.05, 45.5, -49.2]), look: local([-74.2, 44.64, -52.1]), lens: 46, tall: { eye: local([-73.35, 45.62, -48.9]), look: local([-74.2, 44.45, -52.1]), lens: 56 } } },         // and the desk, where somebody is still drawing
     ],
   };
 }

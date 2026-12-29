@@ -1,3 +1,4 @@
+import { location } from '../../route.js';
 // The shower over the running track. Darken the strokes already painted in
 // the sky. The water and the runner receive the same cold light, and the
 // white pencil marks and warm lamps are still legible through the rain.
@@ -6,6 +7,7 @@ import { DEPTH } from '../beyond.js';
 import { BRUSH } from '../materials.js';
 import { float, makeDabs } from './dabs.js';
 
+const [trackX, , trackZ] = location(571, [66, 13, 16]);
 const FAR = [950, 1800, 3100, 4500],
   NEAR = [600, 1150, 1750, 2600],
   SPLASH = [90, 180, 300, 420];
@@ -54,7 +56,7 @@ void main() {
     float age = fract(tick) * 3.8;
     if (age >= 1.) return;
     vec4 m = hash4(vec3(id, floor(tick), 4.));
-    vec2 point = vec2(66., 16.) + (m.xy - .5) * 45.;
+    vec2 point = vec2(${float(trackX)}, ${float(trackZ)}) + (m.xy - .5) * 45.;
     vec2 side = vec2(cos(m.w * 6.28), sin(m.w * 6.28));
     float height = landAt(point) + .12 + (.36 + .58 * q.x) * age * (1. - age);
     point += side * .24 * age;

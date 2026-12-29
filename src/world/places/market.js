@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The market of the third chapter, see art/chapters/places/market.py: a shut street, until one white parcel comes down the slide and into the trunk of the car. Then everything opens.
 // That is in the model itself, see ../acts.js. Here is what one hears of it, the end of the parcel's way, because the car may stand anywhere, and what answers: the shutters, the vending
 // machine, the counter on the roof, the school, and the empty place in the trophy case.
@@ -35,9 +36,9 @@ export function create(world) {
   // ---------------------------------------------------------------- the first parcel
 
   for (const [late, name, where, volume, pitch] of MOMENT) if (!calm || ['ding', 'clack'].includes(name)) cue(RING, late, () => play(name, { at: at(where), volume, pitch }));
-  cue(206, .35, () => play('zip', { at: spots.sweets, volume: .8 }));
-  cue(206, .8, () => play('cloth', { at: spots.sweets, volume: .8 }));
-  cue(213, 0, () => play('schoolbell', { at: spots.school }));
+  cue(roadMeter(206), .35, () => play('zip', { at: spots.sweets, volume: .8 }));
+  cue(roadMeter(206), .8, () => play('cloth', { at: spots.sweets, volume: .8 }));
+  cue(roadMeter(213), 0, () => play('schoolbell', { at: spots.school }));
   cue(RING, OPENS, () => parcel.open());
   cue(RING, WAKE, () => { parcel.land(!calm && away(car, spots.foot) < GONE); });
   cue(RING, CLOSES, () => parcel.close());
@@ -145,7 +146,7 @@ export function create(world) {
     leave() { if (silent) sound?.hush(silent = false); },
     /** The horn. The shutters answer it one after the other, away from the car, and whoever is there lifts an arm. */
     honk(distance, answered) {
-      if (answered || clock.s > 300) return false;
+      if (answered || clock.s > roadMeter(300)) return false;
       const list = ['stand0', 'stand1', 'gates'].map(id => ({ id, far: away(car, id === 'gates' ? spots.gate : at(id)) })).filter(({ far }) => far < HEARS).sort((a, b) => a.far - b.far);
       list.forEach(({ id }, i) => later(.12 + i * .16, () => shutter(id)));
       if (over()) later(.35, () => lifts('wave'));

@@ -1,3 +1,5 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(1342, p);
 // A hand-cranked atlas for the cabin. The routes of the first chapter
 // are inlaid on the globe. A folded plane follows the brass arm above them.
 import * as T from 'three';
@@ -464,7 +466,7 @@ export function makeGlobe(world) {
     world,
     'The brass atlas',
     (root, part) => {
-      root.position.set(-77.15, 43.405, -49.42);
+      root.position.set(...local([-77.15, 43.405, -49.42]));
       root.rotation.y = 9 * rad;
       const b = part();
       desk(b);
@@ -527,7 +529,7 @@ export function makeGlobe(world) {
   let t = 0;
   return (dt) => {
     const { root, earth, drive, gear, flight } = sculpture;
-    root.visible = world.clock.s > 1225;
+    root.visible = world.clock.s > roadMeter(1225);
     if (!root.visible || world.calm) return;
     t = world.clock.cinema ? world.clock.elapsed - 795 : t + dt;
     earth.rotation.y = 1.67 - t * 0.164;

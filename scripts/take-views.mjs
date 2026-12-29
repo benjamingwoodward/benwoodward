@@ -5,6 +5,7 @@
 // Whenever a place on the island has changed, run it again. Names, sizes and descriptions are in src/data/poster.ts, the average colors go to src/data/tones.json. See island.mjs for what it needs.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
+import { districts, distance, location } from "../src/world/route.js";
 import { chapters } from "../src/data/chapters.ts";
 import { card, viewOf } from "../src/data/poster.ts";
 import { AWAY, eyeOf, VIEWS } from "../src/world/ui/air.js";
@@ -29,6 +30,13 @@ const TAKEN = {
 };
 /** The card is half a drawing and half a painting, and the car crosses from one to the other. */
 const CARD = { eye: [13, 11.2, -130.5], look: [-12, 9.6, -134], lens: 40, car: [9, 1.1], border: .48 };
+for (const [id, shot] of Object.entries({ ...TAKEN, harborCard: CARD })) {
+  if (!shot.eye) continue;
+  const s = id === "harborCard" ? 0 : districts.find(([name]) => name === id)[2];
+  shot.eye = location(s, shot.eye);
+  shot.look = location(s, shot.look);
+  if (shot.car) shot.car[0] = distance(shot.car[0]);
+}
 /** The whole island as it is seen on the first screen, and in the last picture a little closer than there. */
 const fromTheAir = ({ width, height }) => {
   const { look, ahead } = eyeOf(VIEWS.wide), high = Math.max(VIEWS.wide.wide * height / width, VIEWS.wide.high) * .96;
@@ -45,6 +53,8 @@ const site = await openSite(), tones = JSON.parse(await readFile("src/data/tones
 async function open() {
   const island = await site.open({ viewport: { width: 1280, height: 672 }, deviceScaleFactor: 1 });
   await island.page.addStyleTag({ content: ".hud, .hud * { opacity: 0 !important; transition: none !important }" });
+  // Photograph the actual ring actions, independently of the reading clock.
+  await island.ask(({ visit }) => visit.movie.leave());
   await island.ask(hand => { const { look } = hand.island; look.shade({}, true); look.shade = () => {}; hand.paint = look.arrive; look.arrive = () => {}; hand.paint("all"); });
   return island;
 }

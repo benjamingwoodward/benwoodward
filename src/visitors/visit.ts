@@ -2,6 +2,7 @@
 import { finds as beside } from "../data/finds";
 import { FIRST } from "../lib/first-island";
 import type { Row } from "../lib/known";
+import { distance, original } from "../world/route.js";
 import { story } from "../world/story.js";
 import { readDrive, type Drive } from "./drive";
 
@@ -70,10 +71,12 @@ export function inflate(rows: Row[], now: number, own?: string | null): Visit[] 
     const { trip, ip } = row, key = row.id ?? String(row.ts), nth = (so.get(ip) ?? 0) + 1, drove = (trip?.driven ?? 0) + (trip?.self ?? 0) >= MOVED, far = trip?.far ?? 0;
     so.set(ip, nth);
     const kind: Kind = !trip ? "unknown" : drove ? "drove" : (trip.read ?? 0) > READ ? "read" : trip.state === "off" ? "failed" : "looked";
-    const first = trip?.v === 1, got = drove ? roadOf(first).findLastIndex(({ id, s }) => far >= s - 4 || !!trip!.reached?.some(([place]) => place === id)) : -1;
-    return { ...row, key, nth, of: total.get(ip)!, mine: !!own && homeOf(own) === homeOf(ip), source: sourceOf(row), on: row.client.replace("macOS", "Mac"), size: sizeOf(row), kind, drive: drove && !first ? driveOf(key, trip?.way) : null, first, got, here: !!trip?.at && !trip.away && now - trip.at < HERE };
+    const first = trip?.v === 1, got = drove ? roadOf(first).findLastIndex(({ id, s }) => far >= (trip?.v === 2 ? original(s) : s) - 4 || !!trip!.reached?.some(([place]) => place === id)) : -1;
+    return { ...row, key, nth, of: total.get(ip)!, mine: !!own && homeOf(own) === homeOf(ip), source: sourceOf(row), on: row.client.replace("macOS", "Mac"), size: sizeOf(row), kind, drive: drove && trip?.v === 3 ? driveOf(key, trip?.way) : null, first, got, here: !!trip?.at && !trip.away && now - trip.at < HERE };
   }).reverse();
 }
+/** Compare progress on the two roads by chapter while retaining the actual distance driven. */
+export const progressOf = (trip: Row["trip"]) => trip?.v === 2 ? distance(trip.far ?? 0) : trip?.far ?? 0;
 export const isRecorded = ({ kind }: Visit) => kind !== "unknown";
 
 /** The places of the road, and how many. */

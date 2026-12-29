@@ -26,3 +26,13 @@
   /* for visitors who prefer less motion they only fade */
   @media (prefers-reduced-motion: reduce) { .beat { transform: none; transition: opacity .3s; } }
 }
+
+/* The caption may land on snow, a sheet of paper or the open water. */
+#world[data-reading] .hud .beat {
+  text-shadow: 0 1px 3px #142644b3, 0 2px 12px #14264480;
+  &::before {
+    content: ""; position: absolute; inset: -2.4em -2em -2.4em -5em;
+    background: radial-gradient(ellipse at 40% 50%, #08192870 5%, #08192847 43%, transparent 72%);
+    pointer-events: none; z-index: -1;
+  }
+}

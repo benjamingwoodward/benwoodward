@@ -6,7 +6,9 @@ import { viewOf } from '../views.js';
 import { travelerAt } from '../places/pilgrim.js';
 import { airmailAt } from '../look/air/currents-airmail.js';
 import { pageAt } from '../look/air/currents-glider.js';
-import { mix, smooth, clamp } from './storyboard.js';
+import { mix, smooth, clamp, moments, short } from './storyboard.js';
+import { distance, location } from '../route.js';
+import { ferryAt } from '../countryside/ferry.js';
 
 // Seconds from the start of the full film, then the camera position, its
 // subject and the vertical angle of view. The final two points are optional.
@@ -108,8 +110,57 @@ const brief = [
 const point = ({ x, y, z }, h = 0) => [x, y + h, z];
 const towards = (a, b, f) => a.map((v, i) => mix(v, b[i], f));
 
+const cuts = { walk: 2.9, bookshop: 2.4 };
+export const momentKey = (m, t) => m.id + (t - m.from >= cuts[m.id] ? '-wide' : '');
+
+// Keep the car's follow camera alive while these six details are on
+// screen. A cut returns to today's suspension and steering, never the
+// coordinates where the camera departed. The walker is on the real lane.
+export function momentPose(moment, time, road, aspect) {
+  const { id, from, end } = moment;
+  const u = smooth(from, end, time), portrait = 1 - smooth(.45, 1.3, aspect);
+  const pose = (street, eye, subject, angle, widen = 22) => ({
+    at: location(street, eye), look: location(street, subject),
+    lens: angle + widen * portrait, roll: 0,
+  });
+  if (id === 'drawing') return pose(174,
+    towards([-21.97, 6.65, -109.42], [-21.46, 6.59, -109.37], u),
+    towards([-21.84, 6.04, -110.02], [-21.43, 6.12, -110.09], u), 42, 24);
+  if (id === 'walk') {
+    const { x, y, z } = travelerAt(road, 'full', time);
+    if (time - from < cuts.walk) return pose(448, [x - .6, y + .4, z + 1.75], [x - .1, y + .42, z], 38, 16);
+    return pose(448, [x + 4.6 + 1.1 * u, y + 2.4, z + 1.4],
+      towards([-49, 17.8, -20.6], [x, y + 1.35, z], .72 * portrait), 49, 16);
+  }
+  if (id === 'gate') return pose(571,
+    towards([65.8, 16.6, 18.4], [63.8, 15.1, 19.7], u),
+    [57.62, 14.1, 27.58], 39, 24);
+  if (id === 'diary') return pose(1084,
+    towards([100.63, 31.94, 61.57], [100.8, 31.59, 59.5], smooth(.04,.64,u)),
+    towards([99.4, 30.91, 60.1], [99.76, 30.72, 59.61], smooth(.04,.64,u)), 40 - 15 * smooth(.04,.64,u), 18);
+  if (id === 'bookshop') {
+    if (time - from < cuts.bookshop) return pose(1206,
+      towards([-31.6, 35.1, -71.95], [-31.08, 35.1, -72.1], u),
+      [-30.35, 34.81, -72.66], 37, 25);
+    return pose(1206, towards([-28.2, 35.05, -72.8], [-28.5, 35.08, -72.75], u),
+      [-30.42, 34.87, -72.25], 40, 27);
+  }
+  // The summit looks over another, wooded ridge. Pull back above its
+  // lip as the ferry recedes beyond the headland, out to open water.
+  const ferry = ferryAt(time);
+  const at = towards([-237, 20, -179], [-223, 38, -159], u);
+  return { at, look: [ferry[0], ferry[1] + 4 + 3 * u, ferry[2]], lens: 34 + 19 * portrait, roll: 0 };
+}
+
+const briefEnding = { id: 'ferry', from: short.cues.at(-1).from, end: short.duration };
+
 export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
   const { s, index, part } = sample;
+  if (!camera && !calm) {
+    const m = mode === 'full' ? moments.find(m => elapsed >= m.from && elapsed < m.end)
+      : elapsed >= briefEnding.from ? briefEnding : null;
+    if (m) return { id: momentKey(m, elapsed), pose: momentPose(m, elapsed, road, aspect) };
+  }
   const list = mode === 'full' ? shots : brief;
   const shot = list.find(([a, b]) => elapsed >= a && elapsed < b);
   const narrow = 1 - smooth(0.5, 1.32, aspect);
@@ -130,12 +181,12 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     look = on(s + 5, 0.5, 1.1);
     lens = 50;
   } else if (kind === 'street') {
-    at = on(mix(910, 875, u), mix(10, 2.9, u), 0.6);
-    look = on(mix(872, 842, u), 3.2);
+    at = on(distance(mix(910, 875, u)), mix(10, 2.9, u), 0.6);
+    look = on(distance(mix(872, 842, u)), 3.2);
     lens = 50;
   } else if (kind === 'airmail') {
-    at = [101, 47, 27];
-    look = towards([134, 39, 10], point(airmailAt(elapsed)), 0.72 + 0.28 * narrow);
+    at = location(1084, [101, 47, 27]);
+    look = towards(location(1084, [134, 39, 10]), point(airmailAt(elapsed)), 0.72 + 0.28 * narrow);
     lens = 49;
   } else if (kind === 'letter') {
     const { x, y, z } = pageAt(elapsed),
@@ -160,8 +211,8 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     }
     if (kind === 'trail') look = towards(look, [x, y + 1.35, z], 0.75 * narrow);
   } else if (kind === 'sign') {
-    at = on(mix(1024, 1042, u), mix(6.7, 4.1, u), -1.35);
-    look = on(1056, 3.8, 1 + 3.5 * narrow);
+    at = on(distance(mix(1024, 1042, u)), mix(6.7, 4.1, u), -1.35);
+    look = on(distance(1056), 3.8, 1 + 3.5 * narrow);
     lens = 52;
   } else {
     const [, , eye, target, fov, finish, end] = shot;
@@ -180,6 +231,12 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
   if (index === 4 && Array.isArray(kind) && elapsed < (mode === 'short' ? 109 : 354)) {
     look = towards(look, [68, look[1], 19], 0.85 * narrow);
     lens += 8 * narrow;
+  }
+  if (Array.isArray(kind)) {
+    const anchor = [98,174,246,448,571,718,872,1084,1206,1342][index];
+    const street = shot[0] === 82 || shot[0] === 86 ? 174 : anchor;
+    at = location(street, at);
+    look = location(street, look);
   }
   const id = camera ? kind : calm ? kind + index : shot[0];
   return { id, pose: { at, look, lens: clamp(lens + 16 * narrow, 21, 100), roll: 0 } };

@@ -23,7 +23,7 @@ const places = new Map(chapters.map(({ id, place, title }) => [id, { ...data.sta
 const road = data.road.reduce((points, v, i) => { if (i % 2) points.at(-1).push(v / 2); else points.push([v / 2]); return points; }, []);
 const make = html => { const box = document.createElement('div'); box.innerHTML = html; return box.firstElementChild; };
 const picture = ({ box, svg }, also = '') => `<svg viewBox="${box.join(' ')}" aria-hidden="true" ${also}>${svg}</svg>`;
-const ISLE = '-340 -340 680 680';                      // half meters: the island from above
+const ISLE = '-640 -640 1280 1280';                      // half meters: the island from above
 
 /** hud: the interface. trip(): what trip.js knows. tell('press') when a stamp comes down, tell('turn') when a page is turned. */
 export function makeBook(hud, { reduced, trip, tell }) {
@@ -36,11 +36,11 @@ export function makeBook(hud, { reduced, trip, tell }) {
   const leaf = (id, title, line, inside) => make(`<article class="leaf" data-leaf="${id}" hidden><header${line ? '' : ' class="blank"'}><p>${title}</p>${line ? `<h2>${line}</h2>` : ''}</header>${inside}</article>`);
   sheets.append(
     leaf('holder', 'Passport', 'This passport belongs to', `<div class="pad"><svg viewBox="0 0 ${SHEET.join(' ')}" aria-hidden="true"><path/></svg></div><div class="below"><p class="small"><span>Sign here, if you like. </span>It stays on this device.</p><button type="button" class="word" data-wipe hidden><span>Wipe it off</span></button></div>
-      <div class="crest"><svg viewBox="${ISLE}" aria-hidden="true"><path d="${data.coast}" stroke-width="4.5"/><image href="/island/heights.svg" x="-340" y="-340" width="680" height="680"/></svg><p class="small"></p></div>`),
+      <div class="crest"><svg viewBox="${ISLE}" aria-hidden="true"><path d="${data.coast}" stroke-width="4.5"/><image href="/island/heights.svg" x="-640" y="-640" width="1280" height="1280"/></svg><p class="small"></p></div>`),
     ...leaves.map(({ id, title, name }) => leaf(id, title, name, '<ul class="stage"></ul>')),
     leaf('medal', '52 laps', '', '<div class="stage"></div>'),
     leaf('laps', '52 laps', 'I found a half-mile loop and ran around it 52 times.', '<p class="said-so"></p><div class="stage"></div>'),
-    leaf('way', 'This visit', ' ', `<svg class="trace" viewBox="${ISLE}" aria-hidden="true"><image href="/island/heights.svg" x="-340" y="-340" width="680" height="680"/><path d="${data.coast}" stroke-width="1.5"/><path class="road" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/><path class="own" stroke-width="2.2"/><circle class="here" r="8"/></svg><button type="button" class="word foot" data-keep><span>Keep this page</span></button>`),
+    leaf('way', 'This visit', ' ', `<svg class="trace" viewBox="${ISLE}" aria-hidden="true"><image href="/island/heights.svg" x="-640" y="-640" width="1280" height="1280"/><path d="${data.coast}" stroke-width="1.5"/><path class="road" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/><path class="own" stroke-width="2.2"/><circle class="here" r="8"/></svg><button type="button" class="word foot" data-keep><span>Keep this page</span></button>`),
     leaf('remarks', 'Remarks', 'Valid for one island. The next one is still being drawn.', `<ul class="remarks"></ul><div class="next-one" aria-hidden="true">${picture({ box: [0, 0, data.next.w, data.next.h], svg: `<rect x="1.5" y="1.5" width="301" height="185" stroke-width="1.6" stroke-dasharray="7 6"/><path transform="scale(.5)" d="${data.next.lines}" stroke-width="2.2"/><path d="${onLine('THE NEXT ISLAND', { x: 152, y: 168, size: 11, apart: .42 })}" stroke-width="1.3"/>` })}</div><button type="button" class="word foot" data-tear><span>Tear out the pages</span></button>`),
   );
   const [holds, laps, medals, way, remarks] = ['holder', 'laps', 'medal', 'way', 'remarks'].map(id => sheets.querySelector(`[data-leaf="${id}"]`)), find = (page, selector) => page.querySelector(selector);

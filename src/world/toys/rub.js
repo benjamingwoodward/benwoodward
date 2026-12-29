@@ -1,3 +1,4 @@
+import { distance } from '../route.js';
 // To a sheet as large as a house and a pencil as long as a car belongs an eraser. It lies beside the road, at the end of a stripe that it has already rubbed out: the whole island is painted over
 // its own drawing, and there the drawing shows. Whoever pushes it with the bumper rubs out more. Some seconds after the last push the paint comes back, stroke by stroke.
 // It is soft and heavy. It slides on when the car brakes, turns when it is pushed at a corner, and never leaves its stretch of the road.
@@ -6,9 +7,9 @@ import { makeSpring, smooth, wrap } from '../places/motion.js';
 
 const clamp = (v, low = 0, high = 1) => Math.min(Math.max(v, low), high), UP = new T.Vector3(0, 1, 0), STEP = 1 / 120;
 const WIDE = 2.3, DEEP = 1.16, HIGH = .6;              // meters, see art/places/yard.py. Its wide side is as wide as the bumper
-const HOME = { s: 195.4, side: 3.75, turn: .5 };       // where it lies: road meters, meters to the right of the middle, and radians that it is turned
+const HOME = { s: distance(195.4), side: 3.75, turn: .5 };       // where it lies: road meters, meters to the right of the middle, and radians that it is turned
 const RUBBED = [[184.4, 3.5, 1.2], [185.6, 3.1, 1.5], [186.8, 3, 1.7], [188, 2.8, 1.8], [189.2, 2.9, 1.8], [190.4, 2.8, 1.8], [191.6, 3, 1.8], [192.8, 3.1, 1.8], [194, 3.4, 1.7]];     // what it has rubbed out before anybody came: road meters, meters to the right, and how large
-const FROM = 184, TO = 209, LEFT = -2.9, RIGHT = 5.2;  // the stretch that it stays on, in road meters and in meters to the right of the middle
+const FROM = distance(184), TO = distance(201) + 8, LEFT = -2.9, RIGHT = 5.2;  // the stretch that it stays on, in road meters and in meters to the right of the middle
 const NOSE = 2.22, BODY = .98, SOFT = .1;              // meters from the middle of the car to its bumper and to its sides, and so far it can be squeezed
 const GRIP = 3.4, SPINS = 3.2, ALIGNS = 7, CENTERS = 1.3, HEAVY = .5, SLIPS = 4.5;            // how the ground stops it, in m/s², and its turning; how it lies down flat on the bumper and slides into its middle; what the car loses of its speed; how fast it slips off the bumper where it may not go on, in m/s
 const SPOT = 1.9, EVERY = .95, MOST = 34;              // meters: how large the circles are that make the stripe, and one after every so many meters. At most so many
@@ -19,7 +20,7 @@ const CRUMBS = 14, SEEN = 60, ENOUGH = 6;              // how many crumbs there 
 /** world: see yard.js. */
 export function makeRub({ car, drive, road, ground, look, play, sees, calm, bring, note }) {
   const middle = road.at(HOME.s, 0), it = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, spin: 0 }, squash = makeSpring({ period: .32, calm: .3 }), normal = new T.Vector3(), lean = new T.Quaternion(), turn = new T.Quaternion();
-  const trail = RUBBED.map(([s, side, r]) => { const { x, z } = road.at(s, side); return { x, z, r }; }), circles = [];
+  const trail = RUBBED.map(([s, side, r]) => { const { x, z } = road.at(distance(s), side); return { x, z, r }; }), circles = [];
   let eraser = null, crumbs = [], asked = false, owed = 0, last = { x: 0, z: 0 }, idle = 0, rubbed = 0, returns = 0, scratches = 0, itch = 2, next = 0, pushed = false, awake = false;
 
   function settle() {

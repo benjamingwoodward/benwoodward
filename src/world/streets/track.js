@@ -1,0 +1,104 @@
+// Across the wet cinders, between the empty stand and the cups. From the
+// bend the way home is visible as a little strip of light through a gate.
+import { location } from '../route.js';
+import { pair, lit, metal, vary, block } from './kit.js';
+import { bench, brass, iron, paper, wood, rack, dark, red } from './goods.js';
+import { fence } from './lane.js';
+
+export function track(ctx) {
+  block(ctx, 'The lit exit', (k) => {
+    const { at, box, beam, ball, pole, hinge, shade, solid } = k;
+    const base = location(571, [55.8, 13.25, 30.1]);
+    const wet = metal(0x69493e),
+      frame = 0xeee1bd,
+      clad = 0x854031;
+    at(...base, 2.516, () => {
+      solid(0, -0.55, -1.65, 4.94, 3.172, 3.66);
+      box(0, -0.615, -1.612, 4.999, 1.234, 3.646, 0x635357);
+      box(0, 1.24, -3.132, 4.906, 2.563, 0.131, clad);
+      for (const s of pair) {
+        box(s * 2.411, 1.24, -1.505, 0.137, 2.537, 3.24, clad);
+        box(s * 1.576, 1.222, -0.093, 1.682, 2.43, 0.142, clad);
+        for (let i = 0; i < 9; i++) box(s * (0.799 + i * 0.194), 1.254, -0.013, 0.041, 2.498, 0.045, vary(clad, 1.121));
+        box(s * 2.387, 1.219, 0.046, 0.158, 2.551, 0.151, frame);
+        box(s * 0.756, 1.156, 0.035, 0.141, 2.311, 0.168, frame);
+        box(s * 1.223, 2.841, -1.443, 2.875, 0.133, 4.249, metal(0x434555), 0, 0, -0.373 * s);
+        box(s * 1.22, 2.843, 0.671, 2.886, 0.149, 0.142, frame, 0, 0, -0.373 * s);
+        for (let i = 0; i < 9; i++) box(s * 1.234, 2.929, 0.429 - i * 0.452, 2.724, 0.032, 0.046, iron, 0, 0, -0.373 * s);
+        box(s * 1.526, 1.517, 0.084, 0.996, 0.838, 0.068, frame);
+        box(s * 1.526, 1.517, 0.122, 0.911, 0.752, 0.037, lit(0xff9c42, 0.63));
+        box(s * 1.526, 1.517, 0.151, 0.039, 0.754, 0.041, dark);
+        box(s * 1.526, 1.673, 0.151, 0.971, 0.041, 0.043, dark);
+        pole(s * 2.571, 1.249, 0.199, 0.056, 2.577, iron);
+        for (let j = 0; j < 3; j++) pole(s * 2.571, 0.338 + 0.874 * j, 0.199, 0.066, 0.057, brass);
+      }
+      box(0, 2.336, 0.017, 4.84, 0.213, 0.242, clad);
+      box(0, 2.217, 0.091, 1.68, 0.153, 0.231, frame);
+      k.ridge(0, 2.408, -1.556, 4.961, 0.951, 3.297, clad);
+      box(0, 3.391, -1.421, 0.153, 0.092, 4.23, iron);
+      box(0, 2.391, 0.112, 4.961, 0.081, 0.151, frame);
+      box(0, 1.089, -2.862, 1.879, 2.2, 0.126, lit(0xffc860, 0.71));
+      box(0, 2.376, -1.531, 4.781, 0.102, 3.163, 0xffbf70);
+      box(0, 0.011, -1.519, 4.827, 0.082, 3.394, lit(0xeeb66e, 0.38));
+      shade(0.59, 1.51, () => {
+        for (let i = 0; i < 5; i++) {
+          const u = (i - 2) * 0.391;
+          box(u, 1.061, -2.724, 0.364, 1.921, 0.166, i % 2 ? 0xcf733e : 0xc96332);
+          for (let j = 0; j < 3; j++) box(u, 1.754 + j * 0.056, -2.633, 0.185, 0.014, 0.019, dark);
+          box(u - 0.119, 1.014, -2.606, 0.031, 0.162, 0.05, brass);
+        }
+        bench(k, 0.402, 0.053, -1.906, 0, wood);
+        box(-0.429, 1.071, -0.407, 1.051, 2.126, 0.091, 0xab5c32, 0, -1.022);
+        ball(-0.148, 1.026, -0.023, 0.061, 0.058, 0.061, brass);
+        pole(0, 2.105, -1.433, 0.014, 0.34, iron);
+        ball(0, 1.966, -1.433, 0.171, 0.128, 0.171, lit(0xffedab, 1));
+        box(0, 2.383, 0.276, 0.569, 0.073, 0.21, lit(0xffd985, 1));
+      });
+      // An apron of damp boards. Each gets a little less light than the last.
+      for (let i = 0; i < 14; i++) {
+        const z = 0.214 + i * 0.228,
+          fall = 1 - i / 15;
+        shade(0.72, 1.23 * fall, () =>
+          box(0, -0.073, z, 1.489 + 0.033 * i, 0.136, 0.22, lit(vary(0xd59d55, 0.64 + 0.36 * fall), 0.341 * fall)),
+        );
+      }
+      bench(k, 1.714, 0, 0.948, 0, wet);
+      for (let i = 0; i < 6; i++) box(1.826, 0.414, 0.817 + 0.077 * i, 0.372, 0.043, 0.101, 0x8eabb6);
+      // A towel lies over the back, then folds down over the slats.
+      for (let j = 0; j < 9; j++) {
+        const u = 1.922 + j * 0.048;
+        box(u, 0.896, 0.752, 0.052, 0.059, 0.205, paper);
+        box(u, 0.751, 0.824, 0.052, 0.331, 0.051, j === 1 || j === 7 ? red : paper, -0.148);
+        box(u, 0.689, 0.654, 0.052, 0.416 + 0.036 * Math.sin(j), 0.046, paper, 0.163);
+      }
+      rack(k, -1.936, -0.027, 1.104, 0xedaa38);
+      for (const s of pair) {
+        const x = 0.962 * s;
+        box(x, 0.631, 3.105, 0.129, 1.375, 0.134, dark);
+        ball(x, 1.366, 3.105, 0.1, 0.103, 0.1, brass);
+        box(x, 1.16, 3.105, 0.184, 0.205, 0.183, lit(0xffad46, 0.74));
+        fence(k, 2.28 * s, 0, 3.069, 2.45, 0x463738, 0.974);
+        for (let i = 0; i < 13; i++) box((1.093 + i * 0.184) * s, 0.424, 3.115, 0.131, 1.017, 0.068, wet);
+      }
+      at(-0.968, 0, 3.09, 1.237, () => fence(k, 0.647, 0, 0, 1.264, 0x603a2c, 0.96));
+      for (let i = 0; i < 16; i++) {
+        const x = (k.random() - 0.5) * 4.833;
+        const top = 3.139 - 0.352 * Math.abs(x),
+          f = k.random();
+        hinge(
+          x,
+          top,
+          0.677,
+          0,
+          (o, t) => {
+            const u = (f + t.time * (1.44 + 0.283 * f)) % 1;
+            o.position.y = top * (1 - u * u);
+          },
+          () => {
+            pole(0, 0, 0, 0.009, 0.121, metal(0xddf5f7));
+          },
+        );
+      }
+    });
+  });
+}

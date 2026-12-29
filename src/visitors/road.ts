@@ -3,7 +3,7 @@
 import { el, fill, letters } from "./dom";
 import { at, asFar, long, number, upper } from "./tell";
 import { FIRST } from "../lib/first-island";
-import { median, roadOf, TOP, type Pick, type Visit } from "./visit";
+import { median, progressOf, roadOf, TOP, type Pick, type Visit } from "./visit";
 
 const FEW = 8, CLEAR = 1.5; // drives, and how many times as many as at any other place. With less than that, "many turn back here" would not mean anything
 const WIDE = 1000; // pixels: in a window wider than this the ten places have room beside one another
@@ -27,10 +27,10 @@ function titleOf(drove: Visit[], first: boolean) {
 
 /** The lines lie beside the places as they stand on the page. The meters between two places are shared out evenly. */
 function drawLines(road: HTMLElement, drove: Visit[], stops: Stops, wide: boolean, open: (visit: Visit) => void) {
-  const sorted = [...drove].sort((a, b) => (a.trip!.far ?? 0) - (b.trip!.far ?? 0)), n = sorted.length, gap = Math.min(Math.max(n * 5, 24), wide ? 210 : 72) / n, thick = Math.min(Math.max(gap * .42, .3), 1.5), across = n * gap;
+  const sorted = [...drove].sort((a, b) => progressOf(a.trip) - progressOf(b.trip)), n = sorted.length, gap = Math.min(Math.max(n * 5, 24), wide ? 210 : 72) / n, thick = Math.min(Math.max(gap * .42, .3), 1.5), across = n * gap;
   const list = road.querySelector("ol")!, all = list.getBoundingClientRect(), spots = [...list.children].map((stop, i) => { const { left, top } = stop.getBoundingClientRect(); return wide ? i === TOP ? all.width : left - all.left : top - all.top; });
   const along = (far: number) => { const next = stops.findIndex(({ s }) => s > far); return next < 0 ? spots[TOP] : next ? spots[next - 1] + (spots[next] - spots[next - 1]) * (far - stops[next - 1].s) / (stops[next].s - stops[next - 1].s) : 0; };
-  const path = sorted.map(({ trip }, i) => { const side = ((wide ? i : n - 1 - i) + .5) * gap, to = Math.max(along(trip!.far ?? 0), 2).toFixed(1); return wide ? `M0 ${side.toFixed(2)}H${to}` : `M${side.toFixed(2)} 0V${to}`; }).join("");
+  const path = sorted.map(({ trip }, i) => { const side = ((wide ? i : n - 1 - i) + .5) * gap, to = Math.max(along(progressOf(trip)), 2).toFixed(1); return wide ? `M0 ${side.toFixed(2)}H${to}` : `M${side.toFixed(2)} 0V${to}`; }).join("");
   const drives = el("svg.drives", { width: wide ? "100%" : across, height: wide ? across : spots[TOP], "aria-hidden": "true" }, el("path", { d: path, "stroke-width": thick }));
   drives.addEventListener("click", event => {
     const box = drives.getBoundingClientRect(), { clientX, clientY } = event as MouseEvent, i = Math.floor((wide ? clientY - box.top : box.right - clientX) / gap);

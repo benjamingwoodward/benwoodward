@@ -1,3 +1,5 @@
+import { location } from '../route.js';
+const local = p => location(1342, p);
 // At the summit the original cabin has a bench with room for more than one.
 // People look out over the water, turn to one another and look back again.
 // A paper plane in a child's hand echoes the one down by the workshop.
@@ -7,7 +9,7 @@ import { books, cup, person } from './neighbors.js';
 import { smooth } from './motion.js';
 
 const yaw = Math.PI / 20;
-const bench = [-77.2 - 3.6 * Math.cos(yaw) + 5.2 * Math.sin(yaw), 43.4, -49.9 + 3.6 * Math.sin(yaw) + 5.2 * Math.cos(yaw)];
+const bench = local([-77.2 - 3.6 * Math.cos(yaw) + 5.2 * Math.sin(yaw), 43.4, -49.9 + 3.6 * Math.sin(yaw) + 5.2 * Math.cos(yaw)]);
 const cream = '#f4e6cb',
   blue = '#384f65',
   amber = '#d79a45',

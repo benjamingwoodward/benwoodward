@@ -3,6 +3,7 @@
 // discard text when the car enters another district.
 import { story } from '../../data/story.ts';
 import { chapters, START, detour } from '../../data/chapters.ts';
+import { distance } from '../route.js';
 
 export const distances = [START, ...chapters.slice(1).map((p) => p.from), chapters.at(-1).s];
 const seconds = [90, 75, 50, 100, 85, 95, 80, 95, 100, 100];
@@ -51,78 +52,32 @@ function divide(text) {
   return lines;
 }
 
-// Motion is keyed to the seconds of each chapter. At the ring the Defender
-// comes to rest, leaving the camera free to follow an action in the distance.
-// A side road shares the first few metres of the exit at the billboard.
-const directions = [
-  [
-    [14, 26],
-    [26, 47],
-    [47, 72],
-    [62, 98],
-    [74, 98],
-  ],
-  [
-    [14, 151],
-    [30, 174],
-    [54, 174],
-  ],
-  [
-    [13, 232],
-    [21, 246],
-    [32, 246],
-  ],
-  [
-    [12, 341],
-    [25, 376],
-    [42, 418],
-    [50, 448],
-    [74, 448],
-    [87, 480],
-  ],
-  [
-    [16, 553],
-    [25, 571],
-    [45, 571],
-    [62, 615],
-  ],
-  [
-    [21, 718],
-    [44, 718],
-    [63, 753],
-    [80, 793],
-  ],
-  [
-    [18, 860],
-    [29, 872],
-    [48, 872],
-  ],
-  [
-    [23, 977],
-    [32, 1025],
-    [36, 1042],
-    [40, 1056],
-    [42, 1065],
-    [43, 1065],
-    [46, 1051],
-    [47, 1051],
-    [55, 1084],
-    [77, 1084],
-  ],
-  [
-    [17, 1185],
-    [33, 1206],
-    [54, 1206],
-    [78, 1226],
-  ],
-  [
-    [27, 1278],
-    [52, 1310],
-    [69, 1328],
-    [80, 1342],
-    [100, 1342],
-  ],
-];
+// Positions in the compact streets remain local to their buildings. Travel
+// between streets belongs to the approaches. During the walk the car only
+// covers fourteen metres, leaving room to see the turn after the bridge.
+function directions(i, ring) {
+  const d = distance;
+  switch (i) {
+    case 0: return [[29, ring], [34, ring + 7]];
+    case 1: return [[22.15, ring], [27.15, ring + 6]];
+    case 2: return [[14, d(232)], [21, ring], [26, ring + 10]];
+    case 3: return [[40, d(388)], [51.97, d(424)], [59.97, d(438)], [65, ring], [82, d(480)]];
+    case 4: return [[25, ring], [32.32, ring + 7], [40.32, ring + 16], [43, ring + 22]];
+    case 5: return [[29, ring], [39, ring + 12]];
+    case 6: return [[28, ring], [38, ring + 14]];
+    case 7: return [
+      [24.7, d(977)], [29.7, d(984)], [38, detour.at - 14],
+      [41, detour.at], [43.5, detour.at + detour.far], [44, detour.at + detour.far],
+      [47.5, detour.at - detour.back], [48, detour.at - detour.back],
+      [55, ring], [67, ring + 12],
+    ];
+    case 8: return [[49.56, ring], [54.56, ring + 6]];
+    case 9: return [[84, ring - 12], [92, ring], [100, ring]];
+  }
+}
+
+// The abridged edit shows the same streets at their original pace. Remove
+// only the middle of a long connecting road and keep both ends on screen.
 const shortDirections = [
   [
     [16, 98],
@@ -192,7 +147,11 @@ function makeTimeline(short) {
     const opening = short ? 0.4 : 1.6,
       tail = short ? 0.45 : i === 9 ? 4 : 1.4;
     let time = start + opening;
-    const path = (short ? shortDirections : directions)[i];
+    const ringS = chapters[i].s;
+    const path = short ? shortDirections[i].map(([t, s]) => {
+      if (i === 7 && s >= 1051 && s <= 1065) return [t, detour.at + (s - 1056)];
+      return [t, s === [98, 174, 246, 448, 571, 718, 872, 1084, 1206, 1342][i] ? ringS : distance(s)];
+    }) : directions(i, ringS);
     const anchors = [[start, from], ...path.map(([t, s]) => [start + t, s])];
     for (const card of cards) {
       const end = time + (card.weight * (duration - opening - tail)) / total;
@@ -204,9 +163,27 @@ function makeTimeline(short) {
     const leave = anchors.findLast(([, s]) => s === chapters[i].s)[0];
     const miss = anchors.findIndex(([, s]) => s === detour.at);
     const exit = miss < 0 ? null : [anchors[miss][0], anchors.find(([t, s]) => t > anchors[miss][0] && s < detour.at)[0]];
-    parts.push({ id, title, stamp, index: i, from, to, start, duration, anchors, ring, leave, exit });
+    const edits = [];
+    if (short) {
+      // Move at human scale on both sides of the cut. Keep an intact town
+      // and enough road for the spring arm to settle on each side.
+      for (let k = 0; k + 1 < anchors.length; k++) {
+        const [ta, a] = anchors[k], [tb, b] = anchors[k + 1];
+        const travel = (tb - ta) * 8;
+        if (b - a > travel + 4) {
+          const at = (ta + tb) / 2;
+          edits.push({ at, from: a + travel / 2, to: b - travel / 2 });
+          anchors.splice(k + 1, 0, [at, a + travel / 2], [at, b - travel / 2]);
+          k += 2;
+        }
+      }
+    }
+    parts.push({ id, title, stamp, index: i, from, to, start, duration, anchors, ring, leave, exit, edits });
     start += duration;
   });
+  // The last thought stays in view for the whole of the last shot.
+  if (!short) cues.at(-1).end = start;
+  const cuts = parts.flatMap(p => p.edits.map(e => e.at));
   function sample(elapsed) {
     const part = parts.findLast((c) => elapsed >= c.start) ?? parts[0];
     const { anchors, index } = part;
@@ -223,7 +200,7 @@ function makeTimeline(short) {
     // A monotone cubic eases between different scene speeds without stopping at every caption.
     const slope = (j) => (anchors[j + 1][1] - anchors[j][1]) / (anchors[j + 1][0] - anchors[j][0]);
     const m = slope(a);
-    const tangent = (b) => (m * b > 0 ? (2 * m * b) / (m + b) : 0);
+    const tangent = (b) => !Number.isFinite(b) ? m : (m * b > 0 ? (2 * m * b) / (m + b) : 0);
     const v = a ? tangent(slope(a - 1)) : index ? m : 0;
     const w = a + 2 < anchors.length ? tangent(slope(a + 1)) : index === 9 ? 0 : m;
     const s = mix(sa, sb, t * t * (3 - 2 * t)) + (tb - ta) * t * (1 - t) * (v * (1 - t) - w * t);
@@ -241,7 +218,17 @@ function makeTimeline(short) {
       cue: cue && elapsed < cue.end ? cue : null,
     };
   }
-  return { parts, cues, duration: start, sample };
+  return { parts, cues, cuts, duration: start, sample };
 }
 export const full = makeTimeline(false),
   short = makeTimeline(true);
+
+// Cues, not road crossings, own the six camera moments. The diary sentence
+// begins partway through a caption. Its first clause gets its own breath.
+export const moments = [
+  ['drawing', 12, 5], ['walk', 29, 8], ['gate', 36, 8],
+  ['diary', 62, 5, 5.76], ['bookshop', 77, 5], ['ferry', 93, 8],
+].map(([id, index, seconds, offset = 0]) => {
+  const cue = full.cues[index], from = cue.from + offset;
+  return { id, cue, from, end: Math.min(full.duration, from + seconds), s: full.sample(from).s };
+});

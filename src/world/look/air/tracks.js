@@ -77,7 +77,7 @@ export function makeTracks({ stage, U }) {
 
   /** Not before a wheel has left something: it is a large picture, and nobody needs it during the first flight. */
   const begin = () => {
-    const size = Math.round(ground.info.size * (fine ? 10 : 5) / 512) * 512, before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+    const size = Math.min(fine ? 3072 : 1536, Math.round(ground.info.size * (fine ? 10 : 5) / 512) * 512), before = renderer.getRenderTarget(), color = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
     target = new T.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     renderer.setRenderTarget(target); renderer.setClearColor(new T.Color().setRGB(.5, .5, 0), 0); renderer.clear(); renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
     U.uTracks.value = target.texture;

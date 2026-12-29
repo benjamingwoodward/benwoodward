@@ -48,9 +48,12 @@ export function makeLine(points, kinds, round = false) {
   const away = (i, x, z) => (points[i][0] - x) ** 2 + (points[i][1] - z) ** 2;
 
   /** The closest point of the whole line. */
-  const searchAll = (x, z) => {
+  const searchAll = (x, z, height) => {
+    // When a car is placed on a bridge the two levels have identical x,z.
+    // A horizontal search alone can silently move it to the valley below.
+    const score = i => away(i, x, z) + (height === undefined ? 0 : Math.min(144, (height - points[i][2]) ** 2));
     let best = 0;
-    for (let i = 0; i <= last; i += 4) if (away(i, x, z) < away(best, x, z)) best = i;
+    for (let i = 0; i <= last; i += 4) if (score(i) < score(best)) best = i;
     return walk(best, x, z);
   };
 
@@ -64,11 +67,12 @@ export function makeLine(points, kinds, round = false) {
    * Where on the line is the point (x, z)? distance is how far it is from the middle.
    * nearS is where you were a moment ago. It makes the search cheap and keeps you on your own turn of the spiral.
    */
-  const nearest = (x, z, nearS) => {
-    let i = nearS === undefined ? searchAll(x, z) : walk(Math.round(within(nearS) / GAP), x, z);
-    if (nearS !== undefined && away(i, x, z) > LOST ** 2) {
-      const other = searchAll(x, z);
-      if (away(other, x, z) < away(i, x, z) * .6) i = other;
+  const nearest = (x, z, nearS, height) => {
+    let i = nearS === undefined ? searchAll(x, z, height) : walk(Math.round(within(nearS) / GAP), x, z);
+    const wrongLevel = height !== undefined && Math.abs(points[i][2] - height) > LOST;
+    if (nearS !== undefined && (wrongLevel || away(i, x, z) > LOST ** 2)) {
+      const other = searchAll(x, z, height);
+      if (wrongLevel || away(other, x, z) < away(i, x, z) * .6) i = other;
     }
     let s = i * GAP, closest = away(i, x, z);
     for (const one of [i - 1, i]) {                    // the real spot lies between this point and one of its neighbors
@@ -108,11 +112,11 @@ export function makeRoad(info) {
   for (const [name, lane] of Object.entries(info.lanes)) lanes[name] = Object.assign(makeLine(lane.line, [[0, lane.kind]], closed(lane.line)), { right: RIGHT[name], open: OPEN[name] });
 
   /** The closest of all lines: { line, name, s, side, distance }. The main road is called 'road'. */
-  const closest = (x, z) => {
-    let best = { line: road, name: 'road', ...road.nearest(x, z) };
+  const closest = (x, z, height) => {
+    let best = { line: road, name: 'road', ...road.nearest(x, z, undefined, height) };
     for (const [name, line] of Object.entries(lanes)) {
       const spot = line.nearest(x, z);
-      if (spot.distance < best.distance) best = { line, name, ...spot };
+      if (spot.distance < best.distance && (height === undefined || Math.abs(line.at(spot.s).y - height) < 2.2)) best = { line, name, ...spot };
     }
     return best;
   };

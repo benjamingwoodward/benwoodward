@@ -1,10 +1,12 @@
+import { location } from '../route.js';
+const local = p => location(174, p);
 // A first test drive in the shadow of the big drawing. The original boy and
 // his clipboard stay exactly where they were, at the end of the plank track.
 import { clay, joint, lit, steel, wood } from './clay.js';
 import { books, person } from './neighbors.js';
 import { smooth } from './motion.js';
 
-const at = [-21.472, 5.481, -110.064],
+const at = local([-21.472, 5.481, -110.064]),
   slate = '#344758',
   amber = '#f3b53c',
   paper = '#fff7db';
@@ -41,8 +43,21 @@ function table(b) {
     b.box([-0.3 + i * 0.128, 0.548, 0.062], [0.004, 0.003, 0.166], slate);
     for (const s of [-1, 1]) b.box([-0.3 + s * 0.087, 0.548, 0.062 + i * 0.099], [0.059, 0.003, 0.02], slate);
   }
+  // The motor, battery and the two leads. On the drawing they stop just
+  // short of one another. On the working car beside it they meet.
+  for (const i of [-1, 1]) {
+    b.box([-0.317, .549, .062 + i * .032], [.095, .002, .003], slate);
+    b.box([-.317 + i * .0475, .549, .062], [.003, .002, .064], slate);
+    b.box([-.236, .549, .062 + i * .027], [.063, .002, .003], slate);
+    const ink = i > 0 ? slate : '#b04639';
+    b.wire([[-.236,.55,.062 + i * .027],[-.237,.55,.062 + i * .051],[-.277,.55,.062 + i * .051]], .002, ink);
+    b.wire([[-.317,.55,.062 + i * .032],[-.317,.55,.062 + i * .051],[-.3,.55,.062 + i * .051]], .002, ink);
+  }
+  b.box([-.292,.551,.062], [.017,.002,.003], '#b04639');
+  b.box([-.292,.551,.062], [.003,.002,.017], '#b04639');
+  b.box([-.342,.551,.062], [.017,.002,.003], slate);
   b.shaft([-0.469, 0.557, 0.246], [-0.277, 0.557, 0.206], 0.009, amber);
-  b.shaft([-0.277, 0.557, 0.206], [-0.24, 0.557, 0.198], 0.009, slate, 0.002);
+  b.shaft([-0.277, 0.557, 0.206], [-0.24, 0.547, 0.198], 0.009, slate, 0.002);
   b.box([-0.022, 0.554, 0.233], [0.392, 0.012, 0.042], wood('#ecd0a1'), 0.002);
   for (let i = 0; i < 16; i++) b.box([-0.183 + i * 0.023, 0.562, 0.226], [0.0015, 0.002, i % 5 ? 0.009 : 0.022], slate);
   b.box([0.357, 0.551, -0.214], [0.466, 0.022, 0.174], slate);
@@ -177,7 +192,7 @@ export function makeParents(world) {
   let passed = 0;
   function tick(dt) {
     if (world.calm) return;
-    const t = world.clock.cinema === 'full' ? world.clock.elapsed - 82 : (passed += dt) % 12;
+    const t = world.clock.cinema === 'full' ? world.clock.elapsed - (world.clock.elapsed >= 104 ? 112 : 82) : (passed += dt) % 12;
     const goes = smooth(1.64, 4.23, t) * (1 - smooth(9, 11, t)),
       push = smooth(0.44, 1.81, t) * (1 - smooth(2, 3.5, t));
     truck.position.set(0.181 - 0.38 * goes, 0.626, 0.023 + 0.041 * goes);

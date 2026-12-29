@@ -4,7 +4,8 @@ import { clay, joint, lit, steel, wood } from './clay.js';
 import { books, person } from './neighbors.js';
 import { smooth } from './motion.js';
 
-const s = 1224.3,
+import { distance } from '../route.js';
+const s = distance(1224.3),
   side = 4.48,
   ivory = '#fff0d2',
   walnut = wood('#7c4d32');
@@ -98,6 +99,7 @@ function register(root, part) {
   apron.box([0, 1.127, 0.177], [0.15, 0.074, 0.014], '#bd9b78');
   for (const sign of [-1, 1]) apron.shaft([sign * 0.093, 1.244, 0.146], [sign * 0.129, 1.368, 0.019], 0.012, ivory);
   const readerAtTill = person(part, root, {
+    walking: true,
     at: [0.428, 0.011, 0.873],
     yaw: -2.743,
     hair: 'red',
@@ -153,20 +155,34 @@ export function makeBookseller(world) {
   });
   let seconds = 0;
   function tick(dt) {
-    const t = calm ? 2 : clock.cinema === 'full' ? clock.elapsed - 711 : (seconds += dt) % 26;
-    const tap = smooth(4, 6, t) * (1 - smooth(11, 13, t)),
-      turn = smooth(10, 12, t) * (1 - smooth(15, 17, t));
-    const away = smooth(14, 17, t) * (1 - smooth(22, 25, t));
-    reject.visible = t > 8 && t < 15;
+    const story = clock.reading || clock.cinema === 'full';
+    const t = calm ? 2 : story ? clock.elapsed - 712.3 : (seconds += dt) % 26;
+    const tap = smooth(4, 6, t) * (1 - smooth(9.1, 10.4, t)),
+      turn = smooth(9.3, 10.4, t) * (1 - smooth(15, 17, t));
+    const away = smooth(10.42, 11.88, t);
+    reject.visible = t > 8 && t < 10.75;
     waits.visible = !reject.visible;
     const dots = waits.children[0].geometry;
     dots.setDrawRange(0, dots.index.count * (tap < 0.98 ? 1 : ((Math.floor(t * 4) % 3) + 1) / 3));
-    buyer.root.position.z = 0.873 - 0.234 * tap;
-    buyer.arms[1].joint.rotation.x = 0.63 - 0.44 * tap;
+    // One person leaves without another attempt. Her bag swings on the
+    // opposite stride. Follow the height of the pavement through the bend.
+    const step = smooth(11.18, 16.26, t), along = 4.72 * step;
+    const phase = step * 10 * Math.PI, swing = Math.sin(phase);
+    const u = 0.428 + along, v = 0.873 - 0.234 * tap;
+    const c = Math.cos(root.rotation.y), sn = Math.sin(root.rotation.y);
+    const ground = stage.ground.height(x + u*c + v*sn, z - u*sn + v*c);
+    buyer.root.position.set(u, Math.max(0.011, ground - root.position.y + 0.028) + 0.037 * Math.abs(swing), v);
+    for (const { thigh, shin, side } of buyer.legs) {
+      const knee = step>0 && step<1 ? .39*Math.max(0,side*Math.cos(phase)) : 0;
+      thigh.rotation.x = -side*.32*swing - knee*.47;
+      shin.rotation.x = knee;
+    }
+    buyer.arms[0].joint.rotation.x = -.16*swing;
+    buyer.arms[1].joint.rotation.x = 0.63 - 0.44 * tap + .33*away + .23*swing;
     buyer.arms[1].joint.rotation.y = 0.13 * tap;
     buyer.head.rotation.x = 0.535 - 0.43 * turn - 0.28 * away;
     buyer.head.rotation.y = 0.13 - 0.68 * away;
-    buyer.root.rotation.y = -2.743 - 1.48 * away;
+    buyer.root.rotation.y = -2.743 - 1.971 * away;
     clerk.head.rotation.x = 0.41 * (1 - turn) + 0.041 * Math.sin(3 * t);
     clerk.head.rotation.y = 0.043 + 0.18 * away;
     clerk.arms[0].joint.rotation.x = -0.09 * turn;

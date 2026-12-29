@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The small town on the other side of the river: the second half of the snowy chapter, see HALVES in art/bring.py. The bell of its church, ice floes below the bridge, windows that light up under a finger,
 // and a crosswalk that is always swept. Two skate round and round on it, and stop for every car.
 //
@@ -7,8 +8,8 @@ import { facing, lineOf, smooth, wrap } from './motion.js';
 import { makePanes } from './panes.js';
 
 const RING = 'arctic';
-const BELL = { from: 318, every: 12 };                 // the road meter from which one hears the bell, and seconds between two strokes. It is silent once somebody has stopped at the red house
-const FLOES = [454, 479], KNOCK = 4.2;                 // the bridge, and meters of driving until two floes touch
+const BELL = { from: roadMeter(318), every: 12 };                 // the road meter from which one hears the bell, and seconds between two strokes. It is silent once somebody has stopped at the red house
+const FLOES = [roadMeter(454), roadMeter(479)], KNOCK = 4.2;                 // the bridge, and meters of driving until two floes touch
 const ROUND = 10, STOPS = 8, HIDES = 62;               // the two at the crosswalk: seconds for one round, and meters to a car that makes them wait, and from which nobody sees them any more
 const HEAR = 34, WAVES = 1.8;                          // meters: from so far away they wave at somebody who honks. And for so many seconds
 

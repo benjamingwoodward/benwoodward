@@ -7,6 +7,7 @@ import { chapters } from "../src/data/chapters.ts";
 import { finds, standOf } from "../src/data/finds.ts";
 import { makeFinds } from "../src/world/finds.js";
 import { makePassport } from "../src/world/passport.js";
+import { distance, location } from "../src/world/route.js";
 import { Around, nightAt, winterAt } from "../src/world/sound/around.js";
 
 const info = JSON.parse(readFileSync(new URL("../public/world/island.json", import.meta.url), "utf8"));
@@ -92,11 +93,14 @@ test("beside the road one hears the place, and not the next bit of the road", ()
   for (const [name, loop] of [...Object.entries(around.water), ...Object.entries(around.air)]) loop.set = volume => { heard[name] = volume; };
   /** What is heard at this point, for somebody who left the road at meter s. */
   const at = ([x, y, z], s, more = {}) => { around.ear = { x, y, z, yaw: 0 }; around.listen({ s, night: nightAt(s), winter: winterAt(s), ...more }); return { ...heard, ...Object.fromEntries([...around.calls, ...around.things].map(({ name, much }) => [name, much])) }; };
-  const fire = standOf("campfire").at, beach = at([fire.x, fire.y, fire.z], 103), above = at([-94.1, 38.6, -51.1], 1301), before = at([-53.5, 4.6, -131.8], 60);
+  const fire = standOf("campfire").at, beach = at([fire.x, fire.y, fire.z], distance(103));
+  const above = at(location(1301, [-94.1, 38.6, -51.1]), distance(1301));
+  const before = at(location(60, [-53.5, 4.6, -131.8]), distance(60));
   assert.ok(beach.fire > .5 && beach.gull < .15 && beach.bird === 0 && beach.owl > .3 && beach.sea > .05, JSON.stringify(beach));
   assert.ok(before.fire === 0 && before.gull > .3 && before.owl === 0, JSON.stringify(before));
   assert.ok(above.wind > beach.wind * 2 && above.owl === 0, "the road to the summit passes above the beach, and hears nothing of it");
-  const edge = at([-114, 18, 39], 760), lane = at([-78, 19.6, 64], 760), water = at([-150, .2, 20], 760, { afloat: 1 });
+  const cliff = (p, extra) => at(location(760, p), distance(760), extra);
+  const edge = cliff([-114, 18, 39]), lane = cliff([-78, 19.6, 64]), water = cliff([-150, .2, 20], { afloat: 1 });
   assert.ok(edge.wind > lane.wind * 1.5, "the wind rises towards the edge of the cliff");
   assert.ok(water.sea >= .1 && water.bird === 0 && water.leaves === 0, "out there it is the sea");
 });

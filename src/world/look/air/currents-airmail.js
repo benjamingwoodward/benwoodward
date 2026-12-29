@@ -10,13 +10,13 @@ const sun = 0xffbe24,
   iron = 0x42364b;
 const sides = [-1, 1];
 
-export function airmailAt(time) {
+export function airmailAt(time, expanded = true) {
   const u = (time - 10) * 0.44 + PI;
   const dx = -18 * sin(u),
     dz = 23 * cos(u);
   const y = 39.8 + 1.98 * sin(2 * u + 0.74);
   return {
-    x: 137 + 18 * cos(u),
+    x: (expanded ? 272 : 137) + 18 * cos(u),
     y,
     z: 12 + 23 * sin(u),
     yaw: atan2(-dx, -dz),
@@ -164,7 +164,7 @@ export function airmail(kit) {
     skin(rows, (j) => (j === 7 ? ivory : red), false);
   });
   return b.finish(6.8, 122, (t) => {
-    const { x, y, z, yaw, pitch, bank } = airmailAt(t);
+    const { x, y, z, yaw, pitch, bank } = airmailAt(t, kit.stage.ground.info.road.length > 4800);
     b.place(x, y, z, yaw, pitch, bank, 0.87);
     propeller(0, 0, 31.3 * t);
     scarf(0.144 * sin(3.65 * t), 0.127 * cos(6.74 * t));

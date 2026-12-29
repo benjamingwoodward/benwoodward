@@ -45,7 +45,7 @@ async function draw({ data, lines, words, signature, stamps }) {
   if (words) rows(pen, words, W - 2 * EDGE).forEach((line, i) => pen.fillText(line, EDGE, EDGE + 108 + i * 68));
 
   // the island: one half meter is so many pixels
-  const k = 1.1, at = path => { pen.save(); pen.translate(W / 2 - 24, 690); pen.scale(k, k); path(); pen.restore(); }, polyline = points => { pen.beginPath(); points.forEach(([x, z], i) => pen[i ? 'lineTo' : 'moveTo'](x * 2, z * 2)); pen.stroke(); };
+  const k = .61, at = path => { pen.save(); pen.translate(W / 2 - 24, 690); pen.scale(k, k); path(); pen.restore(); }, polyline = points => { pen.beginPath(); points.forEach(([x, z], i) => pen[i ? 'lineTo' : 'moveTo'](x * 2, z * 2)); pen.stroke(); };
   at(() => {
     pen.strokeStyle = BLUE;
     pen.lineWidth = 3 / k;

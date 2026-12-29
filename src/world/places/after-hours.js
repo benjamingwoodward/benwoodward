@@ -1,3 +1,5 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(718, p);
 // A second desk beside the notebook at the crossroads. A report is open
 // on the display. When the words reach the spreadsheet, a single cell
 // changes and the third light in the group of a hundred comes on.
@@ -225,7 +227,8 @@ export function afterHours(world) {
     world,
     'Pureflow after hours',
     (root, part) => {
-      root.position.set(-4.38, stage.ground.height(-4.38, 77.17), 77.17);
+      const [x, , z] = local([-4.38, 0, 77.17]);
+      root.position.set(x, stage.ground.height(x, z), z);
       const b = part();
       worktop(b);
       lamp(b);
@@ -233,10 +236,10 @@ export function afterHours(world) {
     },
     { warmth: 0.24 },
   );
-  let local = 0;
+  let age = 0;
   return (dt) => {
-    desk.root.visible = clock.s >= 656 && clock.s <= 825;
-    const t = clock.cinema === 'full' ? clock.elapsed - 443 : clock.cinema === 'short' ? clock.elapsed - 133 : ((local += dt) % 21) - 7;
+    desk.root.visible = clock.s >= roadMeter(656) && clock.s <= roadMeter(825);
+    const t = clock.cinema === 'full' ? clock.elapsed - 443 : clock.cinema === 'short' ? clock.elapsed - 133 : ((age += dt) % 21) - 7;
     const flip = calm ? +(t > 7) : smooth(6.8, 7.05, t);
     desk.report.visible = t < 0;
     desk.sheet.visible = !desk.report.visible;

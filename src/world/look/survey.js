@@ -25,7 +25,18 @@ const ONE = half(1);
  * Maps of the island, north up, as numbers for three textures. land: height, the slope (x and z of the normal), and 1 where something stands on it. way: direction of
  * the nearest road, how far to its side, and how close. run: how far along that road, as cosine and sine of an angle that goes around once per LAP, because that can be blended from point to point.
  */
-function mapsOf({ info, heights, covered }) {
+function mapsOf({ info, heights, covered }, phone) {
+  // The GPU only needs the surface at the resolution of the painted ground.
+  // Keep every collision sample on the CPU and average 2x2 blocks on phones.
+  if (phone && info.n > 1024) {
+    const n = info.n / 2, h = new Float32Array(n*n), mask = new Uint8Array(n*n);
+    for (let j=0, k=0; j<n; j++) for (let i=0; i<n; i++,k++) {
+      const a = (j * info.n + i) * 2, b = a + info.n;
+      h[k] = (heights[a] + heights[a+1] + heights[b] + heights[b+1]) * .25;
+      mask[k] = covered[a] | covered[a+1] | covered[b] | covered[b+1];
+    }
+    return mapsOf({ info: { ...info, n }, heights: h, covered: mask }, false);
+  }
   const { n, size } = info, step = size / n, land = new Uint16Array(n * n * 4), way = new Uint8Array(n * n * 4).fill(128), run = new Uint16Array(n * n * 2), near = new Float32Array(n * n).fill(99);
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
     const a = heights[j * n + Math.max(i - 1, 0)] - heights[j * n + Math.min(i + 1, n - 1)],
@@ -48,12 +59,12 @@ function mapsOf({ info, heights, covered }) {
   }); };
   for (const { line } of Object.values(info.lanes)) lay(line);
   lay(info.road);
-  return { land, way, run };
+  return { land, way, run, n };
 }
 
 /** info: island.json. land: the ground, see unpackLand. places: from places.json. Returns { maps, plan, cells }: see mapsOf, planOf in drawing/plan.js and cellsOf in drawing/arrival.js. */
-export function survey(info, { heights, covered }, places = {}) {
+export function survey(info, { heights, covered }, places = {}, phone = false) {
   const ground = { info, heights, covered, height: heightReader(info, heights) }, roads = [info.road, ...Object.values(info.lanes).map(({ line }) => line)];
   const houses = Object.values(places).flatMap(({ solids }) => solids.filter(({ node, h }) => node === 'static' && h > TALL));
-  return { maps: mapsOf(ground), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses, info.size) };
+  return { maps: mapsOf(ground, phone), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses, info.size) };
 }

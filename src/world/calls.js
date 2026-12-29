@@ -1,5 +1,6 @@
 // The places off the road call. Nobody is told that there is anything to find: a bell far out over the water, a chair that goes over the wheels of a mast, canvas in the wind. Whoever wonders what that was
 // looks to where it came from, sees something that moves or is lit, and at the edge of the road a trail begins. What one sees of a call is in the module of its place, what one hears is here.
+import { distance } from './route.js';
 import { findOf } from '../data/finds.ts';
 import { smooth } from './places/motion.js';
 
@@ -20,7 +21,7 @@ const CALLS = [
 
 /** finds: see finds.js. play: see sound.js. */
 export function makeCalls({ car, finds, play }) {
-  const calls = CALLS.map(call => { const [x, y, z] = findOf(call.id).at; return { ...call, x, y: y + 1.5, z, wait: 1, rung: 0 }; }), point = { x: 0, y: 0, z: 0 };
+  const calls = CALLS.map(call => { const [x, y, z] = findOf(call.id).at; return { ...call, from: distance(call.from), to: distance(call.to), x, y: y + 1.5, z, wait: 1, rung: 0 }; }), point = { x: 0, y: 0, z: 0 };
   return {
     /** Call once per frame. at: where the car is on the road, { s, on }. */
     update(dt, at) {

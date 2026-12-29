@@ -2,8 +2,8 @@
 // in front of the camera are drawn, the far ones with fewer triangles. The file keeps triangles that are neighbors on the island together:
 // any stretch of it is one patch. Plain arrays, no three.js.
 
-const COUNT = 64;
-const CELL = 1.5;                                      // meters: in the simple version of a patch, corners this close to each other become one
+const COUNT = 112;
+const CELL = 2.65;                                     // meters: in the simple version of a patch, corners this close to each other become one
 const WIDE = 1024;                                     // more cells than there are in any direction
 
 /** Keeps the triangles of a list, but only the corners that they use. corners: { position, normal }. */
@@ -14,11 +14,13 @@ function pick(corners, index) {
 }
 
 /** The same triangles, simpler. Corners for which fixed() is true stay, because a neighbor needs them too. */
-function simplify({ position }, index, fixed) {
+function simplify({ position }, index, fixed, cellSize) {
   const cells = new Map(), left = [];
   const goal = corner => {
     if (fixed(corner)) return corner;
-    const [x, y, z] = [0, 1, 2].map(k => Math.floor(position[corner * 3 + k] / CELL)), cell = x + WIDE * (z + WIDE * y);
+    const i = corner * 3;
+    const x = Math.floor(position[i] / cellSize), y = Math.floor(position[i + 1] / cellSize), z = Math.floor(position[i + 2] / cellSize);
+    const cell = x + WIDE * (z + WIDE * y);
     if (!cells.has(cell)) cells.set(cell, corner);
     return cells.get(cell);
   };
@@ -29,12 +31,13 @@ function simplify({ position }, index, fixed) {
   return Uint32Array.from(left);
 }
 
-/** land: from unpackLand. Returns a list of { fine, rough }, both { position, normal, index }. */
+/** Every tier keeps the same shared corners, even where a nearby slope meets the horizon. */
 export function cutIntoPatches({ position, normal, index }) {
   const corners = { position, normal }, share = Math.ceil(index.length / 3 / COUNT) * 3, owner = new Int32Array(position.length / 3).fill(-1), SHARED = -2;
   index.forEach((corner, i) => { const patch = Math.floor(i / share); if (owner[corner] !== patch) owner[corner] = owner[corner] === -1 ? patch : SHARED; });
-  return Array.from({ length: COUNT }, (_, k) => index.slice(k * share, (k + 1) * share)).filter(({ length }) => length).map(triangles => ({
-    fine: pick(corners, triangles),
-    rough: pick(corners, simplify(corners, triangles, corner => owner[corner] === SHARED)),
-  }));
+  const fixed = corner => owner[corner] === SHARED;
+  return Array.from({ length: COUNT }, (_, k) => index.slice(k * share, (k + 1) * share)).filter(({ length }) => length).map(triangles => {
+    const rough = simplify(corners, triangles, fixed, CELL);
+    return { fine: pick(corners, triangles), rough: pick(corners, rough), horizon: pick(corners, simplify(corners, rough, fixed, 2 * CELL)) };
+  });
 }

@@ -6,12 +6,12 @@ const { atan2, atan, hypot, sin, cos } = Math;
 const paper = shine(0xfff7eb, 0.24),
   blue = 0x719ed0,
   hem = shine(0xf1c587, 0.35);
-export function pageAt(t) {
+export function pageAt(t, expanded = true) {
   const a = 0.24 * t;
   return {
-    x: -39 + 15 * cos(a),
-    z: -10 + 11 * sin(a),
-    y: 38.7 + 3.3 * sin(a - 0.57) + 0.31 * cos(1.63 * t),
+    x: (expanded ? -124 : -39) + 15 * cos(a),
+    z: (expanded ? -20 : -10) + 11 * sin(a),
+    y: (expanded ? 46.4 : 38.7) + 3.3 * sin(a - 0.57) + 0.31 * cos(1.63 * t),
   };
 }
 
@@ -20,6 +20,7 @@ export function glider(kit) {
   const nose = [0, 0, -1.95],
     wings = [];
   const { road } = kit.stage.ground.info;
+  const expanded = road.length > 4800;
   for (const side of [-1, 1]) {
     const p = (x, z, h = 0) => [side * x, h, z];
     // Keel, tucked flaps, folded leading edge. Each panel has a second face
@@ -50,9 +51,9 @@ export function glider(kit) {
         }
         if (side > 0) {
           const route = [];
-          for (let i = 0; i < road.length; i += 52) {
+          for (let i = 0; i < road.length; i += expanded ? 96 : 52) {
             const [x, z] = road[i];
-            route.push(p(0.551 + 0.00255 * x, 0.454 + 0.00302 * z, 0.025));
+            route.push(p(0.551 + (expanded ? 0.00138 : 0.00255) * x, 0.454 + (expanded ? 0.00147 : 0.00302) * z, 0.025));
           }
           b.wire(route, 0.016, navy, 4);
           for (const mark of [route[0], route.at(-1)]) b.oval(mark, [0.033, 0.019, 0.033], shine(amber), 7, 4);
@@ -72,7 +73,7 @@ export function glider(kit) {
   return b.finish(3.1, 238, (t, breeze) => {
     const a = 0.24 * t,
       bank = -0.093 - 0.094 * cos(a) + 0.034 * sin(2 * t);
-    const { x, y, z } = pageAt(t);
+    const { x, y, z } = pageAt(t, expanded);
     const dx = -15 * sin(a),
       dz = 11 * cos(a),
       lift = 3.3 * cos(a - 0.57) - 2.1 * sin(1.63 * t);

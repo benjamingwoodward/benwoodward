@@ -117,7 +117,7 @@ export async function createLook(stage) {
   };
 
   return {
-    scene, material, casters: [trees.group], lights: HOURS, air: AIR, morning: MORNING,
+    scene, material, kit, trees, casters: [trees.group], lights: HOURS, air: AIR, morning: MORNING,
 
     dress(part) {
       for (const mesh of part.models) {

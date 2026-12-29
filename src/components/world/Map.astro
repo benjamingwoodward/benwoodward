@@ -10,7 +10,7 @@ import { story as road } from "../../world/story.js";
 
 const STEP = 3; // meters of road between two points of its middle line, as in scripts/draw-island.mjs
 /** The part of the drawing that is shown: left, top, width and height in decimeters, as in scripts/draw-map.mjs. */
-const CUTS = { wide: [-1700, -1062.5, 3400, 2125], tall: [-1560, -2246, 3120, 6240] };
+const CUTS = { wide: [-3400, -2125, 6800, 4250], tall: [-3120, -4492, 6240, 12480] };
 
 const views = (["wide", "tall"] as const).map(view => {
   const [left, top, wide, high] = CUTS[view], { way } = island[view].map, spots = way.split(" ").map(Number);

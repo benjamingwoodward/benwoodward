@@ -4,7 +4,8 @@
 import { chapters, detour } from '../../data/chapters.ts';
 import { full, short, clock as time, number, clamp } from './storyboard.js';
 import { reader } from './reader.js';
-import { direct } from './shots.js';
+import { direct, momentKey, momentPose } from './shots.js';
+import { guidedDrive, timeAt } from './driven.js';
 
 const savedKey = 'island-biography-v1';
 const label = (el, text) => {
@@ -28,9 +29,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     title = $('.current span'),
     counter = $('.elapsed'),
     toast = $('.announcement');
-  const speech = reader(notify),
+  const guide = guidedDrive(), speech = reader(notify),
     ears = new AbortController();
   const on = (el, event, fn, capture = false) => el.addEventListener(event, fn, { signal: ears.signal, capture });
+  let view = null;
   let island,
     mode = null,
     choosing = false,
@@ -83,9 +85,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   function uiState() {
     menu.hidden = !choosing;
     root.toggleAttribute('data-select', choosing);
-    root.toggleAttribute('data-film', !!mode);
+    root.toggleAttribute('data-film', !!mode && !clock.reading);
+    root.toggleAttribute('data-reading', clock.reading);
     $('.playing').hidden = !mode;
-    watch.hidden = !!mode || choosing;
+    watch.hidden = (!!mode && !clock.reading) || choosing;
     ui.hidden = !active || covered;
     if (choosing) {
       const p = saved();
@@ -113,9 +116,46 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     lastShot = null;
     caption.textContent = '';
   }
+  // Hand the frame to the physical wheels without changing the screenplay.
+  // From the menu, start at the current road position. A takeover during
+  // the full film keeps its exact caption and any speech already in flight.
+  function takeWheel() {
+    if (!island || !active || clock.reading) return;
+    const fromFilm = mode === 'full';
+    if (!fromFilm) {
+      elapsed = timeAt(island.at.s);
+      speech.stop();
+      current = null;
+    }
+    begin();
+    drive();
+    mode = clock.cinema = 'full';
+    clock.reading = true;
+    film = full;
+    choosing = seeking = jump = false;
+    view = null;
+    lastShot = null;
+    rate = 1;
+    label(button('speed'), '1×');
+    guide.reset(elapsed);
+    pause(false);
+    clock.seek(full.parts, elapsed);
+    hud.beats.clear();
+    if (fromFilm && current) hud.beats.caption(current);
+    island.chase.cut();
+    island.hold(null);
+    island.look.arrive('all');
+    island.look.arrive('done');
+    island.look.shade({}, true);
+    uiState();
+    root.focus({ preventScroll: true });
+  }
   function start(next, t = 0) {
     if (!island || !active) return;
     begin();
+    clock.reading = false;
+    island.drive.storySpeed = null;
+    view = null;
     island.auto.stop();
     island.chase.cut();
     hud.beats.clear();
@@ -143,6 +183,11 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       island.chase.cut();
       hud.beats.clear();
       clock.cinema = mode = null;
+      clock.reading = false;
+      island.drive.storySpeed = null;
+      guide.interrupt();
+      view = null;
+      current = null;
       clock.elapsed = 0;
       end();
     }
@@ -163,6 +208,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   }
   const actions = {
     choose: selectMode,
+    drive: takeWheel,
     full: () => start('full'),
     short: () => start('short'),
     explore: () => leave(),
@@ -221,8 +267,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       if (e.code === 'Space' && e.target.closest?.('button,a') && e.target.matches(':focus-visible')) return;
       if (e.code === 'KeyK' || e.code === 'Space') {
         if (!e.repeat) actions.play();
-      } else if (e.code === 'Escape') leave();
-      else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') seek(elapsed + (e.code === 'ArrowRight' ? 10 : -10));
+      } else if (e.code === 'Escape') {
+        if (!interrupt()) leave();
+      } else if (clock.reading) return;
+      else if (e.code === 'KeyL' || e.code === 'KeyJ') seek(elapsed + (e.code === 'KeyL' ? 10 : -10));
       else if (e.code === 'KeyC') {
         if (!e.repeat) actions.view();
       } else return;
@@ -252,12 +300,13 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       chapterShown = index;
       reveal();
     }
-    if (!calm && !frozen() && performance.now() > awakeUntil && !ui.hasAttribute('data-quiet') && !ui.querySelector(':focus-visible'))
+    if (!clock.reading && !calm && !frozen() && performance.now() > awakeUntil && !ui.hasAttribute('data-quiet') && !ui.querySelector(':focus-visible'))
       ui.setAttribute('data-quiet', '');
     if (current !== cue) {
       current = cue;
+      if (clock.reading) hud.beats.caption(cue);
       label(caption, cue?.text ?? '');
-      if (cue && !seeking && !calm)
+      if (cue && !clock.reading && !seeking && !calm)
         caption.animate(
           [
             { opacity: 0.1, transform: 'translateY(4px)' },
@@ -265,6 +314,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
           ],
           { duration: 350 },
         );
+    }
+    if (clock.reading) {
+      speech.update(cue, frozen(), 1);
+      return;
     }
     label(stamp, number(index) + ' / 10   ·   ' + part.stamp);
     label(title, part.title);
@@ -280,14 +333,43 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     }
     speech.update(cue, frozen(), rate);
   }
-  function advance(dt) {
+  function interrupt() {
+    if (!guide.interrupt()) return false;
+    view = { cut: true };
+    return true;
+  }
+  function advanceDrive(dt, hands) {
+    const { car, at, auto, road, camera } = island;
+    const before = elapsed;
+    const { time, limit, shot } = guide.step(elapsed, frozen() ? 0 : dt, {
+      s: at.s, on: at.on && car.line === road && !car.carried,
+      velocity: car.speed * Math.cos(car.yaw - road.at(at.s).yaw),
+      detour: !!auto.detour, brake: hands.brake, steer: hands.steer, waiting: speech.waiting, calm,
+    });
+    elapsed = clock.elapsed = time;
+    island.drive.storySpeed = frozen() ? 0 : limit;
+    const sample = full.sample(time);
+    if (time >= sample.part.ring && before < sample.part.ring) clock.begin(sample.part.id);
+    const shotId = shot ? momentKey(shot, time) : null;
+    view = {
+      pose: shot ? momentPose(shot, time, road, camera.aspect) : null,
+      cut: lastShot !== shotId,
+    };
+    lastShot = shotId;
+    words(sample);
+    if (Math.abs(elapsed - lastSave) > 2) { save(); lastSave = elapsed; }
+  }
+  function advance(dt, hands) {
     if (!mode) return null;
+    if (clock.reading) { advanceDrive(dt, hands); return null; }
     const before = elapsed;
     if (!frozen() && !jump && !speech.waiting(elapsed + dt * rate)) elapsed = Math.min(film.duration, elapsed + dt * rate);
     const passed = elapsed - before;
+    const splice = film.cuts.some(t => before < t && elapsed >= t);
+    if (splice) jump = true;
     const sample = film.sample(elapsed),
       { part, index, s } = sample;
-    sample.speed = passed > 0 ? (film.sample(elapsed + 0.05).position - sample.position) * 20 : 0;
+    sample.speed = passed > 0 && !film.cuts.some(t => elapsed < t && elapsed + .05 >= t) ? (film.sample(elapsed + 0.05).position - sample.position) * 20 : 0;
     // The existing articulated models skip zero-length steps. A single
     // pose evaluation after a seek places them even when paused.
     sample.dt = jump ? 0.001 : passed;
@@ -308,7 +390,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     }
     atRing = s;
     const shot = direct({ sample, elapsed, mode, road: island.road, aspect: island.camera.aspect, calm, camera });
-    sample.cut = lastShot !== shot.id;
+    sample.cut = splice || lastShot !== shot.id;
     lastShot = shot.id;
     sample.pose = shot.pose;
 
@@ -321,6 +403,11 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
   }
   return {
     advance,
+    takeWheel,
+    interrupt,
+    get view() { return view; },
+    get guided() { return clock.reading; },
+    get moment() { return guide.current?.id ?? null; },
     start,
     seek,
     pause,
@@ -328,7 +415,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     chapter,
     choose: selectMode,
     get playing() {
-      return !!mode;
+      return !!mode && !clock.reading;
     },
     get choosing() {
       return choosing;

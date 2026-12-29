@@ -1,3 +1,4 @@
+import { distance, location } from '../route.js';
 // The robot arm has just got up from its drawing, and drawn the car. Now it wants to know whether the drawing is right. It lays its pencil down and holds the open claw over the left lane. Whoever
 // stops below it is picked up like a toy, turned to both sides, compared, and put back onto the road with a pat on the roof. Whoever wants to drive on presses a pedal, and is down again at once.
 // Those who prefer less motion only get the pat.
@@ -10,7 +11,7 @@ const clamp = (v, low = 0, high = 1) => Math.min(Math.max(v, low), high), mix = 
 const DEGREE = Math.PI / 180, UP = new T.Vector3(0, 1, 0), RIGHT = new T.Vector3(1, 0, 0), JOINTS = ['yaw', 'lower', 'upper', 'wrist', 'turn', 'open'];
 const WHEELS = 5.72, TIPS = 5.34;                      // meters below its wrist: where the wheels of a car are that it holds, and where the tips of the closed claw are
 const OPEN = 23 * DEGREE, HOLDS = 7.5 * DEGREE, SHUT = -13 * DEGREE;                          // how far its fingers are turned outward: open, around the car, and closed for a pat
-const CALL = { s: 177.4, side: -2.05, up: 1.1 };       // where the claw waits, in road meters, meters to the right of the middle, and above where it would hold a car
+const CALL = { s: distance(177.4), side: -2.05, up: 1.1 };       // where the claw waits, in road meters, meters to the right of the middle, and above where it would hold a car
 const NEAR = 17, LEAVES = 34;                          // meters between its foot and the car: here it begins to wait, and from here on it goes back to rest
 const BELOW = 1.25, SLOW = .9, TURNED = .7, WAITS = .45;                                      // it takes a car that is so close below the claw, so slow and so straight, for so many seconds
 const HIGH = { far: 4.1, up: 8.0, lean: -22 * DEGREE };                                       // where it holds the car up: meters from its foot, on the island, and how far its hand leans out, so that the car comes higher
@@ -23,6 +24,11 @@ const SEAT = {
   wide: { at: [-19.6, 12.6, -95], look: [-14.2, 9.5, -108.6], lens: 39 },
   tall: { at: [-18.2, 13.2, -93], look: [-13.2, 11.2, -108.4], lens: 33 },
 };
+
+for (const pose of Object.values(SEAT)) {
+  pose.at = location(174, pose.at);
+  pose.look = location(174, pose.look);
+}
 
 /** world: see yard.js. began(): seconds since the drawing has got up, below 0 before that. */
 export function makeArm({ car, drive, road, chase, stage, place, play, calm, hands, hand, note, began, done }) {

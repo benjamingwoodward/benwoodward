@@ -222,7 +222,7 @@ export function makeShadow({ renderer, U, ground, world, car }, { size = 4096, c
   const fit = light => off(shown, light) < CLOSE || next.usable && off(next, light) < CLOSE;
 
   /** How much of a map to draw in this frame. If the sun waits for it, slow devices draw more at a time. */
-  const share = (dt, now) => (!belongs(job.map, now) ? AHEAD : fit(now) ? 1 : Math.min(Math.max(dt * 60, 1), HURRY));
+  const share = (dt, now) => (!belongs(job.map, now) ? AHEAD : fit(now) ? 1 : Math.min(Math.max(dt * 60, 1), most === PLAIN ? 1.35 : HURRY));
 
   return {
     /** Something new stands on the island. */

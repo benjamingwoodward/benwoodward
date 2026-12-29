@@ -64,7 +64,7 @@ const send = async (body, headers = {}) => {
   assert.equal(await answer.text(), "");
 };
 const arrive = (id, headers, more) => send({ id, path: "/", referrer: "", ...more }, headers), report = (id, duration, trip, headers) => send({ id, duration, trip: trip && { v: 2, ...trip } }, headers);
-const line = (...places) => places.map(([x, z, t]) => toText(x, z, t)).join("");
+const line = (...places) => places.map(([x, z, t]) => toText(x, z, t, 2)).join("");
 
 await check("A visit is stored once, with the place, the clock and the app", async () => {
   await arrive("visit-one", {
@@ -114,7 +114,7 @@ await check("Only what belongs into a trip gets through, and no more than fits",
   assert.deepEqual(trip, {
     v: 2, away: true, state: "off", ready: 4200, end: 86_400_000, screen: [390, 844], level: 3, fps: 60, far: 1999, reached: [["harbor", 13], ["observatory", 0], ["mountains", 0]], photos: [photos[0].id, "tampere"], horns: 9999, splashes: 2, finds: ["arm"], found: ["garage", "bridge"], sound: false, read: 1, way,
   });
-  assert.deepEqual(pointsOf(trip.way), [{ x: 1, z: 2, t: 0 }, { x: 4, z: 2, t: .5 }, { x: -7.5, z: 100.25, t: 409.5 }]);
+  assert.deepEqual(pointsOf(trip.way, 2), [{ x: 1, z: 2, t: 0 }, { x: 4, z: 2, t: .5 }, { x: -7.5, z: 100.25, t: 409.5 }]);
   for (const wrong of ["short", "<script>", `${way}\n`, line([0, 0, 0]).repeat(1201), 12]) {
     await report("visit-one", 2000, { way: wrong });
     assert.equal((await readVisits(1))[0].trip.way, undefined);

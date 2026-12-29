@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The half-mile loop of the fifth chapter, for whoever drives it: the board counts their laps, and the pencil writes them down in blue, one over each of the 52 strokes. The runner gets up
 // again and comes along. The hours go by. Nobody claps, nothing on the screen counts, and there is no hint. Whoever really drives all of them gets the two sentences that stand nowhere else.
 import * as T from 'three';
@@ -11,7 +12,7 @@ const TURNS = 7;                                       // radians: whoever has g
 const WAITS = 180, LEAVES = 1.2;                       // seconds: so long somebody may be away until the board begins anew, and so long after the loop it is the hour of the road again
 const INSIDE = 1.9, TRACK = 9.1, LARGE = .834;         // meters between the car and the runner, the place on the loop as modeled, and how large the lying runner is
 const AHEAD = .44, BESIDE = .03, STEP = 1.16;          // radians that the runner is ahead of the car in the first laps and later, and meters of one step
-const HOURS = [[13, 750], [26, 876], [39, 412], [51, 590]];                                     // from this lap on, the light of this road meter: noon, evening, night, and the sun comes up again
+const HOURS = [[13, 750], [26, 876], [39, 412], [51, 590]].map(([lap, s]) => [lap, roadMeter(s)]);                                     // from this lap on, the light of this road meter: noon, evening, night, and the sun comes up again
 const RAD = Math.PI / 180;
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t;

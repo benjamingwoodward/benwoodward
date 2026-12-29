@@ -1,3 +1,4 @@
+import { distance, location, starts } from '../world/route.js';
 /**
  * The drive: ten chapters along one road. The island, the map and the interface all take them from here. The same story to read is in story.ts.
  *
@@ -58,7 +59,7 @@ export interface Chapter {
   beats: Beat[];
 }
 
-export const chapters: Chapter[] = [
+const original: Chapter[] = [
   {
     id: "harbor", title: "Where I’m from", place: "Six homes", years: "2003–2018", age: "Ages 0 to 15", from: 0, s: 98, seconds: 6.5, looks: 5.4,
     view: {
@@ -168,7 +169,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: "observatory", title: "What’s next", place: "Observatory", years: "Now", age: "Age 23", from: 1242, s: 1342, seconds: 8,
-    view: { eye: [-87, 60, -47], look: [-2, 18, 8], lens: 42 },
+    view: { eye: [-87, 60, -47], look: [-2, 37, 8], lens: 42 },
     beats: [
       { s: 1279, text: "I’m extraordinarily optimistic about the future.", hold: 4.4 },
       { s: 1313, text: "What will a handful of people be able to build as intelligence becomes abundant?", hold: 5.5 },
@@ -180,6 +181,26 @@ export const chapters: Chapter[] = [
     ],
   },
 ];
+
+// Camera poses, including portrait variants, belong to the original model
+// coordinate space. Carry every lens with its subject, leaving time keys alone.
+export function relocate(s: number, value: unknown): void {
+  if (!value || typeof value !== "object") return;
+  for (const [key, part] of Object.entries(value)) {
+    if ((key === "eye" || key === "look" || key === "at") && Array.isArray(part)) {
+      Object.assign(part, location(s, part as Point));
+    } else relocate(s, part);
+  }
+}
+export const chapters: Chapter[] = original.map((place, i) => {
+  relocate(place.s, place.view);
+  relocate(place.s, place.glances);
+  return {
+    ...place, from: starts[i], s: distance(place.s),
+    beats: place.beats.map(beat => beat.s === undefined ? beat : { ...beat, s: distance(beat.s) }),
+    glances: place.glances?.map(g => ({ ...g, from: distance(g.from), to: distance(g.to) })),
+  };
+});
 
 /** Where the visit begins: the car in the driveway, and what is said there. */
 export const START = 3;
@@ -198,4 +219,7 @@ export const pace: [from: number, to: number, speed: number][] = [
 ];
 
 /** The exit that it misses, because it has seen the billboard too late: it drives on for `far` meters into the lane straight ahead, waits, and comes back to `back` meters before the exit. */
-export const detour = { lane: "loop", at: 1056, far: 9, back: 5, wait: 0.5 };
+export const detour = { lane: "loop", at: distance(1056), far: 9, back: 5, wait: 0.5 };
+
+for (const age of ages) age[0] = distance(age[0]);
+for (const span of pace) { span[0] = distance(span[0]); span[1] = distance(span[1]); }

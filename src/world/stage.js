@@ -190,9 +190,9 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   count(index.land);
   loaded += index.land.bytes;
 
-  const maps = Object.fromEntries(Object.keys(MAPS).map((key, i) => [key, pictures[i]])), ground = makeGround(info, land);
+  const maps = Object.fromEntries(Object.keys(MAPS).map((key, i) => [key, pictures[i]])), ground = makeGround(info, land, phone);
   const known = names.map(name => makePlace(name, index.places[name], ground));
-  const world = new T.Group(), windows = new T.Group(), sight = makeSight(ground), meter = makeReflectionMeter(ground);
+  const world = new T.Group(), windows = new T.Group(), sight = makeSight(ground, phone), meter = makeReflectionMeter(ground);
   world.name = 'world'; windows.name = 'windows';
   /* More than half of all things in the picture are in the places, and three.js would ask each of them in every picture whether it has moved. stirred: see places/index.js */
   world.updateMatrixWorld = () => { for (const place of known) if (place.stirred && !place.alone) { place.stirred = false; place.group.updateMatrixWorld(); } };

@@ -11,7 +11,11 @@ const RICH = [45, 110], PLAIN = [38, 65, 95];         // meters: up to the first
 const THINS = [[26, 48], [60, 100]], SPECK = 12;       // meters: farther away than this a shape has fewer triangles, and than this fewer still, on weak devices and on others. In water it is mirrored up to so many times its size
 const MIRRORED = 80;                                   // meters: whatever is farther away is not worth a place in a mirror
 
-export function makeSight(ground) {
+// On phones, keep the same individual doors, rooflines and letters at street
+// level. Spend less on the merged shapes of the next street across the water.
+const PHONE = [38, 46, 82], PHONE_THINS = [26, 35];
+
+export function makeSight(ground, phone = false) {
   const list = [], places = [], walls = makeWalls(ground, ROUND), eye = new T.Vector3();
   let turn = 0, [close, ...far] = RICH, thin = THINS[1];
 
@@ -55,7 +59,10 @@ export function makeSight(ground) {
      */
     join(joined, pieces, distance = nearest(pieces)) { const place = { joined, pieces, distance, near: null }; places.push(place); walls.add(joined.userData.walls ?? []); choose(place); return place; },
     /** level: 0 to 3, how much the device can do. */
-    quality(level) { [close, ...far] = level > 1 ? RICH : PLAIN; thin = THINS[+(level > 1)]; },
+    quality(level) {
+      [close, ...far] = level > 1 ? RICH : phone ? PHONE : PLAIN;
+      thin = level > 1 ? THINS[1] : phone ? PHONE_THINS : THINS[0];
+    },
     /** Is the ground between the eye and this point? */
     hides: blocked,
     /** Is this ball behind a large wall? For things that are chosen anew in every picture. See walls.js. */

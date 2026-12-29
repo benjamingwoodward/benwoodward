@@ -6,7 +6,8 @@ import { story } from '../src/data/story.ts';
 import { chapters, detour } from '../src/data/chapters.ts';
 import { makeRoad } from '../src/world/road.js';
 import { direct } from '../src/world/voyage/shots.js';
-import { full, short } from '../src/world/voyage/storyboard.js';
+import { guidedDrive, progress } from '../src/world/voyage/driven.js';
+import { full, short, moments } from '../src/world/voyage/storyboard.js';
 import { openSite } from './island.mjs';
 
 const road = makeRoad(JSON.parse(readFileSync(new URL('../public/world/island.json', import.meta.url))));
@@ -58,7 +59,9 @@ test('Every camera and both drives stay on the island, including the missed exit
         { s, position, lane } = sample;
       assert.ok(s >= 0 && s <= road.length);
       assert.ok(lane >= 0 && lane <= detour.far);
-      assert.ok(Math.abs(position - previous) < 6, 'Car jumps at ' + elapsed);
+      const cut = film.cuts.some(t => t > elapsed - .25 && t <= elapsed);
+      assert.ok(Math.abs(position - previous) < 6 || (mode === 'short' && cut), 'Unplanned cut at ' + elapsed);
+      if (cut) assert.ok(position > previous && lane === 0);
       furthest = Math.max(furthest, lane);
       backedUp ||= position < previous;
       previous = position;
@@ -82,6 +85,54 @@ test('Every camera and both drives stay on the island, including the missed exit
     assert.ok(backedUp);
     assert.equal(previous, chapters.at(-1).s);
   }
+});
+
+test('All six cutaways follow their sentence, leave the car free and yield to the first input', () => {
+  assert.equal(road.length, 3900);
+  assert.equal(full.cues.length, 94);
+  assert.equal(full.parts[5].start - full.parts[2].start, 235);
+  assert.equal(full.parts[5].from - full.parts[2].from, 993);
+  assert.equal(moments.length, 6);
+  const walk = moments[1];
+  assert.ok(Math.abs(walk.s - 1193) < .2);
+  assert.ok(Math.abs(full.sample(walk.end).s - 1207) < .2);
+  for (const m of moments) {
+    for (const input of ['steer', 'brake', 'tap', 'hold', 'calm']) {
+      const g = guidedDrive();
+      const options = { s: m.s, on: true, velocity: 2, steer: 0, brake: 0, waiting: () => false, calm: input === 'calm' };
+      const start = g.step(m.from - .01, .02, options);
+      assert.equal(start.shot, input === 'calm' ? null : m);
+      assert.equal(full.sample(start.time).cue, m.cue);
+      if (input === 'tap') assert.ok(g.interrupt());
+      const next = g.step(start.time, .02, { ...options, [input]: 1 });
+      assert.equal(next.shot, input === 'hold' ? m : null);
+      assert.equal(full.sample(next.time).cue, m.cue);
+      g.step(next.time, .1, { ...options, velocity: -2 });
+      assert.equal(g.step(next.time + .1, .1, options).shot, null, 'No replay after reversing');
+    }
+  }
+});
+
+test('A slower drive and a detour keep every sentence, with time for speech to finish', () => {
+  const guide = guidedDrive();
+  const cues = [], shots = [];
+  let time = 0, s = 3, velocity = 0;
+  for (let step = 0; step < 25000 && time < full.duration; step++) {
+    const off = step > 2000 && step < 2200;
+    const result = guide.step(time, .1, { s, velocity, on: !off, steer: 0, brake: 0, waiting: () => false });
+    time = result.time;
+    const { cue } = full.sample(time);
+    if (cue && cue !== cues.at(-1)) cues.push(cue);
+    if (result.shot && result.shot !== shots.at(-1)) shots.push(result.shot);
+    velocity = off ? 0 : Math.min(4, result.limit);
+    s += velocity * .1;
+  }
+  assert.equal(time, full.duration);
+  assert.deepEqual(cues, full.cues);
+  assert.deepEqual(shots, moments);
+  const at = full.cues[6].end - .01;
+  const waiting = guide.step(at, .1, { s: progress(at), velocity: 3, on: true, waiting: () => true });
+  assert.equal(waiting.time, at);
 });
 
 test('The original landing opens the player, which pauses, seeks, resumes and hands back the wheel', async () => {
@@ -147,17 +198,37 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await step();
     const reached = await snapshot();
     assert.ok(Math.abs(reached.time - 400) < 0.2);
-    await action('explore');
+    await action('drive');
     await step();
-    assert.equal((await snapshot()).mode, null);
+    assert.ok(await ask(({ visit }) => visit.movie.guided));
+    assert.equal((await snapshot()).caption, reached.caption);
     await action('choose');
     await action('resume');
     await step();
-    assert.ok(Math.abs((await snapshot()).time - reached.time) < 0.2);
+    assert.ok(Math.abs((await snapshot()).time - reached.time) < 0.5);
     await page.keyboard.press('Escape');
     await step();
     assert.equal((await snapshot()).mode, null);
     await action('choose');
+    // Approach in the full film, take the wheel with the accelerator still
+    // pressed, then turn. The shot must end without losing the same line.
+    for (const m of moments) {
+      await action('full');
+      await ask(({ visit }, t) => visit.movie.seek(t), m.from - .45);
+      await step(.1);
+      await page.keyboard.down('ArrowUp');
+      await step(.9);
+      assert.equal(await ask(({ visit }) => visit.movie.moment), m.id);
+      await page.keyboard.down('ArrowLeft');
+      await step(.1);
+      assert.equal(await ask(({ visit }) => visit.movie.moment), null);
+      assert.ok(await ask(({ island }) => island.car.steer < 0));
+      assert.equal(await page.locator('.hud .beat .line').textContent(), m.cue.text);
+      await page.keyboard.up('ArrowLeft');
+      await page.keyboard.up('ArrowUp');
+      await step(.3);
+      await action('choose');
+    }
     await action('short');
     await step();
     assert.equal((await snapshot()).mode, 'short');

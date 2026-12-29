@@ -1,6 +1,6 @@
 # Ben Woodward
 
-The personal site of Ben Woodward: [benwoodward.bio](https://www.benwoodward.bio/). It opens with a painted 3D island. One road of 1.3 kilometers climbs through ten chapters, from the six cities of a childhood by the sea to the observatory on the summit, and every chapter tells a part of the story. On the other side of the page the same story stands in words and photos, as plain HTML that needs no script.
+[Ben Woodward’s personal site](https://www.benwoodward.bio/) opens with a painted 3D island. A 3.9 km road climbs through ten chapters, from the six cities of a childhood by the sea to the observatory on the summit, and every chapter tells a part of the story. On the other side of the page the same story stands in words and photos, as plain HTML that needs no script.
 
 Built with [Astro](https://astro.build) and [three.js](https://threejs.org). It runs on [Vercel](https://vercel.com) with the default settings for Astro.
 
@@ -12,6 +12,7 @@ npm run dev             # work on the site, at localhost:4321
 npm run check           # types
 npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
+npm run test:route      # checks the packed world, including the original Porvoo grid and both road levels
 npm run test:drive      # drives the whole island by itself, on every road
 npm run test:voyage     # compares both scripts and tests the cameras and player
 npm run test:paint      # checks that no brushstroke is black, on four kinds of graphics cards
@@ -57,17 +58,19 @@ The first "Start" of a visit is a short film: in from the sea, past the towers o
 
 ## Watching the story
 
-After the original drawing and flight, choose **Full story** (14 minutes 30 seconds), **Short drive** (4 minutes 30 seconds) or **Explore freely**. The addresses `/#world/full` and `/#world/short` select a film on landing. The previous `/#world/ride` still starts the original self-driving tour.
+Choose **Drive the story** to drive through all ten chapters. Holding the accelerator takes about 14 minutes 30 seconds. Six brief camera moves follow the text. Turning, braking or tapping returns the camera to the car. **Explore freely** keeps the original stops and local narration.
 
-The long version uses every paragraph from `src/data/story.ts`. The short version takes the main lines from `src/data/chapters.ts`. The road and its fifteen side roads are shared with the free drive. Edit the timing and stops in `src/world/voyage/storyboard.js` and the camera moves in `shots.js`. The clock is in seconds from the start of the selected film, including time spent at a stop.
+**Full film** takes 14 minutes 30 seconds and **Short film** takes 4 minutes 30 seconds. The addresses `/#world/full` and `/#world/short` select a film on landing. The shorter edit cuts across stretches between towns. The address `/#world/ride` starts automatic driving.
+
+The long drive and full film share the paragraphs in `src/data/story.ts`. The short film uses the lines in `src/data/chapters.ts`. The route has 16 side roads including the garage drive. Edit the schedule in `src/world/voyage/storyboard.js`, camera positions in `shots.js` and the driving pace and interruptions in `driven.js`.
 
 Press Space or K to pause, use the left and right arrows to seek ten seconds, and press C to change cameras. Move the pointer or touch the screen to bring back the controls. The chapter menu and map both seek within the film. Steering or pressing Escape returns the wheel. **Watch the story** offers the last saved position on this device. Optional spoken narration uses the browser’s speech synthesis and can lengthen a passage while a sentence finishes.
 
 To check the movie on a local GPU, set `QA_NATIVE=1` when running `npm run test:voyage`. By default the test uses software rendering, like the other driving checks.
 
-## On the road
+## Exploring freely
 
-`src/data/chapters.ts` is the script of the drive. A line of it (`beat`) belongs to a meter of the road (`s`) or to so many seconds after the car has reached the ring of its chapter (`after`). `src/world/clock.js` keeps these clocks, and everything that moves on the island goes by them too (`src/world/acts.js`). `src/world/ui/beats.js` shows one line at a time. Lines marked `aside` are only for those who take their time.
+`src/data/chapters.ts` is the script for free exploration. A line of it (`beat`) belongs to a meter of the road (`s`) or to so many seconds after the car has reached the ring of its chapter (`after`). `src/world/clock.js` keeps these clocks, and everything that moves on the island goes by them too (`src/world/acts.js`). `src/world/ui/beats.js` shows one line at a time. Lines marked `aside` are only for those who take their time.
 
 There is a ring on the road in every chapter. The first time, the car brakes by itself and stands on it, and the camera leaves it for a view of the place. `src/world/views.js` fits these views to wide and to upright windows, `src/world/scenic.js` finds a way to them past houses and trees, and `src/world/arrival.js` decides when they come and go. A new press on a key, a pull, a tap, the wheel, Escape or "Drive on" drives on, and the camera comes back behind the car.
 
@@ -138,7 +141,11 @@ npm run views -- --try some/folder city  # a small one to look at, which changes
 
 ## Changing the island
 
-Everything on the island is modeled in Python with Blender's `bpy`, in `art/`:
+The [3.9 km island build](art/long-island.md) carries the original sets onto the longer route. Use that workflow to reproduce the shipped assets. `src/world/streets/` adds close detail and moving characters. `src/world/countryside/` builds the intervening scenery.
+
+### Original models
+
+The first version of each town was modeled in Python with Blender’s `bpy` in `art/`. The commands below regenerate that source world. Packing the source directly into `public/world` replaces the longer road, so keep a separate working copy for Blender changes.
 
 - `layout.py` is the plan: coast, heights, the road, where the ten chapters lie. It writes `layout.json`, and `island.py` makes the ground from that. `places/` holds what belongs to no chapter: lakes, bridges, woods, far islands.
 - `chapters/` holds the ten chapters with all that stands and moves in them, one file each in `chapters/places/`. The cities of the first chapter are in `chapters/cities/`.

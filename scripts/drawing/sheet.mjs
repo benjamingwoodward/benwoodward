@@ -12,8 +12,8 @@ import { deci, inOrder, join, lengthOf, outline, range, simplify, write } from '
  * px: how large a meter is on a usual screen from a distance of one meter, in thousandths of its height, or of its width where that is less. What is too small there is left out.
  */
 const SHEETS = {
-  wide: { left: -300, top: -160, width: 600, height: 322, fine: 7, slack: .16, short: 1, px: 2300, notes: true },
-  tall: { left: -186, top: -256, width: 372, height: 520, fine: 5, slack: .34, short: 1.6, px: 1590, notes: false },
+  wide: { left: -600, top: -320, width: 1200, height: 644, fine: 4, slack: .16, short: 1, px: 2300, notes: true },
+  tall: { left: -372, top: -512, width: 744, height: 1040, fine: 3, slack: .34, short: 1.6, px: 1590, notes: false },
 };
 /** How many times farther than usual a line may be off, because it is faint, or long and soft, or because there are many of its kind. */
 const LOOSE = { grid: 2, heights: 2, sea: 2, crowns: 1.4 };

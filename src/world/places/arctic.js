@@ -1,3 +1,4 @@
+import { distance as roadMeter } from '../route.js';
 // The snow of the fourth chapter, see art/chapters/places/arctic.py. Two young men with lanterns walk ahead of the car, always ahead, along the river and round a red house to its door. They knock and
 // wait, and somebody opens. The door itself, the board at the station that turns its lines, and how strong the northern lights are, all that is in the model, see ../acts.js. Here is how the two walk,
 // what one hears, and what answers: the board, the ice, huskies that nobody ever sees, the firs. Beside the church and at the chapel nothing answers. The town on the other side of the river has its own
@@ -17,7 +18,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) 
 
 // ---------------------------------------------------------------- how the two walk
 
-const SHOWS = 300;                                     // the road meter where the canyon still hides them: whoever turns back that far meets them again at the beginning of their way
+const SHOWS = roadMeter(300);                                     // the road meter where the canyon still hides them: whoever turns back that far meets them again at the beginning of their way
 const SHARE = .25, LEFT = 7.5, LAST = 18;              // for every meter of the car they walk so many. With so many meters of the road before the ring they have so many left, and then they go to the door, whatever the car does
 const PACE = 2.4, HURRY = 5, CLOSE = 45, HOMEWARD = 1.35;       // m/s: as fast as they walk, farther away than CLOSE meters from the car, and when their evening is over
 const LAG = .9;                                        // meters: so far behind the first one the second one goes
@@ -26,7 +27,7 @@ const WAITS = 1.2;                                     // seconds without a reas
 const SHY = 5.5, ASIDE = 3.4;                          // meters: nearer than that they step aside, and at most so far
 const LIFT = 1.15;                                     // radians: the arm with the lantern, held up
 const AHEAD = 36, CATCHES = .7;                        // meters of the road: so far ahead of the car a lantern of ice lights up. Seconds until it burns
-const LEADS = .9, THEIRS = 398;                        // how strong the light of the last one is on the snow. From this road meter on the light belongs to the two
+const LEADS = .9, THEIRS = roadMeter(398);                        // how strong the light of the last one is on the snow. From this road meter on the light belongs to the two
 const FLAME = 1.1, SEEN = 95;                          // how strong the light of both lanterns is on the snow, and from how many meters somebody would see it
 const HEARTH = 2.4, SILL = 1.7;                        // how strong the light is that falls out of the open door, and how many meters before the door it lies
 
@@ -34,7 +35,7 @@ const HEARTH = 2.4, SILL = 1.7;                        // how strong the light i
 const KNOCKS = [1.9, 2.15, 2.4], BACK = [2.8, 3.7], GOES = 7, AFTER = .85, INSIDE = 1.9, OPENS = 4.85;
 const MOMENT = [...KNOCKS.map(late => [late, 'knock', 1.2]), [3.86, 'latch', .8, .9], [4.75, 'creak', .3, .8], [16, 'latch', .5, .8]];
 const NOTES = 5.2, WAVE = 52;                          // seconds: the northern lights are heard. Degrees around the horizon, from east toward north: there a wave of light begins
-const LEAVES = 488, REST = 9;                          // the road meter behind which they come out again, and after so many seconds
+const LEAVES = roadMeter(488), REST = 9;                          // the road meter behind which they come out again, and after so many seconds
 
 // ---------------------------------------------------------------- what is heard, and what answers
 
@@ -253,7 +254,7 @@ export function create(world) {
   }
   /** Snow slides from the nearest fir, or from the roof of the chapel. */
   drive.on('land', hard => {
-    if (hard < HARD || clock.s < 312 || clock.s > 522 || place.box.distanceToPoint(point.set(car.x, car.y, car.z)) > 9) return;
+    if (hard < HARD || clock.s < roadMeter(312) || clock.s > roadMeter(522) || place.box.distanceToPoint(point.set(car.x, car.y, car.z)) > 9) return;
     if (away(car, spots.eaves) < 14) { burst('powder', 9, spots.eaves, { wide: 1.4, out: .5, up: .1 }); later(.2, () => play('flump', { at: spots.eaves, volume: .5 })); return; }
     const fir = solids.all.filter(({ crown, off }) => crown && !off).map(one => ({ one, gap: away(one, car) - one.crown })).filter(({ gap }) => gap < FIR).sort((a, b) => a.gap - b.gap)[0]?.one;
     if (!fir) return;

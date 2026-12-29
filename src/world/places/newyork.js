@@ -1,14 +1,16 @@
+import { location, distance as roadMeter } from '../route.js';
+const local = p => location(718, p);
 // New York at the crossroads, see art/chapters/places/newyork.py. At the ring everything that was planned lights up, the closing bell rings, both offers on the board turn over to "Deferred", and
 // the cab that has been waiting leaves empty. That is in the model itself, see ../acts.js. Here is what one hears of it, and what answers: the bell and the board, for whoever wants to
 // see that again, the cabs, which go around the block and stop for the Defender, the bull, and the horns.
 import * as T from 'three';
 import { makeSpring } from './motion.js';
 
-const RING = 'crossroads', PLAN = 704, NAMES = [.7, 2.1, 3.5], CHART = [2.6, 3.02, 3.44, 3.86];                                                    // the chapter, the road meter where the three towers get their names, and seconds
+const RING = 'crossroads', PLAN = roadMeter(704), NAMES = [.7, 2.1, 3.5], CHART = [2.6, 3.02, 3.44, 3.86];                                                    // the chapter, the road meter where the three towers get their names, and seconds
 const BELL = 7.9, SECOND = 8.32, DOOR = 8.68, LEAVES = 8.9, QUIET = 2.3, SOFT = .3;                                                                   // seconds after the stop, and how long the music lets the bell ring
 const BACK = .6, HOLDS = .55, SHOWS = 3.1;             // seconds: the board turns back to what it said, waits, and then all of it happens once more
 const TIRED = 10, FORGETS = 7, SLEEPS = 3;             // touches in a row after which the board has had enough, seconds without one after which it starts to count again, and how long it sleeps
-const HALF = 4.4, LOOKS = [3, 3.8, 4.6, 5.6, 6.8, 8.2, 10], WIDE = 2.35;                                                          // meters: from the middle of a cab to where it stands still, where it looks for somebody ahead, and how near is in its way
+const HALF = 4.95, LOOKS = [2, 2.8, 3.6, 4.4, 5.2, 6.2, 7.4, 8.8, 10], WIDE = 2.46;                                                          // meters: from the middle of a cab to where it stands still, where it looks for somebody ahead, and how near is in its way
 const STANDS_BACK = 4.2, STEP = .52, STRIDE = .47;                       // meters: how near the Defender may come to somebody on foot; seconds for one step, and how far a leg swings
 const PATIENT = 3.4, AGAIN = 9;                        // seconds that a cab waits without a word
 const SHUTS = 8.4, SHUTS_IN = .45, HURRIES = 1.5, LONG = 200;                                 // seconds after the stop when the door of the waiting cab closes, how long that takes, how much faster it goes with somebody right behind it, and what counts as long ago
@@ -92,13 +94,20 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
   /** One cab on its line. `t`: how far it is, in seconds of its act. */
   function makeCab(id) {
     const { points, seconds, phase = 0, wait = 0, loop } = act(id, 'path'), once = loop === false, curve = new T.CatmullRomCurve3(points.map(fromModel), !once, 'centripetal'), way = curve.getSpacedPoints(Math.max(40, points.length * 12)), length = curve.getLength();
-    const share = u => (once ? (u * u * (3 - 2 * u)) * .35 + u * .65 : u), p = new T.Vector3(), q = new T.Vector3();
+    const share = u => (once ? (u * u * (3 - 2 * u)) * .35 + u * .65 : u), q = new T.Vector3();
     /** Where it is after so many meters, and what is a bit further. */
     const put = (meters, out) => { const x = (once ? clamp(meters / length) : (meters / length % 1 + 1) % 1) * (way.length - 1), i = Math.min(x | 0, way.length - 2); return out.lerpVectors(way[i], way[i + 1], x - i); };
     const cab = { id, once, seconds, wait, pace: makeSpring({ period: 1.1, calm: 1, at: 1 }), t: phase, waits: 0, at: new T.Vector3(), yaw: 0, put, meters: () => share(once ? clamp(cab.t / seconds) : (cab.t / seconds % 1 + 1) % 1) * length };
-    cab.look = () => { const m = cab.meters(); put(m, cab.at); q.subVectors(put(m + .5, p), put(m - .5, q)); if (q.x || q.z) cab.yaw = Math.atan2(-q.x, -q.z); };
+    // Use the model's exact tangent (acts.js). A shorter tangent turns
+    // its collision box ahead of the visible front wing on the sharp bend.
+    cab.look = () => {
+      const m = cab.meters(), last = way.length - 1, i = Math.min(Math.floor(m / length * last), last - 1);
+      put(m, cab.at);
+      q.subVectors(way[Math.min(i + 2, last)], way[Math.max(i - 1, 0)]);
+      if (q.x || q.z) cab.yaw = Math.atan2(-q.x, -q.z);
+    };
     cab.look();
-    cab.solid = solids.add({ m: 'metal', place: place.name, at: cab.at.toArray(), ax: [Math.cos(cab.yaw), 0, -Math.sin(cab.yaw)], w: 1.95, d: 4.8, h: 1.6 });
+    cab.solid = solids.add({ m: 'metal', place: place.name, at: cab.at.toArray(), ax: [Math.cos(cab.yaw), 0, -Math.sin(cab.yaw)], w: 2.02, d: 4.96, h: 1.87 });
     return cab;
   }
   const cabs = [makeCab('taxi0'), makeCab('taxi1'), makeCab('cab')], point = new T.Vector3(), ends = [new T.Vector3(), new T.Vector3()];
@@ -147,7 +156,7 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
   /** The curve on the tower goes up once more. */
   const climbs = () => time() > CHART[3] + 1 && reply('chart', 2.2, u => { for (let i = 0; i < 4; i++) hands[`chart${i}`].size = u < 1 && u * 2.2 < .3 + i * .42 ? 0 : 1; })
     && [0, 1, 2, 3].forEach(i => later(.3 + i * .42, () => play('note', { at: at(`chart${i}`), volume: .6, pitch: [1, 1.12, 1.26, 1.5][i] * 1.33 })));
-  const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(x, h, -y), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
+  const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(...local([x, h, -y])), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
 
   return {
     things: [
@@ -165,7 +174,7 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
     leave() { if (silent) sound?.hush(silent = false); },
     /** The horn. In New York that is a question, and there is always somebody who answers it, and somebody who answers the answer. */
     honk(_, answered) {
-      if (answered || car.line === road && (clock.s < 690 || clock.s > 800)) return false;
+      if (answered || car.line === road && (clock.s < roadMeter(690) || clock.s > roadMeter(800))) return false;
       const [first, second] = [...cabs].sort((a, b) => away(car, a.at) - away(car, b.at));
       if (away(car, first.at) > NEAR) return false;
       later(.3, () => honks(first)); later(1.15, () => honks(second, LOWER, .8));

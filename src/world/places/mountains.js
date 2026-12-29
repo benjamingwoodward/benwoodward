@@ -2,6 +2,9 @@
 // Here is what one hears of it, and everything that answers: the runner, who has earned a rest, the loop for whoever drives it (laps.js), the lift and the run (lift.js), a bicycle that wins
 // by half a wheel, a swimmer, six medals, and the peak, which gives back every horn.
 import * as T from 'three';
+import { distance, location, starts } from '../route.js';
+
+const local = p => location(571, p);
 import { findOf, standOf } from '../../data/finds.ts';
 import { makeLaps } from './laps.js';
 import { makeLift } from './lift.js';
@@ -9,10 +12,10 @@ import { breeze, makeSpring, makeSwing, smooth } from './motion.js';
 
 const RING = 'mountains', BEGINS = 1, ENDS = 5.2, LAPS = 52, LIES = 5.98;                       // the chapter, the seconds between which the laps are written, and when the runner falls into the snow
 const RUNS = .9, FALLS = 5.3, STRIDE = .21;            // the runner sets off, is done, and seconds from one foot to the other
-const COMES = 548, HEARS = 60;                         // from this road meter on one hears the runner, and so many meters away
-const PEAK = [97, 34, 12], ICE = [92, 29, -8], FAR = [60, 40, -120];                             // x, height and z of what gives back the horn
+const COMES = distance(548), HEARS = 60;                         // from this road meter on one hears the runner, and so many meters away
+const PEAK = local([97, 34, 12]), ICE = local([92, 29, -8]), FAR = local([60, 40, -120]);                             // x, height and z of what gives back the horn
 const NEAR = 40;                                       // meters: only the closest one within reach answers the horn
-const NIGHT = 525, MORNING = 590;                      // road meters: here the night of the snow ends, and here the sun is up. For whoever climbs to the camp first it rises there
+const NIGHT = starts[4], MORNING = distance(590);                      // road meters: here the night of the snow ends, and here the sun is up. For whoever climbs to the camp first it rises there
 const HALF = .36, FRONT = 1.55, ALONE = 2.45, SIDE = 1.55, EDGE = 2.95, PERIOD = 1.5;            // the bicycle: half a wheel, meters from its middle to the nose of the car when both are level, how far to the right it rides, and how quick its legs are
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -23,12 +26,12 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) 
 function forecast(clock, time) {
   const at = clock.meter(RING);
   return s => {
-    if (s < at - 42 || s > at + 32) return null;
+    if (s < at - 70 || s > at + 78) return null;
     const t = time();
     if (t >= 6.25) return null;
-    const here = 1 - smooth(at + 6, at + 32, s);
-    const cloud = here * smooth(at - 42, at - 14, s) * (1 - smooth(4.18, 6.25, t));
-    const rain = here * smooth(at - 32, at - 6, s) * (1 - smooth(4.52, 6.02, t));
+    const here = 1 - smooth(at + 30, at + 78, s);
+    const cloud = here * smooth(at - 70, at - 24, s) * (1 - smooth(4.18, 6.25, t));
+    const rain = here * smooth(at - 44, at - 6, s) * (1 - smooth(4.96, 6.2, t));
     const seconds = clock.ring(RING)?.time ?? -1;
     const second = clock.cinema === 'full' && seconds >= 11.3;
     return { cloud, rain, second, age: seconds - (second ? 11.3 : 1.2) };
@@ -99,7 +102,7 @@ export function create(world) {
   let rides = false, kicks = 0, age = 0;               // kicks: half turns of the pedals
   function cycles(dt) {
     age += dt;
-    const s = clock.s, on = car.line === road && Math.abs(car.s - s) < 3, wins = HALF * (1 + smooth(630, 640, s)), narrow = car.side > EDGE - SIDE;
+    const s = clock.s, on = car.line === road && Math.abs(car.s - s) < 3, wins = HALF * (1 + smooth(distance(630), distance(640), s)), narrow = car.side > EDGE - SIDE;
     const level = s + FRONT + wins + Math.max(car.speed, 0) * PERIOD / Math.PI;                       // it sees the car coming, so it has got going before the car is there, and never falls behind
     if (!rides && on && level > from && s > from - 20 && s < from + 8) { rides = true; play('bicycle', { at: start, volume: .8 }); }
     if (rides && s < from - 45 && !sees(at('bicycle'), 1.5) || rides && pace.value > to - .2 && Math.abs(s - to) > 70 && !sees(at('bicycle'), 1.5)) { rides = false; pace.set(from); aside.set(ALONE); }
@@ -144,15 +147,16 @@ export function create(world) {
 
   // ---------------------------------------------------------------- what a finger finds
 
-  const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(x, h, -y), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
-  const tent = lamps.filter((_, i) => { const [x, , z] = entry.lamps[i].at; return Math.hypot(x - 80, z + 34) < 2.5; });
+  const thing = (x, h, y, r, touch) => ({ at: new T.Vector3(...local([x, h, -y])), r, touch }), tap = (name, volume = 1, pitch = 1) => p => play(name, { at: p ?? car, volume, pitch });
+  const cabin = local([80, 0, -34]);
+  const tent = lamps.filter((_, i) => { const [x, , z] = entry.lamps[i].at; return Math.hypot(x - cabin[0], z - cabin[2]) < 2.5; });
   let burnt = 0;
   /** The lamp in the tent is what calls whoever is still down on the road. */
   function burns(dt) { burnt += dt; const much = .55 + .75 * finds.calls('expedition'); for (const lamp of tent) lamp.level = much * (calm ? 1 : 1 + .1 * Math.sin(burnt * 2.3) + .05 * Math.sin(burnt * 7.1)); }
   const lights = () => reply('tent', 2.4, u => { for (const lamp of tent) lamp.level = 1 + 1.6 * hump(u); }) && play('cloth', { at: tent[0]?.p ?? car, volume: .9 });
   const things = [
     thing(79.8, 21.6, 31.2, 2.6, lights), thing(83.7, 20.6, 34.5, 1.3, tap('rustle')), thing(86.2, 21.2, 41.9, 1, tap('clack', .8, .8)), thing(83.2, 22, 43, 1.3, tap('creak', .8)),
-    thing(66, 14, 3.5, 2.8, () => lift.calls()), thing(79.8, 15.2, -21.5, 2.2, tap('clack', .7)), thing(PEAK[0] - 4, ICE[1] - 4, -PEAK[2], 6, p => { slip(12); play('fump', { at: p, volume: .9 }); }),
+    thing(66, 14, 3.5, 2.8, () => lift.calls()), thing(79.8, 15.2, -21.5, 2.2, tap('clack', .7)), thing(93, 25, -12, 6, p => { slip(12); play('fump', { at: p, volume: .9 }); }),
     { at: spots.board, r: 1.7, touch: shows },
   ];
 
@@ -179,10 +183,10 @@ export function create(world) {
       calls -= dt;
       if (clock.s > MORNING || clock.s < NIGHT) early = false;
       if (away(car, { x: 83.6, z: -37.2 }) > 20) last = null;
-      if (!calm && (groans -= dt) < 0 && clock.s > 530 && clock.s < 640) { groans = 50 + 45 * Math.random(); if (time() > 9 || time() < 0) play('glacier', { at: { x: ICE[0], y: ICE[1], z: ICE[2] }, volume: .8 }); }
+      if (!calm && (groans -= dt) < 0 && clock.s > distance(530) && clock.s < distance(640)) { groans = 50 + 45 * Math.random(); if (time() > 9 || time() < 0) play('glacier', { at: { x: ICE[0], y: ICE[1], z: ICE[2] }, volume: .8 }); }
     },
     honk(_, answered) {
-      if (answered || clock.s < 530 || clock.s > 668) return false;
+      if (answered || clock.s < distance(530) || clock.s > distance(668)) return false;
       echoes();
       // one of them says something too: the closest
       const [[far, answer]] = [[away(car, at('done')), over() && !laps.on ? cheers : () => {}], [away(car, at('swimmer')), waves], [away(car, rest('chair0')), () => lift.claps()], [away(car, rest('medals')), () => { hang.push(1.2); play('medals', { at: at('medals') }); }]].sort((a, b) => a[0] - b[0]);

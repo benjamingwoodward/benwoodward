@@ -1,6 +1,8 @@
 // The island as something to drive on: the picture, the car, the camera, loose things, and what moves in the places.
 // All of it hangs on the graphics card, so it is built as one piece, and once more if the browser takes the card away.
 import { chapters, detour, pace, START as HOME } from '../data/chapters.ts';
+import { streets } from './streets/index.js';
+import { countryside } from './countryside/index.js';
 import { makeActs } from './acts.js';
 import { makeAuto } from './auto.js';
 import { makeBehind } from './behind.js';
@@ -64,6 +66,18 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const tour = calm || frugal || spot?.s > START ? null : TOUR;           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera } = stage, { info } = ground;
   const road = makeRoad(info), surface = await loadSurface(BASE, info, road), drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
+  for (const [start, end] of info.bridges) {
+    for (let s = start + .25; s < end; s += .5) {
+      const { x, y, z, yaw } = road.at(s);
+      const ax = [Math.cos(yaw), 0, -Math.sin(yaw)], w = road.width(s);
+      const slope = (road.at(s + .25).y - road.at(s - .25).y) * 2;
+      drive.floor.add({ at: [x, y, z], ax, w: w + .65, d: .81, slope, kind: road.kind(s) });
+      for (const sign of [-1, 1]) {
+        const p = road.at(s, sign * (w / 2 + .34));
+        solids.add({ at: [p.x, y, p.z], ax, w: .2, d: .83, h: 1.05, m: 'stone' });
+      }
+    }
+  }
   const chase = makeChase(camera, { ground, solids, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
   const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, leftAt: () => at.s, reads: id => island.reads(id) }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
@@ -136,9 +150,9 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const isOn = ({ s, distance }, spare) => distance < road.width(s) / 2 + spare && Math.abs(road.at(s).y - car.y) < LEVEL;
   /** Where the car is along the main road. Beside it, that stays what it was, because the light and the words belong to the road, and the road crosses itself. */
   function whereabouts() {
-    const here = road.nearest(car.x, car.z, at.s);
+    const here = road.nearest(car.x, car.z, at.s, car.y);
     if (Math.abs(here.s - at.s) < 12 && isOn(here, 2.5)) return { ...here, on: true };
-    const other = road.nearest(car.x, car.z);
+    const other = road.nearest(car.x, car.z, undefined, car.y);
     return isOn(other, .3) ? { ...other, on: true } : { s: at.s, side: here.side, distance: here.distance, on: false };
   }
 
@@ -146,6 +160,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   /** The ring whose view belongs in the picture: that of "Drive for me", the one where the car is held, or the one where the visitor stands and looks. */
   function ringNow(dt, { steer, gas, brake }) {
+    if (clock.reading) { rests = 0; return null; }
     if (auto.active) { rests = auto.ring ? RESTS + dt : 0; return auto.ring; }                  // at the end of the road the view stays
     rests = Math.abs(car.speed) < .4 && !sea?.busy && !life.busy && !steer && gas < .05 && brake < .05 ? rests + dt : 0;
     // whoever has turned off toward a place looks at that one, also where a ring is near: the desk with the notebook stands right beside one
@@ -201,6 +216,9 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     view.dim(dims);
   }
 
+  const landscape = countryside({ scene: stage.world, road, clock, solids, kit: look.kit, trees: look.trees, phone });
+  const streetLife = streets({ island: { stage, view }, road, phone, calm, clock, play, floor: drive.floor });
+  for (const wall of streetLife.solids) solids.add(wall);
   const island = {
     view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, finds, quality, film, acts, panels, views, parcel,
     /** What happens in the water, see sea/index.js. Null until the car has left the road once. */
@@ -291,10 +309,12 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     /** One picture. time: seconds since the beginning. lands: the camera is on its way to the car. ended: the drive is over, and it is morning. */
     draw(time, dt, lands, ended) {
       borrows = Math.max(borrows - dt, 0);
+      streetLife({ camera, time, dt, s: at.s, car });
+      landscape({ camera, time, dt, clock, calm, car, s: at.s });
       view.draw(time, dt, film?.scene?.s ?? borrowed ?? hour(), jumped, lands, ended, { leaps: chase.jumped, haste: borrows ? SLOWLY : 1 });
       jumped = false;
     },
-    stop() { view.stop(); },
+    stop() { streetLife.dispose(); landscape.dispose(); view.stop(); },
   };
   return island;
 }
