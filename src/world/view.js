@@ -112,6 +112,16 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
      */
     draw(time, dt, s, jumped = false, lands = false, ended = false, { soon, haste = 1, leaps = false } = {}) {
       renderer.info.reset();
+      // From the final aerial view the pen can be over a kilometre away.
+      // Keep it in front of the sea's fixed depth (look/beyond.js), then
+      // recover the close lens before returning to the car.
+      if (ended) {
+        const near = .3 + T.MathUtils.smoothstep(camera.position.y, 100, 290);
+        if (camera.near !== near) {
+          camera.near = near;
+          camera.updateProjectionMatrix();
+        }
+      }
       camera.updateMatrixWorld();
       if (first) cut(s, ended);
       first = false;

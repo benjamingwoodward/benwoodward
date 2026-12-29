@@ -162,10 +162,46 @@ async function readChapter(page, scope, { id, title }, back = true) {
   assert.deepEqual(await position(), before, 'reading keeps the same drive or film and position');
 }
 
+// The picture extends outside the window on iPhone. Compare road and
+// lettering in page coordinates, including the part behind the browser.
+async function checkFarewell({ page, ask, pass, hold }, sizes) {
+  await pass(16, { blind: true, dt: .08 });
+  for (const [width, height] of sizes) {
+    // Let the HUD's ResizeObserver finish on its own animation frame.
+    await hold(false);
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    await hold();
+    await pass(.35, { blind: true });
+    const room = await ask(({ island }) => {
+      const { camera, road, stage } = island, frame = stage.renderer.domElement.getBoundingClientRect();
+      const point = camera.position.clone();
+      let edge = Infinity, first = Infinity;
+      for (let s = 0; s <= road.length; s += 5) {
+        const { x, y, z } = road.at(s);
+        point.set(x, y, z).project(camera);
+        const u = frame.x + (1 + point.x) * frame.width / 2, v = frame.y + (1 - point.y) * frame.height / 2;
+        edge = Math.min(edge, u, innerWidth - u, v, innerHeight - v);
+        first = Math.min(first, v);
+      }
+      for (const a of document.querySelector('.page').getAnimations({ subtree: true })) {
+        if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish();
+      }
+      const rect = selector => document.querySelector('.ending ' + selector).getBoundingClientRect();
+      const label = rect('.last'), name = rect('.mark'), link = rect('.ways span'), dial = rect('.disc');
+      return { edge, sky: label.top, caption: first - label.bottom, links: Math.max(link.left - name.right, link.top - name.bottom), dial: dial.left - link.right };
+    });
+    for (const [part, gap] of Object.entries(room)) assert.ok(gap > 2, width + 'x' + height + ' clearance for ' + part + ': ' + gap);
+  }
+  await page.locator('.ending .disc').evaluate(el => el.click());
+  await pass(14, { blind: true, dt: .08 });
+  assert.ok(await ask(({ island, visit }) => visit.state === 'drive' && island.camera.near === .3 && island.at.s < 10), 'Explore again returns to London with the normal lens');
+}
+
 test('The iPhone film controls fit between the browser bars, open the current chapter and skip forward to the final line', async () => {
   const site = await openSite();
   try {
-    const { page, ask, pass } = await site.open({
+    const session = await site.open({
       kind: 'phone',
       path: '/#world/full',
       viewport: { width: 430, height: 777 },
@@ -175,6 +211,7 @@ test('The iPhone film controls fit between the browser bars, open the current ch
         Object.defineProperties(screen, { width: { value: 430 }, height: { value: 932 } });
       }),
     });
+    const { page, ask, pass } = session;
     for (const [width, height, mode] of [[430, 777, 'full'], [932, 368, 'full'], [430, 850, 'short']]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => document.querySelector('#world .hud').clientHeight === innerHeight, null, { polling: 30 });
@@ -234,6 +271,9 @@ test('The iPhone film controls fit between the browser bars, open the current ch
       await frame();
       assert.ok(await next.isEnabled());
     }
+    await ask(({ visit }, t) => visit.movie.start('full', t), full.duration - 2);
+    await checkFarewell(session, [[430, 777], [932, 365], [430, 865]]);
+    assert.deepEqual(session.problems, []);
   } finally {
     await site.close();
   }
@@ -508,6 +548,7 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await step(3);
     assert.equal((await snapshot()).state, 'end');
     assert.equal(await ask(({ visit }) => visit.movie.hasProgress), false);
+    await checkFarewell(session, [[1280, 800], [640, 510], [320, 568], [768, 1024]]);
     assert.deepEqual(session.problems, []);
     await session.close();
   } finally {
