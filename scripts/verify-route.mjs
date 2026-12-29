@@ -9,13 +9,17 @@ import { frontages } from '../art/frontages.mjs';
 import { chapters } from '../src/data/chapters.ts';
 import { checkTrip } from '../src/lib/trip.ts';
 import { pointsOf, toText } from '../src/lib/way.ts';
+import { acre } from '../src/world/countryside/acre.js';
 import { andes } from '../src/world/countryside/andes.js';
+import { easternDetails } from '../src/world/countryside/eastern-details.js';
+import { middleDetails } from '../src/world/countryside/middle-details.js';
+import { westernDetails } from '../src/world/countryside/western-details.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
 import { lineOf } from '../src/world/places/motion.js';
 import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
 import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
-import { makeSolids, outline } from '../src/world/solids.js';
+import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
 import { heightReader, unpackLand } from '../src/world/unpack.js';
 import { full } from '../src/world/voyage/storyboard.js';
 
@@ -82,16 +86,53 @@ test('Both wheel tracks stay at road level beside the harbour and on both sides 
   }
 });
 
-test('Street furniture and foundations clear both verges of the road and every side lane', () => {
-  const buildings = makeSolids(frontages(road).solids);
+function checkClearance(buildings) {
+  for (const shape of buildings.all)
+    assert.ok([shape.x, shape.z, shape.bottom, shape.top, shape.size, shape.ux, shape.uz].every(Number.isFinite), 'Invalid collision shape');
   for (const [name, line] of Object.entries({ main: road, ...road.lanes })) {
     for (let s = 0; s < line.length; s += 0.25) {
       const { x, y, z } = line.at(s);
       for (const shape of buildings.near(x, z)) {
         if (shape.top <= y + 0.21 || shape.bottom >= y + 2) continue;
         const gap = outline(shape, x, z, {}).gap - line.width(s) / 2;
-        assert.ok(gap >= 0.1, `${shape.place} at ${name} ${s} m has ${gap.toFixed(2)} m of clearance`);
+        assert.ok(Number.isFinite(gap) && gap >= 0.1, `${shape.place ?? shape.at} at ${name} ${s} m has ${gap.toFixed(2)} m of clearance`);
       }
+    }
+  }
+}
+
+test('Street furniture and foundations clear both verges of the road and every side lane', () => {
+  checkClearance(makeSolids(frontages(road).solids));
+});
+
+test('Roadside scenes have finite geometry and leave the main road and side lanes clear', () => {
+  const ground = { info, height }, solids = makeSolids([], ground), floor = makeFloor({ ground, solids });
+  // Collect the same batches as the gallery without compiling a shader.
+  function checkMesh(name, geometry) {
+    const { position } = geometry.attributes;
+    assert.ok(position.count && position.array.every(Number.isFinite), name);
+    geometry.dispose();
+  }
+  const ctx = {
+    road, height, solids, floor, ...acre(road, height),
+    display(name, batch) { checkMesh(name, batch.finish()); },
+    motion({ mesh }) { checkMesh(mesh.name, mesh.geometry); mesh.material.dispose(); },
+  };
+  for (const build of [westernDetails, middleDetails, easternDetails]) build(ctx, { U: {}, GLSL: { LIT: '' } });
+  checkClearance(solids);
+
+  // The vans drive out over the cliff edge. Follow each path across the
+  // apron, then verify that the new deck stops before the paved road.
+  for (const id of ['van0', 'van1']) {
+    const { points } = places.ch_market.acts.find(a => a.node === id);
+    const path = new CatmullRomCurve3(points.map(([x, z, y]) => new Vector3(x, y, -z)));
+    for (const { x, y, z } of path.getSpacedPoints(80))
+      assert.ok(Math.abs(floor.height(x, z, y) - y) < .12, `${id} off the loading apron at ${x}, ${z}`);
+  }
+  for (let s = 770; s <= 860; s += .25) {
+    for (const side of [-.5, 0, .5]) {
+      const { x, y, z } = road.at(s, road.width(s) * side);
+      assert.equal(floor.height(x, z, y), height(x, z), `Apron on the road at ${s} m`);
     }
   }
 });

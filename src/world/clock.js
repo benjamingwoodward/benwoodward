@@ -55,7 +55,7 @@ export function makeClock(chapters, { missesAt = Infinity, s: start = 0 } = {}) 
     seek(parts, elapsed) {
       clock.elapsed = elapsed;
       for (const [i, one] of list.entries()) {
-        one.filmStart = parts[i].ring;
+        one.filmStart = parts[i].actionAt ?? parts[i].ring;
         const t = elapsed - one.filmStart;
         one.clock = t < 0 ? null : { time: t, before: t };
         one.first = t < 0 ? NEVER : t;

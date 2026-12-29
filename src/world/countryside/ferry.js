@@ -2,6 +2,8 @@
 // shuttles between two landings. Its coastal sister travels beyond the point.
 import * as T from 'three';
 import { rig, shine, navy, red, amber, ivory, tau } from '../look/air/currents-rig.js';
+import { makeDabs } from '../look/air/dabs.js';
+import { BRUSH } from '../look/materials.js';
 
 const { sin, cos, atan2 } = Math;
 // The return trip rounds a shallow shoal opposite the timber quay. Both
@@ -20,6 +22,64 @@ export function ferryAt(t) {
   const a = ((t - 862) * tau) / 200,
     east = -sin(a);
   return [-252 + 57 * east - 11 * Math.max(0, east) ** 2, 1.25, -214 - 4 * sin(0.5 * a)];
+}
+
+// A broken V of foam, with short strokes of reflected red just under the
+// waterline. The ferry is double-ended. Its bow changes at the turn, when
+// the last wave has subsided. Key the foam to distance travelled so it
+// stays on the water when the camera or playback speed changes.
+const wash = /* glsl */ `
+  uniform vec4 uFerry;
+  void main(){
+    gl_Position = vec4(2., 2., 2., 1.);
+    vec3 hull = vec3(uFerry.x, .095, uFerry.y);
+    float d = distance(cameraPosition, hull);
+    float seen = arrived(hull, .25) * (1. - smoothstep(85., 152., d));
+    if (seen < .025) return;
+    vec4 r = hash4(vec2(float(gl_InstanceID), 49.3));
+    vec3 aft = vec3(sign(uFerry.z), 0., sign(uFerry.z) * uFerry.w);
+    if (gl_InstanceID < 42) {
+      // Narrow horizontal skips of colour pull down from the hull.
+      vec2 viewer = normalize(cameraPosition.xz - hull.xz + .001);
+      vec3 p = hull + vec3(10.4 * (r.x - .5), 0., .62 * (r.w - .5));
+      p.xz += viewer * (1. + r.y * 3.6);
+      vC = mix(vec3(.052, .026, .092), vec3(.43, .105, .064), r.z);
+      vC2 = vC * .59;
+      dab(p, uRight, 1.7 + 1.4 * r.w, .18 + .38 * (1. - r.y), ${BRUSH.long}. + floor(r.z * 4.), 1., .04);
+      look(.57 * seen * (1. - r.y), 1., .34, 0.);
+      return;
+    }
+    float speed = abs(uFerry.z);
+    float side = r.x < .5 ? -1. : 1.;
+    float age = fract(r.y - sign(uFerry.z) * uFerry.x / 26.);
+    float arm = .56 + 7.1 * age + (r.z - .47) * (1.07 + 2.5 * age);
+    vec3 p = hull + aft * (26. * age - 5.5) + vec3(0., 0., side * arm);
+    vec3 slope = normalize(aft + vec3(0., 0., side * (.32 + .24 * r.w)));
+    vC = mix(vec3(.55, .77, .88), vec3(1., .82, .62), uGold);
+    vC2 = vec3(.38, .49, .72);
+    float fade = smoothstep(.14, 1.46, speed) * smoothstep(.0, .17, age) * (1. - smoothstep(.22, 1., age));
+    dab(p, slope, 1.2 + 2.3 * r.x, .18 + .34 * r.w, ${BRUSH.dry}. + floor(r.w * 4.), 1., .09);
+    look(.51 * seen * fade, .72, .16, .38);
+  }
+`;
+
+export function ferryWake(kit) {
+  const motion = new T.Vector4();
+  const mesh = makeDabs(kit, { name: 'Wake of the coastal ferry', vertex: wash, order: 8, count: 170 });
+  mesh.material.uniforms = Object.assign(Object.create(kit.U), { uFerry: { value: motion } });
+  mesh.material.forceSinglePass = true;
+  return {
+    mesh,
+    update(t, camera) {
+      const [x, , z] = ferryAt(t);
+      const eye = camera.position;
+      mesh.visible = (x - eye.x) ** 2 + (z - eye.z) ** 2 < 152 ** 2;
+      if (!mesh.visible) return;
+      const [lastX, , lastZ] = ferryAt(t - 1);
+      const speed = lastX - x;
+      motion.set(x, z, speed, (lastZ - z) * Math.sign(speed) / Math.max(.6, Math.abs(speed)));
+    },
+  };
 }
 
 const wood = 0xb16c45,

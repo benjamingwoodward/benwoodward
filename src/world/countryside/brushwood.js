@@ -13,6 +13,7 @@ const strokes = /* glsl */ `
   ${GUSTS}
   ${ATLAS}
   ${REACH}
+  uniform vec3 uPaper, uLine;
   attribute vec3 aTip;
   attribute vec4 aLeaf, aPigment;
   varying vec2 vUv;
@@ -37,7 +38,23 @@ const strokes = /* glsl */ `
       vec3 paint = aPigment.rgb * mix(vec3(1.), instanceColor, aPigment.a);
       vec3 openness = vec3(aLeaf.z)*(vec3(.92,.95,1.)+.1*max(N.y,0.));
       Stroke stroke = Stroke(P, N, D, S, len, wid, 0., aLeaf.y, 0., .06, 0., aLeaf.w, paint, openness, vec3(0.), rand);
-      shade(stroke, 0.);
+      // Draw a whole tree on the same sheet as its roots. Sampling a
+      // branch instead can put its leaves on a different bend of the road.
+      vec3 root = instanceMatrix[3].xyz;
+      float wash = textureLod(uArrival, root.xz / (2. * MAP) + .5, 0.).r;
+      float wet = smoothstep(0., .29, wash - .13 - .18 * rand.w - .015 * clamp(P.y - root.y, 0., 12.));
+      if (wet > 0.) shade(stroke, 0.);
+      else { vC = vC2 = vShine = vec3(0.); vRelief = vec4(0.); }
+      if (wet < 1.) {
+        float light = max(dot(N, normalize(vec3(uSun.x, .9, uSun.z))), 0.);
+        float depth = smoothstep(22., 132., distance(P, cameraPosition));
+        vec3 pencil = uPaper * (1.03 + .42 * light + .22 * depth)
+                      + vec3(.22, .69, 1.) * uLine * (.014 + .061 * light * rand.y + .079 * depth);
+        vC = mix(pencil, vC, wet);
+        vC2 = mix(pencil * 1.19, vC2, wet);
+        vShine *= wet;
+        vRelief *= wet;
+      }
       vDry = .225 + rand.w * .18;
     }
   }

@@ -3,6 +3,7 @@ import { distance as roadMeter } from '../route.js';
 // all the light there is. It asks one thing. Whoever taps, or waits, gets it back: the rows, the stage, and then everything at once. People, cup and billboard change by themselves, see ../acts.js. Here is the
 // power, what the two screens show (../screens.js), what one hears of it, and what answers. And 130 meters earlier there is one lit billboard in the dark, long before anything else has any paint.
 import { makeCalendar } from './calendar.js';
+import { mountAward } from './award.js';
 import * as T from 'three';
 import { SCREENS } from '../screens.js';
 
@@ -23,6 +24,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t 
 export function create(world) {
   const { car, drive, place, play, look, calm, cue, clock, hand, spot, sound, sees } = world;
   const calendar = makeCalendar(world);
+  mountAward(world);
   const time = clock.since(RING, 'ring', true), laptop = spot('laptop'), deep = spot('deep'), stage = spot('stage'), middle = spot('middle'), screen = spot('screen'), shelf = spot('case'), prize = spot('winner');
   const into = new T.Vector3().subVectors(deep, laptop).setY(0).normalize(), glow = laptop.clone().addScaledVector(into, -.45).add(new T.Vector3(0, .12, 0)), row = i => laptop.clone().addScaledVector(into, 4 + i * STRIDE);
   const people = [hand('sit'), hand('stand')], prizes = [hand('third')], speaker = [hand('last')];
@@ -61,6 +63,9 @@ export function create(world) {
   }
   function hurries(t) {
     if (t < 0 || t > LIGHT) { eager = pressed = false; return; }
+    // During the brief edit the car takes the exit behind the camera.
+    // Its speed mustn't trigger the early floodlight or its sound.
+    if (clock.cinema === 'short') return;
     if (eager && t > ASKS + .3) { eager = false; press(); }
     if (pressed && t < PRESS && t > STEADY && began - went > .3) clock.hurry(RING, PRESS);
     if (t > CUT && Math.abs(car.speed) > 1 && Math.abs(clock.s - clock.meter(RING)) > LEAVES) { clock.hurry(RING, LIGHT); play('floodlight', { at: middle, volume: .7 }); }    // nobody has to drive on in the dark

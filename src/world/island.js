@@ -37,6 +37,9 @@ const START = 12;                                      // the first so many mete
 const PAINTED = 31, PLACE = 46, WIDE = 36;             // metres around the car, at a ring and on the opening bend
 const NEAR = 20;                                       // meters before and after a ring that belong to the place
 const SEEN = [41, 52], EXPECTS = 33;                   // metres around the subject on phones and elsewhere, and how far before the ring the paint starts
+// The far shore below the lighthouse has no road to bring it into colour.
+// The nearest bend is 115 m away, outside this circle.
+const FAR_SHORE = { x: -173, z: 97, radius: 88 };
 const LEVEL = 2.2;                                     // meters: a car so far above or below a road is not on it. The road crosses itself twice
 const RESTS = .8, AT = 5;                              // seconds that somebody has to stand, and meters around a ring, until the camera shows the place once more
 const THERE = .85, LATE = 3, READS = 4;                // by hand, a ring begins when the camera has come so far toward its view, or when the car has stood for so many seconds. If somebody is still reading, it waits for so many more
@@ -220,7 +223,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     view.dim(dims);
   }
 
-  const landscape = countryside({ scene: stage.world, road, clock, solids, kit: look.kit, trees: look.trees, phone });
+  const landscape = countryside({ scene: stage.world, road, clock, solids, floor: drive.floor, kit: look.kit, trees: look.trees, phone });
   const streetLife = streets({ island: { stage, view }, road, phone, calm, clock, play, floor: drive.floor });
   for (const wall of streetLife.solids) solids.add(wall);
   const island = {
@@ -303,6 +306,11 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (sea?.paints) {                               // where the sea ends, the island begins, whatever part of the road that belongs to
         const x = car.x - Math.sin(car.yaw) * 9, z = car.z - Math.cos(car.yaw) * 9;
         if (!coast || Math.hypot(coast.x - x, coast.z - z) > 15) look.arrive('over', (coast = { x, z }).x, z, 40);
+        return;
+      }
+      if (at.s >= 3490 && at.s < 3690 && road.length > 3000) {
+        if (coast !== FAR_SHORE) look.arrive('over', FAR_SHORE.x, FAR_SHORE.z, FAR_SHORE.radius);
+        coast = FAR_SHORE;
         return;
       }
       coast = null;

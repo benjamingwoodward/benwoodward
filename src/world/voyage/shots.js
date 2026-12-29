@@ -4,6 +4,7 @@
 import { chapters } from '../../data/chapters.ts';
 import { viewOf } from '../views.js';
 import { travelerAt } from '../places/pilgrim.js';
+import { gateAngle } from '../places/gate.js';
 import { airmailAt } from '../look/air/currents-airmail.js';
 import { pageAt } from '../look/air/currents-glider.js';
 import { mix, smooth, clamp, moments, short } from './storyboard.js';
@@ -70,7 +71,8 @@ const shots = [
   [312, 326, 'high'],
   [336, 346, [85, 17, 1], [65, 16, 17], 51, [80, 16, 3], [65, 16, 18]],
   [346, 354, [82, 23, 6], [66, 14, 16], 48, [78.4, 20.2, 4.4], [66.4, 13, 16.2]],
-  [354, 359, [75.2, 16.65, 13.8], [69.95, 15.57, 21.4], 35, [73.9, 16.28, 15.8], [69.95, 15.57, 21.4]],
+  // Look across the track, clear of the pencil's final sweep in front of 52.
+  [354, 359, [74.94, 16.22, 20.31], [70.08, 15.84, 21.49], 48, [74.03, 16.08, 20.43], [70.08, 15.84, 21.49]],
   [359, 366.6, [87, 34, -27], [65, 12.5, 10], 49, [92, 39, -21], [65, 13, 14]],
   [374, 385, [74, 19, 44], [63, 18.5, 54], 38, [72, 20, 47], [63.7, 18.2, 54]],
   [389.5, 399, 'triathlon'],
@@ -119,6 +121,8 @@ const shots = [
   [840, 848, [-81.6, 44.85, -45.7], [-79.7, 44.52, -44.1], 43, [-78.91, 45.45, -47.3], [-79.94, 44.52, -44.1]],
   [848, 870, 'place'],
 ];
+// A number in column three reuses the full shot at that second, including
+// its portrait framing. The abridged edit supplies its own camera timing.
 const brief = [
   [4, 12, shots[0][2], shots[0][3], 54, shots[0][5], shots[0][6]],
   [15, 19, 'place'],
@@ -130,12 +134,23 @@ const brief = [
   [87, 92, 'place'],
   [100, 104, [81, 16, 3], [65, 16, 18], 51],
   [104, 109, [78.4, 20.2, 4.4], [66.4, 14.5, 16.2], 46],
-  [125, 134, 'place'],
+  // Leave the street before the camera reaches the shop awning. Follow
+  // the story into Pureflow, then hold for the change from 2% to 3%.
+  [125, 128.15, 'place'],
+  [128.15, 131.45, 'pureflow'],
+  [131.45, 133, 438.8],
+  [133, 140.75, 442],
   [144, 151, 'street'],
   [152, 163, 'place'],
-  [175, 184, 'high'],
-  [189, 199, 'sign'],
-  [199, 204, 'place'],
+  // The performance starts at 184.5 (storyboard.js).
+  [174, 179.8, 'sign'],
+  [179.8, 183.5, 595],     // the family and the phone
+  [183.5, 186.6, 618.8],   // countdown
+  [186.6, 191.8, 629],     // failed call, blackout and restart
+  [191.8, 194.1, 637.7],   // the appointment is booked
+  [194.1, 196.4, 641.3],   // the third trophy
+  [196.4, 200.5, 645.2],   // winner
+  [200.5, 204.5, 'returns'],
   [216, 227, 'place'],
   [236, 246, 'high'],
   [259, 270, 'place'],
@@ -166,9 +181,15 @@ export function momentPose(moment, time, road, aspect) {
     return pose(448, [x + 4.6 + 1.1 * u, y + 2.4, z + 1.4],
       towards([-49, 17.8, -20.6], [x, y + 1.35, z], .72 * portrait), 49, 16);
   }
-  if (id === 'gate') return pose(571,
-    towards([65.8, 16.6, 18.4], [63.8, 15.1, 19.7], u),
-    [57.62, 14.1, 27.58], 39, 24);
+  if (id === 'gate') {
+    // Move along the inside lane ahead of the runner. Stay clear of the
+    // tally board and the pencil, with the open door behind his shoulder.
+    const a = gateAngle(time);
+    const lane = (angle, r, height) => [66 + r * Math.cos(angle), height, 16 + r * Math.sin(angle)];
+    const radius = mix(12.46, 7.68, smooth(0, 1.96, time - from));
+    return pose(571, lane(a + .704, radius, 15.62 - .96 * u),
+      lane(a + .045, 10.4, 15.14), 47, 13);
+  }
   if (id === 'diary') return pose(1084,
     diary(towards([100.63, 31.94, 61.57], [100.8, 31.59, 59.5], smooth(.04,.64,u))),
     diary(towards([99.4, 30.91, 60.1], [99.76, 30.72, 59.61], smooth(.04,.64,u))), 40 - 15 * smooth(.04,.64,u), 18);
@@ -179,11 +200,11 @@ export function momentPose(moment, time, road, aspect) {
     return pose(1206, towards([-28.2, 35.05, -72.8], [-28.5, 35.08, -72.75], u),
       [-30.42, 34.87, -72.25], 40, 27);
   }
-  // The summit looks over another, wooded ridge. Pull back above its
-  // lip as the ferry recedes beyond the headland, out to open water.
+  // Look back from the water. The last boat crosses the path of light
+  // beneath the same headland the journey began on.
   const ferry = ferryAt(time);
-  const at = towards([-237, 20, -179], [-223, 38, -159], u);
-  return { at, look: [ferry[0], ferry[1] + 4 + 3 * u, ferry[2]], lens: 34 + 19 * portrait, roll: 0 };
+  const at = towards([-282, 7.2, -241], [-326, 14.5, -252], u);
+  return { at, look: [ferry[0], 6.1 + 6.9 * u, ferry[2]], lens: 38 + 16 * portrait, roll: 0 };
 }
 
 const briefEnding = { id: 'ferry', from: short.cues.at(-1).from, end: short.duration };
@@ -196,12 +217,13 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     if (m) return { id: momentKey(m, elapsed), pose: momentPose(m, elapsed, road, aspect) };
   }
   const list = mode === 'full' ? shots : brief;
-  const shot = list.find(([a, b]) => elapsed >= a && elapsed < b);
+  const edit = list.find(([a, b]) => elapsed >= a && elapsed < b);
+  const shot = typeof edit?.[2] === 'number' ? shots.find(([a]) => a === edit[2]) : edit;
   const narrow = 1 - smooth(0.5, 1.32, aspect);
   const shotKind = camera === 2 ? 'high' : camera === 1 ? null : shot?.[2];
   const kind = calm && !camera ? (sample.rests ? 'place' : null) : shotKind;
   const on = (where, above, side = 0) => point(road.at(where, side), above);
-  const u = calm ? 0.5 : shot ? smooth(shot[0], shot[1], elapsed) : 0.5;
+  const u = calm ? 0.5 : edit ? smooth(edit[0], edit[1], elapsed) : 0.5;
   let at, look, lens;
   if (!kind) return { id: 'follow' };
   if (kind === 'place') {
@@ -265,7 +287,7 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     // Keep both people in a conversation, even when the available
     // horizontal angle of view is less than half the vertical one.
     if (narrow) {
-      const widen = { 82: 7, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 836: 35 };
+      const widen = { 82: 7, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 836: 35 };
       if (shot[0] === 9) look = towards(look, [-40, 9, -132], narrow);
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);

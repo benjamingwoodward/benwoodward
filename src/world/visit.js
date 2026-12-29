@@ -507,7 +507,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
       if (clear && finished === null && island.look.rise.stands) paint();
-      island.look.arrive('film', !!reel, car.x, car.z, PAINTED);
+      // A guided cutaway can be across the water from the car. Show it in
+      // colour while the road's own paint keeps following the wheels.
+      island.look.arrive('film', !!reel || (movie.guided && !!view?.pose), car.x, car.z, PAINTED);
       if (!reel && !finished && !inAir() && island.look.rise.stands) island.paint();
 
       touch.update(dt, reading ? null : state);

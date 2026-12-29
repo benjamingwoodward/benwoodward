@@ -8,6 +8,7 @@ const local = p => location(571, p);
 import { findOf, standOf } from '../../data/finds.ts';
 import { makeLaps } from './laps.js';
 import { makeRunner } from './stride.js';
+import { gateTurn } from './gate.js';
 import { makeLift } from './lift.js';
 import { breeze, makeSpring, makeSwing, smooth } from './motion.js';
 
@@ -178,6 +179,7 @@ export function create(world) {
       steps(dt); rests(dt); laps.tick(dt); lift.tick(dt); cycles(dt); chimes(dt);
       if (!answers.has('hail')) hail.size = 0;
       sprinter.size = !over() && (laps.on || away(car, middle) < 14.4) ? 0 : 1;
+      sprinter.turn.y = !calm && clock.cinema === 'full' ? gateTurn(clock.elapsed) : 0;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); one.run(u); if (u === 1) answers.delete(id); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));

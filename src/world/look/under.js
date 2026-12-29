@@ -63,6 +63,8 @@ vec3 spun(vec3 w, vec3 N, vec3 V, vec3 sky, vec3 lamp, float sun, vec2 id) {
   float toSun = dot(scratch, normalize(V + uSun)), toSky = dot(scratch, normalize(V + vec3(0., 1.4, 0.)));
   vec3 metal = vec3(.070, .076, .092) * (.86 + .28 * id.y), day = uSunC * sun;
   vec3 c = metal * (day * max(dot(N, uSun), 0.) / (1. + .5 * lum(day)) + skylight(N) * sky * 1.1) + metal * face * (uUp * sky * 1.6 * pow(max(1. - toSky * toSky, 0.), 9.) + day * .55 * pow(max(1. - toSun * toSun, 0.), 40.)) + lamplight(lamp) * power(vP) * metal * .6;
+  // Pick out the upper arc of the brushed spare cover under a moonlit sky.
+  c += highSky() * dusk() * (.024 + .11 * smoothstep(-.22, .37, w.y) * (1. - .70 * face));
   return c * (1. - .80 * cut) + uUp * sky * .02 * cut;
 }`;
 

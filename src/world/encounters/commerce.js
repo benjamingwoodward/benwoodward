@@ -167,6 +167,58 @@ function dispatch(ctx) {
   });
 }
 
+// A pool of amber over the books, clear of the shopkeeper's face even
+// from the far end of the tracking shot.
+function readingLamp(k) {
+  k.at(1.677, 0.986, 0.648, -0.29, () => {
+    const { pole, box, gleam } = k;
+    pole(0, 0.022, 0, 0.144, 0.044, dark);
+    pole(0, 0.055, 0, 0.126, 0.029, brass);
+    pole(0, 0.284, 0, 0.024, 0.45, brass);
+    box(0, 0.458, 0, 0.495, 0.029, 0.031, brass);
+    for (const e of pair) box(e * 0.231, 0.535, 0, 0.026, 0.176, 0.026, brass);
+    pole(0, 0.619, 0, 0.122, 0.416, sea, 0, 0, Math.PI / 2);
+    box(0, 0.533, 0, 0.43, 0.056, 0.266, brass);
+    box(0, 0.503, 0, 0.39, 0.033, 0.242, lit(0xffda82));
+    gleam(0, 0.471, 0, 0.43);
+  });
+}
+
+function bookshop(k) {
+  const { box } = k;
+  // Recessed panels, a woven runner and a face-out display at the end
+  // of the counter leave a clear aisle to the shelves behind.
+  for (const e of [-1, 0, 1]) {
+    box(e * 1.25, 0.471, 1.272, 1.168, 0.716, 0.036, dark);
+    box(e * 1.25, 0.471, 1.294, 1.081, 0.633, 0.033, 0x87472d);
+  }
+  for (const y of [0.065, 0.866]) box(0, y, 1.284, 3.848, 0.051, 0.067, dark);
+  box(0, 0.008, 1.856, 3.56, 0.014, 1.035, wine);
+  for (const e of pair) {
+    box(0, 0.017, 1.856 + e * 0.433, 3.43, 0.008, 0.045, pine);
+    box(e * 1.69, 0.017, 1.856, 0.042, 0.008, 0.853, pine);
+  }
+  for (let i = -5; i <= 5; i++) {
+    box(i * 0.289, 0.019, 1.856, 0.191, 0.009, 0.191, i % 2 ? pine : sea, 0, Math.PI / 4);
+    box(i * 0.289, 0.025, 1.856, 0.119, 0.007, 0.119, i % 2 ? wine : pine, 0, Math.PI / 4);
+  }
+  k.at(2.591, 0, 1.086, -0.41, () => {
+    box(0, 0.483, -0.188, 0.773, 0.941, 0.062, dark);
+    for (const e of pair) box(e * 0.379, 0.49, 0, 0.052, 0.98, 0.412, dark);
+    for (let i = 0; i < 3; i++) {
+      const y = 0.063 + 0.307 * i;
+      box(0, y, 0, 0.76, 0.038, 0.416, pine);
+      for (const e of [-1, 0, 1]) {
+        const x = e * 0.229;
+        box(x, y + 0.151, 0.079, 0.202, 0.259, 0.044, [red, blue, gold, sea][(i + e + 1) % 4], -0.166);
+        box(x, y + 0.211, 0.098, 0.142, 0.031, 0.017, paper, -0.166);
+      }
+    }
+    bookPile(k, -0.193, 0.966, 0.037, 3);
+    box(0, 0.938, 0.007, 0.844, 0.056, 0.478, pine);
+  });
+}
+
 function merchant(ctx) {
   scene(ctx, 'The Storefront floor', 3354, -7.276, -0.235, (k) => {
     const { box, grade, gleam, solid } = k;
@@ -224,7 +276,7 @@ function merchant(ctx) {
     gleam(-3.07, 3.429, 2.589, 0.91);
   });
   scene(ctx, 'At the till', 3400, -7.296, -0.52, (k) => {
-    const { box, grade, gleam, hinge } = k;
+    const { box, grade, hinge } = k;
     shed(k, 6.319, 3.924, 3.249, sea, ink, -1);
     gable(k, 6.647, 4.343, 3.652, 0.441, sea, wine);
     windowPane(k, 0, 4.124, 2.176, 0.712, 0.679);
@@ -241,25 +293,38 @@ function merchant(ctx) {
     box(0, 0.451, 0.845, 3.823, 0.914, 0.83, 0x995233);
     box(0, 0.934, 0.845, 4.023, 0.104, 0.937, pine);
     bookPile(k, 1.364, 0.987, 0.934, 4);
-    person(k, -0.546, 0, 0.194, -0.073, { role: 'clerk', shirt: paper, reach: true });
-    person(k, 0.491, 0, 1.873, -2.575, {
+    readingLamp(k);
+    grade(0, () => bookshop(k));
+    person(k, -0.772, 0, 0.194, 0.088, { role: 'clerk', shirt: paper, reach: true });
+    // Step aside to keep the checkout button visible as the camera
+    // slides past. Lower the card and the hand together onto the reader.
+    const tap = ({ time }) => 1.136 + 0.064 * (1 + Math.cos(time * 1.76));
+    person(k, 0.976, 0.014, 1.862, -2.47, {
       role: 'shopper',
       shirt: blue,
       coat: ink,
       bag: true,
       reach: true,
+      grip: (side, t, palm) => side === 1 && palm.set(0.596, tap(t) + 0.026, 1.379),
       nod: ({ time }) => 0.11 * Math.sin(time * 1.76),
     });
-    box(0.172, 1.106, 0.881, 0.106, 0.235, 0.102, ink);
-    box(0.172, 1.323, 0.881, 0.678, 0.401, 0.103, ink);
-    box(0.172, 1.323, 0.94, 0.612, 0.329, 0.018, lit(0xf3e0bc, 0.493));
-    box(0.172, 1.251, 0.958, 0.486, 0.115, 0.017, sea);
+    box(0.56, 1.046, 1.201, 0.202, 0.115, 0.189, ink);
+    box(0.56, 1.109, 1.201, 0.164, 0.016, 0.153, lit(0x7cc8ba, 0.32));
+    hinge(0.56, 1.17, 1.285, 0, (o, t) => (o.position.y = tap(t)), () => {
+      box(0, 0, 0, 0.105, 0.01, 0.166, blue);
+      box(0, 0.006, -0.061, 0.082, 0.004, 0.022, gold);
+    });
+    box(0.076, 1.106, 0.881, 0.106, 0.235, 0.102, ink);
+    box(0.076, 1.355, 0.881, 0.765, 0.454, 0.103, ink);
+    box(0.076, 1.355, 0.94, 0.702, 0.385, 0.018, lit(0xf3e0bc, 0.493));
+    box(0.076, 1.27, 0.958, 0.557, 0.145, 0.017, sea);
     grade(0, () => {
-      nameplate(k, 'Pay', 0.172, 1.25, 0.972, 0.068, paper, false);
+      nameplate(k, 'Pay', 0.076, 1.27, 0.972, 0.09, paper, false);
+      for (const e of pair) box(0.076 + e * 0.067, 1.437, 0.958, 0.124, 0.091, 0.015, sea, 0, 0, e * 0.132);
       for (let n = 0; n < 4; n++) box(-1.32 + 0.259 * n, 0.994, 1.081, 0.231, 0.05, 0.413, [sea, red, blue, gold][n]);
     });
     hinge(
-      -0.849,
+      -1.192,
       1.093,
       1.048,
       0,
@@ -269,7 +334,6 @@ function merchant(ctx) {
         box(0, 0.139, 0, 0.162, 0.167, 0.016, paper);
       },
     );
-    gleam(-0.168, 1.726, 0.991, 0.69);
   });
 }
 

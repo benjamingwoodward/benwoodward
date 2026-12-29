@@ -393,7 +393,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       island.cut();
       jump = false;
     } else {
-      if (elapsed >= part.ring && before < part.ring) clock.begin(part.id);
+      if (elapsed >= part.actionAt && before < part.actionAt) clock.begin(part.id);
       if (atRing < detour.at && s >= detour.at && !clock.missed) clock.miss();
     }
     atRing = s;

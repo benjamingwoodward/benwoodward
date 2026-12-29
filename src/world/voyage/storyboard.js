@@ -178,7 +178,11 @@ function makeTimeline(short) {
         }
       }
     }
-    parts.push({ id, title, stamp, index: i, from, to, start, duration, anchors, ring, leave, exit, edits });
+    // In the short film the camera goes into the hall while the car is
+    // still on the approach. Start the demo in time for the missed deadline
+    // and the recovery, without shortening the road or skipping its detour.
+    const actionAt = short && id === 'hackathon' ? start + 10.5 : ring;
+    parts.push({ id, title, stamp, index: i, from, to, start, duration, anchors, ring, actionAt, leave, exit, edits });
     start += duration;
   });
   // The last thought stays in view for the whole of the last shot.

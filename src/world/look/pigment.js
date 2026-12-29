@@ -171,6 +171,10 @@ vec3 landscape(vec3 q, vec3 P, vec3 R, vec2 id) {
   float a = q.x * .8 + q.z * .5 + (id.x - .5) * .10, s = sin(a), c = cos(a);
   return around(normalize(vec3(c * R.x - s * R.z, R.y + (q.y - 1.42) * .55 - .10 + (id.y - .5) * .07, s * R.x + c * R.z)), P);
 }
+// Moonlight in the sky is still quite bright when the land is dark.
+// A little of that high, cool light travels across the roof as it turns.
+float dusk() { return 1. - smoothstep(.38, 1.12, lum(uSunC)); }
+vec3 highSky() { return mix(uUp, uHorizon, .25) + .12 * uLow; }
 /* Gloss paint of color a, as on a black car. Planes that look up carry a little of the sky in long pulls, everything else stays deep and quiet,
    and the round edges of the roof and the shoulders catch one narrow line of light, warm where they face the sun.
    r: a random number of the stroke. clean: 1 on a plane, 0 on seams and sharp edges, where a reflection would only sparkle. */
@@ -182,6 +186,9 @@ vec3 lacquer(vec3 a, vec3 P, vec3 N, vec3 sky, vec3 lamp, float sun, float r, fl
   vec3 day = rays * max(dot(N, uSun), 0.); day /= 1. + .9 * lum(day);           // a high sun behind the car would bleach the dark metal over the spare wheel
   vec3 c = a * (day + skylight(N) * sky * sky) * .8 + uCool * .010;
   vec3 shine = sky * (above * (up * mix(.03, .16, r * r) + .10 * edge * smoothstep(-.3, .3, N.y)) + bevel * mix(onBlack(uHorizon) * .07, uHorizon * .32, toSun));
+  float sweep = smoothstep(-.42, .86, dot(R.xz, uSun.xz) + .24 * q.x);
+  shine += highSky() * dusk() * smoothstep(.9, 1.64, q.y) *
+           (up * (.045 + .128 * sweep) * (.84 + .32 * r) + bevel * (.26 + .38 * toSun) + .11 * edge);
   /* doors and tail stand upright. They show the land and the light of the sky over it, in a few strokes: black paint is never only black */
   if (up < .5) { vec3 seen = landscape(q, P, R, vec2(r, fract(r * 7.3))); seen = mix(onBlack(seen), min(seen, .8), .55); shine += sky * seen * (1. - 2. * up) * mix(.02, .075, r) * (1. + 2. * edge); }
   shine += rays * pow(max(dot(R, uSun), 0.), 120.) * mix(.4, 1.6, smoothstep(.4, 1.2, lum(uSunC))) * smoothstep(-.1, .3, N.y) * (1. - .93 * up);
@@ -196,7 +203,8 @@ vec3 darkGlass(vec3 P, vec3 N, vec3 sky, vec3 lamp, vec2 id) {
   float band = smoothstep(.13, .03, abs(fract((o.y * .8 + o.x * .45 + o.z * .3) * .8 + .15) - .5)), rim = pow(turned(abs(dot(N, V))), 4.);
   vec3 c = uCool * .006 + lamplight(lamp) * .02 * power(P); if (!car) return c + above * sky * (.012 + .09 * band + .35 * rim);
   vec3 seen = landscape(q, P, R, id); seen *= min(1., .75 / max(lum(seen), 1e-4));                             // black glass never shows more than so much
-  return c + sky * (seen * (.13 + .10 * band + .35 * rim) + above * .02);
+  vec3 high = highSky() * dusk() * smoothstep(1.21, 1.81, q.y + .13 * q.x) * (.095 + .053 * band);
+  return c + sky * (seen * (.13 + .10 * band + .35 * rim) + above * .02) + high;
 }
 /* How far out at sea a point is, in meters (negative on land). */
 float offshore(vec2 xz) { return (.75 - texture2D(uShore, vec2(xz.x, -xz.y) / uIsland + .5).r) * 48. + length(max(abs(xz) - uIsland * .5 + 1., 0.)); }

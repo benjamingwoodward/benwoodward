@@ -76,7 +76,7 @@ function profile(rings, n) {
 }
 
 /** Build once, at the moment the corresponding place arrives. Small details share a mesh and an origin. */
-export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, material = MAT.plain, range } = {}) {
+export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, material = MAT.plain, range, parent } = {}) {
   const root = joint(),
     groups = new Map(),
     matrix = new T.Matrix4(),
@@ -210,7 +210,8 @@ export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, mater
   }
   root.updateMatrixWorld(true);
   if (range) root.userData.range = range;
-  copies.put(root);
+  copies.put(root, parent);
+  if (parent) root.updateMatrixWorld(true);
   return { root, ...controls };
 }
 
