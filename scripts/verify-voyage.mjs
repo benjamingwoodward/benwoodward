@@ -305,6 +305,36 @@ test('The iPhone film controls fit between the browser bars, open the current ch
   }
 });
 
+test('A new driving stamp clears both phone controls and opens its own passport page', async () => {
+  const site = await openSite();
+  try {
+    const { page, pass } = await site.open({ kind: 'phone' });
+    await page.keyboard.down('ArrowUp');
+    await pass(full.parts[0].ring + 2, { dt: .05, blind: true });
+    await page.keyboard.up('ArrowUp');
+    const mark = page.locator('.hud button.mark.on[data-find=harbor]');
+    await mark.waitFor({ state: 'visible', timeout: 4000 });
+    for (const [width, height] of [[390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const clear = await mark.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const overlaps = selector => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return box.left < r.right && box.right > r.left && box.bottom > r.top && box.top < r.bottom;
+        };
+        const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return el.contains(target) && !['.projection .controls', '.projection [data-show=choose]', '.hud .caption-stack'].some(overlaps);
+      });
+      assert.ok(clear, 'tap area at ' + width + 'px');
+    }
+    await mark.evaluate(el => el.click());
+    const stamp = page.locator('.passport .stamp').filter({ hasText: chapters[0].place });
+    await stamp.waitFor({ state: 'visible', timeout: 4000 });
+  } finally {
+    await site.close();
+  }
+});
+
 test('The pocket map keeps chapters and discoveries distinct after rotation and taps the correct chapter', async () => {
   const site = await openSite();
   try {

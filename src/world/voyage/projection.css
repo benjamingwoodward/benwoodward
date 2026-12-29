@@ -472,7 +472,25 @@
     font-size: clamp(17px, 4.85vw, 23px);
     line-height: 1.32;
   }
-  #world[data-reading] .hud .mark { display: none; }
+  /* A new passport stamp belongs in the gap between the two glass
+     controls. The wider film button shifts the centre of that gap left. */
+  #world[data-reading] .hud button.mark {
+    width: 50px;
+    height: 50px;
+    top: calc(max(15px, env(safe-area-inset-top), 3.6vh) - 3px);
+    bottom: auto;
+    left: calc(50% - 56px);
+    right: auto;
+    filter: drop-shadow(0 1px 2px #081935b8);
+    background: radial-gradient(circle, #0d1b3a42 12%, #091c3540 56%, transparent 71%);
+  }
+  @media (max-width: 23.125rem) {
+    #world[data-reading] .hud button.mark {
+      top: calc(max(15px, env(safe-area-inset-top), 3.6vh) + 54px);
+      left: auto;
+      right: var(--edge);
+    }
+  }
 }
 @media (orientation: landscape) {
   #world[data-reading] .hud .caption-stack {

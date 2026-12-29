@@ -45,8 +45,10 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   /** Something else lies under the finger now, so for a moment no press counts, see Hud.astro. A finger can still pull. */
   const ignore = () => section.ignore?.(), early = ({ timeStamp }) => timeStamp < section.deaf;
   const opening = makeOpening(section, hud, { reduced, clear() { tell('clear'); grant(); } });
-  const line = makeLine(hud, { story }), mark = makeMark(hud), chart = makeMap(hud, { line, early }), shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told || mark.shows, tell });
-  const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), upright = matchMedia(UPRIGHT), looks = new Set(find('.closer').dataset.looks.split(' '));
+  const line = makeLine(hud, { story }), mark = makeMark(hud), chart = makeMap(hud, { line, early }), upright = matchMedia(UPRIGHT);
+  // Portrait story stamps have their own shade at the top of the screen.
+  const shade = makeShade(hud, { page, noted: () => !!shown || !!hud.dataset.told || (mark.shows && !(clock.reading && upright.matches)), tell });
+  const beats = makeBeats(hud, { chapters, clock, aloud: say, changed: () => darken() }), replies = makeReplies(hud, { beats, rest }), looks = new Set(find('.closer').dataset.looks.split(' '));
   /** Where words stand the picture gets darker. */
   function darken(atOnce = reduced) {
     const { height } = beats;
