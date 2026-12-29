@@ -20,7 +20,7 @@ import { paintWindows } from '../src/world/look/windows.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
 import { addPieces, factsOf, makePlace } from '../src/world/place.js';
 import { lineOf } from '../src/world/places/motion.js';
-import { liftFigures } from '../src/world/places/still-cast.js';
+import { prepareScenery } from '../src/world/places/still-cast.js';
 import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
 import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
@@ -152,6 +152,23 @@ test('The stone footing of the red cottage reaches the ground at all four corner
   }
 });
 
+test('The garage drive passes between the two end posts of the pond fence', () => {
+  const entry = places.ch_workshop, { file, pieces } = entry.big;
+  const shapes = unpackPieces(gunzipSync(world(file.split('?')[0])), pieces, entry.step);
+  prepareScenery(shapes, factsOf('ch_workshop', entry, 'big', { phone: true }));
+  const workshop = makePlace('ch_workshop', entry, { info, height });
+  const meshes = addPieces(workshop, 'big', shapes).filter(mesh => mesh.name === 'static');
+  for (const mesh of meshes) mesh.material.side = DoubleSide;
+  // Look along the driveway at the height of the top rail.
+  const hits = (side) => {
+    const lane = road.lanes.garage, a = lane.at(1.5, side), b = lane.at(6, side);
+    const ray = new Raycaster(new Vector3(a.x, 5.23, a.z), new Vector3(b.x - a.x, 0, b.z - a.z).normalize(), 0, 4.5);
+    return ray.intersectObjects(meshes).length > 0;
+  };
+  for (const side of [-2.9, 2.25]) assert.ok(hits(side), 'Missing end post at ' + side);
+  for (const side of [-1.8, -1, 0, .5, 1.8]) assert.ok(!hits(side), 'Fence in the drive at ' + side);
+});
+
 test('The phone can hold the paint for every place, including moving windows and optional models', () => {
   const phone = true, island = islandFacts(info, heights, places, phone);
   let total = 0;
@@ -169,7 +186,7 @@ test('The phone can hold the paint for every place, including moving windows and
       const { file, pieces } = entry[kind];
       const shapes = unpackPieces(gunzipSync(world(file.split('?')[0])), pieces, entry.step);
       const facts = factsOf(name, entry, kind, { phone });
-      liftFigures(shapes, facts);
+      prepareScenery(shapes, facts);
       for (const strokes of paintPart(shapes, facts, island)) total += strokes?.count ?? 0;
       if (kind === 'big') for (const mesh of addPieces(place, kind, shapes)) panes(mesh.userData.panes);
     }

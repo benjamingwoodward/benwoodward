@@ -9,6 +9,7 @@ import { makeFinds } from "../src/world/finds.js";
 import { makePassport } from "../src/world/passport.js";
 import { distance, location } from "../src/world/route.js";
 import { Around, nightAt, winterAt } from "../src/world/sound/around.js";
+import { viewOf } from "../src/world/views.js";
 
 const info = JSON.parse(readFileSync(new URL("../public/world/island.json", import.meta.url), "utf8"));
 /** A store as a browser has it. */
@@ -24,6 +25,24 @@ test("the twelve places are the ones that the island was planned with, and each 
     const far = Math.min(...ways.flat().map(([a, b]) => Math.hypot(a - x, b - z)));
     assert.ok(far < reach + 16, `${id} lies ${far.toFixed(1)} m from the nearest way`);
     for (const other of finds) if (other.id !== id) assert.ok(Math.hypot(other.at[0] - x, other.at[2] - z) > reach + other.reach || Math.abs(other.at[1] - finds.find(one => one.id === id).at[1]) > 6, `${id} and ${other.id} share their ground`);
+  }
+});
+
+test("the discovery cameras hold the final composition throughout a reduced-motion visit", () => {
+  for (const id of ["expedition", "notebook", "warehouse", "laboratory", "telescope"]) {
+    const moving = viewOf(standOf(id).view), quiet = viewOf(standOf(id, true).view, { calm: true });
+    for (const ratio of [.46, 1, 1.62]) {
+      const pose = (view, seconds) => {
+        const { at, look, fov } = view.fit(ratio, seconds);
+        return [...at, ...look, fov];
+      };
+      const end = pose(moving, 30);
+      assert.notDeepEqual(pose(moving, 0), end, id);
+      for (const t of [0, 4, 30]) {
+        const still = pose(quiet, t);
+        assert.ok(still.every((v, i) => Math.abs(v - end[i]) < 1e-6), id);
+      }
+    }
   }
 });
 

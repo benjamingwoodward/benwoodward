@@ -94,16 +94,22 @@ export function create(world) {
   const pane = hand('arc'), falls = ['arc1', 'arc2', 'arc3'].map(id => nearest(spot(id)));
   // Low enough to let the wooden car out, but the Defender needs the
   // shutter fully raised. The welder and hoist occupy the back of the bay.
-  const sill = door().clone();
+  const sill = new T.Vector3().setFromMatrixPosition(nodes.door.userData.rest);
+  const travel = entry.acts.find(act => act.node === 'door').keys.at(-1).t;
   const shutter = world.solids.add({ at: [sill.x, sill.y - 1, sill.z], w: .2, d: 4.7, h: 2.6, m: 'metal', place: place.name });
   world.solids.add({ at: [sill.x + 4.9, sill.y - 1, sill.z], w: 4.6, d: 6.7, h: 2.2, m: 'metal', place: place.name });
   let opened = finds.open('garage') ? Infinity : -1;
   function lifts(dt) {
     shutter.off = door().y > sill.y + 1.24;
-    if (opened < 0) return;
-    opened += dt;
-    hands.door.time = ROLLS + (calm ? 9 : opened);
+    // The ring may have opened it first. Keep the bottom on its original
+    // track and swing the top into the garage, clear of the painted gable.
+    if (opened >= 0) opened += dt;
+    const at = opened < 0 ? time() : Math.max(time(), ROLLS + opened);
+    const progress = calm && at >= 0 ? 1 : clamp((at - ROLLS) / travel, 0, 1);
+    hands.door.time = ROLLS + travel * progress;
+    hands.door.turn.z = -90 * RAD * smooth(progress);
   }
+  lifts(0);
   let burns = 0, rest = .6, glow = 0, tick = 0, spray = 0;
   function welds(dt) {
     tick += dt;

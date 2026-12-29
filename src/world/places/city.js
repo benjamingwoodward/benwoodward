@@ -1,4 +1,5 @@
 import { location, distance as roadMeter } from '../route.js';
+import { standOf } from '../../data/finds.ts';
 const local = p => location(1206, p);
 // The city, see art/chapters/places/city.py. It sleeps: only the first shop, the warehouse with the robot and one window high up in the large gable have a light on. The robot takes the parcel out of the
 // trunk that passes below its hand and lays it on the belt, and wherever the parcel runs, the lamps go on: the week in the long hall, the tower, the stalls, and in the end the large shop, whose
@@ -149,6 +150,7 @@ export function create(world) {
     touch: { arm_: waves, held: waves, minute: again },
     things: [bookseller.thing, ...[-9, -14.9, -20.8].map(x => ({ at: new T.Vector3(...local([x, 34.8, -74.2])), r: 2.9, touch: again })), { at: spots.window, r: 3.2, touch: sells }, { at: spots.letters, r: 2.6, touch: shines }],
     stands: [
+      standOf('laboratory', calm),
       { at: new T.Vector3(...local([-28.4, 33.4, -66.4])), r: 4.6, after: 2.6, view: { eye: local([-24.4, 35.5, -68.3]), look: local([-30.3, 36.5, -60.6]), lens: 48, tall: { eye: local([-24.6, 35.7, -69.4]), look: local([-30.2, 37, -61]), lens: 44 } } },         // the window full of shops
     ],
   };

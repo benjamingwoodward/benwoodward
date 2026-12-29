@@ -8,7 +8,7 @@ import { survey } from './look/survey.js';
 import { paintPlant } from './look/trees/species.js';
 import { cutIntoPatches } from './patches.js';
 import { unpackLand, unpackPieces } from './unpack.js';
-import { liftFigures } from './places/still-cast.js';
+import { prepareScenery } from './places/still-cast.js';
 
 /** What a look may ask for without a file. Each gets a list of what it wants to know. */
 const CHORES = { sky: composeSky, plant: paintPlant };
@@ -42,7 +42,7 @@ export async function work({ url, land, info, places, phone, pieces, step, facts
     return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground, places, phone) }];
   }
   const shapes = unpackPieces(bytes, pieces, step);
-  liftFigures(shapes, facts);
+  prepareScenery(shapes, facts);
   if (paint) return painter.paintPart(shapes, facts, island);
   const drawn = shapes.map((shape, i) => ({ ...shape, ...painter.drawPiece(shape, facts[i], again) }));
   return [...light ? drawn.map((piece, i) => lighten(piece, light, facts[i].node === 'static')) : drawn, ...join ? [joinPieces(drawn, facts, join)] : []];

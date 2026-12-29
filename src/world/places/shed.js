@@ -35,7 +35,7 @@ export function makeShed({ car, solids, place, play, calm, spot, hand, say, repl
     things: [{ at: next, r: 1.4, touch: claps }],
     /** Who has driven up to it looks in: shelves, one lamp, and the sea behind it. */
     stands: [{
-      ...standOf('warehouse'),
+      ...standOf('warehouse', calm),
       begins() {
         if (time - told < 60) return;
         told = time;

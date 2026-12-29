@@ -1,4 +1,5 @@
 import { location, distance as roadMeter } from '../route.js';
+import { standOf } from '../../data/finds.ts';
 const local = p => location(1342, p);
 import { makeGlobe } from './globe.js';
 // The summit, see art/chapters/places/observatory.py. Nobody asks for anything here: the band goes silent, the dome turns with the car, and in the cabin somebody is still drawing. At the end of
@@ -125,6 +126,7 @@ export function create(world) {
     touch: { dome: turns, valley_racer: rocks, draws: greets },
     things: [afternoon.thing, { at: spots.dome, r: 3.4, touch: turns }, { at: spots.desk, r: 1.7, touch: greets }, { at: spots.shelf, r: 2.6, touch: reads }, { at: spots.lamp, r: .7, touch: lantern }],
     stands: [
+      standOf('telescope', calm),
       { at: new T.Vector3(...local([-79, 43, -39.6])), r: 3.3, after: 1.6, begins, view: { eye: local([-75.62, 44.94, -48.23]), look: local([-79.72, 44.44, -51.73]), lens: 44, tall: { eye: local([-75.9, 44.9, -48.2]), look: local([-79.4, 44.5, -51.7]), lens: 40 } } },      // through the window: the shelf, and there is still room on it
       { at: new T.Vector3(...local([-72.6, 43, -40.6])), r: 3.2, after: 1.6, begins: watches, view: { eye: local([-73.05, 45.5, -49.2]), look: local([-74.2, 44.64, -52.1]), lens: 46, tall: { eye: local([-73.35, 45.62, -48.9]), look: local([-74.2, 44.45, -52.1]), lens: 56 } } },         // and the desk, where somebody is still drawing
     ],

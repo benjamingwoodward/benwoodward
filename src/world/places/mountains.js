@@ -162,12 +162,16 @@ export function create(world) {
     { at: spots.board, r: 1.7, touch: shows },
   ];
 
+  const camp = standOf('expedition', calm);
   let groans = 14, last = null;
   return {
     things,
-    /** Who stands on the ledge for a moment looks past the camp and down to the loop, and the sun comes up. */
+    // The cable crosses the camp's parking area before setting the car down.
+    // Keep its camera until the sling has released the car.
+    get busy() { return lift.rides; },
+    /** The light rises over the route map and the peak behind camp. */
     stands: [{
-      ...standOf('expedition'),
+      ...camp,
       begins: () => { if (clock.s < MORNING) early = true; if (last === 'camp') return; groans = Math.min(groans, 4.5); last = 'camp'; say(findOf('expedition').words, { aside: true }); say('I’ve thought about climbing Denali.', { aside: true }); },
     }],
     touch: {
@@ -185,7 +189,7 @@ export function create(world) {
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
       calls -= dt;
       if (clock.s > MORNING || clock.s < NIGHT) early = false;
-      if (away(car, { x: 83.6, z: -37.2 }) > 20) last = null;
+      if (away(car, camp.at) > 20) last = null;
       if (!calm && (groans -= dt) < 0 && clock.s > distance(530) && clock.s < distance(640)) { groans = 50 + 45 * Math.random(); if (time() > 9 || time() < 0) play('glacier', { at: { x: ICE[0], y: ICE[1], z: ICE[2] }, volume: .8 }); }
     },
     honk(_, answered) {

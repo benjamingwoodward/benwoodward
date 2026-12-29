@@ -13,7 +13,7 @@ const DECIDES = 10.4, PASSED = roadMeter(742), BEAT = .5;         // from this s
 const { at: DESK } = standOf('notebook'), LETS = 14;                                                          // where the notebook lies, and from how far away the pages get up again
 const COMES = 2, LATER = .55;                          // seconds that a page needs to come back, and how much later than the first one the second does
 const BOW = 1.1, OVER = 2.4, LIES = .7;                // meters that it rises on its way, how many more over a car that stands right at the desk, and from which share of the way on it comes down from there
-const BOOK = [[-6.68, 20.72, 77.25], [-6.09, 20.72, 77.25]].map(local);                                    // x, height and z of the two open pages
+const BOOK = [[-6.66, 20.65, 77.25], [-6.10, 20.65, 77.25]].map(local);
 const SLAPS = [roadMeter(687), roadMeter(706)], FLIES = .6, STICKS = 1.25, LEAVES = 1.3, GLASS = [0, 1.52, 2.42];     // the road meters between which a page lands on the car, how long it stays, and where: on its rear window, in meters from its middle
 const PASSES = { from: 20, beside: 5, until: 17, turns: 9 }, HALF = [1, 2.4], RACER = 1.4;      // meters: how far behind the Defender the wooden car moves over, how far it stays there, and when it is back; half the Defender; half the wooden car and the gap between the two
 const LEADS = { from: roadMeter(676), until: roadMeter(692), ahead: 24, fast: 13, joins: 2 };                          // the road meters between which it leads somebody, how many meters ahead, m/s, and the seconds in which it goes back to its own way
@@ -22,7 +22,11 @@ const SHUT = 1.62, CLAPS = .4, HEARS = 40;             // radians: the tailgate;
 const RAD = Math.PI / 180;
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const FLAT = new T.Quaternion(), UPRIGHT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
+// Undo the wind tilt baked into each sheet in crossroads.py. Tuck it into
+// the six-degree slope of the binding, below the handwriting and pencil.
+const FLAT = BOOK.map((_, i) => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), (i ? 6 : -6) * RAD)
+  .multiply(new T.Quaternion().setFromEuler(new T.Euler(-12 * RAD, 0, (8 + 6 * i) * RAD))));
+const UPRIGHT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
 
 export function create(world) {
   const desk = afterHours(world);
@@ -78,7 +82,7 @@ export function create(world) {
     for (const sheet of sheets) {
       if (home === 0) { if (stuck?.sheet !== sheet) sheet.t += dt; sheet.hand.time = sheet.t; continue; }
       const start = sheet.i * LATER, u = smooth(start, start + COMES, home), [x, y, z] = BOOK[sheet.i];
-      carry(sheet, goal.set(x, y, z), FLAT, u, BOW, high);
+      carry(sheet, goal.set(x, y, z), FLAT[sheet.i], u, BOW, high);
       if (wants && before < start + COMES && home >= start + COMES) play(sheet.i ? 'pencil' : 'rustle', { at: DESK_AT, volume: sheet.i ? .6 : .8 });
     }
   }
@@ -91,7 +95,12 @@ export function create(world) {
     say(findOf('notebook').words, { aside: true, hold: 4 });
   }
   /** From further away a touch is enough. */
-  function opens() { chase.watch({ at: local([-3.3, 22.6, 79.9]), look: local([-6.9, 20.9, 76.9]), lens: 42, seconds: 6 }); reads(); }
+  const notebook = standOf('notebook', calm);
+  function opens() {
+    const { eye: at, look, lens } = notebook.view;
+    chase.watch({ at, look, lens, seconds: 6 });
+    reads();
+  }
 
   // ---------------------------------------------------------------- the two signs
 
@@ -210,8 +219,7 @@ export function create(world) {
       thing(-27.6, 23.5, -81.9, 2, tap('clack', .6, .8)), thing(-26.4, 23.5, -95.6, 2, tap('clack', .6, .8)),
     ],
     touch: { sheet: id => play('rustle', { at: at(id), volume: .9 }), book: studies, gate: flaps, jib: swings, guard: steps, name: () => play('ding', { at: name, volume: .9 }), 'v_racer v_wheels': () => play('toot', { at: at('v_racer'), pitch: 1.2 }) },
-    /** Who stands at the desk looks over it, to the bay and to the rock where the road will end. */
-    stands: [{ ...standOf('notebook'), begins: reads }],
+    stands: [{ ...notebook, begins: reads }],
     tick(dt) {
       desk(dt);
       slaps(dt); gathers(dt); points(dt); rolls(dt); leads(dt);

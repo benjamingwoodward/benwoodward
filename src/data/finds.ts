@@ -68,7 +68,13 @@ export const finds: Find[] = [
   },
   {
     id: "expedition", name: "Expedition base", chapter: "mountains", at: [83.6, 20.4, -37.2], reach: 6,
-    stand: { after: 1.6, paints: 62, view: { eye: [80.6, 22, -40.4], look: [83.3, 23.7, -30.4], lens: 42, back: 1.3, tall: { look: [86.2, 23.4, -31.6] } } },
+    // Trace the line on the table, then lift the eye to the peak in the wooden frame.
+    stand: { after: 1.6, paints: 62, view: {
+      eye: [82.8, 23.1, -36.1], look: [83.7, 21.24, -34.5], lens: 42, back: 1.1,
+      then: { eye: [80.6, 22, -40.4], look: [83.6, 24.2, -30.4], lens: 42, from: 2.7, to: 7.1 },
+      tall: { eye: [82.5, 23.3, -36.1], look: [83.6, 21.25, -34.5], lens: 39,
+        then: { eye: [78.9, 21.6, -43.1], look: [85.3, 23.4, -30.4], lens: 32 } },
+    } },
     words: "I like tracing old hikes on a map to find the places I’d go back to.",
     frame: TALL, turn: -5, sign: "M27 65l20.5-32l21.5 32zM47.5 33l-4-5.5M47.5 33l3.5-5.5M47.5 42l-7.5 23M47.5 42l8 23M24 65h48",
   },
@@ -84,24 +90,48 @@ export const finds: Find[] = [
   },
   {
     id: "notebook", name: "Notebook", chapter: "crossroads", at: [-6.4, 20, 77.2], reach: 7,          // a car that stays in its lane passes 7.6 meters away
-    stand: { after: 0.9, view: { eye: [-3.1, 22.7, 80.4], look: [-7.6, 21.2, 76.2], lens: 44, back: 1.2 } },
+    // Stay over the desk. The car can pull right up to the chair on this bend.
+    stand: { after: 0.9, view: {
+      eye: [-5.36, 24.1, 78.05], look: [-5.86, 20.95, 77.2], lens: 41, back: 1.08,
+      then: { eye: [-6.04, 22.55, 77.89], look: [-6.38, 20.72, 77.2], lens: 38, from: 2, to: 5.7 },
+      tall: { eye: [-5.67, 24.06, 78.4], look: [-6.11, 20.86, 77.2], lens: 38,
+        then: { eye: [-6.09, 23.19, 77.89], look: [-6.38, 20.72, 77.2], lens: 36 } },
+    } },
     words: "The notebook where I wrote down my goals.",
     frame: TALL, turn: 5, sign: "M31 67l3.5-12.5l23.5-27l9.5 8l-23.5 27.5zM34.5 54.5l9.5 8.5M54 32l9.5 8.3M33.5 60l5 4.5M30 74c8-3 13 2 20-.5s10-1.5 16-1",
   },
   {
     id: "warehouse", name: "Warehouse", chapter: "desert", at: [120.2, 20.5, 108.7], reach: 3.6,
-    stand: { after: 1, view: { eye: [115.3, 24.2, 113], look: [124.2, 21.9, 104], lens: 38, back: 1.1 } },
+    stand: { after: 1, view: {
+      eye: [121.32, 23.08, 107.48], look: [124.32, 21.57, 103.62], lens: 45, back: 1.08,
+      then: { eye: [122.2, 22.66, 106.08], look: [124.35, 21.17, 103.66], lens: 41, from: 2.1, to: 5.8 },
+      tall: { eye: [121.64, 23.04, 107.1], look: [124.34, 21.42, 103.62], lens: 42,
+        then: { eye: [122.1, 22.62, 106.21], look: [124.33, 21.14, 103.65], lens: 40 } },
+    } },
     words: "Things I started that didn’t work out.",
     frame: OCTAGON, turn: -4, sign: "M27 43.5h32v25h-32zM27 43.5l10-11h32l-10 11M69 32.5v25l-10 11M27 52h32M27 60.3h32M37 32.5v11M64 38v25",
   },
   {
     id: "laboratory", name: "Laboratory", chapter: "city", at: [-30, 33.4, -48], reach: 4.5,
+    // Through the open side of the lab, between the two steel uprights.
+    stand: { after: 1.1, view: {
+      eye: [-34.06, 36.1, -47.37], look: [-39.13, 34.89, -45.98], lens: 41, back: 1.06,
+      then: { eye: [-36.65, 35.41, -47.4], look: [-39.76, 35.01, -45.64], lens: 39, from: 2.3, to: 6.5 },
+      tall: { eye: [-34.81, 35.74, -47.45], look: [-39.61, 34.91, -45.64], lens: 38,
+        then: { eye: [-36.94, 35.45, -47.52], look: [-39.91, 35.04, -45.61], lens: 34 } },
+    } },
     words: "Current experiments. Some of them work.", says: 1.6,
     frame: TALL, turn: -3, sign: "M42 27h12.5M44 27v15l-13.5 22.5c-1.5 3 0 6 3.5 6h28.5c3.5 0 5-3 3.5-6l-13.5-22.5v-15M37.5 54c4-2 8 1.5 12 0s7-1.5 9.5 0M44 62.5l.2.2M52 60l.2.2M49.5 47l.2.2",
   },
   {
     // what stands in the dome are the questions of its owner, and until they are written nobody says anything here
     id: "telescope", name: "Telescope", chapter: "observatory", at: [-62, 42.3, -41.2], reach: 3.6,
+    stand: { after: 1.2, view: {
+      eye: [-56.4, 45.92, -37.4], look: [-62.42, 45.43, -47.16], lens: 40, back: 1.13,
+      then: { eye: [-53.2, 49.4, -41.1], look: [-63.1, 46.36, -47.3], lens: 39, from: 2.3, to: 7.3 },
+      tall: { eye: [-56.3, 46.22, -37.1], look: [-62.1, 45.58, -47.16], lens: 40,
+        then: { eye: [-53.5, 49.41, -40.68], look: [-62, 46.07, -47.2], lens: 39 } },
+    } },
     words: null,
     frame: TALL, turn: 4, sign: "M46 27c1 13 5.5 18.5 18.5 20c-13 1.5-17.5 7-18.5 20c-1-13-5.5-18.5-18.5-20c13-1.5 17.5-7 18.5-20zM63.5 61v10M58.5 66h10M65 27.5v6M62 30.5h6",
   },
@@ -121,9 +151,15 @@ export const finds: Find[] = [
 export const findOf = (id: FindId): Find => finds.find(find => find.id === id)!;
 
 /** What a place shows whoever stands there: one of the `stands` of its module, see src/world/places/index.js. */
-export const standOf = (id: FindId) => {
+export const standOf = (id: FindId, still = false) => {
   const { at: [x, y, z], reach, stand } = findOf(id);
-  return { at: { x, y, z }, r: reach, ...stand! };
+  const stop = { at: { x, y, z }, r: reach, ...stand! };
+  // Show the final composition from the outset for visitors who prefer less motion.
+  if (still && stand?.view.then) {
+    const { then, tall, back } = stand.view;
+    stop.view = { eye: then.eye, look: then.look, lens: then.lens, tall: tall?.then ?? tall, back };
+  }
+  return stop;
 };
 
 // The campfire is reached from the harbour lane.
