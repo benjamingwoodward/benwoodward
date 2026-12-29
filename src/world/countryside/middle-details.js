@@ -2,6 +2,7 @@
 // way to cast iron and brick. Keep the long view of the Exchange down the road.
 import { workshop, sides, glow, tau, seeds } from './studio.js';
 import { rig } from '../look/air/currents-rig.js';
+import { libraryTrim, shopTrim, ironwork } from './exchange.js';
 
 const iron = 0x253642,
   bronze = 0x93653b,
@@ -35,7 +36,7 @@ function frontage(ctx, b, s, side, rise) {
     const point = (a, b) => at(x + (wall ? 0 : a), y + b, z + (wall ? a : 0));
     b.face(c, point(-w / 2, 0), point(w / 2, 0), point(w / 2, h), point(-w / 2, h));
   }
-  return { b, at, box, block, pane };
+  return { b, at, box, block, pane, withBrush: brush => frontage(ctx, brush, s, side, rise) };
 }
 
 // A semicircular fanlight, cut stone surround and a wedge-shaped keystone.
@@ -86,7 +87,7 @@ function windows({ box, pane }, x, y, wall, z, glass, trim) {
   box(x + wall * 0.102, y - 0.074, z + (wall ? 0 : 0.102), wall ? 0.238 : 1.446, 0.142, wall ? 1.446 : 0.238, trim);
 }
 
-function readingRoom(ctx) {
+function readingRoom(ctx, detail) {
   const b = workshop(),
     f = frontage(ctx, b, 1824, -6.04, 0.735),
     { box, block, at, pane } = f;
@@ -95,14 +96,14 @@ function readingRoom(ctx) {
   for (let j = 0; j < 3; j++) box(0, -0.55 - 0.072 * j, 0.254 + j * 0.331, 10.97, 1.1 - 0.144 * j, 0.365, stone);
   for (let j = -2; j <= 2; j++) {
     const x = j * 2.067;
-    arch(f, x, 2.509, 0.761, cream, j ? 0x304652 : lit);
+    arch(f, x, 2.509, 0.761, cream, j ? glow(0x4b5856, 0.067) : lit);
     if (j) {
       // Books stacked inside the dark arches, behind the muntins.
       for (let row = 0; row < 4; row++) {
         const y = 0.36 + row * 0.5;
         for (let i = 0; i < 7; i++) {
           const color = [0xce7543, 0x939d82, 0xeeeecc, 0xd0a46a, 0x5d7886][(13 + i + row + j) % 5];
-          pane(false, x - 0.588 + i * 0.197, y, 0.095, 0.144, 0.22 + ((i * 3 + row) % 5) * 0.03, color);
+          pane(false, x - 0.588 + i * 0.197, y, 0.095, 0.144, 0.22 + ((i * 3 + row) % 5) * 0.03, glow(color, 0.068));
         }
         box(x, y - 0.04, 0.136, 1.513, 0.076, 0.105, bronze);
       }
@@ -125,6 +126,7 @@ function readingRoom(ctx) {
   b.skin([eave(7.62, 5.609, 0), eave(9.273, 3.945, 2.871)], 0x3f7371, true);
   for (let j = -6; j <= 6; j++) b.rod(at(j * 0.808, 7.627, 0.211), at(j * 0.612, 9.29, -2.67), 0.048, teal, 4);
   clock(f);
+  libraryTrim(f.withBrush(detail));
   ctx.display('The reading room', b, 154);
 }
 
@@ -195,9 +197,10 @@ function brokerage(f, x) {
   }
 }
 
-function commercialRow(ctx) {
+function commercialRow(ctx, detail) {
   const b = workshop(),
     f = frontage(ctx, b, 1834, 7.61, 0.682),
+    fine = f.withBrush(detail),
     { at, block, box, pane } = f,
     rng = seeds(1834);
   const glass = () => [0x315163, 0x647e87, 0x967458, 0x9da6a7, lit][Math.floor(rng() * 5)];
@@ -248,11 +251,13 @@ function commercialRow(ctx) {
     for (let k = -3; k <= 3; k++) {
       const u = x + k * width / 7;
       pane(false, u, k ? 0.613 : 0.122, 0.172, width / 7 - 0.182, k ? 1.731 : 2.285, k ? glass() : lit);
-      box(u, 1.472, 0.211, 0.048, 1.774, 0.063, bronze);
+      // Leave a hand's breadth behind the exterior mullions for the window displays.
+      const z = end ? 0.363 : 0.211;
+      box(u, 1.472, z, 0.048, 1.774, 0.063, bronze);
       if (end) {
-        box(u, 1.918, 0.212, width / 7 - 0.095, 0.085, 0.078, teal);
-        box(u, 0.575, 0.214, width / 7 - 0.13, 0.093, 0.072, bronze);
-        if (!k) for (const side of sides) box(u + side * 0.138, 1.012, 0.246, 0.056, 0.345, 0.085, brass);
+        box(u, 1.918, z + 0.017, width / 7 - 0.095, 0.085, 0.078, teal);
+        box(u, 0.575, z + 0.015, width / 7 - 0.13, 0.093, 0.072, bronze);
+        if (!k) for (const side of sides) box(u + side * 0.138, 1.012, z + 0.052, 0.056, 0.345, 0.085, brass);
       }
     }
     for (const e of sides) {
@@ -265,11 +270,13 @@ function commercialRow(ctx) {
     }
     if (end) {
       canopy(f, x, width - 1.04, end === 1 ? teal : 0xab4c38);
+      shopTrim(fine, x, width, end);
       for (let j = 0; j < 3; j++) windows(f, x + end * width / 2, 1.016, end, -1.346 - j * 2.27, glass(), trim);
     } else {
       brokerage(f, x);
       cistern(f, x, h);
       fireEscape(f, x, floors);
+      ironwork(fine, x, width, floors);
     }
   }
   ctx.display('The two forecasts', b, 181);
@@ -401,8 +408,10 @@ function longhorns(ctx, kit) {
 }
 
 export function middleDetails(ctx, kit) {
-  readingRoom(ctx);
-  commercialRow(ctx);
+  const details = workshop();
+  readingRoom(ctx, details);
+  commercialRow(ctx, details);
+  ctx.display('Windows along the Exchange', details, 98, false);
   promenade(ctx);
   if (kit) longhorns(ctx, kit);
 }
