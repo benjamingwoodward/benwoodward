@@ -124,6 +124,10 @@ export function makeLight(U, lights, air = null, morning = air) {
     next[1] = (suns[n + 1] ?? after ?? suns[n]).sun;                              // from the end of the road the camera rises
     if (!over || !high) return;
     for (let k = 0; k < goal.length; k++) if (!Number.isNaN(over.row[k])) goal[k] += (over.row[k] - goal[k]) * high;
+    // A low crane shot may just graze the 30 m edge of the aerial blend.
+    // Keep the local shadows until the overhead light is dominant, or
+    // a few centimetres of rise can send the sun across the entire sky.
+    if (!ended && high < .5) return;
     if (goalSun.angleTo(over.sun) < FAR) goalSun.lerp(over.sun, high).normalize(); else goalSun.copy(over.sun);
     next[1] = next[0];                                                            // and from up here it can only go down to the car
     next[0] = over.sun;

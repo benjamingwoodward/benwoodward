@@ -15,6 +15,8 @@ import { andes } from '../src/world/countryside/andes.js';
 import { easternDetails } from '../src/world/countryside/eastern-details.js';
 import { middleDetails } from '../src/world/countryside/middle-details.js';
 import { westernDetails } from '../src/world/countryside/western-details.js';
+import { makeLight, toward } from '../src/world/light.js';
+import { AIR, MORNING, hoursOf } from '../src/world/look/hours.js';
 import { MODEL_STROKES } from '../src/world/look/crowd.js';
 import { FAR, Strokes, islandFacts, paintPart } from '../src/world/look/painter.js';
 import { paintWindows } from '../src/world/look/windows.js';
@@ -40,6 +42,20 @@ prepareTrackBed(surface, info, places);
 const { heights, covered } = surface;
 const height = heightReader(info, heights);
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+test('A low flyover keeps the local sun and the high views still get their own shadows', () => {
+  const sun = new Vector3(), lights = makeLight({ uSun: { value: sun } }, hoursOf(info), AIR, MORNING);
+  for (const s of [431, 2880, 3595, 3730]) {
+    lights.cut(s);
+    const local = sun.clone(), shadow = lights.next[0].clone();
+    lights.cut(s, .002);
+    assert.ok(sun.distanceTo(local) < .005 && lights.next[0].equals(shadow), 'low flight at ' + s);
+    lights.cut(s, 1);
+    assert.ok(sun.distanceTo(toward(...AIR.sun)) < .001);
+    lights.cut(s, 1, true);
+    assert.ok(sun.distanceTo(toward(...MORNING.sun)) < .001);
+  }
+});
 
 test('The main road is 3.9 km and preserves the scale and stopping points of all ten districts', () => {
   assert.equal(road.length, 3900);
