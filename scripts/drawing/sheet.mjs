@@ -39,7 +39,7 @@ function dashesOf(points, dots) {
 }
 
 /** things, lines: see draw-island.mjs. ground.lie(point): only for the plan, where a point of the road lies there. windows: from places.json. Returns { ground, lines, map } as it is stored for the page. shades: also { trees }, the shape of everything that is seen of them. */
-export function drawSheet(name, view, { ground, things, lines, windows, shades }) {
+export function drawSheet(name, view, { ground, things, lines, windows, shades, relief }) {
   const { left, top, width, height, fine, slack, short, px, notes } = SHEETS[name], W = width * fine, H = height * fine;
   const { look, up, ahead } = eyeOf(view), eye = look.map((v, k) => v - ahead[k] * AWAY), down = -ahead[1], put = p => onPaper(p, view), onSheet = ([x, y]) => [x / fine + left, y / fine + top];
 
@@ -137,6 +137,8 @@ export function drawSheet(name, view, { ground, things, lines, windows, shades }
   const { road, length } = ground.info, last = road.length - 1, onRoad = i => put((ground.lie ?? (p => p))(beside(road, i, 0, ground)));
   const way = range(0, length + STEP - .01, STEP).map(s => deci(onRoad(Math.min(Math.round(s / length * last), last))).join(' ')).join(' ');
   return {
+    // The chart can borrow this exact view of the bare hillside before we discard its depth buffer.
+    ...(relief && { wash: relief({ ground, view, eye, water, depth, W, H, fine, left, top }) }),
     ground: shapeOf(({ crown }) => !crown, slack * 2.2), lines: [...drawn, ['windows', 0, 1, write(lights)]].filter(([, , , path]) => path),
     map: { way }, ...(shades && { trees: shapeOf(({ crown }) => !!crown, slack * 1.6) }),
   };

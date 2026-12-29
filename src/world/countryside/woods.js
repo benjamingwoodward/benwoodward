@@ -4,6 +4,7 @@ import * as T from 'three';
 import { choose, seeds, sides, tau, workshop } from './studio.js';
 import { FINE_LAYER } from '../place.js';
 
+import { groves as rows } from './groves.js';
 import { foliage, sprays } from './brushwood.js';
 import { oak, spruce, scrub, sedge, blossom, ivy, rush } from './specimens.js';
 const { sin, cos } = Math;
@@ -261,34 +262,7 @@ export function woods(ctx, kit) {
     }
   // Winding galleries and a small, irregular apple orchard at the foot of
   // the hill. Trees come in families, leaving windows between the crowns.
-  for (const [a, b, e, step, side, span, size, kind] of [
-    [212, 226, -1, 3, 6, 5, 6],
-    [311, 400, 1, 4, 7, 9, 7],
-    [332, 397, -1, 4, 8, 7, 6],
-    [398, 456, 1, 4.16, 7, 2, 5, 'bloom'],
-    [405, 450, 1, 5.16, 11, 1, 4, 'bloom'],
-    [595, 676, -1, 4.2, 9, 5, 10],
-    [650, 716, 1, 4.9, 9, 6, 8],
-    [851, 897, 1, 3.6, 7, 7, 9],
-    [884, 931, -1, 3.6, 8, 6, 10],
-    [950, 1057, 0, 2.53, 6.2, 9, 13, 'spruce'],
-    [1334, 1428, 0, 2.56, 6.4, 8, 12, 'spruce'],
-    [1551, 1669, 0, 3.3, 8, 6, 10],
-    [1650, 1755, 1, 4, 8, 7, 10],
-    [1994, 2061, -1, 4.5, 9, 6, 9],
-    [2173, 2255, -1, 6.57, 12, 3, 6],
-    [2433, 2534, 1, 5.65, 11, 4, 6],
-    [2508, 2618, -1, 4.94, 9, 8, 9],
-    [2880, 2949, 1, 3.38, 7, 8, 11],
-    [2911, 2967, -1, 3.59, 9, 6, 8],
-    [3082, 3156, 0, 3.61, 8, 4, 10],
-    [3149, 3199, 1, 3.37, 6, 4, 7],
-    [3346, 3443, 0, 3.84, 7, 7, 8, 'oak'],
-    [3451, 3494, -1, 4.28, 8, 5, 7],
-    [3531, 3593, -1, 4.86, 8, 5, 6],
-    [3669, 3757, -1, 4.19, 7, 7, 8],
-    [3712, 3758, 1, 4.96, 9, 6, 7],
-  ]) {
+  for (const [a, b, e, step, side, span, size, kind] of rows) {
     for (const sign of e ? [e] : sides)
       for (let s = a; s < b; s += step * (0.72 + r() * 0.56)) {
         const d = side + r() * span,

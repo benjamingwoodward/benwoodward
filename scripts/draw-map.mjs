@@ -20,6 +20,7 @@ import { chapterAt } from '../src/world/story.js';
 import { VIEWS } from '../src/world/ui/air.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { outline, range } from './drawing/paper.mjs';
+import { relief } from './drawing/relief.mjs';
 import { drawSheet } from './drawing/sheet.mjs';
 
 const [folder = 'public/world'] = process.argv.slice(2);
@@ -108,9 +109,9 @@ function curve(points) {
 }
 const pathsOf = lines => lines.map(([part, width, strong, d]) => `<path class="${part}" d="${d}" style="--weight:${width};--strong:${strong}"/>`).join('');
 for (const [name, view] of Object.entries(VIEWS)) {
-  const began = Date.now(), sheet = (lines, more) => drawSheet(name, view, { ground, things, lines, windows: [], ...more }), coast = ringsOf(sheet([], { things: rocks }).ground), { lines, trees } = sheet(base, { shades: true }), drawn = {};          // the land is what was there before anybody built or planted anything
+  const began = Date.now(), sheet = (lines, more) => drawSheet(name, view, { ground, things, lines, windows: [], ...more }), terrain = sheet([], { things: rocks, relief }), coast = ringsOf(terrain.ground), { lines, trees } = sheet(base, { shades: true }), drawn = {};          // the land is what was there before anybody built or planted anything
   for (const id in own) drawn[id] = pathsOf(sheet(own[id]).lines);
-  const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${CUTS[name].join(' ')}"><g class="water">${waterOf(coast, CUTS[name]).map(d => `<path d="${d}"/>`).join('')}</g><path class="land" d="${shapeOf(coast)}"/><path class="trees" d="${trees}"/><g class="base">${pathsOf(lines)}</g>${Object.entries(drawn).map(([id, paths]) => `<g data-place="${id}">${paths}</g>`).join('')}</svg>`;
+  const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${CUTS[name].join(' ')}"><g class="water">${waterOf(coast, CUTS[name]).map(d => `<path d="${d}"/>`).join('')}</g><path class="land" d="${shapeOf(coast)}"/>${terrain.wash}<path class="trees" d="${trees}"/><g class="base">${pathsOf(lines)}</g>${Object.entries(drawn).map(([id, paths]) => `<g data-place="${id}">${paths}</g>`).join('')}</svg>`;
   await writeFile(`public/island/map-${name}.svg`, text);
   console.log(`${name}: ${(text.length / 1024).toFixed(1)} KB in ${((Date.now() - began) / 1000).toFixed(0)} s, ${Object.entries(drawn).map(([id, { length }]) => `${id} ${(length / 1024).toFixed(1)}`).join(', ')}`);
 }

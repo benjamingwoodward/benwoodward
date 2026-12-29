@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { story } from '../src/data/story.ts';
 import { chapters, detour } from '../src/data/chapters.ts';
+import { finds } from '../src/data/finds.ts';
 import { makeRoad } from '../src/world/road.js';
 import { direct } from '../src/world/voyage/shots.js';
 import { guidedDrive, progress } from '../src/world/voyage/driven.js';
@@ -217,6 +218,55 @@ test('The iPhone film controls fit between the browser bars, open the current ch
       await frame();
       assert.ok(await next.isEnabled());
     }
+  } finally {
+    await site.close();
+  }
+});
+
+test('The pocket map keeps chapters and discoveries distinct after rotation and taps the correct chapter', async () => {
+  const site = await openSite();
+  try {
+    const { page, ask, pass, hold } = await site.open({ kind: 'phone', pace: 5 });
+    await page.evaluate(([chapters, finds]) => {
+      const stamps = records => Object.fromEntries(records.map(({ id }) => [id, '2026-06-06']));
+      localStorage.setItem('island-passport', JSON.stringify({ v: 1, places: stamps(chapters), discoveries: stamps(finds) }));
+    }, [chapters, finds]);
+    await ask(({ visit }) => { visit.movie.start('full'); visit.movie.pause(true); });
+    await pass(.2, { blind: true });
+    await page.locator('.projection [data-show=map]').evaluate(el => el.click());
+    await hold(false);
+    const chart = page.locator('#chart');
+    for (const [width, height, layout] of [[390, 844, 'tall'], [844, 390, 'wide'], [320, 568, 'tall']]) {
+      await page.setViewportSize({ width, height });
+      const sheet = chart.locator('.view.' + layout);
+      await page.waitForFunction(layout => {
+        const sheet = document.querySelector('#chart .view.' + layout);
+        return sheet.querySelector('.land') && sheet.clientWidth === parseFloat(sheet.style.getPropertyValue('--width'));
+      }, layout, { polling: 30 });
+      assert.equal(await chart.locator('.tale [data-jump]').count(), chapters.length);
+      const marks = await sheet.locator('.point').evaluateAll(pins => pins.map(pin => {
+        const rect = pin.getBoundingClientRect();
+        return { id: pin.dataset.jump, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      }));
+      assert.equal(marks.length, chapters.length + finds.length);
+      for (const [i, mark] of marks.entries()) {
+        assert.ok(mark.x > 0 && mark.x < width && mark.y > 0 && mark.y < height, mark.id);
+        for (const other of marks.slice(0, i)) {
+          assert.ok(Math.hypot(mark.x - other.x, mark.y - other.y) > 14, mark.id + ' overlaps ' + other.id);
+        }
+      }
+    }
+    await chart.locator('.tale [data-jump=workshop]').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.jump), 'market');
+    const label = await chart.locator('.tall [data-jump=market] .label').boundingBox();
+    assert.ok(label.x >= 0 && label.x + label.width <= 320, 'long name fits at the left edge');
+    await page.waitForFunction(() => performance.now() > document.querySelector('#world').deaf, null, { polling: 50 });
+    const pin = await chart.locator('.tall [data-jump=mountains]').boundingBox();
+    await page.touchscreen.tap(pin.x + pin.width / 2, pin.y + pin.height / 2);
+    await chart.waitFor({ state: 'hidden', timeout: 4000 });
+    const at = await ask(({ visit }) => visit.movie.time);
+    assert.ok(Math.abs(at - full.parts.find(p => p.id === 'mountains').start) < 1, 'tap seeks to 52 laps');
   } finally {
     await site.close();
   }

@@ -1,12 +1,14 @@
 ---
-// The map: the island on a sheet of graph paper, in pencil where nobody has been yet and in ink where somebody has. Below it the story as one sentence. Every part of it leads to its place, and so
-// does every point on the sheet. The drawing itself comes later as a file of its own (scripts/draw-map.mjs), so here are only the road and the places.
+// The island on a sheet of graph paper, in pencil where nobody has been yet and in ink where somebody has.
+// The drawing itself comes later (scripts/draw-map.mjs). The road, pins and chapter index travel with the page.
 // Style: ui/papers.css and ui/map.css, motion: ui/map.js.
-import Dial from "./Dial.astro";
 import Ticks from "./Ticks.astro";
 import island from "../../data/island-lines.json";
 import { keep } from "../../lib/keep";
-import { story as road } from "../../world/story.js";
+import { chapters as road } from "../../data/chapters";
+import { length } from "../../world/route.js";
+
+const number = (i: number) => String(i + 1).padStart(2, '0');
 
 const STEP = 3; // meters of road between two points of its middle line, as in scripts/draw-island.mjs
 /** The part of the drawing that is shown: left, top, width and height in decimeters, as in scripts/draw-map.mjs. */
@@ -23,18 +25,33 @@ const views = (["wide", "tall"] as const).map(view => {
 });
 ---
 <section class="chart stationery" id="chart" role="dialog" aria-modal="true" aria-label="Map of the island" tabindex="-1" hidden>
-  {/* for the eye and the hand only: the sentence below offers the same places to everybody */}
+  <div class="chart-head">
+    <div><h2>Island map</h2><p>{(length / 1000).toFixed(1)} km <span>·</span> {road.length} chapters</p></div>
+    <button type="button" data-paper="passport">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.4"/><circle cx="12" cy="10" r="4.5"/><path d="M7.5 10h9m-7.25 7.75h5.5M12 5.5c-2.4 2-2.4 7 0 9 2.4-2 2.4-7 0-9Z"/></svg>
+      Passport
+    </button>
+    <button type="button" data-close="map" aria-label="Close map" title="Close map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
+    </button>
+  </div>
+  {/* The chapter index below offers the same places to keyboards and screen readers. */}
   <div class="island" aria-hidden="true">
     {views.map(({ view, box, way, points }) => (
       <div class={`view ${view}`} data-way={way}>
-        <svg viewBox={box}><g class="sheet"></g><path class="planned" /><path class="bed" /><path class="driven" /><path class="driven fresh" pathLength="1" /></svg>
-        {points.map(({ id, at }) => <button type="button" class="point" tabindex="-1" data-jump={id} style={at}></button>)}
+        <svg viewBox={box}><g class="sheet"></g><path class="trail" /><path class="planned" /><path class="bed" /><path class="driven" /><path class="driven fresh" pathLength="1" /></svg>
+        {points.map(({ id, at }, i) => <button type="button" class="point" tabindex="-1" data-index={number(i)} data-jump={id} style={at}></button>)}
         <i class="here"><Ticks /></i>
       </div>
     ))}
   </div>
-  <p class="tale">{road.map(({ id, title }) => <Fragment><a href={`#${id}`} data-jump={id}><span>{keep(title)}.</span></a>{" "}</Fragment>)}<i class="mark"></i></p>
+  <nav class="tale" aria-label="Chapters">
+    {road.map(({ id, title, years }, i) =>
+      <a href={`#${id}`} data-jump={id}>
+        <span class="chart-number">{number(i)}</span>
+        <span class="chart-title">{keep(title)}<small>{years}</small></span>
+      </a>
+    )}
+  </nav>
   <p class="beside"></p>
-  <div class="words"><button type="button" class="word" data-paper="passport"><span>Passport</span></button></div>
-  <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the map" />
 </section>
