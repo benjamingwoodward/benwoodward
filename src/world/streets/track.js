@@ -6,9 +6,23 @@ import { bench, brass, iron, paper, wood, rack, dark, red } from './goods.js';
 import { fence } from './lane.js';
 import { hedge, verge } from './edges.js';
 
+// Both roadside signs are lit from the front. From the finish line the
+// runner sees wet timber, two cross rails and a folded drip cap.
+function backing({ box }, center, w, h, post, back) {
+  box(0, center, back - 0.043, w + 0.05, h + 0.043, 0.091, siding(0x785444));
+  box(0, center + h / 2 + 0.035, 0, w + 0.17, 0.078, 0.352, metal(0x39474c));
+  for (const side of pair) {
+    const y = center + side * h * 0.35;
+    box(0, y, -0.172, w - 0.32, 0.121, 0.094, siding(0x5c4038));
+    for (const s of pair) box(s * post, y, -0.224, 0.083, 0.083, 0.022, iron);
+  }
+}
+
 export function track(ctx) {
   block(ctx, 'The lit exit', (k) => {
     const { at, box, ball, pole, hinge, shade, solid } = k;
+    at(...location(571, [79.8, 13.349, 21.5]), (170 * PI) / 180, () => backing(k, 1.875, 4.3, 1.75, 1.7, 0.018));
+    at(...location(571, [73.294, 11.662, -5.098]), (-138 * PI) / 180, () => backing(k, 1.71, 1.9, 1.02, 0.72, -0.045));
     const base = location(571, [55.8, 13.25, 30.1]);
     const wet = metal(0x69493e),
       frame = 0xeee1bd,

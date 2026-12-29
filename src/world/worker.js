@@ -7,6 +7,7 @@ import { composeSky } from './look/skies.js';
 import { survey } from './look/survey.js';
 import { paintPlant } from './look/trees/species.js';
 import { cutIntoPatches } from './patches.js';
+import { prepareTrackBed } from './track-bed.js';
 import { unpackLand, unpackPieces } from './unpack.js';
 import { prepareScenery } from './places/still-cast.js';
 
@@ -39,6 +40,7 @@ export async function work({ url, land, info, places, phone, pieces, step, facts
   const bytes = await inTurn(() => download(url, unzip, { cache: paint || again ? 'force-cache' : 'default' }));       // then the file is needed a second time, and the browser still has it
   if (land) {
     const ground = unpackLand(bytes, land, info);
+    prepareTrackBed(ground, info, places);
     return [{ heights: ground.heights, patches: cutIntoPatches(ground), island: painter.islandFacts?.(info, ground.heights, places, phone), survey: survey(info, ground, places, phone) }];
   }
   const shapes = unpackPieces(bytes, pieces, step);

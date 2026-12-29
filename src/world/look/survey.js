@@ -2,6 +2,7 @@
 // None of it ever changes, and a weak phone needs a second for it. So a helper works it out as soon as it has the ground, see ../worker.js.
 // No three.js in here.
 import { heightReader } from '../unpack.js';
+import { clearInfieldPaint } from '../track-bed.js';
 import { cellsOf } from './drawing/arrival.js';
 import { planOf } from './drawing/plan.js';
 import { LineTable } from './drawing/table.js';
@@ -66,5 +67,7 @@ function mapsOf({ info, heights, covered }, phone) {
 export function survey(info, { heights, covered }, places = {}, phone = false) {
   const ground = { info, heights, covered, height: heightReader(info, heights) }, roads = [info.road, ...Object.values(info.lanes).map(({ line }) => line)];
   const houses = Object.values(places).flatMap(({ solids }) => solids.filter(({ node, h }) => node === 'static' && h > TALL));
-  return { maps: mapsOf(ground, phone), plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses, info.size) };
+  const maps = mapsOf(ground, phone);
+  clearInfieldPaint(maps, info, places);
+  return { maps, plan: planOf(new LineTable(), ground).done(), cells: cellsOf(ground.height, roads, houses, info.size) };
 }

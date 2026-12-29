@@ -25,6 +25,7 @@ import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
 import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
 import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
+import { prepareTrackBed } from '../src/world/track-bed.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { full } from '../src/world/voyage/storyboard.js';
 
@@ -33,6 +34,7 @@ const info = JSON.parse(world('island.json'));
 const road = makeRoad(info);
 const { land, places } = JSON.parse(world('places.json'));
 const surface = unpackLand(gunzipSync(world('land.bin')), land, info);
+prepareTrackBed(surface, info, places);
 const { heights, covered } = surface;
 const height = heightReader(info, heights);
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -312,6 +314,37 @@ test('The storm track is still a flat, closed 66.5 metre loop', () => {
   assert.equal(track.round, true);
   assert.deepEqual(track.at(track.length), track.at(0));
   assert.ok(track.points.every((p) => p[2] === track.points[0][2]));
+});
+
+test('The tally strokes sit above the ground and both entrances meet the running surface', () => {
+  const [cx, y, cz] = places.ch_mountains.nodes.strokes.at;
+  const { position } = surface;
+  let inside = 0;
+  for (let i = 0; i < position.length; i += 3) {
+    const r = Math.hypot(position[i] - cx, position[i + 2] - cz);
+    if (r > 12.65) continue;
+    assert.ok(position[i + 1] < y + 0.055, 'soil above track or snow');
+    if (r < 8.25) inside++;
+  }
+  assert.ok(inside > 0);
+  const { n, size } = info;
+  for (let i = -25; i <= 25; i++) for (let j = -25; j <= 25; j++) {
+    if (Math.hypot(i, j) > 25) continue;
+    const x = cx + i / 2, z = cz + j / 2;
+    const cell = Math.floor((size / 2 - z) * n / size) * n + Math.floor((size / 2 + x) * n / size);
+    assert.equal(covered[cell], 1, 'grass in the lane');
+    assert.ok(Math.abs(height(x, z) - y - 0.055) < 0.01);
+  }
+  for (const lane of [road.lanes.tracklink, road.lanes.trackout]) {
+    for (const side of [-1, 0, 1]) {
+      let last;
+      for (let s = 0; s <= lane.length; s += 0.25) {
+        const { x, z } = lane.at(s, side), h = height(x, z);
+        if (s) assert.ok(Math.abs(h - last) < 0.05, 'step on a track entrance');
+        last = h;
+      }
+    }
+  }
 });
 
 test('Earlier trips keep their original coordinates, new ones reach both headlands and the summit', () => {
