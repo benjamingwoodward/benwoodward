@@ -149,10 +149,11 @@ export class Around {
     this.wait -= dt;
     // Keep the faster cadence in fast-forward. A paused seek still needs
     // the audio clock to fade the old place and pick up decoded loops.
-    if (this.wait <= 0 || this.desk.now >= this.nextListen || !!where.storm !== !!this.raining) {
+    if (this.wait <= 0 || this.desk.now >= this.nextListen || !!where.storm !== !!this.raining || !!where.wake !== !!this.wake) {
       this.wait = .12;
       this.nextListen = this.desk.now + this.wait;
       this.raining = !!where.storm;
+      this.wake = !!where.wake;
       this.listen(where);
     }
     for (const thing of this.things) if (thing.also && thing.much > .04 && (thing.wait -= dt) < 0) this.also(thing);
@@ -167,7 +168,7 @@ export class Around {
     return (name, value) => mix(mix(value, corner[name] ?? value, share), AFLOAT[name] ?? value, AFLOAT[name] === undefined ? 0 : afloat);
   }
 
-  listen({ s, night, winter, airborne = false, wind = along(WIND, s), sheltered = 1, far = 0, afloat = 0, storm }) {
+  listen({ s, night, winter, airborne = false, wind = along(WIND, s), sheltered = 1, far = 0, afloat = 0, storm, wake }) {
     const here = this.corner(afloat);
     const { desk, water, air, shores } = this, { y } = this.ear, fade = (d, near, end) => (near / Math.max(d, near)) ** .9 * (1 - smooth(near, end, d));
     const [coast, seaSide] = this.shore(shores.sea), [channel, riverSide] = this.shore(shores.river);
@@ -176,7 +177,7 @@ export class Around {
     // At the snow line the surf retreats with the recorded shoreline.
     // A little water is still moving under the ice at the bridge.
     const sea = airborne ? 0 : here('sea', .055 * fade(below, 9, 36)) * (1 - winter);
-    this.ambience?.listen(this.ear, { coast: below, seaSide, far, airborne, winter, night, sheltered, afloat, storm });
+    this.ambience?.listen(this.ear, { coast: below, seaSide, far, airborne, winter, night, sheltered, afloat, storm, wake });
     water.sea.set(sea, 1, seaSide * .6);
     water.surf.set(sea * .7, .81, seaSide * .6 - .3);                                             // the same waves once more, slower: together they take minutes to repeat
     water.river.set(airborne ? 0 : mix(.10, .018, winter) * fade(channel, 5, 26), mix(1, .78, winter), riverSide * .7);

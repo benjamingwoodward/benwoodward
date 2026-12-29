@@ -205,7 +205,10 @@ export function momentPose(moment, time, road, aspect) {
   // beneath the same headland the journey began on.
   const ferry = ferryAt(time);
   const at = towards([-282, 7.2, -241], [-326, 14.5, -252], u);
-  return { at, look: [ferry[0], 6.1 + 6.9 * u, ferry[2]], lens: 38 + 16 * portrait, roll: 0 };
+  // Leave space for the last sentence before the water swells behind it.
+  // Use the shot's own progress so both edits and a scrub land together.
+  const wake = (.42 + .58 * smooth(.13, .58, u)) * (1 - smooth(.78, 1, u));
+  return { at, look: [ferry[0], 6.1 + 6.9 * u, ferry[2]], lens: 38 + 16 * portrait, roll: 0, wake };
 }
 
 const briefEnding = { id: 'ferry', from: short.cues.at(-1).from, end: short.duration };

@@ -156,7 +156,8 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       // Let the motion sounds settle, leaving the landscape audible.
       desk.pauseCar(!!where.paused);
       ride.update(dt, car, scene?.car ?? far);
-      around.update(dt, ear, { s, airborne: !!scene?.ear, far: scene?.far ?? distance, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
+      around.update(dt, ear, { s, airborne: !!scene?.ear, far: scene?.far ?? distance, night, winter, wind: scene?.wind ?? wind,
+        sheltered, afloat, wake: scene ? 0 : where.wake, storm: scene ? null : forecast?.(s) });
       spots.update(dt);
       if (!scene) spots.near(original(s));
       desk.furnish(night);

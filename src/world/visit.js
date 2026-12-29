@@ -518,6 +518,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       const away = d => share((d - NEAR) / (FAR - NEAR));
       sound.update(dt, car, Object.assign(where, {
         s: at.s, flightS: film?.scene?.s, afloat: +!!island.sea?.afloat, paused: movie.paused,
+        wake: view?.pose?.wake ?? 0,
         yaw: Math.atan2(-m[2], m[0]), far: away(camera.position.distanceTo(car)), subject,
         subjectFar: subject && away(Math.hypot(m[12] - subject[0], m[13] - subject[1], m[14] - subject[2])),
       }));

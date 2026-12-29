@@ -62,7 +62,7 @@ function neighborhood(points, ear) {
   return [level, sum ? side / sum : 0];
 }
 
-export function levels(points, ear, { coast, seaSide, winter, night, sheltered, far, afloat, storm }) {
+export function levels(points, ear, { coast, seaSide, winter, night, sheltered, far, afloat, storm, wake = 0 }) {
   const [flow, bank] = neighborhood(points.falls, ear);
   const [people, street] = neighborhood(points.town, ear);
   const [trees, leaves] = neighborhood(points.grove, ear);
@@ -78,7 +78,9 @@ export function levels(points, ear, { coast, seaSide, winter, night, sheltered, 
   // Pair each gain with its position in the stereo field. Weather surrounds
   // the listener. The falls and the nearest windows have distinct bearings.
   const mix = {
-    shore: [.22 * sea * open, .54 * seaSide],
+    // The ferry crosses open water beyond the surf. Reuse the same fader
+    // for a much softer wash centred on the boat in that shot alone.
+    shore: [Math.max(.22 * sea * open, .068 * wake), wake ? 0 : .54 * seaSide],
     grove: [.365 * trees * inland * (1 - .55 * sea) * (1 - .62 * flow) * (1 - winter) * (1 - .96 * night) * (1 - .75 * people), .38 * leaves],
     snow: [.34 * (snow + needles) * inland * sheltered * (1 - .32 * people), .23 * ridge * needles],
     rain: [.32 * rain * (1 - .64 * far), 0],

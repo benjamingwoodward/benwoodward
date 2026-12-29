@@ -7,6 +7,8 @@ import { makeLine } from '../src/world/road.js';
 import { Ambience, beds, join, levels, sources } from '../src/world/sound/ambience.js';
 import { make } from '../src/world/sound/make.js';
 import { Around, winterAt, nightAt } from '../src/world/sound/around.js';
+import { direct } from '../src/world/voyage/shots.js';
+import { full, short } from '../src/world/voyage/storyboard.js';
 
 const info = JSON.parse(await readFile('public/world/island.json', 'utf8'));
 const points = sources(info);
@@ -82,6 +84,35 @@ test('A paused film follows a seek and keeps checking for newly decoded recordin
   assert.equal(heard.at(-1).falls[0], 0);
   assert.ok(heard.at(-1).town[0] > .15);
   assert.ok(heard.length >= 3 && heard.length < 10, 'poll for decodes without scanning on every frame');
+});
+
+test('Only the ferry camera brings the shore back at the summit, in both films', () => {
+  for (const [mode, film] of Object.entries({ full, short })) {
+    const desk = { now: 1, shelf: { get() {} }, filter: () => ({ connect() {} }), ease() {} };
+    let shore;
+    const around = new Around(desk, { listen(ear, where) { shore = levels(this.points, ear, where).shore; } }, info);
+    const from = film.cues.at(-1).from;
+    function shot(progress, { calm = false, camera = 0, dt = .15 } = {}) {
+      const elapsed = from + progress * (film.duration - from), sample = film.sample(elapsed);
+      const { pose } = direct({ sample, elapsed, mode, road, aspect: mode === 'full' ? 1.7 : .45, calm, camera });
+      const { s } = sample, ear = road.at(s);
+      if (pose) [ear.x, ear.y, ear.z] = pose.look;
+      desk.now += dt;
+      around.update(dt, ear, { s, night: nightAt(s), winter: winterAt(s), wake: pose?.wake });
+      return shore[0];
+    }
+    assert.equal(shot(-.01), 0);
+    const opening = shot(0), swell = shot(.6);
+    assert.ok(opening > 0 && opening < swell / 2);
+    assert.ok(swell > .04 && swell < .08);
+    assert.equal(shore[1], 0);
+    assert.equal(shot(-.01, { dt: .001 }), 0, 'seek back to the summit');
+    assert.equal(shot(.6, { dt: .001 }), swell);
+    assert.equal(shot(.6, { camera: 1, dt: .001 }), 0, 'cut back to the car');
+    assert.equal(shot(.6, { calm: true }), 0);
+    assert.ok(shot(.9) < opening);
+    assert.equal(shot(1), 0);
+  }
 });
 
 test('The frozen shore stays quiet, the storm eases and the overlap stays bounded', () => {
