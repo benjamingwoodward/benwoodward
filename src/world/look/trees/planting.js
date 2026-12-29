@@ -26,8 +26,11 @@ export const sunkIn = places => places.flatMap(({ spots }) => spots.filter(({ id
 /** All plants of a part: [{ kind, n, dress, soft, x, y, z, high, turn, luck, tree }]. high: how tall it should be. sunk: from sunkIn, these are left out. */
 export function plantsOf({ name, spots }, ground, sunk = []) {
   const list = [], home = ground.info.places[name]?.season;
-  const add = (kind, { x, z, y = 0, h, n, turn, season = home ?? seasonAt(x, z, ground.info) }) => {
-    const luck = chance(x, z), foot = Math.max(ground.height(x, z), y);           // on the ground, or on the rock that lies on it
+  // These roadside trees and shrubs were planted before the longer route
+  // cut through the hills. Elsewhere a raised spot may sit on a rock.
+  const regraded = name === 'ch_crossroads' || name === 'ch_desert';
+  const add = (kind, { x, z, y = 0, h, n, turn, season = home ?? seasonAt(x, z, ground.info) }, onSoil = false) => {
+    const luck = chance(x, z), soil = ground.height(x, z), foot = onSoil ? soil : Math.max(soil, y);
     if (kind === 'stalks') season = 'winter';            // what is left of a summer is dry, also where the snow begins
     if (LEAFLESS[season]?.[kind]) { const [other, numbers] = LEAFLESS[season][kind]; kind = other; n = one(numbers, luck); }
     const number = n ?? pick(kind, h, luck), dress = rowOf(SPECIES[kind][number][0], season, chance(z, x));
@@ -36,7 +39,7 @@ export function plantsOf({ name, spots }, ground, sunk = []) {
   for (const { id, p, ...more } of spots) {
     if (sunk.some(({ p: q }) => Math.hypot(q.x - p.x, q.z - p.z) < .01)) continue;
     const kind = /^(?:tree|bush)_(\w+)$/.exec(id)?.[1], spot = { x: p.x, y: p.y, z: p.z, ...more };
-    if (kind in SPECIES) { add(kind, spot); list[list.length - 1].tree = id[0] === 't'; continue; }
+    if (kind in SPECIES) { add(kind, spot, regraded); list[list.length - 1].tree = id[0] === 't'; continue; }
     if (id !== 'flowers') continue;
     const luck = chance(p.x, p.z), season = more.season ?? home ?? seasonAt(p.x, p.z, ground.info), kinds = FLOWERS[season], main = one(kinds, luck);
     for (let i = 0; i < 4; i++) { const a = luck * 40 + i * 2.4, far = i * .24; add(i < 3 ? main : one(kinds, luck * 7 % 1), { ...spot, x: p.x + Math.cos(a) * far, z: p.z + Math.sin(a) * far, h: undefined, n: undefined }); }

@@ -4,9 +4,11 @@ import * as T from 'three';
 import { chinaWash } from './porcelain.js';
 
 const columns = 4,
-  rows = 16,
+  rows = 18,
   cellWidth = 256,
-  cellHeight = 32;
+  cellHeight = 32,
+  cells = columns * rows,
+  markRows = 5;
 
 export function signPainter() {
   const sheet = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -19,15 +21,30 @@ export function signPainter() {
     index = new Map();
   texture.anisotropy = 2;
   texture.flipY = false;
+  let next = 0;
   function letter(text, serif = true) {
-    const key = (serif ? '+' : '-') + text;
+    const mark = text instanceof URL;
+    const key = mark ? text.href : (serif ? '+' : '-') + text;
     if (index.has(key)) return index.get(key);
-    const cell = index.size;
-    if (cell >= columns * rows) throw new Error('Too many street signs');
+    // Fill down each column. A logo uses five contiguous rows for a
+    // 256 × 160 mask. IDs above the normal range tell the shader its size.
+    const span = mark ? markRows : 1;
+    if (next % rows + span > rows) next += rows - next % rows;
+    if (next + span > cells) throw new Error('Too many street signs');
+    const cell = next + (mark ? cells : 0);
+    const u = Math.floor(next / rows) * cellWidth, v = next % rows * cellHeight;
+    next += span;
     index.set(key, cell);
     if (!pen) return cell;
-    const u = (cell % columns) * cellWidth,
-      v = Math.floor(cell / columns) * cellHeight;
+    if (mark) {
+      const image = new Image();
+      image.onload = () => {
+        pen.drawImage(image, u + 4, v + 3, cellWidth - 8, span * cellHeight - 6);
+        texture.needsUpdate = true;
+      };
+      image.src = text.href;
+      return cell;
+    }
     pen.font = serif ? 'bold 31px Georgia, serif' : 'bold 31px Arial, sans-serif';
     pen.fillStyle = '#fff';
     pen.textBaseline = 'alphabetic';
@@ -94,9 +111,10 @@ const mask = /*glsl*/ `
   }
   if(vPanel.z>0.){
     float slot=floor(vPanel.z-.5);
-    vec2 tile=vec2(mod(slot,4.),floor(slot*.25));
     vec2 st=vec2(vPanel.x+.5,.5-vPanel.y);
-    if(texture2D(uSignSheet,(st+tile)*vec2(.25,.0625)).a<.37)discard;
+    if(slot>=${cells}.){slot-=${cells}.;st.y*=${markRows}.;}
+    vec2 tile=vec2(floor(slot/${rows}.),mod(slot,${rows}.));
+    if(texture2D(uSignSheet,(st+tile)/vec2(${columns}.,${rows}.)).a<.37)discard;
   }
 `;
 export function streetSurface(shader) {

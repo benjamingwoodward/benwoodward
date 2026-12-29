@@ -21,6 +21,7 @@ import { coverShelter } from '../src/world/look/earth.js';
 import { AIR, MORNING, hoursOf } from '../src/world/look/hours.js';
 import { MODEL_STROKES } from '../src/world/look/crowd.js';
 import { FAR, Strokes, islandFacts, paintPart } from '../src/world/look/painter.js';
+import { plantsOf } from '../src/world/look/trees/planting.js';
 import { paintWindows } from '../src/world/look/windows.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
 import { addPieces, factsOf, makePlace } from '../src/world/place.js';
@@ -217,6 +218,40 @@ test('Every pencil stroke on the drafting table has two visible triangles in dra
     const a = 3 * index[i], b = 3 * index[i + 1], c = 3 * index[i + 2];
     const area = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]);
     assert.ok(area > .0001, 'missing or backwards stroke at triangle ' + i / 3);
+  }
+});
+
+test('Roadside trees and shrubs follow the regraded land around New York and Texas', () => {
+  const ground = { info, height };
+  for (const name of ['ch_crossroads', 'ch_desert']) {
+    const place = makePlace(name, places[name], ground);
+    const plants = plantsOf(place, ground).filter(p => p.tree || p.kind === 'bush');
+    assert.ok(plants.some(p => p.kind === 'mesquite'), name);
+    for (const { x, y, z, kind } of plants) {
+      assert.equal(y, height(x, z), `${kind} at ${x}, ${z} is off the ground`);
+    }
+  }
+});
+
+test('All eight Texas prickly pears reach the soil without burying their lower pads', () => {
+  const entry = places.ch_desert, { file, pieces } = entry.big;
+  const shapes = unpackPieces(gunzipSync(world(file.split('?')[0])), pieces, entry.step);
+  prepareScenery(shapes, factsOf('ch_desert', entry, 'big', { phone: true }));
+  const centres = [
+    [116.6, 209.8], [114.6, 225.6], [120.8, 222.7], [178.6, 206.2],
+    [185.6, 204], [191, 198.2], [202.4, 218.6], [189, 221.5],
+  ];
+  for (const [x, z] of centres) {
+    let base = Infinity;
+    for (const n of entry.nodes.static.big) {
+      const { position: p, tint } = shapes[n];
+      for (let i = 0, j = 3; i < p.length; i += 3, j += 4) {
+        // Only leaves count. The brickwork at the entrance shares this footprint.
+        if (tint[j] === 9 && Math.hypot(p[i] - x, p[i + 2] - z) < 1) base = Math.min(base, p[i + 1]);
+      }
+    }
+    const depth = height(x, z) - base;
+    assert.ok(depth > 0 && depth < .3, `Prickly pear at ${x}, ${z} is ${depth} m into the soil`);
   }
 });
 

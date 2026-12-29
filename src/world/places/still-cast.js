@@ -15,6 +15,28 @@ const roles = {
 };
 const FIGURE_PART = 1, POND_FENCE = 2;
 
+// Four prickly pears in the static Texas mesh still follow the old grade.
+// Each isolated clump fits within a metre of its centre. Translate it as
+// one piece so the fruit stays on the pads in both the mesh and the paint.
+// [x, z, packed base, base just inside the new hillside]
+const pears = [
+  [116.6, 209.8, 26.108, 21.88],
+  [114.6, 225.6, 24.45, 21.44],
+  [185.6, 204, 22.846, 22.69],
+  [189, 221.5, 19.9, 20.85],
+];
+
+function plantPears({ position: p }) {
+  for (let i = 0; i < p.length; i += 3) {
+    if (p[i] < 113 || p[i] > 190) continue;
+    for (const [x, z, base, target] of pears) {
+      if ((p[i] - x) ** 2 + (p[i + 2] - z) ** 2 >= 1) continue;
+      p[i + 1] += target - base;
+      break;
+    }
+  }
+}
+
 // The pencil on the observatory's drawing board is finer than the 16 mm
 // grid used to pack the landscape. Opposite corners of a line sometimes
 // round to the same point. Keep the centre of each end but give the nib
@@ -39,6 +61,10 @@ function pencilLines({ position: p }) {
 }
 
 export function prepareScenery(shapes, facts) {
+  if (facts[0]?.place === 'ch_desert' && !facts[0].fine) {
+    for (const { node, number } of facts) if (node === 'static') plantPears(shapes[number]);
+    return;
+  }
   if (facts[0]?.place === 'ch_observatory') {
     const i = facts.findIndex(piece => piece.node === 'sketch');
     if (i >= 0) pencilLines(shapes[i]);

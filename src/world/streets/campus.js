@@ -242,6 +242,7 @@ export function campus(ctx) {
 }
 
 const navy = 0x1a365c;
+const ovalY = new URL('./byu-oval-y.png', import.meta.url);
 function campusStandard(k, yaw) {
   const { box, pole, ball, at } = k;
   pole(0, 2.232, 0, 0.073, 4.586, iron);
@@ -256,7 +257,8 @@ function campusStandard(k, yaw) {
       box(0.556, 3.261 + s * 0.801, 0.024, 0.814, 0.039, 0.038, stone);
     }
     nameplate(k, 'BYU', 0.556, 3.644, 0.044, 0.197, paper);
-    for (const s of pair) box(0.556 + s * 0.122, 3.131, 0.054, 0.221, 0.366, 0.028, paper, 0, 0, s * 0.163);
+    const width = 0.65;
+    box(0.556, 3.152, 0.046, width, width * 624 / 1005, 0.007, [0xffffff, k.label(ovalY), 0.026]);
     for (let n = 0; n < 3; n++) box(0.556, 2.772 - 0.063 * n, 0.061, 0.529 - n * 0.017, 0.018, 0.021, gold);
     for (const s of pair) box(0.551 + s * 0.201, 4.221, 0, 0.064, 0.187, 0.085, navy);
     for (let i = 0; i < 6; i++) box(0.178 + i * 0.144, 2.297, 0, 0.123, 0.154, 0.023, navy);

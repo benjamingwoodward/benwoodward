@@ -9,7 +9,8 @@
 
 ## The island and the drawings
 
-- The island, everything on it and its sounds are made for this site by the scripts in `art/` and `src/world/`.
+- The island and its scenery are made for this site by the scripts in `art/` and `src/world/`.
+- The white oval Y on the campus banners is the [BYU Athletics logo](https://byucougars.com/_nuxt/logo.CzI9_ceH.png), stored unchanged in `src/world/streets/byu-oval-y.png`.
 - The line drawing of the island, the map, the stamps in the passport and the drawings of single places are made for this site too, from the same data as the island. The grain of the stamps' ink (`public/island/ink.png`) is computed by `scripts/draw-stamps.mjs`. The painted views in the story are pictures of the running island.
 
 ## Lettering
