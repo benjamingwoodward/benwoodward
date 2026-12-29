@@ -11,6 +11,7 @@ import { checkTrip } from '../src/lib/trip.ts';
 import { pointsOf, toText } from '../src/lib/way.ts';
 import { andes } from '../src/world/countryside/andes.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
+import { lineOf } from '../src/world/places/motion.js';
 import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
 import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
@@ -164,6 +165,28 @@ test('The paper boat can find its way to the relocated harbour from the open sea
   const solids = makeSolids(Object.values(places).flatMap((p) => p.solids.filter((v) => v.node === 'static')));
   const shore = makeShore({ ground: { info, height }, solids });
   assert.ok(Number.isFinite(shore.wind(-239, -221, harborPoint(-133, -82)).far));
+});
+
+test('The lift follows the station cables from the pickup ring to the top of the snow run', () => {
+  const { nodes, acts, spots } = places.ch_mountains;
+  const path = lineOf(acts.find(a => a.node === 'trolley').way);
+  const start = path.at(0, new Vector3()), end = path.at(path.length, new Vector3());
+  const pad = id => new Vector3(...spots.find(s => s.id === id).at);
+  const hook = pad('hook');
+  const above = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) < .002 && p.y > q.y;
+  assert.ok(start.distanceTo(new Vector3(...nodes.trolley.at)) < .002, 'trolley starts at its mount');
+  assert.ok(above(start, hook), 'sling hangs over the orange ring');
+  assert.ok(Math.abs(height(hook.x, hook.z) - hook.y) < .02, 'snow meets the pickup ring');
+  assert.ok(above(end, pad('ledge')), 'trolley stops over the ledge');
+  assert.ok(above(end, road.lanes.snowboard.at(3.2)), 'ledge meets the downhill run');
+
+  const ring = acts.find(a => a.node === 'chair0').ring;
+  const base = new Vector3(...nodes.chair0.at);
+  // The outgoing and returning cables straddle the wheel at the valley station.
+  const across = lineOf([ring[0], ring.at(-2)]);
+  assert.ok(Math.abs(across.length - 3) < .002);
+  const wheel = across.at(across.length / 2, new Vector3());
+  assert.ok(above(wheel, base) && Math.abs(wheel.y - base.y - .1) < .002, 'chairs turn around the station wheel');
 });
 
 test('The drone clears a parked car throughout its flight over the lab', () => {

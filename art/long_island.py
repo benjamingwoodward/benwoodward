@@ -234,8 +234,13 @@ for name,entry in places.items():
     for act in entry.get('acts',[]):
         for value in ['when','until']:
             if isinstance(act.get(value),(float,int)): act[value]=distance(act[value])
+        # Free animations (the chair loop and the car trolley) use the
+        # same east, north, height coordinates as ordinary model paths.
+        for field in ('points','ring','way'):
+            for p in act.get(field,[]):
+                p[0]+=dx
+                p[1]-=dz
         if act['do']=='path':
-            for p in act['points']:p[0]+=dx;p[1]-=dz
             # The lab sits on the high bank now. Keep the low turn of the
             # drone's flight well above the roof of a car on the forecourt.
             if name=='ch_city' and act['node']=='drone':
@@ -716,6 +721,14 @@ def carriageway(start,end,inset,feather):
 carriageway(106,135,.15,1.26)
 carriageway(208,231,.17,.27)
 carriageway(449,486,.17,.27)
+# Keep the snow under the pickup ring at its modelled grade. The new
+# hillside otherwise buries the uphill half of the painted circle.
+hx,_,hz=next(p['at'] for p in places['ch_mountains']['spots'] if p['id']=='hook')
+x0,z0=np.round(offset[district['mountains']]/unit).astype(int)+n//2
+station=np.s_[z0:z0+n,x0:x0+n]
+radius=np.hypot(X[station]-hx,Z[station]-hz)
+pad=(1-smooth((radius-3.4)/2))*smooth((dist[station]-width[station]+.1)/.75)
+h[station]=lerp(h[station],oldH,pad)
 # Keep the old lane approaching the harbour paved up to the mews.
 throat=smooth((s-106)/7)*smooth((136-s)/7)*(1-smooth((dist-width+.17)/.33))
 A[:]=lerp(A,np.array([0,0,255]),throat[...,None])

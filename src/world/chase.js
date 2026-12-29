@@ -573,7 +573,9 @@ function makeAside({ height }) {
       const part = clamp(share.follow(goal.value, time, dt));
       if (!wanted && part < .002) { shot = null; goal.set(0); share.set(0); return home; }
       const chest = [car.x, car.y + CHEST, car.z], a = seenFrom(home.at, chest), b = seenFrom(at, look);
-      around = next(b.yaw - a.yaw, around ?? wrap(b.yaw - a.yaw));                                        // it keeps to its way around the car
+      // Keep the turn continuous during each blend. Once the shot fills
+      // the frame, a car turning underneath it can come home the short way.
+      around = next(b.yaw - a.yaw, part > .99999 ? 0 : (around ?? 0));
       const turned = (from, to, middle) => { const eye = seenFrom(from, to); return { yaw: wrap(eye.yaw - middle.yaw), up: eye.up - middle.up }; };                       // how far it looks past its middle
       const offA = turned(home.at, home.look, a), offB = turned(at, look, b);
       const yaw = a.yaw + around * part, up = mix(a.up, b.up, part), far = mix(a.far, b.far, part) * (1 - shot.dips * Math.sin(Math.PI * part)), pivot = chest.map((v, k) => mix(v, look[k], part));

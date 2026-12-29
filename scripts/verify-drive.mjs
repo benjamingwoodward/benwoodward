@@ -254,6 +254,34 @@ async function sideRoads() {
   return island;
 }
 
+/** A stamp alone cannot tell us if the cable still meets the station. */
+async function skiLift() {
+  const page = await open(), { at } = finds.find(p => p.id === "skilift");
+  await page.ask(({ island }, [x, y, z]) => {
+    island.drive.put(x, z, -2, y);
+    island.cut();
+  }, at);
+  const ride = await page.ride(({ island: { car, road } }) =>
+    !car.carried && car.line === road.lanes.snowboard && car.s < 5, null, 18);
+  await drives("Stopping in the lift ring takes the car to the head of the snow run", wrongOn(ride));
+  await page.keys("ArrowUp");
+  const descent = await page.ride(({ island: { car, road } }) =>
+    !car.carried && car.line === road && car.speed > 1, null, 20);
+  await page.keys();
+  await drives("The car can drive down the slope and rejoin the road", wrongOn(descent));
+  await check("The car turns at the foot of the slope and the empty sling returns to its ring", async () => {
+    const { distance, offset } = await page.ask(({ island: { acts, car, road } }, [x, , z]) => {
+      const run = road.lanes.snowboard, foot = run.at(run.length);
+      const { sling } = acts.places.find(p => p.own === "mountains").place.nodes;
+      const e = sling.matrixWorld.elements;
+      return { distance: Math.hypot(car.x - foot.x, car.z - foot.z), offset: Math.hypot(e[12] - x, e[14] - z) };
+    }, at);
+    assert.ok(distance < 4, `Road exit is ${distance} m from the slope`);
+    assert.ok(offset < .1, `Sling is ${offset} m from the ring`);
+  });
+  return page;
+}
+
 /**
  * The places that no road leads through, and the spots of the short addresses. Somebody comes to rest there and has a look for a while: the place is found and says its line. Then they hold down one
  * key. A claw, a lift or the sea may have taken the car by then, and has to give it back.
@@ -332,6 +360,7 @@ const PARTS = {
   calm: () => byItself("With less motion", { kind: "phone", calm: true }),
   key: async () => { const island = await withOneKey(); await overTheMap(island); return island; },
   roads: sideRoads,
+  lift: skiLift,
   beside: besideTheRoad,
   late: withoutTheMarket,
 };
