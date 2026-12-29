@@ -3,6 +3,7 @@ import { distance as roadMeter } from '../route.js';
 // That is in the model itself, see ../acts.js. Here is what one hears of it, the end of the parcel's way, because the car may stand anywhere, and what answers: the shutters, the vending
 // machine, the counter on the roof, the school, and the empty place in the trophy case.
 import { makeRecess } from './recess.js';
+import { makeSearchDesk } from './search-desk.js';
 import * as T from 'three';
 
 const RING = 'market', WAKE = 2.65;                    // the chapter whose ring lets the parcel come, and the seconds after which it lies in the trunk
@@ -29,6 +30,7 @@ export function create(world) {
   const hands = Object.fromEntries(['first', 'stand0', 'stand1', 'gates', 'flap', 'wave', 'seller', 'kid0', 'kid1', 'coil0', 'coil1', 'sweet0', 'sweet1', 'crank', 'wheel0', 'wheel1', 'wheel2', 'wheel3', 'wheel4',
     'minutes', 'hours', 'third', 'heap0', 'heap1', 'heap2', 'swing'].map(id => [id, hand(id)]));
   const recess = makeRecess(world, hands);
+  makeSearchDesk(world);
   /** Where something is: a point that the model has marked, or the middle of a part. */
   const at = name => spots[name] ?? new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b)), prize = nearest(spots.prize), till = nearest(at('dollar')), burst = calm ? () => {} : (...how) => look.burst?.(...how);

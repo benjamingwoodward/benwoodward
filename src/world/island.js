@@ -101,7 +101,8 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const unlessFilm = run => run && ((...how) => (film?.scene || clock.cinema ? undefined : run(...how)));                          // in the first flight no place speaks
   const met = new Set(), note = id => { met.add(id); passport.note(id); }, wishes = { steer: 0, gas: 0, brake: 0 };               // wishes: what the visitor wants the car to do, for whoever holds it at the moment
   const finds = makeFinds({ car, passport, say: unlessFilm(say), clock, winter: chapters.find(({ id }) => id === 'mountains').from });
-  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say: unlessFilm(say), talk, hour: unlessFilm(lend), add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel, finds, hands: wishes, note }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
+  const panels = makePanels({ stage, look, phone, frugal });
+  const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say: unlessFilm(say), talk, hour: unlessFilm(lend), add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel, panels, finds, hands: wishes, note }), loose = makeLoose({ props, lamplight, look });
   finds.on('found', ({ id }) => life.found(id));
   const calls = makeCalls({ car, finds, play });
   view.add(loose.group);

@@ -53,7 +53,8 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
   const quietly = new Set();                             // places whose machines do not run yet
   let info = null, device, desk, ambience, ride, around, spots, paint, film, sheltered = 1, lowered = false, parked = false;
   let choice = recall(), on = false, hushed = false, heard = null, seen = -AWAY, opened = -RARELY, woken = 0, resting;
-  let forecast;
+  let forecast, narrating = false;
+  const level = () => narrating ? .42 : 1;
 
   /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings can arrive later. */
   function open() {
@@ -99,7 +100,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     const seconds = hidden ? HURRY : FADE;
     heard = audible;
     clearTimeout(resting);
-    desk.ease(desk.volume.gain, audible ? 1 : 0, seconds);
+    desk.ease(desk.volume.gain, audible ? level() : 0, seconds);
     if (audible) { woken = performance.now(); shelf.reopen(); device.wake(); }
     else {
       // Location updates stop while muted. Let the old scene go before
@@ -129,6 +130,13 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     set info(value) { info = value; around?.settle(info); },
     get wanted() { return choice; },
     get playing() { return on && !!device && (!heard || device.runs || performance.now() - woken < PATIENCE); },
+    // The streaming voice has its own player. Leave the field recordings
+    // and car audible underneath, then let them rise between thoughts.
+    narrating(yes) {
+      if (narrating === yes) return;
+      narrating = yes;
+      if (heard && device) desk.ease(desk.volume.gain, level(), yes ? .22 : .85);
+    },
     async start() {
       if (choice === false) insist(true);
       try { if (device) device.wake(); else open(); } catch { close(); return false; }

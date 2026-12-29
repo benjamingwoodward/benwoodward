@@ -15,7 +15,7 @@ import { andes } from '../src/world/countryside/andes.js';
 import { easternDetails } from '../src/world/countryside/eastern-details.js';
 import { middleDetails } from '../src/world/countryside/middle-details.js';
 import { westernDetails } from '../src/world/countryside/western-details.js';
-import { shelter, shelterPad } from '../src/world/glances.js';
+import { reactor, shelter, shelterPad } from '../src/world/glances.js';
 import { makeLight, toward } from '../src/world/light.js';
 import { coverShelter } from '../src/world/look/earth.js';
 import { AIR, MORNING, hoursOf } from '../src/world/look/hours.js';
@@ -34,7 +34,10 @@ import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
 import { prepareTrackBed } from '../src/world/track-bed.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { direct } from '../src/world/voyage/shots.js';
-import { full, short } from '../src/world/voyage/storyboard.js';
+import { full, short, fullReactor, shortReactor, fullSearch, shortSearch } from '../src/world/voyage/storyboard.js';
+import { spoken } from '../src/world/voyage/reader.js';
+import { story, written } from '../src/data/story.ts';
+import { closerAt } from '../src/data/closer.ts';
 
 const world = (file) => readFileSync(new URL('../public/world/' + file, import.meta.url));
 const info = JSON.parse(world('island.json'));
@@ -546,10 +549,68 @@ test('Earlier trips keep their original coordinates, new ones reach both headlan
 });
 
 test('All the supplied long biography survives in the driving captions', () => {
-  const copy = full.cues.map((c) => c.text).join(' ');
-  assert.equal(copy.split(/\s+/).length, 1868);
-  assert.equal(new Set(full.cues.map((c) => c.index + '-' + c.paragraph)).size, 53);
-  assert.equal(full.cues.at(-1).text, 'I’m looking forward to finding out.');
+  const paragraphs = story.flatMap(chapter => chapter.paragraphs);
+  assert.equal(full.cues.map(c => c.text).join(' '), paragraphs.join(' '));
+  assert.equal(new Set(full.cues.map(c => c.index + '-' + c.paragraph)).size, paragraphs.length);
+  const spokenText = full.cues.map(c => spoken(c.text)).join(' ');
+  assert.equal(spokenText.split(' ').length, 1876);
+  assert.match(spokenText, /I was born in London in two thousand three/);
+  assert.match(spokenText, /at BYU.*one million dollars.*general manager of Storefront at Redo, where I’m responsible for a billion-dollar business line/);
+  assert.doesNotMatch(spokenText, /\[|\]|\$|\d/);
+  for (const film of [full, short]) {
+    const copy = film.cues.map(c => c.text).join(' ');
+    assert.match(copy, /would I have made that walk\? I honestly don’t know\./);
+    assert.match(copy, /I could’ve done that yesterday\..*What’s worth building in the first place\?.*sheet of graph paper/);
+    assert.equal(film.cues.at(-1).text, 'I owe a great deal to two people who did.');
+  }
+});
+
+test('The workshop leads to the search, then the first shipment, in both edits', () => {
+  const query = 'how to make money online fast';
+  assert.match(written.join(' '), /taught myself to code/);
+  assert.match(written.join(' '), /working toward building a thorium reactor.*online store.*five figures/);
+  assert.ok(closerAt('market').pages.some(p => p.says.includes(query)));
+  for (const [film, mode, shot] of [[full, 'full', fullSearch], [short, 'short', shortSearch]]) {
+    const copy = film.cues.map(c => c.text).join(' ');
+    assert.match(copy, /to code.*bigger.*more complicated.*working toward building a thorium reactor.*Chile.*fifteen-year-old American.*how to make money online fast.*online store.*five figures/);
+    const time = (shot.from + shot.end) / 2;
+    assert.ok(shot.end - shot.from >= 3);
+    assert.ok(film.sample(time).cue.text.includes(query));
+    const view = (elapsed, camera = 0, calm = false) => direct({ mode, elapsed, camera, calm, road, aspect: 390 / 844, sample: film.sample(elapsed) });
+    assert.equal(view(time).id, 'search');
+    assert.notEqual(view(time, 1).id, 'search');
+    assert.notEqual(view(time, 0, true).id, 'search');
+    assert.ok(shot.end < film.parts[2].ring + 2.65);
+    assert.notEqual(view(film.parts[2].ring + 2.65).id, 'search');
+  }
+});
+
+test('The flyover reveals both towers and keeps the dome and THORIUM sign in frame', () => {
+  const { x, z, yaw } = road.at(reactor.s, reactor.side);
+  const world = p => new Vector3(...p)
+    .applyAxisAngle(new Vector3(0, 1, 0), yaw + Math.PI / 2 + reactor.yaw)
+    .add(new Vector3(x, reactor.deck, z));
+  for (const [film, mode, shot] of [[full, 'full', fullReactor], [short, 'short', shortReactor]]) {
+    assert.ok(film.sample(shot.from).cue.text.includes('thorium reactor'));
+    assert.equal(shot.end, film.parts[2].start);
+    for (const aspect of [390 / 844, 9 / 16, 1, 4 / 3, 16 / 9]) {
+      for (const t of [0, .25, .5, .75, .999]) {
+        const elapsed = shot.from + (shot.end - shot.from) * t;
+        const { id, pose } = direct({ mode, elapsed, sample: film.sample(elapsed), aspect, road, camera: 0, calm: false });
+        assert.equal(id, 'reactor');
+        const camera = new PerspectiveCamera(pose.lens, aspect, .3, 2200);
+        camera.position.set(...pose.at);
+        camera.lookAt(...pose.look);
+        camera.updateMatrixWorld();
+        const marks = [[3.2, 23, 1.48], [3.2, 10, 9.45], [23.13, 8, 9.3]];
+        if (t === 0) marks.push([-16.3, 29, -2.15], [-5.8, 35.1, -12.72]);
+        for (const point of marks) {
+          const p = world(point).project(camera);
+          assert.ok(Math.abs(p.x) < .97 && Math.abs(p.y) < .83 && Math.abs(p.z) < 1, `${mode} at ${elapsed}, aspect ${aspect}: ${point}`);
+        }
+      }
+    }
+  }
 });
 
 test('The short film holds the Texas counter in view as the run rate is announced', () => {
@@ -559,7 +620,7 @@ test('The short film holds the Texas counter in view as the run rate is announce
   const board = makePlace('ch_desert', places.ch_desert, { info, height }).panels.find(p => p.id === 'num:sales');
   for (const elapsed of [reveal, reveal + 2]) {
     const sample = short.sample(elapsed);
-    assert.ok(sample.rests && sample.cue?.text.includes('$1.04M'), 'show the total with its line at ' + elapsed);
+    assert.ok(sample.rests && sample.cue?.text.includes('$1M'), 'show the total with its line at ' + elapsed);
     for (const aspect of [390 / 844, 16 / 9]) {
       const { pose } = direct({ sample, elapsed, mode: 'short', road, aspect, camera: 0, calm: false });
       assert.ok(pose, 'hold on the counter');

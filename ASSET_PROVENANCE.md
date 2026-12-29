@@ -2,10 +2,14 @@
 
 ## Words, facts and photos
 
-- The story, its numbers and its dates come from Ben. $1B is the business line that Ben manages, in Ben's own words. The page does not say what is counted: it is neither called revenue nor a personal result. $500M+ is the GMV of the merchants, $1.04M an annual run-rate.
+- The story, its numbers and its dates come from Ben. $1B is the business line that Ben manages, in Ben's own words. The page does not say what is counted: it is neither called revenue nor a personal result. $500M+ is the GMV of the merchants, $1M an annual run-rate.
 - Ben is GM of Storefront at Redo and founded neither. Founder means Pureflow.
 - The public name is Ben Woodward. The addresses of the social profiles are older and stay as they are.
 - The photos in `src/assets/photos/` come from Ben. Only stray borders were cut off, one detail of the drawing is shown on its own, and for the island the laptop with the Pureflow website was cut out of its white ground. Camera data (time, place, phone) was removed. The structured data names Ben as the maker only where Ben made the picture: the drawing, the machines and the portrait by the river in Tampere.
+
+## Narration
+
+Ben supplied an ElevenLabs voice clone recording and word timings for the biography. The two mono AAC tracks in `public/narration/` are edits of that recording. The full cut keeps the entire performance, with pauses extended to follow the drive. The short cut uses excerpts. Neither the raw recording nor its timing file is served.
 
 ## The island and the drawings
 

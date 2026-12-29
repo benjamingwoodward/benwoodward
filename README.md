@@ -61,15 +61,17 @@ The first "Start" of a visit is a short film: in from the sea, past the towers o
 
 ## Watching the story
 
-Choose **Drive the story** to drive through all ten chapters. Holding the accelerator takes about 14 minutes 30 seconds. Six brief camera moves follow the text. Turning, braking or tapping returns the camera to the car. **Explore freely** keeps the original stops and local narration.
+Choose **Drive the story** to drive through all ten chapters. Holding the accelerator takes about 14 minutes 30 seconds. Eight brief camera moves follow the text. Turning, braking or tapping returns the camera to the car. **Explore freely** keeps the original stops and local narration.
 
 **Full film** takes 14 minutes 30 seconds and **Short film** takes 4 minutes 30 seconds. The addresses `/#world/full` and `/#world/short` select a film on landing. The shorter edit cuts across stretches between towns. The address `/#world/ride` starts automatic driving.
 
-The long drive and full film share the paragraphs in `src/data/story.ts`. The short film uses the lines in `src/data/chapters.ts`. The route has 16 side roads including the garage drive. Edit the schedule in `src/world/voyage/storyboard.js`, camera positions in `shots.js` and the driving pace and interruptions in `driven.js`.
+The long drive and full film share the paragraphs in `src/data/story.ts`. The short film uses excerpts of those same captions. Free exploration uses the separate lines in `src/data/chapters.ts`. The route has 16 side roads including the garage drive. Edit the schedule in `src/world/voyage/storyboard.js`, camera positions in `shots.js` and the driving pace and interruptions in `driven.js`.
 
 Press Space or K to pause, J or L to move ten seconds back or forward, and C to change cameras. A mouse over the timeline previews the chapter and time on larger screens. The chapter menu and map both seek within the film. Steering or pressing Escape returns the wheel.
 
-The arrows beside the captions and the `[` and `]` keys let you reread earlier lines. **Back to current** returns to the same shot and preserves a deliberate pause. **Watch the story** offers the last saved film or driving position on this device. Optional spoken narration uses the browser’s speech synthesis and can lengthen a passage while a sentence finishes.
+The arrows beside the captions and the `[` and `]` keys let you reread earlier lines. **Back to current** returns to the same shot and preserves a deliberate pause. **Watch the story** offers the last saved film or driving position on this device. The microphone toggles Ben’s recorded narration. The speaker mutes all sound. Both preferences stay on this device.
+
+The drive and full film stream `public/narration/ben-full.m4a`. The short film streams `ben-short.m4a`. Each track already includes pauses for the scenery. Check the voice against both edits after a script or timing change. The short cut uses chapter-relative times and zero-based caption and sentence numbers in `excerpts`. The intervals in `reader.js` tell the background mix when to make room for the voice.
 
 To check the movie on a local GPU, set `QA_NATIVE=1` when running `npm run test:voyage`. By default the test uses software rendering, like the other driving checks.
 

@@ -148,7 +148,7 @@ with K.on(BX, NY):
         [bx(.1, 1.1, .1, (s * 2.1, -4.55, z), 'graph') for s in (1, -1) for z in (2.6, 4.0)]
         with K.part('garage', 0, -4.02, 0): shutter()
     K.act('garage', 'keys', when='ring', wait=OPEN, keys=[{'t': 0, 'at': (0, 0, 0), 'show': 1}, {'t': 1.1, 'at': (0, .4, 2.1), 'show': 1}, {'t': 1.12, 'at': (0, .4, 2.1), 'show': 0}]); K.act('inside', 'keys', when='ring', wait=OPEN, keys=[{'t': 0, 'light': 0}, {'t': .9, 'light': 1}])
-    K.act('sales', 'count', start=0, end=1040000, seconds=2.3, when='ring', wait=COUNT, before='$'); K.act('board', 'free', reach=1)
+    K.act('sales', 'count', start=0, end=1000000, seconds=2.3, when='ring', wait=COUNT, before='$'); K.act('board', 'free', reach=1)
     with K.at(6.75, -6.6, .04):                                # a place in the shade: the salesman can sit down now
         K.cyl(.05, 2.5, at=(.55, .35, 0), col='paper', n=8, b=0); wall(-.1, 0, 2.6, 1.7, 1)
         for i in range(10): a, b = i * math.tau / 10, (i + 1) * math.tau / 10; K.mesh([(.55, .35, 2.95), (.55 + 1.5 * math.cos(a), .35 + 1.5 * math.sin(a), 2.32), (.55 + 1.5 * math.cos(b), .35 + 1.5 * math.sin(b), 2.32), (.55 + 1.5 * math.cos(b), .35 + 1.5 * math.sin(b), 2.14), (.55 + 1.5 * math.cos(a), .35 + 1.5 * math.sin(a), 2.14)], [(0, 1, 2), (1, 4, 3, 2)], col='duck' if i % 2 else 'paper', m='cloth')

@@ -43,7 +43,7 @@ export function guidedDrive() {
     },
     // Called ahead of the physics update. Only a forward speed limit is
     // returned. There is no throttle or steering command from the camera.
-    step(t, dt, { s, on, velocity, detour, brake, steer, waiting, calm }) {
+    step(t, dt, { s, on, velocity, detour, brake, steer, calm }) {
       const sample = full.sample(t);
       const needed = progress(t);
       const here = on && s >= needed - LEAD;
@@ -51,14 +51,10 @@ export function guidedDrive() {
       const rolling = here && (velocity > 0.08 || t < 1.6);
       const reading = rolling || summit || detour;
       const next = Math.min(full.duration, t + dt);
-      const blocking = waiting(next);
-      let to = t;
-      if (!blocking) {
-        // Finish a thought while parked, then leave space for the place.
-        // A cue left behind is never popped from a queue or shortened.
-        if (reading) to = next;
-        else if (sample.cue) to = Math.max(t, Math.min(next, sample.cue.end - 0.00001));
-      }
+      // Finish the current caption and its recorded voice before waiting
+      // for a driver who stopped or left the road.
+      let to = reading ? next : t;
+      if (!reading && sample.cue) to = Math.max(t, Math.min(next, sample.cue.end - 0.00001));
       const touching = Math.abs(steer) > 0.12 || brake > 0.05;
       for (const m of moments) {
         if (t < m.from && to >= m.from && (!on || s < m.s - LEAD)) {
@@ -76,7 +72,7 @@ export function guidedDrive() {
       // Ease a little ahead of changes of speed. When rejoining from far
       // behind, let the regular road and tyre limits decide the speed.
       const limit = !on || detour ? null : clamp(
-        (blocking ? 0 : (ahead - desired) / 0.8) + (desired - s) * 0.78,
+        (ahead - desired) / 0.8 + (desired - s) * 0.78,
         0, 12,
       );
       return { time: to, limit, shot: current };

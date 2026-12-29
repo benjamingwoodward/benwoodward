@@ -62,6 +62,9 @@ void main(){
   vec3 tangent=abs(n.y)>.8||abs(n.z)>.8&&size.x>size.y?vec3(1.,0.,0.):vec3(0.,1.,0.);
   tangent=normalize(tangent-dot(n,tangent)*n);
   vCoat=vec2(dot(tangent,position*size),dot(cross(n,tangent),position*size));
+  // On a curved wall the circumferential dot product approaches zero.
+  // Unwrap those strokes along the arc. Other meshes use the default zero UV.
+  if(uv.x>=1.) vCoat=vec2(uv.y*size.y,(uv.x-1.)*size.x);
   vP=risen((at*vec4(surface,1.)).xyz,1.);
   vN=normalize(axes*(n/size));
   vWay=normalize(axes*(tangent/size));
@@ -96,13 +99,30 @@ function gable() {
   p.closePath();
   return new T.ExtrudeGeometry(p, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
 }
+// Larger curved buildings need a round silhouette even when the camera
+// passes close to the cornice. Share each profile across the whole site.
+const lathe = points => new T.LatheGeometry(points.map(([r, h]) => new T.Vector2(r, h)), 24);
 const unit = {
   block: new T.BoxGeometry(),
   pole: new T.CylinderGeometry(1, 1, 1, 8),
+  drum: new T.CylinderGeometry(1, 1, 1, 24),
+  dome: new T.SphereGeometry(1, 24, 9, 0, Math.PI * 2, 0, Math.PI / 2),
+  cooling: lathe([[1, 0], [.835, .15], [.704, .3], [.609, .48], [.551, .64],
+    [.542, .74], [.552, .84], [.59, .94], [.626, 1], [.58, 1], [.49, .82], [.5, .64]]),
   sphere: new T.IcosahedronGeometry(1, 0),
   roof: gable(),
   portrait: headMesh(),
 };
+const curved = ['cooling', 'drum', 'dome'];
+for (const shape of curved) {
+  const { uv, position } = unit[shape].attributes;
+  for (let i = 0; i < uv.count; i++) {
+    // Start at 1 so the seam can be distinguished from untextured pieces.
+    const along = 1 + uv.getX(i) * Math.PI * 2;
+    const up = shape === 'dome' ? uv.getY(i) * Math.PI / 2 : position.getY(i);
+    uv.setXY(i, along, up);
+  }
+}
 // Hair and clothes are lit across the curve, the masonry and leaves
 // across facets. Only the moving batches pay for the extra rings.
 const softUnit = { ...unit, sphere: new T.SphereGeometry(1, 10, 7), pole: new T.CylinderGeometry(1, 1, 1, 10, 3) };
@@ -126,6 +146,7 @@ function batch(parts, shape, material, moving, bounds, lights, phone) {
     geometry = new T.BufferGeometry();
   geometry.setAttribute('position', src.attributes.position);
   geometry.setAttribute('normal', src.attributes.normal);
+  if (curved.includes(shape)) geometry.setAttribute('uv', src.attributes.uv);
   if (src.index) geometry.setIndex(src.index);
   geometry.setAttribute('pigment', new T.InstancedBufferAttribute(pigment, 4, true));
   geometry.setAttribute('light', new T.InstancedBufferAttribute(light, 4, true));
@@ -342,7 +363,9 @@ const movingRange = (phone) => (phone ? 37 : 73);
 // Keep small fittings in a close-up on both devices, then release them
 // together once the entire counter is smaller than a street window.
 export const CLOSE = 3;
+export const SKYLINE = 4;
 function viewingRange(shape, area, c, importance, moving, phone) {
+  if (importance === SKYLINE) return phone ? 126 : 180;
   if (importance === CLOSE) return phone ? 11 : 23;
   const mat = Array.isArray(c) ? c[1] : MAT.plain;
   if (moving) {
@@ -449,6 +472,9 @@ export function block(ctx, name, build, reach = 5) {
   function pole(x, y, z, r, h, c, rx = 0, ry = 0, rz = 0) {
     add('pole', matrix(x, y, z, rx, ry, rz, r, h, r), c, 2 * r * Math.max(h, 2 * r));
   }
+  function round(shape, x, y, z, r, h, c) {
+    add(shape, matrix(x, y, z, 0, 0, 0, r, h, r), c, 2 * r * Math.max(h, 2 * r));
+  }
   // A flared or tapered elliptical profile for sleeves, shoes and hems.
   function turn(x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) {
     add(phone ? 'sphere' : 'pole', matrix(x, y, z, rx, ry, rz, w, h, d), [c, 19, 0], 2 * w * h);
@@ -487,7 +513,7 @@ export function block(ctx, name, build, reach = 5) {
   function label(text, serif) {
     return 32 + material.userData.letter(text, serif);
   }
-  const k = { at, grade, shade, point, hinge, solid, box, ball, pole, turn, portrait, ridge, beam, line, random, label, gleam };
+  const k = { at, grade, shade, point, hinge, solid, box, ball, pole, round, turn, portrait, ridge, beam, line, random, label, gleam };
   build(k);
   const batches = [];
   const p = center.getCenter(new T.Vector3()),
@@ -519,7 +545,8 @@ export function block(ctx, name, build, reach = 5) {
     }
   if (!batches.length) return;
   const horizon = Math.max(...batches.map((b) => b.horizon)) + 2;
-  const motion = movingRange(phone) + 1;
+  // A swinging load on the quay is visible for as long as its crane.
+  const motion = Math.max(movingRange(phone), ...batches.filter(b => b.mesh.userData.moves).map(b => b.horizon)) + 1;
   const axis = phone ? new T.Vector3() : null;
   let sleeping = false;
   ctx.blocks.push((frame) => {

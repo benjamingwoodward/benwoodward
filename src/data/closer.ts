@@ -45,33 +45,35 @@ const plan: Partial<Record<ChapterId, Plan[]>> = {
   workshop: [
     { photo: "drawing", says: ["I suspect most"] },
     { photo: "warning" },
-    { photo: "wooden-car", says: ["Eventually I began"] },
+    { photo: "wooden-car", says: ["I built a wooden car"] },
     { photo: "welding", says: ["I learned to weld"] },
-    { photo: "robot-arm", says: ["By fifteen"] },
+    { photo: "robot-arm", says: ["I could close", "I wanted to open", "That’s why"] },
     { photo: "electric-car" },
-    { photo: "seismometer" },
+    { photo: "seismometer", says: ["Each time I got", "At fifteen"] },
   ],
   market: [
-    { plate: "backpack", says: ["My earliest", "It helped"] },
-    { plate: "depot", says: ["At fifteen", "I won my first"] },
+    { plate: "backpack", says: ["Until then"] },
+    { says: ["The reactor", "I’d planned", "So I typed"] },
+    { plate: "depot", says: ["That’s how I got", "I opened", "I won my first"] },
+    { says: ["I taught myself", "Then I got", "Somewhere along"] },
   ],
   arctic: [
     { photo: "reindeer", says: ["At nineteen"] },
-    { photo: "snow", says: ["I learned Finnish", "In winter"] },
+    { photo: "snow", says: ["I learned Finnish", "For a while", "In winter"] },
     { photo: "tampere", numbers: [0, 1] },
     { photo: "rollerblades", says: ["I went there"] },
     { photo: "temple", says: ["I came home"] },
   ],
   mountains: [
-    { plate: "track", says: ["I decided to find", "I found"] },
-    { photo: "marathon", says: ["Now I’m training"], numbers: [0, 1, 2] },
+    { plate: "track", says: ["I decided to see", "I found"] },
+    { photo: "marathon", says: ["I’m working toward", "I am training"], numbers: [0, 1, 2] },
   ],
   crossroads: [
     { list: ["Study finance", "Work in investment", "Move into"], says: ["When I came home", "I had a 4.0", "I deferred both"] },
     { photo: "pureflow", says: ["At night", "It turned"] },
   ],
   desert: [
-    { plate: "street", says: ["I went to Texas", "I figured"] },
+    { plate: "street", says: ["I went to Texas", "With my online store", "In Texas", "I could ask"] },
     { plate: "garage", says: ["I built an AI", "I followed up"], numbers: [0] },
     { plate: "phone", says: ["Back in Utah", "That became Valum"] },
   ],
@@ -81,9 +83,9 @@ const plan: Partial<Record<ChapterId, Plan[]>> = {
   ],
   city: [
     { plate: "city", says: ["At twenty-two", "I wanted to be in"] },
-    { plate: "hall", says: ["I started with"], numbers: [0] },
+    { plate: "hall", says: ["I rebuilt the process"], numbers: [0] },
     { plate: "towers", numbers: [1] },
-    { plate: "shop", says: ["Today, I’m GM"], links: true },
+    { plate: "shop", says: ["Today I’m GM"], links: true },
   ],
   // at the observatory the drive ends, with words of its own
 };

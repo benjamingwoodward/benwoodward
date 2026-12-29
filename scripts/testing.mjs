@@ -125,6 +125,7 @@ export const { redirects } = JSON.parse(await readFile("vercel.json", "utf8"));
 const moves = adapter("@vercel/routing-utils").getTransformedRoutes({ redirects }).routes.map(({ src, headers }) => [new RegExp(src), headers.Location]);
 
 const types = {
+  ".m4a": "audio/mp4", ".mp3": "audio/mpeg",
   ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".xml": "application/xml", ".txt": "text/plain",
   ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
 };
@@ -156,6 +157,19 @@ export async function serveSite(server, fails = () => false) {
     if (move) return response.writeHead(308, { Location: pathname.replace(move[0], move[1]) }).end();
     const file = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
     const data = fails(pathname) ? null : await readFile(join(output, "static", file)).catch(() => null);
+    // Media elements use byte ranges to seek, including on a local build.
+    if (data && extname(file) === ".m4a") {
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+      response.setHeader("Accept-Ranges", "bytes");
+      if (range) {
+        const first = Number(range[1]), last = Math.min(Number(range[2] || data.length - 1), data.length - 1);
+        if (first > last) return response.writeHead(416, { "Content-Range": "bytes */" + data.length }).end();
+        return response.writeHead(206, {
+          "Content-Range": `bytes ${first}-${last}/${data.length}`, "Content-Length": last - first + 1, "Content-Type": types[".m4a"],
+        }).end(data.subarray(first, last + 1));
+      }
+      response.setHeader("Content-Length", data.length);
+    }
     if (data) response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(data);
     else await server(request, response, pathname);
   });

@@ -146,7 +146,10 @@ export async function start(section, { strict = true, light: frugal = false } = 
   function change() {
     wait();
     if (!island) return;
-    if (!screen.visible) park();
+    if (!screen.visible) {
+      visit.movie.suspend();
+      park();
+    }
     island.resize(screen);
     run();
     if (frame) draw(0);                                // a new size empties the canvas, and so does the way back from the story. So fill it at once

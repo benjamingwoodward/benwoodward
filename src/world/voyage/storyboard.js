@@ -2,8 +2,9 @@
 // The article remains the only source of the full screenplay. No "catch-up" queue can
 // discard text when the car enters another district.
 import { story } from '../../data/story.ts';
-import { chapters, START, detour } from '../../data/chapters.ts';
+import { chapters, START, detour, firstSearch } from '../../data/chapters.ts';
 import { distance } from '../route.js';
+import { spoken } from './reader.js';
 
 export const distances = [START, ...chapters.slice(1).map((p) => p.from), chapters.at(-1).s];
 const seconds = [90, 75, 50, 100, 85, 95, 80, 95, 100, 100];
@@ -107,7 +108,7 @@ const shortDirections = [
   ],
   [
     // Let the conversation at the door play first. The garage counter
-    // reaches $1.04M 8.3 seconds after arrival, during the closing line.
+    // reaches $1M 8.3 seconds after arrival, during the closing line.
     [14, 872],
     [25, 872],
   ],
@@ -131,6 +132,76 @@ const shortDirections = [
   ],
 ];
 
+// The actors and the car have their own clocks. Keep these lines on their
+// marks (seconds into the chapter), fitting the intervening prose by ear.
+const cutaways = [
+  { chapter: 'workshop', id: 'drawing', at: 20.47, words: 'I was occasionally a little vague', seconds: 5 },
+  { chapter: 'workshop', id: 'reactor', at: 67.62, words: 'thorium reactor' },
+  { chapter: 'market', id: 'search', at: 17.48, words: firstSearch },
+  { chapter: 'arctic', id: 'walk', at: 51.97, words: 'a young woman in Rovaniemi', seconds: 8 },
+  { chapter: 'mountains', id: 'gate', at: 32.32, words: 'It was pouring rain', seconds: 8 },
+  { chapter: 'hackathon', id: 'diary', at: 24.7, words: 'An appointment on Tuesday', seconds: 5 },
+  { chapter: 'city', id: 'bookshop', at: 49.56, words: 'The bank will be in touch', seconds: 5 },
+  { chapter: 'observatory', id: 'ferry', at: 92.2, words: 'I owe a great deal to two people who did.' },
+];
+
+// The short film uses takes from the same recording. Each entry is a
+// start in chapter seconds, the local caption in the long cut, and,
+// for a tighter edit, a single sentence from that caption (zero based).
+// Free exploration has its own shorter, location-triggered lines.
+const excerpts = {
+  harbor:      [[.35, 0], [8.55, 5], [16.4, 8, 0], [20.65, 9]],
+  workshop:    [[.2, 4], [5.65, 5], [8.7, 6], [10.6, 9], [15.4, 10]],
+  market:      [[.12, 1, 1], [4.88, 2], [8.95, 4]],
+  arctic:      [[.3, 0], [5.45, 1], [8.45, 2], [14.1, 6], [21.3, 7], [25.45, 8], [30, 9], [34.05, 10]],
+  mountains:   [[.15, 0, 0], [3.7, 2], [10.3, 3], [18.25, 4], [21.12, 5]],
+  crossroads:  [[.3, 0], [10.05, 4, 0], [13.95, 5, 1], [19.6, 6], [24.4, 7, 2]],
+  desert:      [[.4, 0], [4.3, 1], [10.35, 2], [14.45, 4], [20.55, 5]],
+  hackathon:   [[.3, 2], [4.95, 5], [11.45, 6], [16.5, 7], [22.65, 8], [28.65, 9]],
+  city:        [[.45, 0], [6.5, 2], [13.1, 3], [19.45, 10]],
+  observatory: [[.2, 0], [2.94, 4], [9.98, 5, 1], [14.89, 6], [20.9, 7], [23.3, 9], [25.93, 10], [31.11, 11], [35, 12]],
+};
+
+function abridge(cues, { id, start, index, duration }) {
+  const source = full.cues.filter(c => c.index === index);
+  const edit = excerpts[id];
+  for (const [i, [at, n, sentence]] of edit.entries()) {
+    const cue = source[n];
+    const text = sentence == null ? cue.text : cue.text.match(/.+?[.?!](?: |$)/g)[sentence].trim();
+    const end = start + (edit[i + 1]?.[0] ?? duration - .12);
+    cues.push({ ...cue, text, from: start + at, end });
+  }
+}
+
+function schedule(cues, paragraphs, { id, start, duration, index }) {
+  const cards = paragraphs.flatMap((line, p) =>
+    divide(line).map((text) => ({
+      text,
+      p,
+      weight: spoken(text).split(' ').length + 2.2 + (/[.?!]$/.test(text) ? 1 : 0),
+    })),
+  );
+  const marks = [[0, 1.6]];
+  for (const shot of cutaways) {
+    if (shot.chapter !== id) continue;
+    const n = cards.findIndex(c => c.text.includes(shot.words));
+    if (n <= marks.at(-1)[0]) throw new Error(`Missing or out-of-order caption for ${shot.id}`);
+    marks.push([n, shot.at]);
+  }
+  marks.push([cards.length, duration - (id === 'observatory' ? 0 : 1.4)]);
+  for (let k = 1; k < marks.length; k++) {
+    const [a, from] = marks[k - 1], [b, to] = marks[k];
+    const lines = cards.slice(a, b);
+    const total = lines.reduce((sum, c) => sum + c.weight, 0);
+    let time = start + from;
+    for (const card of lines) {
+      const end = card === lines.at(-1) ? start + to : time + (to - from) * card.weight / total;
+      cues.push({ text: card.text, from: time, end, index, paragraph: card.p });
+      time = end;
+    }
+  }
+}
+
 function makeTimeline(short) {
   const parts = [],
     cues = [];
@@ -139,29 +210,15 @@ function makeTimeline(short) {
     const duration = (short ? quick : seconds)[i],
       from = distances[i],
       to = distances[i + 1];
-    const lines = short ? chapters[i].beats.filter((b) => !b.aside).map((b) => b.text) : paragraphs;
-    const cards = lines.flatMap((line, p) =>
-      divide(line).map((text) => ({
-        text,
-        p,
-        weight: text.split(' ').length + 2.2 + (/[.?!]$/.test(text) ? 1 : 0),
-      })),
-    );
-    const total = cards.reduce((v, c) => v + c.weight, 0);
-    const opening = short ? 0.4 : 1.6,
-      tail = short ? 0.45 : i === 9 ? 4 : 1.4;
-    let time = start + opening;
+    const chapter = { id, start, duration, index: i };
+    if (short) abridge(cues, chapter);
+    else schedule(cues, paragraphs, chapter);
     const ringS = chapters[i].s;
     const path = short ? shortDirections[i].map(([t, s]) => {
       if (i === 7 && s >= 1051 && s <= 1065) return [t, detour.at + (s - 1056)];
       return [t, s === [98, 174, 246, 448, 571, 718, 872, 1084, 1206, 1342][i] ? ringS : distance(s)];
     }) : directions(i, ringS);
     const anchors = [[start, from], ...path.map(([t, s]) => [start + t, s])];
-    for (const card of cards) {
-      const end = time + (card.weight * (duration - opening - tail)) / total;
-      cues.push({ text: card.text, from: time, end, index: i, paragraph: card.p });
-      time = end;
-    }
     if (anchors.at(-1)[0] < start + duration) anchors.push([start + duration, to]);
     const ring = anchors.find(([, s]) => s === chapters[i].s)[0];
     const leave = anchors.findLast(([, s]) => s === chapters[i].s)[0];
@@ -189,8 +246,6 @@ function makeTimeline(short) {
     parts.push({ id, title, stamp, index: i, from, to, start, duration, anchors, ring, actionAt, leave, exit, edits });
     start += duration;
   });
-  // The last thought stays in view for the whole of the last shot.
-  if (!short) cues.at(-1).end = start;
   const cuts = parts.flatMap(p => p.edits.map(e => e.at));
   function sample(elapsed) {
     const part = parts.findLast((c) => elapsed >= c.start) ?? parts[0];
@@ -231,12 +286,21 @@ function makeTimeline(short) {
 export const full = makeTimeline(false),
   short = makeTimeline(true);
 
-// Cues, not road crossings, own the six camera moments. The diary sentence
-// begins partway through a caption. Its first clause gets its own breath.
-export const moments = [
-  ['drawing', 12, 5], ['walk', 29, 8], ['gate', 36, 8],
-  ['diary', 62, 5, 5.76], ['bookshop', 77, 5], ['ferry', 93, 8],
-].map(([id, index, seconds, offset = 0]) => {
-  const cue = full.cues[index], from = cue.from + offset;
-  return { id, cue, from, end: Math.min(full.duration, from + seconds), s: full.sample(from).s };
-});
+// Anchor the camera to the words. Reflowing an early paragraph mustn't
+// silently move the rest of the film's close-ups onto different sentences.
+function moment(film, { id, chapter, words, seconds }, offset = 0) {
+  const cue = film.cues.find(c => film.parts[c.index].id === chapter && c.text.includes(words));
+  if (!cue) throw new Error(`Missing caption for ${id}`);
+  const from = cue.from + offset;
+  const part = film.parts[cue.index];
+  // Come back outside in time to see the first parcel land in the car.
+  const end = id === 'search' ? Math.min(cue.end, part.ring + (film === short ? 1.95 : .3))
+    : seconds == null ? part.start + part.duration : Math.min(film.duration, from + seconds);
+  return { id, cue, from, end, s: film.sample(from).s };
+}
+
+export const moments = cutaways.map(shot => moment(full, shot));
+export const fullSearch = moments.find(m => m.id === 'search');
+export const fullReactor = moments.find(m => m.id === 'reactor');
+export const shortSearch = moment(short, cutaways.find(m => m.id === 'search'));
+export const shortReactor = moment(short, cutaways.find(m => m.id === 'reactor'));

@@ -17,7 +17,7 @@ const NEXT = .16;                                      // seconds from one phone
 const NEAREST = [6, 7, 4, 5, 2, 3, 0, 1], OWN = 8;     // the houses in the order in which their phones begin, and the one with the garage
 const BEATS = ['rr......rr......', '....rr......rr..', '..rr......rr....', '......rr......rr', 'rr..rr..rr..rr..'];                                             // as in ../sound/texas.js
 const SCALE = [0, 4, 7, 9, 12, 16, 19, 24];            // half tones: every door is a note higher
-const SUM = 1040000, RUNS = 2.3;
+const SUM = 1000000, RUNS = 2.3;
 const LEAVES = roadMeter(877.5), ENDS = roadMeter(941), AHEAD = 30;          // road meters where the orange light sets out and where it goes out, and how far it runs ahead of the car
 const BARS = 13, CALM = 7;                             // lines of the voice. Seconds between two calls, once everything has been said
 const HEARS = 44, BOOTH = 17, STAYS = 4.4;             // meters: the horn, the phone that begins to ring when a car comes, and who stops beside it

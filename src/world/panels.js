@@ -76,7 +76,7 @@ export function makePanels({ stage, look, phone, frugal }) {
 
   const add = ({ place, panels }) => {
     for (const panel of panels) {
-      const sign = signFor(place.name, panel.id);
+      const sign = panel.sign ?? signFor(place.name, panel.id);
       if (sign) list.push({ sign, panel, place, moves: place.alone, asked: false, mesh: null, since: 0, shown: null });
     }
   };
@@ -112,7 +112,10 @@ export function makePanels({ stage, look, phone, frugal }) {
       return one.texture = texture;
     }
     await Promise.all(FONTS.map(font => document.fonts.load(font)));
-    const fine = sign.pixels ? Math.min(sign.pixels * density / SHARP / w, density) : density;
+    // A laptop seen from a hand's length fills much more of the frame
+    // than an outdoor sign. Keep its text legible even on a phone.
+    const fine = sign.closeUp ? (frugal ? 480 : 800) / w
+      : sign.pixels ? Math.min(sign.pixels * density / SHARP / w, density) : density;
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * fine), height: Math.round(h * fine) });
     one.pen = canvas.getContext('2d');
     redraw(one);
@@ -138,6 +141,7 @@ export function makePanels({ stage, look, phone, frugal }) {
   }
 
   return {
+    add,
     /** The signs up to `reach` meters around this place load as well, because somebody will see them before the car is there. */
     expect({ x, z }, reach) { soon = { x, z, reach }; },
     /** For toys: a board with words shows something else for a while. guest: { show(now), draw(pen, w, h, shown) } as in signs.js, what is missing there stays as it is. Null: everything as usual. */

@@ -16,7 +16,7 @@ import { openSite } from './island.mjs';
 const road = makeRoad(JSON.parse(readFileSync(new URL('../public/world/island.json', import.meta.url))));
 const films = { full, short };
 
-test('Each paragraph survives the drive, word for word and in order', () => {
+test('The drive preserves every paragraph and the short film uses ordered excerpts from the recording', () => {
   assert.equal(full.duration, 870);
   assert.equal(short.duration, 270);
   for (const [mode, film] of Object.entries(films)) {
@@ -25,17 +25,19 @@ test('Each paragraph survives the drive, word for word and in order', () => {
       story.map((s) => s.id),
     );
     for (const { index: i, start, duration } of film.parts) {
-      const lines = mode === 'full' ? story[i].paragraphs : chapters[i].beats.filter((b) => !b.aside).map((b) => b.text);
       const cues = film.cues.filter((c) => c.index === i);
-      assert.deepEqual(cues.map((c) => c.text).join(' '), lines.join(' '));
-      for (const [p, line] of lines.entries()) {
-        assert.equal(
-          cues
-            .filter((c) => c.paragraph === p)
-            .map((c) => c.text)
-            .join(' '),
-          line,
-        );
+      assert.ok(cues.length);
+      if (mode === 'full') {
+        for (const [p, line] of story[i].paragraphs.entries()) {
+          assert.equal(cues.filter(c => c.paragraph === p).map(c => c.text).join(' '), line);
+        }
+      } else {
+        let source = story[i].paragraphs.join(' ');
+        for (const { text } of cues) {
+          const at = source.indexOf(text);
+          assert.ok(at >= 0, text);
+          source = source.slice(at + text.length);
+        }
       }
       let last = start;
       for (const c of cues) {
@@ -98,19 +100,21 @@ test('Every camera and both drives stay on the island, including the missed exit
   }
 });
 
-test('All six cutaways follow their sentence, leave the car free and yield to the first input', () => {
+test('All cutaways follow their sentence, leave the car free and yield to the first input', () => {
   assert.equal(road.length, 3900);
-  assert.equal(full.cues.length, 94);
+  assert.equal(full.cues.length, 107);
   assert.equal(full.parts[5].start - full.parts[2].start, 235);
   assert.equal(full.parts[5].from - full.parts[2].from, 993);
-  assert.equal(moments.length, 6);
-  const walk = moments[1];
+  assert.deepEqual(moments.map(m => m.id), ['drawing', 'reactor', 'search', 'walk', 'gate', 'diary', 'bookshop', 'ferry']);
+  assert.deepEqual(moments.map(m => Math.round(m.from * 100)), [11047, 15762, 18248, 26697, 34732, 59970, 71956, 86220]);
+  assert.equal(moments.at(-1).end, full.duration);
+  const walk = moments.find(m => m.id === 'walk');
   assert.ok(Math.abs(walk.s - 1193) < .2);
   assert.ok(Math.abs(full.sample(walk.end).s - 1207) < .2);
   for (const m of moments) {
     for (const input of ['steer', 'brake', 'tap', 'hold', 'calm']) {
       const g = guidedDrive();
-      const options = { s: m.s, on: true, velocity: 2, steer: 0, brake: 0, waiting: () => false, calm: input === 'calm' };
+      const options = { s: m.s, on: true, velocity: 2, steer: 0, brake: 0, calm: input === 'calm' };
       const start = g.step(m.from - .01, .02, options);
       assert.equal(start.shot, input === 'calm' ? null : m);
       assert.equal(full.sample(start.time).cue, m.cue);
@@ -130,7 +134,7 @@ test('A slower drive and a detour keep every sentence, with time for speech to f
   let time = 0, s = 3, velocity = 0;
   for (let step = 0; step < 25000 && time < full.duration; step++) {
     const off = step > 2000 && step < 2200;
-    const result = guide.step(time, .1, { s, velocity, on: !off, steer: 0, brake: 0, waiting: () => false });
+    const result = guide.step(time, .1, { s, velocity, on: !off, steer: 0, brake: 0 });
     time = result.time;
     const { cue } = full.sample(time);
     if (cue && cue !== cues.at(-1)) cues.push(cue);
@@ -142,8 +146,11 @@ test('A slower drive and a detour keep every sentence, with time for speech to f
   assert.deepEqual(cues, full.cues);
   assert.deepEqual(shots, moments);
   const at = full.cues[6].end - .01;
-  const waiting = guide.step(at, .1, { s: progress(at), velocity: 3, on: true, waiting: () => true });
-  assert.equal(waiting.time, at);
+  const stopped = { s: progress(at), velocity: 0, on: true };
+  const waiting = guide.step(at, .1, stopped);
+  assert.equal(full.sample(waiting.time).cue, full.cues[6]);
+  assert.equal(guide.step(waiting.time, .1, stopped).time, waiting.time);
+  assert.equal(full.sample(guide.step(waiting.time, .1, { ...stopped, velocity: 3 }).time).cue, full.cues[7]);
 });
 
 // Use the real fragment and history machinery. The harness holds animation
@@ -583,11 +590,17 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
       await page.keyboard.down('ArrowUp');
       await step(.9);
       assert.equal(await ask(({ visit }) => visit.movie.moment), m.id);
+      const steering = () => ask(({ island }) => island.car.steer);
+      const initial = await steering();
       await page.keyboard.down('ArrowLeft');
       await step(.1);
       assert.equal(await ask(({ visit }) => visit.movie.moment), null);
-      assert.ok(await ask(({ island }) => island.car.steer < 0));
+      // A tap moves the car left within its lane. On a tight right bend
+      // this reduces the steering angle before a sustained press takes over.
+      assert.ok(await steering() < initial - .04, `${m.id}: wheels respond immediately to left input`);
       assert.equal(await page.locator('.hud .beat .line').textContent(), m.cue.text);
+      await step(1.2);
+      assert.ok(await steering() < 0, `${m.id}: holding left overrides lane guidance`);
       await page.keyboard.up('ArrowLeft');
       await page.keyboard.up('ArrowUp');
       await step(.3);
@@ -649,6 +662,85 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await checkFarewell(session, [[1280, 800], [640, 510], [320, 568], [768, 1024]]);
     assert.deepEqual(session.problems, []);
     await session.close();
+  } finally {
+    await site.close();
+  }
+});
+
+test('The recorded voice follows both edits, the wheel, mute and the map', async (t) => {
+  const site = await openSite();
+  try {
+    const requests = [];
+    const { page, ask, pass, problems } = await site.open({
+      prepare(page) {
+        page.on('request', r => {
+          if (r.url().includes('/narration/')) requests.push(new URL(r.url()).pathname);
+        });
+        return page.addInitScript(() => {
+          localStorage.setItem('island-sound', 'off');
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function () {
+            if (this.src.includes('/narration/')) window.voice = this;
+            return play.call(this);
+          };
+        });
+      },
+    });
+    const click = name => page.locator('.projection [data-show=' + name + ']:visible').evaluate(el => el.click());
+    const paused = () => page.evaluate(() => window.voice.paused);
+    const ready = async (mode, at) => {
+      await page.waitForFunction(({ mode, at }) => {
+        const a = window.voice;
+        return a?.currentSrc.endsWith('/ben-' + mode + '.m4a') && !a.paused && !a.seeking &&
+          a.readyState >= 3 && a.currentTime >= at && a.currentTime < at + 1;
+      }, { mode, at }, { polling: 20, timeout: 10000 });
+      assert.ok(Math.abs(await page.evaluate(() => window.voice.duration) - films[mode].duration) < .1);
+    };
+    await click('full');
+    await pass(.2, { blind: true });
+    assert.deepEqual(requests, [], 'a muted visit loads no voice tracks');
+    if (await page.locator('[data-show=voice]').isHidden()) {
+      t.skip('Browser has no AAC decoder');
+      return;
+    }
+    await click('sound');
+    await ready('full', 0);
+    const first = await page.evaluate(() => window.voice.currentTime);
+    await page.waitForFunction(t => window.voice.currentTime > t + .1, first, { polling: 30, timeout: 4000 });
+    await click('play');
+    assert.ok(await paused());
+    await ask(({ visit }) => visit.movie.seek(157.62));
+    assert.ok(await paused());
+    await click('play');
+    await ready('full', 157.62);
+    await click('speed');
+    assert.equal(await page.evaluate(() => window.voice.playbackRate), 1.25);
+    await click('voice');
+    assert.ok(await paused());
+    assert.equal(await ask(({ sound }) => sound.playing), true, 'the microphone leaves ambience playing');
+    await click('voice');
+    await ready('full', 157.62);
+    await click('sound');
+    assert.ok(await paused());
+    await click('sound');
+    await ready('full', 157.62);
+    await ask(({ visit }) => visit.movie.cover(true));
+    assert.ok(await paused());
+    await ask(({ visit }) => visit.movie.cover(false));
+    await pass(.1, { blind: true });
+    await ready('full', 157.62);
+    await click('drive');
+    assert.ok(await ask(({ visit }) => visit.movie.guided));
+    assert.equal(await page.evaluate(() => window.voice.playbackRate), 1);
+    await ready('full', 157.62);
+    await ask(({ visit }) => visit.movie.leave(false));
+    assert.ok(await paused());
+    await ask(({ visit }) => visit.movie.start('short', 166.55));
+    await ready('short', 166.55);
+    await ask(({ visit }) => visit.movie.leave(false));
+    assert.ok(await paused());
+    assert.deepEqual([...new Set(requests)], ['/narration/ben-full.m4a', '/narration/ben-short.m4a']);
+    assert.deepEqual(problems, []);
   } finally {
     await site.close();
   }

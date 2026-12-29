@@ -12,6 +12,8 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 // Road metre, offset and angle of each workbench. Both the model
 // and its close-ups use the same local frame.
 export const benches = { arm: [588, -6.65, -.596], plane: [671, -6.4, -.582], exchange: [2482, -7.84, -.653] };
+// The power station stands on its own quay below the workshop road.
+export const reactor = { s: 699, side: -34, yaw: -.1, deck: 4.2 };
 export const switchboard = { s: 2631.85, setback: 1.508 };
 export const shelter = [2725, -5.921, 1.293 - Math.PI / 2];
 export const shelterPad = { width: 5.573, depth: 2.687 };
@@ -52,6 +54,10 @@ const windows = [
  */
 export function glancesAlong(road, chapters) {
   const cards = [], glances = chapters.flatMap(({ glances = [] }) => glances), alone = chapters.filter(({ s }) => !glances.some(({ from, to }) => from < s && to > s - 30));
+  if (road.length >= 3900) {
+    const { x, z } = road.at(reactor.s, reactor.side);
+    glances.push({ from: 678, to: 709, at: [x, reactor.deck + 12, z], much: .38, lens: 54, frame: true });
+  }
   if (road.length >= 3900) for (const [s, side, h] of [...Object.values(stops), ...windows]) {
     const { x, y, z } = road.at(s, side);
     glances.push({ from: s - 24, to: s + 10, at: [x, y + h, z], much: .7, lens: 53, frame: true });

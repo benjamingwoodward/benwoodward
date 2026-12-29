@@ -6,6 +6,7 @@ import { distance, location, starts } from '../world/route.js';
  */
 export type ChapterId = "harbor" | "workshop" | "market" | "arctic" | "mountains" | "crossroads" | "desert" | "hackathon" | "city" | "observatory";
 export type Point = [x: number, y: number, z: number];
+export const firstSearch = "how to make money online fast";
 
 /** What the camera shows while the car stands on the ring: from `eye` to `look`, and the lens is so many degrees high in a picture that is wider than high. */
 export interface View {
@@ -79,9 +80,9 @@ const original: Chapter[] = [
     ],
     beats: [
       { s: 18, text: "I was born in London in 2003. By nineteen, I’d lived in six countries." },
-      { s: 58, text: "I considered myself unusually well acquainted with the world." },
-      { after: 0.3, text: "I’ve become less certain of that with age." },
-      { after: 4.1, text: "My upbringing shielded me from much of what I saw." },
+      { s: 58, text: "Had I been born to the family in the next room, how much of my life would I recognize?" },
+      { after: 0.3, text: "In all six countries, I got to come home to the same two people." },
+      { after: 4.1, text: "My parents had a wonderful habit of taking my ideas seriously." },
     ],
   },
   {
@@ -92,11 +93,9 @@ const original: Chapter[] = [
       { from: 177, to: 201, at: [3, 8.6, -111.5], much: .68, lens: 50 },
     ],
     beats: [
-      { s: 136, text: "As a child I had a few practical questions." },
-      { s: 153, text: "How difficult would it be to build an electric car?", aside: true },
-      { after: 0.2, text: "Could I build a seismometer in my bedroom?" },
-      { after: 3.6, text: "By fifteen, I’d built both, along with several robotic arms and planes." },
-      { s: 193, text: "My parents entertained almost all of my questions.", aside: true },
+      { s: 136, text: "Most of what I’ve taught myself began with a drawing on graph paper." },
+      { after: 0.2, text: "I learned to code to make a robotic arm move." },
+      { after: 3.6, text: "The projects got bigger and more complicated. At fifteen, I was working toward building a thorium reactor." },
     ],
   },
   {
@@ -104,9 +103,11 @@ const original: Chapter[] = [
     view: { eye: [42, 13, -95], look: [56.4, 8.6, -112], lens: 44, then: { eye: [43.5, 9.2, -102.8], look: [54.7, 8.7, -112.2], lens: 44, from: 0.2, to: 1.5 }, tall: { eye: [41, 9.6, -99.5], look: [52.5, 9.6, -112.2], lens: 46 } },
     glances: [{ from: 212, to: 233, at: [39.4, 8.2, -109], much: 0.45 }, { from: 248, to: 264, at: [63.6, 7.6, -101.6], much: 0.6 }, { from: 266, to: 298, at: [84, 27, -73], much: 0.35, lens: 56 }],
     beats: [
-      { s: 225, text: "I was also curious how much candy I could sell at recess." },
-      { after: 2, text: "By fifteen I’d grown an online store to five figures and won my first hackathon." },
-      { after: 8.4, text: "I was fascinated that someone I’d never met would buy something I’d made.", aside: true },
+      { s: 225, text: "In Chile, nobody would hire a fifteen-year-old American." },
+      { after: 0.2, text: `So I searched “${firstSearch}.”` },
+      { after: 3.6, text: "I opened an online store to fund the reactor. It grew to five figures." },
+      { after: 6.2, text: "I won my first hackathon that year." },
+      { after: 8.4, text: "Somewhere along the way, the store had become the project.", aside: true },
     ],
   },
   {
@@ -115,9 +116,9 @@ const original: Chapter[] = [
     glances: [{ from: 346, to: 371, at: [36, 2.4, -25], much: 0.45 }, { from: 392, to: 416, at: [-9, 2.5, 20], much: 0.45 }],
     beats: [
       { s: 320, text: "At nineteen, I went to Finland for two years as a missionary. I learned Finnish and lived on the Arctic Circle." },
-      { s: 372, text: "One young woman walked more than an hour each way through the winter to meet with us." },
-      { after: 0.4, text: "She was going to extraordinary lengths to acquire a faith I’d grown up with." },
-      { s: 474, text: "I wondered how far I’d have gone to find it myself." },
+      { s: 372, text: "There was a young woman in Rovaniemi who used to walk over an hour each way, through the Finnish winter, to meet with us." },
+      { after: 0.4, text: "I’d grown up with the faith she was walking all that way to learn about." },
+      { s: 474, text: "If I’d grown up in her shoes, would I have made that walk? I honestly don’t know." },
     ],
   },
   {
@@ -125,10 +126,10 @@ const original: Chapter[] = [
     view: { eye: [87, 34, -27], look: [65, 12.5, 10], lens: 49, then: { eye: [81.2, 23.3, -6], look: [65.3, 13, 16.6], lens: 42, from: 1, to: 3 } },
     glances: [{ from: 552, to: 596, at: [66, 14.65, 16], much: .67, lens: 54 }],
     beats: [
-      { s: 535, text: "At 22, life was demanding and I was growing complacent." },
-      { after: 0.3, text: "I ran a marathon without training, 52 laps of a half-mile loop in pouring rain and thunder." },
-      { s: 594, text: "Presumably, I could have done it the day before." },
-      { s: 638, text: "Where else had I underestimated myself?" },
+      { s: 535, text: "I’d mistaken the difficulty of my circumstances for a measure of how hard I was actually trying." },
+      { after: 0.3, text: "I ran 52 laps of a half-mile loop in pouring rain and thunder. One thought stayed with me afterward." },
+      { s: 594, text: "I could’ve done that yesterday." },
+      { s: 638, text: "How often do I underestimate myself?" },
     ],
   },
   {
@@ -137,10 +138,10 @@ const original: Chapter[] = [
     glances: [{ from: 744, to: 772, at: [-30, 24.5, 132], much: 0.44 }],
     beats: [
       { s: 672, text: "I studied finance at BYU and planned to go into banking.", hold: 3.4 },
-      { s: 704, text: "I particularly enjoyed valuing companies." },
-      { s: 712, text: "I was curious how intelligent people could disagree so thoroughly about the same business.", aside: true },
-      { after: 2.2, text: "At night I worked on Pureflow, my first software company." },
-      { after: 10.3, text: "It took seconds to improve sales in a spreadsheet. The real thing was proving more difficult." },
+      { s: 704, text: "I loved valuing companies." },
+      { s: 712, text: "Two people could look at the same financial statements and see very different futures.", aside: true },
+      { after: 2.2, text: "At night I was working on Pureflow, my first software company." },
+      { after: 10.3, text: "Going from 2% to 3% took a second in Excel. Persuading fifty percent more people to buy took longer." },
       { s: 757, text: "I deferred two internships to learn how to sell." },
     ],
   },
@@ -148,12 +149,12 @@ const original: Chapter[] = [
     id: "desert", title: "Learning to sell", place: "Desert", years: "Summer 2025", age: "Age 22", from: 828, s: 872, seconds: 10.6,
     view: { eye: [86.8, 27.9, 119.8], look: [67.8, 23.6, 114], lens: 47, then: { eye: [79, 24.6, 122.6], look: [71, 23.7, 114.4], lens: 48, from: 4.5, to: 6.1 }, back: 1.12, tall: { look: [72.2, 23.9, 114.6], then: { look: [73, 23.6, 112.2] } } },
     beats: [
-      { s: 827, text: "I spent a summer selling pest control door to door in Texas." },
-      { s: 849, text: "I wanted to be there when someone decided whether to buy.", aside: true },
+      { s: 827, text: "I went to Texas for the summer to sell pest control door to door." },
+      { s: 849, text: "If somebody left my online store, I could only guess why. In Texas, I could ask.", aside: true },
       { after: 0.4, text: "I kept having variations of the same conversation. How much of it could I teach a computer?" },
       { after: 6.1, text: "I built an AI agent to call homeowners. I closed the sales myself." },
-      { s: 886, text: "In under two weeks, we reached a $1.04M annual run rate." },
-      { s: 908, text: "Back in Utah I continued developing voice AI for businesses at Valum.", aside: true },
+      { s: 886, text: "In under two weeks, we reached an annual run rate of $1M." },
+      { s: 908, text: "Back in Utah, I kept working on voice AI for businesses. That became Valum.", aside: true },
     ],
   },
   {
@@ -166,9 +167,9 @@ const original: Chapter[] = [
     ],
     beats: [
       { missed: 0.1, text: "I saw a billboard for an AI hackathon and entered alone.", hold: 4.2 },
-      { s: 1057, text: "I’d watched my family manage my grandfather’s care. I built MedBook to arrange medical appointments." },
+      { s: 1057, text: "My family spent hours arranging medical care for my grandfather. I built MedBook to book appointments." },
       { after: 1.5, text: "Minutes before the deadline, it stopped working.", hold: 3.5 },
-      { after: 6.1, text: "I fixed it just in time to present last.", hold: 2.7 },
+      { after: 6.1, text: "I got it running again, presented last, and won first place.", hold: 2.7 },
       { after: 9.1, text: "It was my third hackathon win.", hold: 2.6 },
       { s: 1106, text: "Part of the prize was a meeting with the CEO of Redo. I followed up with a proposal." },
     ],
@@ -177,24 +178,24 @@ const original: Chapter[] = [
     id: "city", title: "Redo", place: "City", years: "2025–present", age: "Ages 22 to 23", from: 1160, s: 1206, seconds: 10.4,
     view: { eye: [8.2, 36.9, -73.4], look: [-12.5, 37, -62.6], lens: 48, then: { eye: [-3.4, 36, -71.8], look: [-23.8, 37.2, -63.8], lens: 46, from: 2.4, to: 6.9 }, tall: { eye: [8.2, 36.9, -73.4], look: [-2.4, 36.2, -65.7], lens: 46, then: { eye: [-6.5, 35.8, -70.6], look: [-26.5, 37.6, -62.4] } } },
     beats: [
-      { s: 1159, text: "At twenty-two, I sold Pureflow for six figures, left BYU and joined Redo." },
+      { s: 1159, text: "At twenty-two, I sold Pureflow for six figures, left BYU, and joined Redo." },
       { after: 0.3, text: "I cut the time it took to get a merchant up and running from over a week to about 20 minutes." },
-      { after: 7.7, text: "Today I’m GM of Storefront, a $1B business line." },
-      { s: 1214, text: "I also worked on fraud, where mistakes can be surprisingly difficult to count.", aside: true },
-      { s: 1224, text: "You may never know how many honest customers you turned away.", aside: true },
+      { after: 7.7, text: "Today I’m GM of Storefront at Redo, where I’m responsible for a $1B business line." },
+      { s: 1214, text: "I can spend the morning discussing the economics of a product and the afternoon working on a few words someone will read at checkout.", aside: true },
+      { s: 1224, text: "I’m still surprised by how often the afternoon turns out to be the better use of my time.", aside: true },
     ],
   },
   {
     id: "observatory", title: "What’s next", place: "Observatory", years: "Now", age: "Age 23", from: 1242, s: 1342, seconds: 8,
     view: { eye: [-87, 60, -47], look: [-2, 37, 8], lens: 42 },
     beats: [
-      { s: 1279, text: "I’m extraordinarily optimistic about the future.", hold: 4.4 },
-      { s: 1313, text: "What will a handful of people be able to build as intelligence becomes abundant?", hold: 5.5 },
-      { after: 2.5, text: "I’m just as interested in what technology is unlikely to make any easier." },
-      { after: 7.9, text: "Raising children well. Cultivating friendships. Reconciling faith with intellectual honesty." },
-      { after: 12.7, text: "At 23, I have a reasonably good understanding of the things I’m capable of becoming interested in." },
-      { after: 19.1, text: "I’m considerably less certain which of them deserve my life." },
-      { after: 23.9, text: "I’m looking forward to finding out." },
+      { s: 1279, text: "I think about those sheets of graph paper sometimes.", hold: 4.4 },
+      { s: 1313, text: "I’d love to see what my younger self could build with today’s tools.", hold: 5.5 },
+      { after: 2.5, text: "I want to build companies. I’m excited about what a handful of us could do together." },
+      { after: 7.9, text: "What’s worth building in the first place?" },
+      { after: 12.7, text: "I do hope I have children of my own someday." },
+      { after: 19.1, text: "If one of them brings me a sheet of graph paper and an ambitious idea, I hope I put everything down and listen." },
+      { after: 23.9, text: "I owe a great deal to two people who did." },
     ],
   },
 ];
@@ -227,7 +228,7 @@ export const ending = ["Thank you.", "I’m glad you came along."];
 export const last = "What’s next?";
 
 /** Ben's age along the road: from this meter on this is the age, and in between it counts up. */
-export const ages: [s: number, age: number][] = [[0, 0], [98, 5], [132, 6], [174, 15], [262, 15], [300, 18], [318, 19], [448, 20], [520, 21], [571, 22], [1236, 22], [1242, 23]];
+export const ages: [s: number, age: number][] = [[0, 0], [98, 5], [132, 6], [174, 15], [262, 15], [300, 18], [318, 19], [448, 20], [520, 21], [828, 22], [1236, 22], [1242, 23]];
 
 /** How fast "Drive for me" goes: from one meter to the other, in m/s. A later line counts more than an earlier one. */
 export const pace: [from: number, to: number, speed: number][] = [

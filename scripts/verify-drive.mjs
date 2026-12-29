@@ -167,7 +167,7 @@ async function byItself(name, options) {
   await island.ask(({ island }) => island.auto.start());
   const all = await island.ride(({ visit }) => visit.state === "end");
   await drives(`${name}: the car comes from the harbor to the summit without help, and nothing goes through it`, wrongOn(all));
-  await check(`${name}: all 94 captions play once, in order`, () => {
+  await check(`${name}: all ${full.cues.length} captions play once, in order`, () => {
     assert.deepEqual(all.words.map(plain), full.cues.map(c => plain(c.text)));
     assert.deepEqual(all.shots, options.calm ? [] : moments.map(m => m.id));
   });
@@ -192,7 +192,7 @@ async function withOneKey() {
     const degrees = outbound.roll * 180 / Math.PI;
     assert.ok(degrees < 10, `Car leaned ${degrees.toFixed(1)} degrees at ${outbound.bank}`);
   });
-  await check("A driver holding the accelerator sees every caption and all six moments", () => {
+  await check("A driver holding the accelerator sees every caption and every close-up", () => {
     assert.deepEqual(outbound.words.map(plain), full.cues.map(c => plain(c.text)));
     assert.deepEqual(outbound.shots, moments.map(m => m.id));
   });

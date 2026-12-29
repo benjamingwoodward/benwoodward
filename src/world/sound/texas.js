@@ -55,7 +55,7 @@ export const texas = {
     }
   }),
 
-  /** A board that counts from nothing to $1,040,000 in 2.3 seconds: flaps, faster than one can read, a heavy last one, and a chord that is as wide as the street. */
+  /** A board that counts from nothing to $1,000,000 in 2.3 seconds: flaps, faster than one can read, a heavy last one, and a chord that is as wide as the street. */
   million: hit(5.2, FULL, .6, (out, rate, roll) => {
     const pace = u => mix(13, 30, Math.sin(Math.PI * clamp(u * 1.15, 0, 1)));
     for (let t = 0, k = 0; t < 2.26; t += 1 / pace(t / 2.3), k++) {

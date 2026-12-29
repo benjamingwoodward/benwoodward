@@ -5,12 +5,13 @@ import { chapters } from '../../data/chapters.ts';
 import { viewOf } from '../views.js';
 import { travelerAt } from '../places/pilgrim.js';
 import { gateAngle } from '../places/gate.js';
+import { atDesk } from '../places/search-desk.js';
 import { airmailAt } from '../look/air/currents-airmail.js';
 import { pageAt } from '../look/air/currents-glider.js';
-import { mix, smooth, clamp, moments, short } from './storyboard.js';
+import { mix, smooth, clamp, moments, short, shortSearch, fullReactor, shortReactor } from './storyboard.js';
 import { distance, location } from '../route.js';
 import { ferryAt } from '../countryside/ferry.js';
-import { benches, shelter, stops, switchboard } from '../glances.js';
+import { benches, reactor, shelter, stops, switchboard } from '../glances.js';
 
 // The hillside below the house is lower than the old town pad. Move
 // camera and subject together to preserve the sight line onto the diary.
@@ -45,11 +46,12 @@ const shots = [
   [91, 98, 'high'],
   [98, 104, [-21.82, 6.89, -109.66], [-21.8, 6.05, -110.05], 38],
   [104, 116, [-34, 10, -97], [-19, 11, -110], 56, [-24, 11, -97], [-17, 11, -110]],
-  [116, 123, [-21, 15.2, -97.6], [-17.8, 10.9, -110], 50, [-18, 14, -99], [-17.8, 10.3, -110]],
-  [123, 130, [-29.4, 7.52, -106.5], [-26, 6.42, -109.9], 44, [-28.3, 7.2, -107.1], [-26, 6.37, -109.9]],
-  [130, 137, 'arm'],
-  [137, 144, [5.7, 9, -104.5], [3.9, 8.4, -110.2], 41, [4, 8.8, -106.6], [3.9, 8.4, -110.2]],
-  [148.7, 159, 'plane'],
+  [116, 121, [-21, 15.2, -97.6], [-17.8, 10.9, -110], 50, [-18, 14, -99], [-17.8, 10.3, -110]],
+  // Stay with the moving claw from the imagined block to the line about code.
+  [121, 141, 'arm'],
+  [141, 146, [-29.4, 7.52, -106.5], [-26, 6.42, -109.9], 44, [-28.3, 7.2, -107.1], [-26, 6.37, -109.9]],
+  [146, 151.8, [5.7, 9, -104.5], [3.9, 8.4, -110.2], 41, [4, 8.8, -106.6], [3.9, 8.4, -110.2]],
+  [151.8, fullReactor.from, 'plane'],
   [166, 170, [32.1, 7.51, -103.79], [37.17, 7.55, -107.28], 37],
   [170, 171.7, [33.7, 7.23, -107.47], [36.92, 7.24, -107.65], 34],
   [171.7, 174.3, [34.51, 7.23, -107.62], [36.52, 7.08, -107.61], 32],
@@ -123,8 +125,8 @@ const shots = [
   // Remain on the pavement as the car passes. Follow the clerk's gaze
   // back to the one book that never made it into the customer's bag.
   [726, 733, [-31.68, 35.2, -71.1], [-30.5, 34.91, -72.62], 40, [-31.19, 35.23, -72.1], [-30.61, 34.61, -72.65]],
-  [739.4, 746.4, 'storefront'],
-  [751.7, 763, 'checkout'],
+  [744.6, 751.5, 'storefront'],
+  [751.5, 763, 'checkout'],
   [780.4, 787, 'beacon'],
   [787, 795, 'easel'],
   [795, 803.8, [-78.1, 45.2, -47.1], [-77.18, 44.74, -49.36], 41, [-77.6, 45, -47.73], [-77.18, 44.8, -49.36]],
@@ -143,10 +145,9 @@ const shots = [
 const brief = [
   [4, 12, shots[0][2], shots[0][3], 54, shots[0][5], shots[0][6]],
   [15, 19, 'place'],
-  [31.1, 36.4, 137],
-  [36.4, 39.65, 'arm'],
-  [39.65, 43.6, 'plane'],
-  [49, 55, 'place'],
+  [30.8, 36.4, 'arm'],
+  [36.4, shortReactor.from, 'plane'],
+  [shortSearch.end, 56, 'place'],
   [64, 71, [-12, 9, 52], [17, 7, 17], 48, [-4, 8.6, 41], [20, 7.6, 17]],
   [71, 78, 'walk'],
   [78, 85, 'trail'],
@@ -191,17 +192,17 @@ const towards = (a, b, f) => a.map((v, i) => mix(v, b[i], f));
 
 // Track in the coordinates of the workbench so the camera can pass the
 // posts of the awning and still see the controls at the other end.
-function atBench(road, [meter, side, angle]) {
+function atBench(road, [meter, side, angle], elevation) {
   const { x, y, z, yaw } = road.at(meter, side);
   const turn = yaw - Math.sign(side) * Math.PI / 2 + angle;
   const c = Math.cos(turn), s = Math.sin(turn);
-  return (a, b, d) => [x + a * c + d * s, y + .1 + b, z - a * s + d * c];
+  return (a, b, d) => [x + a * c + d * s, (elevation ?? y + .1) + b, z - a * s + d * c];
 }
 
 const cuts = { walk: 2.9, bookshop: 2.4 };
 export const momentKey = (m, t) => m.id + (t - m.from >= cuts[m.id] ? '-wide' : '');
 
-// Keep the car's follow camera alive while these six details are on
+// Keep the car's follow camera alive while these details are on
 // screen. A cut returns to today's suspension and steering, never the
 // coordinates where the camera departed. The walker is on the real lane.
 export function momentPose(moment, time, road, aspect) {
@@ -214,6 +215,29 @@ export function momentPose(moment, time, road, aspect) {
   if (id === 'drawing') return pose(174,
     towards([-21.97, 6.65, -109.42], [-21.46, 6.59, -109.37], u),
     towards([-21.84, 6.04, -110.02], [-21.43, 6.12, -110.09], u), 42, 24);
+  if (id === 'reactor') {
+    const plant = atBench(road, [reactor.s, reactor.side, reactor.yaw], reactor.deck);
+    // Clear the cliff on the approach, then descend above the water.
+    const turn = mix(-.54, .23 - .33 * portrait, u);
+    const radius = mix(62, 38, u) + mix(5, 13, u) * portrait;
+    // Hold the turbine hall in frame as the dome grows on a narrow phone.
+    const framing = 2 * Math.atan(mix(.805, .42, portrait) / aspect) * 180 / Math.PI;
+    const lens = Math.max(48 + 31 * portrait, framing) + 6 * (1 - u);
+    return {
+      at: plant(Math.sin(turn) * radius, mix(25, 13 + 5 * portrait, u), Math.cos(turn) * radius),
+      look: plant(mix(-1 + portrait, 3 + 3.6 * portrait, u), mix(16.5, 11.7, u) + 2 * portrait, 1),
+      lens, roll: 0,
+    };
+  }
+  if (id === 'search') {
+    // Keep both ends of the query in the frame even on a narrow phone.
+    // Pull back in portrait so the near plane stays above the desktop.
+    const depth = mix(.9, .72, u) + portrait * .25;
+    const height = mix(.41, .31, u) + portrait * .13;
+    const halfHeight = Math.max(mix(.36, .31, u), mix(.39, .35, u) / aspect);
+    const lens = 2 * Math.atan(halfHeight / depth) * 180 / Math.PI;
+    return { at: atDesk(mix(.13, -.012, u), height, depth), look: atDesk(0, .19, 0), lens, roll: 0 };
+  }
   if (id === 'walk') {
     const { x, y, z } = travelerAt(road, 'full', time);
     if (time - from < cuts.walk) return pose(448, [x - .6, y + .4, z + 1.75], [x - .1, y + .42, z], 38, 16);
@@ -249,13 +273,12 @@ export function momentPose(moment, time, road, aspect) {
   return { at, look: [ferry[0], 6.1 + 6.9 * u, ferry[2]], lens: 38 + 16 * portrait, roll: 0, wake };
 }
 
-const briefEnding = { id: 'ferry', from: short.cues.at(-1).from, end: short.duration };
+const briefMoments = [shortReactor, shortSearch, { id: 'ferry', from: short.cues.at(-1).from, end: short.duration }];
 
 export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
   const { s, index, part } = sample;
   if (!camera && !calm) {
-    const m = mode === 'full' ? moments.find(m => elapsed >= m.from && elapsed < m.end)
-      : elapsed >= briefEnding.from ? briefEnding : null;
+    const m = (mode === 'full' ? moments : briefMoments).find(m => elapsed >= m.from && elapsed < m.end);
     if (m) return { id: momentKey(m, elapsed), pose: momentPose(m, elapsed, road, aspect) };
   }
   const list = mode === 'full' ? shots : brief;
@@ -402,7 +425,7 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     // Keep both people in a conversation, even when the available
     // horizontal angle of view is less than half the vertical one.
     if (narrow) {
-      const widen = { 82: 7, 137: 36, 163.25: 18, 354: 18, 442: 11, 584.1: 12, 594: 22, 597: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
+      const widen = { 82: 7, 146: 36, 163.25: 18, 354: 18, 442: 11, 584.1: 12, 594: 22, 597: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
       if (shot[0] === 9) look = towards(look, [-40, 9, -132], narrow);
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);

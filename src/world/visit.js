@@ -140,7 +140,10 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     letDrive(itself);
     uncover();
     if (leaves) island.life.begin();
-    if (leaves && sound.wanted !== false) listen(true);
+    if (leaves && sound.wanted !== false) {
+      listen(true);
+      movie.prepare(location.hash.split('/')[1]);
+    }
     still = driven = 0;
     flown = true;
     island.film?.end();
@@ -241,6 +244,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   /** Turns the sound on or off. The button always shows what can really be heard. */
   async function listen(yes) {
     if (!yes) sound.mute(true); else if (!await sound.start()) hud.note('sound');
+    movie.syncAudio();
     hud.sound(playing = sound.playing);
   }
 

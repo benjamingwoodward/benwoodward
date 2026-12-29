@@ -62,7 +62,7 @@ export const views: View[] = [
     id: "desert",
     ...painting("desert"),
     caption: "A street in Texas, one door after the other.",
-    alt: "Painted evening on Ben Woodward’s island: a street of low houses in golden light, a board that reads $1,040,000 annual run rate, open garages, and a black car on the way through",
+    alt: "Painted evening on Ben Woodward’s island: a street of low houses in golden light, a board that reads $1,000,000 annual run rate, open garages, and a black car on the way through",
   },
   {
     id: "hackathon",

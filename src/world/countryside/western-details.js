@@ -162,14 +162,14 @@ function poweredGlider(ctx, kit) {
     }
   });
   oval([0, -.072, -1.31], [.105, .105, .151], amber);
-  // Sweep past the cliff on the first bend after the motor scene.
+  // Keep the entire wingspan over the inlet between the quay and the cliff.
   // Tangents set heading and pitch, centripetal acceleration sets bank.
   ctx.motion(plane.finish(3.3, 131, (t) => {
     const a = (t - 159) * .405 + .65;
-    const dx = -20 * sin(a), dz = 10 * cos(a), speed = Math.hypot(dx, dz);
+    const dx = -20 * sin(a), dz = 7 * cos(a), speed = Math.hypot(dx, dz);
     const phase = 2 * a + .5;
-    plane.place(63 + 20 * cos(a), 16.35 + 1.43 * sin(phase), -290 + 10 * sin(a),
-      Math.atan2(-dx, -dz), Math.atan2(2.86 * cos(phase), speed), -Math.atan(200 * .405 ** 2 / (speed * 9.81)));
+    plane.place(63 + 20 * cos(a), 16.35 + 1.43 * sin(phase), -285 + 7 * sin(a),
+      Math.atan2(-dx, -dz), Math.atan2(2.86 * cos(phase), speed), -Math.atan(140 * .405 ** 2 / (speed * 9.81)));
     propeller(0, 0, t * 43);
   }));
 }
