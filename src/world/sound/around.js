@@ -105,6 +105,7 @@ export class Around {
     this.things = SOURCES.map(source => ({ ...source, sound: open(source.name, .22), wait: 2, much: 0, side: 0 }));
     this.calls = CALLS.map(call => ({ ...call, wait: mix(...call.every, Math.random()) }));
     this.wait = 0;
+    this.nextListen = 0;
   }
 
   /** What it needs at the start of the road. The rest is made when the car comes near. */
@@ -146,8 +147,11 @@ export class Around {
   update(dt, car, where) {
     this.ear = car;
     this.wait -= dt;
-    if (this.wait < 0 || !!where.storm !== !!this.raining) {
+    // Keep the faster cadence in fast-forward. A paused seek still needs
+    // the audio clock to fade the old place and pick up decoded loops.
+    if (this.wait <= 0 || this.desk.now >= this.nextListen || !!where.storm !== !!this.raining) {
       this.wait = .12;
+      this.nextListen = this.desk.now + this.wait;
       this.raining = !!where.storm;
       this.listen(where);
     }

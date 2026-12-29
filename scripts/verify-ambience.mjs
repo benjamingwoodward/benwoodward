@@ -66,6 +66,24 @@ test('The opening flight leaves close-up recordings unloaded until touchdown', (
   assert.ok(asked.includes('shore'));
 });
 
+test('A paused film follows a seek and keeps checking for newly decoded recordings', () => {
+  const desk = { now: 1, shelf: { get() {} }, filter: () => ({ connect() {} }), ease() {} };
+  const heard = [];
+  const around = new Around(desk, { listen(ear, where) { heard.push(levels(this.points, ear, where)); } }, info);
+  const frame = (s, dt) => around.update(dt, road.at(s), { s, night: nightAt(s), winter: winterAt(s) });
+  frame(1618, .05);
+  assert.ok(heard.at(-1).falls[0] > .43);
+  // The film places the car once, then holds its clock. Web Audio continues.
+  frame(47, .001);
+  for (let i = 0; i < 20; i++) {
+    desk.now += .025;
+    frame(47, 0);
+  }
+  assert.equal(heard.at(-1).falls[0], 0);
+  assert.ok(heard.at(-1).town[0] > .15);
+  assert.ok(heard.length >= 3 && heard.length < 10, 'poll for decodes without scanning on every frame');
+});
+
 test('The frozen shore stays quiet, the storm eases and the overlap stays bounded', () => {
   const quay = at(50, { coast: 5 }).shore[0];
   assert.ok(quay > .15 && quay < .25);
