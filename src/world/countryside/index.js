@@ -20,6 +20,7 @@ import { easternDetails } from './eastern-details.js';
 import { clearings } from './clearings.js';
 import { schooner } from './schooner.js';
 import { sideLanes } from './sidelanes.js';
+import { watch } from './watch.js';
 
 export function countryside({ scene, road, kit, trees, solids, floor, clock, phone = kit.stage.phone }) {
   if (!road || road.length < 3000) return Object.assign(() => {}, { dispose() {} });
@@ -33,6 +34,7 @@ export function countryside({ scene, road, kit, trees, solids, floor, clock, pho
   westernDetails(ctx, kit);
   middleDetails(ctx, kit);
   easternDetails(ctx, kit);
+  watch(ctx);
   const harbor = kit.stage.known?.find(place => place.name === 'ch_harbor');
   if (harbor) andes(ctx, harbor.entry);
   outcrops(ctx, kit);
