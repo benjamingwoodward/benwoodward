@@ -45,6 +45,8 @@ export function countryside({ scene, road, kit, trees, solids, floor, clock, pho
   testHill(ctx, kit);
   ctx.motion(flock(kit, 'gull', [-108, 10.12, -187], 12.7, 7.5, 0.43));
   ctx.motion(flock(kit, 'hawk', [-232, 46.2, -88], 13, 17, 0.39));
+  // Bank along the seaward edge of the pasture, above the scrub oaks.
+  ctx.motion(flock(kit, 'hawk', [-39.5, 18.74, 290.9], 13.25, 5.98, 0.44, 0.79));
   const pasture = ctx.land(2196, -3.78);
   ctx.motion(garden(kit, pasture.x, pasture.z, true));
   ctx.motion(ferry(kit));

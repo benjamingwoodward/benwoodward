@@ -8,6 +8,44 @@ const basalt = [0x625675, 0x68657b, 0x7f7379, 0x76686e, 0x675b70, 0x504c67];
 const stone = [0x957f7b, 0xa69986, 0x95877d, 0xbab0a0],
   salt = [0xc7bda0, 0xb5a589, 0x968f82];
 
+// A low, glacially worn ridge just before the first birches. Each slab
+// has a wet foot, a split along the bedding and one sun-bleached shoulder.
+function skerries(ctx) {
+  const b = workshop(), r = seeds(834);
+  function slab(x, z, radius, high, turn) {
+    const rim = Array.from({ length: 9 }, (_, i) => {
+      const a = turn + (i + .19 * r()) * tau / 9, wide = radius * (.87 + .13 * r());
+      const u = wide * cos(a), v = wide * sin(a);
+      return [u, v, (.17 * u - .28 * v) / radius + .1 * (r() - .5)];
+    });
+    const ring = (level, size, lean) => rim.map(([u, v, slope]) => [
+      x + u * size + .32 * lean, level * (1 + slope), z + v * size + radius * lean,
+    ]);
+    const layers = [
+      ring(-2.4, 1, 0), ring(.26, 1, 0), ring(.5 * high, .84, .02),
+      ring(.57 * high, .79, .03), ring(.63 * high, .84, .05),
+      ring(.87 * high, .63, .18), ring(high, .35, .34),
+    ];
+    b.skin(layers, (i) => i === 0 ? 0x434660 : i === 2 ? 0x534d66 :
+      choose(r, i === 1 ? basalt : i < 5 ? stone : salt));
+    const top = layers.at(-1);
+    for (let i = 1; i < top.length - 1; i++) b.face(choose(r, salt), top[0], top[i], top[i + 1]);
+    // The broken lip of the swell follows the waterline, with shorter
+    // flecks of reflected sky farther out.
+    for (let j = 0; j < 22; j++) {
+      const a = tau * (j + r() * .4) / 22, q = .15 + .21 * r(), h = .09 + .055 * r();
+      const rad = radius + .03 + r() ** 2 * 1.47;
+      const lip = (s, w) => [x + (rad + w) * cos(a + s), h, z + (rad + w) * sin(a + s)];
+      b.face(choose(r, [0x6eabb8, 0xa3d6d6, 0xe6f4f0]), lip(0, 0), lip(.45 * q, .24), lip(q, .1), lip(.65 * q, -.1));
+    }
+    ctx.solids?.add({ m: 'rock', at: [x, -1, z], w: 2 * radius, d: 0, h: 1 + 1.36 * high });
+  }
+  slab(222.8, -211.75, 2.9, 1.12, .81);
+  slab(224.1, -205.55, 4.15, 3.59, .23);
+  slab(226.7, -199.23, 3.47, 2.03, .52);
+  ctx.display('Skerries below the birches', b, 116, false, true);
+}
+
 function stacks(ctx, kit, x, z, seaGate = false) {
   const r = seeds(Math.floor(x + 398)),
     b = workshop(),
@@ -220,6 +258,7 @@ function quay(ctx) {
 
 export function tide(ctx, kit) {
   quay(ctx);
+  skerries(ctx);
   stacks(ctx, kit, 296.8, 3.2, true);
   stacks(ctx, kit, 295.7, -38.2);
   stacks(ctx, kit, -260, -62.5);
