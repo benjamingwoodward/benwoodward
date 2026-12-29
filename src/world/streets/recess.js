@@ -196,7 +196,9 @@ function belfry(k) {
 export function recess(ctx, k) {
   const { parcel: lot, pave } = lane(k, ctx);
   const colors = [0xd95943, 0xf5af42, 0x438584, 0xf9dfaf, 0xcf7939];
-  for (const s of [730.213, 741.697, 749.249]) festoon(k, ctx, s, 4.452, colors, s < 738 ? 0.738 : 0.871);
+  // String the pennants from the upper storey so the view passes under
+  // the low point of each garland, even on the downhill bend.
+  for (const s of [730.213, 741.697, 749.249]) festoon(k, ctx, s, 5.762, colors, s < 738 ? 0.738 : 0.871);
   for (const side of pair) {
     pave(719.223, 725.458, side, 1.343, 0xb6a184);
     lot(722.388, side, 1.677, () => {

@@ -26,6 +26,9 @@ export function create(world) {
   const calendar = makeCalendar(world);
   mountAward(world);
   const time = clock.since(RING, 'ring', true), laptop = spot('laptop'), deep = spot('deep'), stage = spot('stage'), middle = spot('middle'), screen = spot('screen'), shelf = spot('case'), prize = spot('winner');
+  // The post is on the hillside but the catwalk and its four lamps hang
+  // into the camera's path as it swings round the next bend.
+  world.chase.overhead(world.road.nearest(prize.x, prize.z).s + 2, prize.y - 3.5, 3.2);
   const into = new T.Vector3().subVectors(deep, laptop).setY(0).normalize(), glow = laptop.clone().addScaledVector(into, -.45).add(new T.Vector3(0, .12, 0)), row = i => laptop.clone().addScaledVector(into, 4 + i * STRIDE);
   const people = [hand('sit'), hand('stand')], prizes = [hand('third')], speaker = [hand('last')];
   const board = spot('board'), lamps = place.lamps.filter(({ p }) => p.distanceTo(board) < 7).sort((a, b) => a.p.x - b.p.x);

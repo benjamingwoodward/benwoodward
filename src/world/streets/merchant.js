@@ -235,8 +235,8 @@ export function openStore(k, w) {
 }
 
 export function merchants(k, ctx, lot, first) {
-  if (first === 3206) festoon(k, ctx, 3215.551, 5.118, null, 0.863);
-  if (!ctx.phone || first > 3206) festoon(k, ctx, 3237.324, 4.711, null, 0.706);
+  if (first === 3206) festoon(k, ctx, 3215.551, 6.312, null, 0.863);
+  if (!ctx.phone || first > 3206) festoon(k, ctx, 3237.324, 5.828, null, 0.706);
   lot(3209.66, 1, 1.15, () => {
     tank(k, 7.93);
     fireEscape(k, 0, 3.614);

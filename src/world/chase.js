@@ -126,9 +126,9 @@ export function makeChase(camera, { ground, solids, overhead = [], road, calm = 
   function duck(car, here, length, height) {
     let most = 0;
     if (here?.line !== road) return most;
-    for (const { s, bottom } of gates) {
+    for (const { s, bottom, reach = 0 } of gates) {
       const ahead = (s - car.s) * here.way + length;   // so far the camera has to go until it is there
-      most = Math.max(most, (height + HEADROOM - bottom) * smooth(7, 1.5, ahead) * smooth(-4.5, -.5, ahead));
+      most = Math.max(most, (height + HEADROOM - bottom) * smooth(7 + 2 * reach, 1.5 + reach, ahead) * smooth(-4.5 - 2 * reach, -.5 - reach, ahead));
     }
     return most;
   }
@@ -436,6 +436,8 @@ export function makeChase(camera, { ground, solids, overhead = [], road, calm = 
 
   return {
     get calm() { return calm; }, set calm(v) { calm = v; },
+    /** Clearance for a projecting sign or row of lights. Reach is half its length along the road. */
+    overhead(s, bottom, reach = 0) { gates.push({ s, bottom, reach }); },
     /** The best view behind the car right now, for others who want to plan a flight to it: { at, look, lens }. */
     view,
     /**
