@@ -109,7 +109,9 @@ const shots = [
   [712, 716, [-32.9, 35, -72.15], [-30.39, 34.88, -72.61], 35],
   [716, 722, [-31.6, 35.1, -71.95], [-30.35, 34.78, -72.66], 27, [-30.9, 35.1, -72.1], [-30.35, 34.78, -72.66]],
   [722, 726, [-28.2, 35.05, -72.8], [-30.42, 35.05, -72.25], 50],
-  [726, 733, [-34, 35, -69], [-30.3, 34.7, -72.5], 28],
+  // Remain on the pavement as the car passes. Follow the clerk's gaze
+  // back to the one book that never made it into the customer's bag.
+  [726, 733, [-31.68, 35.2, -71.1], [-30.5, 34.91, -72.62], 40, [-31.19, 35.23, -72.1], [-30.61, 34.61, -72.65]],
   [739.4, 746.4, 'storefront'],
   [751.7, 763, 'checkout'],
   [782, 795, 'high'],
@@ -318,7 +320,7 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     // Keep both people in a conversation, even when the available
     // horizontal angle of view is less than half the vertical one.
     if (narrow) {
-      const widen = { 82: 7, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 836: 35 };
+      const widen = { 82: 7, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
       if (shot[0] === 9) look = towards(look, [-40, 9, -132], narrow);
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);

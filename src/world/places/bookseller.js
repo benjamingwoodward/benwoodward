@@ -33,11 +33,21 @@ function stand(b) {
   b.box([0, 0.833, 0.334], [1.459, 0.022, 0.023], steel('#dbad5c'));
   books(b, [-0.508, 0.931, -0.064], 4);
   books(b, [0.48, 0.93, -0.136], 2);
-  // The book which was about to change hands.
-  b.box([-0.25, 0.946, 0.134], [0.173, 0.032, 0.234], '#d24c37', 0.006, [0, -0.17, 0]);
-  b.box([-0.25, 0.947, 0.133], [0.164, 0.022, 0.235], ivory, 0, [0, -0.17, 0]);
-  b.box([-0.243, 0.964, 0.095], [0.117, 0.003, 0.027], ivory, 0, [0, -0.17, 0]);
-  b.shaft([-0.255, 0.963, 0.174], [-0.255, 0.968, 0.174], 0.031, '#efc570');
+  // On the unsold book, the same sun and path of light as at the ferry.
+  const red = '#b5392e', gold = '#ffcb66', angle = -.17;
+  const point = (x, z, y) => [-.25 + x * Math.cos(angle) + z * Math.sin(angle), y, .134 + z * Math.cos(angle) - x * Math.sin(angle)];
+  const stamp = (x, z, w, h, color = gold, y = .965, depth = .002) =>
+    b.box(point(x, z, y), [w, depth, h], color, 0, [0, angle, 0]);
+  stamp(0, 0, .173, .234, red, .947, .032);
+  stamp(.005, 0, .166, .226, ivory, .947, .023);
+  stamp(-.074, 0, .003, .231, '#7d2826');
+  stamp(0, -.068, .108, .009, ivory);
+  stamp(0, -.052, .068, .004, ivory);
+  b.shaft(point(0, .012, .963), point(0, .012, .966), .029, gold, .029, 16);
+  stamp(0, .031, .129, .006, ivory, .967);
+  stamp(0, .04, .09, .012, red, .967);
+  for (let i = 0; i < 5; i++) stamp(i % 2 ? -.004 : .004, .049 + i * .01, .054 - .008 * i, .004);
+  stamp(.044, .121, .013, .032, '#1f635d', .947, .003);
   // A shaded light and two circular brass joints on a swivelling arm.
   b.shaft([0.685, 0.85, -0.281], [0.65, 1.513, -0.236], 0.023, graphite);
   b.shaft([0.65, 1.513, -0.236], [0.372, 1.681, -0.177], 0.022, graphite);
@@ -200,8 +210,9 @@ export function makeBookseller(world) {
     buyer.head.rotation.x = 0.535 - 0.43 * turn - 0.28 * away;
     buyer.head.rotation.y = 0.13 - 0.68 * away;
     buyer.root.rotation.y = -2.743 - 1.971 * away;
-    clerk.head.rotation.x = 0.41 * (1 - turn) + 0.041 * Math.sin(3 * t);
-    clerk.head.rotation.y = 0.074 + 0.149 * turn + 0.628 * away;
+    const back = smooth(14.5, 16.6, t);
+    clerk.head.rotation.x = 0.41 * (1 - turn) + 0.041 * Math.sin(3 * t) + .18 * back;
+    clerk.head.rotation.y = 0.074 + 0.149 * turn + 0.628 * away - 1.08 * back;
     clerk.head.rotation.z = 0.074 * turn;
     clerk.arms[0].joint.rotation.x = -0.09 * turn;
     clerk.arms[1].joint.rotation.x = -0.245 * turn;

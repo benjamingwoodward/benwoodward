@@ -6,6 +6,8 @@ import { story } from '../src/data/story.ts';
 import { chapters, detour } from '../src/data/chapters.ts';
 import { finds } from '../src/data/finds.ts';
 import { makeRoad } from '../src/world/road.js';
+import { CAR } from '../src/world/drive.js';
+import { LANE } from '../src/world/island.js';
 import { direct } from '../src/world/voyage/shots.js';
 import { guidedDrive, progress } from '../src/world/voyage/driven.js';
 import { full, short, moments } from '../src/world/voyage/storyboard.js';
@@ -66,6 +68,7 @@ test('Every camera and both drives stay on the island, including the missed exit
       furthest = Math.max(furthest, lane);
       backedUp ||= position < previous;
       previous = position;
+      const car = (lane ? road.lanes[detour.lane] : road).at(lane || s, LANE);
       for (const aspect of [0.45, 1, 16 / 9, 2.26]) {
         for (const [calm, camera] of [
           [false, 0],
@@ -79,6 +82,13 @@ test('Every camera and both drives stay on the island, including the missed exit
           assert.ok([...at, ...look, lens].every(Number.isFinite));
           assert.ok(lens >= 20 && lens <= 100);
           assert.ok(Math.hypot(...at.map((x, i) => x - look[i])) > 0.1);
+          // The car keeps moving while we cut to a shop on the pavement.
+          // A perfectly valid, stationary eye can end up inside its cabin.
+          const dx = at[0] - car.x, dz = at[2] - car.z, dy = at[1] - car.y;
+          const c = Math.cos(car.yaw), sn = Math.sin(car.yaw);
+          assert.ok(dy < 0 || dy > CAR.height ||
+            Math.abs(dx * c - dz * sn) > CAR.width / 2 || Math.abs(dx * sn + dz * c) > CAR.length / 2,
+            mode + ' camera intersects the car at ' + elapsed);
         }
       }
     }
