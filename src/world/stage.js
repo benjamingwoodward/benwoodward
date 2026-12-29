@@ -4,6 +4,7 @@
 // The ground comes first. Then the places arrive one after the other, the closest to the car first: their big shapes, their small detail,
 // and in a second round the brush strokes for both, if the look paints.
 import * as T from 'three';
+import { terrain } from '../data/terrain.js';
 import { makeCar, wheelsOf } from './car.js';
 import { makeDoze } from './doze.js';
 import { download } from './download.js';
@@ -173,7 +174,10 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   const [info, index] = await Promise.all([json(`${base}/island.json`), json(`${base}/places.json`)]);
   const names = Object.keys(index.places).filter(name => !index.places[name].later), carModel = makeCar(), [x, z] = spot?.x === undefined ? info.road[Math.round((spot?.s ?? 0) / GAP)] : [spot.x, spot.z];
   carModel.group.position.set(x, 0, z);
-  const total = names.reduce((sum, name) => sum + (index.places[name].big?.bytes ?? 0), index.land.bytes);
+  // A tab may still have the metadata for an earlier island. Only pair the compact mesh with its own grid.
+  const compact = base === '/world' && index.land.file === terrain.source && info.stamp === terrain.stamp;
+  let landBytes = compact ? terrain.bytes : index.land.bytes;
+  let total = names.reduce((sum, name) => sum + (index.places[name].big?.bytes ?? 0), landBytes);
   let arrived = 0, loaded = 0;
   const count = ({ bytes }) => { arrived += bytes; progress(arrived / total); };
   const toured = new Map((tour ?? []).flatMap((list, i) => list.map(name => [name, i ? TOUR + LATE * (i + 2) : FIRST]))), seen = new Set(), painted = new Set(), missing = new Set();      // the names of all places that can be seen, of those with their strokes, and of those that did not come, for now
@@ -205,12 +209,19 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
     loaded += file.bytes;
     return arrays;
   };
-  const landing = files.load({ url: `${base}/${index.land.file}`, land: index.land, info, places: index.places, phone }, () => -3);
+  const loadLand = (url, land) => files.load({ url, land, info, places: index.places, phone }, () => -3);
+  const original = () => loadLand(`${base}/${index.land.file}`, index.land);
+  const landing = compact ? loadLand(terrain.url, { ...index.land, format: 'grid-v1' }).catch(() => {
+    // The hashed asset may have disappeared during a deployment. The original is still available.
+    total += index.land.bytes - landBytes;
+    landBytes = index.land.bytes;
+    return original();
+  }) : original();
   const big = Object.fromEntries(names.map(name => [name, loadPart(name, 'big').then(arrays => { if (arrays.length) count(index.places[name].big); return arrays; })]));
   for (const promise of Object.values(big)) promise.catch(() => {});  // load() below deals with what is missing
   const [[{ island, ...land }], { maps, road, surface }] = await Promise.all([landing, groundPictures(base, info, phone)]);
-  count(index.land);
-  loaded += index.land.bytes;
+  count({ bytes: landBytes });
+  loaded += landBytes;
 
   const ground = makeGround(info, land, phone);
   const known = names.map(name => makePlace(name, index.places[name], ground));

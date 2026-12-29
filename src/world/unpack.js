@@ -77,17 +77,53 @@ export const heightReader = ({ n, size }, heights) => (x, z) => {
   return (heights[k] * (1 - f) + heights[k + 1] * f) * (1 - g) + (heights[k + n] * (1 - f) + heights[k + n + 1] * f) * g;
 };
 
+/** The compact mesh in scripts/pack-terrain.mjs. Grid coordinates predict the old integer coordinates.
+ * Add the signed corrections before converting to floats so even points between grid samples come back exactly. */
+function gridMesh(bytes, { verts, lo, step }, { n, size, tris }, heights, gridStart, position, index) {
+  const cell = size / n;
+  sum16(bytes, 0, verts, verts, position, 0, 3, 0, 1);
+  sum16(bytes, verts * 2, verts * 3, verts, position, 2, 3, 0, 1);
+  for (let i = 0; i < verts; i++) {
+    const k = i * 3, x = position[k], z = position[k + 2];
+    const east = Math.round(((x + .5) * cell - size / 2 - lo[0]) / step[0]) + unzig(bytes[4 * verts + i]);
+    const north = Math.round(((z + .5) * cell - size / 2 - lo[1]) / step[1]) + unzig(bytes[5 * verts + i]);
+    const up = Math.round((heights[z * n + x] - lo[2]) / step[2]) + unzig(bytes[6 * verts + i] | bytes[7 * verts + i] << 8);
+    position[k] = lo[0] + east * step[0];
+    position[k + 1] = lo[2] + up * step[2];
+    position[k + 2] = -lo[1] - north * step[1];
+  }
+
+  // A triangle either names all three corners or borrows a reversed edge from a recent triangle.
+  // The remaining corners are distances back from the next new vertex. Zero introduces that vertex.
+  const edges = 8 * verts, start = edges + tris, stride = (gridStart - start) / 3;
+  let at = start, next = 0;
+  const corner = () => {
+    const back = bytes[at] | bytes[at + stride] << 8 | bytes[at + stride * 2] << 16;
+    at++;
+    return back ? next - back : next++;
+  };
+  for (let i = 0; i < tris; i++) {
+    const k = i * 3, code = bytes[edges + i] - 1;
+    if (code < 0) {
+      index[k] = corner(); index[k + 1] = corner(); index[k + 2] = corner();
+    } else {
+      const previous = k - 3 * (1 + Math.floor(code / 9)), from = code % 3, to = Math.floor(code / 3) % 3;
+      index[k + to] = index[previous + (from + 1) % 3];
+      index[k + (to + 1) % 3] = index[previous + from];
+      index[k + (to + 2) % 3] = corner();
+    }
+  }
+  if (next !== verts || at !== start + stride) throw new Error('Incomplete terrain mesh');
+}
+
 /** The ground: a mesh to draw (x east, y up, z south), the heights to drive on, and for every point of that grid whether something stands on it (covered: 1). */
-export function unpackLand(bytes, { verts, lo, step }, info) {
+export function unpackLand(bytes, land, info) {
+  const { verts, lo, step, format } = land;
   const { n, size, tris, hlo, hhi } = info;
   const position = new Float32Array(verts * 3), normal = new Float32Array(verts * 3), index = new Uint32Array(tris * 3), heights = new Float32Array(n * n), covered = new Uint8Array(n * n);
-  sum16(bytes, 0, verts, verts, position, 0, 3, lo[0], step[0]);
-  sum16(bytes, verts * 2, verts * 3, verts, position, 2, 3, -lo[1], -step[1]);
-  sum16(bytes, verts * 4, verts * 5, verts, position, 1, 3, lo[2], step[2]);
-  sum24(bytes, verts * 6, tris * 3, tris * 3, index);
 
   // each height was stored as how far it is from what its west, south and south-west neighbors suggest. Its lowest bit is not part of it: covered
-  const at = verts * 6 + tris * 9, scale = (hhi - hlo) / 32767, slope = new Int32Array(n);
+  const at = format === 'grid-v1' ? bytes.length - 2 * n * n : verts * 6 + tris * 9, scale = (hhi - hlo) / 32767, slope = new Int32Array(n);
   for (let j = 0, i = 0; j < n; j++) {
     for (let k = 0, v = 0; k < n; k++, i++) {
       slope[k] += unzig(bytes[at + i] | bytes[at + n * n + i] << 8);
@@ -95,6 +131,14 @@ export function unpackLand(bytes, { verts, lo, step }, info) {
       heights[i] = hlo + (v & ~1) * scale;
       covered[i] = v & 1;
     }
+  }
+
+  if (format === 'grid-v1') gridMesh(bytes, land, info, heights, at, position, index);
+  else {
+    sum16(bytes, 0, verts, verts, position, 0, 3, lo[0], step[0]);
+    sum16(bytes, verts * 2, verts * 3, verts, position, 2, 3, -lo[1], -step[1]);
+    sum16(bytes, verts * 4, verts * 5, verts, position, 1, 3, lo[2], step[2]);
+    sum24(bytes, verts * 6, tris * 3, tris * 3, index);
   }
 
   // the grid is finer than the mesh, so it knows better how the light falls on a slope

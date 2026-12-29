@@ -9,6 +9,7 @@ git archive 229bf4b public/world | tar -x -C art/build/short
 python3.12 -m venv art/build/terrain-env
 art/build/terrain-env/bin/python -m pip install numpy==2.6.0 scipy==1.18.1 Pillow==13.0.0
 art/build/terrain-env/bin/python art/long_island.py art/build/short/public/world
+node scripts/pack-terrain.mjs
 npm run test:route
 npm run drawing
 npm run map
@@ -20,6 +21,8 @@ npm run build
 ```
 
 Keep the dev server closed during conversion. The mesh, collision samples and metadata are a matched set. The views command uses Chromium. Set `CHROMIUM_PATH` to the browser executable if needed and `QA_NATIVE=1` to use the host GPU.
+
+After a terrain bake, `node scripts/pack-terrain.mjs` reads `public/world/land.bin` and writes `src/data/terrain-v1.bin` and `src/data/terrain.js`. Keep both generated files together. The site gives the smaller download a content-hashed URL and retains the original for older pages. Run `node scripts/pack-terrain.mjs --check` offline to compare every vertex, normal, triangle index, height and occupancy bit with the original.
 
 The converter calls `art/frontages.mjs` in Node to read the same building footprints, yards and lamp positions as the street renderer. Rebuild the terrain after moving a building, lamp or yard so its foundations, ground colours and pools of light follow it. The converter leaves the original Porvoo ground grid in place.
 
