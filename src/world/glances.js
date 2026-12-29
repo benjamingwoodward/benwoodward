@@ -13,6 +13,8 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 // and its close-ups use the same local frame.
 export const benches = { arm: [588, -6.65, -.596], plane: [671, -6.4, -.582], exchange: [2482, -7.84, -.653] };
 export const switchboard = { s: 2631.85, setback: 1.508 };
+export const shelter = [2725, -5.921, 1.293 - Math.PI / 2];
+export const shelterPad = { width: 5.573, depth: 2.687 };
 
 // On the stretches between the old towns the exhibits stand at measured
 // offsets from the new road. These marks also block the film's closer views.

@@ -69,7 +69,6 @@ function arm(k, c, side, pose, opts) {
     if (c.seated && side < 0 && !opts.reach) palm.set(-0.129, 0.086, 0.281);
     if (opts.calling && side > 0) palm.set(0.213, 0.595, 0.158);
     if (c.role === 'watcher' && side < 0) palm.set(-0.106, 0.111, 0.278);
-    if (c.role === 'traveler' && side < 0) palm.set(-0.157, 0.465, 0.342);
     if (c.role === 'doctor' || c.role === 'reader') {
       if (c.seated) palm.set(side * 0.129, 0.148 + 0.016 * Math.sin(pose.step + side), 0.334);
     }
@@ -283,7 +282,7 @@ export function person(k, x, y, z, angle, opts = {}) {
                 (o, t) => {
                   const size = 1 + (1 - a) * 0.54;
                   o.scale.setScalar(size);
-                  const tilt = opts.ride ? -0.46 : c.role === 'watcher' ? -0.132 : opts.reach ? 0.202 : opts.calling ? 0.062 : 0.042;
+                  const tilt = opts.tilt ?? (opts.ride ? -0.46 : c.role === 'watcher' ? -0.132 : opts.reach ? 0.202 : opts.calling ? 0.062 : 0.042);
                   const turn = opts.calling ? 0.031 : 0.131;
                   o.rotation.set(
                     tilt + 0.039 * Math.sin(pose.step * 0.993),

@@ -15,7 +15,9 @@ import { andes } from '../src/world/countryside/andes.js';
 import { easternDetails } from '../src/world/countryside/eastern-details.js';
 import { middleDetails } from '../src/world/countryside/middle-details.js';
 import { westernDetails } from '../src/world/countryside/western-details.js';
+import { shelter, shelterPad } from '../src/world/glances.js';
 import { makeLight, toward } from '../src/world/light.js';
+import { coverShelter } from '../src/world/look/earth.js';
 import { AIR, MORNING, hoursOf } from '../src/world/look/hours.js';
 import { MODEL_STROKES } from '../src/world/look/crowd.js';
 import { FAR, Strokes, islandFacts, paintPart } from '../src/world/look/painter.js';
@@ -367,6 +369,39 @@ test('The Texas sign, idle telephone and empty chair fit even in portrait', () =
       for (const point of corners) {
         const p = new Vector3(...point).project(camera);
         assert.ok(Math.abs(p.x) < .95 && Math.abs(p.y) < .65 && Math.abs(p.z) < 1, `Out of frame at ${elapsed}s, aspect ${aspect}`);
+      }
+    }
+  }
+});
+
+test('The clinic shelter excludes grass on the slab and frames both faces throughout the shot', () => {
+  const [meter, side, angle] = shelter, p = road.at(meter, side);
+  const turn = p.yaw + Math.PI / 2 + angle, c = Math.cos(turn), s = Math.sin(turn);
+  const local = (x, y, z) => new Vector3(p.x + x * c + z * s, p.y + .24 + y, p.z - x * s + z * c);
+  for (const n of [info.n, info.n / 2]) {
+    const land = new Uint16Array(4 * n * n), step = info.size / n;
+    coverShelter({ land, n }, info.size, road);
+    const mask = ({ x, z }) => {
+      const k = Math.floor((info.size / 2 - z) / step) * n + Math.floor((info.size / 2 + x) / step);
+      assert.equal(land[4 * k] | land[4 * k + 1] | land[4 * k + 2], 0);
+      return land[4 * k + 3];
+    };
+    for (const x of [-.45, 0, .45]) for (const z of [-.45, 0, .45]) {
+      assert.equal(mask(local(x * shelterPad.width, 0, z * shelterPad.depth)), 0x3c00);
+    }
+    for (const z of [-1, 1]) assert.equal(mask(local(0, 0, z * shelterPad.depth)), 0);
+    assert.equal(mask(road.at(meter)), 0);
+  }
+  for (const aspect of [390 / 844, 1, 16 / 9, 844 / 390]) {
+    for (let elapsed = 608.5; elapsed < 613.1; elapsed += .25) {
+      const { pose } = direct({ sample: full.sample(elapsed), elapsed, mode: 'full', road, aspect });
+      const camera = new PerspectiveCamera(pose.lens, aspect, .3, 2200);
+      camera.position.set(...pose.at);
+      camera.lookAt(...pose.look);
+      camera.updateMatrixWorld();
+      for (const face of [local(.24, 1.27, -.18), local(1.43, 1.63, .46)]) {
+        const v = face.project(camera);
+        assert.ok(Math.abs(v.x) < .84 && Math.abs(v.y) < .62 && Math.abs(v.z) < 1, `Face cropped at ${elapsed}s, aspect ${aspect}`);
       }
     }
   }

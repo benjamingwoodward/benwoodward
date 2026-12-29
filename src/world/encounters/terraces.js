@@ -1,10 +1,11 @@
 // The working end of the high street sits a half storey above the
 // headland on the return side. Wrap the exposed foundations in terraces.
-import { block, pair, stone, lit, siding } from '../streets/kit.js';
+import { block, CLOSE, pair, stone, lit, siding } from '../streets/kit.js';
 import { hedge, vine, urn } from '../streets/edges.js';
 import { person } from '../streets/people.js';
 import { address, nameplate } from '../streets/houses.js';
 import { lane } from '../streets/lane.js';
+import { shelter, shelterPad } from '../glances.js';
 import { dark, paper, gold, blue, iron, red, bench } from '../streets/goods.js';
 import { ink, chalk, sea, wine, windowPane } from './craft.js';
 
@@ -75,12 +76,14 @@ export function terraces(ctx) {
 // on the empty road beyond them leads the eye up to the single billboard.
 export function nightBus(ctx) {
   block(ctx, 'The late bus', (k) => {
-    const p = ctx.road.at(2725, -5.921);
-    k.at(p.x, p.y + 0.12, p.z, p.yaw + 1.293, () => {
+    const [s, side, turn] = shelter, p = ctx.road.at(s, side);
+    k.at(p.x, p.y + 0.24, p.z, p.yaw + Math.PI / 2 + turn, () => {
       const { box, pole, grade, beam, gleam } = k;
       k.solid(0, -0.23, 0, 4.77, 1.961, 2.947);
       box(0, -0.595, 0, 5.371, 1.19, 2.553, stone(0x9a8578));
-      box(0, -0.056, 0, 5.573, 0.163, 2.687, 0xbeafa4);
+      box(0, -0.056, 0, shelterPad.width, 0.163, shelterPad.depth, 0xbeafa4);
+      box(0, -0.161, 1.46, 5.58, 0.174, 0.29, stone(0xa4968b));
+      box(0, 0.026, 1.268, 5.56, 0.009, 0.075, 0xdbab62);
       box(0, 1.316, -1.017, 4.6, 2.649, 0.135, siding(sea));
       for (const s of pair) {
         for (const a of pair) box(s * 2.282, 1.332, a, 0.138, 2.698, 0.149, ink);
@@ -94,46 +97,79 @@ export function nightBus(ctx) {
       nameplate(k, 'Medical Center', 0, 2.344, 1.087, 0.239, paper, false);
       box(-1.326, 1.477, -0.919, 1.492, 1.212, 0.049, ink);
       box(-1.326, 1.477, -0.883, 1.361, 1.101, 0.042, paper);
-      for (let j = 0; j < 8; j++)
-        box(
-          -1.424 + 0.097 * (j % 2),
-          1.843 - j * 0.108,
-          -0.854,
-          1.032 - 0.162 * (j % 3),
-          0.026,
-          0.014,
-          j % 2 === 0 ? red : ink,
-        );
+      // Two lines share the interchange below the clinic. A little dial
+      // echoes the clock above the calendar in the previous shot.
+      grade(1, () => {
+        const route = (points, paint, z) => {
+          k.line(points.map(([x, y]) => [x, y, z]), 0.024, paint);
+          grade(CLOSE, () => {
+            for (const [x, y] of points) pole(x, y, z + 0.011, 0.028, 0.019, paint, Math.PI / 2);
+          });
+        };
+        route([[-1.89, 1.8], [-1.66, 1.8], [-1.38, 1.52], [-1.1, 1.52], [-0.82, 1.24]], red, -0.846);
+        route([[-1.88, 1.14], [-1.66, 1.14], [-1.38, 1.42], [-1.38, 1.52], [-1.07, 1.83], [-0.81, 1.83]], blue, -0.823);
+        pole(-1.38, 1.52, -0.8, 0.055, 0.021, ink, Math.PI / 2);
+        pole(-1.38, 1.52, -0.784, 0.031, 0.018, chalk, Math.PI / 2);
+      });
+      grade(CLOSE, () => {
+        for (let i = 0; i < 3; i++) box(-1.14, 1.08 - i * 0.044, -0.84, 0.29 - 0.037 * i, 0.013, 0.014, ink);
+        pole(0.31, 2.03, -0.91, 0.237, 0.104, gold, Math.PI / 2);
+        pole(0.31, 2.03, -0.851, 0.211, 0.024, lit(0xffedc7, 0.19), Math.PI / 2);
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6;
+          box(0.31 - 0.179 * Math.sin(a), 2.03 + 0.179 * Math.cos(a), -0.834, 0.009, i % 3 ? 0.013 : 0.031, 0.012, dark, 0, 0, a);
+        }
+        beam([0.31, 2.03, -0.822], [0.31, 2.186, -0.822], 0.017, dark);
+        beam([0.31, 2.03, -0.822], [0.21, 1.98, -0.822], 0.022, dark);
+        pole(0.31, 2.03, -0.808, 0.017, 0.023, wine, Math.PI / 2);
+        // A soft painted contact under each pair of still shoes.
+        k.ball(0.322, 0.024, 0.223, 0.274, 0.005, 0.18, 0xa79c98);
+        k.ball(1.4, 0.024, 0.473, 0.192, 0.005, 0.273, 0xa79c98);
+      });
       bench(k, 0.55, 0.041, -0.321, 0, dark);
       person(k, 0.239, 0.02, -0.216, 0.192, {
         role: 'traveler',
         seated: true,
         shirt: paper,
         coat: 0x765046,
-        nod: ({ time }) => 0.18 + 0.14 * Math.sin(0.78 * time),
+        grip: (side, _, hand) => side < 0 ? hand.set(0.06, 0.98, 0.26) : hand.set(0.433, 0.63, 0.113),
+        tilt: -0.23,
+        nod: ({ time }) => 0.68 + 0.10 * Math.sin(0.78 * time),
       });
-      person(k, 1.457, 0.024, 0.469, -1.689, {
+      person(k, 1.457, 0.024, 0.469, -1.81, {
         role: 'helper',
         shirt: paper,
         coat: blue,
         bag: true,
-        gesture: ({ time }) => 0.543 + 0.29 * Math.sin(2.41 * time),
+        tilt: 0.24,
+        nod: () => -0.14,
+        gesture: ({ time }) => 0.71 + 0.12 * Math.sin(1.25 * time),
+        carry() {
+          // The appointment card rests between thumb and forefinger.
+          box(0.074, -0.47, 0.274, 0.009, 0.155, 0.246, paper);
+          box(0.081, -0.414, 0.274, 0.006, 0.027, 0.244, sea);
+          for (let i = 0; i < 3; i++) box(0.081, -0.455 - i * 0.023, 0.296, 0.006, 0.008, 0.15 - i * 0.02, blue);
+        },
       });
       pole(-2.653, 1.706, 0.866, 0.053, 3.572, iron);
       box(-2.653, 3.054, 0.873, 0.733, 0.772, 0.127, blue);
       nameplate(k, 'BUS', -2.653, 3.078, 0.946, 0.17, paper, false);
       for (const s of pair) hedge(k, s * 2.96, -0.174, -0.269, 1.557, 0.896, 0x496654, paper);
-      grade(0, () => {
+      grade(1, () => {
         k.line(
           [
-            [-0.137, 0.04, 0.432],
-            [-0.096, 0.999, 0.333],
-            [-0.042, 1.082, 0.347],
-            [0.063, 1.077, 0.361],
+            [-0.075, 0.025, 0.404],
+            [-0.028, 0.9, 0.26],
+            [0.02, 0.977, 0.26],
+            [0.13, 0.977, 0.26],
           ],
           0.028,
           dark,
         );
+        pole(-0.074, 0.059, 0.399, 0.032, 0.071, ink, -0.16);
+        pole(-0.03, 0.865, 0.266, 0.026, 0.039, gold, -0.16);
+      });
+      grade(0, () => {
         vine(k, 2.291, 0.229, 1.128, 1.619, -0.116, 0x486841);
       });
     });

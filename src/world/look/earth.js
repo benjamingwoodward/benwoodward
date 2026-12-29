@@ -4,6 +4,7 @@ import * as T from 'three';
 import { TRACKS } from './air/tracks.js';
 import { bake } from './brushes.js';
 import { SIZED } from '../glsl.js';
+import { shelter, shelterPad } from '../glances.js';
 
 const SIDE = 2048;                                     // points to each side of the maps, 16 centimeters apart. Phones have half as many: that saves them 25 megabytes
 const SMALL = 512;                                     // points to each side of what is left of the season map afterwards
@@ -131,6 +132,22 @@ void main() {
   oB = vec4(N.xz * .5 + .5, fract(atan(dir.y, dir.x) / 6.2832 + 1.), (floor(frost * 15. + .5) * 16. + floor(way.w * 15. + .5)) / 255.);
 }`;
 
+// The shelter was built after the terrain bake. Mark just its paving in
+// the vegetation mask, leaving the verge, ground heights and road alone.
+export function coverShelter({ land, n }, size, road) {
+  if (road.length !== 3900) return;
+  const [meter, side, turn] = shelter, p = road.at(meter, side);
+  const yaw = p.yaw + Math.PI / 2 + turn, c = Math.cos(yaw), s = Math.sin(yaw);
+  const step = size / n, u = (size / 2 + p.x) / step - .5, v = (size / 2 - p.z) / step - .5;
+  // Include half a sample on each edge for bilinear filtering on phones.
+  const w = (shelterPad.width + step) / 2, d = (shelterPad.depth + step) / 2;
+  const r = Math.hypot(w, d) / step, one = T.DataUtils.toHalfFloat(1);
+  for (let j = Math.ceil(v - r); j <= v + r; j++) for (let i = Math.ceil(u - r); i <= u + r; i++) {
+    const x = (i - u) * step, z = (v - j) * step;
+    if (Math.abs(c*x - s*z) <= w && Math.abs(s*x + c*z) <= d) land[(j*n + i) * 4 + 3] = one;
+  }
+}
+
 /** Adds the maps of the island to the uniforms. uLand, uWay, uRun: see mapsOf in survey.js. uEarthA, uEarthB: see EARTH. */
 export async function makeEarth({ stage, renderer, U, GLSL }) {
   const { maps } = stage.ground.survey, { n } = maps, side = stage.phone ? SIDE / 2 : SIDE, earth = new T.WebGLRenderTarget(side, side, { count: 2, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
@@ -141,6 +158,7 @@ export async function makeEarth({ stage, renderer, U, GLSL }) {
     t.onUpdate = () => { t.source.data = null; t.onUpdate = null; };
     return t;
   };
+  coverShelter(maps, stage.ground.info.size, stage.road);
   const land = texture(maps.land, T.HalfFloatType), way = texture(maps.way, T.UnsignedByteType), run = texture(maps.run, T.HalfFloatType, T.RGFormat);
   Object.assign(U, { uLand: { value: land }, uWay: { value: way }, uRun: { value: run } });
   await bake(renderer, earth, `${GLSL.COMMON}${GLSL.MIX}${POINT}`, { ...U, uSide: { value: side } }, { glslVersion: T.GLSL3 });

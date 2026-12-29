@@ -10,7 +10,7 @@ import { pageAt } from '../look/air/currents-glider.js';
 import { mix, smooth, clamp, moments, short } from './storyboard.js';
 import { distance, location } from '../route.js';
 import { ferryAt } from '../countryside/ferry.js';
-import { benches, stops, switchboard } from '../glances.js';
+import { benches, shelter, stops, switchboard } from '../glances.js';
 
 // The hillside below the house is lower than the old town pad. Move
 // camera and subject together to preserve the sight line onto the diary.
@@ -103,7 +103,8 @@ const shots = [
     diary([99.18, 31.74, 58.16]), diary([97.99, 31.88, 58.419])],
   [597, 601, diary([103.7, 31.25, 59.1]), diary([99.4, 31.02, 60]), 31],
   [601, 606, diary([100.8, 31.56, 59.5]), diary([99.77, 30.72, 59.71]), 21],
-  [606, 613.1, diary([103.5, 31.47, 61.68]), diary([99.5, 30.98, 60.08]), 30, diary([103.53, 31.49, 60.87]), diary([99.5, 31, 60.15])],
+  [606, 608.5, diary([103.5, 31.47, 61.68]), diary([99.5, 30.98, 60.08]), 30, diary([103.53, 31.49, 60.87]), diary([99.5, 31, 60.15])],
+  [608.5, 613.1, 'shelter'],
   [613.1, 618.8, 'sign'],
   [618.8, 629, [109.7, 35.86, -76.23], [94.87, 31.86, -54.87], 42, [103, 33, -72], [94.5, 31.4, -55]],
   [629, 637.7, [98.8, 31.27, -64.31], [96.4, 30.81, -61.6], 34, [97.93, 31.11, -63.24], [96.4, 30.81, -61.6]],
@@ -352,6 +353,12 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
       look = bank(-.52, 1.53, -.87);
       lens = 37 + 21 * narrow;
     }
+  } else if (kind === 'shelter') {
+    // From a date on the calendar to the wait for a ride home.
+    const stop = atBench(road, shelter);
+    at = stop(mix(1.64, .42, u), mix(1.82, 1.51, u), mix(5.5, 2.84, u) + narrow * mix(1.35, .45, u));
+    look = stop(mix(.07, .84, u), mix(1.54, 1.43, u), .04);
+    lens = 39 + 24 * narrow;
   } else if (kind === 'letter') {
     const { x, y, z } = pageAt(elapsed),
       pull = 1 + 0.62 * narrow;
