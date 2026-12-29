@@ -1,232 +1,361 @@
-// Small figures handling something, hurrying to school, pushing a bicycle.
-// Heads, feet and hands each have their own pivot. They are instances in the
-// same batches as everything else that moves on their street.
-import { PI, pair } from './kit.js';
-import { bicycle, dark, black, paper, red, green, gold, blue } from './goods.js';
+// A drawing in space. Hold each palm and shoe on its mark, then solve for
+// the shoulders, elbows and knees. The same joints can follow the pedals,
+// a parcel or a school friend's hand, even when the film is scrubbed.
+import * as T from 'three';
+import { PI, pair, vary, smooth } from './kit.js';
+import { bicycle, dark, black, red, gold, blue, iron } from './goods.js';
+import { bodice, costume, head, soft } from './wardrobe.js';
 
-const skins = [0xf1b38d, 0xb47050, 0xd48e69, 0xffcaa2],
-  hair = [0x643d32, 0x352d39, 0xac593b, 0xbf8955];
 export const wave = (t) => Math.sin(PI * Math.min(1, Math.max(0, t)));
 const zero = () => 0;
+const up = new T.Vector3(0, 1, 0);
+const axis = new T.Vector3(),
+  along = new T.Vector3(),
+  bend = new T.Vector3();
+
+// Project the elbow towards the outside of the sleeve and the knee
+// towards the toe. The arc flattens naturally as the limb straightens.
+function joint(root, tip, pivot, guide, span) {
+  along.subVectors(tip, root);
+  const gap = along.length();
+  along.divideScalar(Math.max(0.0001, gap));
+  bend.copy(guide).addScaledVector(along, -guide.dot(along)).normalize();
+  const reach = Math.max(0.015, span * span - gap * gap);
+  pivot.lerpVectors(root, tip, 0.51).addScaledVector(bend, 0.492 * Math.sqrt(reach));
+}
+
+function section(k, top, bottom, draw) {
+  k.hinge(
+    0,
+    0,
+    0,
+    0,
+    (o) => {
+      axis.subVectors(top, bottom);
+      o.position.lerpVectors(top, bottom, 0.5);
+      o.scale.y = Math.max(0.002, axis.length());
+      o.quaternion.setFromUnitVectors(up, axis.normalize());
+    },
+    draw,
+  );
+}
+
+function arm(k, c, side, pose, opts) {
+  const cloth = c.cloth,
+    skin = c.skin,
+    weight = c.build;
+  const b = (...p) => soft(k, ...p);
+  const top = new T.Vector3(side * 0.19 * weight, 0.399, 0.012),
+    elbow = new T.Vector3(),
+    palm = new T.Vector3(),
+    guide = new T.Vector3(side * 0.64, -0.85, -0.29);
+  let lift = 0;
+  const carried = opts.carry && side === 1;
+  const gesture = opts.gesture ?? zero;
+  function place(t) {
+    const raising = side === 1 ? gesture(t) : 0;
+    lift = opts.reach ? 0.97 : raising - 0.34 * side * pose.stride;
+    const coasting = Math.max(0, Math.sin(lift));
+    palm.set(
+      side * (0.272 + 0.033 * coasting),
+      0.4 - 0.472 * Math.cos(lift) + 0.135 * Math.sin(lift),
+      0.025 + 0.485 * Math.sin(lift) + 0.133 * Math.cos(lift),
+    );
+    if (side < 0 && !opts.reach && !opts.stride) {
+      palm.x += 0.017 * c.side;
+      palm.y += 0.012 * Math.cos(pose.step);
+      palm.z += 0.029 * Math.sin(pose.step);
+    }
+    if (c.seated && side < 0 && !opts.reach) palm.set(-0.129, 0.086, 0.281);
+    if (opts.calling && side > 0) palm.set(0.213, 0.595, 0.158);
+    if (c.role === 'watcher' && side < 0) palm.set(-0.106, 0.111, 0.278);
+    if (c.role === 'traveler' && side < 0) palm.set(-0.157, 0.465, 0.342);
+    if (c.role === 'doctor' || c.role === 'reader') {
+      if (c.seated) palm.set(side * 0.129, 0.148 + 0.016 * Math.sin(pose.step + side), 0.334);
+    }
+    // A fixed point is specified in the coordinate system of the scene.
+    // Convert through the body pose, including its lean and breathing.
+    if (opts.grip && opts.grip(side, t, palm)) {
+      palm.sub(pose.at).applyAxisAngle(up, -pose.yaw).divideScalar(pose.height);
+      palm.sub(pose.hips).applyQuaternion(pose.inverse);
+    }
+    if (opts.ride) {
+      palm
+        .set(side * 0.26, 1.014, 0.489)
+        .sub(pose.hips)
+        .applyQuaternion(pose.inverse);
+    }
+    joint(top, palm, elbow, guide, 0.552);
+  }
+  // The pivot is also the update point for both linked sleeves.
+  k.hinge(
+    top.x,
+    top.y,
+    top.z,
+    0,
+    (_, t) => place(t),
+    () => {
+      b(0, 0.002, 0, 0.09 * weight, 0.087, 0.094, cloth, 0.072);
+    },
+  );
+  section(k, top, elbow, () => {
+    k.turn(0, 0, 0, 0.09 * weight, 1.137, 0.091, cloth);
+    if (c.cut === 'polo' || c.cut === 'stripe' || c.role === 'courier') {
+      k.turn(0, -0.221, 0, 0.097 * weight, 0.114, 0.099, c.accent);
+    }
+    b(0, -0.483, 0, 0.072 * weight, 0.26, 0.07, cloth);
+  });
+  section(k, elbow, palm, () => {
+    k.turn(0, 0.079, 0, 0.077 * weight, 0.886, 0.076, cloth);
+    k.turn(0, -0.313, 0, 0.068 * weight, 0.173, 0.068, c.coat ? c.shirt : vary(cloth, 0.81));
+    b(0, -0.44, 0, 0.046, 0.163, 0.045, skin);
+  });
+  k.hinge(
+    0,
+    0,
+    0,
+    0,
+    (o) => {
+      o.position.copy(palm);
+      o.rotation.x = opts.calling ? -0.31 : opts.ride ? -0.73 : -lift;
+      o.rotation.z = side * 0.134;
+    },
+    () => {
+      b(0, -0.004, 0.004, 0.052, 0.074, 0.059, skin, 0.067, 0, -side * 0.182);
+      b(-side * 0.047, 0.012, 0.021, 0.024, 0.049, 0.031, vary(skin, 1.041), 0.197, 0, side * 0.649);
+      if (side > 0 && (c.role === 'friend' || c.role === 'analyst' || c.role === 'operator')) {
+        b(-0.004, -0.087, 0.035, 0.019, 0.056, 0.021, skin, -0.164);
+      }
+      if (carried) {
+        const edge = c.role === 'sales' ? -0.116 : c.role === 'optimist' ? -0.082 : -0.057;
+        k.at(edge, 0.474, -0.161, 0, () => opts.carry(k, 1));
+        if (c.role === 'sales') b(-0.015, 0.003, 0.069, 0.055, 0.021, 0.019, skin, 0.184, 0.27, 0.065);
+      }
+    },
+  );
+}
+
+function leg(k, c, s, pose, opts) {
+  const hip = new T.Vector3(),
+    knee = new T.Vector3(),
+    ankle = new T.Vector3(),
+    guide = new T.Vector3(s * 0.089, 0, 1),
+    trouser = c.trousers;
+  let ankleTilt = 0;
+  const trainer = c.child || opts.ride || c.role === 'swimmer';
+  const shoe = trainer ? 0xf5d6a9 : 0x573631;
+  const b = (...p) => soft(k, ...p);
+  k.hinge(
+    0,
+    0,
+    0,
+    0,
+    (o, t) => {
+      hip.set(s * 0.096 * c.build, 0, 0).add(pose.hips);
+      const heel = Math.max(0, pose.lift * s);
+      // The planted foot moves evenly backwards relative to the torso.
+      // The returning shoe takes the lighter, faster arc through the air.
+      const pace = heel ? pose.stride : (2 / PI) * Math.asin(Math.min(1, Math.max(-1, pose.stride)));
+      const strideLength = c.child ? 0.371 : 0.317;
+      ankle.set(s * 0.114, 0.087 + heel * 0.128, 0.043 * pose.balance * s + pace * s * strideLength);
+      ankleTilt = heel * (0.128 - 0.168 * s * pose.stride);
+      if (c.seated) {
+        ankle.set(s * 0.112, 0.094, 0.401 + 0.049 * s * c.side);
+        ankleTilt = 0;
+      }
+      if (opts.ride) {
+        const a = crank(t, s);
+        ankle.set(s * 0.139, 0.411 + 0.164 * Math.sin(a), 0.068 + 0.164 * Math.cos(a));
+        ankleTilt = 0.081 * Math.sin(a);
+      }
+      if (c.role === 'driver') ankle.set(s * 0.147, 0.201, 0.439);
+      joint(hip, ankle, knee, guide, 0.778);
+      o.position.copy(knee);
+    },
+    () => {
+      b(0, 0, 0, 0.075, 0.079, 0.084, trouser);
+    },
+  );
+  section(k, hip, knee, () => {
+    k.turn(0, 0, 0, 0.101 * c.build, 1.04, 0.102, trouser);
+    b(0, 0.377, -0.02, 0.102 * c.build, 0.251, 0.108, trouser);
+  });
+  section(k, knee, ankle, () => {
+    k.turn(0, 0.029, 0, 0.077, 0.994, 0.079, vary(trouser, 0.939));
+    k.turn(0, -0.346, 0, 0.073, 0.126, 0.08, vary(trouser, 1.23));
+  });
+  k.hinge(
+    0,
+    0,
+    0,
+    0,
+    (o) => {
+      o.position.copy(ankle);
+      o.rotation.y = s * 0.102;
+      o.rotation.x = ankleTilt;
+    },
+    () => {
+      b(0, -0.047, 0.044, 0.083, 0.039, 0.157, dark);
+      b(0, -0.013, 0.054, 0.078, 0.061, 0.152, shoe, 0.114);
+      b(0, 0.006, -0.011, 0.068, 0.077, 0.082, shoe);
+      if (trainer) b(0, 0.029, 0.117, 0.072, 0.015, 0.027, red, 0.171);
+    },
+  );
+}
+
+function handset(k) {
+  const ebonite = 0x192e39;
+  k.line(
+    [
+      [0.124, 0.661, 0.042],
+      [0.203, 0.653, 0.066],
+      [0.217, 0.576, 0.143],
+      [0.201, 0.517, 0.219],
+      [0.116, 0.511, 0.223],
+    ],
+    0.026,
+    ebonite,
+  );
+  soft(k, 0.147, 0.676, 0.047, 0.055, 0.064, 0.06, ebonite);
+  soft(k, 0.13, 0.512, 0.211, 0.059, 0.05, 0.064, ebonite);
+}
 
 export function person(k, x, y, z, angle, opts = {}) {
-  const { box, pole, ball, hinge } = k;
-  const {
-    height: a = 1,
-    shirt = green,
-    coat = 0,
-    skin = 0,
-    hat = 0,
-    apron = false,
-    bag = false,
-    reach = false,
-    seated = false,
-    stride = zero,
-    nod = zero,
-    gesture = zero,
-    walk,
-    carry,
-  } = opts;
-  const eyes = skins[skin],
-    locks = hair[skin];
+  const c = costume(opts),
+    a = opts.height ?? 1,
+    seed = 1.397 * x + 1.823 * z + c.expression * 1.671;
+  const pose = {
+    at: new T.Vector3(x, y, z),
+    yaw: angle,
+    height: a,
+    hips: new T.Vector3(),
+    inverse: new T.Quaternion(),
+    stride: 0,
+    lift: 0,
+    step: 0,
+    balance: 0,
+  };
+  const stride = opts.stride ?? zero,
+    lift = opts.lift ?? zero,
+    nod = opts.nod ?? zero;
   function figure() {
-    const legHeight = seated ? 0.54 : 0.854;
-    // The hips and shoulders move as one on each footfall.
-    hinge(
+    k.hinge(
       0,
-      legHeight * a,
+      0,
       0,
       0,
       (o, t) => {
-        o.position.y = (legHeight + 0.034 * Math.abs(stride(t))) * a;
-        o.rotation.y = 0.076 * stride(t);
+        o.scale.setScalar(a);
+        pose.stride = stride(t);
+        pose.lift = lift(t);
+        pose.step = t.time * 1.817 + seed;
+        pose.balance = 0.66 * c.side + 0.31 * Math.sin(pose.step * 0.536);
+        const bob = 0.027 * Math.abs(pose.stride);
+        const y = opts.ride ? 1.023 : c.seated ? 0.532 : 0.855 - bob;
+        const x = c.seated || opts.ride ? 0 : pose.balance * 0.025 - 0.021 * pose.lift;
+        pose.hips.set(x, y, 0);
       },
-      () => {
-        k.shade(0.95, 0.42, () => {
-          const cloth = coat || shirt;
-          ball(0, 0.226 * a, 0.018 * a, 0.242 * a, 0.359 * a, 0.179 * a, cloth);
-          box(0, 0.174 * a, 0.014 * a, 0.353 * a, 0.359 * a, 0.253 * a, cloth);
-          if (coat) {
-            box(0, 0.252 * a, 0.148 * a, 0.168 * a, 0.392 * a, 0.047 * a, shirt);
-            for (const s of pair) box(s * 0.091 * a, 0.283 * a, 0.172 * a, 0.041 * a, 0.341 * a, 0.034 * a, coat, -0.086, 0, -s * 0.122);
-          }
-          if (apron) {
-            box(0, 0.142 * a, 0.173 * a, 0.305 * a, 0.471 * a, 0.038 * a, paper);
-            box(0, 0.113 * a, 0.195 * a, 0.201 * a, 0.113 * a, 0.037 * a, 0xdbae82);
-            for (const s of pair) k.beam([0.089 * a * s, 0.358 * a, 0.163 * a], [0.118 * a * s, 0.49 * a, 0.011 * a], 0.036 * a, paper);
-          }
-          if (bag) {
-            box(0, 0.196 * a, -0.183 * a, 0.341 * a, 0.411 * a, 0.184 * a, red);
-            box(0, 0.122 * a, -0.261 * a, 0.279 * a, 0.189 * a, 0.101 * a, gold);
-            for (const s of pair) box(s * 0.136 * a, 0.37 * a, 0, 0.051 * a, 0.144 * a, 0.287 * a, red);
-          }
-          pole(0, 0.526 * a, 0.037 * a, 0.06 * a, 0.156 * a, eyes);
-          hinge(
+      () =>
+        k.shade(0.966, 0.393, () => {
+          k.hinge(
             0,
-            0.517 * a,
-            0.068 * a,
+            0,
+            0,
             0,
             (o, t) => {
-              o.rotation.y = nod(t);
-              o.rotation.x = 0.112 + Math.cos(t.time * 2.1 + x) * 0.043;
+              o.position.copy(pose.hips);
+              const lean = opts.ride ? 0.358 : c.role === 'driver' ? 0.213 : opts.reach ? 0.128 : c.seated ? 0.102 : 0.047;
+              o.rotation.set(
+                lean + 0.014 * Math.sin(pose.step) + 0.041 * Math.abs(pose.stride),
+                -0.092 * pose.stride + 0.071 * nod(t),
+                -0.046 * pose.balance - 0.047 * pose.stride,
+                'YXZ',
+              );
+              pose.inverse.copy(o.quaternion).invert();
             },
             () => {
-              const scale = a + (1 - a) * 0.29;
-              const head = (x, y, z, w, h, d, c) => ball(x * scale, y * scale, z * scale, w * scale, h * scale, d * scale, c);
-              head(0, 0.13, 0.006, 0.119, 0.157, 0.123, eyes);
-              head(0, 0.183, -0.061, 0.133, 0.169, 0.109, locks);
-              head(0, 0.245, 0.017, 0.143, 0.085, 0.126, locks);
-              for (const s of pair) {
-                head(0.093 * s, 0.173, -0.018, 0.037, 0.089, 0.105, locks);
-                head(0.046 * s, 0.141, 0.103, 0.011, 0.019, 0.012, 0x392c33);
-                head(0.095 * s, 0.113, 0.011, 0.027, 0.035, 0.03, eyes);
-              }
-              head(0, 0.115, 0.116, 0.021, 0.018, 0.021, 0xdf9066);
-              if (hat) {
-                pole(0, 0.263 * scale, 0.009 * scale, 0.154 * scale, 0.054 * scale, hat);
-                head(0, 0.306, -0.007, 0.145, 0.101, 0.139, hat);
-                if (apron) head(0.015, 0.349, 0.007, 0.182, 0.126, 0.156, paper);
-                else box(0, 0.251 * scale, 0.141 * scale, 0.22 * scale, 0.03, 0.107 * scale, hat);
-              }
-            },
-          );
-          for (const s of pair) {
-            if (opts.calling && s === 1) {
-              // A handset tucked into the cheek, elbow supported on the desk.
-              k.beam([0.195, 0.414, 0.017], [0.315, 0.292, 0.272], 0.132, cloth);
-              ball(0.312, 0.292, 0.263, 0.084, 0.088, 0.079, cloth);
-              k.beam([0.312, 0.291, 0.277], [0.219, 0.612, 0.176], 0.128, cloth);
-              ball(0.213, 0.608, 0.149, 0.061, 0.089, 0.058, eyes);
-              k.line(
-                [
-                  [0.128, 0.651, 0.038],
-                  [0.227, 0.657, 0.061],
-                  [0.211, 0.529, 0.212],
-                  [0.138, 0.487, 0.212],
-                ],
-                0.038,
-                0x203944,
-              );
-              ball(0.159, 0.662, 0.042, 0.055, 0.064, 0.059, black);
-              ball(0.139, 0.489, 0.213, 0.061, 0.059, 0.053, black);
-            } else
-              hinge(
-                0.195 * s * a,
-                0.414 * a,
-                0.017 * a,
+              bodice(k, c);
+              if (opts.calling) handset(k);
+              k.hinge(
+                0,
+                0.52,
+                0.041,
                 0,
                 (o, t) => {
-                  o.rotation.z = 0.16 * s;
-                  o.rotation.x = reach ? -0.97 : 0.049 + s * 0.33 * stride(t) - (s > 0 ? gesture(t) : 0);
+                  const size = 1 + (1 - a) * 0.54;
+                  o.scale.setScalar(size);
+                  const tilt = opts.ride ? -0.46 : c.role === 'watcher' ? -0.132 : opts.reach ? 0.202 : opts.calling ? 0.062 : 0.042;
+                  const turn = opts.calling ? 0.031 : 0.131;
+                  o.rotation.set(
+                    tilt + 0.039 * Math.sin(pose.step * 0.993),
+                    nod(t) + turn * Math.cos(pose.step * 0.619),
+                    0.043 * c.side + 0.043 * Math.sin(pose.step * 0.818),
+                    'YXZ',
+                  );
                 },
-                () => {
-                  box(0, -0.124 * a, 0.006 * a, 0.129 * a, 0.307 * a, 0.141 * a, cloth);
-                  ball(0, -0.243 * a, 0.014 * a, 0.073 * a, 0.084 * a, 0.082 * a, cloth);
-                  box(0, -0.343 * a, 0.086 * a, 0.111 * a, 0.266 * a, 0.124 * a, cloth, -0.49);
-                  ball(0, -0.474 * a, 0.161 * a, 0.068 * a, 0.082 * a, 0.079 * a, eyes);
-                  if (carry && s === 1) carry(k, a);
-                },
+                () => head(k, c),
               );
-            hinge(
-              s * 0.087 * a,
-              0,
-              0,
-              0,
-              (o, t) => {
-                o.rotation.x = seated ? -PI / 2 : -0.493 * s * stride(t);
-              },
-              () => {
-                box(0, -0.205 * a, 0, 0.143 * a, 0.449 * a, 0.152 * a, 0x394459);
-                hinge(
-                  0,
-                  -0.421 * a,
-                  0,
-                  0,
-                  (o, t) => {
-                    o.rotation.x = seated ? PI / 2 : 0.32 * Math.abs(stride(t));
-                  },
-                  () => {
-                    box(0, -0.191 * a, 0, 0.123 * a, 0.38 * a, 0.135 * a, 0x374058);
-                    box(0, -0.364 * a, 0.031 * a, 0.144 * a, 0.126 * a, 0.255 * a, dark);
-                    box(0, -0.418 * a, 0.041 * a, 0.143 * a, 0.027 * a, 0.257 * a, black);
-                  },
-                );
-              },
-            );
-          }
-        });
-      },
+              for (const side of pair) arm(k, c, side, pose, opts);
+            },
+          );
+          for (const side of pair) leg(k, c, side, pose, opts);
+        }),
     );
   }
-  if (walk) hinge(x, y, z, angle, walk, figure);
+  if (opts.walk) k.hinge(x, y, z, angle, opts.walk, figure);
   else k.at(x, y, z, angle, figure);
 }
 
-// A courier sits over the rear wheel. Both feet turn around the crank centre.
-// The side lane stays clear even when the driver backs up under the viaduct.
+// One turn every four metres. Each ankle is tied to its own pedal through
+// the whole cycle, including when the rider brakes at the foot of the ramp.
+const travelled = ({ s }) => {
+  const m = Math.min(943, Math.max(835, s + 9));
+  return m - 3.48 * smooth(934, 943, m);
+};
+const crank = (t, s) => -travelled(t) * PI * 0.5 + (s > 0 ? 0 : PI);
 export function courier(k, route) {
-  const { box, ball, hinge } = k;
-  hinge(
+  k.hinge(
     0,
     0,
     0,
     0,
-    (o, f) => {
-      const p = route(f);
+    (o, t) => {
+      const p = route(t);
       o.position.set(p.x, p.y + 0.032, p.z);
       o.rotation.y = p.yaw + PI / 2;
       o.rotation.z = p.slope;
     },
     () => {
-      bicycle(k, 0, 0, 0, red, true);
-      k.shade(0.92, 0.32, () => {
-        ball(-0.071, 1.201, 0, 0.208, 0.338, 0.221, blue, 0, 0, -0.433);
-        box(-0.074, 1.175, 0, 0.282, 0.437, 0.352, blue, 0, 0, -0.462);
-        box(-0.049, 1.221, 0, 0.311, 0.082, 0.377, 0xe3c36e, 0, 0, -0.442);
-        ball(0.095, 1.618, 0, 0.129, 0.164, 0.118, 0xc57d5e);
-        ball(0.074, 1.711, 0, 0.169, 0.123, 0.154, gold);
-        for (const s of pair) {
-          ball(0.183, 1.627, s * 0.071, 0.014, 0.016, 0.015, black);
-          k.line(
-            [
-              [0.002, 1.352, s * 0.135],
-              [0.142, 1.112, s * 0.207],
-              [0.29, 1.03, s * 0.247],
-            ],
-            0.067,
-            blue,
-          );
-          ball(0.301, 1.013, s * 0.26, 0.06, 0.059, 0.062, 0xcd845e);
-          // A freewheel at rest. One revolution of the cranks carries
-          // the bicycle four metres along the shoulder.
-          const pedal = (t) => (Math.min(943, Math.max(835, t.s + 9)) * PI) / 2 + (s * PI) / 2;
-          hinge(
-            -0.16,
-            0.946,
-            s * 0.135,
-            0,
-            (o, t) => {
-              o.rotation.z = 0.85 + 0.322 * Math.cos(pedal(t));
-            },
-            () => {
-              box(0, -0.185, 0, 0.141, 0.403, 0.148, black);
-              hinge(
-                0,
-                -0.36,
-                0,
-                0,
-                (o, t) => {
-                  o.rotation.z = -1.32 - 0.72 * Math.cos(pedal(t));
-                },
-                () => {
-                  box(0, -0.207, 0, 0.122, 0.428, 0.144, black);
-                  box(0.045, -0.428, 0, 0.234, 0.107, 0.133, paper, 0, 0, 0.575);
-                },
-              );
-            },
-          );
-        }
+      bicycle(k, 0, 0, 0, red, true, (t) => -travelled(t) / 0.341);
+      person(k, -0.181, 0, 0, PI / 2, {
+        role: 'courier',
+        shirt: blue,
+        hat: gold,
+        ride: true,
+        nod: (t) => 0.131 * Math.sin(0.873 * t.time),
       });
+      for (const s of pair) {
+        k.hinge(
+          -0.05,
+          0.312,
+          -s * 0.119,
+          0,
+          (o, t) => (o.rotation.z = crank(t, s)),
+          () => {
+            k.box(0.082, 0, 0, 0.184, 0.033, 0.035, iron);
+            k.hinge(
+              0.164,
+              0,
+              -s * 0.023,
+              0,
+              (o, t) => (o.rotation.z = -crank(t, s)),
+              () => {
+                k.box(0, 0, 0, 0.127, 0.037, 0.1, black);
+              },
+            );
+          },
+        );
+      }
     },
   );
 }

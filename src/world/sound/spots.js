@@ -1,19 +1,17 @@
 // What happens in the places, heard from where it happens. The modules in ../places and ../toys play these by name: play('ding', { at, volume, pitch }).
 import { Loop } from './desk.js';
 import { recorded } from './ensemble.js';
-import { clamp, hertz, mix } from './numbers.js';
-import { ANYWHERE, STEP } from './song.js';
+import { STEP, clamp, mix } from './numbers.js';
 import { VOICES } from './voices.js';
 
 /**
  * loud: how loud it is right here. far: after how many meters half of that is left. hall: how much the hall answers.
- * kinds: how many recordings there are of it, one of them is picked. loose: a little higher or lower every time. The others are in tune with the music.
- * timed: it is a note of the music, and waits for the next sixteenth.
+ * kinds: how many recordings there are of it, one of them is picked. loose: a little higher or lower every time.
  * box: it has no recording of its own, it is played on the music box: a list of [note, how many sixteenths later].
  */
 const PLACES = {
   bell: { loud: .30, far: 14, hall: .8, recording: 'bell:59' },
-  ship: { loud: .26, far: 25, hall: .8, timed: true },
+  ship: { loud: .26, far: 25, hall: .8 },
   hooves: { loud: .46, far: 8, hall: .15, loose: true, kinds: 2 },
   wings: { loud: .34, far: 8, hall: .2, loose: true },
   cluck: { loud: .19, far: 8, hall: .15, loose: true, kinds: 3 },
@@ -32,9 +30,9 @@ const PLACES = {
   print: { loud: .22, far: 8, hall: .15 },
   crackle: { loud: .34, far: 7, hall: .15, loose: true, kinds: 4 },
   drone: { loud: .125, far: 9, hall: .2 },
-  chirp: { loud: .095, far: 8, hall: .35, kinds: 3, timed: true },
-  ding: { loud: .105, far: 9, hall: .4, timed: true },
-  check: { loud: .065, far: 8, hall: .6, recording: 'ding', timed: true },
+  chirp: { loud: .095, far: 8, hall: .35, kinds: 3 },
+  ding: { loud: .105, far: 9, hall: .4 },
+  check: { loud: .065, far: 8, hall: .6, recording: 'ding' },
 };
 /** The same for the six cities of the first chapter. */
 const CITIES = {
@@ -126,7 +124,7 @@ const TOYS = {
   powerdown: { loud: .175, far: 16, hall: .3 },
   powerup: { loud: .20, far: 16, hall: .3 },
   ice: { loud: .10, far: 25, hall: .9, loose: true, recording: 'pond' },
-  twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]], timed: true },
+  twinkle: { loud: .09, far: 14, hall: .5, box: [[81, 0], [86, .5], [90, 1.5]] },
 };
 /** The city and the summit behind it. A day of the week and the shop are notes of the music. */
 const CITY = {
@@ -140,10 +138,10 @@ const CITY = {
 const TEXAS = {
   rap: { loud: .34, far: 13, hall: .22, loose: true, kinds: 3 },
   porch: { loud: .20, far: 26, hall: .5, box: [[62, 0]], voice: 'kantele' },
-  rings: { loud: .10, far: 13, hall: .3, kinds: 3, timed: true },
-  street: { loud: .30, far: 34, hall: .4, timed: true },
+  rings: { loud: .10, far: 13, hall: .3, kinds: 3 },
+  street: { loud: .30, far: 34, hall: .4 },
   million: { loud: .46, far: 34, hall: .4 },
-  runs: { loud: .13, far: 30, hall: .5, timed: true },
+  runs: { loud: .13, far: 30, hall: .5 },
   tank: { loud: .34, far: 26, hall: .5, loose: true },
   sheet: { loud: .30, far: 14, hall: .35, loose: true, kinds: 3 },
   hello: { loud: .30, far: 12, hall: .12 }, no: { loud: .30, far: 12, hall: .12 }, goodbye: { loud: .30, far: 12, hall: .12 }, tuesday: { loud: .30, far: 12, hall: .12 }, ants: { loud: .30, far: 10, hall: .12 },
@@ -175,8 +173,8 @@ const MORE = ['pop', 'finish', 'roll'];                // these are more than on
 const BLINK = .08;                                     // seconds. The same thing twice in a blink is one thing
 
 export class Spots {
-  constructor(desk, music, around) {
-    Object.assign(this, { desk, music, around, last: {} });
+  constructor(desk, around) {
+    Object.assign(this, { desk, around, last: {} });
     this.track = new Loop(desk, 'track', desk.world, { hall: .15, ease: .2 });
   }
 
@@ -195,15 +193,15 @@ export class Spots {
 
   /** at: a point { x, y, z }, without one it is right here, and pan tells the side. volume and pitch: 1 is as it was meant. seconds: only for what rolls. */
   play(name, { at, volume = 1, pitch = 1, pan, seconds } = {}) {
-    const { desk, last, music } = this, { now } = desk, thing = name === 'note' ? name + Math.round(12 * Math.log2(pitch)) : name;             // different notes are a chord
+    const { desk, last } = this, { now } = desk, thing = name === 'note' ? name + Math.round(12 * Math.log2(pitch)) : name;             // different notes are a chord
     if (now - last[thing] < BLINK) return;
     last[thing] = now;
     if (MORE.includes(name)) this[name](at, volume, seconds);
     if (!THINGS[name]) return;
-    const { loud, far, hall, recording = name, kinds, loose, timed, box, voice } = THINGS[name];
+    const { loud, far, hall, recording = name, kinds, loose, box, voice } = THINGS[name];
     if (loose) pitch *= mix(.94, 1.07, Math.random());
-    if (name === 'check') pitch *= hertz(ANYWHERE[Math.floor(Math.random() * ANYWHERE.length)]) / 1760;                        // the bell is an A
-    const how = { ...this.heard(at, far, volume * loud, pan), pitch, hall, when: timed ? music.soon : now };
+    if (name === 'check') pitch *= mix(.94, 1.02, Math.random());
+    const how = { ...this.heard(at, far, volume * loud, pan), pitch, hall, when: now };
     if (box) for (const [note, late] of box) this.pluck(note, { ...how, when: how.when + late * STEP }, voice);
     else desk.play(kinds ? `${recording}:${Math.floor(Math.random() * kinds)}` : recording, how);
   }

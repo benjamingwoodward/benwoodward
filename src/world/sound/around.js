@@ -2,7 +2,7 @@
 import { Loop } from './desk.js';
 import { starts, length, original, location } from '../route.js';
 import { clamp, mix } from './numbers.js';
-import { BEAT } from './song.js';
+import { sources } from './ambience.js';
 
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Reads a value off a list of [meters along the road, value]. */
@@ -32,12 +32,12 @@ const BIRDS = [[0, 1], [70, .3], [150, 1], [240, .8], [290, 0], [566, 0], [586, 
 const OWLS = [[0, 0], [310, 0], [325, 1], [400, 1], [430, .3], [500, .3], [525, 0], [940, 0], [960, .6], [1060, .8], [1150, 0], [1e9, 0]];
 
 /**
- * Things that stay where they are. at: names of places. near: this close it does not get louder. far: from here on it cannot be heard. timed: runs with the beat of the music.
+ * Things that stay where they are. at: names of places. near: this close it does not get louder. far: from here on it cannot be heard.
  * also: a single sound that comes from there now and then: [name, how many kinds, seconds between them from, to, how loud].
  */
 const SOURCES = [
-  { name: 'lathe', at: ['workshop'], near: 8, far: 40, loud: .10, timed: true, also: ['file', 3, 4, 10, .10] },
-  { name: 'belt', at: ['city', 'market'], near: 8, far: 42, loud: .15, timed: true },
+  { name: 'lathe', at: ['workshop'], near: 8, far: 40, loud: .10, also: ['file', 3, 4, 10, .10] },
+  { name: 'belt', at: ['city', 'market'], near: 8, far: 42, loud: .15 },
   { name: 'fire', at: ['sauna', 'campfire'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
   { name: 'market', at: ['town'], near: 8, far: 48, loud: .17 },
   { name: 'lift', at: ['lift'], near: 7, far: 52, loud: .075 },
@@ -46,7 +46,7 @@ const SOURCES = [
   { name: 'crane', at: ['crane'], near: 9, far: 46, loud: .055 },
   { name: 'insects', at: ['texas', 'shed'], near: 26, far: 62, loud: .045 },
   { name: 'insects', at: ['cove'], near: 10, far: 36, loud: .030 },
-  { name: 'sprinkler', at: ['sprinkler'], near: 5, far: 26, loud: .05, timed: true },
+  { name: 'sprinkler', at: ['sprinkler'], near: 5, far: 26, loud: .05 },
   { name: 'nods', at: ['pump'], near: 6, far: 34, loud: .11 },
   { name: 'room', at: ['hackathon'], near: 14, far: 58, loud: .15 },
   { name: 'fan', at: ['fan'], near: 7, far: 26, loud: .055 },
@@ -88,22 +88,21 @@ const AFLOAT = { sea: .115, leaves: 0, bird: 0 };
 const FALLS = [moved(174, [-43.2, -94.8])];
 
 export class Around {
-  /** music: machines keep time with it. info: see settle(). still: names of places whose machines do not run yet. */
-  constructor(desk, music, info, still = new Set()) {
+  /** info: see settle(). still: names of places whose machines do not run yet. */
+  constructor(desk, ambience, info, still = new Set()) {
     this.desk = desk;
-    this.music = music;
+    this.ambience = ambience;
     this.still = still;
     this.ear = { x: 0, y: 0, z: 0, yaw: 0 };                       // the car, as soon as there is one
     this.settle(info);
 
     this.quiet = desk.filter({ type: 'lowpass', frequency: 12000, Q: .5 });                                       // snow swallows the high tones
     this.quiet.connect(desk.world);
-    const long = 8 * BEAT, inTime = () => ((music.beat % 8 * BEAT - (music.next - desk.now)) % long + long) % long;                   // machines run in loops of two bars
     const open = (name, hall, options) => new Loop(desk, name, this.quiet, { hall, ease: .5, ...options });
     this.water = { sea: open('sea', .10), surf: open('sea', .10), river: open('river', .12) };
     this.air = { wind: open('wind', .10), leaves: open('leaves', .10) };
     this.rain = open('downpour', .08, { ease: .18 });
-    this.things = SOURCES.map(source => ({ ...source, sound: open(source.name, .22, source.timed && { from: inTime }), wait: 2, much: 0, side: 0 }));
+    this.things = SOURCES.map(source => ({ ...source, sound: open(source.name, .22), wait: 2, much: 0, side: 0 }));
     this.calls = CALLS.map(call => ({ ...call, wait: mix(...call.every, Math.random()) }));
     this.wait = 0;
   }
@@ -113,6 +112,7 @@ export class Around {
 
   /** info: island.json, for the places, the coast and the lakes. */
   settle(info) {
+    if (this.ambience) this.ambience.points = sources(info);
     this.places = { ...SPOTS, ...info?.places };
     // The arm of the sea at the arctic town lies still under its bridge, like the lakes, and waves only break on the outside. The lake in the forest is frozen.
     const calm = ([x, z]) => x > -5 && x < 21 && z > -12 && z < 49, coast = (info?.coast ?? []).filter((_, i) => i % 2 === 0), lakes = info?.lakes ?? [];
@@ -170,6 +170,7 @@ export class Around {
     const [frozen] = this.shore(shores.ice);
     const below = Math.hypot(coast, 3 * Math.max(0, y - 1.5));                                    // from high up the waves are far away
     const sea = here('sea', mix(.15, .08, smooth(20, 45, s)) * fade(below, 13, 60)) + .045 * far;
+    this.ambience?.listen(this.ear, { coast: below, seaSide, far, winter, night, sheltered, afloat, storm });
     water.sea.set(sea, 1, seaSide * .6);
     water.surf.set(sea * .7, .81, seaSide * .6 - .3);                                             // the same waves once more, slower: together they take minutes to repeat
     water.river.set(.10 * fade(channel, 5, 26), 1, riverSide * .7);
@@ -180,13 +181,13 @@ export class Around {
     if (storm) {
       const { rain, age, second } = storm;
       if (!this.rain.source) desk.shelf.ask('downpour', 'thunder');
-      this.rain.set(.29 * rain * (1 - .7 * far), 1 + .03 * Math.sin(desk.now));
+      this.rain.set(.14 * rain * (1 - .7 * far), 1 + .03 * Math.sin(desk.now));
       // The second flash is farther up the valley. Let its answer arrive later.
       const lag = age - (second ? 1.36 : .79);
       if (lag < 0) this.answered = false;
       if (!this.answered && lag >= 0 && lag < .8 && desk.shelf.get('thunder')) {
         this.answered = true;
-        desk.play('thunder', { to: desk.world, volume: (second ? .37 : .49) * rain, pan: second ? .25 : -.23, pitch: second ? .82 : 1, hall: .25 });
+        desk.play('thunder', { to: desk.world, volume: (second ? .22 : .33) * rain, pan: second ? .25 : -.23, pitch: second ? .82 : 1, hall: .25 });
       }
     } else {
       this.answered = false;
@@ -205,12 +206,12 @@ export class Around {
     for (const call of this.calls) call.much = here(call.name, call.where({ s, night, winter, coast: below, frozen }));
   }
 
-  /** A crack in the fire, a stroke of the file. The workshop waits for the beat. */
+  /** A crack in the fire, a stroke of the file. */
   also(thing) {
     const [name, kinds, soon, late, loud] = thing.also;
     thing.wait = mix(soon, late, Math.random());
     this.desk.play(`${name}:${Math.floor(Math.random() * kinds)}`, {
-      when: thing.timed ? this.music.soon : 0, volume: loud * thing.much * mix(.4, 1, Math.random()),
+      volume: loud * thing.much * mix(.4, 1, Math.random()),
       pan: clamp(thing.side + (Math.random() - .5) * .5, -1, 1), hall: .25, to: this.quiet,
     });
   }

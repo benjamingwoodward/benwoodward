@@ -89,7 +89,7 @@ test("where nothing can be stored the passport is as good as any other until the
 
 test("beside the road one hears the place, and not the next bit of the road", () => {
   const node = { connect() {}, frequency: {} }, desk = { filter: () => node, world: node, now: 0, ease() {}, play() {}, shelf: { get: () => null, forget() {} } }, heard = {};
-  const around = new Around(desk, { beat: 0, next: 0 }, info);
+  const around = new Around(desk, null, info);
   for (const [name, loop] of [...Object.entries(around.water), ...Object.entries(around.air)]) loop.set = volume => { heard[name] = volume; };
   /** What is heard at this point, for somebody who left the road at meter s. */
   const at = ([x, y, z], s, more = {}) => { around.ear = { x, y, z, yaw: 0 }; around.listen({ s, night: nightAt(s), winter: winterAt(s), ...more }); return { ...heard, ...Object.fromEntries([...around.calls, ...around.things].map(({ name, much }) => [name, much])) }; };

@@ -404,6 +404,11 @@ function room(root, part) {
   const clock = joint(root, 1.631, 2.007, -1.418);
   part(clock).shaft([0, 0, 0], [0, 0.177, 0], 0.008, iron);
   const father = person(part, root, {
+    job: 'elder',
+    resting: [1],
+    expression: 'wistful',
+    grip: ['mug'],
+    gaze: 0.46,
     at: [-1.211, 0.034, -0.19],
     seated: true,
     yaw: 0.485,
@@ -416,7 +421,7 @@ function room(root, part) {
     pants: '#61514c',
     hands: [
       [-0.283, 0.796, 0.234],
-      [0.137, 0.671, 0.361],
+      [0.137, 0.569, 0.361],
     ],
     elbows: [
       [-0.316, 0.786, 0.048],
@@ -425,6 +430,10 @@ function room(root, part) {
   });
   cup(part(father.arms[0].hand), 0.084, -0.05, 0.019, '#d19059', -1);
   const caller = person(part, root, {
+    job: 'caller',
+    expression: 'intent',
+    grip: ['phone', 'pencil'],
+    gaze: -0.25,
     at: [0.482, 0.015, -0.302],
     seated: true,
     skin: 'tan',
@@ -444,15 +453,15 @@ function room(root, part) {
   });
   const phone = part(caller.arms[0].hand);
   phone.shaft([0.029, -0.107, 0.064], [0.028, 0.075, -0.045], 0.036, iron);
-  for (const s of [-1, 1])
-    phone.shaft([0.021, 0.094 * s - 0.011, -0.056 * s], [0.073, 0.094 * s - 0.011, -0.056 * s], 0.055, iron);
+  for (const s of [-1, 1]) phone.shaft([0.021, 0.094 * s - 0.011, -0.056 * s], [0.073, 0.094 * s - 0.011, -0.056 * s], 0.055, iron);
   const pencil = part(caller.arms[1].hand);
   pencil.shaft([-0.055, -0.053, 0.081], [0.046, 0.062, -0.002], 0.008, '#ffc542');
   pencil.shaft([-0.068, -0.064, 0.088], [-0.055, -0.053, 0.081], 0.001, iron, 0.008);
+  pencil.shaft([0.046, 0.062, -0.002], [0.052, 0.069, -0.007], 0.0085, '#b6b5b2');
+  pencil.shaft([0.052, 0.069, -0.007], [0.059, 0.077, -0.013], 0.008, '#ce6452');
   const circle = joint(root),
     graphite = part(circle);
-  for (let i = 0; i < steps; i++)
-    graphite.shaft(trace(i / steps), trace((i + 1) / steps), 0.00155, '#365371', 0.00155, 4);
+  for (let i = 0; i < steps; i++) graphite.shaft(trace(i / steps), trace((i + 1) / steps), 0.00155, '#365371', 0.00155, 4);
   return { clock, father, caller, circle };
 }
 
@@ -473,13 +482,7 @@ function warmth(p, n) {
 
 export function makeCalendar(world) {
   const { clock, calm } = world;
-  const {
-    root,
-    clock: minutes,
-    caller,
-    father,
-    circle,
-  } = clay(world, 'The appointment diary', room, { warmth, sky: 0.69 });
+  const { root, clock: minutes, caller, father, circle } = clay(world, 'The appointment diary', room, { range: 160, warmth, sky: 0.69 });
   world.solids.add({
     at: [BASE[0], BASE[1] - 2.89, BASE[2]],
     w: 3.82,
@@ -490,7 +493,7 @@ export function makeCalendar(world) {
   });
   let passed = 0;
   function tick(dt) {
-    const film = clock.cinema === 'full',
+    const film = clock.cinema === 'full' || clock.reading,
       time = film ? clock.elapsed - 584 : (passed += dt);
     const t = calm ? 23 : film ? time : time % 33;
     const write = smooth(15.5, 17.7, t) * (1 - smooth(19.8, 21, t));
@@ -510,8 +513,15 @@ export function makeCalendar(world) {
     arm.rotation.set(-dip, yaw, 0);
     arm.position.z = 0.029 + write * (z + 0.273 - 0.2 * Math.sin(yaw) - out * Math.cos(yaw));
     if (calm) return;
+    caller.blink(time);
+    father.blink(time + 1.23);
+    caller.spine.rotation.y = -0.167 * turn;
+    father.spine.rotation.y = 0.119 * turn;
+    // Keep the earpiece against her ear while she glances sideways.
+    caller.arms[0].joint.rotation.x = -0.156 * turn;
+    caller.arms[0].hand.rotation.y = -0.373 * turn;
     caller.head.rotation.set(0.16 + 0.29 * write + 0.039 * Math.sin(time * 2.3), -0.26 - 0.51 * turn, 0.062);
-    father.head.rotation.y = 0.32 + 0.3 * turn;
+    father.head.rotation.y = 0.349 + 0.491 * turn;
     father.head.rotation.x = 0.056 * Math.sin(time * 1.81) + 0.11 * (1 - turn);
     father.arms[0].joint.rotation.x = 0.11 * Math.sin(time * 0.6);
   }

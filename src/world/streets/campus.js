@@ -48,17 +48,17 @@ function lecture(k, x, late) {
     lamp(k, x - 1.641, 2.086, -2.111);
     box(x, 2.854, -1.781, 1.999, 0.111, 0.497, lit(0xffd582, 0.69));
     person(k, x + (late ? 0.931 : -0.917), 0.016, -0.606, PI - 0.173, {
+      role: late ? 'reader' : 'student',
       seated: true,
-      skin: late ? 2 : 0,
       shirt: late ? green : red,
       gesture: (t) => 0.58 + 0.184 * Math.sin(t.time * 1.34),
       nod: (t) => 0.189 * Math.cos(0.933 * t.time),
     });
     if (!late)
       person(k, x - 1.027, 0.032, -2.842, 0.645, {
+        role: 'professor',
         coat: slate,
         shirt: paper,
-        skin: 1,
         gesture: (t) => 1.13 + 0.427 * Math.sin(t.time * 1.81),
         nod: (t) => 0.54 * Math.sin(t.time * 0.641),
       });
@@ -115,7 +115,7 @@ function quad(k) {
     bed(k, 1.487 * s, 0, 2.704, 1.282, red);
   }
   person(k, 0.404, 0.044, 2.283, 0.748, {
-    skin: 3,
+    role: 'finance',
     coat: slate,
     shirt: paper,
     bag: true,
@@ -385,14 +385,14 @@ function valuations(ctx, k) {
       }
     });
     person(k, 1.73, 0, -0.276, -1.04, {
-      skin: 1,
+      role: 'analyst',
       shirt: paper,
       coat: navy,
       gesture: (t) => 1.193 + 0.362 * Math.sin(2.13 * t.time),
       nod: (t) => -0.23 + 0.53 * Math.sin(t.time * 1.077),
     });
     person(k, -0.716, 0, 0.069, 1.947, {
-      skin: 0,
+      role: 'optimist',
       shirt: 0xdf8a42,
       bag: true,
       nod: (t) => -0.632 + 0.247 * Math.cos(t.time * 1.643),

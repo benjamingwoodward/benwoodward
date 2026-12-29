@@ -5,7 +5,7 @@ const local = p => location(872, p);
 // rings: art/places/street.py), the orange light that leaves the street along the wires, and what answers: houses, horn, mailboxes, the phone booth, and the machine itself, which one can talk to.
 import * as T from 'three';
 import { lasts, speaking } from '../sound/speech.js';
-import { STEP } from '../sound/song.js';
+import { STEP } from '../sound/numbers.js';
 import { makeSpring } from './motion.js';
 import { makeShed } from './shed.js';
 import { makeTippers, makeWeed, makeWire } from './street.js';

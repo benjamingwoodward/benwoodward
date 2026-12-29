@@ -4,7 +4,6 @@ import { paper } from './hands.js';
 import { push } from './life.js';
 import { Filter, TURN, clamp, hertz, mix, wander } from './numbers.js';
 import { HALF, THIRD, hit } from './recording.js';
-import { PARTS } from './song.js';
 import { blow, burst, cracks, ring, slide } from './tools.js';
 
 /** The part between two seconds of a recording, for tools that always fill everything they get. */
@@ -35,25 +34,8 @@ export function reed(out, rate, roll, { at = 0, seconds, hz, loud, dull = 1, mou
   }
 }
 
-const EIGHTH = .12;                                    // seconds. On the tape the tune is three times as fast as on the island, a toy has no time
-/**
- * The tune of the island from a tape. from: the eighth to begin with. higher: by so many semitones.
- * speed(t): 1 is right, 2 is twice as fast and an octave higher, less than 0 is backward.
- */
-function reel(out, rate, { from, higher = 0, seconds, speed, loud }) {
-  const tape = new Float32Array(Math.round(64 * EIGHTH * rate)), size = Math.round(seconds * rate);
-  const pluck = (note, eighth, much) => ring(tape, rate, [1, 2, 3].map(n => [hertz(note + higher) * n, much * n ** -2, 1 / n]), 1, eighth * EIGHTH);
-  PARTS.A.tune.forEach((bar, i) => { for (const { at, note } of bar) pluck(note, i * 8 + at, 1); });
-  for (let i = 0; i < 64; i++) pluck([57, 62, 66, 62][i % 4], i, .4);       // a chord goes along with it, or else every long note would leave a hole
-  for (let i = 0, where = from * EIGHTH * rate; i < size; i++) {
-    where += speed(i / size);
-    const k = Math.floor(where);
-    out[i] += loud(i / size) * mix(tape[k], tape[k + 1], where - k);
-  }
-}
-/** The loudspeakers of a stage: the hum of the current and a bit of the tune, both as fast as speed(t) says. Before that, a switch falls. */
-function power(out, rate, roll, from, speed, loud) {
-  reel(out, rate, { from, higher: 12, seconds: .9, speed, loud });
+// A switch and the low hum of electrical equipment slowing to a stop.
+function power(out, rate, roll, speed, loud) {
   reed(out, rate, roll, { seconds: .9, dull: .8, hz: t => hertz(50) * speed(t), loud: t => .5 * loud(t), mouth: t => [[mix(120, 520, speed(t)), 260, 1]] });
   ring(out, rate, [[240, .7, .07], [610, .5, .04], [1450, .3, .02]], .7);
 }
@@ -216,13 +198,13 @@ export const toys = {
 
   /** A tape runs backward, faster and faster, until the button jumps out. */
   rewind: hit(1.5, HALF, .5, (out, rate, roll) => {
-    reel(out, rate, { from: 34, seconds: 1.34, speed: t => -.9 - 4 * t ** 1.4, loud: t => Math.min(1, t * 20) * clamp((1 - t) * 14, 0, 1) });
+    blow(stretch(out, rate, 0, 1.34), rate, roll, 3, t => 280 + 940 * t ** 1.4, t => .28 * swell(t, .82));
     ring(out, rate, [[190, .8, .09], [420, .6, .07], [980, .4, .035], [1900, .2, .02]], 1, 1.35);
     burst(out, rate, roll, { at: 1.35, low: 300, high: 2200, fade: .03, loud: .5 });
   }, .01),
 
-  /** A stage loses its electricity: hum and music sink away. */
-  powerdown: hit(.92, THIRD, .5, (out, rate, roll) => power(out, rate, roll, 3.8, t => mix(.07, 1, (1 - t) ** 1.6), t => clamp((1 - t) * 1.15, 0, 1) ** 1.6), .004),
+  /** A stage loses its electricity. */
+  powerdown: hit(.92, THIRD, .5, (out, rate, roll) => power(out, rate, roll, t => mix(.07, 1, (1 - t) ** 1.6), t => clamp((1 - t) * 1.15, 0, 1) ** 1.6), .004),
   /** And it comes back. */
-  powerup: hit(.92, THIRD, .5, (out, rate, roll) => power(out, rate, roll, 29.6, t => mix(1, .03, (1 - t) ** 2.6), t => Math.min(1, t * 5) * clamp((1 - t) * 4, 0, 1)), .004),
+  powerup: hit(.92, THIRD, .5, (out, rate, roll) => power(out, rate, roll, t => mix(1, .03, (1 - t) ** 2.6), t => Math.min(1, t * 5) * clamp((1 - t) * 4, 0, 1)), .004),
 };

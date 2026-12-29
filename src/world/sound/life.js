@@ -1,8 +1,7 @@
 // Life in the places: small things that happen once when the car comes by. spots.js plays them.
 import { paper } from './hands.js';
-import { Filter, TURN, clamp, hertz, mix, wander } from './numbers.js';
+import { STEP, Filter, TURN, clamp, hertz, mix, wander } from './numbers.js';
 import { HALF, THIRD, hit, loop } from './recording.js';
-import { STEP } from './song.js';
 import { blow, burst, ring, slide } from './tools.js';
 
 /**

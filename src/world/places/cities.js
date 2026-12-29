@@ -2,6 +2,8 @@
 // itself in every city when the car comes by, things that move are heard, and each city answers the horn in its own way.
 //
 // The models mark the points: flash1 to flash6 (the cameras), answer1 to answer6 (what answers the horn), bell, launch, boat, steam1, sky1 to sky3 (fireworks).
+import { makeChild } from './splash.js';
+
 const NEAR = 9.5, FAR = 24;                            // meters between the car and a camera: now it takes its picture, and so far away the car has to be until it takes the next one
 const HEARS = 34;                                      // meters to what answers the horn
 const QUIET = 2.6;                                     // seconds until the same thing answers again
@@ -31,7 +33,8 @@ const ANSWERS = {
 };
 
 /** For every pack of cities the same: it finds by itself which points its model has. */
-export function create({ car, play, look, calm, cue, spot }) {
+export function create(context) {
+  const { car, play, look, calm, cue, spot } = context, child = makeChild(context);
   const cameras = [], answers = [], soon = [], all = towns.get(car) ?? towns.set(car, []).get(car);
   const world = { play, look: calm ? {} : look, launch: spot('launch'), later: (seconds, run) => soon.push({ seconds, run }) };
   for (let n = 1; n <= 6; n++) {
@@ -64,6 +67,7 @@ export function create({ car, play, look, calm, cue, spot }) {
 
   return {
     tick(dt) {
+      child?.(dt);
       for (const camera of cameras) {
         const far = away(car, camera.at);
         if (camera.ready && far < NEAR) { camera.ready = false; snap(camera); } else if (far > FAR) camera.ready = true;

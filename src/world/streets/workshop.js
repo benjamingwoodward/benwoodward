@@ -77,6 +77,7 @@ function garage(k, w) {
         );
     });
     person(k, -1.319, 0.012, -0.269, 2.63, {
+      role: 'mechanic',
       shirt: green,
       coat: blue,
       hat: gold,
@@ -370,9 +371,9 @@ function engineeringStreet(ctx, k) {
     for (const s of pair) k.box(3.289, 1.169, -2.381 + s * 1.273, 0.133, 2.342, 0.111, dark);
     k.at(0.534, 0, 0.826, -0.056, () => batteryBench(k));
     person(k, -0.712, 0, 0.798, 0.982, {
+      role: 'youngBen',
       shirt: green,
       height: 0.78,
-      skin: 0,
       nod: (t) => 0.53 * Math.cos(t.time * 1.67),
       gesture: (t) => 1 + 0.348 * Math.sin(2.14 * t.time),
     });

@@ -58,6 +58,7 @@ function exchange(ctx) {
     box(1.166, 0.432, 1.15, 3.527, 0.864, 0.866, sea);
     box(1.166, 0.914, 1.15, 3.733, 0.101, 1.009, pine);
     person(k, 1.315, 0.039, 0.277, 0.305, {
+      role: 'operator',
       shirt: paper,
       coat: ink,
       gesture: ({ time }) => 2.146 + 0.229 * Math.sin(time * 2.31),
@@ -118,6 +119,7 @@ function dispatch(ctx) {
       );
     }
     person(k, 1.908, 0, 0.198, 0.226, {
+      role: 'returns',
       shirt: paper,
       coat: blue,
       hat: red,
@@ -204,11 +206,13 @@ function merchant(ctx) {
     box(-3.097, 3.553, 2.432, 2.019, 1.012, 0.203, sea);
     nameplate(k, 'Redo', -3.097, 3.555, 2.54, 0.37, paper, false);
     person(k, 2.435, 0.007, 2.243, 0.657, {
+      role: 'ben',
       shirt: paper,
       coat: sea,
       gesture: ({ time }) => 1.014 + 0.46 * Math.sin(1.6 * time),
     });
     person(k, 3.302, 0.007, 2.071, -1.116, {
+      role: 'associate',
       shirt: paper,
       coat: wine,
       nod: ({ time }) => 0.186 * Math.sin(2.36 * time),
@@ -237,8 +241,9 @@ function merchant(ctx) {
     box(0, 0.451, 0.845, 3.823, 0.914, 0.83, 0x995233);
     box(0, 0.934, 0.845, 4.023, 0.104, 0.937, pine);
     bookPile(k, 1.364, 0.987, 0.934, 4);
-    person(k, -0.546, 0, 0.194, -0.073, { shirt: paper, apron: true, reach: true });
+    person(k, -0.546, 0, 0.194, -0.073, { role: 'clerk', shirt: paper, reach: true });
     person(k, 0.491, 0, 1.873, -2.575, {
+      role: 'shopper',
       shirt: blue,
       coat: ink,
       bag: true,

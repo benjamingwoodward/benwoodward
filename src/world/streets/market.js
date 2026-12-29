@@ -55,7 +55,7 @@ function yard(k, w) {
       z = -1.052 - (i % 2) * 0.735;
     const run = ({ s }) => smooth(721 + i * 1.26, 734 + i * 1.428, s) * (1 - smooth(748 + i, 757 + i, s));
     person(k, x, 0, z, -0.26 * i, {
-      skin: i,
+      role: ['pupilA', 'pupilB', 'pupilC', 'pupilD'][i],
       height: 0.697 + 0.028 * (i % 3),
       shirt: coat,
       bag: true,
@@ -66,6 +66,10 @@ function yard(k, w) {
         o.rotation.y = -0.37 * i + Math.sin(7 * n) * 0.24 + PI * smooth(748 + i, 750 + i, f.s);
       },
       stride: (f) => Math.sin(run(f) * PI * 8),
+      lift: (f) => {
+        const n = run(f);
+        return Math.cos(n * PI * 8) * (smooth(0, 0.027, n) - smooth(0.97, 1, n)) * (1 - 2 * smooth(748 + i, 750 + i, f.s));
+      },
       gesture: (t) => (i % 2 ? 0.327 : 0.96 + 0.617 * Math.sin(t.time * 2.6)),
       nod: (t) => 0.381 * Math.sin(t.time * 1.82 + i),
     });
@@ -110,9 +114,8 @@ function depot(k, w) {
   box(0, 0.556, -3.961, w - 1.017, 1.094, 0.741, dark);
   parcel(k, 0.741, 1.127, -3.933, 0.662, 0.446, 0.456);
   person(k, -0.533, 0.032, -4.771, 0.286, {
+    role: 'postmaster',
     shirt: paper,
-    apron: true,
-    skin: 2,
     hat: blue,
     gesture: (f) => 0.849 + 0.364 * Math.sin(f.time * 2.063),
   });

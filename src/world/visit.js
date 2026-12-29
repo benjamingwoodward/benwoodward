@@ -169,7 +169,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   /** Down from the air. The first time it is a film of the harbor and the road, as long as nothing that it shows is still missing. */
   function descend() {
     const { car, overview: { view } } = island;
-    return !flown && film?.ready ? Object.assign(film.flight(view, () => sound.beat), { darken }) : down(view, car);
+    return !flown && film?.ready ? Object.assign(film.flight(view), { darken }) : down(view, car);
   }
 
   /** The picture goes dark, so that nobody sees how the camera gets somewhere else. Resolves as soon as it is. */
@@ -371,7 +371,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   hud.on('photo', open => { reading = open; movie.cover(open); shareHands(); sound.play(open ? 'open' : 'close'); });
   for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
 
-  tale.on('enter', id => { sound.music.reach(id); passport.stamp(id); });
+  tale.on('enter', id => passport.stamp(id));
   tale.on('first', id => {
     hud.stamp(id);
     sound.play('paint', { amount: 1 });
@@ -434,7 +434,6 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       sound.info = island.stage.ground.info;
       sound.follow(island.drive);
       arrival.follow(island);
-      sound.music.reach([...tale.reached]);
       letDrive(false);
       island.finds.on('stamp', find => { hud.found(find); if (!find.quiet) sound.play('stamp'); });
       island.auto.on('start', () => {
@@ -473,7 +472,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       const reel = movie.advance(dt, hands), view = reel ?? movie.view;
       if (reel) dt = reel.dt;
       else if (movie.guided && movie.paused) dt = 0;
-      island.move(dt, hands, reading, reel);
+      island.move(dt, hands, reading, reel, view?.pose?.look);
       const { at, auto } = island, now = ageAt(at.s), air = inAir();
 
       if (state === 'drive') {
@@ -516,7 +515,13 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
 
       touch.update(dt, reading ? null : state);
       if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera, chase.flying.key.id);
-      sound.update(dt, car, Object.assign(where, { s: at.s, afloat: +!!island.sea?.afloat, far: share((camera.position.distanceTo(car) - NEAR) / (FAR - NEAR)) }));
+      const subject = view?.pose?.look, m = camera.matrixWorld.elements;
+      const away = d => share((d - NEAR) / (FAR - NEAR));
+      sound.update(dt, car, Object.assign(where, {
+        s: at.s, flightS: film?.scene?.s, afloat: +!!island.sea?.afloat,
+        yaw: Math.atan2(-m[2], m[0]), far: away(camera.position.distanceTo(car)), subject,
+        subjectFar: subject && away(Math.hypot(m[12] - subject[0], m[13] - subject[1], m[14] - subject[2])),
+      }));
       if (sound.playing !== playing) hud.sound(playing = sound.playing);
     },
 

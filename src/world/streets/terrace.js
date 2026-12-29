@@ -86,9 +86,9 @@ export function detailing(k, w, h, side, index, shop, accent, paint) {
     box(0.03, 2.826, 0.421, w * 0.682, 0.147, 1.031, trim);
     fence(k, 0, 2.91, 0.865, w * 0.627, iron, 0.737);
     person(k, 0.47, 2.87, 0.383, 0.467, {
+      role: 'balcony',
       shirt: paper,
       coat: darkTeal,
-      skin: 1,
       height: 0.901,
       nod: (t) => -0.363 - 0.217 * Math.sin(t.time),
       gesture: (t) => 1.22 + 0.531 * Math.sin(2.553 * t.time),
@@ -122,18 +122,18 @@ function family(k) {
   // The first window on this side is a home. A child runs to the corner
   // with a parcel and turns to look back.
   person(k, -0.448, 0.035, 0.106, 0.49, {
+    role: 'mother',
     coat: 0x9a3b42,
     shirt: paper,
-    skin: 2,
     height: 0.958,
     gesture: (t) => 0.679 + 0.243 * Math.sin(t.time * 1.173),
     nod: (t) => 0.469 * Math.sin(0.593 * t.time),
   });
   person(k, 0.399, 0.027, 0.211, -0.6, {
+    role: 'little',
     shirt: golden,
     hat: green,
     height: 0.674,
-    skin: 3,
     bag: true,
     nod: (t) => -0.392 + 0.238 * Math.sin(2.26 * t.time),
     gesture: (t) => 1.461 + 0.396 * Math.sin(2.791 * t.time),

@@ -3,13 +3,12 @@ import { distance, location } from './route.js';
 // has found a puddle in the morning, races through New York at noon and down a street in Texas at sunset, follows the river into a snowy town under the northern lights, and is back at
 // dawn on the road to the driveway. There it goes low around the two cars and swings in behind the one that drives.
 //
-// Between two scenes a broad brush paints the next picture over the last one, see the wipe in look/finish.js, on the beat of the music. Behind that brush everything may change at once:
+// Between two scenes a broad brush paints the next picture over the last one, see the wipe in look/finish.js. Behind that brush everything may change at once:
 // the light, the paint on the island and the place. So the scenes do not need each other. Whatever has not been loaded yet when its turn comes is left out, and the first and the last ones
 // only show the cities around the car, which have to be there anyway.
 import { makePilot } from './pilot.js';
 
 const DEGREE = Math.PI / 180;
-const BEAT = .75;                                      // seconds, see song.js. A scene ends on the beat that is closest to its end
 const RAISES = 17, STEEPEST = 66;                      // degrees that it looks up in an upright picture, and never higher than this
 const LEAD = .5;                                       // seconds of its way that lie before the first picture of a scene, and at least as many after the last one, so that it neither starts nor stops
 
@@ -147,9 +146,9 @@ export function makeFilm({ stage, road, car, chase, change }) {
   let scene = null;                                    // what is in the picture right now
   const nodes = name => stage.places.find(place => place.name === name).nodes, ready = ({ needs }) => tour.painted(needs);
 
-  function flight(from, beat) {
+  function flight(from) {
     const all = scenesOf({ road, car, nodes, wide: camera.aspect < 1 ? (1.6 / camera.aspect) ** .42 : 1 }), end = all.length - 1;
-    let n = -1, last = 0, local = 0, before = null, shot = null;
+    let n = -1, last = 0, local = 0, shot = null;
     /** What the camera sees in a scene, second by second. Only the last one ends in the driving view, and only the first one begins at rest. */
     function shotOf({ keys, pose, lasts }, k) {
       if (!keys) return { lasts, pose };
@@ -158,15 +157,12 @@ export function makeFilm({ stage, road, car, chase, change }) {
     }
     const lengths = all.map((one, k) => shotOf(one, k).lasts);
     const start = k => { n = k; local = 0; scene = all[k]; shot = shotOf(scene, k); change(scene, !k); };
-    /** Has a beat just gone by? Without music there is none to wait for. */
-    const struck = () => { const wait = beat(), was = before; before = wait; return wait === null || was !== null && wait > was; };
     return {
       get seconds() { return last - local + lengths.reduce((sum, seconds, k) => sum + (k === Math.max(n, 0) || k > n && (k === end || ready(all[k])) ? seconds : 0), 0); },
       pose(t, view) {
         if (n < 0) start(0);
         local += t - last; last = t;
-        const now = struck(), early = before === null ? 0 : BEAT / 2;
-        if (n < end && (now && local >= shot.lasts - early || local >= shot.lasts + early)) start(all.findIndex((one, k) => k > n && (k === end || ready(one))));
+        if (n < end && local >= shot.lasts) start(all.findIndex((one, k) => k > n && (k === end || ready(one))));
         return { ...shot.pose(local, view), key: scene, scene: n };
       },
     };
@@ -179,8 +175,7 @@ export function makeFilm({ stage, road, car, chase, change }) {
     complete: new Promise(done => { const ask = () => { if (tour.painted(HOME)) done(); }; stage.on('painted', ask); ask(); }),
     /** What is in the picture right now, or null. */
     get scene() { return scene; },
-    /** The flight for chase.js. from: the view from the air. beat(): seconds until the next beat of the music, or null. */
-    flight: (from, beat = () => null) => flight(from, beat),
+    flight,
     /** The camera is behind the car, or on another way there. The island is again as the car finds it. */
     end() { if (!scene) return; const home = scene.id === 'home'; scene = null; change(null, false, home); },
     last: { paints: AROUND_HOME },

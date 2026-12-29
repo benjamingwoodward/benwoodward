@@ -2,6 +2,7 @@
 // behind it at -z. All its parts share the original renderer's painted coat.
 import * as T from 'three';
 import { signPainter, streetSurface } from './surface.js';
+import { headMesh } from './porcelain.js';
 import { RISEN } from '../look/drawing/rise.js';
 import { VARYING, MAT } from '../glsl.js';
 
@@ -34,17 +35,42 @@ void main(){
   mat4 at=modelMatrix*instanceMatrix;
   mat3 axes=mat3(at);
   vec3 size=vec3(length(axes[0]),length(axes[1]),length(axes[2]));
-  vec3 n=normalize(normal/max(size,vec3(.0001)));
+  float paintKind=floor(pigment.a*255.+.5);
+  vec3 surface=position, orientation=normal;
+  if(paintKind==18.)orientation=normalize(position);
+  #ifdef POCKET_CAST
+    // On the phone the sleeves and faces share the same five latitude
+    // strips as the curls. Fold the first and last strips over the cuffs.
+    if(paintKind==19.){
+      surface.y=clamp(position.y*.618034,-.5,.5);
+      surface.xz=position.xz/max(1.e-4,length(position.xz));
+      orientation=abs(position.y)>.99?normal:vec3(surface.x,0.,surface.z);
+    }
+    if(paintKind>=20.&&paintKind<32.){
+      float chin=smoothstep(.03,1.,-position.y);
+      surface.x*=1.-.218*chin;
+      surface.z+=.264*chin-.06*position.y;
+    }
+  #endif
+  if(paintKind==19.){
+    // A gently tapering sleeve shares the same batch as the lamp posts.
+    float edge=smoothstep(.24,.51,abs(surface.y));
+    surface.xz*=(.909+.235*surface.y)*(1.-.117*edge);
+    if(abs(orientation.y)<.5)orientation.y=-.235+sign(surface.y)*edge*.776;
+  }
+  vec3 n=normalize(orientation/max(size,vec3(.0001)));
   vec3 tangent=abs(n.y)>.8||abs(n.z)>.8&&size.x>size.y?vec3(1.,0.,0.):vec3(0.,1.,0.);
   tangent=normalize(tangent-dot(n,tangent)*n);
   vCoat=vec2(dot(tangent,position*size),dot(cross(n,tangent),position*size));
-  vP=risen((at*vec4(position,1.)).xyz,1.);
+  vP=risen((at*vec4(surface,1.)).xyz,1.);
   vN=normalize(axes*(n/size));
   vWay=normalize(axes*(tangent/size));
   vTint=pigment.rgb; vMat=pigment.a*255.; vSlim=0.;
   vec2 spans=abs(n.z)>.8?size.xy:abs(n.x)>.8?size.zy:size.xz;
   vec2 plane=abs(n.z)>.8?position.xy:abs(n.x)>.8?position.zy:position.xz;
   vFace=vec4(plane*spans,.5*spans);
+  if(paintKind>=20.&&paintKind<32.)vFace=vec4(surface,19.-paintKind);
+  if(paintKind>=18.&&paintKind<32.)vMat=17.;
   vPanel=vec3(position.xy,vMat-31.);
   if(vPanel.z>0.)vMat=16.;
   // Darken the foot and eaves of tall exterior walls.
@@ -75,7 +101,12 @@ const unit = {
   pole: new T.CylinderGeometry(1, 1, 1, 8),
   sphere: new T.IcosahedronGeometry(1, 0),
   roof: gable(),
+  portrait: headMesh(),
 };
+// Hair and clothes are lit across the curve, the masonry and leaves
+// across facets. Only the moving batches pay for the extra rings.
+const softUnit = { ...unit, sphere: new T.SphereGeometry(1, 10, 7), pole: new T.CylinderGeometry(1, 1, 1, 10, 3) };
+const pocketUnit = { ...softUnit, sphere: new T.SphereGeometry(1, 8, 5), pole: new T.CylinderGeometry(1, 1, 1, 7, 3) };
 const up = new T.Vector3(0, 1, 0),
   origin = new T.Vector3(),
   size = new T.Vector3();
@@ -85,13 +116,13 @@ const rot = new T.Quaternion(),
 const matrix = (x, y, z, rx, ry, rz, w = 1, h = 1, d = 1) =>
   new T.Matrix4().compose(origin.set(x, y, z), rot.setFromEuler(angles.set(rx, ry, rz, 'YXZ')), size.set(w, h, d));
 
-function batch(parts, shape, material, moving, bounds, lights) {
+function batch(parts, shape, material, moving, bounds, lights, phone) {
   parts.sort((a, b) => b.range - a.range);
   const n = parts.length,
     pigment = new Uint8Array(4 * n),
     light = new Uint8Array(4 * n);
   // Share the indexed unit shape, but give each block its own attributes.
-  const src = unit[shape],
+  const src = (moving ? (phone ? pocketUnit : softUnit) : unit)[shape],
     geometry = new T.BufferGeometry();
   geometry.setAttribute('position', src.attributes.position);
   geometry.setAttribute('normal', src.attributes.normal);
@@ -111,7 +142,7 @@ function batch(parts, shape, material, moving, bounds, lights) {
     // Soft spill on the nearest bars, leaves and stones, baked once.
     if (!moving && l[1] < 78) {
       const a = m.elements;
-      for (const { at, r } of lights) {
+      for (const { at, r } of parts[i].lights ?? lights) {
         const d = (a[12] - at.x) ** 2 + (a[13] - at.y) ** 2 + (a[14] - at.z) ** 2;
         if (d < 8 * r * r) bounce += Math.max(0, 51 / (1 + d / (r * r)) - 5);
       }
@@ -128,26 +159,77 @@ function batch(parts, shape, material, moving, bounds, lights) {
     // A rider or a swinging sign occupies a sliver of its street. Use
     // its current bounds for frustum rejection, not the whole district.
     const padding = parts.reduce((r, p) => Math.max(r, p.m.getMaxScaleOnAxis()), 0) * 1.37;
-    function update(eye, d) {
+    const colors = new Uint32Array(pigment.buffer),
+      shade = new Uint32Array(light.buffer);
+    const paint = colors.slice(),
+      lightAt = shade.slice(),
+      indices = Uint32Array.from(parts, (_, i) => i);
+    function update(eye, d, axis) {
       mesh.visible = d < horizon + 1;
       if (!mesh.visible) return;
       extent.makeEmpty();
+      let count = 0,
+        changed = false;
       for (let i = 0; i < n; i++) {
         tmp.multiplyMatrices(parts[i].bone.world, parts[i].m);
-        extent.expandByPoint(center.setFromMatrixPosition(tmp));
-        mesh.setMatrixAt(i, tmp);
+        center.setFromMatrixPosition(tmp);
+        const x = center.x - eye.x,
+          y = center.y - eye.y,
+          z = center.z - eye.z;
+        if (x * x + y * y + z * z > (parts[i].range + 0.3) ** 2) continue;
+        if (axis && x * axis.x + y * axis.y + z * axis.z > 3 + padding) continue;
+        extent.expandByPoint(center);
+        mesh.setMatrixAt(count, tmp);
+        if (indices[count] !== i) {
+          colors[count] = paint[i];
+          shade[count] = lightAt[i];
+          indices[count] = i;
+          changed = true;
+        }
+        count++;
+      }
+      mesh.count = count;
+      if (!count) {
+        mesh.visible = false;
+        return;
+      }
+      if (changed) {
+        geometry.attributes.pigment.needsUpdate = true;
+        geometry.attributes.light.needsUpdate = true;
       }
       extent.getBoundingSphere(mesh.boundingSphere);
       mesh.boundingSphere.radius += padding;
       mesh.visible = extent.distanceToPoint(eye) < horizon + 0.5;
       mesh.instanceMatrix.needsUpdate = true;
     }
-    return { mesh, update, horizon };
+    return { mesh, update, horizon, shape };
   }
   mesh.computeBoundingSphere();
   parts.length = 0;
   const update = staticRange(mesh, horizon);
-  return { mesh, update, horizon };
+  return { mesh, update, horizon, shape };
+}
+
+// The two ends of a crescent can sit on either side of a phone screen,
+// even when none of its houses is in the picture. Test the actual pieces
+// in the active prefix in that case. Leave all matrices in place for the
+// separate shadow passes, and keep a margin around each painted edge.
+const testBall = new T.Sphere();
+function inPicture({ mesh, shape }, sight, eye) {
+  if (!sight.intersectsSphere(mesh.boundingSphere)) return false;
+  const matrices = mesh.instanceMatrix.array;
+  const ranges = mesh.geometry.attributes.light.array;
+  const box = shape === 'block';
+  for (let i = 0; i < mesh.count; i++) {
+    const offset = i * 16,
+      center = testBall.center.fromArray(matrices, offset + 12);
+    if (center.distanceToSquared(eye) > (ranges[i * 4 + 3] + 0.23) ** 2) continue;
+    let size2 = 0;
+    for (let j = offset; j < offset + 12; j += 4) size2 += matrices[j] ** 2 + matrices[j + 1] ** 2 + matrices[j + 2] ** 2;
+    testBall.radius = 0.074 + (box ? 0.5 : 1.073) * Math.sqrt(size2);
+    if (sight.intersectsSphere(testBall)) return true;
+  }
+  return false;
 }
 
 // A batch keeps a packed prefix of pieces within reach of the camera.
@@ -230,8 +312,12 @@ function staticRange(mesh, horizon) {
 // later. The same rules apply inside the towns and at roadside encounters.
 const movingRange = (phone) => (phone ? 37 : 73);
 function viewingRange(shape, area, c, importance, moving, phone) {
-  if (moving) return movingRange(phone);
   const mat = Array.isArray(c) ? c[1] : MAT.plain;
+  if (moving) {
+    if (mat === 18 && area < 0.005) return phone ? 15 : 31;
+    if (mat === 18 && area < 0.019) return phone ? 23 : 49;
+    return movingRange(phone);
+  }
   const far = phone ? 103 : 208;
   if (importance === 2 || area >= 0.63 || shape === 'roof') return far;
   if (mat === MAT.glass || (mat === MAT.led && area >= 0.033)) return phone ? 82 : 179;
@@ -241,10 +327,11 @@ function viewingRange(shape, area, c, importance, moving, phone) {
   return Math.min(far, Math.round((phone ? 10 : 23) + (phone ? 91 : 204) * scale));
 }
 
-export function paint(under) {
+export function paint(under, phone = false) {
   const { texture, letter } = signPainter();
   const paint = new T.ShaderMaterial({
     uniforms: { ...under.uniforms, uSignSheet: { value: texture } },
+    defines: phone ? { POCKET_CAST: 1 } : {},
     fragmentShader: streetSurface(under.fragmentShader),
     vertexShader,
   });
@@ -253,7 +340,7 @@ export function paint(under) {
   return paint;
 }
 
-/** One little block at a time. Only four unit shapes sent to the GPU. Moving
+/** One little block at a time. Only five unit shapes sent to the GPU. Moving
  * pieces form their own batch, so the street's shadows stay on the big map. */
 export function block(ctx, name, build, reach = 5) {
   const { material, group, solids, phone } = ctx;
@@ -330,6 +417,13 @@ export function block(ctx, name, build, reach = 5) {
   function pole(x, y, z, r, h, c, rx = 0, ry = 0, rz = 0) {
     add('pole', matrix(x, y, z, rx, ry, rz, r, h, r), c, 2 * r * Math.max(h, 2 * r));
   }
+  // A flared or tapered elliptical profile for sleeves, shoes and hems.
+  function turn(x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) {
+    add(phone ? 'sphere' : 'pole', matrix(x, y, z, rx, ry, rz, w, h, d), [c, 19, 0], 2 * w * h);
+  }
+  function portrait(x, y, z, w, h, d, c, style) {
+    add(phone ? 'sphere' : 'portrait', matrix(x, y, z, 0, 0, 0, w, h, d), [c, 19 + style, 0], w * h * 4);
+  }
   function ridge(x, y, z, w, h, d, c) {
     add('roof', matrix(x, y, z, 0, 0, 0, w, h, d), c);
   }
@@ -361,7 +455,7 @@ export function block(ctx, name, build, reach = 5) {
   function label(text, serif) {
     return 32 + material.userData.letter(text, serif);
   }
-  const k = { at, grade, shade, point, hinge, solid, box, ball, pole, ridge, beam, line, random, label, gleam };
+  const k = { at, grade, shade, point, hinge, solid, box, ball, pole, turn, portrait, ridge, beam, line, random, label, gleam };
   build(k);
   const batches = [];
   const p = center.getCenter(new T.Vector3()),
@@ -369,11 +463,29 @@ export function block(ctx, name, build, reach = 5) {
   const bounds = new T.Sphere(p, radius + reach);
   for (let i = 0; i < 2; i++)
     for (const [shape, parts] of Object.entries(stacks[i])) {
-      const b = batch(parts, shape, material, !!i, bounds, lights);
+      // A small vignette may have just one roof and one lamp. They can
+      // share a submission with their neighbours while retaining the
+      // lighting and range of each original piece.
+      if (!i && ctx.shared) {
+        // Dense masonry uses a neighbourhood grid to keep buffer uploads
+        // local as the car moves. Sparse fittings can share a wider area.
+        const sparse = shape === 'roof' || shape === 'pole' || parts.length <= 440;
+        const district = sparse ? '' : Math.floor(p.x / 128) + ',' + Math.floor(p.z / 128);
+        const key = shape + district;
+        const pool = (ctx.shared[key] ??= { shape, parts: [], bounds: new T.Box3() });
+        pool.bounds.union(center);
+        for (const part of parts) {
+          part.lights = lights;
+          pool.parts.push(part);
+        }
+        continue;
+      }
+      const b = batch(parts, shape, material, !!i, bounds, lights, phone);
       group.add(b.mesh);
       b.mesh.name = name;
       batches.push(b);
     }
+  if (!batches.length) return;
   const horizon = Math.max(...batches.map((b) => b.horizon)) + 2;
   const motion = movingRange(phone) + 1;
   const axis = phone ? new T.Vector3() : null;
@@ -395,6 +507,31 @@ export function block(ctx, name, build, reach = 5) {
         if (j.parent) j.world.premultiply(j.parent.world);
       }
     if (axis && frame.camera.quaternion) axis.set(0, 0, 1).applyQuaternion(frame.camera.quaternion);
-    for (const b of batches) b.update(eye, d, axis);
+    for (const b of batches) {
+      b.update(eye, d, axis);
+      if (frame.sight && b.mesh.visible && !inPicture(b, frame.sight, eye)) b.mesh.visible = false;
+    }
+  });
+}
+
+// The small static batches reach around several bends. Their packed
+// prefix still holds only pieces close enough to paint.
+export function sharedDetails(ctx) {
+  if (!ctx.shared) return;
+  const back = new T.Vector3();
+  const sets = Object.values(ctx.shared).map(({ shape, parts, bounds }) => {
+    const b = batch(parts, shape, ctx.material, false, null, null, true);
+    b.bounds = bounds;
+    b.mesh.name = 'Street details · ' + shape;
+    ctx.group.add(b.mesh);
+    return b;
+  });
+  ctx.blocks.push(({ camera, sight }) => {
+    const eye = camera.position;
+    if (camera.quaternion) back.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    for (const b of sets) {
+      b.update(eye, b.bounds.distanceToPoint(eye), back);
+      if (sight && b.mesh.visible && !inPicture(b, sight, eye)) b.mesh.visible = false;
+    }
   });
 }

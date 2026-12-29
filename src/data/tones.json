@@ -1,13 +1,13 @@
 {
   "harbor": "#9c908b",
   "workshop": "#808d91",
-  "market": "#9ba4a6",
+  "market": "#9ba3a6",
   "arctic": "#747e9d",
   "mountains": "#a8787f",
   "crossroads": "#a09e8d",
-  "desert": "#806e69",
+  "desert": "#806f69",
   "hackathon": "#634e63",
   "city": "#7b6d82",
-  "observatory": "#b2868e",
-  "morning": "#95919e"
+  "observatory": "#af838c",
+  "morning": "#95919f"
 }

@@ -112,9 +112,8 @@ function returns(k, w) {
   bookPile(k, -1.151, 1.101, -2.174, 4);
   parcel(k, -0.514, 1.104, -2.192);
   person(k, -0.19, 0, -2.883, -0.41, {
+    role: 'bookseller',
     shirt: green,
-    skin: 1,
-    apron: true,
     nod: (f) => -0.264 + 0.41 * Math.sin(f.time * 1.514),
     gesture: (f) => 1.46 + 0.419 * Math.cos(f.time * 1.193),
     carry(j) {

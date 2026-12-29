@@ -1,6 +1,7 @@
 // All lettering uses one small alpha sheet. Each panel remains in the
 // building's draw call and takes its light and rain from the same shader.
 import * as T from 'three';
+import { chinaWash } from './porcelain.js';
 
 const columns = 4,
   rows = 16,
@@ -47,7 +48,7 @@ export function signPainter() {
   return { texture, letter };
 }
 
-const applyFinish = /*glsl*/ `
+const applyFinish = /*glsl*/ `${chinaWash}
 varying vec4 vFace;
 varying vec3 vPanel;
 varying float vCoverage;
@@ -103,7 +104,18 @@ export function streetSurface(shader) {
   // paper. Only the base pigment and the sign mask differ on a shop.
   return shader
     .replace('vec3 painted(', applyFinish + '\nvec3 painted(')
-    .replace('vec3 M = normalize(N + X * (k.id.x', 'a *= finish(); vec3 M = normalize(N + X * (k.id.x')
+    .replace(
+      'vec3 M = normalize(N + X * (k.id.x',
+      `
+      // A quieter wash on faces. Preserve the underlying portrait when the
+      // oil strokes turn across the jaw, and borrow a little warm bounce.
+      if(vFace.w<0.){
+        a=portrait(mix(a,toLinear(vTint),.63),vFace);
+        loose*=.34;
+      }else a*=finish();
+      vec3 M = normalize(N + X * (k.id.x`,
+    )
+    .replace('if (vGloss > .3', 'if(vFace.w<0.)c+=a*vec3(.077,.064,.042); if (vGloss > .3')
     .replace('fine = length(fwidth(vP));', 'fine = length(fwidth(vP));' + mask);
 }
 

@@ -105,13 +105,14 @@ export function nightBus(ctx) {
         );
       bench(k, 0.55, 0.041, -0.321, 0, dark);
       person(k, 0.239, 0.02, -0.216, 0.192, {
+        role: 'traveler',
         seated: true,
-        skin: 3,
         shirt: paper,
         coat: 0x765046,
         nod: ({ time }) => 0.18 + 0.14 * Math.sin(0.78 * time),
       });
       person(k, 1.457, 0.024, 0.469, -1.689, {
+        role: 'helper',
         shirt: paper,
         coat: blue,
         bag: true,

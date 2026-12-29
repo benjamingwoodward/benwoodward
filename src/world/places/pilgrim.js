@@ -2,6 +2,7 @@
 // painting. This is the walk that made them. Same distance for a given film
 // time, including when somebody skips ahead or rewinds to see her again.
 import { clay, FIGURE, joint } from './clay.js';
+import { portrait } from './portrait.js';
 import { smooth } from './motion.js';
 import { distance } from '../route.js';
 
@@ -130,7 +131,7 @@ function figure(group, part) {
       0.012,
       rust,
     );
-    for (let i = 0; i < 4; i++) b.ball([side * 0.055, 0.364 - i * 0.133, -[0.166, 0.145, 0.134, 0.154][i]], 0.011, '#edac68');
+    for (let i = 0; i < 4; i++) b.ball([side * 0.055, 0.364 - i * 0.133, -[0.166, 0.145, 0.134, 0.154][i]], 0.011, '#edac68', null, 6);
   }
   b.loft(
     [
@@ -179,61 +180,13 @@ function figure(group, part) {
       ],
       stripe,
     );
-  for (let i = -3; i <= 3; i++) hem.shaft([i * 0.016, -0.48, 0.209], [i * 0.018, -0.534, 0.243], 0.005, yarn);
+  for (let i = -3; i <= 3; i++) hem.shaft([i * 0.016, -0.48, 0.209], [i * 0.018, -0.534, 0.243], 0.005, yarn, 0.005, 5);
 
   const head = joint(trunk, 0, 0.562, -0.075),
     face = dress(head);
-  face.loft(
-    [
-      [0, 0.029, 0.032, 0.045],
-      [0.019, 0.057, 0.074, 0.029],
-      [0.064, 0.081, 0.095, 0.015],
-      [0.116, 0.085, 0.107, 0.005],
-      [0.157, 0.089, 0.107],
-      [0.208, 0.074, 0.085],
-      [0.236, 0.052, 0.053],
-    ],
-    skin,
-    16,
-  );
-  face.ball([0, 0.084, -0.107], [0.012, 0.018, 0.017], '#e99f7e');
-  for (const s of [-1, 1]) {
-    face.ball([s * 0.036, 0.108, -0.103], [0.0067, 0.012, 0.0056], '#322732');
-    face.ball([s * 0.05, 0.074, -0.089], [0.021, 0.011, 0.006], '#e89c84', [0, -s * 0.44, 0]);
-    face.wire(
-      [
-        [s * 0.019, 0.129, -0.106],
-        [s * 0.038, 0.132, -0.101],
-        [s * 0.057, 0.128, -0.084],
-      ],
-      0.0038,
-      hair,
-    );
-    face.ball([s * 0.08, 0.081, 0], [0.016, 0.025, 0.016], skin);
-  }
-  face.wire(
-    [
-      [-0.017, 0.052, -0.106],
-      [0, 0.049, -0.107],
-      [0.017, 0.052, -0.106],
-    ],
-    0.0023,
-    '#ab5844',
-  );
-  face.ball([0, 0.106, 0.053], [0.099, 0.145, 0.088], hair);
-  for (const s of [-1, 1]) {
-    face.ball([s * 0.084, 0.085, 0.006], [0.026, 0.112, 0.067], hair, [0.18, 0, 0.025 * s]);
-    face.ball([s * 0.087, 0.053, -0.035], [0.017, 0.091, 0.021], light, [-0.18, 0, -0.05 * s]);
-    face.wire(
-      [
-        [s * 0.03, 0.144, -0.11],
-        [s * 0.074, 0.114, -0.071],
-        [s * 0.085, 0.059, -0.042],
-      ],
-      0.012,
-      hair,
-    );
-  }
+  const features = joint(head, 0, 0, 0, Math.PI);
+  features.scale.set(1, 0.895, 0.95);
+  const blink = portrait(dress(features), { skin, hair, style: 'wave', freckles: true, expression: 'thoughtful' });
   face.loft(
     [
       [0.142, 0.107, 0.13, 0.008],
@@ -276,6 +229,7 @@ function figure(group, part) {
       ],
       0.005,
       '#ead6af',
+      4,
     );
   }
   face.ball([0, 0.301, 0.037], [0.054, 0.049, 0.055], knit);
@@ -287,9 +241,10 @@ function figure(group, part) {
       [0.043 - 0.001 * i, 0.055, 0.041],
       i % 2 ? hair : light,
       [-0.62, 0, 0.24],
+      7,
     );
-  plait.ball([0, -0.316, 0.152], [0.037, 0.018, 0.041], yarn);
-  plait.ball([0, -0.363, 0.166], [0.027, 0.053, 0.03], light, [-0.34, 0, 0]);
+  plait.ball([0, -0.316, 0.152], [0.037, 0.018, 0.041], yarn, null, 7);
+  plait.ball([0, -0.363, 0.166], [0.027, 0.053, 0.03], light, [-0.34, 0, 0], 7);
 
   const limbs = [-1, 1].map((s) => {
     const arm = joint(trunk, s * 0.19, 0.414, -0.037),
@@ -321,8 +276,8 @@ function figure(group, part) {
       ],
       rust,
     );
-    sleeve.ball([0, -0.539, -0.092], [0.05, 0.092, 0.057], yarn, [0.47, 0, 0]);
-    sleeve.ball([-s * 0.029, -0.506, -0.134], [0.023, 0.051, 0.024], stripe, [0.76, 0, 0]);
+    sleeve.ball([0, -0.539, -0.092], [0.05, 0.092, 0.057], yarn, [0.47, 0, 0], 8);
+    sleeve.ball([-s * 0.029, -0.506, -0.134], [0.023, 0.051, 0.024], stripe, [0.76, 0, 0], 6);
     const leg = joint(group, 0.089 * s),
       shin = joint(leg, 0, -0.425, 0),
       shoe = joint(shin, 0, -0.403, 0),
@@ -367,7 +322,7 @@ function figure(group, part) {
     for (let i = 0; i < 4; i++) {
       const y = -0.255 - i * 0.032;
       for (const edge of [-1, 1]) {
-        lower.ball([edge * 0.039, y, -0.062], 0.0064, '#ce925c', null, 6);
+        lower.ball([edge * 0.039, y, -0.062], 0.0064, '#ce925c', null, 5);
         lower.wire(
           [
             [edge * 0.039, y, -0.062],
@@ -408,12 +363,12 @@ function figure(group, part) {
     );
     return { s, arm, leg, shin, shoe };
   });
-  return { trunk, head, scarf, braid, skirt, limbs };
+  return { trunk, head, scarf, braid, skirt, limbs, blink };
 }
 
 export function makeTraveler(world) {
   const { stage, car, clock, road, calm, play, look } = world;
-  const { root, trunk, head, scarf, braid, skirt, limbs } = clay(world, 'On the way to the chapel', figure, { warmth: 0.26 });
+  const { root, trunk, head, scarf, braid, skirt, limbs, blink } = clay(world, 'On the way to the chapel', figure, { warmth: 0.26 });
   let walked = 38,
     age = 0,
     previous = -9,
@@ -429,12 +384,20 @@ export function makeTraveler(world) {
     const d = Math.min(walked, LAST),
       at = along(road, d),
       pace = calm ? 0 : smooth(LAST, LAST - 0.53, d);
+    // The view across the inlet from the opening flight doesn't need
+    // individual coat buttons. Keep walking so each cut lands on time.
+    const eye = stage.camera.position;
+    if (Math.hypot(at.x - eye.x, at.z - eye.z) > (stage.phone ? 32 : 65)) {
+      root.visible = false;
+      return;
+    }
     const near = Math.hypot(at.x - car.x, at.z - car.z),
       clear = film ? 0 : smooth(6, 2.4, near);
     aside = film ? 0 : aside + (clear - aside) * (1 - Math.exp(-5 * dt));
     if (aside > 0.001) Object.assign(at, along(road, d, 1.26 * aside));
     const ground = stage.ground.height(at.x, at.z),
       time = film ? clock.elapsed : (age += dt);
+    if (!calm) blink(time);
     const phase = d / STEP,
       change = phase - previous,
       swell = Math.sin(time * 2.77);

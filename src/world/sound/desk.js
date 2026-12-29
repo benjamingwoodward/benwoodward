@@ -1,10 +1,10 @@
-// The mixing desk: four groups (music, car, world, touch), one hall, one limiter. Everything that is heard goes through here.
+// The mixing desk: four groups (ambience, car, world, touch), one hall, one limiter. Everything that is heard goes through here.
 import { makeHall } from './hall.js';
 import { mix } from './numbers.js';
 
 const EASE = .08;                                      // seconds a changed volume takes to settle, so that nothing clicks
-const GROUPS = { music: 1.2, car: 1.25, world: 1.2, touch: 1.1 };              // how loud each of them is
-const DEPTH = [.75, 1.05];                              // how loud the hall is, by day and at night
+const GROUPS = { ambience: 1, car: .23, world: .32, touch: .28 };              // how loud each of them is
+const DEPTH = [.14, .19];                              // how loud the hall is, by day and at night
 const LEFT = 30;                                       // seconds after which a sound that goes on, and has gone silent, is far behind
 /** The browser throws at a number that is none, and that would stop the picture too. So what has no proper numbers is not heard. */
 const sane = (...numbers) => numbers.every(Number.isFinite);
@@ -21,9 +21,7 @@ export class Desk {
     const honest = new GainNode(context, { gain: .716 });
     const ceiling = new WaveShaperNode(context, { curve: softCeiling() });
     this.volume.connect(limiter).connect(honest).connect(ceiling).connect(context.destination);
-    const air = new BiquadFilterNode(context, { type: 'highshelf', frequency: 2800, gain: 3.5 });               // opens the music a little at the top, the instruments are soft
-    air.connect(this.volume);
-    for (const group in GROUPS) this[group] = this.to(group === 'music' ? air : this.volume, GROUPS[group]);
+    for (const group in GROUPS) this[group] = this.to(this.volume, GROUPS[group]);
 
     this.depth = this.to(this.volume, DEPTH[0]);
     if (light < 2) {
@@ -102,8 +100,8 @@ function softCeiling() {
 /** Something that goes on: an engine, a wind. It only runs while it can be heard. */
 export class Loop {
   /** from: tells the second of the recording to begin with, for loops that keep time. keep: the recording has to stay at hand. */
-  constructor(desk, name, to, { hall = 0, ease = EASE, from, keep = false } = {}) {
-    Object.assign(this, { desk, name, to, hall, from, keep, slow: ease, volume: 0, pitch: 1, pan: 0, silent: 0 });
+  constructor(desk, name, to, { hall = 0, ease = EASE, from, keep = false, shelf = desk.shelf } = {}) {
+    Object.assign(this, { desk, name, to, hall, from, keep, shelf, slow: ease, volume: 0, pitch: 1, pan: 0, silent: 0 });
   }
 
   /** Call as often as you like. */
@@ -112,7 +110,7 @@ export class Loop {
     if (!sane(volume, pitch, pan)) [volume, pitch, pan] = [0, this.pitch, this.pan];              // it fades out, and comes back with the next good number
     if (volume < .0008) volume = 0;
     if (!this.source && !(volume && this.start(pitch, pan))) {
-      if (this.silent && !this.keep && desk.now - this.silent > LEFT) { desk.shelf.forget(this.name); this.silent = 0; }
+      if (this.silent && !this.keep && desk.now - this.silent > LEFT) { this.shelf.forget(this.name); this.silent = 0; }
       return;
     }
     if (Math.abs(volume - this.volume) > .001 + volume * .02 || (!volume && this.volume)) { desk.ease(this.gain.gain, volume, slow); this.volume = volume; }
@@ -123,7 +121,7 @@ export class Loop {
     else if (desk.now - this.silent > slow * 8 + .2) this.stop();
   }
   start(pitch, pan) {
-    const { desk, hall } = this, { context } = desk, sound = desk.shelf.get(this.name);
+    const { desk, hall } = this, { context } = desk, sound = this.shelf.get(this.name);
     if (!sound) return false;
     this.source = new AudioBufferSourceNode(context, { buffer: sound.buffer, loop: true, playbackRate: pitch });
     this.gain = new GainNode(context, { gain: 0 });

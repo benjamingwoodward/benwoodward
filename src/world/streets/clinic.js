@@ -48,8 +48,8 @@ function waiting(k, w) {
     box(0, 2.841, -1.893, 2.64, 0.078, 0.56, lit(0xffdfaa, 0.61));
     for (let n = 0; n < 3; n++) chair(k, 0.13 + n * 0.774, 0.042, -1.251, 0, mint);
     person(k, 0.89, 0.034, -1.25, 0.084, {
+      role: 'waiting',
       seated: true,
-      skin: 1,
       shirt: paper,
       coat: 0xa65337,
       gesture: (t) => 0.299 + 0.113 * Math.cos(t.time * 0.98),
@@ -65,8 +65,7 @@ function waiting(k, w) {
     box(-1.711, 1.199, -1.498, 0.316, 0.027, 0.398, paper, 0, 0.316);
     k.pole(-1.777, 1.223, -1.421, 0.014, 0.207, red, 1.573, 0.387);
     person(k, -1.639, 0.061, -2.141, 0.137, {
-      skin: 2,
-      apron: true,
+      role: 'nurse',
       shirt: mint,
       calling: true,
       nod: (t) => 0.257 + 0.346 * Math.sin(t.time * 0.68),
@@ -334,7 +333,7 @@ function exchange(k, w) {
       chair(k, 1.224 * s, 0.036, -0.573, PI, wood);
     }
     person(k, -0.752, 0.041, -0.521, PI - 0.143, {
-      skin: 3,
+      role: 'exchange',
       shirt: cream,
       coat: greenGrey,
       nod: (t) => 0.44 * Math.cos(t.time * 1.24),
@@ -421,14 +420,14 @@ function medicalRow(k, ctx) {
   });
   lot(2658.171, 1, 1.741, () => {
     person(k, 0.397, 0.015, 0.446, -0.317, {
-      skin: 0,
+      role: 'doctor',
       shirt: paper,
       coat: blue,
       seated: true,
       gesture: (t) => 0.617 + 0.207 * Math.sin(t.time),
     });
     person(k, -0.436, 0.015, 0.443, 0.379, {
-      skin: 3,
+      role: 'reader',
       shirt: cream,
       coat: green,
       seated: true,

@@ -1,5 +1,8 @@
 // Numbers, dice and filters: what everything else is made with. Nothing here or in tools.js knows about the browser's audio system: arrays in, arrays out.
 
+// Fixed intervals for the animation cues, including the telephone rings
+// in Texas and the final paint wash. They run on the picture's clock.
+export const STEP = .1875, BEAT = 4 * STEP, WAVE = 3 * BEAT;
 export const TURN = Math.PI * 2;
 export const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 export const mix = (a, b, t) => a + (b - a) * t;

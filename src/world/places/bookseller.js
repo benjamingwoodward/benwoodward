@@ -1,7 +1,7 @@
 // A paperback, an unremarkable card and the pause after the reader goes red.
 // No sound from the bank. The two people on the pavement see different things.
 import { clay, joint, lit, steel, wood } from './clay.js';
-import { books, person } from './neighbors.js';
+import { books, person, stride } from './neighbors.js';
 import { smooth } from './motion.js';
 
 import { distance } from '../route.js';
@@ -75,6 +75,9 @@ function register(root, part) {
   for (let i = 0; i < 3; i++) part(waits).ball([0.033 * (i - 1), 0, 0], 0.008, lit('#78d4ea'));
   for (const sign of [-1, 1]) part(reject).shaft([-0.037, 0.037 * sign, 0], [0.037, -0.037 * sign, 0], 0.009, lit('#ff483b', 1));
   const clerk = person(part, root, {
+    job: 'clerk',
+    expression: 'thoughtful',
+    gaze: 0.32,
     at: [-0.225, 0.018, -0.568],
     yaw: 0.29,
     skin: 'brown',
@@ -85,20 +88,20 @@ function register(root, part) {
     trim: '#f6db9c',
     pants: '#5b4344',
     elbows: [
-      [-0.276, 1.086, 0.166],
-      [0.243, 1.098, 0.157],
+      [-0.276, 1.049, 0.166],
+      [0.243, 1.056, 0.157],
     ],
     hands: [
-      [-0.214, 1.05, 0.385],
-      [0.184, 1.022, 0.288],
+      [-0.16, 0.944, 0.395],
+      [0.184, 0.948, 0.366],
     ],
   });
-  // A small cream apron with one pocket and two stitches of thread.
-  const apron = part(clerk.root);
-  apron.box([0, 1.109, 0.154], [0.249, 0.313, 0.03], '#dfc6a1', 0.014, [-0.126, 0, 0]);
-  apron.box([0, 1.127, 0.177], [0.15, 0.074, 0.014], '#bd9b78');
-  for (const sign of [-1, 1]) apron.shaft([sign * 0.093, 1.244, 0.146], [sign * 0.129, 1.368, 0.019], 0.012, ivory);
   const readerAtTill = person(part, root, {
+    job: 'reader',
+    expression: 'wistful',
+    grip: ['bag', 'card'],
+    freckles: true,
+    gaze: -0.24,
     walking: true,
     at: [0.428, 0.011, 0.873],
     yaw: -2.743,
@@ -140,10 +143,14 @@ function register(root, part) {
 
 export function makeBookseller(world) {
   const { road, clock, stage, solids, place, calm } = world;
-  const { root, clerk, buyer, waits, reject } = clay(world, 'Outside the bookshop', register, { warmth: 0.66 });
   const { x, y, z, yaw } = road.at(s, side);
-  root.position.set(x, Math.max(y, stage.ground.height(x, z)) + 0.038, z);
-  root.rotation.y = yaw - Math.PI / 2;
+  // Place the counter before the camera records the bounds of this set.
+  const outside = (group, part) => {
+    group.position.set(x, Math.max(y, stage.ground.height(x, z)) + 0.038, z);
+    group.rotation.y = yaw - Math.PI / 2;
+    return register(group, part);
+  };
+  const { root, clerk, buyer, waits, reject } = clay(world, 'Outside the bookshop', outside, { range: 96, warmth: 0.66 });
   solids.add({
     at: [x, y, z],
     ax: [Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y)],
@@ -160,32 +167,42 @@ export function makeBookseller(world) {
     const tap = smooth(4, 6, t) * (1 - smooth(9.1, 10.4, t)),
       turn = smooth(9.3, 10.4, t) * (1 - smooth(15, 17, t));
     const away = smooth(10.42, 11.88, t);
+    if (!calm) {
+      buyer.blink(t);
+      clerk.blink(t + 1.73);
+    }
     reject.visible = t > 8 && t < 10.75;
     waits.visible = !reject.visible;
     const dots = waits.children[0].geometry;
     dots.setDrawRange(0, dots.index.count * (tap < 0.98 ? 1 : ((Math.floor(t * 4) % 3) + 1) / 3));
     // One person leaves without another attempt. Her bag swings on the
     // opposite stride. Follow the height of the pavement through the bend.
-    const step = smooth(11.18, 16.26, t), along = 4.72 * step;
-    const phase = step * 10 * Math.PI, swing = Math.sin(phase);
-    const u = 0.428 + along, v = 0.873 - 0.234 * tap;
-    const c = Math.cos(root.rotation.y), sn = Math.sin(root.rotation.y);
-    const ground = stage.ground.height(x + u*c + v*sn, z - u*sn + v*c);
-    buyer.root.position.set(u, Math.max(0.011, ground - root.position.y + 0.028) + 0.037 * Math.abs(swing), v);
-    for (const { thigh, shin, side } of buyer.legs) {
-      const knee = step>0 && step<1 ? .39*Math.max(0,side*Math.cos(phase)) : 0;
-      thigh.rotation.x = -side*.32*swing - knee*.47;
-      shin.rotation.x = knee;
-    }
-    buyer.arms[0].joint.rotation.x = -.16*swing;
-    buyer.arms[1].joint.rotation.x = 0.63 - 0.44 * tap + .33*away + .23*swing;
+    const step = smooth(11.18, 16.26, t),
+      along = 4.72 * step;
+    const phase = step * 10 * Math.PI,
+      swing = Math.sin(phase);
+    const u = 0.428 + along,
+      v = 0.873 - 0.234 * tap;
+    const c = Math.cos(root.rotation.y),
+      sn = Math.sin(root.rotation.y);
+    const ground = stage.ground.height(x + u * c + v * sn, z - u * sn + v * c);
+    const walking = smooth(0, 0.05, step) * (1 - smooth(0.95, 1, step));
+    const rise = stride(buyer, phase, walking);
+    buyer.root.position.set(u, Math.max(-0.045, ground - root.position.y) + rise, v);
+    buyer.spine.rotation.set(0.034 * walking, 0.091 * swing - 0.14 * turn, 0.025 * swing);
+    clerk.spine.rotation.y = 0.162 * away;
+    buyer.arms[0].joint.rotation.x = -0.16 * swing;
+    buyer.arms[1].joint.rotation.x = 0.63 - 0.44 * tap + 0.33 * away + 0.23 * swing;
     buyer.arms[1].joint.rotation.y = 0.13 * tap;
     buyer.head.rotation.x = 0.535 - 0.43 * turn - 0.28 * away;
     buyer.head.rotation.y = 0.13 - 0.68 * away;
     buyer.root.rotation.y = -2.743 - 1.971 * away;
     clerk.head.rotation.x = 0.41 * (1 - turn) + 0.041 * Math.sin(3 * t);
-    clerk.head.rotation.y = 0.043 + 0.18 * away;
+    clerk.head.rotation.y = 0.074 + 0.149 * turn + 0.628 * away;
+    clerk.head.rotation.z = 0.074 * turn;
     clerk.arms[0].joint.rotation.x = -0.09 * turn;
+    clerk.arms[1].joint.rotation.x = -0.245 * turn;
+    clerk.arms[1].joint.rotation.y = -0.23 * turn;
   }
   const at = root.position.clone();
   at.y += 1.08;

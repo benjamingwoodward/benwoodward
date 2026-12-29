@@ -70,6 +70,7 @@ export function training(ctx) {
     }
     at(-2.713, 0, 0.067, 0.306, () => bench(k, 0, 0, 0));
     person(k, 2.523, 0.011, 0.439, -0.91, {
+      role: 'swimmer',
       shirt: red,
       hat: paper,
       nod: ({ time }) => 0.13 + 0.086 * Math.sin(time * 2),
@@ -158,11 +159,17 @@ export function lab(ctx) {
     box(0, 2.77, 2.161, 6.393, 0.179, 1.936, spruce, 0.223);
     box(0, 2.541, 2.816, 6.34, 0.136, 0.116, chalk);
     person(k, -0.7, 0, 2.093, 0.5, {
+      role: 'home',
       coat: sea,
       shirt: paper,
       gesture: ({ time }) => 1.828 + 0.359 * Math.sin(time * 4),
     });
-    person(k, 0.281, 0, 2.119, -0.452, { coat: wine, shirt: chalk, nod: ({ time }) => 0.2 * Math.sin(time * 2.25) });
+    person(k, 0.281, 0, 2.119, -0.452, {
+      role: 'partner',
+      coat: wine,
+      shirt: chalk,
+      nod: ({ time }) => 0.2 * Math.sin(time * 2.25),
+    });
     grade(0, () => {
       for (const s of pair) {
         box(s * 1.731, 0.356, 2.683, 0.727, 0.461, 0.488, pine);

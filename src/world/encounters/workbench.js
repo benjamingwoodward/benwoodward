@@ -46,7 +46,9 @@ export function childhood(ctx) {
     box(0.627, 0.658, 0, 0.136, 0.66, 0.67, sea, 0, 0, -0.15);
     beam([-0.616, 0.334, 0], [-0.239, 0.81, 0], 0.047, steel);
     beam([-0.21, 0.845, 0.199], [-0.21, 0.845, -0.199], 0.055, black);
-    person(k, 0.38, 0.544, 0, -1.57, {
+    person(k, 0.187, 0.28, 0, -1.57, {
+      role: 'driver',
+      grip: (s, t, v) => v.set(-0.21, 0.845, s * 0.154),
       height: 0.646,
       shirt: red,
       seated: true,
@@ -54,7 +56,9 @@ export function childhood(ctx) {
       reach: true,
       nod: ({ time }) => 0.19 * Math.sin(2 * time),
     });
-    person(k, 1.338, 0.02, 0.194, -1.08, {
+    person(k, 1.158, 0.02, 0.065, -1.417, {
+      role: 'father',
+      grip: (s, t, v) => v.set(0.669, 0.974, s * 0.193),
       shirt: chalk,
       coat: ink,
       reach: true,
@@ -91,6 +95,7 @@ export function childhood(ctx) {
     });
     trestle(k, 0.1, 0.44, 4.56, 0.94);
     person(k, -1.47, 0, -0.386, 0.31, {
+      role: 'robot',
       height: 0.88,
       coat: ink,
       shirt: paper,
@@ -185,7 +190,7 @@ export function childhood(ctx) {
         () => box(0, 0, 0, 0.077, 1.319, 0.132, dark),
       );
     });
-    person(k, -1.38, 0, 1, 0.68, { shirt: sea, hat: red });
+    person(k, -1.38, 0, 1, 0.68, { role: 'flyer', shirt: sea, hat: red });
   });
   scene(ctx, 'The next parcel', 872, -6.44, -0.652, (k) => {
     plinth(k, 4.174, 2.41, 3.31);
@@ -205,6 +210,7 @@ export function childhood(ctx) {
     k.box(0.95, 1.566, 0, 0.947, 0.091, 0.832, dark);
     parcel(k, 0.95, 1.614, 0, 0.673, 0.39, 0.557);
     person(k, 0.185, 0, -0.36, 1.059, {
+      role: 'porter',
       shirt: blue,
       hat: gold,
       bag: true,

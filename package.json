@@ -15,6 +15,7 @@
     "test:route": "node scripts/verify-route.mjs",
     "test:finds": "node scripts/verify-finds.mjs",
     "test:page": "node scripts/verify-page.mjs",
+    "test:ambience": "node scripts/verify-ambience.mjs",
     "test:drive": "node scripts/verify-drive.mjs",
     "test:voyage": "node scripts/verify-voyage.mjs",
     "test:paint": "node scripts/verify-paint.mjs",

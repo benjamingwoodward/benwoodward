@@ -19,6 +19,7 @@ const isShown = thing => { for (let one = thing; one; one = one.parent) if (!one
 /** stage, look, lamplight, sees: see ../island.js. add, renew: see ../view.js. */
 export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
   const group = new T.Group(), own = new T.Group(), glass = new T.Group(), packs = {}, all = [], sky = new T.Vector3(), lamp = new T.Vector3(), at = new T.Vector3();
+  const sets = new Map();
   group.name = own.name = glass.name = 'toys';
   for (const one of [group, own, glass]) add(one);
 
@@ -64,6 +65,13 @@ export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
   function update(camera) {
     const eye = camera.position;
     camera.updateMatrixWorld();
+    // Fixed sets outlive their local animation ticks. Check them even on
+    // hard cuts, using the bounds of the whole room, not the root origin.
+    for (const [object, sphere] of sets) {
+      if (sphere.isEmpty()) new T.Box3().setFromObject(object).getBoundingSphere(sphere);
+      const range = sphere.radius + object.userData.range + (object.visible ? 8 : 0);
+      object.visible = eye.distanceToSquared(sphere.center) < range * range;
+    }
     glass.matrix.copy(camera.matrixWorld);
     for (const one of [own, glass]) if (one.children.length) T.Object3D.prototype.updateMatrixWorld.call(one, true);               // nothing on the island does that by itself, see restForGood in ../place.js
     for (const { things, meshes, drawn, r } of all) {
@@ -94,8 +102,9 @@ export function makeCopies({ stage, look, lamplight, sees, add, renew }) {
   /** Puts something of one's own into the picture, a three.js object with materials from look.material. It may move. Returns what takes it away again. */
   function put(object, into = own) {
     into.add(object);
+    if (object.userData.range) sets.set(object, new T.Sphere());
     renew();
-    return () => object.removeFromParent();
+    return () => { sets.delete(object); object.removeFromParent(); };
   }
 
   return {

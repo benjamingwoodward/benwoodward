@@ -1,6 +1,5 @@
 // The players on their stage: every voice has its own volume, its place from left to right, and its share of the hall.
-import { dice, hertz, mix } from './numbers.js';
-import { STEP } from './song.js';
+import { STEP, dice, hertz, mix } from './numbers.js';
 import { VOICES } from './voices.js';
 
 const SOUND = { bells: 'bell', drops: 'drop' };        // where a voice and its recording have different names

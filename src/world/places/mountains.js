@@ -7,6 +7,7 @@ import { distance, location, starts } from '../route.js';
 const local = p => location(571, p);
 import { findOf, standOf } from '../../data/finds.ts';
 import { makeLaps } from './laps.js';
+import { makeRunner } from './stride.js';
 import { makeLift } from './lift.js';
 import { breeze, makeSpring, makeSwing, smooth } from './motion.js';
 
@@ -41,7 +42,7 @@ function forecast(clock, time) {
 export function create(world) {
   const { car, road, place, play, look, calm, cue, clock, hand, sees, say, finds, note } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
   const time = clock.since(RING, 'ring', true), over = () => time() > ENDS + 1, burst = calm ? () => {} : (...how) => look.burst?.(...how);
-  const weather = forecast(clock, time);
+  const weather = forecast(clock, time), runner = makeRunner(world);
   look.weather?.(weather);
   world.sound?.weather?.(weather);
   const rest = name => new T.Vector3().setFromMatrixPosition(nodes[name].userData.rest), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
@@ -173,7 +174,7 @@ export function create(world) {
       'swimmer hail': waves, bicycle: () => play('bicycle', { at: at('bicycle'), volume: .8 }), boarder: () => play('whoosh', { at: at('boarder'), volume: .5 }), 'pencil': () => play('pencil', { at: middle, volume: 1, pitch: .8 }),
     },
     tick(dt) {
-      burns(dt);
+      burns(dt); runner(dt);
       steps(dt); rests(dt); laps.tick(dt); lift.tick(dt); cycles(dt); chimes(dt);
       if (!answers.has('hail')) hail.size = 0;
       sprinter.size = !over() && (laps.on || away(car, middle) < 14.4) ? 0 : 1;

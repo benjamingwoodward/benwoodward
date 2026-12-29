@@ -78,6 +78,12 @@ function deck(root, part) {
   root.position.set(...bench);
   root.rotation.y = yaw;
   const left = person(part, root, {
+    job: 'sailor',
+    resting: [1],
+    expression: 'smile',
+    grip: ['mug'],
+    beard: true,
+    gaze: 0.43,
     at: [-0.793, 0, 0.037],
     yaw: 0.274,
     seated: true,
@@ -88,7 +94,7 @@ function deck(root, part) {
     trim: '#90bdb0',
     hands: [
       [-0.192, 0.915, 0.332],
-      [0.223, 0.634, 0.337],
+      [0.162, 0.572, 0.337],
     ],
     elbows: [
       [-0.273, 0.734, 0.146],
@@ -96,17 +102,22 @@ function deck(root, part) {
     ],
   });
   const right = person(part, root, {
+    job: 'friend',
+    resting: [0],
+    grip: [null, 'mug'],
+    expression: 'delighted',
+    gaze: -0.49,
     at: [0.814, 0, 0.042],
     yaw: -0.36,
     seated: true,
     hair: 'red',
-    style: 'long',
+    style: 'wave',
     coat: '#ac4742',
     trim: '#cd7c54',
     shirt: cream,
     pants: '#4d6c80',
     hands: [
-      [-0.238, 0.651, 0.327],
+      [-0.166, 0.572, 0.327],
       [0.138, 0.838, 0.336],
     ],
     elbows: [
@@ -114,9 +125,15 @@ function deck(root, part) {
       [0.226, 0.759, 0.097],
     ],
   });
-  cup(part(left.arms[0].hand), 0.069, 0.008, 0.039, cream, -1);
-  cup(part(right.arms[1].hand), -0.047, 0.004, 0.026, amber);
+  cup(part(left.arms[0].hand), 0.081, -0.051, 0.014, cream, -1);
+  cup(part(right.arms[1].hand), -0.079, -0.053, 0.015, amber);
   const child = person(part, root, {
+    job: 'child',
+    style: 'crop',
+    grip: [null, 'plane'],
+    expression: 'delighted',
+    freckles: true,
+    gaze: 0.16,
     at: [0.013, 0.197, 0.117],
     yaw: 0.027,
     scale: 0.619,
@@ -128,7 +145,7 @@ function deck(root, part) {
     pants: '#366879',
     shoes: '#98372b',
     hands: [
-      [-0.181, 0.664, 0.31],
+      [-0.164, 0.576, 0.332],
       [0.155, 1.175, 0.476],
     ],
     elbows: [
@@ -208,7 +225,7 @@ function deck(root, part) {
 }
 
 export function makeAfternoon(world) {
-  const { left, right, child, plane } = clay(world, 'Room for more than one', deck, { warmth: 0.644 });
+  const { left, right, child, plane } = clay(world, 'Room for more than one', deck, { range: 128, warmth: 0.644 });
   let passed = 0,
     lifts = 0;
   const raisePlane = () => {
@@ -216,24 +233,40 @@ export function makeAfternoon(world) {
     world.play('rustle', { at: new T.Vector3(...bench), volume: 0.42 });
   };
   return {
-    thing: { at: new T.Vector3(bench[0], bench[1] + 0.84, bench[2]), r: 1.17, touch: raisePlane },
+    thing: {
+      at: new T.Vector3(bench[0], bench[1] + 0.84, bench[2]),
+      r: 1.17,
+      touch: raisePlane,
+    },
     tick(dt) {
       if (world.calm) return;
-      const t = world.clock.cinema === 'full' ? world.clock.elapsed - 833 : (passed += dt) % 16;
+      const t = world.clock.cinema === 'full' || world.clock.reading ? world.clock.elapsed - 833 : (passed += dt) % 16;
       const look = smooth(1, 3.2, t) * (1 - smooth(6, 8, t)),
         sip = smooth(7, 8.4, t) * (1 - smooth(10.1, 11.5, t));
       const lift = Math.max(smooth(3.3, 5.2, t) * (1 - smooth(7, 9, t)), Math.sin((Math.PI * lifts) / 3.1));
       lifts = Math.max(0, lifts - dt);
-      child.head.rotation.set(0.15 - 0.46 * lift, 0.35 * Math.cos(t * 1.32) * lift - 0.09, 0.073 * lift);
+      child.blink(t + 0.48);
+      right.blink(t + 1.14);
+      left.blink(t);
+      child.head.rotation.set(0.136 - 0.52 * lift, 0.187 * Math.cos(t * 1.32) * lift + 0.33 * lift - 0.063, 0.073 * lift);
       child.arms[1].joint.rotation.x = 0.16 - 0.78 * lift;
-      child.arms[1].joint.rotation.y = -0.3 + 0.46 * lift * Math.cos(t * 1.46);
+      child.arms[1].joint.rotation.y = 0.20 + 0.23 * lift * Math.cos(t * 1.46);
+      child.arms[0].joint.rotation.x = -0.096 * lift;
+      child.spine.rotation.set(-0.025 * lift, 0.064 * lift, -0.069 * lift);
+      for (const { shin, side } of child.legs) {
+        shin.rotation.x = side * (0.088 + 0.155 * lift) * Math.sin(3.55 * t) - 0.069 * lift;
+      }
+      left.spine.rotation.set(0.05 * look, 0.128 * look, -0.061 * look);
+      right.spine.rotation.set(0.068 * look, -0.11 * look, 0.08 * look);
       plane.rotation.set(-0.11 + 0.34 * lift, 0.32 * lift, 0.22 * lift * Math.sin(t * 1.71));
-      left.head.rotation.set(0.058 + 0.27 * look - 0.095 * sip, 0.039 + 0.627 * look, 0.06 * look);
-      right.head.rotation.set(0.047 + 0.23 * look, 0.031 - 0.681 * look, -0.08 * look);
-      left.arms[0].joint.rotation.x = -0.72 * sip;
+      left.head.rotation.set(0.092 + 0.21 * look - 0.17 * lift - 0.115 * sip, 0.097 + 0.69 * look - 0.177 * lift, 0.089 * look);
+      right.head.rotation.set(0.082 + 0.18 * look - 0.225 * lift, 0.029 - 0.72 * look + 0.08 * lift, -0.132 * look);
+      left.arms[0].joint.rotation.x = -0.84 * sip;
+      left.arms[0].hand.rotation.x = 0.31 * sip;
       left.arms[0].joint.rotation.y = 0.3 * sip;
       right.arms[1].joint.rotation.y = -0.14 * look;
       right.arms[1].joint.rotation.x = 0.089 * Math.sin(t * 0.93);
+      right.arms[1].hand.rotation.x = -right.arms[1].joint.rotation.x;
     },
   };
 }

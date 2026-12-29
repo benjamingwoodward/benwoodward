@@ -134,6 +134,11 @@ function study(root, part) {
   stool(b, 0.915, -0.148, 0.559);
   stool(b, -0.423, -0.805, 0.709);
   const father = person(part, root, {
+    job: 'father',
+    resting: [1],
+    expression: 'smile',
+    grip: ['push'],
+    gaze: -0.34,
     at: [0.915, 0.098, -0.148],
     yaw: -1.094,
     seated: true,
@@ -144,8 +149,8 @@ function study(root, part) {
     trim: '#ccddda',
     pants: '#8a6044',
     hands: [
-      [-0.19, 0.744, 0.618],
-      [0.25, 0.691, 0.311],
+      [-0.13, 0.702, 0.602],
+      [0.207, 0.575, 0.337],
     ],
     elbows: [
       [-0.252, 0.771, 0.314],
@@ -153,8 +158,12 @@ function study(root, part) {
     ],
   });
   const mother = person(part, root, {
+    job: 'mother',
+    resting: [0, 1],
+    expression: 'delighted',
+    gaze: 0.34,
     at: [-0.423, 0.244, -0.805],
-    yaw: -0.315,
+    yaw: 0.178,
     seated: true,
     style: 'bun',
     hair: 'brown',
@@ -187,20 +196,34 @@ function study(root, part) {
 }
 
 export function makeParents(world) {
-  const { root, father, mother, truck, wheels } = clay(world, 'The first test drive', study, { warmth: 0.39 });
-  world.solids.add({ at, w: 2.5, d: 1.38, h: 1.35, m: 'wood', place: world.place.name });
+  const { root, father, mother, truck, wheels } = clay(world, 'The first test drive', study, { range: 108, warmth: 0.39 });
+  world.solids.add({
+    at,
+    w: 2.5,
+    d: 1.38,
+    h: 1.35,
+    m: 'wood',
+    place: world.place.name,
+  });
   let passed = 0;
   function tick(dt) {
     if (world.calm) return;
-    const t = world.clock.cinema === 'full' ? world.clock.elapsed - (world.clock.elapsed >= 104 ? 112 : 82) : (passed += dt) % 12;
+    const t =
+      world.clock.cinema === 'full' || world.clock.reading ? world.clock.elapsed - (world.clock.elapsed >= 104 ? 112 : 82) : (passed += dt) % 12;
     const goes = smooth(1.64, 4.23, t) * (1 - smooth(9, 11, t)),
       push = smooth(0.44, 1.81, t) * (1 - smooth(2, 3.5, t));
     truck.position.set(0.181 - 0.38 * goes, 0.626, 0.023 + 0.041 * goes);
     for (const wheel of wheels) wheel.rotation.z = 4.47 * goes;
-    father.arms[0].joint.rotation.x = 0.272 * push;
-    father.arms[0].joint.rotation.y = 0.242 * push;
-    father.head.rotation.set(0.476 - 0.273 * goes, -0.144 - 0.21 * goes, 0.057 * Math.sin(t * 2.03));
-    mother.head.rotation.set(0.411 + 0.069 * Math.sin(t * 1.92), -0.27 + 0.63 * push, -0.061);
+    const glance = smooth(4.5, 5.76, t) * (1 - smooth(7.2, 8.16, t));
+    father.blink(t);
+    mother.blink(t + 0.78);
+    father.spine.rotation.set(0.085 * push - 0.022 * glance, -0.124 * glance, 0.034 * push);
+    mother.spine.rotation.set(0.032 * push, 0.066 * glance, -0.041 * glance);
+    father.arms[0].joint.rotation.x = 0.036 * push;
+    father.arms[0].joint.rotation.y = 0.036 * push;
+    father.arms[0].joint.rotation.z = -0.039 * goes;
+    father.head.rotation.set(0.56 - 0.345 * goes - 0.21 * glance, -0.26 - 0.07 * push - 0.46 * glance, 0.045 * Math.sin(t * 2.03));
+    mother.head.rotation.set(0.402 - 0.197 * glance + 0.054 * Math.sin(t * 1.92), 0.332 - 0.34 * goes + 0.63 * glance, -0.068 - 0.089 * glance);
   }
   const here = root.position.clone();
   here.y += 0.71;

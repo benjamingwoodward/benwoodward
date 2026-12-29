@@ -151,14 +151,26 @@ function repair(k, w) {
   telescope(k, -0.742, 0.071, 0.713);
   chair(k, -1.762, 0.074, 0.161, 1.077, walnut);
   person(k, -1.762, 0.084, 0.161, 1.077, {
+    role: 'watcher',
     seated: true,
-    skin: 0,
     coat: 0x42757c,
     shirt: paper,
     gesture: (t) => 1.331 + 0.087 * Math.sin(t.time * 0.631),
+    grip(side, { time }, palm) {
+      if (side < 0) return false;
+      // The hand follows the outer edge of the brass focus sleeve.
+      const azimuth = 1.077 + 0.069 * Math.sin(time * 0.231);
+      const tilt = 0.365 + 0.051 * Math.cos(time * 0.296);
+      const reach = 0.672 * Math.cos(tilt);
+      return palm.set(
+        -0.742 - reach * Math.sin(azimuth) + 0.067 * Math.cos(azimuth),
+        1.592 - 0.672 * Math.sin(tilt) - 0.025,
+        0.713 - reach * Math.cos(azimuth) - 0.067 * Math.sin(azimuth),
+      );
+    },
   });
   person(k, 0.731, 0.076, 0.727, -0.801, {
-    skin: 2,
+    role: 'friend',
     coat: 0xbd5e38,
     shirt: paper,
     hat: enamel,

@@ -1,9 +1,8 @@
 // What is heard in Texas: knuckles on front doors, one phone, and then every phone in the street, a board that counts to a million, and a machine that says hello. Around it insects, a sprinkler, an oil pump
 // and a loose sheet of metal.
-import { Filter, TURN, clamp, hertz, mix, wander } from './numbers.js';
+import { STEP, Filter, TURN, clamp, hertz, mix, wander } from './numbers.js';
 import { FULL, HALF, THIRD, hit, loop } from './recording.js';
 import { blow, burst, ring, slide } from './tools.js';
-import { STEP } from './song.js';
 import { LINES, lasts } from './speech.js';
 
 /** Two small bells and a hammer between them, the way phones once rang. */

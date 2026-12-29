@@ -24,11 +24,11 @@ const MOMENT = [
 
 export function create(world) {
   const { car, road, place, play, look, calm, cue, clock, hand, spot, sound, parcel } = world;
-  const recess = makeRecess(world);
   const { nodes, entry, lamps } = place, time = clock.since(RING, 'ring', true), over = () => time() > ENDS, point = new T.Vector3();
   const spots = Object.fromEntries(['door', 'slide', 'school', 'sweets', 'vending', 'gate', 'counter', 'foot', 'swings', 'prize'].map(id => [id, spot(id)]));
   const hands = Object.fromEntries(['first', 'stand0', 'stand1', 'gates', 'flap', 'wave', 'seller', 'kid0', 'kid1', 'coil0', 'coil1', 'sweet0', 'sweet1', 'crank', 'wheel0', 'wheel1', 'wheel2', 'wheel3', 'wheel4',
     'minutes', 'hours', 'third', 'heap0', 'heap1', 'heap2', 'swing'].map(id => [id, hand(id)]));
+  const recess = makeRecess(world, hands);
   /** Where something is: a point that the model has marked, or the middle of a part. */
   const at = name => spots[name] ?? new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b)), prize = nearest(spots.prize), till = nearest(at('dollar')), burst = calm ? () => {} : (...how) => look.burst?.(...how);
@@ -137,7 +137,7 @@ export function create(world) {
   let squeak = 0;
   return {
     tick(dt) {
-      recess(dt); listens(); flies();
+      recess.tick(dt); listens(); flies();
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); one.run(u); if (u === 1) answers.delete(id); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
@@ -158,6 +158,9 @@ export function create(world) {
       heap: thumps, kid: jumps, 'seller flap': zips, wave: () => lifts('wave'), swing: pushes, van: id => play('toot', { at: at(id), pitch: id === 'van0' ? .85 : 1 }),
     },
     things: [
+      { at: recess.seller, r: .65, touch: zips },
+      { at: recess.pupil, r: .52, touch: () => jumps('kid0') },
+      { at: recess.girl, r: .51, touch: () => jumps('kid1') },
       { at: spots.vending, r: 1.7, touch: () => sweet() }, { at: spots.counter, r: 3.2, touch: count }, { at: spots.school, r: 1.7, touch: rings }, { at: spots.sweets, r: 2.4, touch: zips }, { at: spots.prize, r: 1.3, touch: shines },
     ],
   };

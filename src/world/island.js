@@ -125,7 +125,6 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   /** The next scene of the first flight, see film.js. All of it changes at once, behind the brush that paints it over the last one. first: it comes softly. No scene: the film is over. home: it ended where it should. */
   function change(scene, first, home) {
     clock.play(scene?.plays ?? null);
-    life.guest = scene?.looks ?? null;
     if (home) return;
     look.arrive(first ? 'over' : 'only', ...(scene ?? film.last).paints);
     if (first) return;
@@ -253,7 +252,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       auto.again();
     },
     /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
-    move(dt, hands, waits = false, reel = null) {
+    move(dt, hands, waits = false, reel = null, subject = reel?.pose?.look) {
       Object.assign(wishes, { steer: hands.steer, gas: hands.gas, brake: hands.brake });
       if (reel) {
         const { s, lane, speed } = reel;
@@ -276,6 +275,9 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       honking = hands.horn;
       finds.update(dt);
       if (!reel && !film?.scene) calls.update(dt, at);
+      // A close-up can be across the bay from the car. Wake the actors in
+      // the shot without triggering visits, discoveries or other car events.
+      life.guest = subject ? [subject[0], subject[2]] : film?.scene?.looks ?? null;
       life.tick(dt);
       if (!at.on || car.wet) wakeSea();
       sea?.tick(dt, hands, !!film?.scene);

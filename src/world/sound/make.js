@@ -1,4 +1,4 @@
-// Every sound on the island is worked out from numbers, as soon as somebody wants to hear something. There are no audio files.
+// Synthetic foley, vehicle and weather effects. Field recordings live in ambience.js.
 // make('toy:74') gives one recording: { rate, loop, channels: [Float32Array, ...] }. It runs in a worker (worker.js), so it never holds up the picture.
 import { instruments } from './band.js';
 import { beats } from './beats.js';

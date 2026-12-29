@@ -138,14 +138,13 @@ function counter(k, w) {
       k.gleam(s * 1.182, 2.047, -0.682, 0.667);
     }
     person(k, 0.316, 0.081, -1.035, -0.183, {
-      skin: 1,
+      role: 'founder',
       shirt: paper,
-      apron: true,
       nod: (t) => 0.221 * Math.sin(t.time * 0.82),
       gesture: (t) => 0.989 + 0.121 * Math.sin(t.time * 1.641),
     });
     person(k, -1.022, 0.081, -0.996, 0.572, {
-      skin: 0,
+      role: 'ben',
       coat: ink,
       shirt: paper,
       nod: (t) => 0.213 * Math.sin(t.time),

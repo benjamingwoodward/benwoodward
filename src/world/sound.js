@@ -1,13 +1,11 @@
-// Everything you can hear on the island: music that grows with the story, the car, the places around it, and small sounds for what you touch.
-// There are no audio files, every sound is worked out from numbers when it is needed. The parts are in sound/: make.js and its recipes make recordings,
-// song.js is the written music, and music.js, ride.js, around.js, spots.js, paint.js and film.js play them through one mixing desk. device.js looks after the sound system.
-// As long as nobody wants to hear anything, there is no sound system, no recording and nothing that runs.
+// Sound starts on a visitor gesture. The field recordings, car, small
+// interactions, storm and film all share one master fader and limiter.
+import { Ambience } from './sound/ambience.js';
+import { original } from './route.js';
 import { Around, nightAt, winterAt } from './sound/around.js';
 import { Desk } from './sound/desk.js';
 import { Device, insist, isWeak } from './sound/device.js';
-import { recordings } from './sound/ensemble.js';
 import { Film } from './sound/film.js';
-import { Music } from './sound/music.js';
 import { Paint } from './sound/paint.js';
 import { Ride } from './sound/ride.js';
 import { Shelf } from './sound/shelf.js';
@@ -43,49 +41,46 @@ const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close()
  *   film(t, camera)     before update(), in every picture of the film of the first flight. t: its seconds so far. Whoever stops calling it has ended the film
  *   play(name, { volume, pitch, pan, at, amount })   volume and pitch: 1 is as it was meant. at: a point { x, y, z } it is heard from, for what happens on
  *                       the island. pan: -1 left to 1 right, for the rest. amount: 0 to 1, for draw and paint. The names are listed under `sounds`
- *   hush(yes, soft)     the music goes silent, while everything else is still heard, or comes back within a second. The visitor's choice stays as it is. soft: how gently, in seconds
+ *   hush(yes, soft)     draw the surroundings back for a quiet moment. soft is the fade in seconds.
  *   still(place, yes)   the machines of this place do not run yet, or they do
  *   shelter(share)      so much of the wind is still heard, 0 to 1
  *   rest(yes)           the motor is off while the car stands
  *   lower(yes)          the horn is ashamed of itself, because somebody drives beside a church
- *   music.reach(ids)    the car has reached a place, or several. May be called before start(), and again for the same place.
- *                       Returns the seconds until the paint should set off for 'observatory', else 0. 2.25 seconds later everybody plays
  *   follow(drive)       lets landings, bumps, hops and splashes be heard
  *   dispose()
  */
 export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 : 0 } = {}) {
-  const reached = new Set();
   const quietly = new Set();                             // places whose machines do not run yet
-  let info = null, device, desk, music, ride, around, spots, paint, film, sheltered = 1, lowered = false, parked = false;
-  let choice = recall(), on = false, hushed = false, heard = null, seen = -AWAY, opened = -RARELY, woken = 0, resting, energy = 0;
+  let info = null, device, desk, ambience, ride, around, spots, paint, film, sheltered = 1, lowered = false, parked = false;
+  let choice = recall(), on = false, hushed = false, heard = null, seen = -AWAY, opened = -RARELY, woken = 0, resting;
   let forecast;
 
-  /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings and the notes may take their time. */
+  /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings can arrive later. */
   function open() {
     opened = performance.now();
     device = given ? steady(given) : new Device({ light, tick: settle, wrong, lost });
     device.wake();
     shelf ??= new Shelf();
     shelf.light = light > 0;
-    shelf.ask('button', ...recordings('piano', light), ...Film.recordings(light), ...Ride.recordings.slice(0, 5), ...Around.recordings.slice(0, 2), ...Paint.recordings.slice(0, 6));
+    shelf.ask('button', ...Film.recordings(light), ...Ride.recordings.slice(0, 5), ...Around.recordings.slice(0, 2), ...Paint.recordings.slice(0, 6));
     desk = new Desk(device.context, shelf, light);
-    music = new Music();
-    music.reach([...reached]);
-    music.attach(desk);
-    if (hushed) music.hush(true);
-    paint = new Paint(desk, music);
+    ambience = new Ambience(desk);
+    if (hushed) desk.ambience.gain.value = .35;
+    paint = new Paint(desk);
     ride = Object.assign(new Ride(desk), { rests: parked });
-    around = new Around(desk, music, info, quietly);
-    spots = new Spots(desk, music, around);
-    film = new Film(desk, music);
+    around = new Around(desk, ambience, info, quietly);
+    spots = new Spots(desk, around);
+    film = new Film(desk);
     shelf.plan(...Object.keys(TOUCH), ...Paint.recordings, ...Ride.recordings, ...Around.recordings, ...Spots.recordings);
   }
   function close() {
     clearTimeout(resting);
+    ambience?.dispose();
+    ambience = null;
     device?.close();
     device = heard = null;
   }
-  /** Everything anew. The recordings are still there, and the music goes on with its next breath. */
+  /** Rebuild the audio graph after a device interruption. */
   function reopen() {
     close();
     try { open(); settle(); } catch { close(); }
@@ -149,35 +144,36 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       seen = performance.now();
       if (on && !heard) settle();
       if (!live()) return;
-      const s = where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind, afloat = 0 } = where, moving = Math.min(1, Math.abs(car.speed) / 3.5);
+      const s = where.flightS ?? where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind, afloat = 0 } = where;
       const { x, y, z, yaw, speed, throttle = 0 } = car;
       if (!Number.isFinite(dt + x + y + z + yaw + speed + throttle + s + far + night + winter)) return;                // one broken number would stay in here for good
-      energy += (moving - energy) * Math.min(1, dt / (moving > energy ? 1.5 : 4));                // the band notices that the car goes, and forgives a short stop
       const scene = film.play(car);
+      // In a close-up, listen at the subject instead of the parked car.
+      // Stereo always follows the screen, even while looking backwards.
+      const [ex, ey, ez] = where.subject ?? [x, y, z];
+      const ear = scene?.ear ?? { x: ex, y: ey, z: ez, yaw: where.yaw ?? yaw };
+      const distance = where.subject ? where.subjectFar : far;
       ride.update(dt, car, scene?.car ?? far);
-      around.update(dt, scene?.ear ?? car, { s, far: scene?.far ?? far, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
+      around.update(dt, ear, { s, far: scene?.far ?? distance, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
       spots.update(dt);
-      if (!scene) spots.near(s);
-      music.tick(s, energy, night);
+      if (!scene) spots.near(original(s));
       desk.furnish(night);
     }),
     film: safely((t, camera, scene) => { if (live()) film.show(t, camera, scene); }),
-    /** Seconds until the next beat of the music, or null while there is none. */
-    get beat() { return device && live() ? music.wait : null; },
     play: safely((name, options = {}) => {
       const { at, volume = 1, pitch = 1, pan = 0, amount = 0, seconds = 0 } = options;
       if (!live() || !Number.isFinite(volume + pitch + pan + amount + seconds)) return;
       if (sounds[name] && !(at && placed.has(name))) sounds[name](options); else spots.play(name, options);
     }),
-    hush: safely((yes, soft) => { hushed = !!yes; music?.hush(hushed, soft); }),
+    hush: safely((yes, soft = 1) => {
+      hushed = !!yes;
+      if (device) desk.ease(desk.ambience.gain, hushed ? .35 : 1, soft);
+    }),
     still(place, yes) { if (yes) quietly.add(place); else quietly.delete(place); },
     shelter(share = 1) { sheltered = share; },
     weather(read) { forecast = read; },
     lower(yes) { lowered = yes; },
     rest(yes) { parked = !!yes; if (ride) ride.rests = parked; },
-    music: {
-      reach: safely(ids => { for (const id of [ids].flat()) reached.add(id); const wait = music?.reach(ids) ?? 0; return live() ? wait : 0; }, 0),
-    },
     follow(drive) { for (const event of ['land', 'hit', 'prop', 'hop', 'splash', 'rescue']) drive.on(event, safely((...facts) => { if (live()) ride[event](...facts); })); },
     dispose() {
       on = false;

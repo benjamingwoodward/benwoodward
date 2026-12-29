@@ -63,8 +63,7 @@ function passage(k, w) {
   lamp(k, 0, 2.892, -7.332);
   cart(k, -0.312, 0, -4.887, -0.637, true);
   person(k, 0.993, -0.02, -4.915, -0.634, {
-    apron: true,
-    skin: 1,
+    role: 'baker',
     hat: paper,
     shirt: 0xa36445,
     gesture: (f) => 0.85 + 0.184 * Math.sin(f.time * 2),
@@ -240,8 +239,8 @@ export function london(ctx) {
         if (i < 2 || i > 4) garden(k, w, i);
         if (i === 2) {
           person(k, -0.563, 0.067, 0.523, PI * 0.771, {
+            role: 'neighbor',
             height: 0.982,
-            skin: 3,
             coat: red,
             shirt: cream,
             hat: velvet,

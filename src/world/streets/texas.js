@@ -100,10 +100,10 @@ function rocker(k, x, y, z, yaw, c, occupied) {
       }
       if (occupied)
         person(k, 0, 0.047, 0, 0, {
+          role: 'rancher',
           seated: true,
           shirt: green,
           coat: 0xaf713e,
-          skin: 1,
           hat: paper,
           nod: (t) => 0.329 * Math.sin(0.76 * t.time),
           gesture: (t) => 1.038 + 0.73 * Math.cos(2 * t.time),
@@ -174,8 +174,8 @@ function porch(k, w, i, s) {
     );
     rocker(k, -1.828, 0.282, 0.937, 0.357, trim, false);
     person(k, 1.112, 0.288, 0.679, -0.81, {
+      role: 'porch',
       shirt: blue,
-      skin: 2,
       nod: (t) => -0.351 * Math.sin(0.743 * t.time),
       gesture: (t) => 0.939 * Math.max(0, Math.cos(t.time * 1.57)),
     });
@@ -191,13 +191,13 @@ function porch(k, w, i, s) {
     ball(-1.434, 0.481, 1.412, 0.201, 0.197, 0.202, red);
     pole(-1.434, 0.481, 1.412, 0.201, 0.043, paper, 0, 0, 0.684);
     person(k, -0.857, 0.293, 1.46, 0.876, {
+      role: 'grandson',
       height: 0.753,
       shirt: gold,
-      skin: 3,
       gesture: (t) => 1.179 + 0.718 * Math.cos(3.71 * t.time),
       nod: (t) => 0.399 * Math.cos(t.time),
     });
-    person(k, 1.749, 0.286, 0.571, -1.028, { shirt: paper, coat: blue, skin: 0, gesture: (t) => 0.485 + 0.157 * Math.cos(t.time) });
+    person(k, 1.749, 0.286, 0.571, -1.028, { role: 'parent', shirt: paper, coat: blue, gesture: (t) => 0.485 + 0.157 * Math.cos(t.time) });
   } else {
     rocker(k, -1.803, 0.285, 0.996, 0.421, paper, true);
     rocker(k, -0.754, 0.285, 0.941, -0.063, paper, false);
@@ -243,7 +243,7 @@ function salesperson(k, ctx) {
   // crosses the next lawn and waits at the screen with his clipboard.
   const call = (s) => smooth(2260.4, 2269.1, s) + smooth(2272.15, 2280.33, s);
   const walking = (s) => Math.abs(Math.sin(PI * call(s)));
-  const step = (t) => Math.sin(PI * 36 * call(t.s)) * Math.min(1, 5 * walking(t.s));
+  const step = (t) => Math.sin(PI * 18 * call(t.s)) * Math.min(1, 5 * walking(t.s));
   k.hinge(
     0,
     0,
@@ -254,11 +254,20 @@ function salesperson(k, ctx) {
       const travel = Math.sin(PI * (progress % 1));
       const porch = Math.max(0, 1 - 4.37 * travel);
       const s = 2263.57 + progress * 11.413;
-      const depth = 1.336 + (1 - porch) * 1.157;
+      // Clear the overhang of each postbox and follow the lawn down to
+      // the paving. The porch deck sits three steps above the sidewalk.
+      const out = (progress % 1) * 11.413;
+      const detour = 1 - smooth(0.38, 1.278, Math.abs(out - 2.131));
+      const depth = 1.336 + (1 - porch) * 1.712 + 0.419 * detour;
       const p = ctx.road.at(s, -ctx.road.width(s) * 0.5 - 3.751 + depth);
       const facing = p.yaw + PI / 2;
       const turn = Math.min(1, travel * 4.7);
-      o.position.set(p.x, p.y + 0.103 + 0.287 * porch, p.z);
+      const lawn = smooth(2.469, 3.241, Math.min(out, 11.413 - out));
+      const top = p.y + 0.092 + 0.296 * porch;
+      const surface = ctx.floor.kind;
+      const foot = lawn ? ctx.floor.height(p.x, p.z, p.y) : top;
+      ctx.floor.kind = surface;
+      o.position.set(p.x, top + (foot - top) * lawn, p.z);
       o.rotation.y =
         facing +
         PI -
@@ -269,10 +278,11 @@ function salesperson(k, ctx) {
     },
     () => {
       person(k, 0, 0, 0, 0, {
+        role: 'sales',
         shirt: 0x45788b,
-        skin: 0,
         hat: 0xf1ebcd,
         stride: step,
+        lift: (t) => Math.cos(PI * 18 * call(t.s)) * Math.min(1, 5 * walking(t.s)),
         gesture: (t) => 0.92 + 0.234 * Math.sin(t.time * 2.485),
         nod: (t) => 0.291 * Math.sin(1.144 * t.time),
         carry(k) {

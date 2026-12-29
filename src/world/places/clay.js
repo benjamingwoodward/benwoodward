@@ -10,6 +10,25 @@ const unit = new T.BoxGeometry(),
   zero = [0, 0, 0],
   one = [1, 1, 1];
 const pi2 = Math.PI * 2;
+// A blink only moves the painted lids and irises. Keep their two poses
+// together and send just that small range when it changes, without adding
+// another joint, uniform or draw call to every face in the scene.
+function eyelids(first, positions, closed) {
+  let buffer, last = 0;
+  const start = 3 * first, open = positions.slice(start);
+  return {
+    bind(attribute) { buffer = attribute; },
+    mix(amount) {
+      if (!buffer || amount === last) return;
+      last = amount;
+      for (let j = 0; j < open.length; ++j)
+        buffer.array[start + j] = open[j] + amount * (closed[j] - open[j]);
+      buffer.clearUpdateRanges();
+      buffer.addUpdateRange(start, open.length);
+      buffer.needsUpdate = true;
+    },
+  };
+}
 const turn = (r) => (r?.isQuaternion ? r : new T.Quaternion().setFromEuler(new T.Euler(...(r ?? zero), 'YXZ')));
 const spheres = new Map(),
   cylinders = new Map();
@@ -57,7 +76,7 @@ function profile(rings, n) {
 }
 
 /** Build once, at the moment the corresponding place arrives. Small details share a mesh and an origin. */
-export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, material = MAT.plain } = {}) {
+export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, material = MAT.plain, range } = {}) {
   const root = joint(),
     groups = new Map(),
     matrix = new T.Matrix4(),
@@ -80,7 +99,7 @@ export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, mater
       const rgb = parseInt(color.slice(1), 16),
         gloss = mat === MAT.metal || mat === MAT.glass ? 120 : 8;
       const start = a.pos.length / 3,
-        { position: coords, normal: ns } = g.attributes;
+        { position: coords, normal: ns, wash, closed } = g.attributes;
       matrix.compose(p.fromArray(at), turn(rot), normal.fromArray(scale));
       basis.getNormalMatrix(matrix);
       for (let i = 0; i < coords.count; i++) {
@@ -95,7 +114,8 @@ export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, mater
         a.norm.push(normal.x * 127, normal.y * 127, normal.z * 127, 0);
         a.way.push(axis.x * 127, axis.y * 127, axis.z * 127, 0);
         a.coat.push(Math.round(p.dot(axis) * PLACES), Math.round(p.dot(cross) * PLACES));
-        a.tint.push(rgb >> 16, (rgb >> 8) & 255, rgb & 255, mat);
+        if (wash) a.tint.push(wash.getX(i), wash.getY(i), wash.getZ(i), mat);
+        else a.tint.push(rgb >> 16, (rgb >> 8) & 255, rgb & 255, mat);
         const light = Math.min(250, (209 + 38 * normal.y) * sky);
         a.sky.push(light, light, light, gloss);
         const w = typeof warmth === 'number' ? warmth : 0;
@@ -103,6 +123,10 @@ export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, mater
       }
       if (g.index) for (const i of g.index.array) a.index.push(i + start);
       else for (let i = 0; i < coords.count; i++) a.index.push(i + start);
+      if (closed) {
+        a.lids = eyelids(start, a.pos, closed.array);
+        return a.lids.mix;
+      }
     }
     return {
       add,
@@ -168,6 +192,7 @@ export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, mater
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(a.pos, 3));
+    a.lids?.bind(g.attributes.position);
     g.setAttribute('normal', new T.Int8BufferAttribute(a.norm, 4, true));
     g.setAttribute('way', new T.Int8BufferAttribute(a.way, 4, true));
     g.setAttribute('coat', new T.Int16BufferAttribute(a.coat, 2));
@@ -184,6 +209,7 @@ export function clay({ place, copies }, name, make, { warmth = 0, sky = 1, mater
     group.add(mesh);
   }
   root.updateMatrixWorld(true);
+  if (range) root.userData.range = range;
   copies.put(root);
   return { root, ...controls };
 }

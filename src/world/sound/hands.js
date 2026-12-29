@@ -1,7 +1,6 @@
 // What hands make: pencil, brush, paper, buttons, a rubber stamp. The island is a drawing that gets painted, and this is how that sounds.
-import { Filter, TURN, clamp, hertz, hush, mix, wander } from './numbers.js';
+import { BEAT, WAVE, Filter, TURN, clamp, hertz, hush, mix, wander } from './numbers.js';
 import { HALF, THIRD, hit } from './recording.js';
-import { BEAT, WAVE } from './song.js';
 import { burst, cracks, ring, slide } from './tools.js';
 
 const LIGHT = [74, 76, 81, 83, 86, 88, 93, 95, 98];    // D E A B: they fit on every chord of the song, and lie above the tune

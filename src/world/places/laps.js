@@ -2,15 +2,18 @@ import { distance as roadMeter } from '../route.js';
 // The half-mile loop of the fifth chapter, for whoever drives it: the board counts their laps, and the pencil writes them down in blue, one over each of the 52 strokes. The runner gets up
 // again and comes along. The hours go by. Nobody claps, nothing on the screen counts, and there is no hint. Whoever really drives all of them gets the two sentences that stand nowhere else.
 import * as T from 'three';
+import { CAR } from '../drive.js';
 import { holder } from '../holder.js';
 import { makeMemory } from '../memory.js';
 import { makeSpring, smooth, wrap } from './motion.js';
+import { RUNNER } from './stride.js';
 
 const LAPS = 52, LINE = -20 * Math.PI / 180;           // the finish line stands there, as an angle from east toward north
 const NEAR = 4, SURE = .16, FAIR = .2;                 // meters from the line of the loop, radians after which it is clear which way around somebody goes, and so far behind the finish line one may still begin
 const TURNS = 7;                                       // radians: whoever has gone back so far goes around the other way now
 const WAITS = 180, LEAVES = 1.2;                       // seconds: so long somebody may be away until the board begins anew, and so long after the loop it is the hour of the road again
-const INSIDE = 1.9, TRACK = 9.1, LARGE = .834;         // meters between the car and the runner, the place on the loop as modeled, and how large the lying runner is
+const TRACK = RUNNER.track, LARGE = RUNNER.resting / RUNNER.standing;
+const SPACE = RUNNER.sweep + .2, SPRINT = 11;         // shoe clearance with a little room to spare, and m/s catching up after a detour
 const AHEAD = .44, BESIDE = .03, STEP = 1.16;          // radians that the runner is ahead of the car in the first laps and later, and meters of one step
 const HOURS = [[13, 750], [26, 876], [39, 412], [51, 590]].map(([lap, s]) => [lap, roadMeter(s)]);                                     // from this lap on, the light of this road meter: noon, evening, night, and the sun comes up again
 const RAD = Math.PI / 180;
@@ -35,7 +38,7 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
   let away = LEAVES + 1, torn = -1, evening = 0, silent = false;                       // away: seconds since the car left the loop
   let up = 0, gets = false, phase = 0, faces = 0;      // the runner: 0 lies there, 1 runs. gets: is about to. phase: the steps, faces: the direction of the look
   let writes = null, rolls = -1;                       // the stroke that the pencil is writing, and since when the cup rolls
-  const lead = makeSpring({ period: 2.6, calm: .9, at: AHEAD }), at = new T.Vector3(), to = new T.Vector3();
+  const lead = makeSpring({ period: 2.6, calm: .9 }), at = rests.clone(), to = rests.clone(), before = new T.Vector3();
 
   own.ink = laps / LAPS; mate.size = tapes[0].size = tapes[1].size = 0;
   if (laps) board.text = String(laps);
@@ -86,6 +89,24 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     mate.by.set(at.x - cx - Math.cos(angle) * TRACK * size, at.y - floor, at.z - cz + Math.sin(angle) * TRACK * size);
   }
 
+  /** Even when cutting across the grass or rejoining from the other side,
+   * keep a full stride clear of the nearest door or bumper. The hands pose
+   * on the next frame, so allow for a slide or turn until then. */
+  function sidestep(p, dt) {
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw), x = p.x - car.x, z = p.z - car.z;
+    const side = x * c - z * s, end = x * s + z * c;
+    const swing = Math.abs(car.turn) * dt * CAR.length * car.size / 2;
+    const a = Math.abs(side) - CAR.width * car.size / 2 - swing - Math.abs(car.vx * c - car.vz * s) * dt;
+    const b = Math.abs(end) - CAR.length * car.size / 2 - swing - Math.abs(car.vx * s + car.vz * c) * dt;
+    const gap = Math.hypot(Math.max(0, a), Math.max(0, b));
+    if (gap >= SPACE) return;
+    // Round the corners. If set down right on top of him, take the shortest way out.
+    const across = (side < 0 ? -1 : 1) * (gap ? Math.max(0, a) * (SPACE / gap - 1) : a >= b ? SPACE - a : 0);
+    const along = (end < 0 ? -1 : 1) * (gap ? Math.max(0, b) * (SPACE / gap - 1) : b > a ? SPACE - b : 0);
+    p.x += across * c + along * s;
+    p.z += along * c - across * s;
+  }
+
   /** The runner gets up, runs along on the inside, and lies down again after the last lap. */
   function runs(dt, on) {
     if (calm) return;
@@ -93,16 +114,26 @@ export function makeLaps({ car, road, place, play, look, calm, hand, acts, sound
     const was = up;
     up = clamp(up + (gets ? dt : -dt) / 1.7);
     if (was && !up && sees(rests, 2)) play('flump', { at: rests, volume: .9 });
-    if (!up) { mate.size = 0; done.size = 1; done.turn.x = 0; return; }
     const rises = smooth(0, .3, up), there = smooth(.28, 1, up);       // first stand up, then run over
     done.size = there > 0 ? 0 : 1; done.turn.x = 88 * RAD * rises;
-    if (!there) { mate.size = 0; return; }
-    const ahead = lead.step(dt, laps < 3 ? AHEAD : BESIDE), before = at.clone();
+    if (!there) {
+      mate.size = 0;
+      at.copy(rests);
+      if (over()) sidestep(at, dt);
+      done.by.subVectors(at, rests);
+      to.copy(at);
+      return;
+    }
+    const ahead = lead.step(dt, way * (laps < 3 ? AHEAD : BESIDE));
+    before.copy(at);
     if (on) {
-      const mine = angle + way * ahead, out = Math.min(TRACK, Math.hypot(car.x - cx, car.z - cz) - INSIDE);
+      const mine = angle + ahead, out = Math.min(TRACK, Math.hypot(car.x - cx, car.z - cz) - CAR.width * car.size / 2 - SPACE);
       to.set(cx + Math.cos(mine) * out, floor, cz - Math.sin(mine) * out);
     }
     at.lerpVectors(rests, to, there); at.y = floor;
+    before.y = floor;
+    at.sub(before).clampLength(0, SPRINT * dt).add(before);
+    sidestep(at, dt);
     const far = Math.hypot(at.x - before.x, at.z - before.z);
     if (far > 1e-3) faces = Math.atan2(before.x - at.x, before.z - at.z);
     stand(at, faces, mix(LARGE, 1, there));

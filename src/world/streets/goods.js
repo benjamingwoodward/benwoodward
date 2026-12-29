@@ -114,10 +114,25 @@ export function bikeWheel(k, x, y, z, r = 0.32, tyre = black) {
 }
 
 /** A step-through frame. Front wheel to the right, rear carrier and kickstand. */
-export function bicycle(k, x, y, z, paint, loaded = false) {
+export function bicycle(k, x, y, z, paint, loaded = false, spin) {
   const { beam, box } = k;
   k.at(x, y, z, 0, () => {
-    for (const s of pair) bikeWheel(k, s * 0.528, 0.341, 0);
+    for (const s of pair) {
+      if (spin) {
+        k.hinge(
+          s * 0.528,
+          0.341,
+          0,
+          0,
+          (o, t) => (o.rotation.z = spin(t)),
+          () => {
+            bikeWheel(k, 0, 0, 0);
+            // A pair of amber reflectors follow the spokes.
+            for (const side of pair) box(0.216 * side, 0.089 * side, 0, 0.061, 0.027, 0.029, gold, 0, 0, 0.393);
+          },
+        );
+      } else bikeWheel(k, s * 0.528, 0.341, 0);
+    }
     const seat = [-0.163, 0.77, 0],
       middle = [-0.051, 0.31, 0],
       head = [0.388, 0.83, 0],
@@ -147,8 +162,15 @@ export function bicycle(k, x, y, z, paint, loaded = false) {
     k.pole(-0.048, 0.313, 0, 0.11, 0.056, iron, PI / 2);
     box(-0.55, 0.731, 0, 0.466, 0.044, 0.241, iron);
     beam(rear, [-0.706, 0.732, 0], 0.019, iron);
-    if (loaded) parcel(k, -0.562, 0.763, 0, 0.501, 0.432, 0.37, 0xf5e7c8);
-    else beam(middle, [0.032, 0.02, 0.157], 0.018, iron);
+    if (loaded) {
+      parcel(k, -0.562, 0.763, 0, 0.501, 0.432, 0.37, 0xe4b479);
+      for (const s of pair) {
+        box(-0.562 + s * 0.162, 0.944, 0, 0.027, 0.466, 0.393, dark);
+        box(-0.562 + s * 0.162, 0.901, 0.198, 0.039, 0.053, 0.009, brass);
+      }
+      k.ball(0.434, 0.893, 0, 0.072, 0.052, 0.053, iron);
+      k.ball(0.492, 0.893, 0, 0.023, 0.042, 0.043, lit(0xffd894, 0.44));
+    } else beam(middle, [0.032, 0.02, 0.157], 0.018, iron);
   });
 }
 

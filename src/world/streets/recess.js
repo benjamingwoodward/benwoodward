@@ -72,17 +72,27 @@ function atRecess(k) {
   // The giver and recipient stand on opposite sides of the bag. A paper
   // coin wrapper and a single red packet change hands at the bell.
   const pass = (t) => smooth(734.4, 742.1, t.s);
+  function exchange(giver) {
+    return (side, t, point) => {
+      if (side !== 1) return false;
+      const u = giver ? Math.min(0.541, pass(t)) : Math.max(0.459, pass(t));
+      point.set(-0.329 + 0.051 * u, 0.918 + 0.086 * Math.sin(u * PI), -0.111 + 0.353 * u + (giver ? -0.048 : 0.048));
+      return true;
+    };
+  }
   person(k, -0.717, 0, -0.275, 1.067, {
+    role: 'youngBen',
+    grip: exchange(true),
     shirt: blue,
-    skin: 0,
     hat: gold,
     height: 0.792,
     gesture: (t) => 1.084 + 0.193 * Math.sin(pass(t) * PI),
     nod: (t) => 0.141 * Math.cos(t.time),
   });
   person(k, -0.118, 0, 0.487, -2.723, {
+    role: 'buyer',
+    grip: exchange(false),
     shirt: green,
-    skin: 1,
     height: 0.747,
     bag: true,
     gesture: (t) => 0.92 + 0.378 * pass(t),
@@ -105,8 +115,8 @@ function atRecess(k) {
     },
   );
   person(k, 1.923, 0, 0.075, -1.109, {
+    role: 'queue',
     shirt: plum,
-    skin: 2,
     height: 0.683,
     bag: true,
     hat: red,
