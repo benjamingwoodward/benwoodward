@@ -83,14 +83,20 @@ export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, 
   addEventListener('keydown', keydown, true);
 
   // ---- a new stamp comes down in the drive as well: when the car stands at the ring, or right after 52 laps
-  let waits = null;
+  // Films collect the same stamps, but their hidden notifications would
+  // cover the steering hint and play a stamp sound after a change of scene.
+  const watching = () => clock.cinema && !clock.reading;
+  let waits = null, pressing = null;
   const ends = [
-    passport.on(({ id, kind }) => { if (kind === 'place') waits = id; }),
+    passport.on(({ id, kind }) => { if (kind === 'place' && !watching()) waits = id; }),
     holder.on(() => { bring().then(() => import('./stamps.js')).then(({ medalMark }) => mark.press(medalMark, 'Fifty-two laps. There is a new page in your passport.')).then(() => tell('press')).catch(() => { /* then only on paper */ }); }),
   ];
   function press(id) {
     waits = null;
+    pressing = id;
     bring().then(() => import('../../data/stamps.json')).then(({ default: { stamps } }) => {
+      if (pressing !== id || watching()) return;
+      pressing = null;
       mark.press({ id, turn: stamps[id].turn, ...stamps[id].mark }, `There is a new stamp in your passport: ${story.find(place => place.id === id).place}.`);
       tell('press');
     }).catch(() => { /* then only on paper */ });
@@ -101,8 +107,14 @@ export function makePapers(hud, { chart, line, mark, clock, trip, isOpen, rest, 
     lay,
     /** Call it with every picture. s: meters along the road. */
     where(s) {
+      if (watching()) {
+        waits = pressing = null;
+        if (mark.shows) mark.stop();
+        return;
+      }
       if (!waits) return;
-      if (clock.ring(waits)?.time > SETTLED && !on) press(waits); else if (Math.abs(story.find(({ id }) => id === waits).s - s) > LEFT) waits = null;
+      if (Math.abs(story.find(({ id }) => id === waits).s - s) > LEFT) waits = null;
+      else if (clock.ring(waits)?.time > SETTLED && !on) press(waits);
     },
     /** Somebody drives, so both will be wanted soon. */
     prepare() { chart.prepare(); bring(); },

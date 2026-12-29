@@ -284,6 +284,8 @@ test('The iPhone film controls fit between the browser bars, open the current ch
     // The first steering hint and the outgoing London caption share a slot.
     await ask(({ visit }, t) => visit.movie.start('full', t), full.cues[1].from - .6);
     await pass(.1, { blind: true });
+    assert.equal(await page.locator('.hud[data-marked], .hud button.mark.on').count(), 0, 'no stamp from the previous chapter can hide the steering hint');
+    assert.ok(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('island-passport'))?.places ?? {}).length > 0), 'the film still earns stamps');
     await ask(({ visit }) => visit.movie.takeWheel());
     await page.locator('[data-tell=wheel]').evaluate(el => el.click());
     const hint = page.locator('[data-hint=auto-touch]');

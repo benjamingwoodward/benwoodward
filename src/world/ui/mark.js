@@ -25,6 +25,6 @@ export function makeMark(hud) {
       stands(true);
       timer = setTimeout(() => { stands(false); mark.classList.remove('on'); }, STAYS);
     },
-    stop() { clearTimeout(timer); stands(false); },
+    stop() { clearTimeout(timer); stands(false); mark.classList.remove('on'); },
   };
 }
