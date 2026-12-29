@@ -186,6 +186,22 @@ test('Roadside scenes have finite geometry and leave the main road and side lane
   }
 });
 
+test('Every pencil stroke on the drafting table has two visible triangles in drawing order', () => {
+  const entry = places.ch_observatory, { file, pieces } = entry.big;
+  const shapes = unpackPieces(gunzipSync(world(file.split('?')[0])), pieces, entry.step);
+  const facts = factsOf('ch_observatory', entry, 'big', { phone: true });
+  const { position: p, index } = shapes[facts.findIndex(piece => piece.node === 'sketch')];
+  const order = index.slice();
+  prepareScenery(shapes, facts);
+  assert.deepEqual(index, order);
+  assert.equal(index.length, 58 * 6);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = 3 * index[i], b = 3 * index[i + 1], c = 3 * index[i + 2];
+    const area = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]);
+    assert.ok(area > .0001, 'missing or backwards stroke at triangle ' + i / 3);
+  }
+});
+
 test('The stone footing of the red cottage reaches the ground at all four corners', () => {
   const [x, y, z] = location(1084, [99.4, 26.86, 60.05]);
   for (const dx of [-1.85, 1.85]) {

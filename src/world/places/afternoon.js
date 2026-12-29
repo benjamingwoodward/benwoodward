@@ -240,7 +240,8 @@ export function makeAfternoon(world) {
     },
     tick(dt) {
       if (world.calm) return;
-      const t = world.clock.cinema === 'full' || world.clock.reading ? world.clock.elapsed - 833 : (passed += dt) % 16;
+      const t = world.clock.cinema === 'short' ? world.clock.elapsed - 247
+        : world.clock.cinema === 'full' || world.clock.reading ? world.clock.elapsed - 833 : (passed += dt) % 16;
       const look = smooth(1, 3.2, t) * (1 - smooth(6, 8, t)),
         sip = smooth(7, 8.4, t) * (1 - smooth(10.1, 11.5, t));
       const lift = Math.max(smooth(3.3, 5.2, t) * (1 - smooth(7, 9, t)), Math.sin((Math.PI * lifts) / 3.1));

@@ -100,7 +100,7 @@ function gripper(k) {
     coat: ink,
     shirt: paper,
     reach: true,
-    grip: (s, t, v) => s < 0
+    grip: (s, _t, v) => s < 0
       ? v.set(-1.51, 1.128 + 0.027 * open, 0.204)
       : v.set(-1.209 - 0.14 * Math.sin(lever), 1.071 + 0.14 * Math.cos(lever), 0.145),
     nod: () => Math.atan2(blockX + 1.49, depth + 0.286) - 0.45 - 0.28 * open,
@@ -178,7 +178,7 @@ function pilot(k) {
       shirt: sea,
       hat: red,
       height: 0.936,
-      grip: (s, t, v) => v.set(0.153 * s, 1.032, 0.4),
+      grip: (s, _t, v) => v.set(0.153 * s, 1.032, 0.4),
       nod: ({ time }) => 0.247 + 0.117 * Math.sin(time * 1.45),
     });
     k.at(0, 1.032, 0.4, 0, () => {
@@ -222,7 +222,7 @@ export function childhood(ctx) {
     beam([-0.21, 0.845, 0.199], [-0.21, 0.845, -0.199], 0.055, black);
     person(k, 0.187, 0.28, 0, -1.57, {
       role: 'driver',
-      grip: (s, t, v) => v.set(-0.21, 0.845, s * 0.154),
+      grip: (s, _t, v) => v.set(-0.21, 0.845, s * 0.154),
       height: 0.646,
       shirt: red,
       seated: true,
@@ -232,7 +232,7 @@ export function childhood(ctx) {
     });
     person(k, 1.158, 0.02, 0.065, -1.417, {
       role: 'father',
-      grip: (s, t, v) => v.set(0.669, 0.974, s * 0.193),
+      grip: (s, _t, v) => v.set(0.669, 0.974, s * 0.193),
       shirt: chalk,
       coat: ink,
       reach: true,
@@ -343,7 +343,7 @@ export function childhood(ctx) {
       person(k, 0, 0, 0, 0, {
         role: 'clerk',
         shirt: 0xc5643e,
-        grip: (side, t, v) => side < 0 && v.set(-0.209, 1.112, 0.411),
+        grip: (side, _t, v) => side < 0 && v.set(-0.209, 1.112, 0.411),
         nod: ({ s }) => ctx.calm ? 0 : -0.32 + 0.97 * smooth(858, 866, s) - 0.63 * smooth(867, 873, s),
         gesture: ({ s, time }) => ctx.calm ? 0.27
           : 0.27 + (2.13 + 0.147 * Math.sin(time * 6)) * smooth(856, 861, s) * (1 - smooth(865, 871, s)),

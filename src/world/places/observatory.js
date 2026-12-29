@@ -107,7 +107,11 @@ export function create(world) {
       inside &&= Math.abs(car.speed) < .4;
       const before = lights; lights = clamp(lights + (inside ? -dt : dt) / 1.2); if (lights !== before) look.dip?.(smooth(lights));
       // The pencil goes on, all the time: the coast of the next island, over and over
-      const round = time % (LINE + RESTS), draws = !calm && round < LINE;
+      // A close-up in either film ends on the last pencil strokes,
+      // just before the cut to the folded page. Seeking rewinds the ink.
+      const end = clock.cinema === 'full' ? 822 : clock.cinema === 'short' ? 259 : 0;
+      const round = end && clock.elapsed <= end ? Math.max(0, LINE + clock.elapsed - end + .35) : time % (LINE + RESTS);
+      const draws = !calm && round < LINE;
       sketch.ink = calm ? 1 : clamp(round / LINE);
       if (near && way.length > 1) draw(sketch.ink, time, calm ? 1 : Math.max(1 - round / LIFTS, clamp((round - LINE) / LIFTS)));
       if (draws && near && (scratches -= dt) < 0 && away(car, spots.desk) < 22) { scratches = 2.2 + 1.7 * Math.random(); play('pencil', { at: spots.desk, volume: .5, pitch: 1.1 + .2 * Math.random() }); }

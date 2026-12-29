@@ -15,7 +15,35 @@ const roles = {
 };
 const FIGURE_PART = 1, POND_FENCE = 2;
 
+// The pencil on the observatory's drawing board is finer than the 16 mm
+// grid used to pack the landscape. Opposite corners of a line sometimes
+// round to the same point. Keep the centre of each end but give the nib
+// its width back, in the original order that the hand traces the marks.
+function pencilLines({ position: p }) {
+  for (let i = 0; i + 11 < p.length; i += 12) {
+    const x = (p[i] + p[i + 3]) / 2, z = (p[i + 2] + p[i + 5]) / 2;
+    const u = (p[i + 6] + p[i + 9]) / 2, v = (p[i + 8] + p[i + 11]) / 2;
+    const length = Math.hypot(u - x, v - z);
+    if (!length) continue;
+    const dx = (u - x) / length, dz = (v - z) / length;
+    const w = length > .10 ? .008 : .006;
+    const corner = (j, a, b, side, over) => {
+      p[i + j] = a + side * w * dz + over * dx;
+      p[i + j + 2] = b - side * w * dx + over * dz;
+    };
+    corner(0, x, z, 1, -.003);
+    corner(3, x, z, -1, -.003);
+    corner(6, u, v, -1, .003);
+    corner(9, u, v, 1, .003);
+  }
+}
+
 export function prepareScenery(shapes, facts) {
+  if (facts[0]?.place === 'ch_observatory') {
+    const i = facts.findIndex(piece => piece.node === 'sketch');
+    if (i >= 0) pencilLines(shapes[i]);
+    return;
+  }
   const role = roles[facts[0]?.place];
   if (!role || facts[0].fine) return;
   const workshop = facts[0].place === 'ch_workshop';

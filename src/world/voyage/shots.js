@@ -112,10 +112,13 @@ const shots = [
   [726, 733, [-31.68, 35.2, -71.1], [-30.5, 34.91, -72.62], 40, [-31.19, 35.23, -72.1], [-30.61, 34.61, -72.65]],
   [739.4, 746.4, 'storefront'],
   [751.7, 763, 'checkout'],
-  [782, 795, 'high'],
-  [795, 806, [-78.1, 45.2, -47.1], [-77.18, 44.74, -49.36], 41, [-77.6, 45, -47.73], [-77.18, 44.8, -49.36]],
-  [806, 814, [-77.28, 44.98, -48.21], [-77.2, 44.86, -49.37], 40],
-  [814, 822, 'high'],
+  [780.4, 787, 'beacon'],
+  [787, 795, 'easel'],
+  [795, 803.8, [-78.1, 45.2, -47.1], [-77.18, 44.74, -49.36], 41, [-77.6, 45, -47.73], [-77.18, 44.8, -49.36]],
+  [803.8, 807.6, [-77.6, 44.51, -48.68], [-77.13, 44.35, -49.41], 35, [-77.17, 44.67, -48.82], [-77.11, 44.37, -49.41]],
+  [807.6, 814, [-77.28, 44.98, -48.21], [-77.2, 44.86, -49.37], 40, [-76.59, 45, -48.3], [-77.2, 44.86, -49.37]],
+  [814, 817.5, [-73.05, 45.5, -49.2], [-74.29, 44.45, -51.75], 44, [-73.29, 45.24, -49.7], [-74.18, 44.43, -51.81]],
+  [817.5, 822, [-73.61, 44.87, -51.13], [-74.06, 44.32, -52.04], 45, [-73.99, 45.34, -51.54], [-74.04, 44.37, -52.11]],
   [822, 829, 'letter'],
   [833, 836, [-77.5, 44.9, -40.1], [-79.94, 44.32, -44.2], 37],
   [836, 840, [-79.52, 44.35, -42.22], [-79.94, 44.40, -44.2], 43],
@@ -161,7 +164,12 @@ const brief = [
   [200.5, 204.5, 'returns'],
   [216, 225.9, 'place'],
   [225.9, 230.4, 'storefront'],
-  [236, 246, 'high'],
+  [236, 241.75, 'beacon'],
+  [241.75, 247, 'easel'],
+  [247, 249.45, 833],
+  [249.45, 253.5, 836],
+  [253.5, 256.3, 814],
+  [256.3, 259, 817.5],
   [259, 270, 'place'],
 ];
 
@@ -257,6 +265,18 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     at = on(s - 15, 25 + 6 * Math.sin(s * 0.034), -4.3);
     look = on(s + 5, 0.5, 1.1);
     lens = 50;
+  } else if (kind === 'beacon') {
+    // Look past the turning beam towards the moon. Keep the lantern
+    // just left of centre, where it appears on the painter's canvas.
+    at = [-211, mix(48, 44.8, u), mix(-99, -89, u)];
+    look = [-238, mix(42, 43, u) - .25 * narrow, mix(-97.45, -92.65, narrow)];
+    lens = 49 + 5 * narrow;
+  } else if (kind === 'easel') {
+    // The same sunset, in miniature. Pull away to reveal the brushes
+    // and the open stool as the car passes the ledge in watch.js.
+    at = towards([-225.51, 33.21, -48.49], [-226.25, 33.32, -50.67], u);
+    look = [-225.69 + .11 * narrow, mix(33.07, 32.79, u), -46.98];
+    lens = 42 + (33 - 14 * u) * narrow;
   } else if (kind === 'arm') {
     const bench = atBench(road, benches.arm);
     at = bench(mix(-1.68, .38, u), mix(2.06, 1.74, u), mix(5.35, 3.83, u) + .4 * narrow);
@@ -352,6 +372,11 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
       if (shot[0] === 524) look = towards(look, [73.2, 23.7, 111.4], narrow);
       if (shot[0] === 606) look = towards(look, diary([99.5, 30.98, 60.53]), narrow);
       if (shot[0] === 722) look = towards(look, [-30.4, 34.94, mix(-71.21, -71.84, u)], narrow);
+      if (shot[0] === 814) lens += 10 * narrow;
+      if (shot[0] === 817.5) {
+        at = towards(at, towards([-73.6, 44.99, -50.93], [-74.14, 45.58, -51.46], u), narrow);
+        lens += 31 * narrow;
+      }
     }
   }
   if (index === 4 && Array.isArray(kind) && elapsed < (mode === 'short' ? 109 : 354)) {
@@ -365,5 +390,7 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     look = location(street, look);
   }
   const id = camera ? kind : calm ? kind + index : shot[0];
-  return { id, pose: { at, look, lens: clamp(lens + 16 * narrow, 21, 100), roll: 0 } };
+  // Meter the cabin for the pale sheet of paper under the desk lamp.
+  const light = Array.isArray(kind) ? ({ 795: .66, 803.8: .95, 807.6: .66, 814: .38, 817.5: .24 })[shot[0]] : undefined;
+  return { id, pose: { at, look, lens: clamp(lens + 16 * narrow, 21, 100), roll: 0, light } };
 }

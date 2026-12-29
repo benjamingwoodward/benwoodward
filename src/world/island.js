@@ -208,9 +208,9 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   /* The light that the places themselves switch on and off */
 
   const dims = { light: 1, dark: 0, aurora: 1, calm: 1 };
-  function dim() {
+  function dim(light = 1) {
     const { s } = film?.scene?.s ? film.scene : at;
-    dims.light = dims.aurora = 1; dims.dark = 0;
+    dims.light = light; dims.aurora = 1; dims.dark = 0;
     chapters.forEach(({ id, from }, i) => {
       const to = chapters[i + 1]?.from ?? Infinity, part = (from ? smooth(from - DIMS, from + DIMS, s) : 1) * (to < Infinity ? 1 - smooth(to - DIMS, to + DIMS, s) : 1);
       if (part < .001) return;
@@ -274,7 +274,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       // The previous camera may be on the other side of the island.
       // Pose actors near the new stop before the frame's signs are drawn.
       acts.update(dt, reel?.cut ? car : camera.position);
-      dim();
+      dim(reel?.pose?.light);
       indicator.tick(dt);
       stage.carModel.pose(car);
       if (hands.horn && !honking) { life.honk(); sea?.honk(); }
