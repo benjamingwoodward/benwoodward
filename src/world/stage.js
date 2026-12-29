@@ -336,7 +336,7 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
      */
     on, tell,
     /** Call once per frame. */
-    rest(dt) { doze?.update(camera.position, dt); },
+    rest(dt, cut, film) { doze?.update(camera.position, dt, cut, film); },
     /**
      * Builds the big shapes of all places. dress(part) comes from the look. Resolves when the car is there: that is enough for a first
      * picture, the others join when they come. `near` resolves when all places around the car are there, `complete` when there are no more.

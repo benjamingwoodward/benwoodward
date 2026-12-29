@@ -410,8 +410,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     get state() { return state; },
     /** The drive has been to its end. From then on the island lies in the light of the morning when it is seen from the air. */
     get ended() { return ended; },
-    /** An open photo lies over the island, so that hardly anything of it can be seen. */
-    get hidden() { return reading; },
+    /** The film pauses behind the map and passport. A free drive can
+     * keep moving there, with the car's position shown on the paper. */
+    get hidden() { return reading || (charted && movie.paused); },
     /** The film of the first flight runs, or another one that is as long. */
     get films() { return state === 'fly' && !!island.chase.flying?.key; },
     /** Hands are on the car right now. */

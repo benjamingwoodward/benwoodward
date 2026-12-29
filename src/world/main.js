@@ -60,7 +60,7 @@ export async function start(section, { strict = true, light: frugal = false } = 
   let since = 0;                                       // when the island began to move, or went on after a break
   let losses = 0;                                      // how often the card has gone while somebody was looking
   let warned = false;                                  // the visitor knows that this device is slow
-  let tick = 0, idle = false;                          // when the browser has asked for a picture last, and whether there was none to draw then
+  let tick = 0, idle = false, covered = false;         // last display tick, whether no frame was drawn, and whether a paper covered the picture
 
   /** Resolves when the browser gives the graphics card back, and rejects when that takes too long. */
   const cardReturns = () => new Promise((done, reject) => {
@@ -107,7 +107,12 @@ export async function start(section, { strict = true, light: frugal = false } = 
 
   function loop(now) {
     frame = requestAnimationFrame(loop);
-    const passed = (now - last) / 1000, { quality } = island, gap = visit.state === 'loading' ? HIDDEN : pace.gap(visit.hidden), waits = passed < Math.max(gap, quality.wait);
+    // On uncovering, count only the last display interval. The rest of
+    // the gap between the sparse pictures belonged to the pause.
+    const hidden = visit.hidden;
+    if (covered && !hidden) last = Math.max(last, tick);
+    covered = hidden;
+    const passed = (now - last) / 1000, { quality } = island, gap = visit.state === 'loading' ? HIDDEN : pace.gap(hidden), waits = passed < Math.max(gap, quality.wait);
     if (waits && idle) quality.rests((now - tick) / 1000);
     tick = now;
     idle = waits;

@@ -13,7 +13,7 @@ const AGAIN = 10;                                      // seconds until a place 
  * tell(place, awake): a place has fallen asleep, or it is awake again.
  */
 export function makeDoze({ known, car, toured, unpack, tell }) {
-  let since = 0, close = 0, settled = false;
+  let since = 0, close = 0, settled = false, checkAfter = 0;
 
   const sleepers = place => place.models.filter(({ userData: { afar, fine, acts } }) => !afar && !fine && !acts), shapeOf = place => place.models.find(({ userData }) => userData.afar);
   const away = (place, eye) => { const far = place.box.distanceToPoint(car.position); return settled && place.view ? Math.min(far, place.view.distance(eye)) : far; };
@@ -48,11 +48,22 @@ export function makeDoze({ known, car, toured, unpack, tell }) {
   return {
     /** A place has just arrived, and the look has dressed it. If it is far away, its pieces sleep before the graphics card has heard of them. */
     arrive(place) { if (known.includes(place) && shapeOf(place) && !toured(place.name) && away(place) > FAR) sleep(place); },
-    /** Call once per frame. eye: where the camera is. */
-    update(eye, dt) {
+    /** Call once per frame. A cut can put the camera in a different town. */
+    update(eye, dt, cut, film) {
       close = eye.distanceTo(car.position) < WITH ? close + dt : 0;
-      settled ||= close > STAYS;
-      if ((since += dt) < ASKS) return;
+      // Starting the biography means the opening flight is over, even if
+      // it was skipped. A close-up may be well ahead of the car.
+      settled ||= film || close > STAYS;
+      // Scrubbing freezes story time, but the new view still needs its
+      // detail. Keep the usual rate limit while a finger drags the timeline.
+      if (!dt) {
+        const now = performance.now();
+        if (now < checkAfter) return;
+        checkAfter = now + ASKS * 1000;
+      } else {
+        checkAfter = 0;
+        if (!cut && (since += dt) < ASKS) return;
+      }
       since = 0;
       for (const place of known) {
         if (!place.view || place.wakes || !shapeOf(place)) continue;

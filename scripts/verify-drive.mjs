@@ -363,12 +363,68 @@ async function withoutTheMarket() {
   return { problems: island.problems.filter(text => !/market|Failed to load resource/.test(text)) };
 }
 
+async function phoneScreen() {
+  const session = await open({ kind: "phone", guided: true, deviceScaleFactor: 3 });
+  const { ask, page } = session;
+  await check("A paused film wakes the town in the shot, even after skipping the opening flight", async () => {
+    await ask(({ visit }) => { visit.movie.start("full"); visit.movie.pause(true); });
+    // At 684 s the warehouse is right in front of the camera, while the car
+    // is still over sixty metres away. Revisit it after a cut to Porvoo.
+    for (const [time, name] of [[684, "ch_city"], [281, "ch_snowtown"], [684, "ch_city"]]) {
+      await ask(({ visit }, t) => visit.movie.seek(t), time);
+      await page.waitForFunction(async name => {
+        const { island, pass } = window.hand;
+        await pass(.05, { blind: true });
+        return island.stage.places.find(p => p.name === name)?.view?.near;
+      }, name, { polling: 50, timeout: 5000 });
+      assert.equal(await ask(({ visit }) => visit.movie.time), time);
+    }
+  });
+  await check("Rotating a phone resizes the drawing buffer once and preserves the canvas layout", async () => {
+    for (const [width, height] of [[844, 390], [390, 844]]) {
+      await ask(({ island: { stage: { renderer } } }) => {
+        const changes = window.hand.changes = [];
+        const observer = window.hand.observer = new MutationObserver(list => changes.push(...list.map(r => r.attributeName)));
+        observer.observe(renderer.domElement, { attributeFilter: ["width", "height"] });
+      });
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => window.hand.changes.length, null, { polling: 30 });
+      const { changes, actual, expected, style } = await ask(({ island, changes, observer }) => {
+        observer.disconnect();
+        const { renderer } = island.stage, gl = renderer.getContext(), c = renderer.domElement;
+        return { changes: changes.sort(), actual: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+          expected: [c.clientWidth, c.clientHeight].map(n => Math.round(n * island.quality.scale)), style: [c.style.width, c.style.height] };
+      });
+      assert.deepEqual(changes, ["height", "width"]);
+      assert.deepEqual(actual, expected);
+      assert.ok(actual[0] <= width * 1.75 + 1 && actual[1] <= height * 1.75 + 1, "phone resolution ceiling");
+      assert.deepEqual(style, ["", ""]);
+    }
+  });
+  await check("The map slows a covered film and leaves a free drive running", async () => {
+    const state = await ask(({ hud, visit }) => {
+      hud.map(true);
+      const covered = visit.hidden;
+      hud.map(false);
+      const paused = !visit.hidden && visit.movie.paused;
+      visit.movie.leave();
+      hud.map(true);
+      const driving = !visit.hidden;
+      hud.map(false);
+      return { covered, paused, driving };
+    });
+    assert.deepEqual(state, { covered: true, paused: true, driving: true });
+  });
+  return session;
+}
+
 const PARTS = {
   self: () => byItself("Drive for me", {}),
   calm: () => byItself("With less motion", { kind: "phone", calm: true }),
   key: async () => { const island = await withOneKey(); await overTheMap(island); return island; },
   roads: sideRoads,
   lift: skiLift,
+  screen: phoneScreen,
   beside: besideTheRoad,
   late: withoutTheMarket,
 };

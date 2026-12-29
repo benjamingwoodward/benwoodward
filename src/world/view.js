@@ -99,8 +99,9 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
     /** The size on the page, see screen.js. dpr: real pixels per pixel of the page. The camera is that of the window, and what lies beyond it is added to its picture, see aim() in chase.js. */
     resize({ width, height, above, below }, dpr) {
       const w = Math.round(width * dpr), h = Math.round((above + height + below) * dpr);
-      renderer.setPixelRatio(1);
-      renderer.setSize(w, h, false);
+      // The dimensions already include the adaptive scale. Set all three
+      // together so a rotation never resets the canvas to its old size first.
+      renderer.setDrawingBufferSize(w, h, 1);
       camera.aspect = width / height;
       camera.userData.beyond = { above: above / height, below: below / height };
       camera.updateProjectionMatrix();
@@ -133,7 +134,7 @@ export async function openView(canvas, createLook, { phone = false, frugal = fal
       if (beams !== null) U.uBeams.value = beams;
       shadow.update(dt, light.next);
       stage.sight.update(camera, jumped || leaps);
-      stage.rest(dt);
+      stage.rest(dt, jumped || leaps, U.cinemaTime != null);
       look.render(camera, time, dt, jumped, haste);
     },
     /** Often the graphics card is gone already. Whatever goes wrong with one part then, the others still have to end. */
