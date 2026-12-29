@@ -175,10 +175,13 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     mode = clock.cinema = next;
     film = pick(mode);
     range.max = film.duration;
-    line.querySelector('span').innerHTML = film.parts
-      .slice(1)
-      .map((p) => '<i style="left:' + (p.start * 100) / film.duration + '%"></i>')
-      .join('');
+    const rail = line.querySelector('div');
+    rail.replaceChildren(...film.parts.map(part => {
+      const segment = document.createElement('i');
+      segment.style.setProperty('--start', (100 * part.start / film.duration) + '%');
+      segment.style.setProperty('--length', part.duration / film.duration);
+      return segment;
+    }));
     for (const p of film.parts) label(select.options[p.index], number(p.index) + '   ' + p.title + '   ' + time(p.duration));
     pause(false);
     seek(t);
@@ -332,7 +335,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     if (select.selectedIndex !== index) select.selectedIndex = index;
     if (!seeking) range.value = elapsed;
     line.style.setProperty('--at', (100 * elapsed) / film.duration + '%');
-    label(counter, time(elapsed) + ' / ' + time(film.duration));
+    const timestamp = time(elapsed);
+    if (range.getAttribute('aria-valuetext') !== part.title + ', ' + timestamp)
+      range.setAttribute('aria-valuetext', part.title + ', ' + timestamp);
+    label(counter, timestamp + ' / ' + time(film.duration));
     if (button('sound').getAttribute('aria-pressed') !== String(sound.playing)) {
       sounds();
       button('sound')

@@ -1,7 +1,21 @@
+@font-face {
+  font-family: "TWK Lausanne";
+  src: url("/fonts/TWKLausanne-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TWK Lausanne";
+  src: url("/fonts/TWKLausanne-400Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* The backdrop moves with the road. Keep the rim and highlights in a
    second layer so the glass never blurs its own lettering or hit area. */
 #world {
-  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --ui-font: "TWK Lausanne", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --pill-inset: 2px;
   --glass-tint: rgb(20 25 35 / 35%);
   --frost: saturate(165%) blur(9px) brightness(.72);
@@ -50,7 +64,7 @@
   min-height: 44px;
   justify-content: center;
   padding-inline: 16px;
-  font: 520 clamp(14px, 1.05vw, 17px)/1.2 var(--ui-font);
+  font: 400 clamp(15px, 1.07vw, 18px)/1.2 var(--ui-font);
   letter-spacing: -.017em;
   color: white;
   text-shadow: 0 1px 3px #07132657;
@@ -100,7 +114,7 @@
 @media (max-width: 960px) {
   #world .hud .tools {
     gap: 6px;
-    .word { padding-inline: 12px; font-size: 13px; }
+    .word { padding-inline: 12px; font-size: 14px; }
     .word svg { margin-right: 6px; width: 18px; height: 18px; }
   }
 }

@@ -31,7 +31,7 @@ const BESIDE = .05;                                    // of the width of an upr
  */
 export function makeHud(section, { story, chapters, clock, reached = [], touch, reduced }) {
   const hud = section.querySelector('.hud'), find = selector => hud.querySelector(selector), all = selector => [...hud.querySelectorAll(selector)];
-  const page = find('.page'), track = find('.track'), tip = find('.tip'), who = find('.who'), last = find('.last'), slips = all('.said'), [wheel, soundButton, mapButton] = ['wheel', 'sound', 'map'].map(name => find(`.word[data-tell="${name}"]`));
+  const page = find('.page'), track = find('.track'), tip = find('.tip'), last = find('.last'), slips = all('.said'), [wheel, soundButton, mapButton] = ['wheel', 'sound', 'map'].map(name => find(`.word[data-tell="${name}"]`));
   const { on, tell } = makeEvents();
   let state = 'loading', shown = null;                 // the state, and the hint that stands there now
 
@@ -129,7 +129,6 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
     const now = story.findIndex(({ to }) => s < to);
     if (now === here || !isOpen()) return;             // behind the drawing the island itself comes first
     here = now;
-    if (story[now]) who.textContent = story[now].title;
     darken();
   }
 
@@ -242,6 +241,7 @@ export function makeHud(section, { story, chapters, clock, reached = [], touch, 
   hud.addEventListener('pointerdown', ({ target, pointerType, pointerId, buttons, clientX: x, clientY: y }) => {
     const button = target.closest('button, a'), mouse = pointerType === 'mouse';
     pulled = false;
+    if (target.closest('.track .road')) return;         // sliding along the chapters belongs to the timeline
     finger = buttons === 1 && (button || !mouse) && isOpen() && !papers.on ? { pointerId, x, y, on: target, mouse } : null;
     if (finger && mouse) button.setPointerCapture(pointerId);          // as the browser does it for a finger, else a quick pull is over the picture before it is noticed
   });

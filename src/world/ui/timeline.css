@@ -1,0 +1,184 @@
+/* Continuous progress within ten separately selectable chapters. */
+.hud .track {
+  --rail-height: 4px;
+  --hit: 30px;
+  --level: calc(5.4 * var(--unit));
+  font: 400 var(--unit)/1.2 var(--ui-font);
+  letter-spacing: -.015em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.hud .track .road {
+  position: absolute;
+  inset-inline: var(--edge);
+  bottom: calc(var(--under) + var(--level) - .5 * var(--hit));
+  height: var(--hit);
+}
+.hud[data-ring] .track .road { right: calc(var(--edge) + var(--beside)); }
+.hud .scale {
+  display: flex;
+  position: relative;
+  height: 100%;
+  margin-inline: -2px;
+}
+.hud .milestone {
+  position: relative;
+  flex: var(--length) 1 0;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: none;
+  outline-offset: 0;
+  border-radius: 8px;
+  --progress: 0;
+}
+.hud .milestone.past { --progress: 1; }
+.hud .rail {
+  position: absolute;
+  inset-inline: 2px;
+  top: 50%;
+  height: var(--rail-height);
+  transform: translateY(-50%);
+  border-radius: 99px;
+  background: #ffffff54;
+  box-shadow: 0 0 0 1px #05142919, 0 1px 4px #08152730;
+  transition: height .2s, background-color .2s;
+  pointer-events: none;
+}
+.hud .rail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fffffff2;
+  transform-origin: left;
+  transform: scaleX(var(--progress));
+}
+.hud [aria-current='step'] .rail {
+  background: #ffffff69;
+  height: calc(var(--rail-height) + 1px);
+}
+.hud [aria-current='step'] .rail i {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(100% * var(--progress)));
+}
+.hud [aria-current='step'] .rail i::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  box-shadow: 0 0 0 3px #fff3, 0 1px 6px #06173788;
+}
+.hud .track .age, .hud .destination {
+  position: absolute;
+  bottom: calc(50% + 11px);
+  height: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0;
+  border-radius: 99px;
+  pointer-events: none;
+}
+.hud .track .age {
+  left: min(var(--pin, 0px), 100% - 62px);
+  width: 62px;
+  color: #132038;
+  background: #fffffff0;
+  box-shadow: 0 1px 5px #051b3947;
+  transition: opacity .15s;
+  b { font-weight: inherit; }
+}
+.hud .destination {
+  left: 50%;
+  transform: translate(-50%, 3px);
+  opacity: 0;
+  gap: 8px;
+  padding: 0 11px;
+  background: #111f34ea;
+  border: 1px solid #ffffff50;
+  box-shadow: 0 2px 7px #0714273d;
+  transition: translate .18s ease-out, opacity .15s;
+  small { opacity: .7; font-size: 11px; }
+}
+.hud .milestone:nth-child(-n+2) .destination { left: 0; transform: translateY(3px); }
+.hud .milestone:nth-last-child(-n+2) .destination { left: auto; right: 0; transform: translateY(3px); }
+.hud .road:has(:focus-visible, [data-preview]) .age { opacity: 0; }
+.hud .road:not(:has([data-preview])) .milestone:focus-visible,
+.hud .milestone[data-preview] {
+  .rail { height: 7px; background: #ffffffa0; }
+  .destination { opacity: 1; translate: 0 -3px; }
+}
+@media (hover: hover) {
+  .hud .road:has(.milestone:hover) .age { opacity: 0; }
+  .hud .road:not(:has([data-preview], :focus-visible)) .milestone:hover {
+    .rail { height: 7px; background: #ffffffa0; }
+    .destination { opacity: 1; translate: 0 -3px; }
+  }
+}
+.hud .chapter {
+  text-shadow: 0 1px 4px #05163399;
+  .who { font-size: clamp(17px, 1.35vw, 22px); }
+  .word { font-family: inherit; }
+}
+.hud .chapter-count {
+  font-size: 13px;
+  margin-right: 14px;
+  letter-spacing: .02em;
+  b { font-weight: inherit; }
+  span { opacity: .65; }
+}
+.hud .up-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 12px;
+  font-size: .9em;
+  text-shadow: inherit;
+  opacity: .73;
+  transition: opacity .2s;
+  svg { width: 17px; height: 17px; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  &:hover, &:focus-visible { opacity: 1; }
+}
+.hud:is([data-look],[data-ring]) .up-next { display: none; }
+@media (max-width: 1150px) {
+  .hud[data-ring][data-look] .chapter-count { display: none; }
+  .hud .up-next { display: none; }
+}
+@media (max-width: 800px) {
+  .hud .milestone { flex: 1 1 0; }
+}
+@media (orientation: portrait) and (max-width: 62rem) {
+  .hud .track { --level: calc(4.75 * var(--unit)); --hit: 40px; }
+  .hud[data-ring] .track .road { right: var(--edge); }
+  .hud[data-ring] .track .age { right: calc(var(--small) + 6px); }
+  @media (max-width: 430px) { .hud[data-ring] .chapter-count { display: none; } }
+  .hud .track .age {
+    left: auto;
+    right: 0;
+    bottom: calc(50% + 2.5 * var(--unit) - 12px);
+    transform: none;
+  }
+  .hud .chapter { transition: opacity .15s; }
+  .hud .road:has(:focus-visible, [data-preview]) + .chapter { opacity: 0; }
+  @media (hover: hover) { .hud .road:has(.milestone:hover) + .chapter { opacity: 0; } }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .hud .track { --level: max(50px, calc(3.5 * var(--unit))); --rail-height: 3px; --hit: 26px; }
+  .hud .track .age, .hud .destination { bottom: calc(50% + 7px); height: 21px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-width: 970px) {
+  .hud .chapter-count { display: none; }
+}
+@media (max-width: 365px) {
+  .hud .chapter-count { margin-right: 9px; font-size: 12px; }
+  .hud .chapter .who { font-size: 15px; }
+}

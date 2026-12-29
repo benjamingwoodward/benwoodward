@@ -267,6 +267,20 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await step(.4);
     assert.ok((await position())[0] > live[0]);
     await page.keyboard.up('ArrowUp');
+    // Jump to a chapter whose first metre is reached by interpolation.
+    const stops = page.locator('.hud .milestone');
+    assert.equal(await stops.count(), full.parts.length);
+    await stops.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.jump), full.parts[2].id);
+    await page.keyboard.press('Enter');
+    await step(.3);
+    await ask(({ island }) => island.chase.skip());
+    await step(6);
+    assert.ok(await ask(({ visit }) => visit.movie.guided));
+    assert.equal(await page.locator('.hud .milestone[aria-current="step"]').getAttribute('data-jump'), full.parts[2].id);
+    assert.equal(await page.locator('.hud .track .who').textContent(), full.parts[2].title);
     await action('choose');
     await action('short');
     await step();

@@ -211,7 +211,7 @@ async function overTheMap(island) {
     await island.ask((_, id) => {
       const hud = document.querySelector(".hud"), shown = part => part.getClientRects().length;
       [...hud.querySelectorAll("button")].find(button => button.textContent.trim() === "Map" && shown(button)).click();
-      [...hud.querySelectorAll(`[data-jump="${id}"]`)].find(shown).click();
+      [...hud.querySelectorAll(`.tale [data-jump="${id}"]`)].find(shown).click();
     }, id);
     await island.keys("ArrowUp");
     const comes = await island.ride(({ island }, s) => island.at.s > s, s - 5, 20);

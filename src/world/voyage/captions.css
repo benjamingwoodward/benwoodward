@@ -82,7 +82,7 @@
   bottom: calc(100% + 4px);
   gap: 7px;
   padding-inline: 13px;
-  font: 520 13px/1.2 var(--ui-font);
+  font: 400 14px/1.2 var(--ui-font);
   --pill-inset: 2px;
   min-height: 38px;
 }
@@ -131,4 +131,18 @@
   .caption-past {
     mask-image: linear-gradient(to top, black 0 min(100%, 13vh), transparent 22vh);
   }
+}
+
+#world .caption-stack {
+  font-family: var(--ui-font);
+  font-weight: 400;
+  letter-spacing: -.018em;
+  line-height: 1.32;
+}
+#world .hud .caption-stack { bottom: calc(var(--under) + 8.8 * var(--unit)); }
+@media (orientation: portrait) and (max-width: 62rem) {
+  #world .hud .caption-stack { bottom: calc(var(--under) + 9.4 * var(--unit)); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #world .hud .caption-stack { bottom: calc(var(--under) + max(86px, 5.6 * var(--unit))); }
 }

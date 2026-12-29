@@ -5,8 +5,10 @@ import Dial from "./Dial.astro";
 import SteeringWheel from "./SteeringWheel.astro";
 import CaptionStack from "./CaptionStack.astro";
 import { story as road } from "../../world/story.js";
+import { chapters } from "../../data/chapters";
 
 const long = road[road.length - 1].s;
+const number = (index: number) => String(index + 1).padStart(2, "0");
 
 /** The arrow keys, as on the sign at the start: column, row, and which way the arrow looks. The upper one comes twice: the second one is white, and shows when it is pressed. */
 const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], upper];
@@ -19,15 +21,27 @@ const upper = [2, 1, 0], keys = [upper, [1, 2, -90], [2, 2, 180], [3, 2, 90], up
 <div class="replies"></div>
 <div class="track">
   <p class="sr-only" data-line></p>
-  {/* one more way to the map, for the eye and the hand only: the word "Map" does the same for everybody */}
-  <button type="button" class="road" data-tell="map" tabindex="-1" aria-hidden="true">
-    <span class="scale">
-      {road.map(({ s, title }) => <i class="tick" data-place={title} style={`left:${((s / long) * 100).toFixed(3)}%`}></i>)}
-      <span class="rider"><b class="age"><i class="label">Age</i><span>0</span></b></span>
-    </span>
-  </button>
+  <div class="road" role="group" aria-label="Jump to a chapter" aria-describedby="chapter-keys">
+    <span class="sr-only" id="chapter-keys">Use the left and right arrow keys to browse chapters and Enter to travel.</span>
+    <div class="scale">
+      {road.map(({ id, title, from, to }, index) => (
+        <button type="button" class="milestone" data-jump={id} tabindex={index ? -1 : 0}
+          style={`--length:${Math.min(to, long) - from}`}
+          aria-label={`Chapter ${index + 1}, ${title}, ${chapters[index].years}`}>
+          <span class="rail" aria-hidden="true"><i></i></span>
+          <span class="destination" aria-hidden="true"><small>{number(index)}</small>{title}</span>
+        </button>
+      ))}
+    </div>
+    <span class="age" aria-hidden="true">Age <b>0</b></span>
+  </div>
   <div class="chapter">
+    <span class="chapter-count" aria-hidden="true"><b>01</b><span> / {road.length}</span></span>
     <p class="who">{road[0].title}</p>
+    <button class="up-next" type="button" data-jump={road[1].id}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+      <span class="sr-only">Next chapter </span><span>{road[1].title}</span>
+    </button>
     <button type="button" class="word" data-paper="closer" aria-controls="closer"><span>Look closer</span></button>
   </div>
   <div class="tools" role="group" aria-label="Drive controls">
