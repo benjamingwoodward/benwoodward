@@ -100,7 +100,10 @@ export function create(world) {
 
   // ---------------------------------------------------------------- the bicycle
 
-  const bike = hand('bicycle'), { from, to } = act('bicycle'), start = rest('bicycle'), pace = makeSpring({ period: PERIOD, calm: 1, at: from }), aside = makeSpring({ period: .9, calm: 1, at: ALONE });
+  // The starting line moved with the mountains. Keep the length of the race
+  // local to the arch, since the next stretch of road grew after the finish.
+  const race = act('bicycle'), from = distance(race.from), to = from + (race.to - race.from);
+  const bike = hand('bicycle'), start = rest('bicycle'), pace = makeSpring({ period: PERIOD, calm: 1, at: from }), aside = makeSpring({ period: .9, calm: 1, at: ALONE });
   let rides = false, kicks = 0, age = 0;               // kicks: half turns of the pedals
   function cycles(dt) {
     age += dt;

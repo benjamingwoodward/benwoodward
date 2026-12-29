@@ -9,11 +9,12 @@
 
 ## Narration
 
-Ben supplied an ElevenLabs voice clone recording and word timings for the biography. The two mono AAC tracks in `public/narration/` are edits of that recording. The full cut keeps the entire performance, with pauses extended to follow the drive. The short cut uses excerpts. Neither the raw recording nor its timing file is served.
+Ben supplied an ElevenLabs voice clone recording and word timings for the biography. The two mono AAC tracks in `public/narration/` are edits of that recording. The full cut keeps the entire performance at its original speed, with brief pauses for scene changes and emphasis. The short cut uses excerpts. Both masters use a 67 Hz high-pass filter, low-mid cuts around 237 and 405 Hz, a gentle lift around 1.5 kHz, a soft treble roll-off and up to 3.65 dB of dynamic de-essing. The raw recording and word timings stay offline.
 
 ## The island and the drawings
 
 - The island and its scenery are made for this site by the scripts in `art/` and `src/world/`.
+- The Finnish walker's knitwear, hair and coat use two original OpenAI ImageGen studies, `src/world/places/face.webp` and `winter.webp`. The character is an imagined illustration. The cast’s faces are painted procedurally on the 3D heads. The sculpt, tailoring, gait and camera work are made for the island in Three.js.
 - The white oval Y on the campus banners is the [BYU Athletics logo](https://byucougars.com/_nuxt/logo.CzI9_ceH.png), stored unchanged in `src/world/streets/byu-oval-y.png`.
 - The line drawing of the island, the map, the stamps in the passport and the drawings of single places are made for this site too, from the same data as the island. The grain of the stamps' ink (`public/island/ink.png`) is computed by `scripts/draw-stamps.mjs`. The painted views in the story are pictures of the running island.
 

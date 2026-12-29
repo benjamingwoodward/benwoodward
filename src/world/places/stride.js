@@ -10,9 +10,9 @@ import { closeup } from './closeup.js';
 // shoulders of the two models reach .68 m and the shoes 1.24 m fore/aft.
 export const RUNNER = { track: 9.1, standing: 1.8, resting: 1.5, sweep: Math.hypot(0.68, 1.24) };
 
-const skin = '#efa87d',
-  gold = '#ffd338',
-  amber = '#f2aa22',
+const skin = '#c78d6a',
+  jersey = '#367286',
+  amber = '#f5bd6d',
   peach = '#ffd091',
   white = '#fffbec',
   blue = '#375584',
@@ -103,8 +103,8 @@ function runner(root, part) {
       [0.491, 0.095, 0.082],
       [0.501, 0.068, 0.072],
     ],
-    gold,
-    16,
+    jersey,
+    24,
   );
   b.loft(
     [
@@ -120,7 +120,8 @@ function runner(root, part) {
       [0.579, 0.054, 0.052, -0.033],
       [0.608, 0.051, 0.047, -0.05],
     ],
-    skin,
+    '#ab7255',
+    20,
   );
   b.loft(
     [
@@ -139,8 +140,8 @@ function runner(root, part) {
   );
   number(b);
   const head = joint(chest, 0, 0.548, 0.065);
-  head.scale.setScalar(1.095);
-  const blink = portrait(sew(head), { skin: '#f6bc92', hair: '#573125', style: 'side', expression: 'intent', freckles: true });
+  head.scale.set(.87, .92, .91);
+  const blink = portrait(sew(head), { role: 'runner', skin, hair: '#573125', style: 'side', expression: 'intent', freckles: true });
 
   const limbs = [1, -1].map((s) => {
     b.wire(
@@ -187,8 +188,8 @@ function runner(root, part) {
         [0.049, 0.048, 0.051],
         [0.054, 0.023, 0.03],
       ],
-      gold,
-      10,
+      jersey,
+      16,
     );
     a.loft(
       [
@@ -408,7 +409,7 @@ const angle = new Vector3();
 
 export function makeRunner(world) {
   const { runs, leg_l, leg_r, mate, mate_l, mate_r, done, chest: breath, thumb } = world.place.nodes;
-  const { root, hips, chest, head, limbs, blink } = clay(world, 'A lap in the rain', runner, { warmth: 0.28 });
+  const { root, hips, chest, head, limbs, blink } = clay(world, 'A lap in the rain', runner, { warmth: 0.41 });
   const show = closeup(world, root, [runs, leg_l, leg_r, mate, mate_l, mate_r, done, breath, thumb], 42);
   let age = 0;
   return (dt) => {
@@ -417,7 +418,9 @@ export function makeRunner(world) {
     const t = world.calm ? 0 : world.clock.cinema ? world.clock.elapsed : (age += dt);
     if (!show(owner, tired ? 0 : owner === mate ? RUNNER.track : 10.4, tired ? 0 : 0.08, tired ? RUNNER.resting : RUNNER.standing)) return;
     if (!world.calm) blink(t);
-    const phase = (t / 0.42) % 1;
+    // The long film compresses the laps. Let a stride take the same
+    // screen time as the original performance in the other modes.
+    const phase = (t / (world.clock.cinema === 'full' ? .72 : .42)) % 1;
     const sweep = Math.sin(phase * Math.PI * 2),
       rise = Math.cos(phase * Math.PI * 4);
     let height = 0.887 + 0.052 * rise;

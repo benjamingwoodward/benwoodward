@@ -25,12 +25,14 @@ import { plantsOf } from '../src/world/look/trees/planting.js';
 import { paintWindows } from '../src/world/look/windows.js';
 import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
 import { addPieces, factsOf, makePlace } from '../src/world/place.js';
+import { facePlanes } from '../src/world/places/face-planes.js';
 import { lineOf } from '../src/world/places/motion.js';
 import { prepareScenery } from '../src/world/places/still-cast.js';
 import { makeRoad } from '../src/world/road.js';
 import { districts, distance, location, original } from '../src/world/route.js';
 import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
 import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
+import { headMesh } from '../src/world/streets/porcelain.js';
 import { prepareTrackBed } from '../src/world/track-bed.js';
 import { heightReader, unpackLand, unpackPieces } from '../src/world/unpack.js';
 import { direct } from '../src/world/voyage/shots.js';
@@ -206,6 +208,35 @@ test('Roadside scenes have finite geometry and leave the main road and side lane
       assert.equal(floor.height(x, z, y), height(x, z), `Apron on the road at ${s} m`);
     }
   }
+});
+
+test('Portraits have a closed surface with no collapsed triangles at the chin or the crown', () => {
+  function closed(points, indices) {
+    const edges = new Set();
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      const ab = new Vector3().subVectors(points[b], points[a]);
+      const ac = new Vector3().subVectors(points[c], points[a]);
+      assert.ok(ab.cross(ac).lengthSq() > 0, `collapsed face at ${a}, ${b}, ${c}`);
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+        const key = u * points.length + v;
+        assert.ok(!edges.has(key), `duplicate edge ${u} to ${v}`);
+        edges.add(key);
+      }
+    }
+    for (const key of edges) {
+      const u = Math.floor(key / points.length), v = key % points.length;
+      assert.ok(edges.has(v * points.length + u), `open edge ${u} to ${v}`);
+    }
+  }
+  for (const options of [{}, { slim: true }, { young: true }, { elder: true }]) {
+    const points = [], indices = [];
+    facePlanes(indices, (x, y, z) => points.push(new Vector3(x, y, z)), options);
+    closed(points, indices);
+  }
+  const small = headMesh(), positions = small.attributes.position;
+  closed(Array.from({ length: positions.count }, (_, i) => new Vector3().fromBufferAttribute(positions, i)), small.index.array);
+  small.dispose();
 });
 
 test('Every pencil stroke on the drafting table has two visible triangles in drawing order', () => {

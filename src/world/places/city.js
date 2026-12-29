@@ -68,7 +68,9 @@ export function create(world) {
     if (u === 1) return;
     const { parent } = nodes.held, { x, y, z } = parcel.mouth;
     hangs.copy(rest).applyMatrix4(parent.matrixWorld);
-    held.by.set(x, y + .4, z).sub(hangs).applyQuaternion(parent.getWorldQuaternion(turned).invert()).multiplyScalar(1 - smooth(u));
+    // Clear the tailgate by half a parcel before lifting it into the claw.
+    held.by.set(x + .3 * Math.sin(car.yaw), y + .4, z + .3 * Math.cos(car.yaw))
+      .sub(hangs).applyQuaternion(parent.getWorldQuaternion(turned).invert()).multiplyScalar(1 - smooth(u));
     held.size = mix(parcel.size, 1, smooth(u));
   }
 

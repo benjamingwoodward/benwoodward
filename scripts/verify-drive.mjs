@@ -1,12 +1,12 @@
 // Drives the whole island by itself: with "Drive for me", with less motion, with one key held down, all the way back, into every side road, to every place beside the road, and over the map.
-// The car must never be stuck or be held for good, nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can. No frames are rendered during the 14:30 drive.
+// The car must never be stuck or be held for good, nothing may go through it, and every chapter has to say its words. The clock of the island runs as fast as the computer can. No frames are rendered during the 9:30 drive.
 //   npm run build && npm run test:drive            npm run test:drive -- roads map: only these parts, see PARTS
 //   CHROMIUM_PATH, SITE: see island.mjs, a running site leaves out the part "late". QA_OUTPUT=folder: a picture of every place where something went wrong.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chapters } from "../src/data/chapters.ts";
-import { full, moments } from "../src/world/voyage/storyboard.js";
+import { full, moments } from "../src/world/voyage/playback.js";
 import { finds } from "../src/data/finds.ts";
 import { SHORTCUTS } from "../src/world/shortcuts.js";
 import { openSite } from "./island.mjs";
@@ -166,6 +166,9 @@ async function byItself(name, options) {
   const island = await open({ ...options, guided: true });
   await island.ask(({ island }) => island.auto.start());
   const all = await island.ride(({ visit }) => visit.state === "end");
+  await check(`${name}: the guide keeps pace with the recording`, () => {
+    assert.ok(Math.abs(all.seconds - full.duration) < STEP * 2, `Drive took ${all.seconds.toFixed(2)}s`);
+  });
   await drives(`${name}: the car comes from the harbor to the summit without help, and nothing goes through it`, wrongOn(all));
   await check(`${name}: all ${full.cues.length} captions play once, in order`, () => {
     assert.deepEqual(all.words.map(plain), full.cues.map(c => plain(c.text)));
@@ -187,6 +190,9 @@ async function withOneKey() {
   // Read through the ferry, stopping one frame before the end card so
   // the same visitor can turn around and test the reverse route.
   const outbound = await island.ride(({ visit }, t) => visit.movie.time >= t, full.duration - STEP * 1.5);
+  await check("Holding the accelerator keeps the recording playing without a wait", () => {
+    assert.ok(Math.abs(outbound.seconds - full.duration) < STEP * 2, `Drive took ${outbound.seconds.toFixed(2)}s`);
+  });
   await drives("One key is enough to get from the harbor to the summit", wrongOn(outbound));
   await check("Holding the accelerator keeps both sides of the car on the road through the bends", () => {
     const degrees = outbound.roll * 180 / Math.PI;
@@ -368,9 +374,10 @@ async function phoneScreen() {
   const { ask, page } = session;
   await check("A paused film wakes the town in the shot, even after skipping the opening flight", async () => {
     await ask(({ visit }) => { visit.movie.start("full"); visit.movie.pause(true); });
-    // At 684 s the warehouse is right in front of the camera, while the car
+    // At frame 684 the warehouse is right in front of the camera, while the car
     // is still over sixty metres away. Revisit it after a cut to Porvoo.
-    for (const [time, name] of [[684, "ch_city"], [281, "ch_snowtown"], [684, "ch_city"]]) {
+    for (const [mark, name] of [[684, "ch_city"], [281, "ch_snowtown"], [684, "ch_city"]]) {
+      const time = full.seconds(mark);
       await ask(({ visit }, t) => visit.movie.seek(t), time);
       await page.waitForFunction(async name => {
         const { island, pass } = window.hand;

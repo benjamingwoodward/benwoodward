@@ -39,17 +39,12 @@ void main(){
   vec3 surface=position, orientation=normal;
   if(paintKind==18.)orientation=normalize(position);
   #ifdef POCKET_CAST
-    // On the phone the sleeves and faces share the same five latitude
+    // On the phone the sleeves share the same five latitude
     // strips as the curls. Fold the first and last strips over the cuffs.
     if(paintKind==19.){
       surface.y=clamp(position.y*.618034,-.5,.5);
       surface.xz=position.xz/max(1.e-4,length(position.xz));
       orientation=abs(position.y)>.99?normal:vec3(surface.x,0.,surface.z);
-    }
-    if(paintKind>=20.&&paintKind<32.){
-      float chin=smoothstep(.03,1.,-position.y);
-      surface.x*=1.-.218*chin;
-      surface.z+=.264*chin-.06*position.y;
     }
   #endif
   if(paintKind==19.){
@@ -73,7 +68,12 @@ void main(){
   vec2 plane=abs(n.z)>.8?position.xy:abs(n.x)>.8?position.zy:position.xz;
   vFace=vec4(plane*spans,.5*spans);
   if(paintKind>=20.&&paintKind<32.)vFace=vec4(surface,19.-paintKind);
-  if(paintKind>=18.&&paintKind<32.)vMat=17.;
+  if(paintKind>=18.&&paintKind<32.) {
+    // Cross the seam of each sleeve in the space of the moving garment.
+    vec3 cloth=surface*size;
+    vCoat=vec2(cloth.y+.29*cloth.x-.36*cloth.z,cloth.x+.61*cloth.z);
+    vMat=17.;
+  }
   vPanel=vec3(position.xy,vMat-31.);
   if(vPanel.z>0.)vMat=16.;
   // Darken the foot and eaves of tall exterior walls.
@@ -480,7 +480,7 @@ export function block(ctx, name, build, reach = 5) {
     add(phone ? 'sphere' : 'pole', matrix(x, y, z, rx, ry, rz, w, h, d), [c, 19, 0], 2 * w * h);
   }
   function portrait(x, y, z, w, h, d, c, style) {
-    add(phone ? 'sphere' : 'portrait', matrix(x, y, z, 0, 0, 0, w, h, d), [c, 19 + style, 0], w * h * 4);
+    add('portrait', matrix(x, y, z, 0, 0, 0, w, h, d), [c, 19 + style, 0], w * h * 4);
   }
   function ridge(x, y, z, w, h, d, c) {
     add('roof', matrix(x, y, z, 0, 0, 0, w, h, d), c);

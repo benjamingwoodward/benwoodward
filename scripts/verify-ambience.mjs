@@ -8,7 +8,8 @@ import { Ambience, beds, join, levels, sources } from '../src/world/sound/ambien
 import { make } from '../src/world/sound/make.js';
 import { Around, winterAt, nightAt } from '../src/world/sound/around.js';
 import { direct } from '../src/world/voyage/shots.js';
-import { full, short } from '../src/world/voyage/storyboard.js';
+import { full, short, moments } from '../src/world/voyage/playback.js';
+const gate = moments.find(m => m.id === 'gate');
 
 const info = JSON.parse(await readFile('public/world/island.json', 'utf8'));
 const points = sources(info);
@@ -208,7 +209,7 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
     await waitForGain(() => window.falls.value > .2);
 
     // Seek while muted. Restoring sound should reveal only the new weather.
-    await session.ask(({ sound, visit }) => { sound.mute(true); visit.movie.start('full'); visit.movie.seek(347.2); });
+    await session.ask(({ sound, visit }, time) => { sound.mute(true); visit.movie.start('full'); visit.movie.seek(time); }, gate.from);
     await session.pass(.05, { blind: true });
     await waitForGain(() => window.falls.value < .01);
     await session.ask(({ sound }) => sound.start());

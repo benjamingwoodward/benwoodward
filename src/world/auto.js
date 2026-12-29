@@ -23,6 +23,9 @@ const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 /** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. leftAt(): the road meter where the car was on the main road last. reads(id): is somebody still reading what was said on the way to the stop of this chapter? */
 export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock, leftAt, reads }) {
   const { car } = drive, { on, tell } = makeEvents(), limits = limitsOf(road, paces);
+  // On a narrated drive the guide already sets the pace on open roads.
+  // Keep the bend and braking limits without imposing the sightseeing cap.
+  const narrated = limitsOf(road, null);
   const wrong = wrongWay(road, exit);                  // the road up to the exit, and then straight on
   let active = false, patient = false, s = 0, next = 0, pace = 0, waits = 0, along = 0, slow = 0;       // patient: at every ring it waits for goOn(). pace: how fast it would like to go. along: meters of the wrong way
   let phase = 'road';                                  // or stands, at a ring. At the exit: misses, sees, backs, turns
@@ -52,7 +55,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     if (!turned && s > exit.at - BEFORE / 2 && s < exit.at) { phase = 'misses'; along = BEFORE - (exit.at - s); return miss(dt); }
     if (clock.reading && !patient) {
       if (left <= 0 && next < chapters.length - 1) next++;
-      pace = Math.min(limits(s), pace + SETS_OFF * dt, drive.storySpeed ?? USUAL);
+      pace = Math.min(narrated(s), pace + SETS_OFF * dt, drive.storySpeed ?? USUAL);
       return drives(road, s, pace);
     }
     if (left < LAST) {
@@ -153,11 +156,13 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
 
 /** How fast it may go at each meter: the pace of the story, where a later line counts more than an earlier one, slower in bends, and it slows down for them in time. */
 function limitsOf(road, paces) {
+  const sideways = paces ? SIDEWAYS : 4.8, deceleration = paces ? EASES : 2.8;
   const count = Math.ceil(road.length) + 1, list = Float32Array.from({ length: count }, (_, m) => {
-    const wanted = paces.findLast(([from, to]) => m >= from && m < to)?.[2] ?? USUAL, a = Math.max(m - 3, 0), b = Math.min(m + 3, road.length), bend = Math.abs(road.at(a).yaw - road.at(b).yaw) / (b - a);
-    return Math.min(wanted, Math.max(Math.sqrt(SIDEWAYS / Math.max(bend, .001)), SLOWEST));
+    const wanted = paces ? paces.findLast(([from, to]) => m >= from && m < to)?.[2] ?? USUAL : Infinity;
+    const a = Math.max(m - 3, 0), b = Math.min(m + 3, road.length), bend = Math.abs(road.at(a).yaw - road.at(b).yaw) / (b - a);
+    return Math.min(wanted, Math.max(Math.sqrt(sideways / Math.max(bend, .001)), SLOWEST));
   });
-  for (let m = count - 2; m >= 0; m--) list[m] = Math.min(list[m], Math.sqrt(list[m + 1] ** 2 + 2 * EASES));
+  for (let m = count - 2; m >= 0; m--) list[m] = Math.min(list[m], Math.sqrt(list[m + 1] ** 2 + 2 * deceleration));
   return s => { const m = clamp(s, 0, count - 1.001), i = m | 0; return list[i] + (list[i + 1] - list[i]) * (m - i); };
 }
 

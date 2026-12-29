@@ -3,13 +3,14 @@
 import * as T from 'three';
 import { FIGURE, joint, steel, wood } from './clay.js';
 import { portrait } from './portrait.js';
+import { hue, rgb } from './brush.js';
 
 const sides = [-1, 1];
 const skinTone = {
-  light: '#f7c9a8',
-  brown: '#ad7658',
-  tan: '#dfa47c',
-  fair: '#ffdcc4',
+  light: '#d19978',
+  brown: '#855039',
+  tan: '#bd805a',
+  fair: '#e8b18c',
 };
 const hairTone = {
   brown: '#674132',
@@ -31,6 +32,9 @@ const open = { first: false, last: false };
 const tip = { first: false, last: true };
 
 function fabric(b, rows, shade, n = 8, { first = true, last = true } = {}) {
+  const cloth = rows.some(([,w]) => w > .055);
+  n = Math.max(cloth ? 22 : 10, n);
+  const wash = [], base = rgb(shade), dark = rgb(graphite), light = rgb(linen);
   const p = [],
     faces = [],
     axis = new T.Vector3(1, 0, 0),
@@ -50,7 +54,12 @@ function fabric(b, rows, shade, n = 8, { first = true, last = true } = {}) {
         v = depth * Math.sin(a);
       const j = i * n + k,
         l = i * n + ((k + 1) % n);
-      p.push(...move(at, axis.x * u + cross.x * v, axis.y * u + cross.y * v, axis.z * u + cross.z * v));
+      const fold = cloth ? Math.sin(a*5 + i*.83) * Math.sin(i * Math.PI/(rows.length-1)) : 0;
+      const size = 1 + .038 * fold;
+      p.push(...move(at, size*(axis.x * u + cross.x * v), size*(axis.y * u + cross.y * v), size*(axis.z * u + cross.z * v)));
+      const sky = axis.y * Math.cos(a) + cross.y * Math.sin(a);
+      const value = .165 * sky + .092 * fold - .049;
+      wash.push(...hue(base, value > 0 ? light : dark, Math.abs(value)));
       if (i) faces.push(j - n, l - n, j, l - n, l, j);
     }
   });
@@ -59,12 +68,13 @@ function fabric(b, rows, shade, n = 8, { first = true, last = true } = {}) {
     if (first) faces.push(0, k + 1, k);
     if (last) faces.push(end, end + k, end + k + 1);
   }
-  surface(b, p, faces, shade);
+  surface(b, p, faces, shade, wash);
 }
 
-function surface(b, vertices, index, color) {
+function surface(b, vertices, index, color, wash) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+  if (wash) g.setAttribute('wash', new T.Uint8BufferAttribute(wash, 3));
   g.setIndex(index);
   g.computeVertexNormals();
   b.add(g, color);
@@ -95,7 +105,7 @@ function tailor(b, job, base, { shirt, coat, trim }) {
   b.loft(
     shape.map(([y, a, d, z]) => [y, a, d, -z]),
     outer,
-    12,
+    28,
     [0, base, 0],
   );
   function front(x, y, lift = 0.003) {
@@ -747,9 +757,13 @@ function sleeve(a, shoulder, e, wrist, paint, trim, skin, job) {
       [p(-0.083), 0.061],
       [p(0.088), 0.076, 0.08],
       [p(0.41), 0.069, 0.073],
-      [p(0.815), full ? 0.076 : 0.063],
-      [e, 0.066],
-      [q(0.19), 0.066],
+      [p(0.765), full ? 0.076 : 0.063],
+      [p(0.86), 0.066],
+      [between(p(0.925), q(0.029), .28), 0.067],
+      [between(p(0.97), q(0.041), .52), 0.068],
+      [between(p(0.985), q(0.088), .81), 0.066],
+      [q(0.153), 0.062],
+      [q(0.205), 0.066],
       [q(0.28), 0.061],
       ...(shirt
         ? []
@@ -954,10 +968,21 @@ export function person(
     color = skinTone[skin];
   const outer = coat ?? shirt;
   tailor(b, job, hips, { shirt, coat, trim });
-  b.shaft([0, hips + 0.436, 0.04], [0, hips + 0.635, 0.057], 0.058, color, 0.049, 9);
+  // Slope the neck into the collar and turn it under the jaw. The
+  // upper edge stays inside the skull even as the reader looks down.
+  fabric(b, [
+    [[0, hips + .418, .031], .083, .067],
+    [[0, hips + .459, .034], .068, .055],
+    [[0, hips + .493, .042], .055, .05],
+    [[0, hips + .54, .052], .049, .051],
+    [[0, hips + .576, .059], .051, .056],
+    [[0, hips + .628, .069], .043, .038],
+  ], tint(color, graphite, .31), 24, open);
   const head = joint(chest, 0, hips + (job === 'caller' ? 0.552 : 0.533), 0.079);
+  if (scale >= .78) head.scale.set(.95, .96, .95);
   const blink =
     portrait(part(head, FIGURE), {
+      role: job,
       skin: color,
       hair: hairTone[hair],
       style,

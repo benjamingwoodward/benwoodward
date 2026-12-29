@@ -4,12 +4,12 @@ import { clay, FIGURE, joint } from './clay.js';
 import { portrait } from './portrait.js';
 import { closeup } from './closeup.js';
 
-const skin = '#fac19b',
-  oilskin = '#ffbc25',
-  yellow = '#ffcf39',
-  ochre = '#cf7618',
-  light = '#ffe97b',
-  cherry = '#e14231',
+const skin = '#daa07b',
+  oilskin = '#e99c20',
+  yellow = '#eda82c',
+  ochre = '#ac561a',
+  light = '#ffcf66',
+  cherry = '#c93829',
   red = '#a52e2c',
   navy = '#273e60',
   wool = '#fff4d6',
@@ -37,7 +37,7 @@ function child(root, part) {
       [0.34, 0.062, 0.051],
     ],
     oilskin,
-    16,
+    28,
   );
   b.loft(
     [
@@ -45,7 +45,7 @@ function child(root, part) {
       [-0.086, 0.167, 0.157, 0.008],
     ],
     ochre,
-    16,
+    28,
   );
   b.wire(
     [
@@ -58,6 +58,16 @@ function child(root, part) {
     ochre,
     4,
   );
+  // The hood folds around the collar. A soft seam follows each fold
+  // across the shoulder, then disappears beneath the striped lining.
+  for (const s of [-1, 1]) {
+    b.wire([[s*.032,.282,.102],[s*.076,.302,.092],[s*.115,.34,.031],
+      [s*.108,.363,-.059],[s*.065,.324,-.131]], .022, yellow, 10);
+    b.wire([[s*.031,.286,.12],[s*.081,.307,.111],[s*.129,.35,.031],
+      [s*.119,.373,-.059]], .005, light, 7);
+    b.wire([[s*.046,.293,.106],[s*.065,.259,.101],[s*.061,.216,.099]], .0027, wool);
+    b.ball([s*.061,.216,.099],[.005,.009,.005],brass);
+  }
   // Wood toggles with loops of cotton cord.
   for (const [y, z] of [
     [0.222, 0.101],
@@ -84,8 +94,20 @@ function child(root, part) {
     ],
     wool,
   );
+  // The sailor patch from the raincoat study. Its raised stitching
+  // follows the left breast, just clear of the line of toggles.
+  const patch = joint(body, -.082, .224, .079, -.56);
+  const badge = sew(patch);
+  badge.ball([0, 0, 0], [.034, .035, .007], navy, null, 16);
+  badge.hoop([0, 0, .003], .032, .0015, wool, null, 22);
+  for (const s of [-1, 1]) {
+    const h = s > 0 ? .019 : .024;
+    badge.loft([[0, .01, .001, -.0075, s*.012], [h, .0007, .001, -.0075, s*.002]], s > 0 ? light : wool, 8);
+  }
+  badge.loft([[-.013, .014, .002, -.007], [-.003, .023, .002, -.007]], cherry, 10);
+  badge.wire([[-.017,-.017,.007],[-.008,-.016,.007],[.004,-.019,.007],[.016,-.017,.007]], .0014, wool, 5);
   const head = joint(body, 0, 0.35, 0.011);
-  head.scale.set(1.33, 1.14, 1.24);
+  head.scale.set(1.09, 1.08, 1.12);
   const f = sew(head);
   // Pulled down at the back, so the stripy lining peeks over his shoulder.
   b.ball([0, 0.285, -0.089], [0.165, 0.1, 0.104], ochre, [-0.5, 0, 0]);
@@ -103,7 +125,7 @@ function child(root, part) {
     0.017,
     light,
   );
-  const blink = portrait(f, { skin, hair: '#833d24', style: 'curl', child: true, freckles: true, expression: 'delighted' });
+  const blink = portrait(f, { role: 'harbor', skin, hair: '#833d24', style: 'curl', child: true, freckles: true, expression: 'delighted' });
   const limbs = [1, -1].map((s) => {
     b.ball([s * 0.098, 0.02, 0.088], [0.044, 0.055, 0.009], ochre, [0.11, 0.58 * s, 0], 7);
     b.ball([s * 0.098, 0.024, 0.094], [0.042, 0.053, 0.009], yellow, [0.11, 0.58 * s, 0], 7);
@@ -123,7 +145,7 @@ function child(root, part) {
         [0.046, 0.006],
       ],
       yellow,
-      9,
+      17,
     );
     a.loft(
       [
@@ -131,7 +153,7 @@ function child(root, part) {
         [-0.244, 0.056, 0.057, -0.037],
       ],
       ochre,
-      9,
+      17,
     );
     a.loft(
       [
@@ -139,7 +161,7 @@ function child(root, part) {
         [-0.205, 0.057, 0.058, -0.026],
       ],
       light,
-      9,
+      17,
     );
     a.ball([0, -0.267, 0.046], [0.036, 0.032, 0.039], navy, null, 7);
     a.ball([0, -0.301, 0.059], [0.03, 0.044, 0.037], skin, [-0.36, 0, 0], 8);
@@ -157,7 +179,7 @@ function child(root, part) {
         [0.024, 0.061],
       ],
       navy,
-      9,
+      17,
     );
     const boot = joint(leg, 0, -0.163),
       w = sew(boot);
@@ -189,7 +211,7 @@ function child(root, part) {
         [-0.042, 0.064, 0.066],
       ],
       red,
-      9,
+      17,
     );
     w.loft(
       [
@@ -197,7 +219,7 @@ function child(root, part) {
         [-0.028, 0.052, 0.052],
       ],
       wool,
-      9,
+      17,
     );
     w.shaft([s * 0.041, -0.141, 0.032], [s * 0.049, -0.088, 0.032], 0.0045, '#ff9167');
     w.box([0, -0.044, -0.063], [0.024, 0.056, 0.012], cherry, 0, [0.2, 0, 0]);

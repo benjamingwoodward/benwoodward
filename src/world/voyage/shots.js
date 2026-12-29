@@ -62,10 +62,7 @@ const shots = [
   [204, 212, [45, 13, -105], [78, 22, -138], 49, [51, 15, -103], [78, 22, -138]],
   [225, 238, 'high'],
   [244, 255, [7, 17, 68], [11, 6, 24], 51, [6, 8, 48], [11, 5, 21]],
-  [255, 266, [-12, 9, 52], [17, 7, 17], 48, [-4, 8.6, 41], [20, 7.6, 17]],
-  [266, 272, 'walk'],
-  [272, 275, 'boots'],
-  [275, 281, 'hill'],
+  [255, 266.97, [-12, 9, 52], [17, 7, 17], 48, [-4, 8.6, 41], [20, 7.6, 17]],
   [281, 288, 'trail'],
   [288, 294, [-35, 18, -18], [-50, 18, -20], 45, [-38, 17.5, -19], [-50, 18, -20.6]],
   [294, 303, [-11, 3.6, 50], [-20.75, 0.7, 42.75], 48, [-12, 3.1, 51], [-20.75, 0.7, 42.75]],
@@ -199,7 +196,29 @@ function atBench(road, [meter, side, angle], elevation) {
   return (a, b, d) => [x + a * c + d * s, (elevation ?? y + .1) + b, z - a * s + d * c];
 }
 
-const cuts = { walk: 2.9, bookshop: 2.4 };
+// Track just ahead of the walker, then cross to the chapel side of the
+// path. Both compositions leave the lower third clear for the captions.
+function chapelWalk(road, mode, time, narrow, close, u) {
+  const { x, y, z, yaw, rise } = travelerAt(road, mode, time);
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (side, h, ahead) => [x + side * c - ahead * s, y + h, z - side * s - ahead * c];
+  if (close) {
+    const turn = mix(.605, .496, u);
+    const radius = mix(1.55, 1.34, u) + .16 * narrow;
+    return {
+      at: at(-radius * Math.sin(turn), 1.315 + .038 * u + rise, radius * Math.cos(turn)),
+      look: at(0, 1.533 + .015 * u - .047 * narrow + rise, .185 - .104 * narrow),
+      lens: 20.5 + 17.5 * narrow, roll: 0,
+    };
+  }
+  return {
+    at: [x + 5.1 + 1.2 * u, y + 1.31 + .56 * u, z + 1.05 - .77 * narrow],
+    look: towards([-49, 16.58, -20.6], [x, y + .91, z], .61 + .23 * narrow),
+    lens: 43 + 13 * narrow, roll: 0,
+  };
+}
+
+const cuts = { walk: 6.75, bookshop: 2.4 };
 export const momentKey = (m, t) => m.id + (t - m.from >= cuts[m.id] ? '-wide' : '');
 
 // Keep the car's follow camera alive while these details are on
@@ -239,10 +258,8 @@ export function momentPose(moment, time, road, aspect) {
     return { at: atDesk(mix(.13, -.012, u), height, depth), look: atDesk(0, .19, 0), lens, roll: 0 };
   }
   if (id === 'walk') {
-    const { x, y, z } = travelerAt(road, 'full', time);
-    if (time - from < cuts.walk) return pose(448, [x - .6, y + .4, z + 1.75], [x - .1, y + .42, z], 38, 16);
-    return pose(448, [x + 4.6 + 1.1 * u, y + 2.4, z + 1.4],
-      towards([-49, 17.8, -20.6], [x, y + 1.35, z], .72 * portrait), 49, 16);
+    const cut = from + cuts.walk, close = time < cut;
+    return chapelWalk(road, 'full', time, portrait, close, close ? smooth(from, cut, time) : smooth(cut, end, time));
   }
   if (id === 'gate') {
     // Move along the inside lane ahead of the runner. Stay clear of the
@@ -259,7 +276,7 @@ export function momentPose(moment, time, road, aspect) {
   if (id === 'bookshop') {
     if (time - from < cuts.bookshop) return pose(1206,
       towards([-31.6, 35.1, -71.95], [-31.08, 35.1, -72.1], u),
-      [-30.35, 34.81, -72.66], 37, 25);
+      [-30.35, 34.91, -72.66], 43, 19);
     return pose(1206, towards([-28.2, 35.05, -72.8], [-28.5, 35.08, -72.75], u),
       [-30.42, 34.87, -72.25], 40, 27);
   }
@@ -276,7 +293,11 @@ export function momentPose(moment, time, road, aspect) {
 const briefMoments = [shortReactor, shortSearch, { id: 'ferry', from: short.cues.at(-1).from, end: short.duration }];
 
 export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
-  const { s, index, part } = sample;
+  // The long cut follows the voice. Keep the camera in the same frame
+  // as the actors and their original animation keys.
+  elapsed = sample.sceneTime ?? elapsed;
+  const { s, index } = sample;
+  const part = sample.scenePart ?? sample.part;
   if (!camera && !calm) {
     const m = (mode === 'full' ? moments : briefMoments).find(m => elapsed >= m.from && elapsed < m.end);
     if (m) return { id: momentKey(m, elapsed), pose: momentPose(m, elapsed, road, aspect) };
@@ -388,22 +409,8 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     at = [x - 4.4 * pull, y + 5.9 * pull, z + 1.8 * pull];
     look = [x, y - 0.42 * pull, z];
     lens = 46;
-  } else if (['walk', 'trail', 'boots', 'hill'].includes(kind)) {
-    const { x, y, z } = travelerAt(road, mode, elapsed);
-    at = kind === 'walk' ? [x - 1.8, y + 1.22, z + 4] : [x + 5.1, y + 2.15, z + 1.4];
-    look = kind === 'walk' ? [x - 0.3, y + 1.1, z] : [-49, 17.8, -20.6];
-    lens = kind === 'walk' ? 39 : 49;
-    if (kind === 'boots') {
-      at = [x - 0.6, y + 0.4, z + 1.75];
-      look = [x - 0.1, y + 0.42, z];
-      lens = 38;
-    }
-    if (kind === 'hill') {
-      at = [-40.65 - 2 * u, 18.2, -23.7];
-      look = [x, y + 1.1, z];
-      lens = 25;
-    }
-    if (kind === 'trail') look = towards(look, [x, y + 1.35, z], 0.75 * narrow);
+  } else if (kind === 'walk' || kind === 'trail') {
+    return { id: kind, pose: chapelWalk(road, mode, elapsed, narrow, kind === 'walk', mode === 'full' ? 1 : u) };
   } else if (kind === 'offshore') {
     at = towards([267, 12.4, -312], [244, 35.4, -292], u);
     look = towards([238, 10.7, -278], [204, 27.8, -168], u);

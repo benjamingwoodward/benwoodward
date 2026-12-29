@@ -1,6 +1,6 @@
 // The film lends its reading clock to the physical car. It never writes to
 // the car's position. The visitor can turn off, back up or stop for a view.
-import { clamp, full, moments, mix } from './storyboard.js';
+import { clamp, full, moments, mix } from './playback.js';
 
 const end = full.parts.at(-1);
 const LEAD = 4; // permissible lag in metres before the reader waits
@@ -46,9 +46,13 @@ export function guidedDrive() {
     step(t, dt, { s, on, velocity, detour, brake, steer, calm }) {
       const sample = full.sample(t);
       const needed = progress(t);
-      const here = on && s >= needed - LEAD;
+      // A car slowing into a bend can make up a couple of seconds on
+      // the straight. Keep the voice continuous, but still wait at an
+      // actual camera mark or when the driver pulls over.
+      const allowance = LEAD + clamp(velocity * 2, 0, 22);
+      const here = on && s >= needed - allowance;
       const summit = s >= end.to - 2 && on;
-      const rolling = here && (velocity > 0.08 || t < 1.6);
+      const rolling = here && (velocity > 0.08 || t < full.cues[0].from);
       const reading = rolling || summit || detour;
       const next = Math.min(full.duration, t + dt);
       // Finish the current caption and its recorded voice before waiting
@@ -73,7 +77,7 @@ export function guidedDrive() {
       // behind, let the regular road and tyre limits decide the speed.
       const limit = !on || detour ? null : clamp(
         (ahead - desired) / 0.8 + (desired - s) * 0.78,
-        0, 12,
+        0, 14,
       );
       return { time: to, limit, shot: current };
     },

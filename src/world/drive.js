@@ -314,7 +314,10 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
     const most = Math.atan(made.base * under.grip * .85 / Math.max(v * v, 9));
     hint.steer = clamp(wanted, -most, most);
     hint.ease = trust * help * Math.max(smooth(-.4, 1.6, v - pace), smooth(1, 1.8, Math.abs(wanted) / most));
-    hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves);
+    // At the faster story pace a sustained turn can cross the lane before
+    // the normal outward timer sees it. Hand steering back as the key is held.
+    const override = storySpeed !== null && !fork ? smooth(.28, .9, held) * smooth(.3, .75, Math.abs(steers)) : 0;
+    hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves) * (1 - override);
 
     // Who lets go where there is something to read wants to stay. The car comes to rest before the end of that place.
     const here = line === road && !fork && places.find(({ from, to }) => spot.s > from && spot.s < to);

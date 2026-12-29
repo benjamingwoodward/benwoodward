@@ -127,12 +127,9 @@ export function head(k, c) {
     cheek = c.role === 'rancher' || c.role === 'baker' ? 1.084 : 1;
   k.portrait(0, 0.154, 0.005, width * cheek, 0.179, 0.146, skin, expression);
   for (const s of pair) {
-    b(0.135 * s, 0.144, -0.008, 0.036, 0.051, 0.035, skin, 0, 0, -s * 0.207);
-    b(0.142 * s, 0.148, 0.015, 0.02, 0.032, 0.013, warm);
+    b(0.135 * s, 0.144, -0.008, 0.028, 0.044, 0.028, skin, 0, 0, -s * 0.207);
+    b(0.142 * s, 0.148, 0.009, 0.016, 0.027, 0.012, warm);
   }
-  // Just a hint of the bridge. The small upward tip picks up the sky.
-  b(0, 0.129, 0.147, 0.024, 0.039, 0.022, skin, 0.041);
-  b(0, 0.116, 0.159, 0.026, 0.021, 0.018, vary(skin, 1.048));
   b(0, 0.201, -0.072, 0.165, 0.193, 0.134, base, -0.221);
   for (const s of pair) b(0.126 * s, 0.214, -0.037, 0.036, 0.078, 0.094, hair, 0.127, 0, -s * 0.052);
   if (style === 'bob' || style === 'bun' || style === 'braid' || style === 'tail') {

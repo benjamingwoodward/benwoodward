@@ -176,7 +176,14 @@ export async function createLook(stage) {
 
       reflection.update(camera, dt, jumped);
       renderer.setRenderTarget(finish.picture);
+      const walker = scene.userData.walker;
+      const close = walker?.visible && walker.userData.portrait && camera.fov < 42 && camera.position.distanceToSquared(walker.position) < 6;
+      if (close) walker.visible = false;
       renderer.render(scene, camera);
+      if (close) {
+        walker.visible = true;
+        finish.focus(walker, camera);
+      }
       finish.show(dt, camera, U);
       U.uBeams.value = beams;
     },
@@ -184,6 +191,9 @@ export async function createLook(stage) {
     foresee: meters => { sky.ready([...new Set(meters.flatMap(s => hoursAt(HOURS, s)))]); },
     /** arrival: where the paint is, see drawing/arrival.js. finish: all lines of the drawing are there at once. next: a pen begins to draw the next island. rise: see drawing/rise.js. */
     arrival, arrive: arrival.arrive, finish: drawing.finish, next: drawing.next, rise: drawing.rise,
-    dispose() { for (const thing of [drawing, atlas, coat, noise, under, many, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose(); },
+    dispose() {
+      scene.userData.walker?.dispatchEvent({ type: 'dispose' });
+      for (const thing of [drawing, atlas, coat, noise, under, many, afar, clear, panes, crowd, ground, water, sea, sky, finish, trees, air, reflection]) thing.dispose();
+    },
   };
 }

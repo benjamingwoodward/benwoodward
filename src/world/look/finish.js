@@ -1,5 +1,6 @@
 // The last step: a soft glow around the brightest paint, the weave of the canvas, a gentle grade, and less light where words stand.
 import * as T from 'three';
+import { impasto, winterGround } from './oils.js';
 import { drawable, smaller } from './drawable.js';
 import { GRADED, MISTY } from './grade.js';
 import { makeShade, SHADED } from './shade.js';
@@ -63,6 +64,9 @@ vec3 shown(vec2 uv) { return graded(toSRGB(clamp(lit(uv), 0., 1.)), 1. - uFlat);
 const KEEP = `${LIT} void main() { gl_FragColor = vec4(shown(vUv), 1.); }`;
 const LAST = /* glsl */`${SHADED}${LIT}
 uniform sampler2D uBefore; uniform vec2 uSize, uWipe;
+#ifdef PORTRAIT
+${impasto}
+#endif
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 /* A broad brush paints this picture over the one before, in two coats of long strokes. uWipe: how far it has come, 0 to 1, and a number that makes every time different.
    x: is it here already? y: how much lighter or darker the wet paint is right behind the bristles. */
@@ -79,6 +83,9 @@ vec2 wiped(vec2 uv) {
 }
 void main() {
   vec3 c = shown(vUv); vec2 p = vUv * uSize, q = vUv - .5;
+  #ifdef PORTRAIT
+  c = strokes(vUv, c);
+  #endif
   if (uWipe.x < 1.) { vec2 w = wiped(vUv); c = mix(texture2D(uBefore, vUv).rgb, c * (1. + .45 * w.y), w.x); }
   float grain = hash(floor(p / 1.5)) - .5, weave = sin(p.x * 1.9) * sin(p.y * 1.9) * .5 + grain * .5;
   c = clamp(c * (1. + weave * .018) * (1. - dot(q, q) * .22 * (1. - uFlat)), 0., 1.);             /* paint brighter than white would show through the shade */
@@ -103,6 +110,9 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade 
   let full = false;                                    // is there a picture in the big target?
   const wiping = { value: new T.Vector2(1, 0) }, keep = pass(KEEP, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uFlat, ...grade });
   const last = pass(LAST, { uPicture: { value: picture.texture }, uGlow: { value: a.texture }, uBefore: { value: kept.texture }, uWipe: wiping, uSize: size, uFlat, ...grade, ...shade.uniforms });
+  const oils = pass('#define PORTRAIT\n' + LAST, last.uniforms);
+  const bank = pass(winterGround, { uPicture: { value: a.texture }, uStep: { value: new T.Vector2() }, uWalk: { value: 0 } });
+  let portrait = false;
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), camera = new T.Camera();
   sheet.frustumCulled = false;
   scene.add(sheet);
@@ -124,7 +134,23 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade 
   const smear = (from, to, x, y) => { blur.uniforms.uPicture.value = from.texture; blur.uniforms.uStep.value.set(x, y); draw(blur, to); };
   return {
     picture,
-    materials: [bright, blur, last, keep],
+    materials: [bright, blur, last, keep, bank, oils],
+    // The chapel close-up has a clear gap between the actor and the
+    // far bank. Reuse the glow buffers before the light pass so the
+    // moving silhouette stays sharp all the way out to the flyaway hair.
+    focus(subject, eye) {
+      portrait = true;
+      const unit = .004 * picture.height;
+      smear(picture, a, unit / picture.width, 0);
+      bank.uniforms.uStep.value.set(picture.width / picture.height, unit / picture.height);
+      bank.uniforms.uWalk.value = subject.userData.stride;
+      draw(bank, picture);
+      const clear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(subject, eye);
+      renderer.autoClear = clear;
+    },
     /** What is in the picture now is kept, and the next pictures are painted over it. Not if there is none, because the window has just got another size. */
     wipe() {
       if (!full) return;
@@ -164,9 +190,10 @@ export function makeFinish(renderer, uFlat, { samples = 4, small = false, grade 
       if (wiping.value.x < 1 && (wiping.value.x = Math.min(wiping.value.x + Math.min(dt, SLOW) / WIPES, 1)) === 1) kept.setSize(8, 8);
       draw(bright, a);
       for (const reach of [1, 2.2]) { smear(a, b, reach / a.width, 0); smear(b, a, 0, reach / a.height); }
-      draw(last, null);
+      draw(portrait ? oils : last, null);
+      portrait = false;
       full = true;
     },
-    dispose() { for (const target of [picture, kept, a, b]) target.dispose(); for (const material of [bright, blur, last, keep]) material.dispose(); sheet.geometry.dispose(); },
+    dispose() { for (const target of [picture, kept, a, b]) target.dispose(); for (const material of [bright, blur, last, keep, bank, oils]) material.dispose(); sheet.geometry.dispose(); },
   };
 }

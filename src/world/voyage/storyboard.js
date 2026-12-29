@@ -1,4 +1,5 @@
-// All time values are seconds. The film and the road can be scrubbed in either direction.
+// The island's keyframes use the original animation times in seconds.
+// playback.js maps the full recording onto this timeline in either direction.
 // The article remains the only source of the full screenplay. No "catch-up" queue can
 // discard text when the car enters another district.
 import { story } from '../../data/story.ts';
@@ -138,7 +139,7 @@ const cutaways = [
   { chapter: 'workshop', id: 'drawing', at: 20.47, words: 'I was occasionally a little vague', seconds: 5 },
   { chapter: 'workshop', id: 'reactor', at: 67.62, words: 'thorium reactor' },
   { chapter: 'market', id: 'search', at: 17.48, words: firstSearch },
-  { chapter: 'arctic', id: 'walk', at: 51.97, words: 'a young woman in Rovaniemi', seconds: 8 },
+  { chapter: 'arctic', id: 'walk', at: 51.97, words: 'a young woman in Rovaniemi', seconds: 14.03 },
   { chapter: 'mountains', id: 'gate', at: 32.32, words: 'It was pouring rain', seconds: 8 },
   { chapter: 'hackathon', id: 'diary', at: 24.7, words: 'An appointment on Tuesday', seconds: 5 },
   { chapter: 'city', id: 'bookshop', at: 49.56, words: 'The bank will be in touch', seconds: 5 },

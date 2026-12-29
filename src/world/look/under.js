@@ -78,9 +78,9 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
   int kind = int(vMat + .5); vec3 V = normalize(cameraPosition - vP), q = (uCarM * vec4(vP, 1.)).xyz, c;
   bool car = abs(q.x) < 1.05 && abs(q.z) < 2.45 && q.y > -.1 && q.y < 2.2, calm = car || kind == ${SIGN};
   // clean: light on narrow seams and edges would only sparkle
-  float sun = sunAt(C, N), loose = calm ? .10 : .3, seam = car && kind != ${SIGN} && vGlow < .02 ? vSlim : 0., clean = (1. - smoothstep(.25, .8, edge)) * (1. - seam);
+  float sun = sunAt(C, N), loose = calm || kind == ${FIGURE} ? .10 : .3, seam = car && kind != ${SIGN} && vGlow < .02 ? vSlim : 0., clean = (1. - smoothstep(.25, .8, edge)) * (1. - seam);
   bool lacquered = kind == 11 || car && kind == ${METAL}, dark = kind == ${GLASS} && vGlow < .02;
-  vec3 a = calm ? toLinear(vTint) * (.94 + .10 * k.id.y) : turnHue(toLinear(vTint), (k.id.x - .5) * .3, 1.12) * (.78 + .30 * k.id.y);
+  vec3 a = calm || kind == ${FIGURE} ? toLinear(vTint) * (.94 + .10 * k.id.y) : turnHue(toLinear(vTint), (k.id.x - .5) * .3, 1.12) * (.78 + .30 * k.id.y);
   vec3 M = normalize(N + X * (k.id.x - .5) * loose + Y * (k.id.y - .5) * loose);
   vec3 w = (uSpareM * vec4(vP, 1.)).xyz; bool cover = car && kind == ${METAL} && w.z > .10 && w.z < .34 && dot(w.xy, w.xy) < .20;
   if (cover) { vec3 sky = vSky, lamp = vLamp; nearCar(q, N, sky, lamp); c = spun(w, N, V, sky, lamp, sun, k.id); }
@@ -95,12 +95,28 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C, float edge) {
     c += onBlack(uHorizon) * uLamp * smoothstep(.6, .3, lum(uSunC)) * .5 * pow(turned(dot(N, V)), 5.) * (.15 + .85 * max(N.y, 0.)) * smoothstep(.99, .9, N.y) * clean;
   }
   float e = embossed(k.slope, studioAt(vP), X, Y, sun) * (calm ? .4 : 1.);
-  return tone(fogged(c, vP)) * (1. + e * (e > 0. ? .5 : .4));
+  vec3 colour = tone(fogged(c, vP));
+  if (kind == ${FIGURE}) {
+    // At portrait distance, carry a little of the original oil through
+    // very bright pools of sun and dark shop interiors. Keep the local
+    // lamp colours and let the normal distance fog take over on the road.
+    float near = 1. - smoothstep(3., 15., distance(cameraPosition, vP));
+    // Let the boundary between two values break at a brush tip.
+    float load = k.id.x - .5, bristle = k.id.y - .5;
+    float key = .49 * dot(N,V) + .76 * N.y + .18 * sun + .14 * load;
+    float light = .5 * smoothstep(-.12,.04,key) + .35 * smoothstep(.39,.49,key) + .15 * smoothstep(.73,.84,key);
+    vec3 glaze = a * mix(vec3(.375,.34,.54),vec3(1.08,1.01,.935),light) + vec3(.004,.006,.015);
+    glaze *= 1. + .32 * load + .14 * bristle;
+    glaze += vec3(.055,.027,.01) * smoothstep(.85,.98,key);
+    colour = mix(colour,glaze,.69 * near);
+    e *= .62;
+  }
+  return colour * (1. + e * (e > 0. ? .5 : .4));
 }
 void main() {
   fine = length(fwidth(vP));
   vec3 N = normalize(vN), X = normalize(vWay - N * dot(vWay, N) + 1e-4), Y = cross(N, X), c = vec3(0.);
-  float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : int(vMat + .5) == ${FIGURE} ? .35 : 1.;       // nobody comes near the islets, so they are painted with a broad brush, and people with a fine one
+  float broad = length(vP.xz) > ${ISLETS} * uIsland ? 4. : int(vMat + .5) == ${FIGURE} ? .17 : 1.;       // nobody comes near the islets, so they are painted with a broad brush, and people with a fine one
   vec3 q = (uCarM * vec4(vP, 1.)).xyz; if (abs(q.x) < 1.05 && abs(q.z) < 2.45 && q.y > -.1 && q.y < 2.2) broad = .55;      // the car is seen from close by
   Coat k = coatAt(vCoat, broad); vec3 C = vP + X * k.off.x + Y * k.off.y; float here = keeps(vP) ? 1. : coated(settled(vP), C, k.id.y, -k.off / vec2(.4, .1) / broad), edge = length(fwidth(N));
   if (here < 1.) c = paper(vP, N, 0., lum(vTint), vSlim);

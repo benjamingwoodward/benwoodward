@@ -7,7 +7,7 @@ import { portrait } from './portrait.js';
 import { smooth } from './motion.js';
 
 const at = new Vector3(...seat);
-const skin = '#f7bc90',
+const skin = '#dc9f7a',
   saffron = '#ffbf32',
   butter = '#ffda68',
   cuff = '#d88626',
@@ -126,8 +126,9 @@ function study(root, part) {
   a.shaft([0.14, 0.028, 0.206], [0.153, 0.014, 0.214], 0.009, graphite, 0.002);
   a.shaft([0.021, 0.174, 0.135], [0.027, 0.167, 0.139], 0.01, paper);
   const head = joint(root, 0, 0.643, 0.061);
-  head.scale.set(1.19, 1.165, 1.16);
+  head.scale.set(1.04, 1.07, 1.05);
   const blink = portrait(part(head, FIGURE), {
+    role: 'sketch',
     skin,
     hair: '#713923',
     style: 'side',

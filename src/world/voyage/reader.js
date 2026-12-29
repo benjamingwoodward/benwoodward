@@ -14,21 +14,6 @@ const readings = {
 };
 export const spoken = text => text.replace(/\$?\d+(?:\.\d+)?[MB%]?|\bGM\b/g, word => readings[word] ?? word);
 
-// Phrases in the long mix, in seconds. Leave the island at its usual
-// level in longer pauses. The short edit runs almost continuously.
-const phrases = [
-  [1.87, 49.73], [54.39, 68.43], [72.6, 80.88], [83.74, 86.88], [92.34, 96.68],
-  [99.83, 106.94], [110.74, 126.72], [129.99, 160.71], [167.31, 212.6], [217.34, 221.5],
-  [225.25, 233.38], [236.96, 244.03], [247.3, 261.94], [267.24, 273.71], [279.08, 287.0],
-  [291.66, 294.34], [298.51, 309.74], [317.34, 325.44], [329.21, 334.01], [337.41, 344.65],
-  [347.59, 354.55], [358.86, 374.32], [379.31, 382.11], [385.98, 388.74], [393.07, 397.02],
-  [402.34, 424.68], [428.58, 432.2], [435.65, 455.11], [458.32, 461.68], [464.6, 480.44],
-  [485.33, 490.49], [497.34, 499.96], [503.94, 508.8], [512.83, 526.07], [531.0, 553.9],
-  [557.7, 570.28], [577.18, 589.68], [594.16, 613.2], [616.64, 657.55], [660.51, 665.57],
-  [672.08, 683.49], [687.43, 700.39], [704.44, 709.6], [712.56, 757.83], [761.83, 765.67],
-  [772.34, 787.96], [790.87, 806.14], [809.5, 823.82], [827.64, 844.82], [849.98, 858.56],
-  [862.47, 864.49],
-];
 const preference = 'island-narration';
 
 // One streaming element for the active edit. A driver and the long film
@@ -53,7 +38,7 @@ export function reader(sound, notify) {
     if (edit === mode && !audio.error) return;
     stop();
     edit = mode;
-    audio.src = '/narration/ben-' + mode + '.m4a';
+    audio.src = mode === 'short' ? '/narration/ben-short.m4a' : '/narration/ben-journey.m4a';
   }
   function toggle(on) {
     enabled = available && on;
@@ -92,7 +77,9 @@ export function reader(sound, notify) {
       // latency costs twice as many seconds of the story at 2x.
       align();
     }
-    const speaking = mode === 'short' || phrases.some(([a, b]) => time >= a - .35 && time < b + .12);
+    // Hold the mix steady through natural breaths. Let the sea return
+    // under the ferry at the end of the long drive.
+    const speaking = mode === 'short' || (time > 1 && time < audio.duration - 2.65);
     sound.narrating(speaking && !audio.seeking && audio.readyState >= 3);
   }
   return {

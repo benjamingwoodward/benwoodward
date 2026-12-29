@@ -280,8 +280,8 @@ export function person(k, x, y, z, angle, opts = {}) {
                 0.041,
                 0,
                 (o, t) => {
-                  const size = 1 + (1 - a) * 0.54;
-                  o.scale.setScalar(size);
+                  const size = (c.child ? .86 : .76) * (1 + (1 - a) * .28);
+                  o.scale.set(.93 * size, size, size);
                   const tilt = opts.tilt ?? (opts.ride ? -0.46 : c.role === 'watcher' ? -0.132 : opts.reach ? 0.202 : opts.calling ? 0.062 : 0.042);
                   const turn = opts.calling ? 0.031 : 0.131;
                   o.rotation.set(

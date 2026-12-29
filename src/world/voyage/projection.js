@@ -3,7 +3,7 @@
 // traveller and even the counter in the stadium all seek to that time.
 import { chapters, detour } from '../../data/chapters.ts';
 import { linkChapter } from '../ui/line.js';
-import { full, short, clock as time, number, clamp } from './storyboard.js';
+import { full, short, clock as time, number, clamp } from './playback.js';
 import { reader } from './reader.js';
 import { direct, momentKey, momentPose } from './shots.js';
 import { guidedDrive, progress, timeAt } from './driven.js';
@@ -87,13 +87,17 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
         // A guided drive and the long film share a clock. Keep the wheel
         // and the road position, even when the reader is waiting for us.
         const metre = clock.reading ? (island.at.on && island.car.line === island.road ? island.at.s : progress(elapsed)) : undefined;
-        localStorage.setItem(savedKey, JSON.stringify({ mode, elapsed, metre }));
+        localStorage.setItem(savedKey, JSON.stringify({ mode, elapsed, metre, duration: film.duration }));
       }
     } catch {}
   }
   function saved() {
     try {
       const p = JSON.parse(localStorage.getItem(savedKey));
+      // Earlier bookmarks stored animation time. Resume at the same bend.
+      if (p?.mode === 'full' && p.duration == null && Number.isFinite(p.elapsed) && p.elapsed > 0 && p.elapsed < full.score.duration) {
+        p.elapsed = full.seconds(p.elapsed);
+      }
       if (['full', 'short'].includes(p?.mode) && Number.isFinite(p.elapsed) && p.elapsed > 0 && p.elapsed < pick(p.mode).duration) {
         if (p.mode !== 'full' || !Number.isFinite(p.metre) || p.metre < 0 || p.metre > island.road.length) delete p.metre;
         return p;
@@ -171,7 +175,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     label(button('speed'), '1×');
     guide.reset(elapsed);
     pause(false);
-    clock.seek(full.parts, elapsed);
+    clock.seek(full.score.parts, full.frame(elapsed));
     hud.beats.clear();
     if (fromFilm && current) captions.show(full.cues, current, true, false);
     island.chase.cut();
@@ -406,13 +410,14 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       velocity: car.speed * Math.cos(car.yaw - road.at(at.s).yaw),
       detour: !!auto.detour, brake: hands.brake, steer: hands.steer, calm,
     });
-    elapsed = clock.elapsed = time;
+    elapsed = time;
     island.drive.storySpeed = frozen() ? 0 : limit;
     const sample = full.sample(time);
+    clock.elapsed = sample.sceneTime;
     if (time >= sample.part.ring && before < sample.part.ring) clock.begin(sample.part.id);
-    const shotId = shot ? momentKey(shot, time) : null;
+    const shotId = shot ? momentKey(shot.scene, sample.sceneTime) : null;
     view = {
-      pose: shot ? momentPose(shot, time, road, camera.aspect) : null,
+      pose: shot ? momentPose(shot.scene, sample.sceneTime, road, camera.aspect) : null,
       cut: lastShot !== shotId,
     };
     lastShot = shotId;
@@ -436,10 +441,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     // The existing articulated models skip zero-length steps. A single
     // pose evaluation after a seek places them even when paused.
     sample.dt = jump ? 0.001 : passed;
-    clock.elapsed = elapsed;
+    clock.elapsed = sample.sceneTime ?? elapsed;
     if (jump) {
       island.goTo(chapters[index], s);
-      clock.seek(film.parts, elapsed);
+      clock.seek((film.score ?? film).parts, clock.elapsed);
       island.chase.cut();
       island.cut();
       jump = false;
