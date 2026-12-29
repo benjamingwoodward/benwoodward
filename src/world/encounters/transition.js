@@ -1,7 +1,7 @@
 // Both transitions use the same stretch of pavement. Angle the bikes so
 // their frames and numbers read both from the road and along the dolly.
 import { pair } from '../streets/kit.js';
-import { black, blue, gold, iron, paper, red, steel, bikeWheel } from '../streets/goods.js';
+import { black, blue, iron, paper, red, steel, bikeWheel } from '../streets/goods.js';
 import { nameplate } from '../streets/houses.js';
 import { ink, sea } from './craft.js';
 

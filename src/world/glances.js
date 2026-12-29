@@ -9,12 +9,16 @@ const RAD = Math.PI / 180;
 const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// Road metre, offset and angle of the two workbenches. Both the model
+// and its close-ups use the same local frame.
+export const benches = { arm: [588, -6.65, -.596], plane: [671, -6.4, -.582] };
+
 // On the stretches between the old towns the exhibits stand at measured
 // offsets from the new road. These marks also block the film's closer views.
 export const stops = {
   car: [373, -5.6, 1.1],
-  arm: [588, -5.5, 1.35],
-  plane: [671, -6.2, 1.25],
+  arm: [benches.arm[0], -5.5, 1.35],
+  plane: [benches.plane[0], -6.2, 1.25],
   parcel: [872, -6, 1.25],
   triathlon: [1669, -5.8, 1.58],
   pureflow: [1881.54, 6.94, 1.7],

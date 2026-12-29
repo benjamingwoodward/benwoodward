@@ -1,4 +1,4 @@
-import { pair, lit, block } from '../streets/kit.js';
+import { pair, lit, block, stone } from '../streets/kit.js';
 import {
   blue,
   red,
@@ -42,6 +42,23 @@ function pennants(k, a, b, high) {
 }
 
 export function training(ctx) {
+  // The outside foot of the photograph hangs over the drop to the
+  // lake. Step two granite piers down the bank beneath the oak posts.
+  block(ctx, 'The finish photograph', ({ at, box, pole }) => {
+    at(134.771, 18.208, 76.351, Math.atan2(.9024, -.431), () => {
+      for (const e of pair) {
+        const x = e * .6, depth = e > 0 ? 6 : 2;
+        for (let i = 0; i < depth; i++) {
+          const w = .405 + .037 * i;
+          box(x, -2.163 - i * .357, -.08, w, .363, w, stone(i % 2 ? 0x746e74 : 0x837f81), 0, e * .032 * i);
+        }
+        box(x, -1.954, -.08, .49, .092, .49, stone(0xb6aca2));
+        box(x, -1.84, -.08, .175, .154, .175, steel);
+        for (const y of [-.969, .969]) pole(e * .735, y, .018, .019, .032, brass, Math.PI / 2);
+      }
+      box(0, -1.704, -.094, 1.318, .123, .123, pine);
+    });
+  }, 3);
   scene(ctx, 'Swim, bike, run', 1669, -6.52, -0.39, (k) => {
     const { box, beam, pole, at, grade } = k;
     plinth(k, 8.1, 2.997);

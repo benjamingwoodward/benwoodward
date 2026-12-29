@@ -10,7 +10,7 @@ import { pageAt } from '../look/air/currents-glider.js';
 import { mix, smooth, clamp, moments, short } from './storyboard.js';
 import { distance, location } from '../route.js';
 import { ferryAt } from '../countryside/ferry.js';
-import { stops } from '../glances.js';
+import { benches, stops } from '../glances.js';
 
 // The hillside below the house is lower than the old town pad. Move
 // camera and subject together to preserve the sight line onto the diary.
@@ -19,8 +19,6 @@ const diary = ([x, y, z]) => [x, y - 3, z];
 // open end of the stall, then track across its front in metres of road.
 const tracking = {
   car: [-4.3, -1.5],
-  arm: [-3.5, -.7],
-  plane: [-.65, .75],
   parcel: [-5.65, -3.45],
   porch: [-1.3, 1.5],
   pureflow: [.35, -1.8],
@@ -74,7 +72,7 @@ const shots = [
   // Look across the track, clear of the pencil's final sweep in front of 52.
   [354, 359, [74.94, 16.22, 20.31], [70.08, 15.84, 21.49], 48, [74.03, 16.08, 20.43], [70.08, 15.84, 21.49]],
   [359, 366.6, [87, 34, -27], [65, 12.5, 10], 49, [92, 39, -21], [65, 13, 14]],
-  [374, 385, [74, 19, 44], [63, 18.5, 54], 38, [72, 20, 47], [63.7, 18.2, 54]],
+  [374, 385, [74, 19, 44], [63, 18.5, 54], 38, [68.55, 18.28, 51.87], [64.77, 18.23, 53.85]],
   [389.5, 399, 'triathlon'],
   [410, 421, [11, 43, 80], [-50, 28, 97], 50, [-17, 32, 89], [-58, 29, 100]],
   [421, 433.7, 'place'],
@@ -129,7 +127,9 @@ const shots = [
 const brief = [
   [4, 12, shots[0][2], shots[0][3], 54, shots[0][5], shots[0][6]],
   [15, 19, 'place'],
-  [32, 39, 'place'],
+  [31.1, 36.4, 137],
+  [36.4, 39.65, 'arm'],
+  [39.65, 43.6, 'plane'],
   [49, 55, 'place'],
   [64, 71, [-12, 9, 52], [17, 7, 17], 48, [-4, 8.6, 41], [20, 7.6, 17]],
   [71, 78, 'walk'],
@@ -142,7 +142,7 @@ const brief = [
   [125, 128.15, 'place'],
   [128.15, 131.45, 'pureflow'],
   [131.45, 133, 438.8],
-  [133, 140.75, 442],
+  [133, 139, 442],
   [146, 153, 'street'],
   [153, 158, 'porch'],
   [160, 163.25, 524],
@@ -159,13 +159,23 @@ const brief = [
   [194.1, 196.4, 641.3],   // the third trophy
   [196.4, 200.5, 645.2],   // winner
   [200.5, 204.5, 'returns'],
-  [216, 227, 'place'],
+  [216, 225.9, 'place'],
+  [225.9, 230.4, 'storefront'],
   [236, 246, 'high'],
   [259, 270, 'place'],
 ];
 
 const point = ({ x, y, z }, h = 0) => [x, y + h, z];
 const towards = (a, b, f) => a.map((v, i) => mix(v, b[i], f));
+
+// Track in the coordinates of the workbench so the camera can pass the
+// posts of the awning and still see the controls at the other end.
+function atBench(road, [meter, side, angle]) {
+  const { x, y, z, yaw } = road.at(meter, side);
+  const turn = yaw - Math.sign(side) * Math.PI / 2 + angle;
+  const c = Math.cos(turn), s = Math.sin(turn);
+  return (a, b, d) => [x + a * c + d * s, y + .1 + b, z - a * s + d * c];
+}
 
 const cuts = { walk: 2.9, bookshop: 2.4 };
 export const momentKey = (m, t) => m.id + (t - m.from >= cuts[m.id] ? '-wide' : '');
@@ -247,6 +257,16 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     at = on(s - 15, 25 + 6 * Math.sin(s * 0.034), -4.3);
     look = on(s + 5, 0.5, 1.1);
     lens = 50;
+  } else if (kind === 'arm') {
+    const bench = atBench(road, benches.arm);
+    at = bench(mix(-1.68, .38, u), mix(2.06, 1.74, u), mix(5.35, 3.83, u) + .4 * narrow);
+    look = bench(-.23 - .08 * narrow, 1.43, .27);
+    lens = 35 + (22 + 14 * u) * narrow;
+  } else if (kind === 'plane') {
+    const bench = atBench(road, benches.plane);
+    at = bench(mix(-.55, 1.6, u), mix(2.22, 1.74, u), mix(5.4, 2.8, u));
+    look = bench(mix(-.08, .86, u), mix(1.18, 1.31, u), mix(.35, .54, u));
+    lens = 38 - 8 * u + (23 - 4 * u) * narrow;
   } else if (typeof kind === 'string' && Object.hasOwn(stops, kind)) {
     // Look in from the opposite verge so the exhibit is legible as we
     // pass. Keep the car and its headlights out of the foreground.
@@ -325,10 +345,11 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     // Keep both people in a conversation, even when the available
     // horizontal angle of view is less than half the vertical one.
     if (narrow) {
-      const widen = { 82: 7, 163.25: 18, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
+      const widen = { 82: 7, 137: 36, 163.25: 18, 354: 18, 442: 11, 595: 21, 606: 21, 641.3: 38, 645.2: 34, 712: 29, 722: 14, 726: 7, 836: 35 };
       if (shot[0] === 9) look = towards(look, [-40, 9, -132], narrow);
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);
+      if (shot[0] === 524) look = towards(look, [73.2, 23.7, 111.4], narrow);
       if (shot[0] === 606) look = towards(look, diary([99.5, 30.98, 60.53]), narrow);
       if (shot[0] === 722) look = towards(look, [-30.4, 34.94, mix(-71.21, -71.84, u)], narrow);
     }
