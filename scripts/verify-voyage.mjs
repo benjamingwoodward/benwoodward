@@ -281,6 +281,20 @@ test('The iPhone film controls fit between the browser bars, open the current ch
       await frame();
       assert.ok(await next.isEnabled());
     }
+    // The first steering hint and the outgoing London caption share a slot.
+    await ask(({ visit }, t) => visit.movie.start('full', t), full.cues[1].from - .6);
+    await pass(.1, { blind: true });
+    await ask(({ visit }) => visit.movie.takeWheel());
+    await page.locator('[data-tell=wheel]').evaluate(el => el.click());
+    const hint = page.locator('[data-hint=auto-touch]');
+    assert.ok(await hint.isVisible());
+    await pass(.8, { blind: true });
+    assert.equal(await page.locator('.hud .caption-past').textContent(), full.cues[0].text);
+    assert.ok(await hint.isHidden(), 'the hint clears the departing sentence');
+    await page.keyboard.press('[');
+    assert.ok(await page.locator('.hud [data-caption=current]').isVisible());
+    assert.ok(await hint.isHidden(), 'the hint clears the return button');
+
     await ask(({ visit }, t) => visit.movie.start('full', t), full.duration - 2);
     await checkFarewell(session, [[430, 777], [932, 365], [430, 865]]);
     assert.deepEqual(session.problems, []);
@@ -368,7 +382,11 @@ test('The pocket map keeps chapters and discoveries distinct after rotation and 
 test('The original landing opens the player, which pauses, seeks, resumes and hands back the wheel', async () => {
   const site = await openSite();
   try {
-    const session = await site.open(),
+    const session = await site.open({
+      prepare: page => page.addInitScript(() => {
+        localStorage.setItem('island-biography-v1', JSON.stringify({ mode: 'short', elapsed: 112 }));
+      }),
+    }),
       { ask, page, pass } = session;
     const step = (s = 0.2) => pass(s, { dt: 0.1, blind: true });
     const click = async (selector) => {
@@ -395,6 +413,16 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
       return island.look.arrival.reached(x, z, 1);
     }, metres);
     assert.ok(await ask(({ visit }) => visit.movie.choosing));
+    // A returning visitor gets a fifth button below the introduction.
+    const original = page.viewportSize();
+    assert.ok(await page.locator('[data-show=resume]').isVisible());
+    for (const [width, height] of [[390, 844], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      const gap = await page.evaluate(() => document.querySelector('.choose').getBoundingClientRect().top -
+        document.querySelector('.hud .caption-stack').getBoundingClientRect().bottom);
+      assert.ok(gap >= 12, width + 'px landing clearance above the choices: ' + gap);
+    }
+    await page.setViewportSize(original);
     assert.ok(await paintedAt(), 'the driveway is painted');
     const staysDry = await ask(({ island }) => {
       const { x, z } = island.road.at(20);
@@ -409,7 +437,8 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     });
     assert.ok(staysDry, 'waiting after a skipped descent does not erase the driveway');
     assert.equal(await paintedAt(98), false, 'the far side of London is still a drawing');
-    await action('full');
+    await page.locator('.choose [data-show=full]').press('Enter');
+    assert.ok(await page.locator('#world:focus').count(), 'the island receives focus as the chooser closes');
     await step(5);
     const first = await snapshot();
     assert.equal(first.mode, 'full');
@@ -466,13 +495,16 @@ test('The original landing opens the player, which pauses, seeks, resumes and ha
     await step();
     const reached = await snapshot();
     assert.ok(Math.abs(reached.time - 400) < 0.2);
-    await action('drive');
+    await page.locator('.projection .tools [data-show=drive]').press('Enter');
+    assert.ok(await page.locator('#world:focus').count(), 'Tab starts with driving controls after a film handoff');
     await step();
     assert.ok(await ask(({ visit }) => visit.movie.guided));
     assert.ok(await paintedAt(), 'a film handover settles the road under the wheels');
     assert.equal(await paintedAt(2816), false, 'watching the film did not paint the entire drive');
     assert.equal((await snapshot()).caption, reached.caption);
-    await action('choose');
+    await page.locator('[data-show=choose]').press('Enter');
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('.choose [data-show=drive]:focus').count(), 'Tab reaches the new choices');
     assert.match(await page.locator('[data-show=resume]').textContent(), /Resume drive/);
     const parked = await ask(({ island }) => island.at.s);
     await ask(({ island }) => island.goTo({ id: 'harbor' }, 16));

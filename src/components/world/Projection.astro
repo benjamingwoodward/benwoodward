@@ -21,6 +21,8 @@ const icons = {
   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
     {Object.entries(icons).map(([id,d])=><symbol id={'screen-'+id} viewBox="0 0 24 24"><path d={d}/></symbol>)}
   </defs></svg>
+  {/* When the launcher disappears, Tab should reach the choices it opened. */}
+  <button class="glass" data-show="choose" hidden><svg class="solid"><use href="#screen-play"/></svg>Watch the story</button>
   <div class="choose" hidden>
     <button class="glass" data-show="drive"><SteeringWheel />Drive the story</button>
     <button class="glass" data-show="full"><svg class="solid"><use href="#screen-play"/></svg>Full film <small>{clock(full.duration)}</small></button>
@@ -28,7 +30,6 @@ const icons = {
     <button class="glass" data-show="explore"><svg><use href="#screen-compass"/></svg>Explore freely</button>
     <button class="glass" data-show="resume" hidden><svg><use href="#screen-restart"/></svg><span></span></button>
   </div>
-  <button class="glass" data-show="choose" hidden><svg class="solid"><use href="#screen-play"/></svg>Watch the story</button>
   <div class="playing" hidden>
     <div class="marquee">
       <div class="current">
@@ -67,4 +68,35 @@ const icons = {
 </div>
 <style is:global>
   .projection .controls button:disabled { opacity: .43; cursor: default; }
+
+  /* At the landing the chooser replaces the driving timeline below the
+     introduction. Each row has a 44px touch target and up to 4px of space. */
+  @media (max-width: 660px) {
+    #world[data-select] {
+      --choice-rows: 2;
+      &:has(.choose [data-show="resume"]:not([hidden])) { --resume-row: 48px; }
+      .hud .caption-stack {
+        bottom: calc(max(10px, var(--under)) + 48px * var(--choice-rows) + var(--resume-row, 0px) + 20px);
+      }
+      @media (min-width: 540px) and (max-height: 520px) {
+        --choice-rows: 1;
+        .projection .choose { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      }
+    }
+  }
+
+  /* On phones, hints and caption history share the area above the live line. */
+  @media (orientation: portrait) and (max-width: 62rem), (orientation: landscape) and (max-height: 30rem) {
+    #world[data-reading] .hud:has(.caption-past:not(:empty), [data-caption="current"]:not([hidden])) .hint {
+      display: none;
+    }
+  }
+  @media (orientation: portrait) and (max-width: 62rem) {
+    #world[data-reading] .hud .hint {
+      /* Keep the hand still when the first line arrives. Longer passages
+         can push it higher than the usual driving position. */
+      bottom: max(100% - var(--floor, 100%) + 1.375 * var(--unit),
+                  var(--under) + 10.5 * var(--unit) + var(--speaks, 0px));
+    }
+  }
 </style>
