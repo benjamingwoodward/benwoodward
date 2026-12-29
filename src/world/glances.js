@@ -73,7 +73,10 @@ export function glancesAlong(road, chapters) {
     // Start the descent once past the sign so the Andes clear the top of the frame.
     const harbour = smooth(54, 85, s) * smooth(120, 94, s);
     const ridge = smooth(93, 109, s) * smooth(130, 116, s);
-    cards.push({ s, turn, tilt, back: 1 + 1.5 * attention + 2.7 * ridge, up: .2 + 11.7 * harbour + .7 * attention,
+    // Rise just above the bluff to see the boat below the power lines.
+    // The view comes back down as the car crosses the first arch.
+    const coast = smooth(2924, 2946, s) * smooth(2982, 2960, s);
+    cards.push({ s, turn, tilt, back: 1 + 1.5 * attention + 2.7 * ridge + 1.5 * coast, up: .2 + 11.7 * harbour + .7 * attention + 5.15 * coast,
       lens: Math.min(lens, 14) + 9 * harbour, tall: 0, far: 3 * attention, attention, subject });
   }
   return cards;

@@ -101,7 +101,8 @@ const shots = [
   [641.3, 645.2, [89.1, 32.43, -58.75], [85.8, 31.2, -54.6], 42],
   [645.2, 651.6, [64, 37, -85], [43.5, 36.7, -89.9], 42, [61.5, 37.4, -86], [43.5, 36.7, -89.9]],
   [651.6, 659.6, 'returns'],
-  [659.6, 670, 'high'],
+  [659.6, 665.9, 'offshore'],
+  [665.9, 671.6, 'look-up'],
   [684, 697, [22, 44, -80], [-12.5, 37, -62.6], 48, [11, 38, -73], [-12.5, 37, -62.6]],
   [697, 702.5, 'merchant'],
   [702.5, 712, 'place'],
@@ -275,6 +276,15 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
       lens = 25;
     }
     if (kind === 'trail') look = towards(look, [x, y + 1.35, z], 0.75 * narrow);
+  } else if (kind === 'offshore') {
+    at = towards([267, 12.4, -312], [244, 35.4, -292], u);
+    look = towards([238, 10.7, -278], [204, 27.8, -168], u);
+    lens = 41 + 13 * narrow;
+  } else if (kind === 'look-up') {
+    // Return to the first sign at the height of a driver's eyes.
+    at = [249 + 1.1 * u, 29.74, -28.61 - 3.2 * u + 4 * narrow];
+    look = [255.4 + 1.4 * u, 32.88 + 1.97 * u, -42.4];
+    lens = 44 + 26 * narrow;
   } else if (kind === 'sign') {
     at = on(distance(mix(1024, 1042, u)), mix(6.7, 4.1, u), -1.35);
     look = location(1084, [121.75, 33, -42.4]);

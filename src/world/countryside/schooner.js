@@ -1,5 +1,5 @@
-// The same ship is seen twice, first between the streetlights on the way
-// into the hall, then almost broadside as the road climbs to the viaduct.
+// The ship lies broadside to the road as it rounds the headland. The
+// camera in the film looks back towards the viaduct from its rigging.
 import { rig, shine, ivory, navy, red } from '../look/air/currents-rig.js';
 import { seeds, sides, mix } from './studio.js';
 
@@ -7,7 +7,7 @@ const { sin, cos, PI } = Math;
 const spar = 0xad6c3e, teak = 0xdb975c, rails = 0x553747, rope = 0xa58264;
 const moon = shine(0xd0e4ed, .092), linen = shine(0xffefce, .079);
 const amber = shine(0xffbc51), lamp = shine(0xffe59d);
-const x = 277, z = -211, heading = 1.18;
+const x = 238, z = -278, heading = 1.54;
 
 function hull({ block, skin, rod, wire, oval }) {
   // Keel to bulwark at each station. The sheer rises at both ends and the
