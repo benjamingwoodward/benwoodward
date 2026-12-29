@@ -22,7 +22,7 @@ export function streets({ island, road, floor, phone, calm, clock, play, add }) 
     material = paint(under, phone),
     solids = [],
     blocks = [];
-  const ctx = { shared: phone ? {} : null, group, lights: [], material, solids, blocks, road, floor, phone, calm };
+  const ctx = { shared: phone ? {} : null, group, lights: [], material, solids, blocks, road, floor, phone, calm, clock };
   group.name = 'Streets';
   london(ctx);
   workshop(ctx);

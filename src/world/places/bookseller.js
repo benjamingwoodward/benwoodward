@@ -14,6 +14,9 @@ const graphite = steel('#373546'),
 
 function stand(b) {
   // The secondhand stall is set up directly outside the bookshop.
+  // A recessed plinth carries the left end down the sloping pavement.
+  b.box([0, -0.084, 0], [1.358, 0.236, 0.458], wood('#53372a'));
+  b.box([0, 0.039, 0.238], [1.382, 0.021, 0.022], steel('#cb9f65'));
   b.box([0, 0.455, 0], [1.412, 0.872, 0.476], walnut, 0.024);
   for (let i = 0; i < 3; i++) {
     const y = 0.083 + i * 0.238;

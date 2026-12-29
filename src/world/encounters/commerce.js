@@ -1,6 +1,6 @@
 // Four separate scenes along the high road. The parcel crosses the counter
 // in one, goes down a conveyor in the next, then reappears at checkout.
-import { pair, lit, blockwork, stone, siding } from '../streets/kit.js';
+import { pair, lit, blockwork, stone, siding, smooth } from '../streets/kit.js';
 import { vine, urn } from '../streets/edges.js';
 import { person } from '../streets/people.js';
 import { awning, nameplate } from '../streets/houses.js';
@@ -71,7 +71,7 @@ function exchange(ctx) {
     grade(0, () => {
       for (let i = 0; i < 3; i++) box(2.811 + i * 0.299, 1.342, 2.053, 0.074, 2.581, 0.07, ink);
       for (let i = 0; i < 10; i++) box(0.103 + 0.043 * i, 1.11, 1.381, 0.015, 0.023, 0.097, steel);
-      vine(k, 3.591, 3.993, 2.145, 2.99, -1, 0x6c773e);
+      vine(k, 3.642, 0.19, 2.121, 2.99, -0.128, 0x6c773e);
     });
     gleam(0.792, 2.312, 1.196, 1.13);
   });
@@ -219,6 +219,93 @@ function bookshop(k) {
   });
 }
 
+// The second reader answers the first one on the lower street. One tap,
+// a check mark, then a receipt and a glance across the counter.
+function checkout(k, ctx) {
+  const { box, hinge } = k;
+  let card, paid, feed, thanks;
+  // The card leads both the shopper's hand and the register. In the film
+  // it touches the reader on “a few words someone will read at checkout”.
+  // At the wheel, wait until the monitor clears the corner of the next house.
+  hinge(
+    0.56,
+    1.137,
+    1.379,
+    0,
+    (o, { s, elapsed }) => {
+      const film = ctx.clock?.cinema === 'full' && !ctx.clock.reading;
+      const t = ctx.calm ? 4 : film ? elapsed - 756.55 : (s - 3399.5) / 2.3;
+      const poised = 1 - smooth(-1.49, 0, t), back = smooth(0.96, 2.15, t);
+      // Pivot at the fingertips so the gold stripe tilts into the light.
+      o.rotation.x = 0.109 + 0.641 * poised + 0.469 * back;
+      card = o.position.set(
+        0.56 + 0.114 * poised + 0.19 * back,
+        1.132 + 0.172 * poised + 0.127 * back,
+        1.379 + 0.103 * poised + 0.146 * back,
+      );
+      paid = smooth(0.66, 0.98, t);
+      feed = smooth(1.02, 2.34, t);
+      thanks = smooth(1.51, 2.69, t);
+    },
+    () => {
+      box(0, 0, -0.094, 0.105, 0.01, 0.166, 0x67c2c2);
+      box(0, 0.006, -0.155, 0.082, 0.004, 0.022, gold);
+    },
+  );
+  person(k, 0.976, 0.014, 1.76, -2.47, {
+    role: 'shopper',
+    shirt: blue,
+    coat: ink,
+    bag: true,
+    reach: true,
+    grip: (side, _, palm) => side > 0
+      ? palm.set(card.x + 0.036, card.y + 0.026, card.z)
+      : palm.set(1.093, 1.064, 1.211),
+    nod: () => -0.047 + 0.278 * thanks,
+  });
+  person(k, -0.772, 0, 0.194, 0.088, {
+    role: 'clerk',
+    shirt: paper,
+    reach: true,
+    grip: (side, _, palm) => side < 0
+      ? palm.set(-0.974, 1.065, 0.693)
+      : palm.set(-0.394, 1.065 + 0.181 * Math.sin(Math.PI * thanks), 0.615),
+    nod: () => 0.093 + 0.511 * feed,
+  });
+  hinge(
+    0.076,
+    1.355,
+    0.994,
+    0,
+    (o) => (o.position.z = paid ? 0.994 : 0.881),
+    () => {
+      box(0, 0, 0, 0.678, 0.363, 0.016, lit(0x167653, 0.235));
+      hinge(0, 0, 0.018, 0, (o) => o.scale.setScalar(0.05 + 0.95 * paid), () => {
+        const light = lit(paper, 0.74);
+        k.beam([-0.139, 0.015, 0], [-0.032, -0.093, 0], 0.047, light, 0.011);
+        k.beam([-0.063, -0.092, 0.002], [0.138, 0.105, 0.002], 0.047, light, 0.011);
+      });
+    },
+  );
+  // The printer stays planted, with a narrow slot for the paper.
+  box(-1.426, 1.098, 0.972, 0.287, 0.224, 0.276, ink);
+  box(-1.426, 1.208, 0.972, 0.206, 0.012, 0.049, black);
+  hinge(
+    -1.426,
+    1.207,
+    0.972,
+    0,
+    (o) => {
+      o.scale.y = 0.07 + 0.93 * feed;
+      o.rotation.x = -0.15 + 0.24 * feed;
+    },
+    () => {
+      box(0, 0.151, 0, 0.168, 0.304, 0.012, lit(paper, 0.075));
+      for (let i = 0; i < 5; i++) box(0, 0.079 + 0.042 * i, 0.008, i % 2 ? 0.122 : 0.089, 0.013, 0.007, ink);
+    },
+  );
+}
+
 function merchant(ctx) {
   scene(ctx, 'The Storefront floor', 3354, -7.276, -0.235, (k) => {
     const { box, grade, gleam, solid } = k;
@@ -270,19 +357,19 @@ function merchant(ctx) {
       nod: ({ time }) => 0.186 * Math.sin(2.36 * time),
     });
     grade(0, () => {
-      for (const e of pair) vine(k, e * 4.135, 7.241, 2.451, 3.453, -e, 0x796441, gold);
+      for (const e of pair) vine(k, e * 4.269, 4.057, 2.532, 3.453, -0.202 * e, 0x796441, gold);
       for (let j = 0; j < 13; j++) box(j * 0.688 - 4.134, 7.286, 2.452, 0.213, 0.294, 0.202, 0xba9576);
     });
     gleam(-3.07, 3.429, 2.589, 0.91);
   });
   scene(ctx, 'At the till', 3400, -7.296, -0.52, (k) => {
-    const { box, grade, hinge } = k;
+    const { box, grade } = k;
     shed(k, 6.319, 3.924, 3.249, sea, ink, -1);
     gable(k, 6.647, 4.343, 3.652, 0.441, sea, wine);
     windowPane(k, 0, 4.124, 2.176, 0.712, 0.679);
     k.at(0, 0, -2.187, Math.PI, () => {
       windowPane(k, 0, 4.081, 0, 0.695, 0.639);
-      for (const s of pair) vine(k, 3.072 * s, 3.422, 0.089, 2.98, -s, 0x647445, gold);
+      for (const s of pair) vine(k, 3.072 * s, 0.18, -0.118, 2.98, -0.173 * s, 0x647445, gold);
     });
     awning(k, 0, 2.017, 5.919, wine, 2.787, 0.571);
     fascia(k, 'Books', 0, 3.174, 2.307, 2.604, sea);
@@ -295,25 +382,9 @@ function merchant(ctx) {
     bookPile(k, 1.364, 0.987, 0.934, 4);
     readingLamp(k);
     grade(0, () => bookshop(k));
-    person(k, -0.772, 0, 0.194, 0.088, { role: 'clerk', shirt: paper, reach: true });
-    // Step aside to keep the checkout button visible as the camera
-    // slides past. Lower the card and the hand together onto the reader.
-    const tap = ({ time }) => 1.136 + 0.064 * (1 + Math.cos(time * 1.76));
-    person(k, 0.976, 0.014, 1.862, -2.47, {
-      role: 'shopper',
-      shirt: blue,
-      coat: ink,
-      bag: true,
-      reach: true,
-      grip: (side, t, palm) => side === 1 && palm.set(0.596, tap(t) + 0.026, 1.379),
-      nod: ({ time }) => 0.11 * Math.sin(time * 1.76),
-    });
+    checkout(k, ctx);
     box(0.56, 1.046, 1.201, 0.202, 0.115, 0.189, ink);
     box(0.56, 1.109, 1.201, 0.164, 0.016, 0.153, lit(0x7cc8ba, 0.32));
-    hinge(0.56, 1.17, 1.285, 0, (o, t) => (o.position.y = tap(t)), () => {
-      box(0, 0, 0, 0.105, 0.01, 0.166, blue);
-      box(0, 0.006, -0.061, 0.082, 0.004, 0.022, gold);
-    });
     box(0.076, 1.106, 0.881, 0.106, 0.235, 0.102, ink);
     box(0.076, 1.355, 0.881, 0.765, 0.454, 0.103, ink);
     box(0.076, 1.355, 0.94, 0.702, 0.385, 0.018, lit(0xf3e0bc, 0.493));
@@ -321,19 +392,8 @@ function merchant(ctx) {
     grade(0, () => {
       nameplate(k, 'Pay', 0.076, 1.27, 0.972, 0.09, paper, false);
       for (const e of pair) box(0.076 + e * 0.067, 1.437, 0.958, 0.124, 0.091, 0.015, sea, 0, 0, e * 0.132);
-      for (let n = 0; n < 4; n++) box(-1.32 + 0.259 * n, 0.994, 1.081, 0.231, 0.05, 0.413, [sea, red, blue, gold][n]);
+      for (let n = 0; n < 4; n++) box(-1.034 + 0.259 * n, 1.011, 1.081, 0.231, 0.05, 0.413, [sea, red, blue, gold][n]);
     });
-    hinge(
-      -1.192,
-      1.093,
-      1.048,
-      0,
-      (o, { time }) => (o.rotation.x = -0.19 + 0.09 * Math.sin(time * 2.7)),
-      () => {
-        box(0, 0, 0, 0.264, 0.224, 0.261, ink);
-        box(0, 0.139, 0, 0.162, 0.167, 0.016, paper);
-      },
-    );
   });
 }
 

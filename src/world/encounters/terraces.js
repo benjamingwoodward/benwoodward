@@ -34,7 +34,8 @@ function home(k, x, y, z, w, d, h, paint, type, style, trade = '', label = '') {
         if (h > 5) windowPane(k, 0, 4.246, 0, 0.943, 1.317, chalk, 0.43);
       });
     }
-    k.grade(0, () => vine(k, w * 0.48, Math.min(6, h), 0.139, Math.min(h, 4.413), -1, 0x597038, gold));
+    // Climb the corner board from the front step, clear of the shutters.
+    k.grade(0, () => vine(k, w * 0.5, 0.174, 0.116, Math.min(h, 4.413), -0.111, 0x597038, gold));
   });
 }
 function partners(ctx, a, b, name, plots) {
@@ -133,7 +134,7 @@ export function nightBus(ctx) {
           0.028,
           dark,
         );
-        vine(k, 2.291, 2.734, 1.213, 1.619, -1, 0x486841);
+        vine(k, 2.291, 0.229, 1.128, 1.619, -0.116, 0x486841);
       });
     });
     for (const s of [2712, 2738, 2753]) {
