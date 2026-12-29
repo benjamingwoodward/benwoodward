@@ -19,6 +19,7 @@ import { middleDetails } from './middle-details.js';
 import { easternDetails } from './eastern-details.js';
 import { clearings } from './clearings.js';
 import { schooner } from './schooner.js';
+import { sideLanes } from './sidelanes.js';
 
 export function countryside({ scene, road, kit, trees, solids, floor, clock, phone = kit.stage.phone }) {
   if (!road || road.length < 3000) return Object.assign(() => {}, { dispose() {} });
@@ -27,6 +28,7 @@ export function countryside({ scene, road, kit, trees, solids, floor, clock, pho
   const ctx = { ...art, ...acre(road, height), ...nursery(trees, solids), road, height, phone, solids, floor };
   viaduct(ctx);
   quay(ctx);
+  sideLanes(ctx);
   landmarks(ctx);
   westernDetails(ctx, kit);
   middleDetails(ctx, kit);
