@@ -30,7 +30,7 @@ const ROLL = 60;                                       // pixels to turn the mou
 const TWICE = 600;                                     // milliseconds between two taps that both count in the flight. Two quick ones belong together
 const TOLD = 6;                                        // seconds that the hint stays that tells how to take the wheel back
 const HOME = 9;                                        // meters around the start of the road that belong to the driveway
-const GREETS = 3.6;                                    // seconds before its end the first flight comes to the two cars
+const GREETS = 3.6;                                    // seconds before its end the first flight comes to the Defender
 const LEAVES = 1.6;                                    // seconds before its end from which on nobody has to skip a flight any more
 const DRAWS = 9;                                       // seconds after the last words begin: a pen starts to draw the next island, while the camera comes to rest
 const STAYS = 4.8;                                     // seconds that the view of the last ring stays with the last words, until the camera rises
@@ -162,7 +162,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     });
   }
 
-  /** The first words, beside the two cars. count: how many of them shall have been said by now. Whoever comes back to a place further up the road has heard them already. */
+  /** The first words, beside the Defender. count: how many of them shall have been said by now. Whoever comes back to a place further up the road has heard them already. */
   function greet(count) {
     if (island.at.s > START + HOME) greeted = opening.length;
     while (greeted < count) beats.say(opening[greeted++]);

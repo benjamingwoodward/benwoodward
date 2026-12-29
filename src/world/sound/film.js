@@ -7,7 +7,7 @@ const CUES = [
   { scene: 'home', at: .75, name: 'bigben', volume: .14, dull: 3300, pan: -.3 },
 ];
 const WIND = [.17, .33], FAST = [12, 125];              // how strong the wind is, and the speeds of the camera in m/s that belong to it
-const HOME = 3.4;                                      // the second of the last scene in which the camera has reached the two cars, see ../film.js
+const HOME = 3.4;                                      // the second of the last scene in which the camera has reached the Defender, see ../film.js
 const HIGH = [6, 50];                                  // meters above the car where the island begins to sound far away, and where it does completely
 const LANDS = 1.6;                                     // seconds from there until it stands behind the car
 const SKIP = .06;                                      // seconds, and after four times as many nothing is heard any more

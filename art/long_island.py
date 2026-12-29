@@ -248,6 +248,40 @@ for name,entry in places.items():
 # formations in this area are provided by the countryside kit instead.
 places.pop('ch_between')
 
+def remove_driveway_car(frame):
+    """The short island shipped the wooden car and both axles in the
+    driveway pack. Keep just the scenery. Delta coding restarts at each
+    piece, so the static geometry and baked light can be copied verbatim.
+    """
+    if 'woodcar' not in frame['nodes']:
+        return
+    big = frame['big']
+    pieces = big['pieces']
+    path = big['file'].split('?')[0]
+    raw = gzip.decompress((src / path).read_bytes())
+    assert set(frame['nodes']) == {'static', 'woodcar', 'woodcar_f', 'woodcar_b'}
+    static = frame['nodes']['static']
+    keep = static['big']
+    columns = []
+    start = 0
+    for key, count in [('nv', 21), ('ni', 3)]:
+        offsets = [0]
+        for piece in pieces:
+            offsets.append(offsets[-1] + piece[key])
+        for _ in range(count):
+            columns.extend(raw[start + offsets[i]:start + offsets[i+1]] for i in keep)
+            start += offsets[-1]
+    assert start == len(raw)
+    binary = gzip.compress(b''.join(columns), compresslevel=9, mtime=0)
+    (out / path).write_bytes(binary)
+    big.update(pieces=[pieces[i] for i in keep], bytes=len(binary),
+               file=path + '?' + hashlib.sha256(binary).hexdigest()[:8])
+    static['big'] = list(range(len(keep)))
+    frame['nodes'] = {'static': static}
+    frame['acts'] = [act for act in frame['acts'] if act['node'] == 'static']
+
+remove_driveway_car(places['ch_frame'])
+
 def remove_old_relief(harbor):
     """The new Andes follow the walker's original trail. The last static
     piece also contains the Patagonia sign and a distant dock. Copy those

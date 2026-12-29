@@ -21,7 +21,6 @@ import * as cities from './cities.js';
 import * as campfire from './campfire.js';
 import * as city from './city.js';
 import * as crossroads from './crossroads.js';
-import * as frame from './frame.js';
 import * as hackathon from './hackathon.js';
 import * as maproom from './maproom.js';
 import * as market from './market.js';
@@ -32,7 +31,7 @@ import * as snowtown from './snowtown.js';
 import * as texas from './texas.js';
 import * as workshop from './workshop.js';
 
-const MODULES = { animals, ch_frame: frame, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: maproom, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_hackathon: hackathon, ch_city: city, ch_observatory: observatory, ch_campfire: campfire };                           // what moves in the designers' places is in the models themselves, see ../acts.js
+const MODULES = { animals, ch_london: cities, ch_shanghai: cities, ch_vancouver: cities, ch_harbor: maproom, ch_workshop: workshop, ch_market: market, ch_arctic: arctic, ch_snowtown: snowtown, ch_mountains: mountains, ch_newyork: newyork, ch_crossroads: crossroads, ch_desert: texas, ch_hackathon: hackathon, ch_city: city, ch_observatory: observatory, ch_campfire: campfire };                           // what moves in the designers' places is in the models themselves, see ../acts.js
 const AROUND = 52, CLOSE = 26, THERE = 9;              // meters between the car and the edge of a place. From further away it is one mesh that stands still, see afar.js. CLOSE: a touch gets an answer
 const SHORTEST = 1e-4;                                 // seconds. A new window size draws the same moment again: no time has passed, so nobody can work out a speed
 

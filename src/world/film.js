@@ -1,7 +1,7 @@
 import { distance, location } from './route.js';
 // The first flight, one day long: it comes down over the sea to the first cities at dawn, runs beside somebody who counts laps while the sun rises, meets a boy in a yellow raincoat who
 // has found a puddle in the morning, races through New York at noon and down a street in Texas at sunset, follows the river into a snowy town under the northern lights, and is back at
-// dawn on the road to the driveway. There it goes low around the two cars and swings in behind the one that drives.
+// dawn on the road to the driveway. There it circles the Defender and settles behind it.
 //
 // Between two scenes a broad brush paints the next picture over the last one, see the wipe in look/finish.js. Behind that brush everything may change at once:
 // the light, the paint on the island and the place. So the scenes do not need each other. Whatever has not been loaded yet when its turn comes is left out, and the first and the last ones
@@ -110,10 +110,10 @@ function scenesOf({ road, car, nodes, wide }) {
         { at: on(60, 5.2, -.4), look: on(36, 4), lens: lens(50), dt: .7 },
         { at: on(44, 3.6, -.3), look: on(22, 3.2), lens: lens(52), dt: .9 },
         { at: on(26, 3.2, .4), look: on(6, 2.2), lens: lens(50), dt: .9 },
-        // around the two cars
-        { at: by(12, 6.4, 2.0), look: by(0, 0, 1), lens: lens(44), dt: 1.1 },
-        { at: by(3.5, 8.6 * beside, 1.4), look: by(0, 1.2, .9), lens: lens(42), dt: .9 },
-        { at: by(-4.5, 7.8 * beside, 1.7), look: by(0, .7, 1), lens: lens(44), dt: .9 },
+        // Keep the Defender in frame as the camera rounds the bonnet.
+        { at: by(12, 6.4, 2.0), look: by(.4, 0, 1), lens: lens(44), dt: 1.1 },
+        { at: by(3.5, 8.2 * beside, 1.4), look: by(.25, 0, 1), lens: lens(42), dt: .9 },
+        { at: by(-4.5, 7.5 * beside, 1.7), look: by(0, 0, 1), lens: lens(44), dt: .9 },
       ],
     },
   ];

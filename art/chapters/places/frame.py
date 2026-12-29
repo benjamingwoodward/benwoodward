@@ -1,4 +1,4 @@
-"""The start: driveway, the little wooden car, the road in chalk, the first signpost, the garden behind. The Defender itself is drawn by the viewer at road meter 3."""
+"""The start: driveway, the road in chalk, the first signpost, the garden behind. The Defender itself is drawn by the viewer at road meter 3."""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from place import *
 import parts as P
@@ -28,7 +28,7 @@ def fingerpost(k, boards, h=3.2):
         with k.at(0, 0, z, turn): k.slab([(-.25 * way, -.42), (-.25 * way, .42), (way * (l - .5), .42), (way * l, 0), (way * (l - .5), -.42)], .07, at=(0, -.13, 0), col='white', b=0); k.text(words, .64, d=.05, at=(way * (l - .6) / 2, -.18, 0), col='navy', font='bold')
 
 def build():
-    K = Place('frame'); z0, t0 = road_at(FROM)[2:]
+    K = Place('frame')
     with K.along(FROM, 0, level=True):                                # +y: down the road (west), +x: the sea side, z = 0: the road
         K.box(10.4, 14.6, .5, at=(-.3, -1.9, -.44), col='#8d8993', m='plaster', b=0)                            # the level driveway: calm and darker than chalk
         K.box(10.4, .4, .16, at=(-.3, -9.3, -.02), col='stone', b=0)
@@ -39,7 +39,7 @@ def build():
                 w = min(q.uniform(1.7, 2.9), 5.75 - y); K.box(.56 - .05 * (c % 2), w - .05, .46, at=(5.1, y + w / 2, -1.62 + c * .46), col=tone if q.random() < .82 else 'stone2', m='stone', b=0, j=.04); y += w
             K.box(2.6 - .3 * (c % 2), .5, .46 if c < 3 else .27, at=(3.75 + .15 * (c % 2), 5.5, -1.62 + c * .46), col=tone, m='stone', b=0)
         K.solid(5.1, -1.9, .6, 15, h=1.2, z=-.6)
-        # the chalk: a battery of 7.5 volts, a line that leaves it, and the road that the line becomes. The wooden car stands on it
+        # the chalk: a battery of 7.5 volts, a line that leaves it, and the road that the line becomes.
         def chalk(p, w=.16):
             for a, b in zip(p, p[1:]):
                 l = math.hypot(b[0] - a[0], b[1] - a[1]); K.box(w, l + .04, .05, at=((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, .05), rot=(0, 0, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) - 90), col='white', b=0)
@@ -48,11 +48,6 @@ def build():
         for s in (1, -1): chalk([(3.5, -4.0), (3.5 + s * .4, -3.5), (3.5 + s * .82, -2.7), (3.5 + s * .85, 0)] + ([(4.12, 1.5), (3.6, 3.4), (2.75, 5.0)] if s > 0 else []))
         for i in range(6): u = max(0, i - 3); chalk([(3.5 - .09 * u * u, -3.0 + i), (3.5 - .09 * (u + .45) ** 2, -2.55 + i)])
         K.box(.14, .34, .09, at=(4.42, -5.6, .06), rot=(0, 0, 30), col='white', b=0); K.box(.12, .3, .09, at=(4.5, -5.2, .06), rot=(0, 0, -50), col='rose', b=0)       # the chalk that is left
-    # the wooden car. When the Defender leaves it rolls after it to the end of the driveway
-    a = road_at(FROM - .2, 3.5); woodcar(K, a[0], a[1], z0 + .06, t0)
-    K.act('woodcar', 'keys', when=FROM + .4, keys=[{'t': 0, 'at': (0, 0, 0), 'rz': 0}, *[{'t': t, 'at': (-math.sin(math.radians(t0)) * v + math.cos(math.radians(t0)) * u, math.cos(math.radians(t0)) * v + math.sin(math.radians(t0)) * u, -.01 * v), 'rz': r} for t, u, v, r in ((1.0, -.08, .7, 6), (2.0, -.42, 2.1, 15), (3.1, -1.1, 3.9, 20), (4.4, -1.7, 5.2, 14), (120, -1.7, 5.2, 14))], {'t': 120.1, 'at': (0, 0, 0), 'rz': 0}])
-    K.act('woodcar', 'keys', when=92, keys=[{'t': 0, 'show': 1}, {'t': .1, 'show': 0}])                                                  # from the harbor on it is ahead of the Defender: at the workshop, at the crossroads, at the summit
-    for e in 'fb': K.act('woodcar_' + e, 'keys', when=FROM + .4, keys=[{'t': 0, 'rx': 0}, {'t': 4.4, 'rx': -887}, {'t': 120, 'rx': -887}, {'t': 120.1, 'rx': 0}])
     # home, and everywhere else
     with K.along(20, -7.8, turn=0): K.solid(0, 0, .5, h=3); fingerpost(K, [('HOME', 3.0, 14, -1), ('ELSEWHERE', 2.0, -10, 1)], h=3.55)
     # the garden behind the driveway: fence, washing line, two apple trees. Nothing behind the car for 12 m
