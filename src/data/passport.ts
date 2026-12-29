@@ -23,9 +23,9 @@ export const leaves: Leaf[] = [
   {
     id: "one", title: "I. Ages 0 to 19", name: "Growing up",
     stamps: {
-      harbor: spot([132, 128, 236], [92, 96, 178]), maproom: spot([66, 336, 104], [274, 62, 88]),
-      workshop: spot([438, 150, 256], [246, 206, 178]), garage: spot([530, 346, 104], [288, 352, 88]),
-      market: spot([286, 436, 284], [112, 344, 204]),
+      harbor: spot([132, 128, 236], [89, 95, 165]), maproom: spot([66, 336, 104], [270, 62, 88]),
+      workshop: spot([438, 150, 256], [245, 211, 164]), garage: spot([530, 346, 104], [285, 365, 88]),
+      market: spot([286, 436, 284], [111, 354, 204]),
     },
   },
   {
@@ -38,9 +38,9 @@ export const leaves: Leaf[] = [
   {
     id: "three", title: "II. Starting out",
     stamps: {
-      crossroads: spot([166, 104, 304], [130, 80, 232]), notebook: spot([404, 60, 104], [300, 62, 88]),
-      hackathon: spot([474, 268, 210], [252, 236, 152]),
-      desert: spot([168, 334, 232], [90, 266, 170]), warehouse: spot([330, 470, 104], [220, 404, 88]),
+      crossroads: spot([166, 104, 304], [121, 80, 218]), notebook: spot([404, 78, 104], [291, 63, 82]),
+      hackathon: spot([474, 284, 210], [261, 250, 136]),
+      desert: spot([158, 347, 232], [86, 279, 154]), warehouse: spot([330, 470, 104], [211, 408, 82]),
     },
   },
   {

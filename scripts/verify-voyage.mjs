@@ -267,6 +267,33 @@ test('The pocket map keeps chapters and discoveries distinct after rotation and 
     await chart.waitFor({ state: 'hidden', timeout: 4000 });
     const at = await ask(({ visit }) => visit.movie.time);
     assert.ok(Math.abs(at - full.parts.find(p => p.id === 'mountains').start) < 1, 'tap seeks to 52 laps');
+
+    // Open the book for the first time and turn the page during the cover
+    // animation. This used to interrupt the timer and strand the cover.
+    await page.locator('.projection [data-show=map]').evaluate(el => el.click());
+    await chart.locator('[data-paper=passport]').evaluate(el => el.click());
+    const book = page.locator('#passport');
+    await book.locator('.cover').waitFor({ state: 'visible', timeout: 4000 });
+    await page.keyboard.press('ArrowRight');
+    await book.locator('[data-leaf=one]').waitFor({ state: 'visible', timeout: 4000 });
+    assert.ok(await book.locator('.cover').isHidden());
+    assert.equal(await book.locator('.stamp').count(), chapters.length + finds.length);
+    // Only this isolated test profile is cleared. All entry points, including
+    // the keyboard list, must agree about the new, unmarked passport.
+    for (let i = 0; i < 10 && !await book.locator('[data-leaf=remarks]').isVisible(); i++) {
+      const folio = await book.locator('[data-folio]').textContent();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(last => document.querySelector('#passport [data-folio]').textContent !== last, folio, { polling: 30, timeout: 2500 });
+    }
+    const tear = book.locator('[data-tear]');
+    assert.ok(await tear.isVisible());
+    await tear.evaluate(el => el.click());
+    assert.equal(await book.locator('.stamp').count(), chapters.length + finds.length, 'first press only asks');
+    await tear.evaluate(el => el.click());
+    assert.equal(await book.locator('.stamp').count(), 0);
+    assert.equal(await book.locator('.impression:not([hidden])').count(), chapters.length);
+    await book.locator('[data-paper=map]').evaluate(el => el.click());
+    assert.equal(await chart.locator('[data-find], .beside button').count(), 0);
   } finally {
     await site.close();
   }

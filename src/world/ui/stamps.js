@@ -1,6 +1,6 @@
 // The stamps in the passport, in blue ink: the ten large ones of the places on the road (data/stamps.json, drawn by scripts/draw-stamps.mjs), and the small ones of the places off the road
 // (data/finds.ts). Each has the day of the first visit in it, in the draftsman's letters. What wears the ink is one mask, see .stamp in passport.css.
-import { onLine, widthOf, written } from './lettering.js';
+import { onArc, onLine, widthOf, written } from './lettering.js';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -10,6 +10,31 @@ export const stamped = day => { const [year, month, date] = day.split('-'); retu
 export const inWords = day => { const [year, month, date] = day.split('-').map(Number); return new Date(year, month - 1, date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }); };
 
 const line = (d, width) => d ? `<path d="${d}" stroke-width="${width}"/>` : '';
+
+/** A blind impression for a place on the route. No dates or side trips are printed in advance. */
+export const impression = ({ w, h, frame, rim, name, place }) => ({
+  box: [0, 0, w, h],
+  svg: `<path d="${frame}" stroke-width="2" stroke-dasharray="3 6"/>${line(written(place.toUpperCase(), name), 1.8)}
+    <g transform="scale(.5)" opacity=".6">${line(rim, 3.6)}</g>`,
+});
+
+/** The small device pressed into the passport cover. The coast is the same as on the last page. */
+export function seal(coast) {
+  const title = (name, below) => onArc(name, { x: 0, y: 0, rx: below ? 132 : 114, size: 16, below, apart: .58 });
+  const waves = Array.from({ length: 6 }, (_, i) => {
+    const y = i * 5 - 10, a = 65 + Math.round(Math.cos(i * .53) * 8);
+    return `M${-a} ${y}q9 -5 18 0t18 0 18 0 18 0M${a} ${y}q-9 5 -18 0t-18 0 -18 0`;
+  }).join(' ');
+  return `<svg class="seal" viewBox="-160 -160 320 320" aria-hidden="true">
+    <circle r="155" stroke-width="1.8"/><circle r="150" stroke-width=".8"/>
+    <circle r="144" stroke-width="3" stroke-dasharray=".8 4.91"/>
+    <circle r="103" stroke-width="1.2"/><circle r="98" stroke-width=".9"/>
+    ${line(title('BEN WOODWARD', false), 1.8)}${line(title('TEN CHAPTERS', true), 1.8)}
+    <path d="M-123 -13l3 10 10 3 -10 3 -3 10 -3 -10 -10 -3 10 -3zM123 -13l3 10 10 3 -10 3 -3 10 -3 -10 -10 -3 10 -3z" fill="currentColor"/>
+    <path d="${waves}" opacity=".55" stroke-width="1.2" transform="rotate(-14)"/>
+    <path d="${coast}" transform="scale(.135)" stroke-width="14" class="shape"/>
+  </svg>`;
+}
 
 /** A place on the road. stamp: one of data/stamps.json, place: its name. Widths are in pixels, for the size that it has on a laptop. */
 export const large = ({ w, h, frame, inner, rim, lines, name, day: where }, place, day) => ({

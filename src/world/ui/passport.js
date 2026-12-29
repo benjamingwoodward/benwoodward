@@ -1,5 +1,5 @@
-// The passport: whose it is, the three parts of the story with the stamps of the places where somebody has been, and at the end the way they went. An empty page is just paper: nothing here counts anything, and
-// nothing says what is missing. Two pages lie side by side, on upright phones one. The words turn them, the arrow keys, and a finger.
+// Each chapter has a faint impression on the page. The first visit inks it and adds the date.
+// Off-road stamps stay hidden until the stop is found. On upright screens each page stands alone.
 import { chapters } from '../../data/chapters.ts';
 import { finds } from '../../data/finds.ts';
 import { HABITS, NOTES } from '../../data/notes.ts';
@@ -11,7 +11,7 @@ import { journeyOf } from './journey.js';
 import { onLine, widthOf } from './lettering.js';
 import { UPRIGHT } from './shade.js';
 import { makePad, SHEET } from './signature.js';
-import { inWords, large, medal, small } from './stamps.js';
+import { impression, inWords, large, medal, seal, small } from './stamps.js';
 import { makeTurning } from './turning.js';
 
 const COVER = 620, FIRST = 300, NEXT = 240;            // milliseconds: how long the cover can be seen, until the first new stamp comes down, and from one to the next
@@ -35,37 +35,62 @@ export function makeBook(hud, { reduced, trip, tell }) {
 
   const leaf = (id, title, line, inside) => make(`<article class="leaf" data-leaf="${id}" hidden><header${line ? '' : ' class="blank"'}><p>${title}</p>${line ? `<h2>${line}</h2>` : ''}</header>${inside}</article>`);
   sheets.append(
-    leaf('holder', 'Passport', 'This passport belongs to', `<div class="pad"><svg viewBox="0 0 ${SHEET.join(' ')}" aria-hidden="true"><path/></svg></div><div class="below"><p class="small"><span>Sign here, if you like. </span>It stays on this device.</p><button type="button" class="word" data-wipe hidden><span>Wipe it off</span></button></div>
-      <div class="crest"><svg viewBox="${ISLE}" aria-hidden="true"><path d="${data.coast}" stroke-width="4.5"/><image href="/island/heights.svg" x="-640" y="-640" width="1280" height="1280"/></svg><p class="small"></p></div>`),
+    leaf('holder', 'Island passport', 'This passport belongs to', `<div class="pad"><svg viewBox="0 0 ${SHEET.join(' ')}" aria-hidden="true"><path/></svg></div><div class="below"><p class="small"><span>Optional signature · </span>Saved on this device.</p><button type="button" class="word" data-wipe hidden><span>Clear signature</span></button></div>
+      <p class="issue-note">Each chapter leaves a stamp in your passport. Follow the side roads to find the smaller ones.</p>
+      <div class="crest">${seal(data.coast)}<p class="small"></p></div>`),
     ...leaves.map(({ id, title, name }) => leaf(id, title, name, '<ul class="stage"></ul>')),
     leaf('medal', '52 laps', '', '<div class="stage"></div>'),
     leaf('laps', '52 laps', 'I found a half-mile loop and ran around it 52 times.', '<p class="said-so"></p><div class="stage"></div>'),
-    leaf('way', 'This visit', ' ', `<svg class="trace" viewBox="${ISLE}" aria-hidden="true"><image href="/island/heights.svg" x="-640" y="-640" width="1280" height="1280"/><path d="${data.coast}" stroke-width="1.5"/><path class="road" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/><path class="own" stroke-width="2.2"/><circle class="here" r="8"/></svg><button type="button" class="word foot" data-keep><span>Keep this page</span></button>`),
+    leaf('way', 'This visit', ' ', `<svg class="trace" viewBox="${ISLE}" aria-hidden="true"><image href="/island/heights.svg" x="-640" y="-640" width="1280" height="1280"/><path d="${data.coast}" stroke-width="1.5"/><path class="road" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/><path class="own" stroke-width="2.2"/><circle class="here" r="8"/></svg><div class="keepsake"><button type="button" class="word" data-keep><span>Keep this page</span></button><button type="button" data-include aria-pressed="false" hidden>Include signature</button></div>`),
     leaf('remarks', 'Remarks', 'Valid for one island. The next one is still being drawn.', `<ul class="remarks"></ul><div class="next-one" aria-hidden="true">${picture({ box: [0, 0, data.next.w, data.next.h], svg: `<rect x="1.5" y="1.5" width="301" height="185" stroke-width="1.6" stroke-dasharray="7 6"/><path transform="scale(.5)" d="${data.next.lines}" stroke-width="2.2"/><path d="${onLine('THE NEXT ISLAND', { x: 152, y: 168, size: 11, apart: .42 })}" stroke-width="1.3"/>` })}</div><button type="button" class="word foot" data-tear><span>Tear out the pages</span></button>`),
   );
   const [holds, laps, medals, way, remarks] = ['holder', 'laps', 'medal', 'way', 'remarks'].map(id => sheets.querySelector(`[data-leaf="${id}"]`)), find = (page, selector) => page.querySelector(selector);
   find(way, '.road').setAttribute('d', `M${road.map(p => p.map(v => v * 2).join(' ')).join('L')}`);
-  cover.innerHTML = `<svg viewBox="${ISLE}"><path d="${data.coast}" stroke-width="1.6"/></svg>Passport`;
-
-  const wipe = find(holds, '[data-wipe]'), pad = makePad(find(holds, '.pad'), {
+  cover.innerHTML = `${seal(data.coast)}Passport`;
+  const include = find(way, '[data-include]'), wipe = find(holds, '[data-wipe]'), pad = makePad(find(holds, '.pad'), {
     draw: d => { find(holds, '.pad path').setAttribute('d', d); },
     signed(text) { holder.sign(text); signs(); },
   });
 
   /** Whoever has signed needs no hint any more, but may want to begin again. */
-  function signs() { const { signature } = holder; wipe.hidden = !signature; find(holds, '.below span').hidden = !!signature; }
-  /** Everything that somebody has got, on its page. What nobody has seen there yet is still dry. */
+  function signs() {
+    const { signature } = holder;
+    wipe.hidden = include.hidden = !signature;
+    include.setAttribute('aria-pressed', 'false');
+    find(holds, '.below span').hidden = !!signature;
+  }
+  include.addEventListener('click', () => include.setAttribute('aria-pressed', String(include.getAttribute('aria-pressed') !== 'true')));
+  /** A pale, undated outline in the position of a future stamp. */
+  const stock = new Map();
+  function mount(id, stamp, date) {
+    const page = leaves.find(({ stamps }) => id in stamps);
+    const { wide, tall } = page.stamps[id], off = byRoad.get(id);
+    const scale = off?.frame ? stamp.box[2] / 96 : 1; // a name below its frame can be wider
+    const [x, y, size] = wide, [a, b, width] = tall;
+    const turn = (places.get(id) ?? off).turn;
+    const item = make(`<li class="${date ? 'stamp' : 'impression'}" style="--wide-x:${x};--wide-y:${y};--wide-w:${size * scale};--tall-x:${a};--tall-y:${b};--tall-w:${width * scale};--turn:${turn}deg;--worn:${-(x * 7 % 383)}px ${-(y * 5 % 379)}px">${picture(stamp)}</li>`);
+    if (date) {
+      const label = make('<span class="sr-only"></span>');
+      label.textContent = `${off?.name ?? places.get(id).place}, ${inWords(date)}`;
+      item.append(label);
+    } else item.setAttribute('aria-hidden', 'true');
+    sheets.querySelector(`[data-leaf="${page.id}"] .stage`).append(item);
+    return item;
+  }
+  for (const [id, place] of places) stock.set(id, mount(id, impression(place)));
+
+  /** Only a genuinely visited place receives a date and the sound of the press. */
   function fill() {
     const got = passport.all();
     for (const { id, day } of got) {
       if (pressed.has(id)) continue;
-      const on = leaves.find(({ stamps }) => id in stamps), { wide, tall } = on.stamps[id], place = places.get(id), off = byRoad.get(id), turn = (place ?? off).turn;
-      const share = (stamp, wideness) => +(wideness * (off?.frame ? stamp.box[2] / 96 : 1)).toFixed(1), stamp = place ? large(place, place.place, day) : small(off, day);          // the name below a small one may be wider than its frame
-      const item = make(`<li class="stamp" style="--wide-x:${wide[0]};--wide-y:${wide[1]};--wide-w:${share(stamp, wide[2])};--tall-x:${tall[0]};--tall-y:${tall[1]};--tall-w:${share(stamp, tall[2])};--turn:${turn}deg;--worn:${-(wide[0] * 7 % 383)}px ${-(wide[1] * 5 % 379)}px">${picture(stamp)}<span class="sr-only">${place ? place.place : off.name}, ${inWords(day)}</span></li>`);
+      const place = places.get(id), off = byRoad.get(id);
+      if (!place && !off) continue;
+      const item = mount(id, place ? large(place, place.place, day) : small(off, day), day);
       item.toggleAttribute('data-dry', !holder.knows(id));
-      sheets.querySelector(`[data-leaf="${on.id}"] .stage`).append(item);
       pressed.set(id, item);
     }
+    for (const [id, item] of stock) item.hidden = pressed.has(id) && !pressed.get(id).hasAttribute('data-dry');
     const { laps: ran } = holder;
     if (ran && !find(medals, '.stamp')) {
       for (const page of [medals, laps]) find(page, '.stage').append(make(`<div class="stamp" style="--wide-x:300;--wide-y:210;--wide-w:380;--tall-x:171;--tall-y:262;--tall-w:290;--turn:-5deg;--worn:-120px -60px">${picture(medal(ran))}</div>`));
@@ -78,7 +103,7 @@ export function makeBook(hud, { reduced, trip, tell }) {
   /** The last pages are written anew each time: they tell what has happened up to now. */
   function write() {
     const facts = trip() ?? {}, { lines, words } = journeyOf(facts, road), last = lines.at(-1)?.at(-1), title = find(way, 'h2'), here = find(way, '.here');
-    title.textContent = words ?? '';
+    title.textContent = words ?? 'Your route so far';
     find(way, '.own').setAttribute('d', lines.map(line => `M${line.map(p => p.map(v => (v * 2).toFixed(1)).join(' ')).join('L')}`).join(''));
     here.toggleAttribute('hidden', !last);
     if (last) { here.setAttribute('cx', last[0] * 2); here.setAttribute('cy', last[1] * 2); }
@@ -106,6 +131,7 @@ export function makeBook(hud, { reduced, trip, tell }) {
   function land(view, wait) {
     const fresh = [...pressed].filter(([, item]) => item.hasAttribute('data-dry') && view.includes(item.closest('.leaf').dataset.leaf));
     fresh.forEach(([id, item], i) => later(() => {
+      if (stock.has(id)) stock.get(id).hidden = true;
       item.removeAttribute('data-dry');
       if (!reduced) item.classList.add('lands');
       holder.saw(id);
@@ -116,7 +142,10 @@ export function makeBook(hud, { reduced, trip, tell }) {
   function lay(view, wait = FIRST) {
     const all = views(), at = all.findIndex(([id]) => id === view[0]);
     hush();
+    // An early page turn cancels the cover timer. Dismiss the cover as well.
+    if (wait === FIRST) cover.hidden = true;
     [now] = view;
+    find(book, '[data-folio]').textContent = `${at + 1} / ${all.length}`;
     for (const page of sheets.children) { page.hidden = !view.includes(page.dataset.leaf); page.classList.toggle('right', page.dataset.leaf === view[1]); page.scrollTop = 0; }
     arrows.forEach((arrow, i) => arrow.setAttribute('aria-disabled', at === [0, all.length - 1][i]));
     said.textContent = [...sheets.children].filter(({ hidden }) => !hidden).map(page => [...page.querySelectorAll('header:not(.blank) > *, .stamp .sr-only')].map(({ textContent }) => textContent.replace(/\.?$/, '.')).join(' ')).join(' ');
@@ -145,7 +174,7 @@ export function makeBook(hud, { reduced, trip, tell }) {
   wipe.addEventListener('click', () => { holder.sign(''); pad.set(''); signs(); });
   find(way, '[data-keep]').addEventListener('click', async () => {
     const { keep } = await import('./keepsake.js'), { lines, words } = journeyOf(trip(), road), last = passport.all().filter(({ kind }) => kind === 'place').slice(-2);
-    await keep({ data, lines, words, signature: holder.signature, stamps: last.map(({ id, day }) => ({ ...large(places.get(id), places.get(id).place, day), turn: places.get(id).turn })) });
+    await keep({ data, lines, words, signature: include.getAttribute('aria-pressed') === 'true' ? holder.signature : '', stamps: last.map(({ id, day }) => ({ ...large(places.get(id), places.get(id).place, day), turn: places.get(id).turn })) });
   });
   for (const arrow of arrows) arrow.addEventListener('click', () => { if (arrow.getAttribute('aria-disabled') !== 'true') turn(+arrow.dataset.turn); });
   upright.addEventListener('change', () => { if (isOpen) lay(viewOf(now)); });

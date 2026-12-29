@@ -6,10 +6,19 @@ import Dial from "./Dial.astro";
 <section class="passport stationery" id="passport" role="dialog" aria-modal="true" aria-label="Passport" tabindex="-1" hidden>
   <div class="sheets"></div>
   <p class="sr-only" role="status"></p>
-  <div class="words">
-    <button type="button" class="word" data-paper="map"><span>Map</span></button>
-    <button type="button" class="word" data-turn="-1"><span>Previous</span></button>
-    <button type="button" class="word" data-turn="1"><span>Next</span></button>
+  <div class="binding">
+    <button type="button" data-paper="map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6 3V5"/></svg>Map
+    </button>
+    <div class="turns">
+      <button type="button" data-turn="-1" aria-label="Previous page" title="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>
+      </button>
+      <span data-folio></span>
+      <button type="button" data-turn="1" aria-label="Next page" title="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5l7 7-7 7"/></svg>
+      </button>
+    </div>
   </div>
   <Dial word="Drive on" small data-close="map" aria-label="Drive on, close the passport" />
   <div class="cover" aria-hidden="true" hidden></div>

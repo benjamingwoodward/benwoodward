@@ -31,8 +31,6 @@ function lettered({ name, years }, [side, x = 0, y = 0], size) {
   return `<svg class="label" data-side="${side}" viewBox="0 0 ${wide.toFixed(1)} ${size}" style="--name:${(wide / EM).toFixed(3)}em;height:${size / EM}em;--x:${x / EM}em;--y:${y / EM}em">${lines.join('')}</svg>`;
 }
 
-const isOver = () => passport.has(story.at(-1).id);         // has somebody been at the end of the road?
-
 /** line: how far the car is, see line.js. early(event) says that a press does not count yet, see hud.js. */
 export function makeMap(hud, { line, early } = {}) {
   const chart = hud.querySelector('.chart'), island = chart.querySelector('.island'), tale = chart.querySelector('.tale'), beside = chart.querySelector('.beside');
@@ -79,31 +77,43 @@ export function makeMap(hud, { line, early } = {}) {
   }
   /** Everything that stands at a place is inked when it has its stamp, and the places that have been found come onto the map. */
   function ink() {
-    const list = finds.filter(({ id }) => passport.has(id) || isOver());
+    const stamped = new Set(passport.all().map(stamp => stamp.id));
+    const lastPage = stamped.has(story.at(-1).id);
+    const list = finds.filter(({ id }) => stamped.has(id) || lastPage);
+    // If the visitor starts a fresh passport, also clear the map and its
+    // keyboard shortcuts. The route actually driven stays on the paper.
+    for (const id of inked) if (!stamped.has(id)) inked.delete(id);
+    for (const button of [...beside.children]) if (!stamped.has(button.dataset.jump)) button.remove();
     for (const { sheet, points, view, box, tall } of plans) {
+      for (const marker of sheet.querySelectorAll('[data-find]')) {
+        if (lastPage || stamped.has(marker.dataset.find)) continue;
+        const index = points.indexOf(marker);
+        if (index >= 0) points.splice(index, 1);
+        marker.remove();
+      }
       for (const point of points) {
         const { jump: id } = point.dataset, place = known.get(id);
         if (!point.firstChild) point.innerHTML = lettered(place, tall ? ['above'] : SIDES[id] ?? ['right'], place.at ? LETTER.find : LETTER.place);
-        point.classList.toggle('reached', passport.has(id));
+        point.classList.toggle('reached', stamped.has(id));
       }
       for (const { id, at: [x, y, z] } of list) {
-        if (sheet.querySelector(`[data-find="${id}"]`)?.hasAttribute('data-jump') === passport.has(id)) continue;
+        if (sheet.querySelector(`[data-find="${id}"]`)?.hasAttribute('data-jump') === stamped.has(id)) continue;
         sheet.querySelector(`[data-find="${id}"]`)?.remove();
-        const point = document.createElement(passport.has(id) ? 'button' : 'i'), [a, b] = onPaper([x, y, z], view);
-        point.className = passport.has(id) ? 'point reached find' : 'cross';
+        const point = document.createElement(stamped.has(id) ? 'button' : 'i'), [a, b] = onPaper([x, y, z], view);
+        point.className = stamped.has(id) ? 'point reached find' : 'cross';
         point.dataset.find = id;
         point.dataset.at = `${(a * 10 - box.x) / box.width} ${(b * 10 - box.y) / box.height}`;
-        if (passport.has(id)) { Object.assign(point, { type: 'button', tabIndex: -1, innerHTML: lettered(known.get(id), tall ? ['above'] : SIDES[id] ?? ['right'], LETTER.find) }); point.dataset.jump = id; points.push(point); }
+        if (stamped.has(id)) { Object.assign(point, { type: 'button', tabIndex: -1, innerHTML: lettered(known.get(id), tall ? ['above'] : SIDES[id] ?? ['right'], LETTER.find) }); point.dataset.jump = id; points.push(point); }
         sheet.querySelector('.here').before(point);
       }
       for (const place of sheet.querySelectorAll('[data-place]')) {
-        const id = place.dataset.place, has = passport.has(id);
+        const id = place.dataset.place, has = stamped.has(id);
         place.toggleAttribute('data-inked', has);
         place.toggleAttribute('data-fresh', has && !inked.has(id));
       }
     }
     // for everybody who hears the map, or goes through it with the keys
-    for (const { id, name } of finds) if (passport.has(id) && !beside.querySelector(`[data-jump="${id}"]`)) beside.insertAdjacentHTML('beforeend', `<button type="button" data-jump="${id}">${name}</button> `);
+    for (const { id, name } of finds) if (stamped.has(id) && !beside.querySelector(`[data-jump="${id}"]`)) beside.insertAdjacentHTML('beforeend', `<button type="button" data-jump="${id}">${name}</button> `);
   }
   /** Where a point is on its sheet, in hundredths. */
   const spotOf = ({ style }) => [parseFloat(style.left), parseFloat(style.top)];
