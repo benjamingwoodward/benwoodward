@@ -4,11 +4,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { CatmullRomCurve3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { CatmullRomCurve3, DoubleSide, Frustum, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { frontages } from '../art/frontages.mjs';
 import { chapters } from '../src/data/chapters.ts';
 import { checkTrip } from '../src/lib/trip.ts';
 import { pointsOf, toText } from '../src/lib/way.ts';
+import { lighten } from '../src/world/afar.js';
 import { acre } from '../src/world/countryside/acre.js';
 import { andes } from '../src/world/countryside/andes.js';
 import { easternDetails } from '../src/world/countryside/eastern-details.js';
@@ -76,6 +77,46 @@ test('Porvoo has the same half-metre samples, chapel lane, river lane and ground
       grid.push(heights[i], covered[i]);
     }
   assert.equal(digest(grid), 'a780d2f1f4a03651e260f08eb1ba847ec9c89a87e32db2d964659bc0efae1318');
+});
+
+test('Finer phone bounds in Porvoo skip only triangles wholly outside the frame', () => {
+  const entry = places.ch_snowtown, { file, pieces } = entry.big;
+  const raw = unpackPieces(gunzipSync(world(file.split('?')[0])), pieces, entry.step);
+  const models = phone => {
+    const arrays = raw.map((part, i) => lighten({ ...part, index: part.index.slice() }, [], entry.nodes.static.big.includes(i), phone));
+    return addPieces(makePlace('ch_snowtown', entry, { info, height }), 'big', arrays).filter(m => m.name === 'static');
+  };
+  const phone = models(true), desktop = models(false);
+  const camera = new PerspectiveCamera(64, 390 / 844, .3, 2200), picture = new Frustum(), corner = new Vector3();
+  const span = (mesh, rise, rough = false) => {
+    mesh.material.uniforms = { uRise: { value: rise } };
+    camera.userData.rough = rough;
+    mesh.onBeforeRender(null, null, camera);
+    return { ...mesh.geometry.drawRange };
+  };
+  let skipped = 0;
+  for (const [k, mesh] of phone.entries()) {
+    const { index, attributes: { position } } = mesh.geometry;
+    assert.deepEqual(index.array, desktop[k].geometry.index.array);
+    for (const s of [1120, 1240, 1250, 1260, 1270, 1280, 1300]) {
+      const p = road.at(s - 10), q = road.at(s);
+      camera.position.set(p.x, p.y + 3.85, p.z);
+      camera.lookAt(q.x, q.y + 1.25, q.z);
+      camera.updateMatrixWorld();
+      picture.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const base = span(desktop[k], 99), fine = span(mesh, 99);
+      assert.deepEqual(span(mesh, 1), base, 'rising map');
+      assert.deepEqual(span(mesh, 99, true), base, 'mirror');
+      assert.ok(!fine.count || (fine.start >= base.start && fine.start + fine.count <= base.start + base.count));
+      for (let i = base.start; i < base.start + base.count; i += 3) {
+        if (i >= fine.start && i < fine.start + fine.count) continue;
+        const outside = plane => [0, 1, 2].every(j => plane.distanceToPoint(corner.fromBufferAttribute(position, index.getX(i + j))) < 0);
+        assert.ok(picture.planes.some(outside), `Visible triangle lost at ${s} m`);
+        skipped++;
+      }
+    }
+  }
+  assert.ok(skipped > 0);
 });
 
 test('Both wheel tracks stay at road level beside the harbour and on both sides of the workshop wall', () => {

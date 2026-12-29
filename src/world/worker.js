@@ -47,7 +47,7 @@ export async function work({ url, land, info, places, phone, pieces, step, facts
   prepareScenery(shapes, facts);
   if (paint) return painter.paintPart(shapes, facts, island);
   const drawn = shapes.map((shape, i) => ({ ...shape, ...painter.drawPiece(shape, facts[i], again) }));
-  return [...light ? drawn.map((piece, i) => lighten(piece, light, facts[i].node === 'static')) : drawn, ...join ? [joinPieces(drawn, facts, join)] : []];
+  return [...light ? drawn.map((piece, i) => lighten(piece, light, facts[i].node === 'static', facts[i].phone)) : drawn, ...join ? [joinPieces(drawn, facts, join)] : []];
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {

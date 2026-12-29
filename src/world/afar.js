@@ -88,7 +88,7 @@ const SLICES = 8, THICK = 1500, STEPS = 1024;          // a list with so many tr
  * Sorts a list of triangles from one end of the shape to the other and cuts it into slices with as many triangles each. A shape can be as large as half a village, and the car stands in
  * the middle of it. So the slices beside the picture can be left out. Returns nothing, or { starts, boxes }: where each slice begins, and between which corners it lies, six numbers each.
  */
-function slice(index, position) {
+function slice(index, position, phone) {
   const many = index.length / 3, low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   if (many < THICK) return null;
   for (let i = 0; i < index.length; i++) for (let k = 0; k < 3; k++) { const v = position[index[i] * 3 + k]; if (v < low[k]) low[k] = v; if (v > high[k]) high[k] = v; }
@@ -101,19 +101,33 @@ function slice(index, position) {
   for (let i = 0; i < STEPS; i++) from[i + 1] += from[i];
   for (let t = 0; t < many; t++) { const to = from[steps[t]]++ * 3; for (let c = 0; c < 3; c++) sorted[to + c] = index[t * 3 + c]; }
   index.set(sorted);
-  const starts = Array.from({ length: SLICES + 1 }, (_, i) => Math.round(many * i / SLICES) * 3), boxes = new Float32Array(SLICES * 6);
-  for (let s = 0; s < SLICES; s++) {
-    const box = boxes.subarray(s * 6, s * 6 + 6).fill(Infinity, 0, 3).fill(-Infinity, 3);
-    for (let i = starts[s]; i < starts[s + 1]; i++) for (let c = 0; c < 3; c++) { const v = position[index[i] * 3 + c]; if (v < box[c]) box[c] = v; if (v > box[c + 3]) box[c + 3] = v; }
+  function bounds(n, finer) {
+    const starts = Array.from({ length: n + 1 }, (_, i) => Math.round(many * i / n) * 3), boxes = new Float32Array(n * 6);
+    for (let s = 0; s < n; s++) {
+      const box = boxes.subarray(s * 6, s * 6 + 6).fill(Infinity, 0, 3).fill(-Infinity, 3);
+      if (finer) {
+        // Combine four consecutive boxes instead of reading every corner twice.
+        for (let i = 4 * s; i < 4 * (s + 1); i++) for (let c = 0; c < 3; c++) {
+          box[c] = Math.min(box[c], finer.boxes[i * 6 + c]);
+          box[c + 3] = Math.max(box[c + 3], finer.boxes[i * 6 + c + 3]);
+        }
+      } else {
+        for (let i = starts[s]; i < starts[s + 1]; i++) for (let c = 0; c < 3; c++) { const v = position[index[i] * 3 + c]; if (v < box[c]) box[c] = v; if (v > box[c + 3]) box[c + 3] = v; }
+      }
+    }
+    return { starts, boxes, finer };
   }
-  return { starts, boxes };
+  // On a narrow screen a whole street can stand beside the picture.
+  // If even a single slice is large, keep finer bounds on the same indices.
+  const finer = phone && many >= SLICES * THICK ? bounds(SLICES * 4) : undefined;
+  return bounds(SLICES, finer);
 }
 
 /** The same piece with shorter lists of triangles behind the first one, one for each of these cells. `lists` is how many numbers each of them has. still: it never moves, so its lists come in slices. */
-export function lighten(piece, cells, still) {
+export function lighten(piece, cells, still, phone = false) {
   const lists = [piece.index];
   for (const cell of cells) lists.push(thin({ index: lists.at(-1) }, twinsOf(piece, cell, { letters: LETTERS })).index);
-  const slices = still ? lists.map(list => slice(list, piece.position)) : null;
+  const slices = still ? lists.map(list => slice(list, piece.position, phone)) : null;
   const lengths = lists.map(({ length }) => length), index = new piece.index.constructor(lengths.reduce((sum, n) => sum + n));
   let at = 0;
   for (const list of lists) { index.set(list, at); at += list.length; }

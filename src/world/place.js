@@ -179,7 +179,11 @@ function drawIfSeen(renderer, scene, camera) {
   drawRange.start = from;
   drawRange.count = picture.intersectsBox(around.copy(boundingBox).applyMatrix4(this.matrixWorld)) ? Math.round(count * ink / 3) * 3 : 0;
   if (!cut || !drawRange.count) return;
-  const { starts, boxes } = cut, outside = i => { around.min.fromArray(boxes, i * 6); around.max.fromArray(boxes, i * 6 + 3); return !picture.intersectsBox(around); };
+  // Only refine the main view once the models have risen to their final
+  // heights. Mirrors and the light's cameras keep the original bounds.
+  const refine = cut.finer && camera.isPerspectiveCamera && !camera.userData.rough && this.material.uniforms?.uRise?.value > 9;
+  const { starts, boxes } = refine ? cut.finer : cut;
+  const outside = i => { around.min.fromArray(boxes, i * 6); around.max.fromArray(boxes, i * 6 + 3); return !picture.intersectsBox(around); };
   let first = 0, end = starts.length - 1;
   while (first < end && outside(first)) first++;
   while (end > first && outside(end - 1)) end--;
