@@ -29,6 +29,8 @@ export function sources(info) {
     // The same wind moves through spruce on either side of the snow
     // line and the higher stands on the climb to the observatory.
     pines: [
+      at(981, -10, 57, .83), at(1032, 10, 59, .93),
+      at(1090, -9, 54, .75), at(1151, 10, 51),
       at(1391, -9, 115, .55), at(2560, -10, 136, .36),
       at(2920, 9, 123, .47), at(3100, -8, 122, .44),
       at(3408, 11, 123, .35), at(3573, -12, 149, .5), at(3720, -10, 118, .54),
@@ -69,14 +71,18 @@ export function levels(points, ear, { coast, seaSide, winter, night, sheltered, 
   const sea = Math.max(afloat, falloff(coast, 5, 32)) * (1 - winter);
   const open = (1 - .6 * far) * (1 - .65 * rain);
   const inland = (1 - afloat) * open;
+  // A little still air carries through the snowy streets. Only the wind
+  // in the trees has a bearing, and it recedes as the roofs close in.
+  const snow = .54 * winter;
+  const needles = pines * (1 - snow);
   // Pair each gain with its position in the stereo field. Weather surrounds
   // the listener. The falls and the nearest windows have distinct bearings.
   const mix = {
     shore: [.22 * sea * open, .54 * seaSide],
     grove: [.365 * trees * inland * (1 - .55 * sea) * (1 - .62 * flow) * (1 - winter) * (1 - .96 * night) * (1 - .75 * people), .38 * leaves],
-    snow: [.34 * Math.max(winter, pines) * inland * sheltered, .23 * ridge * (1 - winter)],
+    snow: [.34 * (snow + needles) * inland * sheltered * (1 - .32 * people), .23 * ridge * needles],
     rain: [.32 * rain * (1 - .64 * far), 0],
-    falls: [.52 * flow * inland, .66 * bank],
+    falls: [.465 * flow * inland, .66 * bank],
     town: [.27 * people * inland, .55 * street],
   };
   const power = Math.hypot(...beds.map(name => mix[name][0]));
@@ -115,7 +121,9 @@ export class Ambience {
       const local = name !== 'rain' && name !== 'snow';
       let out = desk.ambience;
       if (local) {
-        const filter = desk.filter({ type: 'lowpass', frequency: 1300, Q: .5 });
+        // The spring is down in a ravine. Keep the splash behind the
+        // bank, even beside the falls. Web Audio takes lowpass Q in dB.
+        const filter = desk.filter({ type: 'lowpass', frequency: 1300, Q: name === 'falls' ? -3 : .5 });
         filter.connect(out);
         this.filters[name] = out = filter;
       }
@@ -159,7 +167,10 @@ export class Ambience {
     for (const name of beds) {
       const [volume, pan] = mix[name];
       const filter = this.filters[name];
-      if (filter && volume) this.desk.ease(filter.frequency, 1000 + 12600 * volume, .36);
+      if (filter && volume) {
+        const reach = name === 'falls' ? 1800 : 12600;
+        this.desk.ease(filter.frequency, 1000 + reach * volume, .36);
+      }
       this.loops[name].set(volume, 1, pan);
     }
     // Fetch during the build-up of the storm, before the first drops.

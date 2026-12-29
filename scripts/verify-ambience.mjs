@@ -37,6 +37,22 @@ test('Ambient layers use continuous recordings and the station board only turns 
   assert.equal(make('departures', true).loop, false);
 });
 
+test('Wind follows the trees and the frozen forest has no breaking surf', () => {
+  const pine = at(1151).snow;
+  assert.ok(pine[0] > 1.5 * at(1261).snow[0]);
+  const ear = road.at(1151);
+  assert.ok(pine[1] * at(1151, {}, { ...ear, yaw: ear.yaw + Math.PI }).snow[1] < 0);
+  const around = new Around({ now: 1, shelf: { get() {} }, filter: () => ({ connect() {} }), ease() {} }, null, info);
+  const water = {};
+  for (const [name, loop] of Object.entries(around.water)) loop.set = gain => { water[name] = gain; };
+  around.ear = road.at(1175);
+  around.listen({ s: 1175, winter: 1, night: 0 });
+  assert.equal(water.sea, 0);
+  assert.equal(water.surf, 0);
+  assert.ok(water.river < .02);
+  assert.ok(!around.things.some(source => source.also?.[0] === 'file'));
+});
+
 test('The opening flight leaves close-up recordings unloaded until touchdown', () => {
   const field = new Ambience({ filter: () => ({ connect() {}, frequency: {} }), ease() {} });
   field.points = points;

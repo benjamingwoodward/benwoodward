@@ -40,7 +40,7 @@ const steady = context => ({ context, runs: true, wake() {}, sleep() {}, close()
  *                       and if somebody knows better than the road: night, winter (0 to 1), wind. afloat: 1 while the sea carries the car
  *   film(t, camera)     before update(), in every picture of the film of the first flight. t: its seconds so far. Whoever stops calling it has ended the film
  *   play(name, { volume, pitch, pan, at, amount })   volume and pitch: 1 is as it was meant. at: a point { x, y, z } it is heard from, for what happens on
- *                       the island. pan: -1 left to 1 right, for the rest. amount: 0 to 1, for draw and paint. The names are listed under `sounds`
+ *                       the island. pan: -1 left to 1 right, for the rest. amount: 0 to 1, for draw. The names are listed under `sounds`
  *   hush(yes, soft)     draw the surroundings back for a quiet moment. soft is the fade in seconds.
  *   still(place, yes)   the machines of this place do not run yet, or they do
  *   shelter(share)      so much of the wind is still heard, 0 to 1
@@ -112,7 +112,6 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
   const sounds = {
     ...Object.fromEntries(touch),
     draw: ({ amount }) => paint.draw(amount),
-    paint: ({ amount }) => paint.paint(amount),
     dawn: () => paint.dawn(),
     horn: () => (lowered ? spots.play('hushed') : ride.horn()),
   };
@@ -153,6 +152,9 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       const [ex, ey, ez] = where.subject ?? [x, y, z];
       const ear = scene?.ear ?? { x: ex, y: ey, z: ez, yaw: where.yaw ?? yaw };
       const distance = where.subject ? where.subjectFar : far;
+      // The car retains its exact driving speed while a reader looks back.
+      // Let the motion sounds settle, leaving the landscape audible.
+      desk.pauseCar(!!where.paused);
       ride.update(dt, car, scene?.car ?? far);
       around.update(dt, ear, { s, airborne: !!scene?.ear, far: scene?.far ?? distance, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
       spots.update(dt);

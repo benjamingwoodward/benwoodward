@@ -19,7 +19,6 @@ import { passport } from './passport.js';
 import { makeTouch } from './touch.js';
 
 const SPOT = 7, PAINTED = 38;                          // meters around the car that are painted before anybody drives, and around each ring where the visitor was
-const TOUCH = 12;                                      // meters of new road between two sounds of the brush
 const PATIENCE = 60000, HURRY = 4000;                  // milliseconds that the drawing of the page waits for what is still loading: usually, as long as somebody looks at it, and once somebody wants to drive
 const DRIVE = /^(Arrow\w+|Key[WASD])$/;                // the keys that drive
 const BEGIN = { island: /^(Arrow\w+|Key[WASD]|PageDown)$/, end: /^(Arrow(Up|Left|Right)|Key[WAD])$/ };                   // and those that begin the drive. On the first screen whatever somebody does means that, also what usually scrolls
@@ -61,7 +60,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   let alone = false;                                   // the car drives by itself, or will as soon as it has landed
   let flown = false, greeted = 0;                      // the camera has come down to the car once in this visit; how many of the first words have been said
   let clear = false, finished = null, earned = false;  // nothing covers the island any more; it is painted all over (null: nowhere); it has been once, and then it stays like that for the rest of the visit
-  let newest = 0, playing = false;                     // the last road meter with a sound of the brush; something can be heard
+  let playing = false;
   let ended = false;                                   // the ending has been there
   let sense = 1, turned = 0;                           // -1 while the front wheels turn the other way than the hands, see toWheels, and how far the hands were turned last
   let wide = 0, tall = 0, fits = 0;                    // the size of the window, and for how many seconds more it counts as new
@@ -372,10 +371,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   for (const button of ['drive', 'auto', 'skip', 'read', 'jump']) hud.on(button, () => sound.play('button'));
 
   tale.on('enter', id => passport.stamp(id));
-  tale.on('first', id => {
-    hud.stamp(id);
-    sound.play('paint', { amount: 1 });
-  });
+  tale.on('first', id => hud.stamp(id));
 
   input.on('go', () => {
     if (movie.playing || movie.choosing) movie.takeWheel();
@@ -508,17 +504,14 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
       if (clear && finished === null && island.look.rise.stands) paint();
-      if (!finished && !inAir() && island.look.rise.stands) {
-        island.paint();
-        if (at.s > newest + TOUCH) { newest = at.s; sound.play('paint', { amount: .3 }); }
-      }
+      if (!finished && !inAir() && island.look.rise.stands) island.paint();
 
       touch.update(dt, reading ? null : state);
       if (state === 'fly' && chase.flying?.key) sound.film(chase.flying.t, camera, chase.flying.key.id);
       const subject = view?.pose?.look, m = camera.matrixWorld.elements;
       const away = d => share((d - NEAR) / (FAR - NEAR));
       sound.update(dt, car, Object.assign(where, {
-        s: at.s, flightS: film?.scene?.s, afloat: +!!island.sea?.afloat,
+        s: at.s, flightS: film?.scene?.s, afloat: +!!island.sea?.afloat, paused: movie.paused,
         yaw: Math.atan2(-m[2], m[0]), far: away(camera.position.distanceTo(car)), subject,
         subjectFar: subject && away(Math.hypot(m[12] - subject[0], m[13] - subject[1], m[14] - subject[2])),
       }));

@@ -7,8 +7,7 @@ import { FIRES, PACES } from './wheels.js';
 const IDLE = FIRES[0];                                 // firings per second while it stands: a low D
 const GEARS = [27, 15.5, 10.8, 8.3];                   // firings per meter of road
 const SHIFT = [3.6, 6.4, 9.4];                         // m/s at which it takes the next gear with full gas. With a light foot it does so earlier
-const SCALE = [-31, -29, -27, -24, -22, -19, -17, -15, -12, -10, -7, -5, -3].map(step => 220 * 2 ** (step / 12));          // D E F# A B, the notes the engine may settle on
-const ENGINE = .30, TIRES = .16;                       // how loud they are at a normal pace
+const ENGINE = .24, TIRES = .135;                      // how loud they are at a normal pace
 
 /** Which recording a surface uses, how loud it is, and how fast it is played at 9 m/s. */
 const SURFACES = {
@@ -31,13 +30,13 @@ const board = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math
 export class Ride {
   constructor(desk) {
     this.desk = desk;
-    this.muffler = desk.filter({ type: 'lowpass', frequency: 250, Q: .6 });
+    this.muffler = desk.filter({ type: 'lowpass', frequency: 210, Q: -3 });
     this.muffler.connect(desk.car);
     this.motor = FIRES.map((_, i) => new Loop(desk, `motor:${i}`, this.muffler, { ease: .06, keep: true }));
     this.stones = PACES.map((_, i) => new Loop(desk, `cobble:${i}`, desk.car));
     this.tires = ['dirt', 'asphalt', 'grass', 'snow', 'deck', 'sand', 'ice', 'water'].map(name => new Loop(desk, name, desk.car, { hall: .04 }));
     this.scrape = new Loop(desk, 'scrape', desk.car, { hall: .05 });
-    Object.assign(this, { fires: IDLE, gear: 0, shifting: 0, steady: 0, lean: 0, habit: 0, speed: 0, way: 0, runs: 1, rests: false, springs: [0, 0, 0, 0], quiet: 0, clock: 0, honked: -1 });
+    Object.assign(this, { fires: IDLE, gear: 0, shifting: 0, load: 0, habit: 0, speed: 0, way: 0, runs: 1, rests: false, springs: [0, 0, 0, 0], quiet: 0, clock: 0, honked: -1 });
   }
 
   /** What it needs soon, the most important first. The rest is made when a wheel gets there. */
@@ -45,41 +44,39 @@ export class Ride {
     const some = (name, n) => Array.from({ length: n }, (_, i) => `${name}:${i}`);
     return [
       ...some('motor', FIRES.length), 'dirt', 'thump:0', 'thump:1', 'wood:0', 'stone:0', 'hop', 'horn', 'asphalt', 'scrape', 'splash', 'snow',
-      ...some('plank', 5), 'deck', ...some('cobble', PACES.length), 'powder', 'rustle:0', 'metal', 'parcel', 'cone', 'barrel',
+      ...some('plank', 5), 'deck', ...some('cobble', PACES.length), 'powder', 'rustle:0', 'brush:0', 'metal', 'parcel', 'cone', 'barrel',
     ];
   }
 
   /** car: see drive.js. far: 0 behind the car, 1 high above the island. */
   update(dt, car, far = 0) {
-    const v = Math.abs(car.speed), standing = v < .3, near = 1 - .75 * far, change = Math.abs(v - this.speed) / Math.max(dt, .001);
+    const v = Math.abs(car.speed), standing = v < .3, near = 1 - .75 * far, acceleration = (v - this.speed) / Math.max(dt, .001);
     this.speed = v;
-    this.habit = clamp(this.habit + (change < 1.2 ? dt / 12 : -dt / 2), 0, 1);                                // after a while of the same it steps back
+    this.habit = clamp(this.habit + (Math.abs(acceleration) < 1.2 ? dt / 12 : -dt / 2), 0, 1);               // after a while of the same it steps back
     this.runs = clamp(this.runs + (this.rests && standing && !car.throttle ? -dt / 1.2 : dt / .3), 0, 1);        // at a quiet place somebody turns the key, see rest in ../sound.js
-    this.engine(dt, car, v, near * mix(1, standing ? .6 : .72, this.habit) * this.runs);
+    this.engine(dt, car, v, near * mix(1, standing ? .6 : .72, this.habit) * this.runs, acceleration);
     this.roll(car, v, near * mix(1, .8, this.habit));
     if (!car.carried) { this.boards(dt, car, v, near); this.bounce(dt, car, near); }
   }
 
-  engine(dt, { throttle = 0, air = 0, carried }, v, near) {
+  engine(dt, { throttle = 0, air = 0, carried }, v, near, acceleration) {
     const foot = carried ? 0 : throttle, light = mix(.68, 1, foot);
+    // A held key also means cruising at the pace of the story. Let the
+    // exhaust open as the car gathers speed, then settle to a quiet hum.
+    const load = foot * mix(.16, 1, clamp(acceleration / 3.5, 0, 1));
+    this.load += (load - this.load) * (1 - Math.exp(-dt / (load > this.load ? .10 : .42)));
     if (this.shifting > 0) this.shifting -= dt;
     else if (this.gear < SHIFT.length && v > SHIFT[this.gear] * light) { this.gear++; this.shifting = .26; }
     else if (this.gear > 0 && v < SHIFT[this.gear - 1] * light * .72) { this.gear--; this.shifting = .16; }
-    let wanted = Math.max(IDLE, v * GEARS[this.gear]) * (1 + .28 * foot * Math.exp(-v / 2.5)) + (v < 2 ? foot * 16 : 0);
+    let wanted = Math.max(IDLE + 18 * this.load, v * GEARS[this.gear]);
     if (air > .12) wanted = Math.min(wanted * 1.35 + 20 * foot, 190);
     this.clock += dt;
     wanted *= 1 + .007 * Math.sin(this.clock * 2.3) * Math.sin(this.clock * .71 + 1);                         // no engine runs perfectly even
-    const before = this.fires;
-    this.fires += (wanted - before) * (1 - Math.exp(-dt * (this.shifting > 0 ? 9 : 5)));
-    this.steady = clamp(this.steady + (Math.abs(this.fires - before) / before < .06 * dt ? dt / 1.4 : -dt * 4), 0, 1);
-
-    // At a steady pace the engine leans over to the nearest note of the music, slowly enough that nobody notices.
-    const away = SCALE.map(note => Math.log2(note / this.fires)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a);
-    this.lean += (away * this.steady * .9 - this.lean) * (1 - Math.exp(-dt / .5));
-    const hum = this.fires * 2 ** this.lean;
-    const push = this.shifting > 0 ? .25 : foot, loud = ENGINE * near * mix(.62, 1, clamp(v / 8, 0, 1)) * mix(.78, 1.35, push);
-    this.desk.ease(this.muffler.frequency, (190 + 5.5 * hum ** .9) * mix(.8, 2.1, push), .09);
-    crossfade(this.motor, FIRES, hum, loud);
+    this.fires += (wanted - this.fires) * (1 - Math.exp(-dt * (this.shifting > 0 ? 9 : 5)));
+    const push = this.shifting > 0 ? Math.min(.25, this.load) : this.load;
+    const loud = ENGINE * near * mix(.62, 1, clamp(v / 8, 0, 1)) * mix(.78, 1.35, push);
+    this.desk.ease(this.muffler.frequency, (175 + 2.1 * this.fires) * mix(.84, 1.5, push), .09);
+    crossfade(this.motor, FIRES, this.fires, loud);
   }
 
   /** Four tires, each on its own ground. What is only under the right ones is heard on the right. */

@@ -7,14 +7,17 @@ import { blow, burst, cracks, ring, slide } from './tools.js';
 const arch = (t, much = 1) => Math.sin(Math.PI * clamp(t, 0, 1)) ** much;
 
 export const mountain = {
-  /** A sheet of rain on the trees, with individual drops on the near gravel. */
+  /** Rain in the canopy and a few closer drops falling from the branches. */
   downpour: loop(8, THIRD, 2, (sides, rate, roll) => {
-    const gust = t => .8 + .11 * Math.sin(t * TURN * 3) + .09 * Math.cos(t * TURN * 5);
+    const gust = t => .8 + .11 * Math.sin(t * TURN) + .09 * Math.cos(t * TURN * 3);
     for (const out of sides) {
-      blow(out, rate, roll, .65, t => 500 + 890 * gust(t), t => gust(t) * .48);
-      blow(out, rate, roll, .72, () => 3500, t => gust(t) * .12);
-      cracks(out, rate, roll, [740, 1250, 5300, .004, .014, .30, 2.4], gust);
-      cracks(out, rate, roll, [92, 320, 1150, .015, .032, .29, 2.7]);
+      blow(out, rate, roll, .7, t => 510 + 510 * gust(t), t => gust(t) * .48, 'low');
+      blow(out, rate, roll, 1, () => 1420, t => gust(t) * .085);
+      cracks(out, rate, roll, [92, 320, 1150, .015, .032, .24, 2.7]);
+      for (let drop = 0; drop < 80; drop++) {
+        const hz = mix(560, 1450, roll());
+        slide(out, rate, { at: 8 * roll(), from: hz, to: hz * 1.28, glide: .011, fade: .042, loud: .34 * roll() ** 2, loop: true });
+      }
     }
   }),
 

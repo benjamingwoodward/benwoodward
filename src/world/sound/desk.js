@@ -41,6 +41,13 @@ export class Desk {
     this.ease(this.depth.gain, mix(...DEPTH, night), 2);
   }
 
+  carPaused = false;
+  pauseCar(paused) {
+    if (this.carPaused === paused) return;
+    this.carPaused = paused;
+    this.ease(this.car.gain, paused ? 0 : GROUPS.car, .17);
+  }
+
   get now() { return this.context.currentTime; }
 
   /** A volume of its own that leads somewhere. */

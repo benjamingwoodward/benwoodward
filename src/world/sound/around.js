@@ -36,7 +36,7 @@ const OWLS = [[0, 0], [310, 0], [325, 1], [400, 1], [430, .3], [500, .3], [525, 
  * also: a single sound that comes from there now and then: [name, how many kinds, seconds between them from, to, how loud].
  */
 const SOURCES = [
-  { name: 'lathe', at: ['workshop'], near: 8, far: 40, loud: .10, also: ['file', 3, 4, 10, .10] },
+  { name: 'lathe', at: ['workshop'], near: 8, far: 40, loud: .10 },
   { name: 'belt', at: ['city', 'market'], near: 8, far: 42, loud: .15 },
   { name: 'fire', at: ['sauna', 'campfire'], near: 5, far: 32, loud: .19, also: ['snap', 5, .3, 2.4, .16] },
   { name: 'market', at: ['town'], near: 8, far: 48, loud: .17 },
@@ -44,8 +44,8 @@ const SOURCES = [
   { name: 'avenue', at: ['avenue', 'exchange'], near: 13, far: 74, loud: .15 },
   { name: 'ticker', at: ['exchange'], near: 6, far: 30, loud: .05 },
   { name: 'crane', at: ['crane'], near: 9, far: 46, loud: .055 },
-  { name: 'insects', at: ['texas', 'shed'], near: 26, far: 62, loud: .045 },
-  { name: 'insects', at: ['cove'], near: 10, far: 36, loud: .030 },
+  { name: 'insects', at: ['texas', 'shed'], near: 14, far: 46, loud: .020 },
+  { name: 'insects', at: ['cove'], near: 8, far: 25, loud: .014 },
   { name: 'sprinkler', at: ['sprinkler'], near: 5, far: 26, loud: .05 },
   { name: 'nods', at: ['pump'], near: 6, far: 34, loud: .11 },
   { name: 'room', at: ['hackathon'], near: 14, far: 58, loud: .15 },
@@ -169,15 +169,18 @@ export class Around {
     const [coast, seaSide] = this.shore(shores.sea), [channel, riverSide] = this.shore(shores.river);
     const [frozen] = this.shore(shores.ice);
     const below = Math.hypot(coast, 3 * Math.max(0, y - 1.5));                                    // from high up the waves are far away
-    const sea = airborne ? 0 : here('sea', .055 * fade(below, 9, 36));
+    // At the snow line the surf retreats with the recorded shoreline.
+    // A little water is still moving under the ice at the bridge.
+    const sea = airborne ? 0 : here('sea', .055 * fade(below, 9, 36)) * (1 - winter);
     this.ambience?.listen(this.ear, { coast: below, seaSide, far, airborne, winter, night, sheltered, afloat, storm });
     water.sea.set(sea, 1, seaSide * .6);
     water.surf.set(sea * .7, .81, seaSide * .6 - .3);                                             // the same waves once more, slower: together they take minutes to repeat
-    water.river.set(airborne ? 0 : .10 * fade(channel, 5, 26), 1, riverSide * .7);
+    water.river.set(airborne ? 0 : mix(.10, .018, winter) * fade(channel, 5, 26), mix(1, .78, winter), riverSide * .7);
 
     const gust = clamp(here('wind', wind) * sheltered * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
-    air.wind.set(.095 * gust, mix(.86, 1.12, gust / 1.4), .12 * Math.sin(s / 9));
-    air.leaves.set(airborne ? 0 : .023 * here('leaves', along(LEAVES, s) * (1 - winter)), .92, -.2 * Math.sin(s / 11));
+    air.wind.set((airborne ? .095 : mix(.072, .048, winter)) * gust, mix(.86, 1.12, gust / 1.4), .12 * Math.sin(s / 9));
+    const leaves = here('leaves', along(LEAVES, s)) * (1 - winter) * sheltered;
+    air.leaves.set(airborne ? 0 : .020 * leaves * (1 - .68 * far), .92, -.2 * Math.sin(s / 11));
     if (storm) {
       const { rain, age, second } = storm;
       if (!this.rain.source) desk.shelf.ask('downpour', 'thunder');
@@ -206,7 +209,7 @@ export class Around {
     for (const call of this.calls) call.much = here(call.name, call.where({ s, night, winter, coast: below, frozen }));
   }
 
-  /** A crack in the fire, a stroke of the file. */
+  /** A crack in the fire. */
   also(thing) {
     const [name, kinds, soon, late, loud] = thing.also;
     thing.wait = mix(soon, late, Math.random());

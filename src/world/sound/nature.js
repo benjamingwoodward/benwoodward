@@ -62,34 +62,36 @@ export const nature = {
     });
   }, true),
 
-  /** Wind: slow gusts over a steady stream, and a tone in it that rises with the force. */
+  /** Low air through the trees. Only the stronger gusts catch the tops. */
   wind: loop(16, QUARTER, 2, (sides, rate, roll) => {
     const gust = wander(roll, 2.5), small = wander(roll, 7);
     both(sides, out => {
       const own = wander(roll, 5), force = t => clamp(.55 + .26 * gust(t) + .10 * small(t) + .06 * own(t), .22, 1);
-      blow(out, rate, roll, 1.1, t => 210 + 260 * force(t), t => .6 * force(t) ** 1.4);
-      blow(out, rate, roll, 6, t => 400 + 190 * force(t) + 30 * own(t), t => .15 * force(t) ** 2.2);
-      blow(out, rate, roll, .6, () => 1300, t => .05 * force(t) ** 1.8);
-      blow(out, rate, roll, .7, () => 105, t => .4 * force(t), 'low');
+      blow(out, rate, roll, .8, t => 205 + 270 * force(t), t => .50 * force(t) ** 1.2, 'low');
+      blow(out, rate, roll, 1.5, t => 300 + 220 * force(t) + 30 * own(t), t => .24 * force(t) ** 2);
+      blow(out, rate, roll, .7, t => 610 + 430 * force(t), t => .12 * force(t) ** 2.8, 'low');
     });
   }, true),
 
-  /** Leaves and needles in moving air. */
+  /** A breeze reaches one side of the canopy a moment before the other.
+   * The small eddies only stir the leaves while the branches are moving. */
   leaves: loop(11, THIRD, 2, (sides, rate, roll) => {
     const gust = wander(roll, 3);
-    both(sides, out => {
-      const own = wander(roll, 10), force = t => clamp(.5 + .26 * gust(t) + .14 * own(t), .15, 1);
-      blow(out, rate, roll, .7, t => 850 + 700 * force(t), t => .2 * force(t) ** 1.6);
-      cracks(out, rate, roll, [700, 700, 2300, .003, .009, .20, 2.4], force);
+    both(sides, (out, ear) => {
+      const own = wander(roll, 8), eddy = wander(roll, 25);
+      const force = t => clamp(.62 + .23 * gust(t - ear * .035) + .07 * own(t), .18, 1);
+      blow(out, rate, roll, .75, t => 330 + 450 * force(t), force, 'low');
+      blow(out, rate, roll, 1.1, t => 710 + 320 * force(t), t => force(t) ** 2 * (.22 + .11 * eddy(t)));
     });
   }, true),
 
-  /** A tree is shaken once: its leaves swish to and fro a few times, and come to rest. */
-  rustle: hit(.8, HALF, .5, (out, rate, roll) => {
-    const shakes = [0, .12, .23, .36, .51].map((at, i) => [at * mix(.88, 1.12, roll()), .64 ** i * mix(.8, 1.2, roll())]);                // seconds, how strong
-    const swish = x => x > 0 ? x * Math.exp(1 - x) : 0, force = t => shakes.reduce((sum, [at, much]) => sum + much * swish((t * .8 - at) / .035), 0);
-    blow(out, rate, roll, .8, t => 1000 + 700 * force(t), t => .14 * force(t));
-    cracks(out, rate, roll, [2600, 900, 3600, .002, .009, .5, 2], force);
+  /** A touched branch bends, then the lighter leaves follow it back. */
+  rustle: hit(.95, HALF, .32, (out, rate, roll) => {
+    const back = mix(.22, .31, roll()), swish = x => x > 0 ? x * Math.exp(1 - x) : 0;
+    const force = t => swish(t / .084) + .36 * swish((t - back) / .13);
+    blow(out, rate, roll, .8, t => 460 + 520 * force(t), force, 'low');
+    blow(out, rate, roll, 1.2, t => 750 + 390 * force(t), t => .32 * force(t) ** 2);
+    burst(out, rate, roll, { low: 140, high: 340, fade: .43, rise: .024, loud: 1.7 });
   }, .006),
   /** Something small falls into the water. The hole it makes closes with a deep note that rises, and the drops it threw up fall back. */
   plop: hit(.9, HALF, .5, (out, rate, roll) => {

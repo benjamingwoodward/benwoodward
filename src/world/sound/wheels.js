@@ -3,7 +3,7 @@ import { Filter, endless, hush, mix, wander } from './numbers.js';
 import { HALF, QUARTER, THIRD, endlessly, loop, space } from './recording.js';
 import { blow, cracks, slide } from './tools.js';
 
-/** Engine recordings by the number of firings per second. They are notes of the music: D, B, A and F sharp. */
+/** Engine recordings by the number of firings per second. */
 export const FIRES = [36.71, 61.74, 110, 185];
 /** Cobbles recorded at these speeds, in m/s. */
 export const PACES = [2.5, 5, 9];
@@ -30,8 +30,16 @@ function body(out, rate, push, tones) {
     return v;
   });
 }
-/** A recipe for a tire: five seconds, different on the left and on the right. */
-const tire = (rate, fill, seconds = 5) => loop(seconds, rate, 2, (sides, rate, roll) => { for (const out of sides) fill(out, rate, roll); });
+/** Hear the contact patch through the wheel arch. Bake the roll-off into
+ * each side once, warming up the filter across the seam of the loop. */
+const tire = (rate, fill, seconds = 5) => loop(seconds, rate, 2, (sides, rate, roll) => {
+  for (const out of sides) {
+    fill(out, rate, roll);
+    const arch = new Filter(rate, 1300);
+    for (let i = 0; i < out.length; i++) arch.run(out[i]);
+    for (let i = 0; i < out.length; i++) out[i] = arch.run(out[i]).low;
+  }
+});
 
 export const wheels = {
   /** Every firing pushes on the exhaust pipe, and the pipe answers with its own low tones. No two cylinders are quite alike, that is the purr. */
@@ -59,19 +67,19 @@ export const wheels = {
     return endlessly(rate, sides, light);
   },
 
-  /** Cold, dry snow: crystals break by the thousand, now and then a lump gives way, and the tread squeaks. */
+  /** Packed snow compresses under the tread. A brittle patch gives way now and then. */
   snow: tire(HALF, (out, rate, roll) => {
-    const lumps = wander(roll, 46);
-    cracks(out, rate, roll, [2300, 500, 2600, .002, .008, .30, 2.5], t => .35 + Math.max(0, lumps(t)));
-    cracks(out, rate, roll, [420, 260, 900, .006, .020, .55, 2.5], t => Math.max(0, lumps(t)) ** 1.5);
-    for (let i = 0; i < 34; i++) {
-      const hz = 620 * 2.8 ** roll();
+    const lumps = wander(roll, 23);
+    cracks(out, rate, roll, [650, 380, 1450, .004, .012, .13, 2.5], t => .25 + Math.max(0, lumps(t)));
+    cracks(out, rate, roll, [220, 185, 620, .009, .027, .26, 2.5], t => Math.max(0, lumps(t)) ** 1.5);
+    for (let i = 0; i < 9; i++) {
+      const hz = 510 * 1.9 ** roll();
       slide(out, rate, {
-        at: roll() * 5, from: hz, to: hz * mix(1.03, 1.16, roll()), glide: .03, fade: mix(.03, .09, roll()), rise: .008, loud: mix(.06, .20, roll()), loop: true,
+        at: roll() * 5, from: hz, to: hz * mix(1.03, 1.16, roll()), glide: .03, fade: mix(.03, .09, roll()), rise: .008, loud: mix(.02, .06, roll()), loop: true,
       });
     }
-    blow(out, rate, roll, .8, () => 520, () => .10);
-    rumble(out, rate, roll, 130, .30);
+    blow(out, rate, roll, .9, () => 305, t => .14 + .05 * lumps(t));
+    rumble(out, rate, roll, 135, .52);
   }),
 
   /** A dirt road: little stones, some of them jump. */
@@ -87,8 +95,8 @@ export const wheels = {
   asphalt: tire(THIRD, (out, rate, roll) => {
     const slow = wander(roll, 7);
     blow(out, rate, roll, 3, () => 185, t => .34 + .07 * slow(t));
-    blow(out, rate, roll, 1.6, () => 380, () => .16);
-    blow(out, rate, roll, .8, () => 950, t => .06 + .018 * slow(t));
+    blow(out, rate, roll, 1.6, () => 340, () => .13);
+    blow(out, rate, roll, .8, () => 690, t => .034 + .012 * slow(t));
     rumble(out, rate, roll, 95, .4);
   }),
 
