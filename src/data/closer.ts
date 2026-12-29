@@ -39,48 +39,48 @@ export type Closer = { chapter: Chapter; pages: Page[] };
 type Plan = { photo?: PhotoId; plate?: Plate; list?: string[]; caption?: string; says?: string[]; numbers?: number[]; links?: true };
 const plan: Partial<Record<ChapterId, Plan[]>> = {
   harbor: [
-    { plate: "homes", caption: "London, Florida, Shanghai, Vancouver, Santiago, Draper. And at nineteen, Finland.", says: ["I was born"] },
-    { plate: "shanghai", says: ["I felt like", "I bought"] },
+    { plate: "homes", caption: "London, Florida, Shanghai, Vancouver, Santiago and Draper, Utah.", says: ["I was born"] },
+    { plate: "shanghai", says: ["By nineteen", "For most of that time", "I’ve become"] },
   ],
   workshop: [
-    { photo: "drawing", says: ["As a kid"] },
+    { photo: "drawing", says: ["I suspect most"] },
     { photo: "warning" },
-    { photo: "wooden-car", says: ["Then I started"] },
+    { photo: "wooden-car", says: ["Eventually I began"] },
     { photo: "welding", says: ["I learned to weld"] },
     { photo: "robot-arm", says: ["By fifteen"] },
     { photo: "electric-car" },
     { photo: "seismometer" },
   ],
   market: [
-    { plate: "backpack", says: ["My first business"] },
-    { plate: "depot", says: ["At fifteen", "The best part", "That year"] },
+    { plate: "backpack", says: ["My earliest", "It helped"] },
+    { plate: "depot", says: ["At fifteen", "I won my first"] },
   ],
   arctic: [
-    { photo: "reindeer", says: ["At nineteen", "All I knew"] },
+    { photo: "reindeer", says: ["At nineteen"] },
     { photo: "snow", says: ["I learned Finnish", "In winter"] },
     { photo: "tampere", numbers: [0, 1] },
     { photo: "rollerblades", says: ["I went there"] },
     { photo: "temple", says: ["I came home"] },
   ],
   mountains: [
-    { plate: "track", says: ["At twenty-two", "I found"] },
-    { photo: "marathon", says: ["I also ran", "Now I’m training"], numbers: [0, 1, 2] },
+    { plate: "track", says: ["I decided to find", "I found"] },
+    { photo: "marathon", says: ["Now I’m training"], numbers: [0, 1, 2] },
   ],
   crossroads: [
-    { list: ["Study finance", "Work in investment", "Break into"], says: ["When I came home", "It was working", "I had internships", "I deferred both", "I wanted to build"] },
-    { photo: "pureflow", says: ["I’d already started", "Now I wanted"] },
+    { list: ["Study finance", "Work in investment", "Move into"], says: ["When I came home", "I had a 4.0", "I deferred both"] },
+    { photo: "pureflow", says: ["At night", "It turned"] },
   ],
   desert: [
-    { plate: "street", says: ["So I went to Texas", "After two years"] },
-    { plate: "garage", says: ["A good sale", "So I built"], numbers: [0] },
-    { plate: "phone", says: ["I’d seen what", "That became Valum"] },
+    { plate: "street", says: ["I went to Texas", "I figured"] },
+    { plate: "garage", says: ["I built an AI", "I followed up"], numbers: [0] },
+    { plate: "phone", says: ["Back in Utah", "That became Valum"] },
   ],
   hackathon: [
-    { photo: "first-place", says: ["I built MedBook", "A few minutes", "I got it running", "I won"] },
+    { photo: "first-place", says: ["I entered on my own", "I got it running", "It was my third"] },
     { photo: "billboard", says: ["Part of the prize", "I followed up"] },
   ],
   city: [
-    { plate: "city", says: ["At twenty-two", "I wanted to see"] },
+    { plate: "city", says: ["At twenty-two", "I wanted to be in"] },
     { plate: "hall", says: ["I started with"], numbers: [0] },
     { plate: "towers", numbers: [1] },
     { plate: "shop", says: ["Today, I’m GM"], links: true },
@@ -88,7 +88,7 @@ const plan: Partial<Record<ChapterId, Plan[]>> = {
   // at the observatory the drive ends, with words of its own
 };
 
-const sentences = (text: string) => text.match(/\S.*?[.?!](?=\s|$)/g) ?? [];
+const sentences = (text: string) => text.match(/\S.*?[.?!]”?(?=\s|$)/g) ?? [];
 
 /** What can be seen at a chapter, page for page. */
 export function closerAt(id: ChapterId): Closer | null {

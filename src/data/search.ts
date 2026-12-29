@@ -4,12 +4,12 @@ import { card, views, type View } from "./poster";
 import { first, name, now, onPage, photos, portraits, story, updated, type Photo } from "./story";
 
 export const site = "https://www.benwoodward.bio/";
-export const title = "Ben Woodward | Exited Founder & Operator";
+export const title = "Ben Woodward | GM of Storefront at Redo";
 export const description =
-  "Ben Woodward is an exited founder. Now GM of Storefront at Redo, running a $1B business line. Drive through the story on a 3D island, or read it with photos.";
+  "Ben Woodward is GM of Storefront at Redo, where he runs a $1B business line. He founded and sold Pureflow and has won three hackathons.";
 
 /** What a shared link says. People read that, not search engines, so it is said the way the page begins. */
-export const shared = { title: `${name}: my life as an island you can drive`, description: first.join(" ") };
+export const shared = { title: `${name}: Explore my story`, description: first.join(" ") };
 
 /** All photos on the page, those that show Ben first. */
 export const pictures = [...onPage(photos)].sort((a, b) => Number(b.ofBen) - Number(a.ofBen));

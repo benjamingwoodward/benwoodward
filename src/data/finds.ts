@@ -68,7 +68,7 @@ export const finds: Find[] = [
   {
     id: "expedition", name: "Expedition base", chapter: "mountains", at: [83.6, 20.4, -37.2], reach: 6,
     stand: { after: 1.6, paints: 62, view: { eye: [80.6, 22, -40.4], look: [83.3, 23.7, -30.4], lens: 42, back: 1.3, tall: { look: [86.2, 23.4, -31.6] } } },
-    words: "In 2017, I spent a week hiking in Patagonia and walked on a glacier.",
+    words: "I like tracing old hikes on a map to find the places I’d go back to.",
     frame: TALL, turn: -5, sign: "M27 65l20.5-32l21.5 32zM47.5 33l-4-5.5M47.5 33l3.5-5.5M47.5 42l-7.5 23M47.5 42l8 23M24 65h48",
   },
   {
