@@ -249,6 +249,16 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
     at = on(post + mix(from, end, u), h + mix(1.58, .88, u), Math.sign(side) * (setback - 1.45 * narrow));
     look = on(post, h + (kind === 'pureflow' || kind === 'merchant' ? .39 : 0), side);
     lens = (facade ? 50 : 42) + 14 * narrow;
+    if (kind === 'triathlon') {
+      // Begin on all three disciplines, then follow the colour of the
+      // runner's shirt down the rack to his number on the middle bike.
+      const rack = road.at(post, -6.52), close = smooth(.14, .98, u);
+      const focus = (x, y, z) => [rack.x - x, rack.y + y, rack.z - z];
+      at = towards(at, focus(1.45, 1.51, 2.99), close);
+      look = towards(look, focus(.03, .80, .49), close);
+      look[0] -= narrow * .36 * (1 - close);
+      lens += 7 * narrow - (6 + 12 * narrow) * close;
+    }
     if (kind === 'merchant') {
       // Let the sign and shutter establish the shop. Move in over the
       // passing car to see the first product changing hands at the counter.

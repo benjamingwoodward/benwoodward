@@ -10,11 +10,11 @@ import {
   paper,
   gold,
   flowers,
-  bicycle,
   bench,
 } from '../streets/goods.js';
 import { hedge } from '../streets/edges.js';
 import { person } from '../streets/people.js';
+import { transitions } from './transition.js';
 import { nameplate } from '../streets/houses.js';
 import { scene, plinth, cottage, ink, chalk, sea, spruce, wine, fascia } from './craft.js';
 
@@ -43,7 +43,7 @@ function pennants(k, a, b, high) {
 
 export function training(ctx) {
   scene(ctx, 'Swim, bike, run', 1669, -6.52, -0.39, (k) => {
-    const { box, ball, beam, pole, at, grade } = k;
+    const { box, beam, pole, at, grade } = k;
     plinth(k, 8.1, 2.997);
     k.solid(0, -0.131, 0, 7.92, 2.342, 2.6, 'metal');
     at(0, 0, -1, 0, () => pennants(k, -3.96, 3.96, 3.39));
@@ -55,19 +55,11 @@ export function training(ctx) {
     nameplate(k, 'SWIM   BIKE   RUN', -0.27, 2.11, -0.716, 0.281, paper, false);
     for (const e of pair) {
       const x = e * 1.58;
-      beam([x, 0, -0.445], [x, 1.16, 0.116], 0.064, steel);
-      beam([x, 1.16, 0.116], [x, 0, 0.644], 0.064, steel);
+      beam([x, 0, -0.445], [x, .976, .109], 0.064, steel);
+      beam([x, .976, .109], [x, 0, 0.644], 0.064, steel);
     }
-    box(0, 1.041, 0.109, 3.482, 0.085, 0.085, black);
-    for (let i = 0; i < 3; i++) {
-      at(-1.009 + 1.035 * i, 0, 0.093, -0.92, () => {
-        bicycle(k, 0, 0, 0, [red, sea, gold][i]);
-        ball(-0.156, 1.075, 0, 0.159, 0.125, 0.148, i === 1 ? red : paper);
-        box(-0.153, 1.028, 0, 0.301, 0.039, 0.273, ink);
-        box(0.234, 0.951, 0.09, 0.267, 0.19, 0.015, paper);
-        grade(0, () => nameplate(k, String(52 + i), 0.234, 0.949, 0.102, 0.078, ink, false));
-      });
-    }
+    box(0, .976, .109, 3.482, .085, .085, black);
+    transitions(k);
     at(-2.713, 0, 0.067, 0.306, () => bench(k, 0, 0, 0));
     person(k, 2.523, 0.011, 0.439, -0.91, {
       role: 'swimmer',
@@ -81,8 +73,6 @@ export function training(ctx) {
         const x = -3.16 + i * 0.257;
         pole(x, 0.581, 0.067, 0.07, 0.22, i % 2 === 0 ? sea : gold);
         pole(x, 0.719, 0.067, 0.047, 0.051, ink);
-        ball(-0.87 + i * 0.318, 0.074, 1.06, 0.103, 0.084, 0.194, i < 2 ? red : blue);
-        box(-0.87 + i * 0.318, 0.039, 1.043, 0.178, 0.039, 0.337, paper);
       }
     });
   });

@@ -100,14 +100,14 @@ export function flowers(k, x, y, z, w, bloom = red) {
   }
 }
 
-export function bikeWheel(k, x, y, z, r = 0.32, tyre = black) {
+export function bikeWheel(k, x, y, z, r = 0.32, tyre = black, spoke = .009) {
   const { beam } = k;
   let last;
   for (let i = 0; i <= 16; i++) {
     const a = (i * PI) / 8,
       point = [x + r * Math.cos(a), y + r * Math.sin(a), z];
     if (i) beam(last, point, 0.044, tyre, 0.04);
-    if (i % 2) beam([x, y, z], point, 0.009, steel);
+    if (i % 2) beam([x, y, z], point, spoke, steel);
     last = point;
   }
   k.pole(x, y, z, 0.051, 0.11, steel, PI / 2);
