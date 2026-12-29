@@ -1,6 +1,7 @@
 // The market of the third chapter, see art/chapters/places/market.py: a shut street, until one white parcel comes down the slide and into the trunk of the car. Then everything opens.
 // That is in the model itself, see ../acts.js. Here is what one hears of it, the end of the parcel's way, because the car may stand anywhere, and what answers: the shutters, the vending
 // machine, the counter on the roof, the school, and the empty place in the trophy case.
+import { makeRecess } from './recess.js';
 import * as T from 'three';
 
 const RING = 'market', WAKE = 2.65;                    // the chapter whose ring lets the parcel come, and the seconds after which it lies in the trunk
@@ -20,7 +21,9 @@ const MOMENT = [
   [3.63, 'plop', 'heap2', .8, 1], [4.1, 'rollover', 'counter'], [4.2, 'van', 'van0', 1, .92],
 ];
 
-export function create({ car, road, place, play, look, calm, cue, clock, hand, spot, sound, parcel }) {
+export function create(world) {
+  const { car, road, place, play, look, calm, cue, clock, hand, spot, sound, parcel } = world;
+  const recess = makeRecess(world);
   const { nodes, entry, lamps } = place, time = clock.since(RING, 'ring', true), over = () => time() > ENDS, point = new T.Vector3();
   const spots = Object.fromEntries(['door', 'slide', 'school', 'sweets', 'vending', 'gate', 'counter', 'foot', 'swings', 'prize'].map(id => [id, spot(id)]));
   const hands = Object.fromEntries(['first', 'stand0', 'stand1', 'gates', 'flap', 'wave', 'seller', 'kid0', 'kid1', 'coil0', 'coil1', 'sweet0', 'sweet1', 'crank', 'wheel0', 'wheel1', 'wheel2', 'wheel3', 'wheel4',
@@ -133,7 +136,7 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, s
   let squeak = 0;
   return {
     tick(dt) {
-      listens(); flies();
+      recess(dt); listens(); flies();
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); one.run(u); if (u === 1) answers.delete(id); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));

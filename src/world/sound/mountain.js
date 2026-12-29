@@ -7,6 +7,28 @@ import { blow, burst, cracks, ring, slide } from './tools.js';
 const arch = (t, much = 1) => Math.sin(Math.PI * clamp(t, 0, 1)) ** much;
 
 export const mountain = {
+  /** A sheet of rain on the trees, with individual drops on the near gravel. */
+  downpour: loop(8, THIRD, 2, (sides, rate, roll) => {
+    const gust = t => .8 + .11 * Math.sin(t * TURN * 3) + .09 * Math.cos(t * TURN * 5);
+    for (const out of sides) {
+      blow(out, rate, roll, .65, t => 500 + 890 * gust(t), t => gust(t) * .48);
+      blow(out, rate, roll, .72, () => 3500, t => gust(t) * .12);
+      cracks(out, rate, roll, [740, 1250, 5300, .004, .014, .30, 2.4], gust);
+      cracks(out, rate, roll, [92, 320, 1150, .015, .032, .29, 2.7]);
+    }
+  }),
+
+  /** One low crack, the long roll behind it and overlapping returns from the ridge. */
+  thunder: hit(5.8, THIRD, .78, (sides, rate, roll) => {
+    for (const [ear, out] of sides.entries()) {
+      burst(out, rate, roll, { low: 120, high: 1400, rise: .025, fade: .52, loud: .42 });
+      burst(out, rate, roll, { low: 48, high: 280, rise: .032, fade: 1.4, loud: 1.5 });
+      for (const [at, loud, spread] of [[0, 1, 0], [.22, .86, .06], [.78, .69, -.09], [1.6, .53, .12], [2.16, .32, -.04]]) {
+        burst(out, rate, roll, { at: at + ear * spread, low: 28, high: 145 - at * 27, rise: .16 + at * .12, fade: 5.2 - at * .51, loud: 2.1 * loud });
+      }
+    }
+  }, .005, 2),
+
   /** Far below the ice something gives way. One feels it more than one hears it. */
   glacier: hit(3.6, THIRD, .5, (out, rate, roll) => {
     push(out, rate, roll, { seconds: 3.2, hz: t => mix(24, 13, t), loud: t => arch(t ** .6, 1.6), rough: .3, soft: 500, body: [[52, 3, 1], [96, 4, .8], [171, 4, .5], [310, 3, .22]] });

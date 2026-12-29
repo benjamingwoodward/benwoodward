@@ -13,6 +13,7 @@ npm run check           # types
 npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
 npm run test:drive      # drives the whole island by itself, on every road
+npm run test:voyage     # compares both scripts and tests the cameras and player
 npm run test:paint      # checks that no brushstroke is black, on four kinds of graphics cards
 npm run test:visitors   # checks the private visitors page, with made-up visits
 npm run test:trips      # checks what is recorded of a visit and a drive, with made-up ones
@@ -53,6 +54,16 @@ The island waits for a click if the visitor prefers less motion, saves data or h
 The first "Start" of a visit is a short film: in from the sea, past the towers of Shanghai, through a street in London, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data. `/ride` is a short link for people who only want to watch: there the button says "Watch the drive", and the car drives by itself from the landing on.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. When it is `off`, `data-why` says the reason.
+
+## Watching the story
+
+After the original drawing and flight, choose **Full story** (14 minutes 30 seconds), **Short drive** (4 minutes 30 seconds) or **Explore freely**. The addresses `/#world/full` and `/#world/short` select a film on landing. The previous `/#world/ride` still starts the original self-driving tour.
+
+The long version uses every paragraph from `src/data/story.ts`. The short version takes the main lines from `src/data/chapters.ts`. The road and its fifteen side roads are shared with the free drive. Edit the timing and stops in `src/world/voyage/storyboard.js` and the camera moves in `shots.js`. The clock is in seconds from the start of the selected film, including time spent at a stop.
+
+Press Space or K to pause, use the left and right arrows to seek ten seconds, and press C to change cameras. Move the pointer or touch the screen to bring back the controls. The chapter menu and map both seek within the film. Steering or pressing Escape returns the wheel. **Watch the story** offers the last saved position on this device. Optional spoken narration uses the browser’s speech synthesis and can lengthen a passage while a sentence finishes.
+
+To check the movie on a local GPU, set `QA_NATIVE=1` when running `npm run test:voyage`. By default the test uses software rendering, like the other driving checks.
 
 ## On the road
 

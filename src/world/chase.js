@@ -434,9 +434,9 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
       restOrbit(car);
       const heading = headingOf(car), home = scenic.update(dt, view, [-Math.sin(heading) * SOON_BY, -Math.cos(heading) * SOON_BY], { shape, bottom: bottom.value, still: calm, landing: flight?.part ?? 1, fits });
       if (flight || scenic.on || jump && aside.on) aside.end(!!flight || jump);
-      aim(flight ? flying(home) : aside.update(dt, home, car, shape, bottom.value));
+      aim(wish.shot ?? (flight ? flying(home) : aside.update(dt, home, car, shape, bottom.value)));
       camera.userData.mirrors = scenic.mirrors;        // see reflections in stage.js
-      jumped = leaps;
+      jumped = leaps || !!wish.cut;
       jump = leaps = fits = false;
     },
     /** The window has just got another shape, for example because somebody has turned the phone. Next time, be at once where that needs it. */

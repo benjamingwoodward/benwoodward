@@ -95,8 +95,10 @@ export async function start(section, { strict = true, light: frugal = false } = 
   }
 
   const picture = dt => {
+    if (visit.movie.paused) dt = 0;
     time += dt;
     visit.update(dt);
+    island.stage.U.cinemaTime = clock.cinema ? clock.elapsed : null;
     island.draw(time, dt, visit.state === 'fly', visit.ended);
   };
   const draw = stats?.watch(picture, () => island) ?? picture;

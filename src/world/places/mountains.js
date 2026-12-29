@@ -1,4 +1,4 @@
-// The mountains of the fifth chapter, see art/chapters/places/mountains.py. At the ring the 52 laps go by in five seconds, and the night with them. That is in the model itself, see ../acts.js.
+// The mountains of the fifth chapter, see art/chapters/places/mountains.py. At the ring the 52 laps go by, and the night with them. The film can draw out the model's five seconds, see ../clock.js.
 // Here is what one hears of it, and everything that answers: the runner, who has earned a rest, the loop for whoever drives it (laps.js), the lift and the run (lift.js), a bicycle that wins
 // by half a wheel, a swimmer, six medals, and the peak, which gives back every horn.
 import * as T from 'three';
@@ -17,9 +17,30 @@ const HALF = .36, FRONT = 1.55, ALONE = 2.45, SIDE = 1.55, EDGE = 2.95, PERIOD =
 
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// Rain blows in over the ridge on the approach. Use the model's time for
+// the clearing and real seconds for each flash and the delayed thunder.
+// The first flight only borrows the runner. The car is still at the harbour.
+function forecast(clock, time) {
+  const at = clock.meter(RING);
+  return s => {
+    if (s < at - 42 || s > at + 32) return null;
+    const t = time();
+    if (t >= 6.25) return null;
+    const here = 1 - smooth(at + 6, at + 32, s);
+    const cloud = here * smooth(at - 42, at - 14, s) * (1 - smooth(4.18, 6.25, t));
+    const rain = here * smooth(at - 32, at - 6, s) * (1 - smooth(4.52, 6.02, t));
+    const seconds = clock.ring(RING)?.time ?? -1;
+    const second = clock.cinema === 'full' && seconds >= 11.3;
+    return { cloud, rain, second, age: seconds - (second ? 11.3 : 1.2) };
+  };
+}
+
 export function create(world) {
   const { car, road, place, play, look, calm, cue, clock, hand, sees, say, finds, note } = world, { nodes, entry, lamps } = place, act = name => entry.acts.find(({ node }) => node === name);
   const time = clock.since(RING, 'ring', true), over = () => time() > ENDS + 1, burst = calm ? () => {} : (...how) => look.burst?.(...how);
+  const weather = forecast(clock, time);
+  look.weather?.(weather);
+  world.sound?.weather?.(weather);
   const rest = name => new T.Vector3().setFromMatrixPosition(nodes[name].userData.rest), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const middle = rest('mate'), board = entry.panels.find(({ id }) => id === 'num:laps'), spots = { board: board ? new T.Vector3(...board.at) : middle, cup: rest('cup') };
   const posts = entry.lamps.flatMap(({ node }, i) => (/^post/.test(node) ? [lamps[i]] : []));
@@ -50,7 +71,10 @@ export function create(world) {
     if ((foot -= dt) > 0) return;
     foot += STRIDE;
     if (foot < 0) foot = STRIDE;
-    if (!waits) burst('dust', 1, at('leg_l'), { wide: .5, out: .5, up: .4 });
+    if (!waits) {
+      if (weather(car.s)?.rain > .1) burst('water', 3, at('leg_l'), { wide: .2, out: .8, up: .8 });
+      else burst('dust', 1, at('leg_l'), { wide: .5, out: .5, up: .4 });
+    }
     play('step', { at: waits ? middle : at('leg_l'), volume: waits ? .5 * (1 - clamp(away(car, middle) / HEARS)) : 1.1, pitch: 1.05 });
   }
 

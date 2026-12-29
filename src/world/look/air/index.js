@@ -13,6 +13,7 @@ import * as T from 'three';
 import { makeAurora } from './aurora.js';
 import { makeBeams } from './beams.js';
 import { makeCircled } from './circled.js';
+import { makeCurrents } from './currents.js';
 import { makeFire } from './fire.js';
 import { makeHalos } from './halos.js';
 import { makeLeaves } from './leaves.js';
@@ -25,6 +26,7 @@ import { makeSmoke } from './smoke.js';
 import { makeSnow } from './snow.js';
 import { makeSpray } from './spray.js';
 import { makeStars } from './stars.js';
+import { makeStorm } from './storm.js';
 import { makeTracks } from './tracks.js';
 import { makeTrails } from './trails.js';
 import { makeWind } from './wind.js';
@@ -37,7 +39,8 @@ export function makeAir(kit) {
   U.uDark = { value: 0 };                              // 0 by day, 1 when the lamps are what gives light
   U.uCalm = { value: 0 };                              // 1 for visitors who prefer less motion
   const wind = makeWind(kit), tracks = makeTracks(kit), spray = makeSpray(kit), shaken = makeShaken(kit, spray), circled = makeCircled(kit), aurora = makeAurora(kit);
-  const things = [makeStars(kit), aurora, makeSnow(kit), makeRain(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeSkids(kit), makeTrails(kit, spray, shaken), spray, circled];
+  const storm = makeStorm(kit);
+  const things = [storm, makeStars(kit), aurora, makeSnow(kit), makeRain(kit), makeSmoke(kit), makeHalos(kit), makeBeams(kit), makeFire(kit), makeLeaves(kit), makeSkids(kit), makeTrails(kit, spray, shaken), spray, circled, makeCurrents(kit)];
   const now = { camera: null, time: 0, dt: 0, calm: false, car: null, s: 0 };                       // what every thing is told. s: the road meter where the car is, or where it left the road
   const join = thing => (thing.far ? sky : group).add(thing.group), end = root => root.traverse(({ geometry, material }) => { geometry?.dispose(); material?.dispose(); });
   let ride = null, pictures = 0, gone = false;
@@ -60,14 +63,16 @@ export function makeAir(kit) {
   };
 
   return {
-    group, sky, tracks: tracks.scene,
+    group, sky, tracks: tracks.scene, weather: storm.weather,
     burst: spray.burst, shed: shaken, chalk: circled, wave: aurora.wave,
     follow(what) { ride = what; for (const thing of things) thing.follow?.(what); },
     dress(part) { for (const thing of things) thing.dress?.(part); },
     update(camera, time, dt) {
-      const car = ride?.drive.car ?? null, dark = Math.min(Math.max((U.uLamp.value / (U.uLamp.calm ?? 1) - .5) / .8, 0), 1);
+      const car = ride?.drive.car ?? null;
       Object.assign(now, { camera, time, dt, car, calm: !!ride?.drive.calm });
       if (car && car.line === ride.road) now.s = car.s;
+      storm.shade(now);
+      const dark = Math.min(Math.max((U.uLamp.value / (U.uLamp.calm ?? 1) - .5) / .8, 0), 1);
       U.uDark.value = dark * dark * (3 - 2 * dark);
       U.uCalm.value = now.calm ? 1 : 0;
       wind.update(camera, time, dt, now.calm);

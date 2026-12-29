@@ -2,6 +2,7 @@
 // The first screen. The interface shows a line drawing of the island at once, and behind it the island itself gets ready.
 // Where the island cannot run, a picture of it stands here instead.
 import Hud from "./world/Hud.astro";
+import Projection from "./world/Projection.astro";
 import { poster } from "../data/poster";
 ---
 <section id="world" aria-label="The island" data-state="poster">
@@ -11,6 +12,7 @@ import { poster } from "../data/poster";
   </picture>
   <canvas aria-hidden="true"></canvas>
   <Hud />
+  <Projection />
 </section>
 <script>
   import "../scripts/start-world";

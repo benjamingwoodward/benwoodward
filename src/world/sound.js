@@ -58,6 +58,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
   const quietly = new Set();                             // places whose machines do not run yet
   let info = null, device, desk, music, ride, around, spots, paint, film, sheltered = 1, lowered = false, parked = false;
   let choice = recall(), on = false, hushed = false, heard = null, seen = -AWAY, opened = -RARELY, woken = 0, resting, energy = 0;
+  let forecast;
 
   /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings and the notes may take their time. */
   function open() {
@@ -154,7 +155,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       energy += (moving - energy) * Math.min(1, dt / (moving > energy ? 1.5 : 4));                // the band notices that the car goes, and forgives a short stop
       const scene = film.play(car);
       ride.update(dt, car, scene?.car ?? far);
-      around.update(dt, scene?.ear ?? car, { s, far: scene?.far ?? far, night, winter, wind: scene?.wind ?? wind, sheltered, afloat });
+      around.update(dt, scene?.ear ?? car, { s, far: scene?.far ?? far, night, winter, wind: scene?.wind ?? wind, sheltered, afloat, storm: scene ? null : forecast?.(s) });
       spots.update(dt);
       if (!scene) spots.near(s);
       music.tick(s, energy, night);
@@ -171,6 +172,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     hush: safely((yes, soft) => { hushed = !!yes; music?.hush(hushed, soft); }),
     still(place, yes) { if (yes) quietly.add(place); else quietly.delete(place); },
     shelter(share = 1) { sheltered = share; },
+    weather(read) { forecast = read; },
     lower(yes) { lowered = yes; },
     rest(yes) { parked = !!yes; if (ride) ride.rests = parked; },
     music: {

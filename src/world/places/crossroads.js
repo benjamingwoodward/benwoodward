@@ -1,3 +1,4 @@
+import { afterHours } from './after-hours.js';
 // The fork of the sixth chapter, see art/chapters/places/crossroads.py: a campus, a desk at the edge of the plateau with a notebook on it, and a construction site that nobody has given a name yet.
 // What happens by itself is in the model, see ../acts.js: the sheets on the site fall, and Pureflow stands there. Here is what one hears of it, and what answers: the pages, which come back to
 // the notebook for whoever stops at the desk, the lamps on the two signs, which blink along with the car, the room where the light is still on, the old pickup, and the crane.
@@ -21,7 +22,9 @@ const RAD = Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const FLAT = new T.Quaternion(), UPRIGHT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
 
-export function create({ car, drive, road, chase, solids, place, play, look, calm, cue, clock, hand, spot, say, finds, stage }) {
+export function create(world) {
+  const desk = afterHours(world);
+  const { car, drive, road, chase, solids, place, play, look, calm, cue, clock, hand, spot, say, finds, stage } = world;
   const { nodes, entry, lamps } = place, act = (name, what) => entry.acts.find(one => one.node === name && (!what || one.do === what)), time = clock.since(RING, 'ring', true);
   const at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld), burst = calm ? () => {} : (...how) => look.burst?.(...how), nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b));
 
@@ -208,6 +211,7 @@ export function create({ car, drive, road, chase, solids, place, play, look, cal
     /** Who stands at the desk looks over it, to the bay and to the rock where the road will end. */
     stands: [{ ...standOf('notebook'), begins: reads }],
     tick(dt) {
+      desk(dt);
       slaps(dt); gathers(dt); points(dt); rolls(dt); leads(dt);
       if (away(car, DESK) > 30) told = false;
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); if (u === 1) answers.delete(id); one.run(u); }

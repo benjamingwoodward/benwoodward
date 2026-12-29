@@ -1,5 +1,7 @@
+import { makeGlobe } from './globe.js';
 // The summit, see art/chapters/places/observatory.py. Nobody asks for anything here: the band goes silent, the dome turns with the car, and in the cabin somebody is still drawing. At the end of
 // the road a line of light runs along the whole way, from the harbor up to here. That is in the model itself, see ../acts.js. Here is what one hears of it, and what answers.
+import { makeAfternoon } from './afternoon.js';
 import * as T from 'three';
 import { makePencil } from './pencil.js';
 
@@ -32,6 +34,7 @@ function wayOf(sketch, arm) {
 }
 
 export function create(world) {
+  const afternoon = makeAfternoon(world);
   const { car, road, place, play, look, calm, cue, clock, hand } = world;
   const { nodes, lamps } = place, since = clock.since(RING, 'ring', true), at = name => new T.Vector3().setFromMatrixPosition(nodes[name].matrixWorld);
   const spots = { desk: new T.Vector3(-74.2, 44.6, -51.6), shelf: new T.Vector3(-79, 44.6, -51.7), lamp: new T.Vector3(-70.9, 44.7, -44.9), dome: new T.Vector3(-62, 46, -47.2), bridge: new T.Vector3(-106, 39, -52) };
@@ -89,12 +92,15 @@ export function create(world) {
   const corner = new T.Vector3();
 
   const pencil = makePencil(world);
+  const atlas = makeGlobe(world);
   let time = 0, scratches = 0, inside = false, lights = 1;      // inside: somebody looks through the window. lights: how bright the car lights up the room meanwhile
   const begins = () => { inside = true; }, watches = () => { begins(); time = LINE * .06; };                      // whoever looks over the shoulder sees the island from its first line on
   return {
     tick(dt, near) {
+      afternoon.tick(dt);
       time += dt;
       pencil.tick(dt);
+      atlas(dt);
       inside &&= Math.abs(car.speed) < .4;
       const before = lights; lights = clamp(lights + (inside ? -dt : dt) / 1.2); if (lights !== before) look.dip?.(smooth(lights));
       // The pencil goes on, all the time: the coast of the next island, over and over
@@ -115,7 +121,7 @@ export function create(world) {
       return !!(a || b);
     },
     touch: { dome: turns, valley_racer: rocks, draws: greets },
-    things: [{ at: spots.dome, r: 3.4, touch: turns }, { at: spots.desk, r: 1.7, touch: greets }, { at: spots.shelf, r: 2.6, touch: reads }, { at: spots.lamp, r: .7, touch: lantern }],
+    things: [afternoon.thing, { at: spots.dome, r: 3.4, touch: turns }, { at: spots.desk, r: 1.7, touch: greets }, { at: spots.shelf, r: 2.6, touch: reads }, { at: spots.lamp, r: .7, touch: lantern }],
     stands: [
       { at: new T.Vector3(-79, 43, -39.6), r: 3.3, after: 1.6, begins, view: { eye: [-75.62, 44.94, -48.23], look: [-79.72, 44.44, -51.73], lens: 44, tall: { eye: [-75.9, 44.9, -48.2], look: [-79.4, 44.5, -51.7], lens: 40 } } },      // through the window: the shelf, and there is still room on it
       { at: new T.Vector3(-72.6, 43, -40.6), r: 3.2, after: 1.6, begins: watches, view: { eye: [-73.05, 45.5, -49.2], look: [-74.2, 44.64, -52.1], lens: 46, tall: { eye: [-73.35, 45.62, -48.9], look: [-74.2, 44.45, -52.1], lens: 56 } } },         // and the desk, where somebody is still drawing

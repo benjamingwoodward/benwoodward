@@ -146,7 +146,7 @@ export async function createLook(stage) {
 
     resize(w, h, dpr, beyond) { drawing.resize(w, h, dpr); finish.resize(w, h, dpr, beyond); air.resize(w, h); reflection.resize(w, h); },
     quality(level) { kit.quality = level; for (const thing of [drawing, crowd, trees, air, gleams]) thing.quality(level); },
-    follow: air.follow,
+    follow: air.follow, weather: air.weather,
     burst: air.burst, chalk: air.chalk, wave: air.wave,
     /** A small light that somebody carries, and that shines on whatever is around it: where it is, or null, and how strong. There is one of them, see flame in pigment.js. tint: its color and how far it reaches, [r, g, b, meters]. */
     flame(at, strength = 1, tint = EMBER) { const { value } = U.uFlame; if (at) { value.set(at.x, at.y, at.z, strength); U.uFlamed.value.set(...tint); } else value.w = 0; },

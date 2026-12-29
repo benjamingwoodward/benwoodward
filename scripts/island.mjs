@@ -56,7 +56,7 @@ export async function openSite({ fails } = {}) {
   }, fails);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ["--proxy-server=http://127.0.0.1:9", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    args: ["--proxy-server=http://127.0.0.1:9", ...(process.env.QA_NATIVE ? [] : ["--use-gl=angle", "--use-angle=swiftshader"]), "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
   });
   return {
     base: site.address, browser,
@@ -103,6 +103,9 @@ export async function openSite({ fails } = {}) {
           for (let tries = 0; tries < 12 && state !== "drive"; tries++) {
             await island.pass(1, { dt: .1, blind: true });
             state = await ask(({ island, visit }) => { island.chase.skip(); return visit.state; });
+            // cutShort() waits for a real CSS fade. On a native GPU even 12
+            // simulated seconds can run before the 250 ms timer has fired.
+            if (tries === 0 && state === "fly") await page.waitForTimeout(260);
           }
           if (state !== "drive") throw new Error(`The car does not start, the page says "${state}"`);
           await ask(({ island }) => island.auto.stop());

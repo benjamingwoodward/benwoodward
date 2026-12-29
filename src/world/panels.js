@@ -142,11 +142,12 @@ export function makePanels({ stage, look, phone, frugal }) {
     expect({ x, z }, reach) { soon = { x, z, reach }; },
     /** For toys: a board with words shows something else for a while. guest: { show(now), draw(pen, w, h, shown) } as in signs.js, what is missing there stays as it is. Null: everything as usual. */
     borrow(place, id, guest) { for (const one of list) if (one.place.name === place && one.panel.id === id) Object.assign(one, { guest, shown: null }); },
-    /** Call once per frame. car: see drive.js. s: its road meter. */
-    update(dt, car, s, age) {
+    /** A cut can also be a seek in a paused film. Refresh counters before
+     *  drawing the new frame, even if no simulation time has passed. */
+    update(dt, car, s, age, cut = false) {
       Object.assign(now, { s, age, time: now.time + dt, shaking: Math.min(Math.abs(car.speed) / 9, 1) + GROUND.shock });
       GROUND.swing = swing(now.time, now.shaking);
-      if ((next -= dt) > 0) return;
+      if (!cut && (next -= dt) > 0) return;
       next = OFTEN;
       for (const one of list) {
         const far = one.moves ? 0 : point.copy(one.panel.p).distanceTo(car);

@@ -775,6 +775,41 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
      * Several at once count together. Returns a function that ends it.
      */
     mood(change, seconds = Infinity) { const one = { change, left: seconds }; moods.add(one); return () => { moods.delete(one); }; },
+    /**
+     * A timed pass along a surveyed line. Same tyres, surface samples and
+     * suspension stance as a landing. Keep the physics state in sync so a
+     * driver can take the wheel at any frame, even halfway through a bend.
+     */
+    followLine(path, s, side, velocity, dt) {
+      line = path;
+      spot = { s, side, distance: Math.abs(side) };
+      const p = line.at(s, side);
+      now.x = p.x; now.z = p.z; now.yaw = p.yaw;
+      aim();
+      const bend = line.bend(s);
+      speed.x = velocity * nose.x; speed.z = velocity * nose.z; speed.yaw = -bend * velocity;
+      steer = Math.atan(made.base * bend);
+      braking = Math.abs(car.speed) > Math.abs(velocity) + .01 ? .6 : 0;
+      throttle = Math.min(.5, Math.abs(velocity) * .085);
+      feet4.forEach(({ x, z }, i) => {
+        const wheel = car.wheels[i];
+        wheel.x = now.x + right.x*x - nose.x*z;
+        wheel.z = now.z + right.z*x - nose.z*z;
+        feetBefore[i] = wheel.ground = tread(wheel.x, wheel.z, p.y + .4);
+        wheel.surface = floor.kind ?? surface(wheel.x, wheel.z);
+        wheel.load = 1;
+        now.spin[i] += velocity * dt / (CAR.wheel * big);
+        now.travel[i] = 0;
+      });
+      kind = car.wheels[2].surface;
+      const [fl,fr,rl,rr] = feetBefore;
+      now.y = (fl+fr+rl+rr)/4;
+      now.pitch = Math.asin(clamp((fl+fr-rl-rr)/2/made.base,-.8,.8));
+      now.roll = Math.asin(clamp((fr+rr-fl-rl)/2/made.track,-.7,.7)) - clamp(bend*velocity*velocity*.006,-.04,.04);
+      home = { line, s };
+      copy(before,now);
+      show(1);
+    },
     /** Puts the car on the road at s, side meters to the right of the middle. Without yaw it looks along the road. */
     place(s, side = 0, yaw) { const p = road.at(s, side); put(p.x, p.z, yaw ?? p.yaw, p.y); },
     /**

@@ -2,6 +2,7 @@
 // While one light of the day turns into the next, the new sky is painted over the old one, stroke by stroke: a clearer or darker one comes down from
 // above, a burning one climbs up from the horizon where the sun is. So the sky is a picture at every moment of the way. Stars, moon and northern lights are in air/.
 import * as T from 'three';
+import { OVERCAST } from './air/storm.js';
 import { APART, AT_DEPTH, DEPTH, LAYERS } from './beyond.js';
 import { DAB } from './brushes.js';
 import { MOON } from './hours.js';
@@ -16,6 +17,7 @@ const BEYOND = 1.3;                                    // how far out a stroke m
 
 /** The plain sky as a function. Angles in radians: x around the horizon, y up. uSky: see hours.js. */
 export const HEAVEN = /* glsl */`
+${OVERCAST}
 uniform vec3 uSky[7];
 vec2 angles(vec3 d) { return vec2(atan(d.z, d.x), asin(clamp(d.y, -1., 1.))); }
 vec3 toward(vec2 a) { return vec3(cos(a.x) * cos(a.y), sin(a.y), sin(a.x) * cos(a.y)); }
@@ -61,7 +63,7 @@ void main() {
   ink += rule(o / 10., 1.) * .42 * step(2., o) + line(o - 3., 1.4) * .7;
   vec3 flatly = uSheet > 0. ? fromScreen(sheet(0.)) : vec3(0.);                 // from the air sky and open sea belong to the sheet of the page, too
   vec3 sheet = mix(uPaper * (.80 + .22 * noise(g * .5) + .10 * noise(g * 6.)) + uLine * ink * .55, flatly, uSheet),
-    c = mix(sheet, tone(coat(a)) * (.95 + .10 * noise(d.xz / (abs(d.y) + .35) * 5.)), skyArrived(d, 1.));
+    c = mix(sheet, overcast(tone(coat(a)), d) * (.95 + .10 * noise(d.xz / (abs(d.y) + .35) * 5.)), skyArrived(d, 1.));
   // the sea behind everything that is drawn as water
   if (d.y < 0.) { vec3 P = cameraPosition + d * abs(cameraPosition.y) / max(-d.y, 1e-4); c = mix(mix(uPaper * .64, flatly, uSheet), openSea(P, vec4(.5)), arrived(P, 1.)); }
   gl_FragColor = vec4(c, 1.);
@@ -100,6 +102,7 @@ void main() {
   // lamps that flare up throw their light on the strokes of the sky behind them
   vec3 lamp = uFlare.xyz - cameraPosition, off = cross(d, lamp), glow = vec3(1., .58, .22) * uFlare.w * .16 * exp(-dot(off, off) * .1) * step(0., dot(d, lamp));
   vec3 c = mix(tone(heaven(a)), toLinear(aTint.rgb) * aTint.a * 4., .25 + .75 * ripe) + glow, L = normalize(uUpward * .8 - uRight * .6); float q = fract(r * 57.31);
+  c = overcast(c, d);
   vC = c; vC2 = turnHue(c, (q - .5) * .22, 1.06) * (.95 + .10 * fract(r * 91.7)); vShine = c * .08;
   vRelief = vec4(dot(L, D), dot(L, S), dot(L, D) * .5, dot(L, S) * .5) * .36;
   vDry = fract(aWay.z) + (1. - full) * .12;

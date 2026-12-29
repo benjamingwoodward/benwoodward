@@ -78,7 +78,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   let borrowed = null, borrows = 0;                    // the road meter whose light a place wants to have instead, see hour in places/index.js, and seconds until the light changes at its usual pace again
   const lend = s => { if (s !== borrowed) { borrowed = s; borrows = LENDS; } };
   const indicator = makeIndicator({ car, model: stage.carModel, play });
-  const unlessFilm = run => run && ((...how) => (film?.scene ? undefined : run(...how)));                          // in the first flight no place speaks
+  const unlessFilm = run => run && ((...how) => (film?.scene || clock.cinema ? undefined : run(...how)));                          // in the first flight no place speaks
   const met = new Set(), note = id => { met.add(id); passport.note(id); }, wishes = { steer: 0, gas: 0, brake: 0 };               // wishes: what the visitor wants the car to do, for whoever holds it at the moment
   const finds = makeFinds({ car, passport, say: unlessFilm(say), clock, winter: chapters.find(({ id }) => id === 'mountains').from });
   const life = makeLife(stage, { car, drive, chase, road, solids, play, sound, say: unlessFilm(say), talk, hour: unlessFilm(lend), add: view.add, look, lamplight, sees, calm, cue: clock.cue, acts, clock, copies, parcel, finds, hands: wishes, note }), loose = makeLoose({ props, lamplight, look }), panels = makePanels({ stage, look, phone, frugal });
@@ -235,30 +235,36 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       auto.again();
     },
     /** Moves everything on by dt seconds. hands: from makeInput().read(). waits: "Drive for me" stays where it is. */
-    move(dt, hands, waits = false) {
+    move(dt, hands, waits = false, reel = null) {
       Object.assign(wishes, { steer: hands.steer, gas: hands.gas, brake: hands.brake });
-      drive.step(dt, auto.read(waits ? 0 : dt, hands));
+      if (reel) {
+        const { s, lane, speed } = reel;
+        drive.followLine(lane ? road.lanes[detour.lane] : road, lane || s, LANE, speed, dt);
+        held = reel.rests ? chapters[reel.index] : null;
+      } else drive.step(dt, auto.read(waits ? 0 : dt, hands));
       if (dt > 0) solids.rest();
       if (gone.size) stand();
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; if (car.line === road) at = { ...at, s: car.s }; }
-      at = whereabouts();
+      at = reel ? { s: reel.s, side: LANE, distance: LANE, on: true } : whereabouts();
       heard = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;
-      clock.update(waits ? 0 : dt, heard, !auto.active, !held || (chase.share > THERE || rests > LATE) && (calm || rests > LATE + READS || !island.reads(held.id)));
-      acts.update(dt, camera.position);
+      clock.update(waits ? 0 : dt, heard, !reel && !auto.active, !held || (chase.share > THERE || rests > LATE) && (calm || rests > LATE + READS || !island.reads(held.id)));
+      // The previous camera may be on the other side of the island.
+      // Pose actors near the new stop before the frame's signs are drawn.
+      acts.update(dt, reel?.cut ? car : camera.position);
       dim();
       indicator.tick(dt);
       stage.carModel.pose(car);
       if (hands.horn && !honking) { life.honk(); sea?.honk(); }
       honking = hands.horn;
       finds.update(dt);
-      if (!film?.scene) calls.update(dt, at);
+      if (!reel && !film?.scene) calls.update(dt, at);
       life.tick(dt);
       if (!at.on || car.wet) wakeSea();
       sea?.tick(dt, hands, !!film?.scene);
       parcel.update(dt);
       if (parcel.state !== carried) { carried = parcel.state; if (carried === 'delivered') note('parcel'); }
       loose.update(camera);
-      panels.update(dt, car, at.s, ageAt(at.s));
+      panels.update(dt, car, at.s, ageAt(at.s), reel?.cut);
       showPlace(dt, hands);
     },
     /** Moves the camera on, after everything else. wish: see chase.js. */

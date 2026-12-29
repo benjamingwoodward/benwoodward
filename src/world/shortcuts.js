@@ -26,6 +26,7 @@ export const rides = () => location.hash === '#world/ride';
 
 /** The spot that the address of the page names, or null. Whoever loads the page again, or comes back to it, finds the car where they have left it. */
 export function shortcut() {
+  if (/^#world\/(full|short)$/.test(location.hash)) return SHORTCUTS.ride;
   const [navigation] = performance.getEntriesByType('navigation'), name = location.hash.split('/')[1];
   return navigation?.type === 'navigate' && Object.hasOwn(SHORTCUTS, name) ? SHORTCUTS[name] : null;
 }

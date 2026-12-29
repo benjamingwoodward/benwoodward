@@ -1,0 +1,449 @@
+/* The drawing, arrival and free driving keep their original interface.
+   The film borrows the same white type, chapter line and navy shade. */
+.projection {
+  --margin: clamp(22px, 5.1vw, 100px);
+  --floor: max(3.4vh, 16px, env(safe-area-inset-bottom));
+  --rule: #f2f6ff6b;
+  position: absolute;
+  inset: var(--beyond-top, 0) 0 var(--beyond-end, 0);
+  color: var(--white);
+  font: var(--control);
+  z-index: 3;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.projection[hidden],
+.projection [hidden],
+#world[data-state='off'] .projection,
+.hud:not([data-state='drive']) + .projection,
+.hud:is([data-map], [data-paper]) + .projection {
+  display: none !important;
+}
+#world[data-film] .hud :is(.beat, .track, .onward, .mark, .replies, .hint, .tip),
+#world[data-select] .hud :is(.track, .hint, .onward) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.projection :is(a, button, input, select) {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.projection a,
+.projection button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.2;
+  border: 0;
+  text-decoration: none;
+  min-height: 44px;
+  min-width: 42px;
+  padding: 0;
+}
+.projection svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.projection .solid {
+  fill: currentColor;
+  stroke-width: 1;
+}
+.projection .choose {
+  position: absolute;
+  bottom: var(--floor);
+  left: var(--margin);
+  right: var(--margin);
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3.2vw, 55px);
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  text-shadow: 0 2px 6px #07162d;
+}
+.projection .choose button {
+  font: 400 clamp(17px, 1.3vw, 23px)/1.15 var(--serif);
+  text-shadow: inherit;
+}
+.projection .choose svg {
+  height: 18px;
+  width: 18px;
+}
+.projection .choose small {
+  opacity: 0.79;
+  font: var(--control);
+  font-size: 0.82em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.projection [data-show='resume'] {
+  margin-left: auto;
+  font-size: 16px;
+  color: #ffe2af;
+}
+.projection [data-show='choose'] {
+  position: absolute;
+  top: max(15px, 3.6vh);
+  right: var(--margin);
+  text-shadow:
+    0 1px 8px #0a1425,
+    0 0 3px #0a1425;
+  font-size: 16px;
+}
+.projection [data-show='choose'] svg {
+  width: 16px;
+}
+.projection [data-show='choose']:before {
+  content: '';
+  position: absolute;
+  inset: -56px -90px -48px -84px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #06102b8c 7%, #06132b72 27%, transparent 70%);
+}
+.projection .playing {
+  position: absolute;
+  inset: 0;
+  --lift: 64px;
+}
+.projection .playing:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(142px, 22vh);
+  background: linear-gradient(#06132bb0, #06132b89 37%, transparent);
+}
+.projection .marquee,
+.projection .controls,
+.projection .tools {
+  display: flex;
+  align-items: center;
+}
+.projection .marquee,
+.projection .projection-foot {
+  position: absolute;
+  left: max(env(safe-area-inset-left), var(--margin));
+  right: max(env(safe-area-inset-right), var(--margin));
+}
+.projection .marquee {
+  top: max(4.5vh, 22px, env(safe-area-inset-top));
+  justify-content: space-between;
+  gap: 12px;
+  text-shadow: 0 1px 6px #0d1a37;
+}
+.projection .current {
+  position: relative;
+  font: 400 clamp(19px, 1.6vw, 28px)/1.25 var(--serif);
+}
+.projection .current small {
+  display: block;
+  font: var(--control);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  margin-bottom: 5px;
+}
+.projection .current span:after {
+  display: inline-block;
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-0.23em) rotate(45deg);
+  margin-left: 12px;
+}
+.projection select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font: 16px var(--serif);
+}
+.projection .tools {
+  gap: clamp(22px, 2.4vw, 45px);
+}
+.projection .tools :is(button, a) {
+  text-shadow: inherit;
+}
+.projection .projection-foot {
+  bottom: var(--floor);
+  isolation: isolate;
+}
+/* Follow the actual lines, even when the phone turns or the player recedes.
+   Only the lower strip of the painting needs a gradient under its text. */
+.projection .projection-foot:before {
+  --fade: clamp(50px, 11vh, 112px);
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--fade)) -15vw calc(-2px - var(--floor));
+  z-index: -1;
+  background: linear-gradient(transparent, #08142ca3 var(--fade), #05132cb8);
+}
+.projection[data-quiet] :is(.marquee, .controls, .timeline) {
+  opacity: 0;
+}
+.projection[data-quiet] .playing:before {
+  opacity: 0;
+}
+.projection[data-quiet] .playing :is(button, input, a, select) {
+  pointer-events: none;
+}
+.projection[data-quiet] .projection-foot {
+  transform: translateY(var(--lift));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .projection .playing:before,
+  .projection :is(.marquee, .controls, .timeline) {
+    transition: opacity 0.28s;
+  }
+  .projection .projection-foot {
+    transition: transform 0.38s cubic-bezier(0.2, 0.7, 0.15, 1);
+  }
+}
+.projection .subtitle {
+  max-width: min(38em, 90%);
+  font: 300 clamp(19px, min(1.82vw, 3.16vh), 34px)/1.46 var(--serif);
+  margin: 0 auto 18px;
+  text-shadow:
+    0 1px 4px #07102c,
+    0 2px 15px #050e29;
+  text-wrap: balance;
+  text-align: center;
+  letter-spacing: -0.005em;
+}
+.projection .timeline {
+  --at: 0%;
+  position: relative;
+  height: 29px;
+  display: flex;
+  align-items: center;
+}
+.projection .timeline div {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(to right, white var(--at), var(--rule) var(--at));
+}
+.projection .timeline div:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: white;
+}
+.projection .timeline i {
+  position: absolute;
+  top: calc(50% - 5px);
+  width: 1.5px;
+  height: 10px;
+  background: var(--white);
+}
+.projection input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: none;
+}
+.projection .controls {
+  gap: 6px;
+}
+.projection .controls button {
+  width: 44px;
+  border-radius: 50%;
+}
+.projection .controls button[aria-pressed='true'] {
+  color: #ffe0a9;
+}
+.projection [data-show='play'] svg {
+  stroke-width: 2.85px;
+}
+.projection .elapsed {
+  margin: 0 auto 0 15px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.projection .announcement {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  padding: 9px 16px;
+  background: #0c2046bc;
+  border-radius: 30px;
+}
+.projection :is(.timeline, .current):focus-within,
+.projection :is(a, button):focus-visible {
+  outline: 1px solid white;
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .projection :is(button, a):hover {
+    color: #ffe0a9;
+  }
+  .projection .controls button:hover {
+    background: #fff2;
+  }
+}
+@media (max-width: 880px) {
+  .projection .choose {
+    gap: 0 24px;
+  }
+  .projection [data-show='resume'] {
+    margin: 0;
+  }
+  .projection .tools {
+    gap: 5px;
+  }
+  .projection .tools span {
+    display: none;
+  }
+  .projection .marquee {
+    top: max(17px, env(safe-area-inset-top));
+  }
+}
+@media (max-width: 660px) {
+  .projection {
+    --floor: max(10px, env(safe-area-inset-bottom));
+    --margin: 5.1vw;
+  }
+  .projection .choose {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+    padding-top: 6px;
+  }
+  .projection .choose button {
+    font-size: clamp(14px, 3.9vw, 18px);
+    gap: 5px;
+  }
+  .projection .choose svg {
+    height: 15px;
+    width: 15px;
+  }
+  .projection .choose [data-show='explore']:nth-last-child(2):has(+ [hidden]) {
+    grid-column: span 2;
+  }
+  .projection .subtitle {
+    max-width: 100%;
+    font: 400 clamp(16px, 4.5vw, 20px)/1.42 var(--serif);
+    margin-bottom: 10px;
+  }
+  .projection .current {
+    font-size: clamp(15px, 4.5vw, 20px);
+  }
+  .projection .current small {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+  .projection .tools,
+  .projection .controls {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .projection :is(a, button) {
+    min-width: 34px;
+  }
+  .projection .controls button {
+    width: 38px;
+    font-size: 15px;
+  }
+  .projection .controls svg {
+    width: 19px;
+  }
+  .projection .elapsed {
+    margin: 0 auto;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .projection .playing {
+    --lift: 61px;
+  }
+}
+@media (max-width: 375px) {
+  .projection .elapsed {
+    font-size: 12px;
+  }
+  .projection .controls :is(button, a) {
+    width: 31px;
+    min-width: 30px;
+  }
+  .projection .controls button[data-show='view'] {
+    display: none;
+  }
+  .projection .tools :is(button, a) {
+    min-width: 31px;
+  }
+  .projection .marquee {
+    gap: 5px;
+  }
+  .projection .current span:after {
+    margin-left: 7px;
+  }
+}
+@media (max-height: 520px) {
+  .projection {
+    --margin: 4vw;
+    --floor: 6px;
+  }
+  .projection .choose {
+    padding-top: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 0 10px;
+  }
+  .projection .choose button {
+    font-size: 15px;
+  }
+  .projection .subtitle {
+    font-size: clamp(15px, 4.2vh, 19px);
+    line-height: 1.25;
+    max-width: 98%;
+    margin-bottom: 1px;
+  }
+  .projection .controls button {
+    min-height: 34px;
+  }
+  .projection .timeline {
+    height: 20px;
+  }
+  .projection .marquee {
+    top: 7px;
+  }
+  .projection .current {
+    font-size: 17px;
+  }
+  .projection .current small {
+    font-size: 11px;
+  }
+  .projection .playing {
+    --lift: 37px;
+  }
+  .projection .playing:before {
+    height: 88px;
+  }
+  .projection .projection-foot:before {
+    --fade: 36px;
+  }
+}

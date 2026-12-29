@@ -86,6 +86,7 @@ export class Around {
     const open = (name, hall, options) => new Loop(desk, name, this.quiet, { hall, ease: .5, ...options });
     this.water = { sea: open('sea', .10), surf: open('sea', .10), river: open('river', .12) };
     this.air = { wind: open('wind', .10), leaves: open('leaves', .10) };
+    this.rain = open('downpour', .08, { ease: .18 });
     this.things = SOURCES.map(source => ({ ...source, sound: open(source.name, .22, source.timed && { from: inTime }), wait: 2, much: 0, side: 0 }));
     this.calls = CALLS.map(call => ({ ...call, wait: mix(...call.every, Math.random()) }));
     this.wait = 0;
@@ -125,7 +126,11 @@ export class Around {
   update(dt, car, where) {
     this.ear = car;
     this.wait -= dt;
-    if (this.wait < 0) { this.wait = .12; this.listen(where); }
+    if (this.wait < 0 || !!where.storm !== !!this.raining) {
+      this.wait = .12;
+      this.raining = !!where.storm;
+      this.listen(where);
+    }
     for (const thing of this.things) if (thing.also && thing.much > .04 && (thing.wait -= dt) < 0) this.also(thing);
     for (const call of this.calls) if ((call.wait -= dt * (call.much ?? 0)) < 0) this.call(call);
   }
@@ -138,7 +143,7 @@ export class Around {
     return (name, value) => mix(mix(value, corner[name] ?? value, share), AFLOAT[name] ?? value, AFLOAT[name] === undefined ? 0 : afloat);
   }
 
-  listen({ s, night, winter, wind = along(WIND, s), sheltered = 1, far = 0, afloat = 0 }) {
+  listen({ s, night, winter, wind = along(WIND, s), sheltered = 1, far = 0, afloat = 0, storm }) {
     const here = this.corner(afloat);
     const { desk, water, air, shores } = this, { y } = this.ear, fade = (d, near, end) => (near / Math.max(d, near)) ** .9 * (1 - smooth(near, end, d));
     const [coast, seaSide] = this.shore(shores.sea), [channel, riverSide] = this.shore(shores.river);
@@ -152,6 +157,21 @@ export class Around {
     const gust = clamp(here('wind', wind) * sheltered * (1 + .35 * Math.sin(desk.now * .13) * Math.sin(desk.now * .047 + 1)), 0, 1.4);
     air.wind.set(.15 * gust + .06 * far, mix(.86, 1.12, gust / 1.4), .12 * Math.sin(s / 9));
     air.leaves.set(.05 * here('leaves', along(LEAVES, s) * (1 - winter)), .92, -.2 * Math.sin(s / 11));
+    if (storm) {
+      const { rain, age, second } = storm;
+      if (!this.rain.source) desk.shelf.ask('downpour', 'thunder');
+      this.rain.set(.29 * rain * (1 - .7 * far), 1 + .03 * Math.sin(desk.now));
+      // The second flash is farther up the valley. Let its answer arrive later.
+      const lag = age - (second ? 1.36 : .79);
+      if (lag < 0) this.answered = false;
+      if (!this.answered && lag >= 0 && lag < .8 && desk.shelf.get('thunder')) {
+        this.answered = true;
+        desk.play('thunder', { to: desk.world, volume: (second ? .37 : .49) * rain, pan: second ? .25 : -.23, pitch: second ? .82 : 1, hall: .25 });
+      }
+    } else {
+      this.answered = false;
+      this.rain.set(0);
+    }
     desk.ease(this.quiet.frequency, mix(12000, 3400, winter * .8), .8);
 
     for (const thing of this.things) {

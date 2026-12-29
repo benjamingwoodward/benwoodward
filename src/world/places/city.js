@@ -3,6 +3,7 @@
 // letters light up one after the other. What moves is in the model itself, see ../acts.js. Here is when it moves, the light, what one hears, and what answers.
 //
 // Everything follows one moment, `own`: seconds since the stop. Before the stop it does not follow the clock but the car, so that the hand is always above the trunk when the trunk is below the hand.
+import { makeBookseller } from './bookseller.js';
 import * as T from 'three';
 import { awakeAt } from '../look/pigment.js';
 
@@ -23,7 +24,9 @@ const MOMENT = [[-3.3, 'servo', 'arm_wrist', 1.2, .9], [-2.86, 'claw', 'held', .
   [.62, 'rollers', 'first', 1], [.8, 'servo', 'arm_wrist', .7, 1], [2.8, 'servo', 'arm_base', .7, 1.2], [3.3, 'servo', 'arm_base', .7, 1.3], [3.9, 'servo', 'arm_base', .7, 1.2], [6.62, 'parcel', 'first', .6, 1.1], [6.9, 'storefront', 'letters', 1]];
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t), hump = u => Math.sin(Math.PI * clamp(u)), away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-export function create({ car, road, place, play, look, calm, cue, clock, hand, parcel }) {
+export function create(world) {
+  const { car, road, place, play, look, calm, cue, clock, hand, parcel } = world;
+  const bookseller = makeBookseller(world);
   const { nodes, lamps, entry } = place, since = clock.since(RING, 'ring', true), point = new T.Vector3(), turned = new T.Quaternion();
   const arm = ['arm_base', 'arm_lower', 'arm_upper', 'arm_wrist'].map(id => hand(id)), hands = Object.fromEntries(['held', 'first', 'stream', 'minute'].map(id => [id, hand(id)]));
   const spots = { letters: new T.Vector3(-30.6, 40.4, -61.4), window: new T.Vector3(-29.6, 36.4, -60.6), week: new T.Vector3(-14.9, 35, -73.6) };
@@ -113,6 +116,7 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, p
 
   return {
     tick(dt) {
+      bookseller.tick(dt);
       const t = since(), before = own;
       if (calm) own = t < 0 ? WAITS : AWAKE + 1;
       else {
@@ -140,7 +144,7 @@ export function create({ car, road, place, play, look, calm, cue, clock, hand, p
       return near;
     },
     touch: { arm_: waves, held: waves, minute: again },
-    things: [...[-9, -14.9, -20.8].map(x => ({ at: new T.Vector3(x, 34.8, -74.2), r: 2.9, touch: again })), { at: spots.window, r: 3.2, touch: sells }, { at: spots.letters, r: 2.6, touch: shines }],
+    things: [bookseller.thing, ...[-9, -14.9, -20.8].map(x => ({ at: new T.Vector3(x, 34.8, -74.2), r: 2.9, touch: again })), { at: spots.window, r: 3.2, touch: sells }, { at: spots.letters, r: 2.6, touch: shines }],
     stands: [
       { at: new T.Vector3(-28.4, 33.4, -66.4), r: 4.6, after: 2.6, view: { eye: [-24.4, 35.5, -68.3], look: [-30.3, 36.5, -60.6], lens: 48, tall: { eye: [-24.6, 35.7, -69.4], look: [-30.2, 37, -61], lens: 44 } } },         // the window full of shops
     ],

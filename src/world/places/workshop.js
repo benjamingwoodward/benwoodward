@@ -1,3 +1,4 @@
+import { makeParents } from './parents.js';
 // The workshop of the second chapter, see art/chapters/places/workshop.py. That the drawing of the arm gets up, waves, takes the pencil and draws the car is in the model itself,
 // see ../acts.js. Here is what one hears of it, and what answers: the arm waves back at the horn, the welder looks up from the work, the seismometer writes down every hop, and
 // the electric car looks after whoever drives by.
@@ -33,6 +34,7 @@ const OUTLINE = {
 };
 
 export function create(world) {
+  const parents = makeParents(world);
   const { car, place, play, look, calm, cue, clock, hand, spot, sees, finds, say } = world;
   const { nodes, entry, lamps } = place, soon = [], later = (seconds, run) => soon.push({ seconds, run }), time = clock.since(RING, 'ring', true);
   const at = name => { const p = new T.Vector3(); return () => p.setFromMatrixPosition(nodes[name].matrixWorld); }, arm = at('claw_l'), door = at('door'), plane = at('plane'), racer = at('racer');
@@ -158,6 +160,7 @@ export function create(world) {
   const peek = () => { nods = 1; play('chirp', { at: eye() }); play('ding', { at: eye(), volume: .7 }); };
 
   const things = [
+    parents.thing,
     { at: page, r: 2.7, photo: 'drawing' },
     { at: ecar, r: 1.1, touch: peek }, { at: seismometer, r: 1.1, touch: () => { GROUND.shock = 1; play('pencil', { at: seismometer }); } },
     { at: weld, r: .9, touch: () => { burns = 1.4; } }, { at: desk, r: .8, touch: blink },
@@ -172,6 +175,7 @@ export function create(world) {
       later(1.6, () => say(findOf('garage').words, { aside: true }));
     },
     tick(dt) {
+      parents.tick(dt);
       sketch(dt); run(dt); lifts(dt); welds(dt); shakes(dt); looks(dt);
       if (!asked) wake();
       yard?.tick(dt, opened);

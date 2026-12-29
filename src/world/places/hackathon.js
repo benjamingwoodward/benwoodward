@@ -1,6 +1,7 @@
 // The eighth chapter, see art/chapters/places/hackathon.py: a hall full of people who have nine minutes left. Row by row their screens go out, and then every lamp as far as one can see, until one laptop is
 // all the light there is. It asks one thing. Whoever taps, or waits, gets it back: the rows, the stage, and then everything at once. People, cup and billboard change by themselves, see ../acts.js. Here is the
 // power, what the two screens show (../screens.js), what one hears of it, and what answers. And 130 meters earlier there is one lit billboard in the dark, long before anything else has any paint.
+import { makeCalendar } from './calendar.js';
 import * as T from 'three';
 import { SCREENS } from '../screens.js';
 
@@ -18,7 +19,9 @@ const WAITS = 55, BUSY = 600, LEAVES = 2.5;            // seconds: the clock on 
 const AFTER = 99;                                      // seconds: when everything has happened
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = t => t * t * (3 - 2 * t), ramp = (t, from, long) => smooth(clamp((t - from) / long)), mix = (a, b, t) => a + (b - a) * t, up = half => 2 ** (half / 12);
 
-export function create({ car, drive, place, play, look, calm, cue, clock, hand, spot, sound, sees }) {
+export function create(world) {
+  const { car, drive, place, play, look, calm, cue, clock, hand, spot, sound, sees } = world;
+  const calendar = makeCalendar(world);
   const time = clock.since(RING, 'ring', true), laptop = spot('laptop'), deep = spot('deep'), stage = spot('stage'), middle = spot('middle'), screen = spot('screen'), shelf = spot('case'), prize = spot('winner');
   const into = new T.Vector3().subVectors(deep, laptop).setY(0).normalize(), glow = laptop.clone().addScaledVector(into, -.45).add(new T.Vector3(0, .12, 0)), row = i => laptop.clone().addScaledVector(into, 4 + i * STRIDE);
   const people = [hand('sit'), hand('stand')], prizes = [hand('third')], speaker = [hand('last')];
@@ -132,12 +135,13 @@ export function create({ car, drive, place, play, look, calm, cue, clock, hand, 
 
   // ---------------------------------------------------------------- what answers
 
-  const always = [{ at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else play('key', { at: laptop }); } }, { at: board, r: 4.5, touch: flare }];
+  const always = [calendar.thing, { at: laptop, r: .75, stays: true, touch: () => { if (waits(time())) press(); else play('key', { at: laptop }); } }, { at: board, r: 4.5, touch: flare }];
   const won = [...always, { at: screen, r: 3.4, stays: true, touch: demo }, { at: shelf, r: 1.6, stays: true, photo: 'first-place' }, { at: prize, r: 5, photo: 'billboard' }];
   drive.on('hop', () => { if (waits(time())) press(); });
   return {
     get things() { return time() > OVER ? won : always; },
     tick(dt) {
+      calendar.tick(dt);
       const t = time();
       began += dt;
       if (t < 0) pressed = eager = false;                // the map has taken somebody back to before it, and everything happens once more

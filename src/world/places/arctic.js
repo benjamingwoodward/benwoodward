@@ -8,6 +8,7 @@ import * as T from 'three';
 import { standOf } from '../../data/finds.ts';
 import { LONG } from '../clock.js';
 import { facing, lineOf, makeSpring, smooth, wrap } from './motion.js';
+import { makeTraveler } from './pilgrim.js';
 import { makePanes } from './panes.js';
 
 const RING = 'arctic';                                 // the chapter whose ring opens the door
@@ -48,7 +49,9 @@ const STAND = standOf('chapel');
 const TUNE = [0, 3, 5, 7, 10, 12, 15, 17, 19];          // whoever touches the lanterns plays a kantele: half tones above an A
 const TURNS = 3.4;                                     // seconds until a line of the board is back where it was
 
-export function create({ car, drive, place, stage, solids, copies, play, look, calm, cue, clock, hand, spot, sound, sees }) {
+export function create(world) {
+  const { car, drive, place, stage, solids, copies, play, look, calm, cue, clock, hand, spot, sound, sees } = world;
+  const traveler = makeTraveler(world);
   const { entry, lamps } = place, time = clock.since(RING, 'ring', true), meter = clock.meter(RING), actOf = id => entry.acts.find(({ node }) => node === id);
   const spots = Object.fromEntries(['clock', 'board', 'door', 'step', 'chapel', 'eaves', 'husky0', 'husky1'].map(id => [id, spot(id)]));
   const nearest = p => lamps.reduce((a, b) => (a.p.distanceTo(p) < b.p.distanceTo(p) ? a : b)), burst = calm ? () => {} : (...how) => look.burst?.(...how), { ground } = stage;
@@ -262,7 +265,7 @@ export function create({ car, drive, place, stage, solids, copies, play, look, c
     stands: [STAND],
     tick(dt) {
       passed += dt;
-      walk(dt); ice(dt); listens(dt); windows.tick(dt);
+      walk(dt); traveler(dt); ice(dt); listens(dt); windows.tick(dt);
       for (const [id, one] of answers) { one.t += dt; const u = Math.min(1, one.t / one.seconds); one.run(u); if (u === 1) answers.delete(id); }
       for (const one of soon) if ((one.seconds -= dt) <= 0) one.run();
       if (soon.length) soon.splice(0, Infinity, ...soon.filter(({ seconds }) => seconds > 0));
