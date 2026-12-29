@@ -149,14 +149,20 @@ test('Loop wrap follows consecutive samples, beyond the encoder padding', () => 
 test('A real drive waits for sound, decodes all six local loops, and honours mute', async () => {
   const site = await openSite();
   const requests = [];
+  const durations = { shore: 11.93, grove: 13.94, snow: 13.78, rain: 14.42, falls: 8.88, town: 12.7 };
   try {
     const session = await site.open({ drives: false, prepare: async page => {
       page.on('response', response => {
         const path = new URL(response.url()).pathname;
         if (path.startsWith('/audio/')) requests.push([path, response.status()]);
       });
-      await page.addInitScript(() => {
+      await page.addInitScript(falls => {
         localStorage.setItem('island-sound', 'off');
+        const connect = AudioBufferSourceNode.prototype.connect;
+        AudioBufferSourceNode.prototype.connect = function(to, ...ports) {
+          if (this.loop && Math.abs(this.buffer?.duration - falls) < .07 && to instanceof GainNode) window.falls = to.gain;
+          return connect.call(this, to, ...ports);
+        };
         const start = AudioBufferSourceNode.prototype.start;
         window.ambienceLoops = [];
         AudioBufferSourceNode.prototype.start = function(...args) {
@@ -165,7 +171,7 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
           }
           return start.apply(this, args);
         };
-      });
+      }, durations.falls - .43);
     } });
     await session.ready();
     await session.start();
@@ -174,7 +180,6 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
     assert.ok(await session.ask(async ({ sound }) => await sound.start()));
     // The audio clock, fetch and decode run in real time. Keep the car
     // within earshot until the browser actually starts the local loop.
-    const durations = { shore: 11.93, grove: 13.94, snow: 13.78, rain: 14.42, falls: 8.88, town: 12.7 };
     async function hear(name) {
       for (let tries = 0; tries < 32; tries++) {
         await session.pass(.15, { blind: true });
@@ -193,8 +198,22 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
       }, s);
       await hear(name);
     }
-    await session.ask(({ visit }) => { visit.movie.start('full'); visit.movie.seek(347.2); });
+    // A quick toggle at the spring fades smoothly in both directions.
+    const waitForGain = predicate => session.page.waitForFunction(predicate, null, { polling: 30, timeout: 4000 });
+    await waitForGain(() => window.falls.value > .2);
+    assert.ok(await session.ask(({ sound }) => { sound.mute(true); return window.falls.value; }) > .1, 'no hard cut');
+    await waitForGain(() => window.falls.value < .15);
+    await session.ask(({ sound }) => sound.start());
+    await session.pass(.05, { blind: true });
+    await waitForGain(() => window.falls.value > .2);
+
+    // Seek while muted. Restoring sound should reveal only the new weather.
+    await session.ask(({ sound, visit }) => { sound.mute(true); visit.movie.start('full'); visit.movie.seek(347.2); });
+    await session.pass(.05, { blind: true });
+    await waitForGain(() => window.falls.value < .01);
+    await session.ask(({ sound }) => sound.start());
     await hear('rain');
+    assert.ok(await session.page.evaluate(() => window.falls.value < .01), 'the spring stayed behind');
     assert.deepEqual(requests.sort(), beds.map(n => ['/audio/' + n + '.mp3', 200]).sort());
     assert.equal(await session.ask(({ sound }) => { sound.mute(true); return sound.playing; }), false);
     assert.equal(await session.page.evaluate(() => localStorage.getItem('island-sound')), 'off');

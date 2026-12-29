@@ -10,6 +10,8 @@ const LEFT = 30;                                       // seconds after which a 
 const sane = (...numbers) => numbers.every(Number.isFinite);
 
 export class Desk {
+  loops = new Set();
+
   /** light: 0 everything, 1 for a weak device, 2 as little as possible. */
   constructor(context, shelf, light = 0) {
     Object.assign(this, { context, shelf, light, night: 0 });
@@ -138,9 +140,17 @@ export class Loop {
     desk.echo(this.panner, hall);
     this.source.start(0, this.from?.() ?? Math.random() * sound.buffer.duration);
     Object.assign(this, { volume: 0, pitch, pan });
+    desk.loops.add(this);
     return true;
   }
+  /** Fade in place. A quick unmute can pick up the same recording without a cut. */
+  release(seconds) {
+    this.desk.ease(this.gain.gain, 0, Math.min(seconds, this.slow));
+    this.volume = 0;
+    this.silent ||= this.desk.now;
+  }
   stop() {
+    this.desk.loops.delete(this);
     this.source?.stop();
     this.panner?.disconnect();
     this.source = null;

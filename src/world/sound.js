@@ -101,7 +101,13 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     clearTimeout(resting);
     desk.ease(desk.volume.gain, audible ? 1 : 0, seconds);
     if (audible) { woken = performance.now(); shelf.reopen(); device.wake(); }
-    else resting = setTimeout(() => { device.sleep(); shelf.close(); }, seconds * 6000);
+    else {
+      // Location updates stop while muted. Let the old scene go before
+      // the audio clock sleeps, then listen afresh on the first frame.
+      for (const loop of desk.loops) loop.release(seconds);
+      around.wait = 0;
+      resting = setTimeout(() => { device.sleep(); shelf.close(); }, seconds * 6000);
+    }
   }
   /** Without a clock that runs, nothing may be written down for later: it would all come at once. */
   const live = () => heard && device.runs;
