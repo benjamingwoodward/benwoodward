@@ -17,7 +17,7 @@ const originals = {
   arm: { s: 160, side: 1.1 },
   lightning: { s: 163, side: 1.1 },
   apart: { s: 150, x: -38.5, z: -120.3, yaw: -Math.PI / 2 },                                    // in the chalk outline, so nobody has to park first
-  boat: { s: 34, x: -27.98, z: -134.84, yaw: 1.71 - Math.PI / 2 },                              // on the quay, with nothing but the sea ahead
+  boat: { s: 26, x: -19.93, z: -135.5, yaw: -.14 },                              // on the quay, with nothing but the sea ahead
   bike: { s: 604, side: 1.1 },
 };
 export const SHORTCUTS = {

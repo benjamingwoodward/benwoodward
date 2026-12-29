@@ -1,13 +1,13 @@
 {
-  "harbor": "#9e8289",
-  "workshop": "#89949a",
-  "market": "#aeb0ab",
-  "arctic": "#747d9d",
-  "mountains": "#bf8894",
-  "crossroads": "#acaa99",
-  "desert": "#896c6a",
-  "hackathon": "#6a5364",
-  "city": "#86738d",
-  "observatory": "#af848c",
-  "morning": "#908ea2"
+  "harbor": "#9c908b",
+  "workshop": "#808d91",
+  "market": "#9ba4a6",
+  "arctic": "#747e9d",
+  "mountains": "#a8787f",
+  "crossroads": "#a09e8d",
+  "desert": "#806e69",
+  "hackathon": "#634e63",
+  "city": "#7b6d82",
+  "observatory": "#b2868e",
+  "morning": "#95919e"
 }

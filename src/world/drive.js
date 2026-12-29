@@ -303,7 +303,12 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
 
     // Steer at a point ahead in the lane, in reverse gear with the rear axle, because that goes first. If it takes a sharper curve than the tires can do,
     // slow down too.
-    const reach = REACH.near + v * REACH.far, room = Math.max(half - made.width / 2 - .25, 0), axle = back ? made.base / 2 : 0, over = reach - toFork, keeps = mix(aside, line.right ?? aside, .5);
+    // Carrying the offset of each bend into the next slowly pushes a driver
+    // holding only the accelerator onto the verge. Ease towards the middle
+    // during the story, leaving the choice of lane to anyone steering.
+    const center = storySpeed !== null && line === road && !turned && !fork;
+    const keeps = mix(aside, center ? 0 : (line.right ?? aside), .5);
+    const reach = REACH.near + v * REACH.far, room = Math.max(half - made.width / 2 - .25, 0), axle = back ? made.base / 2 : 0, over = reach - toFork;
     const goal = over > 0 ? fork.lane.at(fork.end + fork.into * over) : line.at(spot.s + way * reach, way * clamp(keeps + steers * reach * .22, -room, room)), dx = goal.x - now.x + nose.x * axle, dz = goal.z - now.z + nose.z * axle;
     const wanted = Math.atan(2 * made.base * (dx * right.x + dz * right.z) / (dx * dx + dz * dz));
     const most = Math.atan(made.base * under.grip * .85 / Math.max(v * v, 9));

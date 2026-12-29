@@ -1,11 +1,14 @@
 // The water around the island: where a boat can go ashore, which way the wind blows to get there, and what is in the way.
+import { districts } from '../route.js';
 import { outline } from '../solids.js';
 import { smooth } from '../places/motion.js';
 import { clamp, mix } from './paper.js';
 
 /** The beaches from which a car gets back to the road, as boxes [from x, to x, from z, to z]. Everywhere else the island ends in cliffs, and whoever went ashore there would be stuck. */
-const BEACHES = [[-124, -76, -150, -116], [-126, -96, -106, -60], [-16, 4, -26, 60]];
-const CELL = 5, HALF = 210, SIDE = 2 * HALF / CELL;    // meters: the net that is laid over the sea, and how far it reaches from the middle of the island
+const [, , , , , dx, dz] = districts[0];
+export const harborPoint = (x, z) => ({ x: x + dx, z: z + dz });
+const BEACHES = [[dx - 124, dx - 76, dz - 150, dz - 116], [dx - 126, dx - 96, dz - 106, dz - 60], [-16, 4, -26, 60]];
+const CELL = 5;    // meters: the net that is laid over the sea, and how far it reaches from the middle of the island
 const DEEP = 1.3, ROOM = 3.6;                          // meters of water below the boat, and around it, where the wind takes it
 const AHEAD = 5;                                       // how many knots of the net it looks ahead
 const NEXT = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
@@ -15,6 +18,7 @@ export const isBeach = (x, z) => BEACHES.some(box => inside(box, x, z));
 
 /** ground, solids: see ../ground.js and ../solids.js. */
 export function makeShore({ ground, solids }) {
+  const HALF = Math.ceil((ground.info.size / 2 + 40) / CELL) * CELL, SIDE = 2 * HALF / CELL;
   const closest = {}, ways = new Map();
   let open = null;
 

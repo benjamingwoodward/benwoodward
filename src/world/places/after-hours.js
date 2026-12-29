@@ -236,6 +236,9 @@ export function afterHours(world) {
     },
     { warmth: 0.24 },
   );
+  // The place only receives ticks once the car is nearby. Until then the
+  // tiny interior can be seen through the far side of the valley in Porvoo.
+  desk.root.visible = false;
   let age = 0;
   return (dt) => {
     desk.root.visible = clock.s >= roadMeter(656) && clock.s <= roadMeter(825);

@@ -1,6 +1,6 @@
 // A small address is a whole building. The street and the delivery side
 // share one roof, with rooms between. Layers are built from the inside out.
-import { pair, PI, vary, metal, lit, ink } from './kit.js';
+import { pair, PI, vary, metal, lit, glass, blockwork, siding, shingle } from './kit.js';
 import {
   bookPile,
   flowers,
@@ -21,62 +21,10 @@ import {
   blue,
 } from './goods.js';
 
-// A sign painter's alphabet on a six-point grid. The strokes are real raised
-// lettering. It casts the same little shadows as the shop mouldings.
-const paths = {
-  A: '719 35',
-  B: '702597 35',
-  C: '2103789',
-  D: '70125987',
-  E: '2079 35',
-  F: '702 35',
-  G: '2037954',
-  H: '07 29 35',
-  I: '02 18 79',
-  J: '2973',
-  K: '07 32 39',
-  L: '079',
-  M: '70429',
-  N: '7092',
-  O: '02970',
-  P: '70253',
-  Q: '02970 49',
-  R: '70253 49',
-  S: '203597',
-  T: '02 18',
-  U: '0792',
-  V: '082',
-  W: '07492',
-  X: '09 27',
-  Y: '042 48',
-  Z: '0279',
-};
-const points = [
-  [-0.32, 0.5],
-  [0, 0.5],
-  [0.32, 0.5],
-  [-0.32, 0],
-  [0, 0],
-  [0.32, 0],
-  [0.28, -0.14],
-  [-0.32, -0.5],
-  [0, -0.5],
-  [0.32, -0.5],
-];
-export function nameplate(k, text, x, y, z, h, c = paper) {
-  k.grade(0, () => {
-    for (let i = 0; i < text.length; i++) {
-      const left = x + (i - (text.length - 1) * 0.5) * h * 1.06;
-      for (const line of (paths[text[i]] || '').split(' ')) {
-        let last;
-        for (const j of line) {
-          const p = [left + points[j][0] * h, y + points[j][1] * h, z];
-          if (last) k.beam(last, p, h * 0.114, ink(c), h * 0.114);
-          last = p;
-        }
-      }
-    }
-  });
+// Lettering sits on the wood or enamel of the actual fascia.
+export function nameplate(k, text, x, y, z, h, c = paper, serif = true) {
+  const w = h * text.length * (serif ? 1.18 : 1.016);
+  k.box(x, y, z, w, h * 1.49, 0.007, [c, k.label(text, serif), 0.026]);
 }
 
 export function awning(k, x, z, w, c, y = 2.33, deep = 0.75) {
@@ -153,11 +101,10 @@ function panes(k, x, y, z, w, h, c, n = 2, horiz = true) {
   if (horiz) box(x, y + h * 0.62, z, w, 0.036, 0.065, c);
 }
 
-function window(k, x, y, z, w, h, frame, kind, open, detail) {
+export function sash(k, x, y, z, w, h, frame, kind, open, detail) {
   const { box, ball, pole } = k;
-  const honey = 0xf8b662,
-    glass = 0x4e6475;
-  box(x, y + h * 0.5, z - 0.055, w, h, 0.065, open ? lit(honey, 0.39) : metal(glass));
+  const honey = [0xe2a362, 0xf9c97f, 0xeab168, 0xffdf97][detail % 4];
+  box(x, y + h * 0.5, z - 0.055, w, h, 0.065, open ? lit(honey, detail % 3 === 0 ? 0.12 : 0.268) : glass);
   panes(k, x, y, z, w, h, frame, kind === 'loft' ? 3 : 2);
   k.grade(0, () => {
     box(x, y + h * 0.5, z - 0.007, 0.035, h, 0.029, frame);
@@ -224,11 +171,11 @@ function shop(k, w, c, trade, cornice, label, trim) {
     wide = w - 1.747;
   // Recessed front counter. Columns break the opening into a door and shop glass.
   box(left + 0.701, 1.22, -0.513, 1.36, 2.44, 0.949, c);
-  door(k, left + 0.689, 0.066, trim, 1.012, 0, true);
+  door(k, left + 0.689, 0.066, cornice, 1.012, 0, trade !== 'papers');
   box(right - 0.129, 1.221, -0.499, 0.257, 2.44, 1.01, c);
   box(x, 0.263, -0.491, wide + 0.141, 0.526, 1.047, c);
   box(x, 2.36, -0.47, wide + 0.184, 0.296, 1.057, c);
-  shade(0.5, 1.04, () => {
+  shade(0.48, 0.716, () => {
     box(x, 1.269, -0.984, wide + 0.197, 1.965, 0.194, 0x784832);
     box(x, 0.536, -0.394, wide + 0.173, 0.078, 0.851, pine);
     shelf(k, trade, x, 0.589, -0.252, wide * 0.89, trade === 'books' ? 3 : 2);
@@ -282,7 +229,7 @@ export function roof(k, w, d, h, c, type, style = 0) {
     }
     k.ridge(0, h, -d * 0.5, w, rise, d, c);
     for (const s of pair) {
-      box(s * w * 0.251, h + rise * 0.5, -d * 0.5, run + 0.269, 0.129, d + 0.361, top, 0, 0, -s * slope);
+      box(s * w * 0.251, h + rise * 0.5, -d * 0.5, run + 0.269, 0.129, d + 0.361, shingle(top), 0, 0, -s * slope);
       box(s * w * 0.251, h + rise * 0.5, 0.213, run + 0.292, 0.148, 0.082, paper, 0, 0, -s * slope);
     }
     box(0, h + rise + 0.077, -d * 0.5, 0.164, 0.122, d + 0.373, top);
@@ -296,7 +243,7 @@ export function roof(k, w, d, h, c, type, style = 0) {
         }
       for (const s of pair) beam([0, h + rise, -d - 0.177], [s * (w * 0.5 + 0.084), h, -d - 0.177], 0.123, 0xc9b59e);
       if (type === 'timber') {
-        window(k, 0, h + 0.286, 0.053, 0.594, 0.648, paper, 'loft', false, 1);
+        sash(k, 0, h + 0.286, 0.053, 0.594, 0.648, paper, 'loft', false, 1);
         for (const s of pair) beam([s * w * 0.4, h + 0.035, 0.031], [0, h + 0.18, 0.031], 0.059, wood);
       }
     }
@@ -330,17 +277,18 @@ export function address(k, w, options) {
   } = options;
   const { box, grade, at, solid } = k;
   const top = trade ? 2.79 : 2.614;
+  const finish = type === 'timber' || type === 'ranch' ? siding(paint) : blockwork(paint);
   solid(0, -0.042, -d * 0.5, w, d, height);
   grade(2, () => {
     box(0, -0.597, -d * 0.5, w + 0.074, 1.19, d + 0.087, 0x776a69);
-    box(0, height * 0.5, -(d + 1) * 0.5, w, height, d - 1, paint);
-    for (const s of pair) box(s * (w * 0.5 - 0.065), height * 0.5, -0.51, 0.127, height, 1.06, paint);
+    box(0, height * 0.5, -(d + 1) * 0.5, w, height, d - 1, finish);
+    for (const s of pair) box(s * (w * 0.5 - 0.065), height * 0.5, -0.51, 0.127, height, 1.06, finish);
   });
-  if (trade) shop(k, w, paint, trade, accent, label, trim);
+  if (trade) shop(k, w, finish, trade, accent, label, trim);
   else {
-    box(0, top * 0.5, -0.5, w - 0.12, top, 0.962, paint);
-    door(k, 0, 0.042, accent, 0.951, 0, true);
-    for (const s of pair) window(k, w * 0.313 * s, 0.779, 0.006, 0.769, 1.14, trim, 'home', style % 3 !== 1, style);
+    box(0, top * 0.5, -0.5, w - 0.12, top, 0.962, finish);
+    door(k, 0, 0.042, accent, 0.951, 0, style % 2 === 1);
+    for (const s of pair) sash(k, w * 0.313 * s, 0.739, 0.043, w * 0.214, 1.214, trim, 'home', style % 3 !== 1, style + (s === 1 ? 1 : 0));
   }
   if (height > top + 0.77) {
     const y = top + 0.403,
@@ -353,15 +301,15 @@ export function address(k, w, options) {
       max = w * 0.5,
       lo = mid - wide * 0.5,
       hi = mid + wide * 0.5;
-    box((min + lo) * 0.5, (top + height) * 0.5, -0.503, lo - min, height - top, 1, paint);
-    box((hi + max) * 0.5, (top + height) * 0.5, -0.503, max - hi, height - top, 1, paint);
-    box(mid, (top + y) * 0.5, -0.5, wide, y - top, 1, paint);
-    box(mid, (height + y + high) * 0.5, -0.5, wide, height - y - high, 1, paint);
+    box((min + lo) * 0.5, (top + height) * 0.5, -0.503, lo - min, height - top, 1, finish);
+    box((hi + max) * 0.5, (top + height) * 0.5, -0.503, max - hi, height - top, 1, finish);
+    box(mid, (top + y) * 0.5, -0.5, wide, y - top, 1, finish);
+    box(mid, (height + y + high) * 0.5, -0.5, wide, height - y - high, 1, finish);
     chamber(k, mid, y, wide, high, trim, room, style, style % 4 !== 1);
     const sideWidth = w * 0.206;
     for (const s of pair) {
       const u = s * w * 0.334 + mid * 0.4;
-      window(k, u, y, 0.048, sideWidth, high, trim, room, style % 3 !== 0, style + (s > 0 ? 1 : 0));
+      sash(k, u, y, 0.048, sideWidth, high, trim, room, style % 3 !== 0, style + (s > 0 ? 1 : 0));
       if (shutters)
         for (const t of pair) box(u + t * (sideWidth * 0.5 + 0.105), y + high * 0.5, 0.076, 0.148, high, 0.067, accent, 0, 0.223 * t);
     }
@@ -388,8 +336,8 @@ export function address(k, w, options) {
         }
       });
     if (height > 7)
-      for (let j = 0; j < 3; j++) window(k, w * (j - 1) * 0.315, 5.641, 0.046, 0.882, 1.227, trim, 'home', j !== style % 3, style + j);
-  } else if (height > top) box(0, (height + top) / 2, -0.509, w, height - top, 1, paint);
+      for (let j = 0; j < 3; j++) sash(k, w * (j - 1) * 0.315, 5.641, 0.046, 0.882, 1.227, trim, 'home', j !== style % 3, style + j);
+  } else if (height > top) box(0, (height + top) / 2, -0.509, w, height - top, 1, finish);
   for (const s of pair) {
     box(s * (w * 0.5 - 0.076), height * 0.5, 0.064, 0.129, height, 0.144, trim);
     box(s * (w * 0.5 - 0.1), height - 0.058, 0, 0.218, 0.233, 0.28, accent);
@@ -401,14 +349,14 @@ export function address(k, w, options) {
       for (let u = -w * 0.45; u < w * 0.48; u += 0.201) box(u, height - 0.192, 0.122, 0.087, 0.162, 0.103, trim);
     });
   if (striped) awning(k, 0.51, 0.132, w - 1.44, accent, 2.21, 0.756);
-  lamp(k, -w * 0.5 + 0.182, 2.229, 0.436);
+  if (style % 3 !== 1 && type !== 'flat') lamp(k, -w * 0.5 + 0.182, 2.229, 0.436);
   // The return on a corner lot. Side walls stand alone on the outside
   // of the bend and expose the stairs and back room.
   if (options.corner)
     for (const s of pair)
       at(s * w * 0.5, 0, -d * 0.5, s * PI * 0.5, () => {
-        window(k, 0.691, 0.892, 0.073, 1.053, 1.093, trim, 'back', style % 2, style);
-        if (height > 4.646) window(k, -0.871, 3.173, 0.071, 1.066, 1.226, trim, 'back', style % 2 === 0, style);
+        sash(k, 0.691, 0.892, 0.073, 1.053, 1.093, trim, 'back', style % 2, style);
+        if (height > 4.646) sash(k, -0.871, 3.173, 0.071, 1.066, 1.226, trim, 'back', style % 2 === 0, style);
         box(0, 0.253, 0.022, d, 0.494, 0.058, vary(paint, 0.76));
         box(0, 0.515, 0.043, d + 0.033, 0.067, 0.081, trim);
         box(0, height - 0.124, 0.046, d + 0.076, 0.122, 0.114, trim);
@@ -423,8 +371,8 @@ export function address(k, w, options) {
   // The delivery side, also visible from the water or a neighbouring street.
   at(0, 0, -d, PI, () => {
     door(k, -w * 0.233, 0.052, vary(orientationColor(accent), 0.84), 0.911);
-    window(k, w * 0.201, 0.898, 0.073, 1.03, 1.041, trim, 'back', style % 2, 1);
-    if (height > 4.3) for (const s of pair) window(k, w * 0.247 * s, 3.256, 0.041, 0.882, 1.098, trim, 'back', style % 2, style);
+    sash(k, w * 0.201, 0.898, 0.073, 1.03, 1.041, trim, 'back', style % 2, 1);
+    if (height > 4.3) for (const s of pair) sash(k, w * 0.247 * s, 3.256, 0.041, 0.882, 1.098, trim, 'back', style % 2, style);
     k.pole(w * 0.472, height * 0.5, 0.11, 0.048, height, iron);
     if (rear) {
       awning(k, -w * 0.233, 0.019, 1.643, accent, 2.28, 0.574);
@@ -432,7 +380,7 @@ export function address(k, w, options) {
       else parcel(k, 0.487, 0, 0.38);
     }
   });
-  roof(k, w, d, height, paint, type, style);
+  if (!options.customRoof) roof(k, w, d, height, paint, type, style);
 }
 
 function orientationColor(c) {

@@ -262,7 +262,7 @@ export function viaduct({ road, display, hero }) {
   );
   const [x, y, zp] = at(s, -w - 1, 0.51);
   hero('pine', x, y, zp, 7.25, 'late', 1);
-  display('Five spans over the pine road', b);
+  display('Five spans over the pine road', b, 209);
   display('Cut stone, lanterns and ironwork', fine, 62, false);
 }
 
@@ -271,7 +271,7 @@ export function quay({ road, display }) {
     z = 317,
     b = workshop(),
     fine = workshop(),
-    { at, edge } = span(road);
+    { edge } = span(road);
   const rand = seeds(47);
   surface(road, a, z, true, b);
   const n = 20;

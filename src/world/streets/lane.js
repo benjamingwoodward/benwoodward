@@ -1,5 +1,6 @@
 // A plot points back towards the road. On a bend the wall at the rear can
 // be considerably shorter than the frontage. Measure both before building.
+import { canopy } from './edges.js';
 import { PI, pair, vary } from './kit.js';
 import { iron, brass, lamp, flowers } from './goods.js';
 
@@ -27,6 +28,13 @@ export function lane(k, ctx) {
     at(p.x, p.y, p.z, p.yaw, draw);
   }
   function pave(a, b, side, width = 1.38, stone = 0xaa9990, edge = 0.03) {
+    for (const end of pair) {
+      const s = (end === 1 ? b : a) + end * 0.429;
+      parcel(s, side, width * 0.5 + edge, () => {
+        box(0, -0.242, 0, 0.876, 0.341, width - 0.051, vary(stone, 0.952), 0, 0, end * side * 0.131);
+        box(0, -0.144, width * 0.5 - 0.071, 0.887, 0.183, 0.141, vary(stone, 1.146), 0, 0, end * side * 0.131);
+      });
+    }
     let from = place(a, side, width * 0.5 + edge);
     const steps = Math.ceil(b - a);
     for (let i = 0; i < steps; i++) {
@@ -38,7 +46,7 @@ export function lane(k, ctx) {
         pitch = Math.atan2(side * (to.y - from.y), len);
       const yaw = Math.atan2(dz * side, -dx * side);
       at((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, yaw, () => {
-        box(0, -0.189, 0, len + 0.081, 0.345, width, vary(stone, 0.95 + 0.1 * r()), 0, 0, -pitch);
+        box(0, -0.389, 0, len + 0.081, 0.745, width, vary(stone, 0.95 + 0.1 * r()), 0, 0, -pitch);
         box(0, -0.059, width * 0.5 - 0.07, len - 0.013, 0.132, 0.153, vary(stone, 1.18), 0, 0, -pitch);
         grade(0, () => {
           box(0, -0.017, -0.17, len, 0.021, 0.014, vary(stone, 0.75), 0, 0, -pitch);
@@ -74,33 +82,7 @@ export function fence(k, x, y, z, w, c = iron, h = 0.84) {
   }
 }
 
-export function tree(k, x, y, z, scale = 1, leaf = 0x749443) {
-  const { random: r, pole, ball, grade, beam } = k;
-  pole(x, y + 1.28 * scale, z, 0.138 * scale, 2.97 * scale, 0x654231);
-  grade(2, () => {
-    for (let i = 0; i < 8; i++) {
-      const u = PI * 0.25 * i,
-        dx = Math.cos(u) * scale * 0.99,
-        dz = Math.sin(u) * scale * 0.99;
-      const h = scale * (2.92 + 0.841 * r());
-      beam([x, y + 1.27 * scale, z], [x + dx, y + h, z + dz], 0.083, 0x684b3a);
-      ball(x + dx, y + h, z + dz, 1.127 * scale, scale * 0.96, scale * 1.104, vary(leaf, 0.7 + 0.284 * r()), r(), r(), r());
-    }
-    ball(x, y + scale * 4.21, z, 1.625 * scale, 1.166 * scale, 1.471 * scale, leaf);
-  });
-  for (let i = 0; i < 11; i++) {
-    const q = (PI * 2 * i) / 11;
-    ball(
-      x + 1.425 * Math.cos(q) * scale,
-      y + (3.3 + 0.97 * r()) * scale,
-      z + 1.42 * Math.sin(q) * scale,
-      0.598 * scale,
-      0.64 * scale,
-      0.467 * scale,
-      vary(leaf, 1 + r() * 0.18),
-    );
-  }
-}
+export const tree = canopy;
 
 export function bed(k, x, y, z, w, bloom = 0xf7be5a) {
   k.box(x, y + 0.21, z, w, 0.42, 0.683, 0x8d655b);

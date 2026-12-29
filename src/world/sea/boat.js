@@ -6,7 +6,7 @@ import * as T from 'three';
 import { makeSpring, wrap } from '../places/motion.js';
 import { makeSoft } from '../soft.js';
 import { boatOf, BOW, clamp, DEGREE, drawing, LONG, makeFolds, mix, PAPER, planeOf, posed, SIDES } from './paper.js';
-import { bows, gently, isBeach, smooth } from './shore.js';
+import { bows, gently, harborPoint, isBeach, smooth } from './shore.js';
 
 const FOAM = ['#e6f2fa', '#bcd8ec', '#ffffff'], NOBODY = { steer: 0, gas: 0, brake: 0 };
 const LIES = .3, SWIMS = -.2;                          // above the water: the sheet when it lies on it, and the floor of the boat
@@ -15,8 +15,8 @@ const PATIENT = 3, PLAYS = 4;                          // seconds without anybod
 const LONGEST = 168;                                   // seconds: then the wind comes for everybody
 const OUTSIDE = 32;                                    // meters from the shore. Further out the wind turns the boat back
 const REACH = 190;                                     // meters by water to the fire: from further away the plane is the better way
-const BERTH = { x: -124.4, y: -.2, z: -88.2, yaw: -2.24, pitch: 0, roll: 0 };                          // where it lies then, for those who have not seen it land
-const GATE = { x: -133, z: -82 }, HOME = { x: -113, z: -82 };                                          // the wind comes from the open sea here, straight to where the beach is flat enough
+const BERTH = { ...harborPoint(-124.4, -88.2), y: -.2, yaw: -2.24, pitch: 0, roll: 0 };                          // where it lies then, for those who have not seen it land
+const GATE = harborPoint(-133, -82), HOME = harborPoint(-113, -82);                                          // the wind comes from the open sea here, straight to where the beach is flat enough
 const STEEP = .5, OPENS = .55, OUT = .9, INLAND = 6.5; // a beach: how much it may rise in a step of .7 m. The bow falls open, the car drives, and so many meters further it is ashore
 const STROLLS = 5;                                     // m/s: how the car rolls to the fire if nobody touches anything
 const INVITES = 13, AWAY = 16, ABOARD = 6.2, BOARDS = 1.3;                                             // meters from the boat on the beach: closer, and it unfolds, after the car was that far away. The front wheels are at the edge of the sheet, and seconds until the car stands straight on it

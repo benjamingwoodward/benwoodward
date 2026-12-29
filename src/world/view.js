@@ -49,7 +49,7 @@ async function sendMaps({ maps, renderer }) {
  * The other options go to openStage.
  */
 export async function openView(canvas, createLook, { phone = false, frugal = false, ...options } = {}) {
-  const stage = await openStage(canvas, { phone, frugal, helpers: frugal ? 1 : phone ? 2 : 4, fineFrom: phone ? 24 : 36, ...options }), { U, camera, renderer, car } = stage;
+  const stage = await openStage(canvas, { phone, frugal, helpers: frugal ? 1 : phone ? 2 : 4, fineFrom: phone ? 32 : 56, ...options }), { U, camera, renderer, car } = stage;
   const lamplight = await makeLamplight(stage.maps, stage.ground.info);                // before anything is drawn, because then the page forgets these pictures
   const look = await createLook(stage), casters = [...look.casters], light = makeLight(U, look.lights, look.air, look.morning);
   const shadow = makeShadow(stage, { size: frugal ? 1024 : phone ? 2048 : 4096, casters });

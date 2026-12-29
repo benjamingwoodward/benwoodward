@@ -1,9 +1,10 @@
 // The route to the hall begins in a waiting room. The grid of dates behind
 // the counter will recur in a diary and then, much larger, on the screen.
+import { hedge, urn, wall, vine, verge } from './edges.js';
 import { location } from '../route.js';
-import { PI, pair, block, lit, metal } from './kit.js';
-import { paper, pine, dark, black, blue, red, green, gold, steel, brass, iron, chair, bookPile, bench, flowers } from './goods.js';
-import { address, roof, nameplate, door } from './houses.js';
+import { PI, pair, block, lit, metal, blockwork } from './kit.js';
+import { paper, pine, dark, wood, black, blue, red, green, gold, steel, brass, iron, chair, bookPile, bench, flowers } from './goods.js';
+import { address, roof, nameplate, door, sash } from './houses.js';
 import { person } from './people.js';
 import { lane, tree, bed } from './lane.js';
 
@@ -24,7 +25,7 @@ function dates(k, x, y, z) {
 }
 
 function waiting(k, w) {
-  const { box, pole, ball, solid, shade, grade } = k;
+  const { box, pole, solid, shade, grade } = k;
   const a = w / 2;
   solid(0, -0.46, -1.818, w, 3.613, 4.309, 'stone');
   grade(2, () => {
@@ -34,7 +35,7 @@ function waiting(k, w) {
     box(0, 3.32, -1.71, w + 0.041, 0.554, 3.731, mint);
   });
   roof(k, w, 3.676, 3.59, glass, 'flat');
-  nameplate(k, 'FAMILY CLINIC', 0, 3.297, 0.184, 0.303);
+
   box(0, 2.936, 0.436, w + 0.452, 0.149, 1.049, paper);
   for (let i = -2; i <= 2; i++) box(((a - 0.048) * i) / 2, 1.476, 0.087, 0.079, 2.962, 0.146, glass);
   for (const s of pair) {
@@ -67,7 +68,7 @@ function waiting(k, w) {
       skin: 2,
       apron: true,
       shirt: mint,
-      gesture: (t) => 0.659 + 0.114 * Math.cos(t.time * 3.7),
+      calling: true,
       nod: (t) => 0.257 + 0.346 * Math.sin(t.time * 0.68),
     });
     box(2.236, 0.433, -2.313, 0.448, 0.841, 0.412, paper);
@@ -119,7 +120,7 @@ function entrance(k, w) {
 }
 
 function badge(k, x, y, z, yaw, tone) {
-  const { box, at, pole } = k;
+  const { box, at } = k;
   at(x, y, z, yaw, () => {
     box(0, 0.009, 0, 0.155, 0.014, 0.191, 0xc2b6ac);
     box(0, 0.018, 0, 0.137, 0.008, 0.178, paper);
@@ -181,24 +182,8 @@ export function clinic(ctx) {
   block(ctx, 'Waiting rooms', (k) => {
     const { plot, parcel, walks, light } = lane(k, ctx);
     walks(2628, 2662, 0xb7aca1, 1.489);
-    plot(
-      2631.85,
-      1,
-      5.12,
-      (w) =>
-        address(k, w, {
-          corner: true,
-          trade: 'papers',
-          label: 'PRINT',
-          type: 'flat',
-          paint: 0xb18165,
-          accent: green,
-          style: 1,
-          height: 5.226,
-          room: 'office',
-        }),
-      1.508,
-    );
+    medicalRow(k, ctx);
+    plot(2631.85, 1, 5.12, (w) => exchange(k, w), 1.508);
     plot(2637.669, 1, 6.619, (w) => waiting(k, w), 1.622);
     plot(2642.731, 1, 3.722, (w) => entrance(k, w), 1.966);
     plot(
@@ -237,7 +222,7 @@ export function clinic(ctx) {
       1.597,
     );
     parcel(2658.17, 1, 1.741, () => {
-      tree(k, 0.756, 0, -2.168, 1.372);
+      tree(k, 0.756, 0, -4.293, 1.072);
       bench(k, 0, 0, 0.533);
     });
     light(2634.449, 1);
@@ -248,11 +233,11 @@ export function clinic(ctx) {
     });
     parcel(2643.8, -1, 1.273, () => {
       bench(k, 0, 0, 0);
-      tree(k, -0.493, -0.049, -1.847, 1.226);
+      tree(k, -0.493, -0.049, -3.967, 0.973);
     });
     parcel(2654.725, -1, 1.112, () => {
       bed(k, 0, 0, 0.053, 2.864, red);
-      tree(k, -1.23, 0, -2.082, 0.98);
+      tree(k, -1.23, 0, -4.392, 0.843);
     });
   });
   block(ctx, 'A half-packed bag', (k) => {
@@ -268,5 +253,204 @@ export function clinic(ctx) {
         cable(k, -8.427, 0.121, -2.111, 0.232, 0x37424c, 3);
       }),
     );
+  });
+}
+
+// A telephone exchange recedes into the background just as the medical
+// centre comes into view. Dozens of lights, then a single raised receiver.
+function exchange(k, w) {
+  const { box, pole, ball, beam, solid, grade, at } = k;
+  const plum = 0x724b4a,
+    greenGrey = 0x345a5d,
+    limestone = 0xe8cd9c;
+  solid(0, -0.62, -1.976, w, 4.179, 5.64, 'stone');
+  grade(2, () => {
+    box(0, -0.422, -1.871, w + 0.117, 0.881, 4.249, 0x73524c);
+    box(0, 2.514, -3.112, w, 5.089, 2.031, blockwork(plum));
+    box(0, 3.846, -1.144, w, 2.401, 2.27, blockwork(plum));
+    for (const s of pair) box(s * (w * 0.5 - 0.193), 1.431, -1.11, 0.388, 2.821, 2.326, blockwork(plum));
+  });
+  roof(k, w, 4.114, 5.041, greenGrey, 'flat');
+  for (const s of pair) {
+    const x = s * (w * 0.5 - 0.164);
+    box(x, 2.642, 0.086, 0.223, 5.223, 0.293, limestone);
+    for (let i = 0; i < 3; i++) box(x - 0.136 * s, 5.243 + i * 0.174, 0.047, 0.451 - i * 0.097, 0.196, 0.318, limestone);
+    at(s * (w * 0.5 + 0.011), 0, -2.101, s * PI * 0.5, () => {
+      for (let i = -1; i <= 1; i++) {
+        sash(k, i * 1.174, 0.737, 0.023, 0.817, 1.641, limestone, 'exchange', i === 0, 2);
+        sash(k, i * 1.174, 3.422, 0.023, 0.676, 1.161, limestone, 'exchange', i !== 0, 2);
+      }
+      box(0, 2.876, 0.093, 4.232, 0.504, 0.231, greenGrey);
+      nameplate(k, 'TELEPHONE', 0, 2.884, 0.218, 0.217, paper, false);
+    });
+  }
+  box(0, 2.801, 0.093, w - 0.37, 0.526, 0.279, greenGrey);
+  nameplate(k, 'EXCHANGE', 0, 2.788, 0.253, 0.291, paper, false);
+  for (let j = -2; j <= 2; j++) sash(k, j * w * 0.177, 3.394, 0.039, w * 0.133, 1.207, limestone, 'exchange', j % 2 === 0, 1);
+  box(0, 0.428, -0.097, w - 0.514, 0.866, 0.244, greenGrey);
+  box(0, 0.939, -0.006, w - 0.465, 0.134, 0.511, limestone);
+  box(0, 2.537, 0.076, w + 0.143, 0.085, 0.574, limestone);
+  for (let i = -1; i <= 1; i++) box(i * (w - 0.551) * 0.39, 1.761, 0.026, 0.037, 1.681, 0.094, pine);
+  k.shade(0.52, 0.936, () => {
+    box(0, 1.73, -1.484, w - 0.603, 1.558, 0.341, 0x423840);
+    box(0, 1.044, -0.707, w - 0.584, 0.091, 1.159, wood);
+    // Small porcelain plugs and pairs of insulated leads.
+    for (let i = 0; i < 10; i++) {
+      const x = (w - 0.916) * (i / 9 - 0.5);
+      box(x, 1.722, -1.302, 0.346, 1.163, 0.089, i % 2 ? 0x644939 : 0x53616c);
+      for (let n = 0; n < 5; n++) {
+        const y = 1.347 + n * 0.176;
+        pole(x - 0.069, y, -1.237, 0.05, 0.067, steel, PI / 2);
+        pole(x + 0.063, y, -1.212, 0.041, 0.076, (n + i) % 3 ? brass : lit(0xffc56b, 0.756), PI / 2);
+      }
+      if (i % 2 === 1)
+        k.line(
+          [
+            [x, 1.521, -1.169],
+            [x - 0.083, 1.242, -0.968],
+            [x - 0.26, 1.161, -0.846],
+            [x - 0.462, 1.346, -0.872],
+            [x - 0.536, 1.719, -1.171],
+          ],
+          0.016,
+          i % 3 ? red : gold,
+        );
+      k.hinge(
+        x,
+        2.183,
+        -1.169,
+        0,
+        (o, t) => {
+          o.position.z = -1.219 + 0.111 * Math.min(1, 5 * Math.sin(t.time * 2.11 + i));
+        },
+        () => {
+          ball(0, 0, 0, 0.067, 0.069, 0.062, lit(0xffad69, 0.961));
+        },
+      );
+    }
+    for (const s of pair) {
+      box(0.982 * s, 2.406, -0.566, 1.293, 0.101, 0.277, lit(0xffce71, 0.746));
+      k.gleam(0.992 * s, 2.405, -0.486, 0.528);
+      chair(k, 1.224 * s, 0.036, -0.573, PI, wood);
+    }
+    person(k, -0.752, 0.041, -0.521, PI - 0.143, {
+      skin: 3,
+      shirt: cream,
+      coat: greenGrey,
+      nod: (t) => 0.44 * Math.cos(t.time * 1.24),
+      gesture: (t) => 1.161 + 0.317 * Math.cos(t.time * 3.68),
+    });
+  });
+  at(0.437, 5.367, -1.933, 0, () => {
+    for (const s of pair) {
+      beam([s * 0.467, 0, 0], [s * 0.053, 2.936, 0], 0.058, iron);
+      for (let j = 0; j < 4; j++)
+        beam([s * (0.467 - j * 0.083), j * 0.614, 0], [-s * (0.364 - j * 0.084), (j + 1) * 0.614, 0], 0.031, iron);
+    }
+    pole(0, 2.519, 0, 0.044, 2.713, steel);
+    ball(0, 3.991, 0, 0.113, 0.113, 0.112, lit(0xe75639, 0.89));
+    for (let j = 0; j < 3; j++) box(0, 2.517 + 0.337 * j, 0, 1.679 - j * 0.226, 0.044, 0.058, steel);
+  });
+}
+
+function cross(k, x, y, z, size, tilt = 0) {
+  k.at(x, y, z, tilt, () => {
+    k.pole(0, 0, 0, 0.612 * size, 0.143, glass, PI / 2);
+    k.pole(0, 0, 0, 0.533 * size, 0.148, lit(0x47887d, 0.287), PI / 2);
+    for (let i = 0; i < 2; i++) k.box(0, 0, 0, size * 0.221, size * 0.773, 0.169, lit(0xffedbd, 0.847), 0, 0, i * PI * 0.5);
+    k.gleam(0, 0, 0.087, size * 0.545);
+  });
+}
+
+function reception(k) {
+  // handset at her right cheek, curlicue lead and the four keys on hold.
+  const { box } = k;
+  box(-1.944, 1.229, -1.475, 0.273, 0.081, 0.198, 0x1d4142);
+  for (let i = 0; i < 4; i++) box(-2.031 + 0.061 * i, 1.267, -1.412, 0.034, 0.022, 0.036, i === 2 ? red : paper);
+  const points = [
+    [-1.954, 1.246, -1.436],
+    [-1.857, 1.224, -1.311],
+  ];
+  for (let j = 0; j < 11; j++) points.push([-1.856 + j * 0.028, 1.237 + 0.031 * (j % 2), -1.317 - 0.028 * j]);
+  points.push([-1.528, 1.261, -1.684], [-1.423, 1.413, -1.941]);
+  k.line(points, 0.012, black);
+}
+
+function medicalRow(k, ctx) {
+  const { parcel: lot } = lane(k, ctx);
+  for (const s of [2629.107, 2634.426, 2641.237, 2647.522, 2652.132]) {
+    lot(s, -1, 1.619, () => {
+      hedge(k, 0, 0.039, -0.341, 2.763, 0.511, 0x4d8673, 0xffe5a5);
+      verge(k, 0, 0.021, 0.146, 2.674, 0x5b8759, 0xdcb05b, 0.362);
+    });
+  }
+  lot(2637.672, 1, 1.622, () => {
+    for (const s of pair) {
+      k.pole(3.415 * s, 2.046, 0.143, 0.168, 4.341, cream);
+      for (const h of [0.321, 2.958, 3.848]) k.pole(3.415 * s, h, 0.143, 0.234, 0.103, mint);
+      k.gleam(s * 0.778, 2.809, -1.862, 0.552);
+      urn(k, s * 2.377, 0.023, 0.762, 0xf4be68, 0xab6246, 1.118);
+    }
+    k.box(0, 3.348, 0.704, 7.58, 0.592, 0.682, glass);
+    nameplate(k, 'FAMILY CLINIC', 0, 3.337, 1.069, 0.312, paper, false);
+    for (const s of pair) k.box(0, 3.349 + 0.294 * s, 0.974, 7.796, 0.041, 0.208, lit(0xafdbcd, 0.298));
+    k.box(0, 3.789, 0.137, 7.544, 0.122, 0.328, mint);
+    cross(k, 0, 4.371, 0.107, 1.456);
+    reception(k);
+  });
+  lot(2642.73, 1, 1.966, () => {
+    for (const s of pair) {
+      k.pole(s * 1.335, 1.869, 0.153, 0.11, 3.851, glass);
+      k.pole(s * 1.335, 1.831, 0.274, 0.048, 3.621, lit(0x85e0ce, 0.458));
+      k.pole(s * 1.335, 3.731, 0.152, 0.19, 0.111, brass);
+    }
+    k.box(0, 3.493, -0.669, 3.25, 0.515, 1.767, mint);
+    k.box(0, 3.754, -0.637, 3.372, 0.081, 1.924, cream);
+    k.box(0, 4.117, -0.675, 2.786, 0.697, 1.441, cream);
+    for (let j = -2; j <= 2; j++) k.box(0.507 * j, 4.126, 0.115, 0.362, 0.443, 0.143, lit(0xfab759, 0.428));
+  });
+  lot(2647.28, 1, 1.472, () => {
+    k.box(1.511, 3.492, 0.672, 0.061, 0.065, 1.493, iron);
+    cross(k, 1.508, 3.017, 1.123, 0.824, PI * 0.5);
+    vine(k, -2.149, 0.021, 0.131, 2.717, 1, 0x3d7059);
+    urn(k, -1.044, 0, 0.481, 0xf0abc6);
+  });
+  lot(2654.147, 1, 1.466, () => {
+    urn(k, 0.398, 0, 0.394, gold);
+    urn(k, -0.196, 0, 0.411, 0xd65842, 0xaa5d39, 0.711);
+  });
+  lot(2658.171, 1, 1.741, () => {
+    person(k, 0.397, 0.015, 0.446, -0.317, {
+      skin: 0,
+      shirt: paper,
+      coat: blue,
+      seated: true,
+      gesture: (t) => 0.617 + 0.207 * Math.sin(t.time),
+    });
+    person(k, -0.436, 0.015, 0.443, 0.379, {
+      skin: 3,
+      shirt: cream,
+      coat: green,
+      seated: true,
+      gesture: (t) => 0.748 + 0.22 * Math.cos(t.time * 0.933),
+    });
+    // Their shared diary, the open pages angled towards the two seats.
+    for (const s of pair) k.box(s * 0.104, 0.774, 0.828, 0.206, 0.033, 0.294, paper, 0.277, 0, s * 0.172);
+    for (let j = 0; j < 5; j++) k.box(0.121, 0.812 - j * 0.009, 0.733 + j * 0.043, 0.127, 0.022, 0.011, blue);
+    k.line(
+      [
+        [0.771, 0.013, 0.851],
+        [0.736, 0.791, 0.829],
+        [0.811, 0.861, 0.821],
+        [0.897, 0.833, 0.817],
+      ],
+      0.031,
+      dark,
+    );
+    k.ball(0.779, 0.028, 0.847, 0.043, 0.042, 0.047, black);
+  });
+  lot(2659.706, -1, 1.614, () => {
+    wall(k, 4.411, 0.524, 0x5d686d, 0xd5af88);
+    hedge(k, 0.194, 0.187, -0.416, 4.46, 0.711, 0x397560, 0xd3a139);
   });
 }

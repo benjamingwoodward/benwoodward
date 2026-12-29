@@ -13,16 +13,16 @@ import { pigment } from './pigment.js';
  * grade: what darks get and what lights get (red, green, blue, in the finished picture), then contrast, the value it turns around, and how much more color. See grade.js.
  */
 const PALETTES = {
-  'spring dawn': { wet: .8, sun: [-106, 12], sunC: ['#ffbe86', 2.5], up: ['#94aef4', .62], low: ['#b99fce', .44], ground: ['#a08c98', .34], cool: ['#6a66cc'],
-    sky: ['#ffdcb4', '#f7c4b2', '#ccb4d4', '#93a5d8', '#6484c8', '#ffd8bc', '#b3a3cc'], line: ['#c8e4ff'], pools: [0, 0, .3], mist: .25, grade: [-.012, -.012, .03, .035, .004, -.015, .5, .62, .1] },
-  'spring morning': { wet: .3, sun: [-62, 30], sunC: ['#ffe6b8', 2.0], up: ['#93c0f8', .66], low: ['#b4c8e4', .50], ground: ['#a2a884', .38], cool: ['#5c7cd2'],
-    sky: ['#f4f3e6', '#d7e8ee', '#a4ccec', '#66a4e0', '#4283d0', '#fffbf2', '#b4c4e2'], line: ['#d0eaff'], pools: [0, 0, .65], mist: .3, grade: [-.012, 0, .03, .06, .02, -.015, .4, .36, .12] },
-  'summer morning': { sun: [-14, 34], sunC: ['#ffe2ae', 2.7], up: ['#7ab4fa', .62], low: ['#a9bfe4', .46], ground: ['#aea678', .36], cool: ['#5274d2'],
-    sky: ['#f3f4ea', '#cde8f4', '#8ccaf0', '#489ce2', '#2a78cc', '#fffdf6', '#aec6e4'], line: ['#d0eaff'], pools: [0, 0, .25], mist: .2, grade: [-.012, -.004, .035, .07, .006, -.02, .4, .36, .06] },
-  'summer afternoon': { sunC: ['#ffe0a0', 2.15], up: ['#80b4f6', .66], low: ['#b4c2dc', .50], ground: ['#a8a274', .38], cool: ['#5676d0'],
-    sky: ['#f7f2de', '#dceaea', '#9ccaea', '#549cde', '#3078c8', '#fffdf4', '#b0c0da'], line: ['#d0eaff'], pools: [0, 0, .65], mist: .2, grade: [-.012, -.002, .035, .06, .012, -.015, .42, .36, .1] },
-  'autumn evening': { wet: .3, sun: [80, 16], sunC: ['#ffa850', 2.7], up: ['#7f92e4', .56], low: ['#a886c0', .44], ground: ['#a07868', .36], cool: ['#6858c4'],
-    sky: ['#fff2cc', '#ffdf9e', '#f8c488', '#c0b2c0', '#7690c2', '#ffe0b0', '#c09aa4'], line: ['#c4e2ff'], pools: [0, 0, .15], mist: .45, grade: [-.01, -.004, .04, .05, .012, -.02, .32, .34, .06] },
+  'spring dawn': { wet: .52, sun: [-106, 12], sunC: ['#ffcc94', 2.18], up: ['#98b9ef', .68], low: ['#afb6d4', .55], ground: ['#b79d8d', .41], cool: ['#536fa2'],
+    sky: ['#ffe0b4', '#f4bfa5', '#cbacc2', '#839fd0', '#5577a7', '#ffe0bd', '#ab9bb5'], line: ['#c8e4ff'], pools: [0, 0, .3], mist: .22, grade: [-.004, .005, .018, .032, .009, -.011, .34, .47, -.05] },
+  'spring morning': { wet: .3, sun: [-62, 30], sunC: ['#ffe5bf', 1.8], up: ['#93c0f8', .66], low: ['#b4c8e4', .50], ground: ['#a2a884', .38], cool: ['#5c7cd2'],
+    sky: ['#f4f3e6', '#d7e8ee', '#a4ccec', '#66a4e0', '#4283d0', '#fffbf2', '#b4c4e2'], line: ['#d0eaff'], pools: [0, 0, .65], mist: .2, grade: [-.008, .002, .022, .036, .011, -.012, .32, .39, .02] },
+  'summer morning': { sun: [-14, 34], sunC: ['#ffe3bd', 1.87], up: ['#7ab4fa', .62], low: ['#a9bfe4', .46], ground: ['#aea678', .36], cool: ['#5274d2'],
+    sky: ['#f3f4ea', '#cde8f4', '#8ccaf0', '#489ce2', '#2a78cc', '#fffdf6', '#aec6e4'], line: ['#d0eaff'], pools: [0, 0, .25], mist: .17, grade: [-.006, .003, .022, .034, .006, -.018, .31, .40, -.055] },
+  'summer afternoon': { sunC: ['#ffe4b7', 1.85], up: ['#80b4f6', .66], low: ['#b4c2dc', .50], ground: ['#a8a274', .38], cool: ['#5676d0'],
+    sky: ['#f7f2de', '#dceaea', '#9ccaea', '#549cde', '#3078c8', '#fffdf4', '#b0c0da'], line: ['#d0eaff'], pools: [0, 0, .65], mist: .18, grade: [-.008, .002, .021, .028, .01, -.012, .31, .40, -.04] },
+  'autumn evening': { wet: .3, sun: [80, 16], sunC: ['#ffb85f', 2.24], up: ['#8cabe0', .68], low: ['#9cabc4', .53], ground: ['#af8372', .38], cool: ['#576ca3'],
+    sky: ['#ffe4bf', '#ffd498', '#e1ad96', '#8ea4be', '#5b80aa', '#ffdbb2', '#ae8e99'], line: ['#c4e2ff'], pools: [0, 0, .15], mist: .24, grade: [-.008, .003, .029, .042, .014, -.016, .37, .39, -.025] },
   'low winter sun': { wet: .6, sunC: ['#ffd096', 2.0], up: ['#7fa4f4', .62], low: ['#94a2e2', .46], ground: ['#8c98d2', .36], cool: ['#5a70d6'],
     sky: ['#ffebca', '#f5d9c8', '#c8c8e0', '#92b4de', '#6494d2', '#fff2e0', '#b0b0d6'], line: ['#c8e6ff'], pools: [0, 0, .6], mist: .4, grade: [-.01, -.004, .04, .07, .022, -.03, .42, .34, .12] },
   'winter sunset': { wet: .5, sunC: ['#ff8444', 2.0], up: ['#5672e6', .50], low: ['#7070d6', .36], ground: ['#6660ba', .28], cool: ['#4a4ccc'],
@@ -35,8 +35,8 @@ const PALETTES = {
     sky: ['#4478ae', '#2f5c98', '#214482', '#16316a', '#0f2252', '#5a8cb8', '#28497e'], line: ['#93d4ff'], pools: [0, 0, .3], mist: .25, grade: [-.004, .008, .035, .08, .018, -.015, .4, .26, .1] },
   'first thaw': { wet: .9, sunC: ['#acd8f0', .57], up: ['#3e84ac', .47], low: ['#3c62a8', .36], ground: ['#365a84', .28], cool: ['#3862c0'],
     sky: ['#427e98', '#2f6084', '#204670', '#153460', '#0e244c', '#5c90a4', '#284c70'], line: ['#98d8ff'], pools: [0, 0, .3], mist: .3, grade: [-.006, .012, .03, .08, .018, -.015, .4, .26, .1] },
-  'deep blue night': { wet: 1, sun: [-118, 36], sunC: ['#b2c2ff', 1.15], up: ['#5a70d4', .58], low: ['#5a6ac8', .58], ground: ['#4a54a4', .42], cool: ['#4850c8'],
-    sky: ['#5264b6', '#3a4698', '#28327c', '#1d2466', '#13184e', '#6070b8', '#303a80'], line: ['#a0c0ff'], pools: [0, 0, .12], mist: .25, grade: [-.004, .004, .04, .08, .022, -.03, .38, .24, .1] },
+  'deep blue night': { wet: 1, sun: [-118, 36], sunC: ['#b2c2ff', 1.15], up: ['#5a79ca', .61], low: ['#5977b8', .60], ground: ['#536797', .45], cool: ['#415ea8'],
+    sky: ['#5264b6', '#3a4698', '#28327c', '#1d2466', '#13184e', '#6070b8', '#303a80'], line: ['#a0c0ff'], pools: [0, 0, .12], mist: .19, grade: [-.004, .008, .039, .054, .013, -.03, .34, .29, -.015] },
   sunrise: { wet: .6, sunC: ['#ffb070', 2.1], up: ['#7c90e8', .54], low: ['#b494c8', .42], ground: ['#9484a4', .34], cool: ['#6462cc'],
     sky: ['#ffdeac', '#fdbea0', '#e0a8b8', '#a098cc', '#6278be', '#ffccac', '#aa92c2'], line: ['#c8e2ff'], pools: [0, 0, .5], mist: .35, grade: [-.008, -.012, .04, .08, .018, -.025, .42, .34, .12] },
   'first sun': { wet: .7, sunC: ['#ff9c6c', 2.9], up: ['#7c98ee', .56], low: ['#b094d6', .44], ground: ['#9088c4', .34], cool: ['#5c68d0'],
@@ -54,16 +54,16 @@ const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
  * at: the part of the region in which a light rests, 0 to 1. Only for a region with more than one.
  */
 export const REGIONS = {
-  harbor: [['spring dawn', { toward: 38, fog: .0025 }]], workshop: [['spring morning', { toward: 150 }]], market: [['summer morning', { toward: 160 }]], arctic: [['northern lights']],
+  harbor: [['spring dawn', { toward: 38, fog: .0032, lamp: .65 }]], workshop: [['spring morning', { toward: 150, fog: .0026 }]], market: [['summer morning', { toward: 160, fog: .003 }]], arctic: [['northern lights']],
   mountains: [['first thaw', { at: [.18, .30] }], ['first sun', { at: [.35, .37], toward: -142, height: 7 }], ['first sun', { at: [.39, .55], toward: -142, height: 11.5 }], ['low winter sun', { at: [.70, .89], toward: -150 }]],
-  crossroads: [['summer afternoon', { petals: 0 }]], desert: [['autumn evening', { leaves: 0 }]], hackathon: [['winter night', { snow: 0, aurora: 0 }]], city: [['deep blue night']], observatory: [
+  crossroads: [['summer afternoon', { petals: 0, fog: .0026 }]], desert: [['autumn evening', { leaves: 0, lamp: .80 }]], hackathon: [['winter night', { snow: 0, aurora: 0, lamp: 1.12 }]], city: [['deep blue night', { lamp: 1.13 }]], observatory: [
     ['blue hour', { at: [.04, .72], snow: 0 }],
     ['sunrise', { at: [.97, .99], toward: 117, height: 7, snow: 0 }],
   ],
 };
 /** At the ring of this region the night goes by while the car stands: before, the light is that of so many meters ahead of the ring, and after so many seconds that of so many meters behind it. */
 export const DAWN = { id: 'mountains', before: 14, after: 14, seconds: 5.4 };
-const BLEND = 16;                                      // meters before and after the border of two regions in which their lights blend
+const BLEND = 36;                                      // meters before and after the border of two regions in which their lights blend
 const wrap = angle => angle - Math.round(angle / 360) * 360;
 
 /** Where somebody looks who comes to the ring of a region: down the road, and half way toward the place. An angle from east toward north. */

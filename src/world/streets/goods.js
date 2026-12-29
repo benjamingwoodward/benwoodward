@@ -231,6 +231,7 @@ export function bookPile(k, x, y, z, n = 3) {
 
 export function lamp(k, x, y, z, tall = false) {
   const { box, pole, ball } = k;
+  k.gleam(x, y, z, tall ? 1.16 : 0.845);
   if (tall) {
     pole(x, y / 2, z, 0.057, y, iron);
     pole(x, 0.283, z, 0.112, 0.567, iron);

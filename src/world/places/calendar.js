@@ -1,12 +1,12 @@
 import { location } from '../route.js';
-const local = p => location(1084, p);
+const local = (p) => location(1084, p);
 // A cutaway just before the empty stretch of highway. There is one phone
 // call going on here, in the same yellow lamplight as the billboard ahead.
 import { clay, joint, lit, steel, wood } from './clay.js';
 import { books, chair, cup, person } from './neighbors.js';
 import { smooth } from './motion.js';
 
-const BASE = local([99.4, 29.86, 60.05]),
+const BASE = local([99.4, 26.86, 60.05]),
   TURN = Math.PI / 2;
 const oak = wood('#c78e5c'),
   dark = wood('#694433'),
@@ -29,7 +29,8 @@ function cottage(b) {
     b.box([s * 2.65, 0.136, 1.84], [0.338, 0.25, 0.152], dark);
     b.box([s * 2.65, 2.46, 1.84], [0.338, 0.19, 0.152], oak);
     b.box([s * 2.53, 0.093, 0], [0.085, 0.185, 3.5], pine);
-    for (let i = 0; i < 11; i++) b.box([s * 2.783, 0.152 + i * 0.22, 0], [0.06, 0.213, 3.64], i % 3 ? '#a64f40' : '#914538');
+    for (let i = 0; i < 11; i++)
+      b.box([s * 2.783, 0.152 + i * 0.22, 0], [0.06, 0.213, 3.64], i % 3 ? '#a64f40' : '#914538');
     for (let i = 0; i < 9; i++) b.box([s * 2.548, 1.01, (i - 4) * 0.387], [0.025, 1.66, 0.029], pine);
     const angle = Math.atan(0.46);
     b.box([1.54 * s, 3.21, 0], [3.435, 0.184, 4.21], '#374a58', 0.023, [0, 0, -s * angle]);
@@ -44,7 +45,8 @@ function cottage(b) {
   b.box([0, 2.53, 2.06], [5.93, 0.094, 0.115], paper);
   b.box([0, 0.014, 1.852], [5.62, 0.042, 0.135], pine);
   b.box([0, 1.245, -1.79], [5.39, 2.48, 0.175], '#c3956d');
-  for (let i = 0; i < 26; i++) b.box([(i - 12.5) * 0.199, 1.252, -1.691], [0.194, 2.524, 0.057], i % 2 ? '#c69166' : '#cda070');
+  for (let i = 0; i < 26; i++)
+    b.box([(i - 12.5) * 0.199, 1.252, -1.691], [0.194, 2.524, 0.057], i % 2 ? '#c69166' : '#cda070');
   b.box([0, 0.374, -1.605], [5.14, 0.75, 0.115], '#617871');
   b.box([0, 0.764, -1.566], [5.17, 0.067, 0.21], dark);
   b.box([0, 0.079, -1.545], [5.23, 0.152, 0.131], pine);
@@ -55,7 +57,8 @@ function cottage(b) {
     b.box([0, 2.601 + i * 0.098, 0], [w, 0.098, 3.64], i % 4 ? '#944738' : '#a95342');
   }
   b.box([1.6, 3.61, -0.93], [0.53, 1.57, 0.66], '#78645a');
-  for (let i = 0; i < 7; i++) b.box([1.6, 3.36 + i * 0.148, -0.93], [0.562, 0.134, 0.69], i % 2 ? '#825040' : '#915a4c');
+  for (let i = 0; i < 7; i++)
+    b.box([1.6, 3.36 + i * 0.148, -0.93], [0.562, 0.134, 0.69], i % 2 ? '#825040' : '#915a4c');
   b.box([1.6, 4.43, -0.93], [0.721, 0.12, 0.852], '#a8a095');
   b.hoop([0, 3.016, 1.856], 0.286, 0.04, pine);
   b.shaft([0, 3.016, 1.83], [0, 3.016, 1.868], 0.27, lit('#ffc774', 0.48), 0.27, 22);
@@ -101,9 +104,59 @@ function porch(b) {
     spruce = '#21493d',
     slate = '#625952';
   b.box([0, -1.56, 0], [5.44, 2.94, 3.53], slate);
+  // Both elevations are seen from the road. From the switchback above
+  // the clinic the eye first meets the kitchen, cellar and chimney.
+  b.box([0, -2.841, 0], [5.599, 2.314, 3.642], '#827462');
+  // The entrance from the low road is in the stone basement. Stagger
+  // each course of the retaining wall and set the door into the lintel.
+  for (let row = 0; row < 8; row++) {
+    const n = 7 + (row % 2);
+    for (let i = 0; i < n; i++) {
+      const x = 5.59 * ((i + 0.5) / n - 0.5);
+      const color = ['#968476', '#988b79', '#776c61', '#897663'][(i + 3 * row) % 4];
+      b.box([x, -1.83 - row * 0.287, -1.84], [5.59 / n - 0.024, 0.268, 0.07], color);
+    }
+  }
+  b.box([0, -2.92, -1.9], [1.37, 2.11, 0.12], dark);
+  b.box([0, -1.87, -1.945], [1.62, 0.153, 0.22], '#c9bba5');
+  for (let i = -3; i <= 3; i++) b.box([i * 0.158, -2.939, -1.976], [0.15, 1.93, 0.058], spruce);
+  for (const y of [-2.275, -3.46]) b.box([0, y, -2.02], [1.12, 0.102, 0.052], sage);
+  b.ball([0.411, -2.93, -2.065], [0.067, 0.07, 0.065], brass);
+  for (const side of [-1, 1]) {
+    b.box([side * 1.46, -2.39, -1.916], [0.93, 0.56, 0.113], dark);
+    b.box([side * 1.46, -2.39, -1.98], [0.805, 0.445, 0.04], lit('#ffa959', 0.42));
+    for (let i = -1; i <= 1; i++) b.box([side * 1.46 + i * 0.213, -2.39, -2.009], [0.04, 0.475, 0.034], dark);
+  }
+  for (const side of [-1, 1]) {
+    const x = 1.322 * side;
+    for (const h of [-0.88, 1.226]) {
+      b.box([x, h, -1.911], [1.399, 1.281, 0.136], dark);
+      b.box([x, h, -1.991], [1.239, 1.151, 0.043], lit('#ffb763', 0.42));
+      for (const r of [-1, 0, 1]) {
+        b.box([x + 0.604 * r, h, -2.024], [0.063, 1.21, 0.054], paper);
+        b.box([x, h + 0.573 * r, -2.024], [1.292, 0.066, 0.054], paper);
+      }
+      b.box([x, h - 0.677, -2.036], [1.526, 0.155, 0.321], pine);
+      for (const r of [-1, 1]) b.box([x + r * 0.865, h, -1.941], [0.323, 1.309, 0.077], sage);
+    }
+    for (let j = 0; j < 2; j++) {
+      const h = j * 2.168 - 0.907;
+      b.box([2.792 * side, h, -0.087], [0.143, 1.311, 1.161], dark);
+      b.box([2.876 * side, h, -0.087], [0.034, 1.182, 1.042], lit('#ffc681', 0.39));
+      for (const r of [-1, 0, 1]) {
+        b.box([2.91 * side, h, -0.087 + r * 0.511], [0.047, 1.219, 0.052], paper);
+        b.box([2.91 * side, h + 0.596 * r, -0.087], [0.048, 0.07, 1.109], paper);
+      }
+    }
+  }
+  b.box([0, -0.044, -1.875], [5.71, 0.176, 0.295], paper);
+  b.box([0, 2.447, -1.875], [5.71, 0.193, 0.314], pine);
+  for (let i = 0; i < 9; i++)
+    b.box([0, 2.586 + 0.118 * i, -1.824], [5.325 - i * 0.536, 0.115, 0.11], i % 2 ? '#91352c' : '#9a4335');
   for (let i = 0; i < 7; i++) {
     b.box([0, -0.305 - 0.185 * i, 1.78], [5.49, 0.174, 0.126], i % 2 ? '#9d4239' : '#a94939');
-    for (const s of [-1, 1]) b.box([s * 2.731, -0.309 - 0.185 * i, 0], [0.115, 0.172, 3.642], i % 2 ? '#934038' : '#a54939');
+    for (const s of [-1, 1])
+      b.box([s * 2.731, -0.309 - 0.185 * i, 0], [0.115, 0.172, 3.642], i % 2 ? '#934038' : '#a54939');
   }
   for (const x of [-2.61, -1.44, -0.36, 0.45, 1.5, 2.64]) {
     b.box([x, -1.51, 1.802], [0.134, 3, 0.174], dark);
@@ -220,13 +273,21 @@ function furniture(b) {
   b.box([-1.729, 1.65, -1.455], [0.776, 0.586, 0.051], '#92b2c3');
   b.ball([-1.54, 1.803, -1.412], [0.073, 0.073, 0.016], gold);
   for (let i = 0; i < 4; i++)
-    b.box([-1.958 + 0.159 * i, 1.475, -1.41 + i * 0.013], [0.222, 0.225, 0.015], [teal, '#639085'][i % 2], 0, [0, 0, Math.PI / 4]);
+    b.box([-1.958 + 0.159 * i, 1.475, -1.41 + i * 0.013], [0.222, 0.225, 0.015], [teal, '#639085'][i % 2], 0, [
+      0,
+      0,
+      Math.PI / 4,
+    ]);
   b.box([-1.729, 1.391, -1.337], [0.778, 0.092, 0.023], '#38586d');
   b.shaft([1.631, 2.007, -1.605], [1.631, 2.007, -1.48], 0.282, dark, 0.281, 20);
   b.shaft([1.631, 2.007, -1.477], [1.631, 2.007, -1.459], 0.235, paper, 0.235, 20);
   for (let i = 0; i < 12; i++) {
     const t = (Math.PI * i) / 6;
-    b.box([1.631 + 0.201 * Math.sin(t), 2.007 + 0.201 * Math.cos(t), -1.439], [0.011, 0.034, 0.012], iron, 0, [0, 0, -t]);
+    b.box([1.631 + 0.201 * Math.sin(t), 2.007 + 0.201 * Math.cos(t), -1.439], [0.011, 0.034, 0.012], iron, 0, [
+      0,
+      0,
+      -t,
+    ]);
   }
   b.shaft([1.631, 2.007, -1.431], [1.755, 2.033, -1.431], 0.011, iron);
   // Upholstered chair, buttoned back, arms and a striped throw.
@@ -239,7 +300,8 @@ function furniture(b) {
     b.box([-1.218 + s * 0.471, 0.731, -0.338], [0.213, 0.14, 0.93], '#77a193', 0.061);
     for (let i = 0; i < 2; i++) b.ball([-1.218 + s * 0.215, 0.917 + i * 0.19, -0.619], [0.023, 0.023, 0.047], gold);
   }
-  for (let j = 0; j < 5; j++) b.box([-1.703, 0.81, -0.649 + 0.156 * j], [0.183, 0.046, 0.163], j % 2 ? red : paper, 0.016);
+  for (let j = 0; j < 5; j++)
+    b.box([-1.703, 0.81, -0.649 + 0.156 * j], [0.183, 0.046, 0.163], j % 2 ? red : paper, 0.016);
   // A woven rug. The console radio, a floor lamp with a pleated shade.
   b.box([0, 0.006, 0.154], [3.947, 0.019, 2.65], '#833d36');
   b.box([0, 0.017, 0.154], [3.811, 0.007, 2.508], '#d59754');
@@ -251,7 +313,8 @@ function furniture(b) {
   b.shaft([-2.125, 0.01, -0.859], [-2.125, 0.065, -0.859], 0.207, brass);
   b.shaft([-2.125, 0.048, -0.859], [-2.125, 1.702, -0.859], 0.024, brass);
   b.shaft([-2.125, 1.44, -0.859], [-2.125, 1.806, -0.859], 0.331, lit('#ffbe71', 0.95), 0.192, 16);
-  for (const y of [1.44, 1.806]) b.hoop([-2.125, y, -0.859], y === 1.44 ? 0.33 : 0.194, 0.013, brass, [-Math.PI / 2, 0, 0]);
+  for (const y of [1.44, 1.806])
+    b.hoop([-2.125, y, -0.859], y === 1.44 ? 0.33 : 0.194, 0.013, brass, [-Math.PI / 2, 0, 0]);
   b.ball([-2.125, 1.433, -0.859], [0.053, 0.066, 0.053], lit('#fff2ca'));
   b.box([-2.14, 0.31, 0.344], [0.537, 0.626, 0.58], dark, 0.028);
   b.box([-2.14, 0.624, 0.344], [0.595, 0.042, 0.638], oak, 0.017);
@@ -381,13 +444,15 @@ function room(root, part) {
   });
   const phone = part(caller.arms[0].hand);
   phone.shaft([0.029, -0.107, 0.064], [0.028, 0.075, -0.045], 0.036, iron);
-  for (const s of [-1, 1]) phone.shaft([0.021, 0.094 * s - 0.011, -0.056 * s], [0.073, 0.094 * s - 0.011, -0.056 * s], 0.055, iron);
+  for (const s of [-1, 1])
+    phone.shaft([0.021, 0.094 * s - 0.011, -0.056 * s], [0.073, 0.094 * s - 0.011, -0.056 * s], 0.055, iron);
   const pencil = part(caller.arms[1].hand);
   pencil.shaft([-0.055, -0.053, 0.081], [0.046, 0.062, -0.002], 0.008, '#ffc542');
   pencil.shaft([-0.068, -0.064, 0.088], [-0.055, -0.053, 0.081], 0.001, iron, 0.008);
   const circle = joint(root),
     graphite = part(circle);
-  for (let i = 0; i < steps; i++) graphite.shaft(trace(i / steps), trace((i + 1) / steps), 0.00155, '#365371', 0.00155, 4);
+  for (let i = 0; i < steps; i++)
+    graphite.shaft(trace(i / steps), trace((i + 1) / steps), 0.00155, '#365371', 0.00155, 4);
   return { clock, father, caller, circle };
 }
 
@@ -408,8 +473,21 @@ function warmth(p, n) {
 
 export function makeCalendar(world) {
   const { clock, calm } = world;
-  const { root, clock: minutes, caller, father, circle } = clay(world, 'The appointment diary', room, { warmth, sky: 0.69 });
-  world.solids.add({ at: [BASE[0], 28.82, BASE[2]], w: 3.82, d: 5.58, h: 4.7, m: 'wood', place: world.place.name });
+  const {
+    root,
+    clock: minutes,
+    caller,
+    father,
+    circle,
+  } = clay(world, 'The appointment diary', room, { warmth, sky: 0.69 });
+  world.solids.add({
+    at: [BASE[0], BASE[1] - 2.89, BASE[2]],
+    w: 3.82,
+    d: 5.58,
+    h: 4.7,
+    m: 'wood',
+    place: world.place.name,
+  });
   let passed = 0;
   function tick(dt) {
     const film = clock.cinema === 'full',

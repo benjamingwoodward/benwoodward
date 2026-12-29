@@ -30,14 +30,50 @@ export const protectedGround = (x, z) =>
 // New trees occupy the back of the hill or the clear road between blocks.
 export function acre(road, height) {
   const grid = new Map();
-  function insert(x, z, w, r, zone) {
-    const p = { x, z, w, zone };
+  function insert(x, z, w, r, zone, lane) {
+    const p = { x, z, w, zone, lane };
     for (let j = cell(x - r); j <= cell(x + r); j++)
       for (let k = cell(z - r); k <= cell(z + r); k++) {
         const h = hash(j, k);
         if (!grid.has(h)) grid.set(h, []);
         grid.get(h).push(p);
       }
+  }
+  // Clearings for the little workshops, family scenes and the hilltop views.
+  for (const [station, side, radius] of [
+    [373, -6, 6],
+    [588, -6, 6],
+    [671, -6, 4],
+    [872, -6, 5],
+    [1669, -6, 8],
+    [1681, -6, 6],
+    [2071, -7, 9],
+    [2482, -7, 9],
+    [2590, -8, 6],
+    [2908, 7, 9],
+    [2920, 7, 5],
+    [3354, -7, 9],
+    [3400, -6, 8],
+  ]) {
+    const { x, z } = road.at(station, side);
+    insert(x, z, 0, radius, radius);
+  }
+  for (const [start, end] of [
+    [3340, 3370],
+    [3386, 3413],
+  ]) {
+    for (let s = start; s <= end; s += 2) {
+      const { x, z } = road.at(s, -7.2);
+      insert(x, z, 0, 4.12, 4.12);
+    }
+  }
+  for (const [s, u, r] of [
+    [1618.3, -9, 5],
+    [1618.3, -15, 5.98],
+    [3539, 8.8, 3.76],
+  ]) {
+    const { x, z } = road.at(s, u);
+    insert(x, z, 0, r, r);
   }
   for (let j = 0; j < road.points.length; j += 4) {
     const [x, z, , w] = road.points[j],
@@ -56,12 +92,12 @@ export function acre(road, height) {
   for (const lane of Object.values(road.lanes))
     for (let j = 0; j < lane.points.length; j += 3) {
       const [x, z, , w] = lane.points[j];
-      insert(x, z, w + 3.75, 12);
+      insert(x, z, w, 12, undefined, true);
     }
-  function clear(x, z, padding = 0) {
+  function clear(x, z, padding = 0, border = false) {
     if (protectedGround(x, z)) return false;
     for (const p of grid.get(hash(cell(x), cell(z))) ?? []) {
-      const r = p.zone ?? p.w + padding + 0.18;
+      const r = p.zone ?? p.w + padding + 0.18 + (p.lane && !border ? 3.75 : 0);
       if ((x - p.x) ** 2 + (z - p.z) ** 2 < r * r) return false;
     }
     return true;
@@ -97,7 +133,8 @@ export function acre(road, height) {
 // individual that the driver can see branch by branch. It also draws them on
 // the pencil sheet and gives them the island's wind, shadows and snow.
 export function nursery(trees, solids) {
-  const spots = [];
+  const spots = [],
+    coppice = [];
   function hero(kind, x, y, z, h, season, n) {
     if (y < 0.18 || spots.length >= 450 || protectedGround(x, z)) return;
     spots.push({ id: 'tree_' + kind, p: { x, y, z }, h, season, n });
@@ -113,7 +150,7 @@ export function nursery(trees, solids) {
       [858, 924, 4.28, 'autumn', ['birch', 'oak', 'pine'], [5.6, 8.4]],
       [2164, 2256, 6.6, 'summer', ['oak', 'oak', 'mesquite'], [7.9, 10.6]],
       [2442, 2498, 7.3, 'summer', ['oak', 'mesquite'], [6.7, 9.8]],
-      [1332, 1419, 5.8, 'thaw', ['bare', 'spruce', 'pine'], [5.4, 8.9]],
+      [1332, 1419, 4.6, 'winter', ['bare', 'spruce', 'pine'], [5.4, 8.9]],
       [1567, 1646, 5, 'spring', ['juniper', 'pine', 'birch'], [5.8, 8.6]],
       [425, 456, 5.4, 'spring', ['oak', 'birch'], [5.2, 7.7]],
       [593, 706, 7.5, 'spring', ['poplar', 'oak', 'birch'], [6, 9.3]],
@@ -141,11 +178,18 @@ export function nursery(trees, solids) {
           const { x, y, z } = land(s, e * side);
           if (!clear(x, z, 1.34) || y < 0.22) continue;
           if (Math.max(Math.abs(height(x + 1, z) - height(x - 1, z)), Math.abs(height(x, z + 1) - height(x, z - 1))) > 3.24) continue;
+          if (e < 0 && s > 2110 && s < 2180) continue;
           if (e === 1 && s > 592 && s < 644) continue;
+          if (winter && e === -1 && s > 955 && s < 978) continue;
           const h =
             kind === 'mesquite' ? 3.45 + r() * 1.77 : kind === 'juniper' ? 1.35 + r() * 0.52 : heights[0] + r() * (heights[1] - heights[0]);
           const when = winter && s + 10 * r() > 980 ? 'winter' : season;
-          hero(kind, x, y, z, h, when, shade && kind === 'oak' ? 1 : undefined);
+          // The return to the ranch looks back across a second stand on
+          // the opposite road. Share the hillside's oak models on phones.
+          if (phone && a === 2442 && kind === 'oak' && (e < 0 || s < 2457)) {
+            coppice.push([x, y, z, s, h]);
+            solids?.add({ m: 'tree', at: [x, y, z], w: 0.397, d: 0, h, crown: h * 0.45, cone: false });
+          } else hero(kind, x, y, z, h, when, shade && kind === 'oak' ? 1 : undefined);
           if (winter && !phone && r() < 0.51) {
             const q = land(s + r() * 3, e * (side + 2 + r() * 3));
             if (clear(q.x, q.z, 2)) hero('spruce', q.x, q.y, q.z, 7.6 + r() * 5.4, when);
@@ -157,10 +201,11 @@ export function nursery(trees, solids) {
       for (const e of sides)
         for (let s = a + 4; s < b && spots.length < 450; s += 4 + r() * 8) {
           const { x, y, z } = land(s, e * (3.64 + r() * 0.78));
-          if (clear(x, z, 0.41)) hero(a === 949 ? 'sapling' : r() < 0.6 ? 'lupin' : 'fern', x, y, z, 0.44 + r() * 0.65, season);
+          if (clear(x, z, 0.41))
+            hero(a === 949 || a === 1332 ? 'sapling' : r() < 0.6 ? 'lupin' : 'fern', x, y, z, 0.44 + r() * 0.65, season);
         }
     }
     if (spots.length) trees.dress({ name: 'countryside', spots });
   }
-  return { hero, plant };
+  return { hero, plant, coppice };
 }

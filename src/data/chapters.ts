@@ -66,7 +66,13 @@ const original: Chapter[] = [
       eye: [-17, 30, -118], look: [-68, 14, -122], lens: 58,
       tall: { eye: [-22, 33, -118], look: [-57, 11, -136], lens: 60, then: { eye: [-24, 32, -112], look: [-78, 11, -109], lens: 62, from: 2.8, to: 6.8 } },
     },
-    glances: [{ from: 50, to: 70, at: [-62, 6, -141], much: 0.2 }, { from: 72, to: 91, at: [-94, 12, -132], much: 0.55 }, { from: 101, to: 116, at: [-88, 13, -92], much: 0.5 }, { from: 118, to: 131, at: [-59, 6, -103], much: 0.35 }],
+    glances: [
+      { from: -8, to: 32, at: [-36, 13, -136], much: .49, lens: 56 },
+      { from: 50, to: 70, at: [-62, 6, -141], much: .2 },
+      { from: 72, to: 91, at: [-94, 12, -132], much: .55 },
+      { from: 101, to: 116, at: [-88, 13, -92], much: .5 },
+      { from: 118, to: 128, at: [-59, 6, -103], much: .35 },
+    ],
     beats: [
       { s: 18, text: "I was born in London in 2003. By nineteen, I’d lived in six countries." },
       { s: 58, text: "I considered myself unusually well acquainted with the world." },
@@ -77,7 +83,10 @@ const original: Chapter[] = [
   {
     id: "workshop", title: "Graph paper", place: "Workshop", years: "Ages 6–15", age: "Ages 6 to 15", from: 132, s: 174, seconds: 4,
     view: { eye: [-21, 15.2, -97.6], look: [-17.8, 12.2, -110], lens: 63 },
-    glances: [{ from: 177, to: 198, at: [3, 8.6, -111.5], much: 0.5 }],
+    glances: [
+      { from: 156, to: 179, at: [-16, 8.5, -111], much: .48 },
+      { from: 177, to: 201, at: [3, 8.6, -111.5], much: .68, lens: 50 },
+    ],
     beats: [
       { s: 136, text: "As a child I had a few practical questions." },
       { s: 153, text: "How difficult would it be to build an electric car?", aside: true },
@@ -110,6 +119,7 @@ const original: Chapter[] = [
   {
     id: "mountains", title: "52 laps", place: "Mountains", years: "Ages 21–23", age: "Ages 21 to 23", from: 525, s: 571, seconds: 8.4,
     view: { eye: [87, 34, -27], look: [65, 12.5, 10], lens: 49, then: { eye: [81.2, 23.3, -6], look: [65.3, 13, 16.6], lens: 42, from: 1, to: 3 } },
+    glances: [{ from: 552, to: 596, at: [66, 14.65, 16], much: .67, lens: 54 }],
     beats: [
       { s: 535, text: "At 22, life was demanding and I was growing complacent." },
       { after: 0.3, text: "I ran a marathon without training, 52 laps of a half-mile loop in pouring rain and thunder." },
@@ -146,7 +156,10 @@ const original: Chapter[] = [
     id: "hackathon", title: "MedBook", place: "Hackathon", years: "August 2025", age: "Age 22", from: 925, s: 1084, seconds: 10.8,
     view: { eye: [109.7, 35.86, -76.23], look: [94.87, 31.86, -54.87], lens: 42, then: { eye: [102.15, 32.56, -71.38], look: [94.54, 30.9, -55.1], lens: 34, from: 3.3, to: 4.7 },
       tall: { eye: [110.56, 36.46, -78.68], look: [95.65, 30.06, -54.94], lens: 40, then: { eye: [103.76, 33.46, -72.45], look: [93.44, 28.46, -54.05], lens: 30 } } },
-    glances: [{ from: 1000, to: 1056, at: [122, 36, -44], much: 0.6 }],
+    glances: [
+      { from: 1020, to: 1056, at: [122, 35, -44], much: .64 },
+      { from: 1067, to: 1110, at: [91.5, 32, -48], much: .83, lens: 54 },
+    ],
     beats: [
       { missed: 0.1, text: "I saw a billboard for an AI hackathon and entered alone.", hold: 4.2 },
       { s: 1057, text: "I’d watched my family manage my grandfather’s care. I built MedBook to arrange medical appointments." },

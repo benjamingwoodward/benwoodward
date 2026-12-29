@@ -39,17 +39,30 @@ function boundary(ctx, a, b, offset, style) {
       top = move(p, 0, extent + 0.06, 0);
     if (rock) {
       if (previous) {
-        const block = (a, b, h) => [move(a, 0, h, 0), move(b, 0, h, 0), move(b, 0.075, h + 0.34, 0.012), move(a, 0.074, h + 0.34, 0.01)];
+        const stone = [0x876962, 0x8d6761, 0x988476, 0x797480, 0xae9983, 0x827777];
+        const dx = cos(yaw),
+          dz = -sin(yaw);
         for (let j = 0; j < 3; j++) {
-          const d = 0.18 + 0.035 * r(),
-            h = j * 0.276 - 0.168;
-          const u = d * cos(yaw),
-            v = -d * sin(yaw);
-          m.skin(
-            sides.map((e) => block(move(previous, e * u, 0, e * v), move(p, e * u, 0, e * v), h)),
-            choose(r, [0x876962, 0x8d6761, 0x988476, 0x797480, 0xae9983]),
-            true,
-          );
+          let along = 0;
+          const parts = j === 2 ? 3 : 2;
+          for (let k = 0; k < parts; k++) {
+            const next = k + 1 === parts ? 1 : (k + 1 + (r() - 0.5) * 0.23) / parts;
+            const c = choose(r, stone),
+              h = j * 0.288 - 0.246,
+              top = h + (j === 2 ? 0.287 + r() * 0.09 : 0.318);
+            const inset = 0.247 - j * 0.015 + r() * 0.027;
+            const rim = (level, depth, shift) =>
+              [
+                [along + shift, -1],
+                [along + shift, 1],
+                [next - shift, 1],
+                [next - shift, -1],
+              ].map(([t, e]) => move(mix(previous, p, t), dx * depth * e, level, dz * depth * e));
+            const levels = [rim(h, inset, 0.003), rim(top - 0.048, inset, 0.005), rim(top, inset - 0.044, 0.028)];
+            m.skin(levels, (i) => (i === 0 ? c : j === 2 ? 0xbfa389 : c));
+            if (j === 2) m.face(choose(r, [0x91896d, 0xaea07d, 0xb5a388]), ...levels[2]);
+            along = next;
+          }
         }
       }
     } else {
@@ -232,7 +245,8 @@ function tank(ctx) {
 // At road level the ridge is a farm, from the high road it is marked by
 // concentric bands of warm harvest colour. Set each bale against its own slope.
 function bales(ctx) {
-  const b = workshop(),
+  const pasture = workshop(),
+    ranch = workshop(),
     r = seeds(71);
   for (const [s, d] of [
     [2122, -18],
@@ -248,6 +262,7 @@ function bales(ctx) {
   ]) {
     const origin = ctx.land(s, d);
     if (!ctx.clear(origin.x, origin.z, 2)) continue;
+    const b = s < 2200 ? pasture : ranch;
     origin.yaw += r() * 0.698;
     const p = site(origin);
     b.rod(p(-0.78, 0.71, 0), p(0.78, 0.71, 0), 0.892, 0xd19748, 14, 0.892, true);
@@ -265,7 +280,8 @@ function bales(ctx) {
         );
     }
   }
-  ctx.display('Hay drying behind the pasture fence', b, 106);
+  ctx.display('Hay drying behind the pasture fence', pasture, 106);
+  ctx.display('Hay by the ranch', ranch, 106);
 }
 
 // Copper loops and glazed insulators on the poles between the valley and
@@ -327,10 +343,59 @@ function wire(ctx, a, z, e) {
 
 // The lantern appears between the mullions as the driver rounds the point.
 function beacon(ctx) {
-  const { x, y, z } = ctx.land(3539, 8.8),
+  const station = 3539,
+    side = 8.8;
+  // The masonry is carried by the cliff. The first tread stays level with
+  // the road even where the rocks fall away nearly two metres in one.
+  const { x, y, z, yaw } = ctx.road.at(station, side),
     b = workshop(),
     f = workshop(),
     foot = [x, y, z];
+  const ledge = site({ x, y, z, yaw });
+  const coarse = [0x665567, 0x77676c, 0x8a7479, 0x877f79, 0x736070, 0x8a7577];
+  const rand = seeds(136);
+  const n = 17;
+  function course(h, r, start = 0) {
+    return Array.from({ length: n }, (_, i) => ledge(r * cos((tau * (i + start)) / n), h, r * sin((tau * (i + start)) / n)));
+  }
+  const base = course(-0.4, 3.45).map(([u, , v]) => [u, ctx.height(u, v) - 2, v]);
+  b.skin(
+    [base, course(-1.12, 3.4), course(-0.7, 3.35), course(-0.67, 3.56), course(-0.32, 3.47)],
+    (i) => [0x665669, mortar, slate, ivory][i],
+    true,
+  );
+  for (let j = 0; j < 14; j++) {
+    const step = (j % 2) * 0.5,
+      h = -0.74 - j * 0.76;
+    const lo = course(h - 0.74, 3.45, step),
+      hi = course(h, 3.436, step);
+    for (let i = 0; i < n; i++) {
+      if (ctx.height(hi[i][0], hi[i][2]) > hi[i][1] + 0.71) continue;
+      const k = (i + 1) % n;
+      f.face(choose(rand, coarse), lo[i], lo[k], hi[k], hi[i]);
+      f.face(0x393345, lo[i], lo[k], move(lo[k], 0, 0.038, 0), move(lo[i], 0, 0.038, 0));
+    }
+  }
+  // A short causeway to the keeper's door, with a gate on the landward side.
+  for (let j = 0; j < 8; j++) {
+    const u = -4.86 + 0.397 * j;
+    b.box(ledge(u, -0.245, 0), [0.4, 0.29, 1.66], j % 2 === 0 ? mortar : 0xb59b8c, yaw);
+    if (j % 3 === 0) {
+      for (const e of sides) {
+        b.rod(ledge(u, -0.38, 0.739 * e), ledge(u, 0.87, 0.739 * e), 0.042, iron, 5);
+        if (j) b.rod(ledge(u - 1.19, 0.87, 0.739 * e), ledge(u, 0.87, 0.739 * e), 0.049, ivory, 5);
+      }
+    }
+  }
+  for (let j = 0; j < n; j++) {
+    const edge = (j, h) => ledge(3.07 * cos((tau * j) / n), h, 3.07 * sin((tau * j) / n));
+    if (j !== 8) {
+      b.rod(edge(j, 0.69), edge(j + 1, 0.69), 0.034, iron, 4);
+      b.rod(edge(j, 0.28), edge(j + 1, 0.28), 0.026, iron, 4);
+    }
+    b.rod(edge(j, -0.34), edge(j, 0.72), 0.044, iron, 4);
+  }
+  ctx.solids?.add({ m: 'wall', at: [x, ctx.height(x, z), z], w: 4.72, d: 0, h: 15 + y - ctx.height(x, z) });
   b.profile(
     foot,
     [
@@ -368,8 +433,14 @@ function beacon(ctx) {
     f.box(p(a, 2.268 - 0.085 * h, h), [0.391, 0.88, 0.079], 0x597b8a, -a - 1.571);
   }
   b.rod(p(0, 0, 14), p(0, 0, 15.83), 0.066, iron, 5);
+  b.box(ledge(-2.23, 0.865, 0), [0.31, 2.081, 1.216], ivory, yaw);
+  b.box(ledge(-2.424, 0.851, 0), [0.17, 1.966, 1.077], 0x264354, yaw);
+  f.box(ledge(-2.515, 1.374, 0), [0.054, 0.471, 0.774], glow(0xffbf49, 0.61), yaw);
+  f.rod(ledge(-2.54, 1.128, 0), ledge(-2.54, 1.631, 0), 0.03, iron, 4);
+  b.box(ledge(-2.33, 2.041, 0), [0.81, 0.158, 1.771], red, yaw);
   ctx.display('Harbour light at the western headland', b, 243);
   ctx.display('Lantern room', f, 61, false);
+  ctx.beacon = [x, y + 11.4, z];
 }
 
 export function landmarks(ctx) {

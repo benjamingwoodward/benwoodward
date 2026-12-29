@@ -14,16 +14,16 @@ const partsOf = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
 /** The paint runs only from the second color to the first one there, instead of from black to white. So white words can be read, whatever is painted behind them: 4.5 to 1 and more. */
 const LIGHT = {
   fly: ['#707074', '#091942'],          // black turns into the blue of the plan, because over the plan it begins. White is gray, for the sea and the morning that follow
-  harbor: ['#705460', '#302434'],
-  workshop: ['#586854', '#1e2c2a'],
-  market: ['#685a4a', '#2c2624'],
-  arctic: ['#685c94', '#262040'],
-  mountains: ['#6e586e', '#2c2438'],
-  crossroads: ['#62644e', '#262a2a'],
-  desert: ['#70584a', '#302424'],
-  hackathon: ['#5e5c80', '#202036'],
-  city: ['#5e5c80', '#202036'],
-  observatory: ['#5c647c', '#222636'],
+  harbor: ['#70636b', '#10162a'],
+  workshop: ['#616d67', '#08191c'],
+  market: ['#706958', '#151b22'],
+  arctic: ['#665f8b', '#0d1430'],
+  mountains: ['#68667a', '#121629'],
+  crossroads: ['#676b64', '#0b1820'],
+  desert: ['#736354', '#191524'],
+  hackathon: ['#606885', '#09142b'],
+  city: ['#606885', '#09142b'],
+  observatory: ['#65687a', '#11162b'],
   end: ['#485e96', '#142252'],
 };
 /** The same as a layer of `color` in front of the picture, `deep` thick. */
@@ -53,11 +53,11 @@ export function makeShade(hud, { page, noted, tell }) {
     }
     const colors = LIGHT[chapterAt(s).id], [light, dark] = colors, high = noted();
     // a hint stands above the sentence on phones: for as long as it is there, the shade reaches over it
-    if (tall) return { band: speaks ? band((high ? 230 : 148) + speaks / unit, high ? 130 : 170, colors) : band(high ? 172 : 118, 90, colors) };
-    const edge = side.matches ? [high && !speaks ? 156 : 64, 40] : [high ? 150 : 96, 72];
+    if (tall) return { band: speaks ? band((high ? 230 : 148) + speaks / unit, high ? 92 : 104, colors) : band(high ? 172 : 118, 68, colors) };
+    const edge = side.matches ? [high && !speaks ? 156 : 64, 40] : [high ? 144 : 90, 68];
     if (!speaks) return { band: band(...edge, colors) };
     // the lower left corner of the window, where the words stand
-    const [wide, up, across, down] = side.matches ? [.46 * width / unit, high ? 156 : 94, 240, 90] : [500, 150, 460, 200];
+    const [wide, up, across, down] = side.matches ? [.46 * width / unit, high ? 156 : 94, 155, 70] : [515, 145, 245, 122];
     return { box: { x: wide * unit - width, y: height - up * unit - speaks, w: width, h: height, soft: [across * unit, down * unit], light, dark }, band: band(...edge, colors) };
   }
   return {

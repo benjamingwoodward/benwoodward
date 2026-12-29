@@ -1,10 +1,12 @@
 // The last roadside workshop. A brass tube follows the sky outside. Inside
 // the cabin is the same telescope in pieces, waiting to be put together.
 import { location } from '../route.js';
-import { PI, pair, block, lit, metal } from './kit.js';
-import { paper, wood, pine, dark, black, red, green, steel, brass, iron, chair } from './goods.js';
+import { PI, pair, block, lit, metal, stone, siding } from './kit.js';
+import { paper, wood, pine, dark, black, red, green, steel, brass, iron, chair, lamp } from './goods.js';
 import { roof } from './houses.js';
 import { lane } from './lane.js';
+import { person } from './people.js';
+import { hedge, banking, verge, urn } from './edges.js';
 
 const walnut = 0x84513b,
   enamel = 0x144d4f,
@@ -12,7 +14,7 @@ const walnut = 0x84513b,
   lens = metal(0x4998a8);
 
 function optics(k) {
-  const { box, pole, ball, beam, grade } = k;
+  const { box, pole, ball } = k;
   box(0, 0.824, 0.237, 1.674, 0.109, 0.541, wood);
   box(0, 0.709, 0.223, 1.577, 0.159, 0.449, dark);
   for (const s of pair) {
@@ -81,8 +83,8 @@ function telescope(k, x, y, z) {
       0,
       0.93,
       (o, f) => {
-        o.rotation.y = 1.077 + 0.178 * Math.sin(f.time * 0.231);
-        o.rotation.x = -0.413 - 0.162 * Math.cos(f.time * 0.296);
+        o.rotation.y = 1.077 + 0.069 * Math.sin(f.time * 0.231);
+        o.rotation.x = -0.365 - 0.051 * Math.cos(f.time * 0.296);
       },
       () => {
         k.pole(0, 0, 0, 0.142, 1.318, brass, PI / 2);
@@ -108,10 +110,10 @@ function repair(k, w) {
   const clad = 0x45565e;
   k.solid(0, -0.496, -1.317, w, 2.858, 3.529);
   grade(2, () => {
-    box(0, -0.647, -0.719, w + 0.286, 1.258, 4.649, 0x82726b);
+    box(0, -0.647, -0.719, w + 0.286, 1.258, 4.649, stone(0x82726b));
     box(0, 1.242, -2.714, w, 2.492, 0.145, walnut);
     box(0, 2.233, -1.31, w, 0.541, 2.651, clad);
-    for (const s of pair) box((w * 0.5 - 0.069) * s, 1.181, -1.318, 0.149, 2.502, 2.681, clad);
+    for (const s of pair) box((w * 0.5 - 0.069) * s, 1.181, -1.318, 0.149, 2.502, 2.681, siding(clad));
   });
   roof(k, w, 2.783, 2.419, clad, 'ranch', 1);
   for (let i = 0; i < 20; i++) box(0, 0.021, 1.483 - i * 0.221, w + 0.311, 0.099, 0.215, i % 2 ? 0xc79566 : 0xca9d6e);
@@ -123,7 +125,7 @@ function repair(k, w) {
   }
   box(0, 2.18, 0.036, w, 0.35, 0.282, clad);
   box(0, 2.009, 0.041, w, 0.083, 0.314, pine);
-  k.shade(0.57, 1.226, () => {
+  k.shade(0.73, 1.55, () => {
     at(1.088, 0.083, -1.819, 0, () => optics(k));
     k.box(-1.171, 1.438, -1.713, 1.438, 1.158, 0.071, dark);
     k.box(-1.171, 1.438, -1.663, 1.327, 1.069, 0.045, 0x214466);
@@ -142,17 +144,97 @@ function repair(k, w) {
     k.line([pins[0], pins[3]], 0.008, 0x8fc2da);
     for (const p of pins) k.ball(...p, 0.031, 0.03, 0.029, paper);
     box(0, 1.943, -0.944, 1.237, 0.068, 0.186, lit(0xffbe61, 0.625));
-    chair(k, 0.298, 0.079, -0.739, -2.97, walnut);
+    k.gleam(0.052, 1.89, -0.933, 1.125);
+    k.gleam(0.394, 2.122, -1.493, 0.556);
   });
-  telescope(k, -1.046, 0.071, 0.607);
+  // Keep the eyepiece level with a seated observer as the scope tracks.
+  telescope(k, -0.742, 0.071, 0.713);
+  chair(k, -1.762, 0.074, 0.161, 1.077, walnut);
+  person(k, -1.762, 0.084, 0.161, 1.077, {
+    seated: true,
+    skin: 0,
+    coat: 0x42757c,
+    shirt: paper,
+    gesture: (t) => 1.331 + 0.087 * Math.sin(t.time * 0.631),
+  });
+  person(k, 0.731, 0.076, 0.727, -0.801, {
+    skin: 2,
+    coat: 0xbd5e38,
+    shirt: paper,
+    hat: enamel,
+    nod: (t) => 0.514 * Math.sin(0.813 * t.time),
+    gesture: (t) => 1.264 + 0.719 * Math.sin(t.time * 0.784),
+  });
+  for (const s of pair) {
+    lamp(k, (w * 0.5 - 0.179) * s, 1.953, 0.487);
+    urn(k, s * (w * 0.5 - 0.41), 0.062, 1.253, 0xffcb69, 0xa95839, 1.239);
+    box(2.928 * s, 0.843, 0.79, 0.081, 0.084, 1.458, wood);
+    pole(2.926 * s, 0.456, 1.417, 0.053, 0.891, brass);
+  }
+  // The warm porthole and brass spokes are visible even from the bend.
+  k.at(w * 0.5, 1.398, -1.323, PI / 2, () => {
+    pole(0, 0, 0, 0.748, 0.155, walnut, PI / 2);
+    pole(0, 0, 0.112, 0.66, 0.11, brass, PI / 2);
+    pole(0, 0, 0.169, 0.578, 0.052, lit(0xffbd60, 0.648), PI / 2);
+    for (let j = 0; j < 4; j++) box(0, 0, 0.204, 0.053, 1.242, 0.057, wood, 0, 0, (PI * j) / 4);
+    pole(0, 0, 0.251, 0.118, 0.077, brass, PI / 2);
+    k.gleam(0, 0, 0.234, 0.681);
+    for (const x of [-1.13, 1.13]) box(x, -0.143, 0.084, 0.147, 2.525, 0.178, pine);
+  });
+  lantern(k);
+  // A wedge of hardstanding between the skewed platform and the road.
+  box(-0.51, -0.305, 1.987, 3.846, 0.642, 1.057, stone(0x9c8475));
+  for (let j = 0; j < 3; j++) box(-0.623, -0.25 - j * 0.051, 1.69 + 0.27 * j, 1.77 + 0.171 * j, 0.643, 0.291, wood);
+  for (const s of pair) verge(k, -0.623 + s * 1.435, 0, 2.044, 0.731, 0x628656, 0xe5ae56, 0.416);
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 4 - j; i++) {
+      pole(1.975 + 0.179 * (i + j * 0.5), 0.155 + 0.149 * j, 0.587, 0.092, 0.756, walnut, PI / 2);
+      pole(1.975 + 0.179 * (i + j * 0.5), 0.155 + 0.149 * j, 0.965, 0.071, 0.033, pine, PI / 2);
+    }
   for (const s of pair) pole((w * 0.5 + 0.058) * s, 0.217, 1.468, 0.064, 0.452, bronze);
+}
+
+// A copper drum, eight slipped panes and a little rotating star on the cap.
+function lantern(k) {
+  const { box, pole, ball, at } = k;
+  const copper = metal(0x3b827a);
+  k.grade(2, () => {
+    pole(0, 3.417, -1.255, 0.733, 0.902, copper);
+    pole(0, 3.942, -1.255, 0.582, 0.457, lit(0xffc35a, 0.61));
+    for (let n = 0; n < 5; n++) pole(0, 4.23 + 0.119 * n, -1.255, 0.762 - 0.143 * n, 0.156, copper);
+    pole(0, 4.854, -1.255, 0.032, 0.721, brass);
+  });
+  for (const y of [3.687, 4.149]) pole(0, y, -1.255, 0.695, 0.051, bronze);
+  at(0, 3.948, -1.255, 0, () => {
+    for (let j = 0; j < 8; j++)
+      at(0, 0, 0, j * PI * 0.25, () => {
+        box(0, 0.004, 0.598, 0.062, 0.492, 0.071, walnut);
+        if (!(j % 2)) k.gleam(0, 0.014, 0.648, 0.735);
+      });
+  });
+  ball(0, 4.709, -1.255, 0.126, 0.125, 0.127, brass);
+  k.hinge(
+    0,
+    5.08,
+    -1.255,
+    0,
+    (o, t) => (o.rotation.y = 0.403 * t.time),
+    () => {
+      for (let j = 0; j < 4; j++) box(0, 0, 0, 0.05, j % 2 ? 0.364 : 0.559, 0.043, lit(0xffcd5c, 0.531), 0, 0, (PI * j) / 4);
+    },
+  );
 }
 
 export function opticsLane(ctx) {
   block(ctx, 'The optics shed', (k) => {
-    const { plot, pave } = lane(k, ctx);
-    plot(3778.684, 1, 5.711, (w) => repair(k, w), 1.963, 2.811);
-    pave(3775.12, 3782.1, 1, 1.095, 0x9e887d);
+    const { parcel, pave } = lane(k, ctx);
+    parcel(3778.684, 1, 3.068, () => k.at(0, 0, 0, 0.509, () => repair(k, 5.711)));
+    pave(3774.732, 3782.74, 1, 1.437, 0x9e887d);
+    for (const s of [3772.24, 3784.262])
+      parcel(s, 1, 1.955, () => {
+        banking(k, 3.712, 0x71695e, 0xd19143);
+        hedge(k, 0, 0, -0.442, 3.682, 0.579, 0x506841);
+      });
   });
   block(ctx, 'Two chairs', (k) => {
     k.at(...location(1342, [-77.2, 43.406, -49.9]), PI / 20, () => {

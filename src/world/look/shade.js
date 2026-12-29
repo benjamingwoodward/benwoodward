@@ -16,7 +16,9 @@ float fades(float t) { t = clamp(t, 0., 1.); return 1. - t * t * (3. - 2. * t); 
 vec3 shaded(vec3 c, vec2 uv, float noise) {
   float box = 0., band = fades(uv.y * uBand.x - uBand.y) * uBand.z;
   if (uBox.z > 0.) { box = fades(length(max(abs(uv - uBoxAt.xy) * uBoxAt.zw - uBox.xy, 0.))) * uBox.z; c += (uBoxDark - c * uBoxLess) * box; }
-  if (box + band > 0.) c += (uBandDark - c * uBandLess) * band + noise;
+  // The caption and the timeline often overlap. Keep the deeper of their
+  // shades at the join instead of flattening the corner under both.
+  if (box + band > 0.) c += (uBandDark - c * uBandLess) * max(0., band - box) + noise;
   return c;
 }`;
 

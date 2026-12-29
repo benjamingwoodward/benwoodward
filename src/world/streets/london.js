@@ -2,6 +2,7 @@
 // side of the very same building there is another job to do before morning.
 import { PI, pair, block, lit } from './kit.js';
 import { black, green, red, iron, pine, wood, dark, brass, paper, cart, sack, bicycle, bench, lamp, flowers, chair } from './goods.js';
+import { detailing, gardens, square } from './terrace.js';
 import { person } from './people.js';
 import { address, arch, door, roof, nameplate } from './houses.js';
 import { lane, bed, fence, tree } from './lane.js';
@@ -166,38 +167,53 @@ function clockHouse(k) {
         box(-0.366, 7.886, 2.128, 0.852, 0.12, 0.062, black, 0, 0, -0.44);
         box(0.241, 8.12, 2.091, 0.112, 0.998, 0.067, black, 0, 0, -0.541);
       });
-      pole(0, 7.702, 2.193, 0.103, 0.057, brass, PI / 2);
-      for (let i = 0; i < 12; i++)
-        box(1.083 * Math.sin((i * PI) / 6), 7.702 + 1.083 * Math.cos((i * PI) / 6), 2.069, 0.069, 0.183, 0.05, slate, 0, 0, (-i * PI) / 6);
-      for (const s of pair) {
-        box(1.743 * s, 7.697, 1.824, 0.158, 3.471, 0.33, cream);
-        box(2.007 * s, 2.679, 2.173, 0.246, 5.447, 0.196, stone);
-        box(1.766 * s, 9.75, 1.754, 0.294, 0.894, 0.291, stone);
-        ball(1.766 * s, 10.228, 1.754, 0.221, 0.217, 0.225, brass);
-        box(1.35 * s, 1.314, 2.171, 0.631, 2.801, 0.082, bottle);
-        for (let i = 0; i < 8; i++) box(1.35 * s, 0.924 + i * 0.191, 2.256, 0.576, 0.086, 0.122, 0x4a755f, 0.418);
-        lamp(k, 1.449 * s, 2.73, 2.492);
-      }
-      for (let i = -1; i <= 1; i++) {
-        const x = i * 1.173;
-        box(x, 3.988, 2.202, 0.849, 1.731, 0.123, cream);
-        box(x, 3.988, 2.28, 0.721, 1.598, 0.089, i ? slate : lit(0xffc46c, 0.437));
-        box(x, 3.988, 2.342, 0.066, 1.602, 0.054, cream);
-        box(x, 4.199, 2.342, 0.724, 0.058, 0.065, cream);
-        arch(k, x, 4.769, 2.244, 0.347, 0.116, stone);
-      }
-      door(k, 0, 2.261, bottle, 1.327, 0, true);
-      arch(k, 0, 1.997, 2.297, 0.811, 0.197, cream, 0.182);
-      box(0, 2.987, 2.149, 4.234, 0.133, 0.276, cream);
+      // The face on the axis of the mews is visible from the very first
+      // bend. Keep its windows, door and lights with the tower silhouette.
+      grade(j === 0 ? 2 : 1, () => {
+        pole(0, 7.702, 2.193, 0.103, 0.057, brass, PI / 2);
+        for (let i = 0; i < 12; i++)
+          box(
+            1.083 * Math.sin((i * PI) / 6),
+            7.702 + 1.083 * Math.cos((i * PI) / 6),
+            2.069,
+            0.069,
+            0.183,
+            0.05,
+            slate,
+            0,
+            0,
+            (-i * PI) / 6,
+          );
+        for (const s of pair) {
+          box(1.743 * s, 7.697, 1.824, 0.158, 3.471, 0.33, cream);
+          box(2.007 * s, 2.679, 2.173, 0.246, 5.447, 0.196, stone);
+          box(1.766 * s, 9.75, 1.754, 0.294, 0.894, 0.291, stone);
+          ball(1.766 * s, 10.228, 1.754, 0.221, 0.217, 0.225, brass);
+          box(1.35 * s, 1.314, 2.171, 0.631, 2.801, 0.082, bottle);
+          for (let i = 0; i < 8; i++) box(1.35 * s, 0.924 + i * 0.191, 2.256, 0.576, 0.086, 0.122, 0x4a755f, 0.418);
+          lamp(k, 1.449 * s, 2.73, 2.492);
+        }
+        for (let i = -1; i <= 1; i++) {
+          const x = i * 1.173;
+          box(x, 3.988, 2.202, 0.849, 1.731, 0.123, cream);
+          box(x, 3.988, 2.28, 0.721, 1.598, 0.089, i ? slate : lit(0xffc46c, 0.437));
+          box(x, 3.988, 2.342, 0.066, 1.602, 0.054, cream);
+          box(x, 4.199, 2.342, 0.724, 0.058, 0.065, cream);
+          arch(k, x, 4.769, 2.244, 0.347, 0.116, stone);
+        }
+        door(k, 0, 2.261, bottle, 1.327, 0, true);
+        arch(k, 0, 1.997, 2.297, 0.811, 0.197, cream, 0.182);
+        box(0, 2.987, 2.149, 4.234, 0.133, 0.276, cream);
+      });
     });
 }
 
 export function london(ctx) {
+  // Each terrace can now share one set of batches. The fittings on
+  // a distant shop resolve independently of the doors we are passing.
   block(ctx, 'Baker’s mews', (k) => {
-    const { plot, parcel: lot, pave, walks, light } = lane(k, ctx);
-    walks(142.5, 186.5, 0xa79c92, 1.43);
-    pave(142.5, 176.01, -1, 3.24, 0x927e73, 5.5);
-    const paint = [0xa65344, 0xaa6754, 0x7b473e, 0xae6952, 0x945845, 0xcb9173, 0x8e4a40, 0x85473c];
+    const { plot, parcel: lot, light } = lane(k, ctx);
+    const paint = [0xa75843, 0xaa7761, 0x855846, 0xbf8160, 0x956248, 0xb58e72, 0xba8059, 0x8b3f30];
     for (const [i, s] of [145.4, 149.86, 154.34, 158.85, 163.32, 167.82, 172.32].entries()) {
       plot(s, -1, 4.461, (w) => {
         if (i === 3) {
@@ -206,7 +222,8 @@ export function london(ctx) {
         }
         const shop = i === 2 ? ['bread', 'BAKERY', bottle] : i === 4 ? ['bottles', 'TEA', velvet] : null;
         address(k, w, {
-          corner: i === 0 || i === 6,
+          customRoof: i === 0 || i === 1 || i === 5,
+          corner: i === 6,
           style: i + 1,
           type: 'brick',
           paint: paint[i],
@@ -218,6 +235,7 @@ export function london(ctx) {
           trim: cream,
           rear: true,
         });
+        detailing(k, w, i === 2 ? 5.874 : i % 3 ? 7.351 : 5.572, -1, i, shop, shop?.[2] ?? [bottle, velvet, slate][i % 3], paint[i]);
         if (!shop) railing(k, w, i % 2);
         if (i < 2 || i > 4) garden(k, w, i);
         if (i === 2) {
@@ -244,7 +262,8 @@ export function london(ctx) {
         }
         const shop = i === 4 ? ['books', 'BOOKS'] : i === 5 ? ['papers', 'PAPERS'] : null;
         address(k, w, {
-          corner: i === 0 || i === 1 || i === 3 || i === 7,
+          customRoof: i === 0 || i === 1 || i === 7,
+          corner: i === 1 || i === 3 || i === 7,
           style: i + 3,
           type: 'brick',
           paint: paint[7 - i],
@@ -256,6 +275,7 @@ export function london(ctx) {
           trim: cream,
           room: i === 6 ? 'office' : 'home',
         });
+        detailing(k, w, i === 7 ? 5.241 : i % 2 ? 5.851 : 7.12, 1, i, shop, [bottle, slate, velvet][i % 3], paint[7 - i]);
         if (!shop) railing(k, w, i % 2);
       });
     }
@@ -278,8 +298,23 @@ export function london(ctx) {
       [182, 1],
     ])
       light(s, side, 3.735);
+    if (ctx.phone) plaza(k);
   });
-  block(ctx, 'Copper clock', (k) => {
-    lane(k, ctx).parcel(191, -1, 3.471, () => k.at(0, 0, 0, -0.862, () => clockHouse(k)));
-  });
+  if (!ctx.phone) block(ctx, 'Clock square', plaza);
+  function plaza(k) {
+    const { walks, pave } = lane(k, ctx);
+    walks(142.5, 186.5, 0xa79c92, 1.43);
+    pave(142.5, 176.01, -1, 3.24, 0x927e73, 5.5);
+    gardens(ctx, k);
+    if (ctx.phone) clock(k);
+  }
+  if (!ctx.phone) block(ctx, 'Copper clock', clock);
+  function clock(k) {
+    lane(k, ctx).parcel(191, -1, 3.471, () =>
+      k.at(0, 0, 0, -0.862, () => {
+        clockHouse(k);
+        square(k);
+      }),
+    );
+  }
 }

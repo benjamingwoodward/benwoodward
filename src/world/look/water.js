@@ -29,6 +29,21 @@ vec3 waterMix(vec3 P, vec3 mirror, float r) {
   vec3 V = normalize(cameraPosition - P), deep = tone(mix(uZenith, uCool, .3) * mix(.22, .40, r));
   return mix(deep, mirror, .62 + .38 * pow(clamp(1. - V.y, 0., 1.), 3.));
 }
+/* A reflection camera can see beyond the top or the edge of its picture.
+   Bring the water back to the colour of the sky there. Use the same
+   transition on the underpainting and the strokes so the offshore rings
+   don't cut a black line across the harbour. */
+float offshoreLight(float coast) { return max(smoothstep(4., 48., coast), uGold); }
+vec3 harbour(vec3 P, vec2 wave, float blur, float r) {
+  vec3 m = mirrored(P, wave, blur);
+  float missing = 1. - smoothstep(.003, .065, lum(m));
+  if (missing > 0.) {
+    vec3 v = P - cameraPosition;
+    vec3 d = normalize(vec3(v.x, abs(v.y) + (.07 + .18 * r) * length(v), v.z));
+    m = mix(m, tone(skyColor(d) + northSheen(d)) * .73, missing);
+  }
+  return waterMix(P, m, r);
+}
 /* The path that a low sun or the moon lays on the water: how many of the dabs at P shine, 0 to 1. Many do in its middle, few beside it. In the morning at the end it
    spreads over all of the sea, and gathers where a breeze ruffles it. */
 float pathOfLight(vec3 P) {
@@ -113,13 +128,14 @@ void main() {
   place(P + vec3(0., 3. * away, 0.), N, D, len, wid / .74, k, .02 + .02 * r.w + .01 / s + (gold ? .06 : .03 * path.x), mix(LEAN, .04, uAir), S); vUv = brush(k, n, 1.); if (!leads()) return;
 
   vec2 wave = vec2((q.x - .5) * .012, (q.y - .5) * .045 + (swell - .5) * .022) * clamp(14. / dist, .25, 1.4);
-  vec3 c = waterMix(P, mirrored(P, wave, 1.5), r.w);
+  vec3 c = harbour(P, wave, 1.5, r.w);
   /* lights stretch into long columns: look a little higher and lower in the mirror, and keep what shines */
   for (int i = -3; i <= 3; i++) {
     vec3 m = mirrored(P, vec2(wave.x * .3, float(i) * .022 + wave.y * .4), 1.);
     c = max(c, m * smoothstep(.75, 1.1, max(m.r, m.g)) * (1. - abs(float(i)) * .22));
   }
-  if (uGold > 0.) c = mix(c, openSea(P, q), uGold);
+  float horizon = offshoreLight(coast);
+  if (horizon > 0.) c = mix(c, openSea(P, q), horizon);
   c = mix(c, gold ? mix(vec3(1., .33, .07), mix(vec3(1., .52, .08), vec3(1., .75, .36), step(.6, q.w)), step(.25, q.w)) : vec3(.42, .15, .27), gold ? .9 : .45 * shine);
   c = shallow(mix(c * (.88 + .22 * swell) * ruffled(p), shining(q.x), .85 * path.x), coast); c = gilded(turnHue(c, (q.w - .5) * .22, 1.12), P, q.z);
   vC = c; vC2 = turnHue(c, (r.w - .5) * .5, 1.1) * (.84 + .34 * q.z);
@@ -129,12 +145,12 @@ void main() {
 const FLAT = /* glsl */`
 varying vec3 vP;
 void main() {
-  float here = flooded(vP), coast = offshore(vP.xz), open = max(smoothstep(20., 60., coast), uGold); vec3 c = vec3(0.), near = c, far = c;
+  float here = flooded(vP), coast = offshore(vP.xz), open = offshoreLight(coast); vec3 c = vec3(0.), near = c, far = c;
   if (here < 1.) c = chart(vP);
   if (here > 0.) {
     if (open < 1.) {
       vec2 q = vP.xz * .7 + uTime * vec2(.04, .07), r = vec2(noise(q * 1.3) - .5, noise(q * 1.7 + 9.) - .5);
-      near = waterMix(vP, mirrored(vP, r * vec2(.012, .05), 2.), .5) * .80 * ruffled(vP.xz);
+      near = harbour(vP, r * vec2(.012, .05), 2., .5) * .84 * ruffled(vP.xz);
     }
     if (open > 0.) far = openSea(vP, vec4(.5));
     c = mix(c, shallow(mix(near, far, open), coast), here);

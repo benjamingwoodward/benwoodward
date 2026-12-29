@@ -4,11 +4,11 @@ import * as T from 'three';
 import { chooseList, CLOSE_LAYER, MIRROR_LAYER } from './place.js';
 import { makeWalls } from './walls.js';
 
-const ROUND = 8;                                       // everything is looked at once in this many frames
-const EARLY = 1.5;                                     // meters added to the top of things, so that they are there before they can be seen
+const ROUND = 4;                                       // everything is looked at once in this many frames
+const EARLY = 2.5;                                     // meters added to the top of things, so that they are there before they can be seen
 const STEP = 2.5, STEPS = 48;                          // how finely a line of sight is checked against the ground
-const RICH = [45, 110], PLAIN = [38, 65, 95];         // meters: up to the first a place is drawn piece by piece, and from each of the others on with fewer triangles, see joinPieces in afar.js
-const THINS = [[26, 48], [60, 100]], SPECK = 12;       // meters: farther away than this a shape has fewer triangles, and than this fewer still, on weak devices and on others. In water it is mirrored up to so many times its size
+const RICH = [56, 138], PLAIN = [38, 65, 95];         // meters: up to the first a place is drawn piece by piece, and from each of the others on with fewer triangles, see joinPieces in afar.js
+const THINS = [[26, 48], [68, 115]], SPECK = 12;       // meters: farther away than this a shape has fewer triangles, and than this fewer still, on weak devices and on others. In water it is mirrored up to so many times its size
 const MIRRORED = 80;                                   // meters: whatever is farther away is not worth a place in a mirror
 
 // On phones, keep the same individual doors, rooflines and letters at street
@@ -41,7 +41,10 @@ export function makeSight(ground, phone = false) {
   /** Shows a place as one mesh or as its pieces. While those sleep, there is only the one mesh, see doze.js. */
   const choose = place => {
     const { joined, pieces, distance } = place, away = distance(eye), near = !joined.userData.stands && away < (place.near ? close * 1.1 : close);
-    joined.userData.rough = far.filter(from => away > from).length;
+    // As with the near meshes, use different thresholds approaching and
+    // leaving. A camera orbiting a bend should not change the skyline twice.
+    const level = joined.userData.rough;
+    joined.userData.rough = far.filter((from, k) => away > (k < level ? from * .96 : from)).length;
     joined.layers.set(near ? MIRROR_LAYER : away < MIRRORED ? 0 : CLOSE_LAYER);
     joined.visible = pieces.some(({ visible }) => visible);                                    // all of it may stand behind the hill
     if (near === place.near) return;
@@ -75,7 +78,9 @@ export function makeSight(ground, phone = false) {
       turn = (turn + 1) % ROUND;
       for (let i = all ? 0 : turn; i < list.length; i += all ? 1 : ROUND) look(list[i]);
       for (let i = all ? 0 : turn; i < places.length; i += all ? 1 : ROUND) choose(places[i]);
-      if (all || !turn) ground.choose(eye, close, walls.hide);
+      // Update the continuous vertex blend every frame, with the more
+      // expensive wall check staggered like the other visibility tests.
+      ground.choose(eye, phone ? 34 : 45, all || !turn ? walls.hide : null);
     },
   };
 }

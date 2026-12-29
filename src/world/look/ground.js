@@ -10,6 +10,8 @@ import { BRUSH, TILE } from './materials.js';
 import { CORNER } from './shapes.js';
 import { PLACE } from './strokes.js';
 import { ALONG, LAP } from './survey.js';
+import { PATCH_COUNT, PRECISION } from '../patches.js';
+import { STRATA } from './strata.js';
 import { COAT } from './under.js';
 import { WET, WET_COAT } from './wet.js';
 
@@ -140,11 +142,15 @@ const PULL = [ALONG, 1.5];                             // the strokes of the coa
    the shadows of the clouds (vSlow.x), and whether all paint here is dry (vSlow.y). */
 const SLOW = 'varying vec3 vP, vN, vStudio; varying vec4 vHaze; varying vec2 vSlow;';
 const CORNERS = /* glsl */`${RISEN}${SLOW}
+attribute vec4 collapse; attribute vec3 slope;
+uniform float uRelief[${PATCH_COUNT}];
 void main() {
-  vP = position; vP.y -= .03; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(risen(vP, 0.), 1.);
+  float weight = uRelief[int(collapse.w)];
+  vP = position + collapse.xyz * (weight / ${PRECISION}.); vP.y -= .03;
+  vN = mix(normal, slope, weight); gl_Position = projectionMatrix * viewMatrix * vec4(risen(vP, 0.), 1.);
   vHaze = hazeAt(vP); vStudio = studioAt(vP); vSlow = vec2(pools(vP.xz), settled(vP));
 }`;
-const UNDER = /* glsl */`${SLOW} uniform sampler2D uRun;
+const UNDER = /* glsl */`${SLOW}${STRATA} uniform sampler2D uRun;
 /* m: meters along and across the strokes. dx, dy: how that changes from pixel to pixel. */
 Coat coatAlong(vec2 m, vec2 size, vec2 dx, vec2 dy) {
   vec2 tile = TILE * size, q = m / tile; vec4 a = strokeAt(q, dx / tile, dy / tile), b = textureGrad(uCoatB, q, dx / tile, dy / tile);
@@ -155,6 +161,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
   vec2 uv = onMap(C.xz); Earth e = earthAt(C.xz); float along = (floor((4. * k.off.y * k.off.y - k.off.x) / .54) + .5) * .54;
   float sun = sunOn(C + vec3(X.x, -dot(X.xz, N.xz) / max(N.y, .3), X.z) * along, N) * vSlow.x;
   vec3 a = richer(e.color, 1.12) * (e.kind == SNOW ? .90 : .74), M = normalize(e.N + (k.id.x - .5) * .16 * X + (k.id.y - .5) * .16 * Y);
+  if (e.kind == ROCK) a = mineral(a, vP + (C - vP) * .12, N);
   if (e.kind == GRASS) a *= 1. + .20 * gust(C.xz) * (1. - .6 * e.frost);
   float h = embossed(k.slope, vStudio, X, Y, sun);
   float wet = wetness(e.kind, e.road); vec3 c = mixed(a, vP, M, textureLod(uShade, uv, 0.).rgb, textureLod(uLamps, uv, 0.).rgb, sun, 0.);
@@ -163,6 +170,7 @@ vec3 painted(vec3 N, vec3 X, vec3 Y, Coat k, vec3 C) {
 }
 void main() {
   vec3 N = normalize(vN), c = vec3(0.); vec2 p = vP.xz, dx = dFdx(p), dy = dFdy(p), size, d, o;
+  vec2 heightDelta = vec2(dFdx(vP.y), dFdy(vP.y));
   vec4 way = textureLod(uWay, onMap(p), 0.); mat2 A; Coat k; bool road = false;
   if (way.w > 0.) {
     vec2 run = textureLod(uRun, onMap(p), 0.).xy; size = vec2(${PULL.map(v => v.toFixed(1)).join(', ')});
@@ -171,7 +179,23 @@ void main() {
     k = coatAlong(vec2(atan(run.y, run.x) * ${(LAP / 2 / Math.PI).toFixed(5)}, (way.z * 255. - 127.5) / 24.), size, A * dx, A * dy);
     o = k.off * A; road = textureLod(uWay, onMap(p + o), 0.).w > .4;
   }
-  if (!road) { size = vec2(1.5); d = vec2(.8, .6); A = mat2(d.x, -d.y, d.y, d.x); k = coatAlong(A * p, size, A * dx, A * dy); o = k.off * A; }
+  if (!road) {
+    size = vec2(1.5);
+    d = vec2(.8, .6); A = mat2(d.x, -d.y, d.y, d.x);
+    k = coatAlong(A * p, size, A * dx, A * dy);
+    o = k.off * A;
+    // Break up the stretched coat on upright walls. Keep the base colour
+    // close to the sample so brush marks never spill over a cliff edge.
+    if (N.y < .76) {
+      float wall = 1. - smoothstep(.24, .76, N.y);
+      vec2 face = vec2(dot(p, vec2(.806,-.592)), vP.y + dot(p,vec2(.11,.21)));
+      Coat chips = coatAlong(face, vec2(1.31, 1.55), vec2(dot(dx, vec2(.806,-.592)), heightDelta.x + dot(dx, vec2(.11,.21))),
+                             vec2(dot(dy, vec2(.806,-.592)), heightDelta.y + dot(dy, vec2(.11,.21))));
+      k.slope = mix(k.slope, chips.slope, wall);
+      k.id = mix(k.id, chips.id, wall);
+      o *= 1. - .75 * wall;
+    }
+  }
   vec3 X = vec3(d.x, 0., d.y), Y = vec3(-d.y, 0., d.x), C = vec3(p.x + o.x, vP.y - dot(o, N.xz) / max(N.y, .3), p.y + o.y);
   float here = coated(vSlow.y > .99, C, k.id.y, -k.off / (size * vec2(.4, .1)));
   if (here < 1.) c = paper(vP, N, 1.);
@@ -186,6 +210,7 @@ export async function makeGround(kit) {
   const earth = await makeEarth(kit);
   const strokes = new T.ShaderMaterial({ uniforms: U, vertexShader: `${define({ LAYERS, LEAN, BROAD })}${GLSL.LIT}${GLSL.SHADE}${PLACE}${CORNER}${CELL}${EARTH}${WET}${GUSTS}${STROKE}`,
     fragmentShader: DAB, side: T.DoubleSide, alphaToCoverage: true });
+  U.uRelief = { value: stage.ground.blends };
   const under = new T.ShaderMaterial({
     uniforms: U, fragmentShader: `${define({ TILE })}${GLSL.LIT}${GLSL.PAPER}${COAT}${EARTH}${WET_COAT}${GUSTS}${UNDER}`,
     vertexShader: GLSL.LIT + CORNERS,

@@ -82,8 +82,12 @@ export function makeUndercoat(kit, { uniforms }, room) {
   const cast = (shape, matrix) => {
     if (!shape.shadow.index.count) return;
     let caster = casters.get(shape);
-    if (!caster || caster.count === MANY) {
-      casters.set(shape, caster = new T.InstancedMesh(shape.shadow, nothing, MANY));
+    // A whole stand of detailed trees could exceed a phone's shadow budget
+    // several times over in one draw. Split just the depth pass so shadow.js
+    // can spread it across frames without thinning the trees in the view.
+    const limit = kit.stage.phone ? Math.max(1, Math.min(MANY, Math.floor(42000 / shape.shadow.index.count))) : MANY;
+    if (!caster || caster.count === limit) {
+      casters.set(shape, caster = new T.InstancedMesh(shape.shadow, nothing, limit));
       caster.count = 0; caster.visible = false;
       group.add(caster);
     }

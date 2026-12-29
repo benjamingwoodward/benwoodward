@@ -47,7 +47,7 @@ const watch = ({ island, visit }) => {
   const Matrix = car.matrix?.constructor ?? acts.places[0].parts[0].node.matrixWorld.constructor;
   let seen, cuts = 0, free = 0;                        // free: seconds since somebody has let go of the car, or it was somewhere else all of a sudden
   hand.where = () => `${Object.entries(road.lanes).find(([, lane]) => lane === car.line)?.[0] ?? "road"} ${car.s.toFixed(0)}`;
-  hand.report = () => { const all = seen; seen = { words: [], shots: [], rescues: [], rings: [], through: {}, seconds: 0 }; return all; };
+  hand.report = () => { const all = seen; seen = { words: [], shots: [], rescues: [], rings: [], through: {}, seconds: 0, roll: 0, bank: null }; return all; };
   hand.report();
   const plain = text => text.replace(/\s+/g, " ").trim();
   /** Has somebody said this since the last report? */
@@ -98,6 +98,10 @@ const watch = ({ island, visit }) => {
     if (id && stay?.id !== id) seen.rings.push({ id, s: car.s, seconds: 0 }); else if (id) { stay.seconds += dt; stay.s = car.s; }
     if (car.carried || car.cuts !== cuts) { ({ cuts } = car); free = 0; return; }
     if ((free += dt) < 1) return;                      // whoever stands where the hand has set it down needs a moment to step aside
+    if (car.line === road && Math.abs(car.roll) > seen.roll) {
+      seen.roll = Math.abs(car.roll);
+      seen.bank = hand.where();
+    }
     for (const { own, parts } of acts.places) {
       let others;
       for (const { id, node } of parts) {
@@ -184,6 +188,10 @@ async function withOneKey() {
   // the same visitor can turn around and test the reverse route.
   const outbound = await island.ride(({ visit }, t) => visit.movie.time >= t, full.duration - STEP * 1.5);
   await drives("One key is enough to get from the harbor to the summit", wrongOn(outbound));
+  await check("Holding the accelerator keeps both sides of the car on the road through the bends", () => {
+    const degrees = outbound.roll * 180 / Math.PI;
+    assert.ok(degrees < 10, `Car leaned ${degrees.toFixed(1)} degrees at ${outbound.bank}`);
+  });
   await check("A driver holding the accelerator sees every caption and all six moments", () => {
     assert.deepEqual(outbound.words.map(plain), full.cues.map(c => plain(c.text)));
     assert.deepEqual(outbound.shots, moments.map(m => m.id));

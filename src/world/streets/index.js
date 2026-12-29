@@ -1,5 +1,6 @@
 // New street scenes, in the original island's coordinate system and paint.
 import * as T from 'three';
+import { gaslights } from './surface.js';
 import { paint } from './kit.js';
 import { market } from './market.js';
 import { city } from './city.js';
@@ -10,6 +11,7 @@ import { clinic } from './clinic.js';
 import { texas } from './texas.js';
 import { campus } from './campus.js';
 import { workshop } from './workshop.js';
+import { encounters } from '../encounters/index.js';
 
 export function streets({ island, road, floor, phone, calm, clock, play, add }) {
   const { stage, view } = island;
@@ -20,7 +22,7 @@ export function streets({ island, road, floor, phone, calm, clock, play, add }) 
     material = paint(under),
     solids = [],
     blocks = [];
-  const ctx = { group, material, solids, blocks, road, floor, phone, calm };
+  const ctx = { group, lights: [], material, solids, blocks, road, floor, phone, calm };
   group.name = 'Streets';
   london(ctx);
   workshop(ctx);
@@ -31,6 +33,8 @@ export function streets({ island, road, floor, phone, calm, clock, play, add }) 
   texas(ctx);
   clinic(ctx);
   opticsLane(ctx);
+  encounters(ctx);
+  group.add(gaslights(ctx.lights, under.uniforms));
   (add ?? view.add)(group);
   const at = new T.Vector3();
   let last = -100;
@@ -45,6 +49,8 @@ export function streets({ island, road, floor, phone, calm, clock, play, add }) 
     last = s;
   }
   tick.solids = solids;
+  tick.lights = ctx.lights;
+  tick.yards = ctx.yards;
   tick.dispose = () => {
     group.removeFromParent();
     for (const mesh of group.children) {

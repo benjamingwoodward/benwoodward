@@ -1,7 +1,10 @@
 // All of the longer island's outdoor sets share the existing light, weather,
 // paper, and height field. The old drive has no additional scenery.
+import { tide } from './tide.js';
+import { outcrops } from './outcrops.js';
+import { headland, fireflies } from '../look/air/currents-haze.js';
+import { gallery, seeds } from './studio.js';
 import { trace } from './trace.js';
-import { gallery } from './studio.js';
 import { acre, nursery } from './acre.js';
 import { viaduct, quay } from './crossings.js';
 import { woods } from './woods.js';
@@ -19,6 +22,10 @@ export function countryside({ scene, road, kit, trees, solids, clock, phone = ki
   viaduct(ctx);
   quay(ctx);
   landmarks(ctx);
+  outcrops(ctx, kit);
+  tide(ctx, kit);
+  ctx.motion(headland(kit, ctx.beacon));
+  for (const s of [2915, 3111, 3392]) ctx.motion(fireflies(ctx, kit, s, seeds(s)));
   testHill(ctx, kit);
   ctx.motion(flock(kit, 'gull', [-108, 10.12, -187], 12.7, 7.5, 0.43));
   ctx.motion(flock(kit, 'hawk', [-232, 46.2, -88], 13, 17, 0.39));
@@ -27,7 +34,8 @@ export function countryside({ scene, road, kit, trees, solids, clock, phone = ki
   ctx.motion(ferry(kit));
   ctx.motion(ferry(kit, true));
   ctx.plant(ctx);
-  const forest = woods(ctx), lights = trace(ctx, clock);
+  const forest = woods(ctx, kit),
+    lights = trace(ctx, clock);
   art.root.updateMatrixWorld(true);
   function tick({ camera = kit.stage.camera, time = 0, calm = !!kit.U.uCalm.value, clock }) {
     // At this height the camera sees the flat pencil drawing. Detail from
@@ -39,6 +47,9 @@ export function countryside({ scene, road, kit, trees, solids, clock, phone = ki
     const elapsed = clock?.cinema || clock?.reading ? clock.elapsed : kit.U.cinemaTime;
     art.tick(camera, calm ? 0 : (elapsed ?? time), calm);
   }
-  tick.dispose = art.dispose;
+  tick.dispose = () => {
+    forest.dispose();
+    art.dispose();
+  };
   return tick;
 }

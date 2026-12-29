@@ -1,8 +1,10 @@
+import { pediment, shopEnd } from './fronts.js';
+import { vine, hedge, urn, verge, wall } from './edges.js';
 // The classroom and the copy room are still lit, one with evening students
 // and one with an abandoned job working its way through the machine.
-import { PI, pair, block, lit, metal } from './kit.js';
+import { PI, pair, block, lit, metal, blockwork } from './kit.js';
 import { paper, wood, pine, black, red, green, gold, brass, iron, chair, bookPile, bench, lamp, rack } from './goods.js';
-import { address, roof, door, arch } from './houses.js';
+import { address, roof, door, arch, sash, nameplate } from './houses.js';
 import { person } from './people.js';
 import { lane, tree, fence, bed } from './lane.js';
 
@@ -11,7 +13,7 @@ const brick = 0x984636,
   slate = 0x42505c;
 
 function lecture(k, x, late) {
-  const { box, pole, beam, ball, shade, grade } = k;
+  const { box, beam, ball, shade } = k;
   shade(0.51, late ? 0.78 : 1.16, () => {
     // Two chalkboards. In one room a lesson in interest, in the other an
     // unexpected inflection in the line and two points to compare.
@@ -77,7 +79,7 @@ function lecture(k, x, late) {
 }
 
 function quad(k) {
-  const { box, solid, pole, ball, grade, shade } = k;
+  const { box, solid, pole, grade } = k;
   solid(0, -0.528, -1.888, 12.15, 3.91, 6.33, 'stone');
   grade(2, () => {
     box(0, -0.392, -0.26, 12.353, 0.853, 7.256, 0xb49678);
@@ -119,7 +121,7 @@ function quad(k) {
     bag: true,
     gesture: (t) => 0.656 + 0.104 * Math.cos(t.time * 1.73),
     nod: (t) => 0.261 * Math.sin(t.time * 0.41),
-    carry: (k, a) => k.box(0, -0.421, 0.236, 0.239, 0.328, 0.075, red, -0.478),
+    carry: (k) => k.box(0, -0.421, 0.236, 0.239, 0.328, 0.075, red, -0.478),
   });
 }
 
@@ -156,6 +158,15 @@ export function campus(ctx) {
   block(ctx, 'The quadrangle', (k) => {
     const { plot, parcel, light, walks } = lane(k, ctx);
     walks(1768, 1811, 0xbda88d, 1.512);
+    valuations(ctx, k);
+    parcel(1768.182, -1, 2.512, () => {
+      tree(k, 0, 0, -0.53, 1.058, 0xbf772f);
+      hedge(k, 0, 0, 0.392, 4.319, 0.892, 0x70893d, 0xdaac40);
+    });
+    parcel(1769.567, 1, 2.288, () => {
+      vine(k, -0.285, 0.01, -0.027, 1.275, 1);
+      hedge(k, 0, 0.043, -0.126, 2.656, 0.702, 0x658838, 0xe1a746);
+    });
     plot(
       1773.162,
       1,
@@ -171,6 +182,7 @@ export function campus(ctx) {
           accent: slate,
           style: 3,
         });
+        shopEnd(k, w, 'copies');
         k.at(0.344, 0, 0.649, 0, () => copier(k));
       },
       1.513,
@@ -186,7 +198,7 @@ export function campus(ctx) {
           paint: 0xae5742,
           trade: 'books',
           height: 5.423,
-          label: 'BOOKS',
+          label: 'TEXTBOOKS',
           accent: green,
           room: 'office',
           striped: true,
@@ -199,10 +211,11 @@ export function campus(ctx) {
     light(1794.582, 1);
     parcel(1796.651, 1, 1.018, () => {
       rack(k, 0, 0, 0, green);
-      tree(k, 0.251, 0, -2.18, 1.317, 0x84903b);
+      tree(k, 0.251, 0, -4.319, 1.083, 0x84903b);
     });
     for (let i = 0; i < 6; i++) {
       parcel(1772.22 + i * 4.25, -1, 1.178, () => {
+        if (i === 1) return;
         fence(k, 0, 0, 0, 3.925, iron, 1.007);
         k.box(-1.972, 0.586, 0, 0.367, 1.28, 0.41, brick);
         k.box(-1.972, 1.209, 0, 0.422, 0.177, 0.461, stone);
@@ -211,7 +224,7 @@ export function campus(ctx) {
     }
     parcel(1797.258, -1, 1.251, () => {
       bench(k, 0, 0, 0);
-      tree(k, -0.518, 0, -1.908, 1.347);
+      tree(k, -0.518, 0, -4.097, 1.037);
     });
     // One last window holds a keyboard and a glass of water.
     plot(
@@ -222,8 +235,183 @@ export function campus(ctx) {
       1.822,
     );
     parcel(1807.95, -1, 1.555, () => {
-      tree(k, 0, 0, -0.33, 1.045, 0x73814a);
+      tree(k, 0, 0, -2.527, 0.916, 0x73814a);
       bed(k, 0, 0, 0.669, 1.811, gold);
     });
   });
+}
+
+const navy = 0x1a365c;
+function campusStandard(k, yaw) {
+  const { box, pole, ball, at } = k;
+  pole(0, 2.232, 0, 0.073, 4.586, iron);
+  pole(0, 0.186, 0, 0.193, 0.452, iron);
+  pole(0, 0.456, 0, 0.147, 0.102, brass);
+  ball(0, 4.53, 0, 0.124, 0.146, 0.124, brass);
+  at(0, 0, 0, yaw, () => {
+    box(0.546, 4.241, 0, 1.293, 0.076, 0.073, brass);
+    box(0.556, 3.269, 0, 0.875, 1.857, 0.061, navy);
+    for (const s of pair) {
+      box(0.556 + s * 0.393, 3.242, 0.025, 0.031, 1.746, 0.037, stone);
+      box(0.556, 3.261 + s * 0.801, 0.024, 0.814, 0.039, 0.038, stone);
+    }
+    nameplate(k, 'BYU', 0.556, 3.644, 0.044, 0.197, paper);
+    for (const s of pair) box(0.556 + s * 0.122, 3.131, 0.054, 0.221, 0.366, 0.028, paper, 0, 0, s * 0.163);
+    for (let n = 0; n < 3; n++) box(0.556, 2.772 - 0.063 * n, 0.061, 0.529 - n * 0.017, 0.018, 0.021, gold);
+    for (const s of pair) box(0.551 + s * 0.201, 4.221, 0, 0.064, 0.187, 0.085, navy);
+    for (let i = 0; i < 6; i++) box(0.178 + i * 0.144, 2.297, 0, 0.123, 0.154, 0.023, navy);
+  });
+}
+
+function valuation(k, x, y, z, w, sign) {
+  const { box, beam } = k;
+  box(x, y, z, w, 1.083, 0.062, pine);
+  box(x, y, z + 0.057, w - 0.091, 0.987, 0.048, 0x25494c);
+  // The same history to the midpoint. Divergent projections after today.
+  let prev;
+  for (let i = 0; i < 12; i++) {
+    const dx = (w * (i - 5.5)) / 13.5;
+    const dy =
+      i < 6
+        ? 0.027 * i + 0.068 * Math.sin(2 * i) - 0.221
+        : -0.091 + (i - 5) * sign * (sign === 1 ? 0.061 : 0.04) + 0.026 * Math.cos(i * 1.36);
+    const point = [x + dx, y + dy, z + 0.097];
+    if (prev) beam(prev, point, 0.024, i < 6 ? paper : sign > 0 ? 0xf0be46 : 0xf18e73);
+    prev = point;
+  }
+  for (let i = 0; i < 4; i++) box(x, y - 0.21 + 0.141 * i, z + 0.096, 0.011, 0.066, 0.017, paper);
+  nameplate(k, 'VALUATION', x, y + 0.359, z + 0.093, 0.082, paper, false);
+  box(x, y - 0.497, z + 0.124, w, 0.039, 0.166, wood);
+  box(x - 0.197, y - 0.455, z + 0.143, 0.097, 0.023, 0.025, paper);
+}
+
+function library(k) {
+  const { box, grade, pole, at, solid } = k;
+  const terracotta = 0x9b4934;
+  solid(0, -0.61, -2.454, 6.956, 4.88, 6.702, 'stone');
+  grade(2, () => {
+    box(0, 2.45, -2.453, 6.963, 6.1, 4.893, blockwork(terracotta));
+    box(0, 5.68, -2.414, 7.284, 0.341, 5.219, stone);
+    box(0, 5.96, -2.47, 6.821, 0.183, 4.883, slate);
+    box(0, 0.201, -1.932, 7.014, 0.547, 5.927, 0xc6a988);
+    for (let n = 0; n < 3; n++) box(0, 0.084 * n, 0.939 + n * -0.312, 4.925 - 0.377 * n, 0.263, 0.643, stone);
+    k.ridge(0, 5.82, -2.453, 7.163, 1.461, 4.92, stone);
+    for (const s of pair) box(s * 1.789, 6.552, -2.457, 4.02, 0.136, 5.21, 0x43515e, 0, 0, -s * 0.39);
+  });
+  for (const s of pair) {
+    for (let j = 0; j < 2; j++) {
+      const x = s * (1.144 + 1.674 * j);
+      pole(x, 2.819, 0.517, 0.189, 4.835, stone);
+      for (const v of [0.571, 4.912]) box(x, v, 0.517, 0.563, 0.324, 0.551, paper);
+      for (const h of [0.823, 4.669]) pole(x, h, 0.517, 0.257, 0.144, paper);
+    }
+    sash(k, s * 1.97, 0.942, 0.094, 1.173, 2.899, stone, 'hall', true, 3);
+    at(3.526 * s, 0, -2.41, (s * PI) / 2, () => {
+      for (let j = -1; j <= 1; j++) sash(k, j * 1.452, 1.171, 0.046, 1.021, 2.707, stone, 'hall', j === 0, 2);
+      box(0, 4.395, 0.042, 4.991, 0.242, 0.177, stone);
+      for (let j = -1; j <= 1; j++) {
+        const x = j * 1.452;
+        box(x, 1.11, 0.083, 1.236, 0.158, 0.28, stone);
+        box(x, 3.976, 0.087, 1.265, 0.162, 0.163, stone);
+        for (const side of pair) box(x + side * 0.573, 2.539, 0.061, 0.086, 2.861, 0.119, stone);
+      }
+      for (const side of pair) {
+        box(side * 2.239, 2.815, 0.081, 0.218, 5.32, 0.22, stone);
+        for (const y of [0.683, 4.142, 5.336]) box(side * 2.23, y, 0.11, 0.347, 0.241, 0.278, stone);
+      }
+      box(0, 0.638, 0.146, 4.957, 0.129, 0.303, stone);
+      box(0, 5.251, 0.092, 4.864, 0.184, 0.217, stone);
+      box(0, 4.817, 0.091, 2.997, 0.59, 0.152, navy);
+      nameplate(k, 'LIBRARY', 0, 4.824, 0.183, 0.206, paper);
+      for (let j = -7; j <= 7; j++) box(j * 0.321, 5.427, 0.134, 0.164, 0.156, 0.135, stone);
+      for (let j = 0; j < 16; j++)
+        k.ball(
+          -2.097 + 0.148 * Math.sin(0.863 * j),
+          0.178 + 0.236 * j,
+          0.247,
+          0.232,
+          0.288,
+          0.147,
+          j % 2 ? 0x618342 : 0x526c39,
+          0.151,
+          0.043,
+          0.711 * j,
+        );
+    });
+  }
+  door(k, 0, 0.132, navy, 1.718, 0.416, true);
+  box(0, 5.283, 0.351, 6.797, 0.526, 1.239, stone);
+  pediment(k, 6.826, 5.543, 0xb3845f, stone, 1.249);
+  box(0, 5.287, 1.019, 3.077, 0.474, 0.107, navy);
+  nameplate(k, 'LIBRARY', 0, 5.29, 1.093, 0.237, paper);
+  box(0, 3.637, 0.047, 1.677, 1.444, 0.093, navy);
+  pole(0, 3.65, 0.151, 0.611, 0.066, brass, PI / 2);
+  pole(0, 3.65, 0.207, 0.519, 0.068, navy, PI / 2);
+  nameplate(k, 'Y', 0, 3.63, 0.271, 0.495, paper);
+}
+
+function valuations(ctx, k) {
+  const { parcel: lot } = lane(k, ctx);
+  lot(1776.33, -1, 2.855, () => library(k));
+  for (const s of [1769.974, 1783.46, 1792.137]) {
+    lot(s, -1, 1.542, () => campusStandard(k, -0.762));
+    lot(s + 0.56, 1, 1.692, () => campusStandard(k, 0.781));
+  }
+  lot(1787.38, 1, 4.398, () => {
+    k.box(0, 3.371, 1.863, 3.672, 0.529, 0.171, navy);
+    nameplate(k, 'FINANCE', 0, 3.382, 1.981, 0.289, paper);
+    for (const s of pair) {
+      vine(k, 5.969 * s, 0.219, 1.651, 3.716, -s, 0x56793a);
+      k.gleam(3.479 * s, 2.772, -1.439, 0.618);
+    }
+  });
+  for (const n of [1770, 1780, 1787, 1792]) {
+    lot(n, -1, 0.722, () => {
+      verge(k, 0, 0.047, 0.156, 3.174, 0x6e883a, 0xe69347, 0.331);
+      hedge(k, 0.164, 0.018, -0.291, 3.321, 0.433, 0x77813a);
+    });
+  }
+  lot(1800.538, 1, 1.547, () => {
+    // A pair of easels facing the approach to the banking district.
+    // Keep these short strokes with the boards. Individually smaller
+    // than a phone's detail limit, together they form the two plots.
+    k.grade(2, () => {
+      for (const s of pair) {
+        k.at(-s * 0.82, 0, -1.17, 0.444 + s * 0.148, () => {
+          for (const u of pair) k.box(u * 0.513, 0.713, 0, 0.069, 1.837, 0.072, wood, 0, 0, u * -0.144);
+          k.box(0, 0.744, -0.359, 0.074, 1.723, 0.081, wood, 0.356);
+          valuation(k, 0, 1.122, 0.103, 1.374, s);
+        });
+      }
+    });
+    person(k, 1.73, 0, -0.276, -1.04, {
+      skin: 1,
+      shirt: paper,
+      coat: navy,
+      gesture: (t) => 1.193 + 0.362 * Math.sin(2.13 * t.time),
+      nod: (t) => -0.23 + 0.53 * Math.sin(t.time * 1.077),
+    });
+    person(k, -0.716, 0, 0.069, 1.947, {
+      skin: 0,
+      shirt: 0xdf8a42,
+      bag: true,
+      nod: (t) => -0.632 + 0.247 * Math.cos(t.time * 1.643),
+      gesture: (t) => 0.894 + 0.247 * Math.sin(t.time * 0.913),
+      carry: (k) => {
+        k.box(0, -0.537, 0.134, 0.227, 0.284, 0.033, paper, -0.266);
+        for (let i = 0; i < 5; i++) k.box(0, -0.477 - i * 0.033, 0.151 + i * 0.008, 0.157, 0.011, 0.014, navy);
+      },
+    });
+    hedge(k, -0.688, 0, -1.88, 5.223, 0.886, 0x72833f);
+    tree(k, 0.091, -0.125, -2.728, 0.87, 0xa7893d);
+  });
+  lot(1803.251, -1, 1.819, () => {
+    vine(k, -2.11, 0.014, 0.119, 4.822, 0.061, 0x5e7a46, 0xdf7148);
+    for (const s of pair) urn(k, s * 0.843, 0.023, 0.451, red, 0xac7761, 1.156);
+  });
+  for (const s of [1806.06, 1810.32])
+    lot(s, 1, 1.898, () => {
+      wall(k, 4.196, 0.428, brick);
+      hedge(k, 0, 0.182, -0.247, 4.032, 0.592, 0x587942, 0xb48039);
+    });
 }

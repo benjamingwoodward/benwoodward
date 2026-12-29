@@ -2,6 +2,8 @@
 // is already into the stockroom where the returns are being put away.
 import { PI, pair, block, lit, metal } from './kit.js';
 import { green, red, paper, pine, brass, iron, dark, lamp, bookPile, shelf, cart, parcel, bench, bicycle } from './goods.js';
+import { shopEnd } from './fronts.js';
+import { merchants, openStore, ledger } from './merchant.js';
 import { person } from './people.js';
 import { address, door, arch, nameplate, awning } from './houses.js';
 import { lane, tree, bed, fence } from './lane.js';
@@ -21,7 +23,7 @@ function arc(k, x, y, z, r, h, d, paint) {
 }
 
 function corner(k, w) {
-  const { box, at, pole, ball, beam, solid } = k;
+  const { box, at, pole, ball, solid } = k;
   const r = 1.842,
     cx = 0.474,
     cz = -0.927;
@@ -167,6 +169,16 @@ export function city(ctx) {
         [3226, 3244],
       ]
     : [[3206, 3244]];
+  // A continuous pavement makes the bounding box span the whole bend.
+  // Keep it out of both shop groups so shelves and fittings can disappear
+  // independently once the camera has passed their end of the street.
+  if (ctx.phone) {
+    block(ctx, 'Paving around the bookshop', (k) => {
+      const street = lane(k, ctx);
+      street.walks(3206, 3244, 0xb69983, 1.673);
+      street.pave(3214, 3231, 1, 2.977, 0x9c8374, 6.827);
+    });
+  }
   for (const [first, last] of sections)
     block(ctx, 'The bookshop and returns yard', (k) => {
       const street = lane(k, ctx);
@@ -178,10 +190,11 @@ export function city(ctx) {
       const plot = here(street.plot),
         lot = here(street.parcel),
         light = here(street.light);
-      if (first === 3206) {
+      if (!ctx.phone) {
         street.walks(3206, 3244, 0xb69983, 1.673);
         street.pave(3214, 3231, 1, 2.977, 0x9c8374, 6.827);
       }
+      merchants(k, ctx, lot, first);
       const shops = [
         [3209.66, 4.66, 'papers', 'PRESS', 0x9d473d],
         [3214.31, 4.53, 'cartons', 'POST', 0xd4b591],
@@ -189,9 +202,10 @@ export function city(ctx) {
         [3239.96, 4.527, 'jars', 'COFFEE', 0xd79771],
       ];
       for (const [i, [s, width, trade, label, paint]] of shops.entries()) {
+        if (i === 0) plot(s, 1, width, (w) => shopEnd(k, w, 'press'));
         plot(s, 1, width, (w) =>
           address(k, w, {
-            corner: i === 0 || i === 3,
+            corner: i === 0 || i === 2 || i === 3,
             paint,
             style: i + 1,
             label,
@@ -214,9 +228,15 @@ export function city(ctx) {
       });
       for (const [i, s] of [3208.993, 3213.492, 3218.047, 3223.112, 3228.731, 3234.225, 3239.462].entries()) {
         const paint = [0x876d62, 0xbc6041, 0x93504b, 0x806250][i % 4];
+        if (i === 0) plot(s, -1, 4.382, (w) => shopEnd(k, w, 'bank'));
+        if (i === 5) plot(s, -1, 5.13, (w) => ledger(k, w));
+        if (i === 2) {
+          plot(s, -1, 5.017, (w) => openStore(k, w));
+          continue;
+        }
         if (i === 3 || i === 4) {
           lot(s, -1, 2.112, () => {
-            tree(k, 0.011, 0, -1.733, 1.082, i === 3 ? 0x928a33 : 0x689559);
+            tree(k, 0.011, 0, -3.672, 0.922, i === 3 ? 0x928a33 : 0x689559);
             fence(k, 0, 0, 0, 4.481);
             bed(k, -1, 0, 0.546, 1.523);
             if (i === 4) bench(k, 0.962, 0, 0.686);

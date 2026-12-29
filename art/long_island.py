@@ -5,7 +5,7 @@ Blender export or re-quantisation of the village is needed. Coordinates
 throughout the layout are east, south and the driving grid is in metres.
 """
 from pathlib import Path
-import json, sys, gzip, hashlib
+import json, sys, gzip, hashlib, subprocess
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.optimize import minimize
@@ -236,6 +236,10 @@ for name,entry in places.items():
             if isinstance(act.get(value),(float,int)): act[value]=distance(act[value])
         if act['do']=='path':
             for p in act['points']:p[0]+=dx;p[1]-=dz
+            # The lab sits on the high bank now. Keep the low turn of the
+            # drone's flight well above the roof of a car on the forecourt.
+            if name=='ch_city' and act['node']=='drone':
+                for p in act['points']:p[2]=max(p[2],37.8)
             if act['node']=='head':act['points']=[[round(x,2),round(-z,2),round(y,2)] for x,z,y,_ in road[4:-4:10]]
         if act['node'].startswith('way_'):
             # A new continuous route trace replaces the baked miniature.
@@ -243,6 +247,57 @@ for name,entry in places.items():
 # The old connecting bluffs would cut across the new lanes. Birds and rock
 # formations in this area are provided by the countryside kit instead.
 places.pop('ch_between')
+
+def remove_old_exit(hall):
+    """Keep the hall, prize board and bridge, without the old floating exit.
+
+    In the original export piece 5 is the sketched roads. Piece 6 combines
+    a detached rail, the real bridge and a sign spanning a now absent road.
+    The bridge is a contiguous run, so keep its original quantised corners,
+    including all the baked lighting. See split.py for the column layout.
+    """
+    big=hall['big']
+    path=big['file'].split('?')[0]
+    raw=gzip.decompress((src/path).read_bytes())
+    pieces=big['pieces']
+    assert hall['nodes']['turned']['big']==[5] and pieces[6]['nv']==2860 and pieces[6]['ni']==6276
+    nv=sum(p['nv'] for p in pieces)
+    ni=sum(p['ni'] for p in pieces)
+    assert len(raw)==21*nv+3*ni
+    def trimmed(k, stride, start, keep, end):
+        a=sum(p[k] for p in pieces[:5])
+        b=sum(p[k] for p in pieces[:6])
+        c=b+pieces[6][k]
+        return [bytearray(raw[i:i+a]+raw[i+b+keep:i+b+end]+raw[i+c:i+stride])
+                for i in range(start,start+stride*(21 if k=='nv' else 3),stride)]
+    v=trimmed('nv',nv,0,392,665)
+    faces=trimmed('ni',ni,21*nv,708,1287)
+    # Restart each delta stream at the newly first vertex. Each of the
+    # following vertices and triangles keeps its previous difference.
+    a=sum(p['nv'] for p in pieces[:5])
+    b=a+pieces[5]['nv']
+    column=lambda k:raw[k*nv+b:k*nv+b+393]
+    for k in (0,2,4):
+        q=sum((x>>1)^-(x&1) for x in (l+(h<<8) for l,h in zip(column(k),column(k+1))))
+        q=(q+32768)%65536-32768
+        zig=(q<<1)^(q>>15)
+        v[k][a],v[k+1][a]=zig&255,zig>>8
+    for k in (*range(6,16),18):
+        v[k][a]=sum(column(k))&255
+    for col in faces:
+        col[sum(p['ni'] for p in pieces[:5])]=0
+    bridge=pieces[6]
+    bridge.update(nv=273,ni=579,origin=bridge['lo'],lo=[200.72,16.4,-80.95],hi=[210.88,30.96,-71.33])
+    del pieces[5],hall['nodes']['turned']
+    hall['nodes']['static']['big']=[i-1 for i in hall['nodes']['static']['big']]
+    hall['acts']=[q for q in hall['acts'] if q['node']!='turned']
+    for key in ('lamps','solids'):
+        hall[key]=[q for q in hall[key] if not (q['node']=='static' and q['at'][0]<160)]
+    packed=gzip.compress(b''.join(v+faces),compresslevel=9,mtime=0)
+    (out/path).write_bytes(packed)
+    big.update(bytes=len(packed),file=path+'?'+hashlib.sha256(packed).hexdigest()[:8])
+
+remove_old_exit(places['ch_hackathon'])
 # The bell response at the top travels along these pools of lamplight.
 # Group the original lanterns by chapter and spread them over its new link.
 obs=places['ch_observatory']
@@ -343,7 +398,10 @@ background=ndimage.zoom(ndimage.gaussian_filter(elev[::8,::8],8),8)
 h=background+np.minimum(1,dist/15)*(2.4*cloud+.8*small+.18*fine)
 for cx,cz,amplitude,radius in [(-148,-57,8,38),(53,-47,22,31),(-2,-91,9,42),(154,-10,24,43),(-69,127,17,39),(63,184,-11,41),(-160,200,9,57),(126,100,14,21)]:
     h+=amplitude*np.exp(-((X-cx)**2+(Z-cz)**2)/radius**2)
-h=lerp(-2.4,h,smooth((coast+3)/23))
+# The headland falls in strata, with sheltered coves on the lee side.
+# Vary the beach width rather than extruding an equal ledge around the land.
+front=coast+np.clip(coast/7,0,1)*(.9*small+.34*fine)
+h=lerp(-2.4,h,smooth((front+3)/(26+3.7*cloud)))
 h=np.where(coast<0,np.minimum(h,.38*coast),h)
 # Ferry basin under the west quay.
 inlet=np.array([[-144,-201],[-127,-201],[-92,-191]],float)
@@ -368,6 +426,32 @@ maps=[colour,A,B,shade,lamps]
 new=(~stock).astype('f')
 newRoad=ndimage.gaussian_filter(new,7)
 newRoad=lerp(new,newRoad,smooth((dist-3)/3))
+# The old scenery includes other streets and mountain faces just beyond
+# each set. Copy a district on the footprint of its own buildings, lanes
+# and road. A rectangular crop would preserve an entire unrelated hillside.
+def foundations():
+    image=Image.new('1',(N,N))
+    brush=ImageDraw.Draw(image)
+    for key,v in places.items():
+        if not key.startswith('ch_') or key=='ch_between':continue
+        for obj in v['solids']:
+            if obj.get('node','static')!='static':continue
+            x,y,z=obj['at']
+            u,_,v1=obj.get('ax',[1,0,0])
+            r=obj['w']*.5
+            depth=(obj.get('d') or obj['w'])*.5
+            pts=np.array([[x+i*r*u-j*depth*v1,z+i*r*v1+j*depth*u] for i,j in [(-1,-1),(-1,1),(1,1),(1,-1)]])
+            brush.polygon(list(map(tuple,pixels(pts))),fill=1)
+    for lake in data['lakes']:
+        x,z=lake['at']
+        p=pixels(np.array([[x-12,z-12],[x+12,z+12]]))
+        brush.ellipse(list(p.ravel().astype(int)),fill=1)
+    return ndimage.distance_transform_edt(~np.asarray(image))*unit
+foot=foundations()
+anchor=1-smooth((foot-1.35)/6.)
+# Small uncollidable scenery on the original road still needs its plinth.
+nearby=np.maximum(1-smooth((dist-6.)/7.),1-smooth((sd-3.2)/6.))
+apron=np.maximum(anchor,nearby)
 def paste(k):
     dx,dz=offset[k]
     x0,z0=(np.round(offset[k]/unit).astype(int)+n//2)
@@ -375,7 +459,13 @@ def paste(k):
     x=X[view]-dx
     z=Z[view]-dz
     g=gap(x,z,k)
-    keep=1-smooth((g-1)/10)
+    keep=(1-smooth((g-2)/8))*apron[view]
+    if k==0:
+        # Low pasture below the clock tower. The old observatory used to
+        # occupy the back of the wharf and cut the inlet in two.
+        keep*=1-smooth((oldH-9)/4)*smooth((z+102)/9)
+    if k==9:
+        keep*=smooth((oldH-19)/9)
     if k==3:
         # Preserve the village, river and lanes. Only the central village has a
         # full apron. Beyond the east gate the old cliff crossed the new road.
@@ -389,7 +479,13 @@ def paste(k):
         keep*=smooth((basin[view]-8)/7)
     h[view]=lerp(h[view],oldH,keep)
     for dst,orig in zip(maps,oldMaps):
-        dst[view]=lerp(dst[view],orig,keep[...,None])
+        if k!=3 and (dst is A or dst is B):
+            # A set may end halfway across a street in the old layout.
+            # Retain its courtyards, remove any outgoing stretch of road.
+            pavedHere=smooth((roadHere-4)/4)*smooth((foot[view]-1)/4)
+            mask=keep*(1-pavedHere)
+        else:mask=keep
+        dst[view]=lerp(dst[view],orig,mask[...,None])
     weight[view]=np.maximum(weight[view],keep)
     cover[view]=np.where(keep>.5,covered,cover[view])
 for k in [0,1,2,4,5,6,7,8,9,3]:paste(k)
@@ -410,18 +506,6 @@ for a,b in bridges:
         paved[endMask]-=.04
 h=lerp(h,paved,flat*protect)
 h=lerp(h,sh,(1-smooth((sd-sw)/3))*(1-weight)*(dist>4))
-snow=smooth((s-995)/100)*smooth((1490-s)/85)
-B[:,:,1]=np.maximum(B[:,:,1],(255*snow*(1-weight)).astype('f'))
-gravel=smooth((s-2100)/110)*smooth((2570-s)/100)
-B[:,:,2]=np.maximum(B[:,:,2],gravel*(1-weight)*(148+44*small+21*fine))
-wall=np.hypot(*np.gradient(h,unit))
-A[:,:,0]=np.maximum(A[:,:,0],smooth((wall-.45)/.83)*(1-weight)*215)
-A[:,:,1]=np.maximum(A[:,:,1],smooth((.88-abs(dist-width-.36))/.8)*(1-weight)*112)
-pavement=1-smooth((dist-width+.21)/.44)
-cobbles=((width<2.4)&~stock)
-for grid in (A,B):grid*=1-(pavement*protect)[...,None]
-A[:,:,2]+=255*pavement*protect*(~cobbles)
-B[:,:,0]+=255*pavement*protect*cobbles
 # Give the water its own level throughout the arc of the landing.
 quay=road[464:635]
 qi,qd,qy,qw=near(quay)
@@ -445,6 +529,136 @@ for name in ('garage','expedition','snowboard','jump','loop'):
         B[:,:,0]=np.maximum(B[:,:,0],join*220)
     h=lerp(h,ndimage.gaussian_filter(lh,1.4),join)
     A[:,:,1 if name!='loop' else 2]=np.maximum(A[:,:,1 if name!='loop' else 2],join*178)
+# Fit the ground to the three-dimensional sets. The original diary cottage
+# was built into a bank between the high road and the clinic. Build the
+# bank back up to the basement, leaving a clear view through the porch.
+def terrace(x,z,rx,rz,edge):
+    return 1-smooth(np.hypot(np.maximum(0,abs(X-x)-rx),np.maximum(0,abs(Z-z)-rz))/edge)
+diary=terrace(234.4,60.05,2.65,3.64,4.1)
+h=lerp(h,25.37-.14*(X-234.4),diary*smooth((dist-3.04)/.69))
+# Keep the sand under the paper boat. It comes in from the west and the
+# wheels roll another six metres to the foot of the campfire lane.
+beach=np.zeros_like(h)
+x0,z0=np.round(offset[0]/unit).astype(int)+n//2
+aperture=np.s_[z0:z0+n,x0:x0+n]
+beach[aperture]=terrace(-197.25,-204,7.4,10.65,6.1)[aperture]
+h[aperture]=lerp(h[aperture],oldH,beach[aperture])
+
+# The Porvoo grid and the complete ground under each house stay pinned.
+# Fair the rest at a succession of scales. Diffusing around the pinned
+# samples lets a cliff fall away evenly from the terrace to the valley
+# rather than following the sides of the old rectangular export.
+village=1-smooth((gap(X,Z,3)-13)/4)
+pins=np.maximum.reduce([village,beach,1-smooth((dist-widthOfBank+.4)/2.5),
+    1-smooth((sd-sw-.3)/2.2),anchor*weight,diary,
+    1-smooth((qd-4)/1.5),1-smooth((basin-7)/3)])
+h0=h.astype('f')
+# Smooth right up to the base of each pier. Keep the water under the quay.
+for sigma in (19,12,8,6,4,3,2,1):
+    mean=ndimage.gaussian_filter(h0,sigma)
+    h0=lerp(mean,h0,pins).astype('f')
+# Break up rock spurs with a common geological strike. The larger contours
+# are continuous across the drainage, fine flecks follow steep faces only.
+free=(1-pins)*smooth((dist-4)/7)*smooth((sd-sw)/4)
+slope=np.hypot(*np.gradient(h0,unit))
+edge=np.clip(slope*1.14,0,1)
+spurs=np.sin(.427*X+.196*Z+.48*small+.3*cloud)
+fold=np.sin(.79*X+.51*Z+.43*spurs+.19*h0)
+h=h0+free*(.38*small+.105*fine+.45*edge*spurs+.22*edge*fold)*smooth((h0+.3)/2.8)
+# Keep small offshore rocks, but no unintended inland square holes.
+h=lerp(h,np.maximum(h,.55+.28*small),smooth((coast-5)/12)*free*smooth((basin-8)/4))
+h=np.minimum(h,lerp(np.maximum(0,h),-1.52,cut*(1-smooth((qd-3.3)/1.75))))
+# Grade the pocket yards at the side of the carriageway. A beaten earth
+# approach under the gate ties each one to the shoulder on the correct side.
+street=json.loads(subprocess.run(['node',base/'frontages.mjs'],input=json.dumps(data),stdout=subprocess.PIPE,check=True,text=True).stdout)
+def yard(obj):
+    x,y,z=obj['at']
+    a,_,b=obj['ax']
+    r=.5*np.hypot(obj['w'],obj['d'])+5
+    (l,t),(right,bottom)=pixels(np.array([[x-r,z-r],[x+r,z+r]]))
+    area=np.s_[t:bottom,l:right]
+    u=X[area]-x
+    v=Z[area]-z
+    return area,np.abs(a*u+b*v)-obj['w']/2,a*v-b*u,obj['d']/2
+path=np.zeros_like(h)
+for obj in street['yards']:
+    at,across,along,depth=yard(obj)
+    apron=np.hypot(np.maximum(0,across),np.maximum(0,abs(along)-depth))
+    permission=smooth((dist[at]-width[at]-.02)/.95)*(1-village[at])
+    w=(1-smooth((apron-.57)/2.58))*permission
+    h[at]=lerp(h[at],obj['at'][1]-.173,w)
+    track=(1-smooth((across+.29)/.86))*smooth((along+.35)/.64)*(1-smooth((along-depth-1.27)/2.94))
+    edge=(1-smooth((apron-.217)/.54))
+    path[at]=np.maximum(path[at],np.maximum(edge,track)*smooth((dist[at]-width[at]+.19)/.73))
+    cover[at][np.maximum(edge,track)>.36]=1
+# The old Texas gateway had an exposed peak against the first gable.
+# Take this bank down to pavement level on the approach to the porches.
+gateway=terrace(117.1,210.92,3.32,2.766,4.31)
+h=lerp(h,np.minimum(h,22.086+.026*small),gateway)
+# Keep the sample density of the original banks under these narrow roads.
+# Changing the jitter grid here would also reseed the distant headlands.
+bankSlope=np.hypot(*np.gradient(h,unit))
+# At the harbour the ferry cut reaches the tarmac. At the workshop the
+# two arms of the bend are barely five metres apart, two metres apart
+# vertically. Grade each arm independently right up to the stone parapet.
+# Project onto the segments to avoid steps between the half-metre samples.
+def carriageway(start,end,inset,feather):
+    strip=road[2*start:2*end+1]
+    x,z=strip[:,:2].T
+    l,t=pixels(np.array([min(x),min(z)])-5)
+    r,b=pixels(np.array([max(x),max(z)])+5)
+    area=np.s_[t:b,l:r]
+    xy=np.stack([X[area],Z[area]],-1)
+    nearest=np.full(xy.shape[:2],np.inf)
+    grade=np.zeros_like(nearest)
+    amount=np.zeros_like(nearest)
+    for i,(p,q) in enumerate(zip(strip,strip[1:])):
+        direction=q[:2]-p[:2]
+        u=np.clip(((xy-p[:2])@direction)/(direction@direction),0,1)
+        lane=p+(q-p)*u[...,None]
+        d=norm(xy-lane[:,:,:2])
+        closer=d<nearest
+        nearest[closer]=d[closer]
+        join=smooth(np.minimum(i+u,len(strip)-1-i-u)/8)
+        f=join*(1-smooth((d-lane[:,:,3]+inset)/feather))
+        grade[closer]=lane[:,:,2][closer]
+        amount[closer]=f[closer]
+    h[area]=lerp(h[area],grade,amount)
+carriageway(106,135,.15,1.26)
+carriageway(208,231,.17,.27)
+carriageway(449,486,.17,.27)
+# Keep the old lane approaching the harbour paved up to the mews.
+throat=smooth((s-106)/7)*smooth((136-s)/7)*(1-smooth((dist-width+.17)/.33))
+A[:]=lerp(A,np.array([0,0,255]),throat[...,None])
+B*=1-throat[...,None]
+cover[throat>.5]=1
+# Physical terrain and its paint use the same final relief.
+snow=smooth((s-995)/100)*smooth((1490-s)/85)
+B[:,:,1]=np.maximum(B[:,:,1],(255*snow*(1-weight)).astype('f'))
+gravel=smooth((s-2100)/110)*smooth((2570-s)/100)
+B[:,:,2]=np.maximum(B[:,:,2],gravel*(1-weight)*(148+44*small+21*fine))
+wall=np.hypot(*np.gradient(h,unit))
+A[:,:,0]=np.maximum(A[:,:,0],smooth((wall-.45)/.83)*(1-weight)*215)
+A[:,:,1]=np.maximum(A[:,:,1],smooth((.88-abs(dist-width-.36))/.8)*(1-weight)*112)
+pavement=1-smooth((dist-width+.21)/.44)
+cobbles=((width<2.4)&~stock)
+for grid in (A,B):grid*=1-(pavement*protect)[...,None]
+A[:,:,2]+=255*pavement*protect*(~cobbles)
+B[:,:,0]+=255*pavement*protect*cobbles
+# Dark hollows, scree fans and beach grass. The rocky shore has a wet
+# lip, then a broken band of dry sand. Shade is baked in the same map as
+# the town occlusion. It costs no draw or shadow pass on the phone.
+wild=(1-weight)*(1-smooth((width+1.1-dist)/.9))*smooth((sd-sw)/2)
+shingle=wild*(1-smooth((h-.45+.21*fine)/1.34))
+steep=smooth((wall-.35)/.62)
+B[:,:,2]=np.maximum(B[:,:,2],(208-152*steep)*shingle)
+A[:,:,0]=np.maximum(A[:,:,0],198*steep*wild*(.93+.07*small))
+A[:,:,1]=np.maximum(A[:,:,1],(54+26*small)*wild*(1-steep)*smooth((.2-small)/1.3))
+# Broad rises, terraces and the near-contact edge each cast soft light.
+hollow=np.clip((ndimage.gaussian_filter(h.astype('f'),14)-h)*.28,0,1)
+shadow=(.29*hollow+.16*steep+.22*shingle)*wild
+shade*=1-shadow[...,None]*np.array([1,.89,.68])
+colour*=1-np.clip(.105*steep+.12*hollow-.045*spurs*steep,0,.28)[...,None]*wild[...,None]
 # Keep the painter's meadow strokes out of the pedestrian arcades, terraces,
 # recessed doorways and stone gutters on both sides of each new street.
 for a,b in [(135,192),(456,508),(721,769),(1765,1818),(2255,2299),(2623,2667),(3202,3248),(3765,3806)]:
@@ -452,6 +666,51 @@ for a,b in [(135,192),(456,508),(721,769),(1765,1818),(2255,2299),(2623,2667),(3
     cover[inside]=1
     A[inside]=[0,32,0]
     B[inside]=[219,0,0]
+# Blend the footings into the verge. Unlike a projected shadow this
+# occlusion stays tight to an arcade even after the sun has gone down.
+wallFoot=np.zeros_like(h)
+for obj in street['solids']:
+    area,u,v,depth=yard(obj)
+    d=np.hypot(np.maximum(0,u),np.maximum(0,abs(v)-depth))
+    weightNear=np.clip(obj['h']*.36,.34,1.)
+    wallFoot[area]=np.maximum(wallFoot[area],(.47*np.exp(-d*2.41)+.28*np.exp(-d*.53))*weightNear)
+shade*=(1-wallFoot[...,None]*np.array([1,.92,.76]))
+for lamp in street['lights']:
+    p=lamp['at']
+    x,y,z=p['x'],p['y'],p['z']
+    r=min(2.35,max(.7,lamp['r']*1.7))
+    (l,t),(u,b)=pixels(np.array([[x-4*r,z-4*r],[x+4*r,z+4*r]]))
+    area=np.s_[t:b,l:u]
+    glow=np.exp(-.64*((X[area]-x)**2+(Z[area]-z)**2)/r**2)
+    lamps[area]+=glow[...,None]*np.array([73,49,28])
+A=maps[1]=lerp(A,np.array([6,165,4]),path[...,None])
+B=maps[2]=lerp(B,np.array([49,0,0]),path[...,None])
+# Follow the actual side roads even when they cross the old edge of
+# a city. The earlier asphalt map otherwise faded to grass halfway along
+# the New York waterfront. Do not lay a street across either river bridge.
+for name in ('campfire','wallstreet','loop','jump','warehouse','pier'):
+    lane=np.asarray(data['lanes'][name]['line'])
+    li,ld,lh,lw=near(lane)
+    core=(1-smooth((ld-lw+.22)/.53))*smooth((dist-width+.36)/.91)
+    if name=='jump':
+        core*=smooth((len(lane)-li-7)/8)
+    if name=='campfire':
+        core*=.8
+    kind=data['lanes'][name]['kind']
+    a,b=([0,0,244],[0,0,0]) if kind=='asphalt' else ([0,176,0],[0,0,67]) if kind=='dirt' else ([0,55,0],[0,0,191])
+    A[:]=lerp(A,np.array(a),core[...,None])
+    B[:]=lerp(B,np.array(b),core[...,None])
+    cover[core>.55]=1
+B[:,:,2]=np.maximum(B[:,:,2],beach*212)
+# Powder on both banks of the snowboard lift, with exposed rock faces.
+for name in ('expedition','snowboard'):
+    lane=np.array(data['lanes'][name]['line'])
+    li,ld,lh,lw=near(lane)
+    frost=smooth((lh-11.1)/4)*(1-smooth((ld-lw-2+.34*small)/5))
+    frost*=smooth((dist-3.4)/4)
+    B[:,:,1]=np.maximum(B[:,:,1],frost*239*(1-.72*steep))
+    colour[:]=lerp(colour,np.array([182,193,221]),frost[...,None])
+
 h=np.clip(h,data['hlo'],data['hhi'])
 print('maps',flush=True)
 for tag,img in zip(['color','mix-a','mix-b','shade','lamps'],maps):
@@ -497,9 +756,9 @@ def terrain():
     ii,jj=np.indices((N,N),dtype='i')
     # A nested, jittered grid avoids a visible rectangular pattern in the grass.
     step=np.full((N,N),9)
-    step[(abs(shore)<3)|(weight>.1)|(wall>.72)]=5
+    step[(abs(shore)<3)|(weight>.1)|(bankSlope>.72)]=5
     step[(dist<4)|(sd<2.4)|(abs(shore)<.8)]=3
-    step[(dist<3.6)&(wall>.15)]=2
+    step[(dist<3.6)&(bankSlope>.15)]=2
     sel=(ii%step==0)&(jj%step==0)&(shore>-4.8)
     zi,xi=np.nonzero(sel)
     jitter=step[sel]*.21

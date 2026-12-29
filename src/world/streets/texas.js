@@ -1,6 +1,8 @@
+import { pediment } from './fronts.js';
+import { hedge, verge, vine } from './edges.js';
 // Three porches, three answers. The screen on the first bangs gently shut.
 // Chalk and a rubber ball on the second. On the third, somebody has time.
-import { PI, pair, block, smooth, vary, metal } from './kit.js';
+import { PI, pair, block, smooth, vary, metal, siding, blockwork, stone } from './kit.js';
 import { paper, wood, dark, blue, red, green, gold, brass, iron, chair, flowers } from './goods.js';
 import { address } from './houses.js';
 import { person } from './people.js';
@@ -111,11 +113,12 @@ function rocker(k, x, y, z, yaw, c, occupied) {
 }
 
 function porch(k, w, i, s) {
-  const { box, pole, ball, beam, grade, hinge } = k;
+  const { box, pole, ball, beam, hinge } = k;
   const color = [0xe2c296, 0x899c86, 0xc46e4d][i],
     trim = [green, red, blue][i],
     deck = 0xc38e67;
   const width = w - 0.013;
+  homestead(k, w, i);
   k.at(0, 0.284, 0, 0, () =>
     address(k, w, { corner: true, type: 'ranch', height: 2.682, style: i + 1, paint: color, trim: paper, accent: trim }),
   );
@@ -209,20 +212,186 @@ function porch(k, w, i, s) {
 export function texas(ctx) {
   block(ctx, 'Three porches', (k) => {
     const { plot, parcel, pave } = lane(k, ctx);
+    salesperson(k, ctx);
+    lines(k, ctx);
+    parcel(2256.242, -1, 2.452, () => {
+      tree(k, -0.665, -0.19, -1.823, 1.064, 0x989046);
+      pasture(k, 5.671);
+      verge(k, 0, -0.03, 0.163, 5.483, 0x888342, 0xe3b45b, 0.637);
+    });
     for (let i = 0; i < 3; i++) {
       const s = 2263.57 + 11.413 * i;
       plot(s, -1, 7.569, (w) => porch(k, w, i, s), 3.751);
       pave(s - 2.464, s + 2.462, -1, 1.173, 0xc7aa83, 0.099);
       parcel(s + 2.131, -1, 1.088, () => post(k, 0, 0, -0.287, [green, blue, red][i]));
       parcel(s + 5.501, -1, 2.362, () => {
-        tree(k, 0, -0.12, -0.423, 1.103, 0x7e8a47);
+        tree(k, 0, -0.12, -2.611, 0.938, 0x7e8a47);
         pasture(k, 2.677);
       });
     }
     for (let j = 0; j < 8; j++)
       parcel(2260.46 + j * 4.564, 1, 1.489, () => {
         pasture(k, 4.124);
-        if (j % 2 === 0) k.at(0, -0.13, -2.737, 0, () => oak(k, 1.091 + 0.212 * k.random()));
+        verge(k, 0, 0.024, 0.172, 4.181, 0x90853f, 0xf0bb50, 0.431);
+        if (j % 2 === 0) k.at(0, -0.13, -4.977, 0, () => oak(k, 0.957 + 0.151 * k.random()));
       });
   });
+}
+
+function salesperson(k, ctx) {
+  // One person calls on all three families. He comes down the steps,
+  // crosses the next lawn and waits at the screen with his clipboard.
+  const call = (s) => smooth(2260.4, 2269.1, s) + smooth(2272.15, 2280.33, s);
+  const walking = (s) => Math.abs(Math.sin(PI * call(s)));
+  const step = (t) => Math.sin(PI * 36 * call(t.s)) * Math.min(1, 5 * walking(t.s));
+  k.hinge(
+    0,
+    0,
+    0,
+    0,
+    (o, t) => {
+      const progress = call(t.s);
+      const travel = Math.sin(PI * (progress % 1));
+      const porch = Math.max(0, 1 - 4.37 * travel);
+      const s = 2263.57 + progress * 11.413;
+      const depth = 1.336 + (1 - porch) * 1.157;
+      const p = ctx.road.at(s, -ctx.road.width(s) * 0.5 - 3.751 + depth);
+      const facing = p.yaw + PI / 2;
+      const turn = Math.min(1, travel * 4.7);
+      o.position.set(p.x, p.y + 0.103 + 0.287 * porch, p.z);
+      o.rotation.y =
+        facing +
+        PI -
+        turn * (PI / 2) -
+        0.461 * Math.sin(progress * PI * 2) -
+        0.466 * porch * (1 - smooth(1, 2, progress)) +
+        0.676 * porch * smooth(1, 2, progress);
+    },
+    () => {
+      person(k, 0, 0, 0, 0, {
+        shirt: 0x45788b,
+        skin: 0,
+        hat: 0xf1ebcd,
+        stride: step,
+        gesture: (t) => 0.92 + 0.234 * Math.sin(t.time * 2.485),
+        nod: (t) => 0.291 * Math.sin(1.144 * t.time),
+        carry(k) {
+          k.box(0, -0.506, 0.179, 0.267, 0.391, 0.042, 0x864826, -0.25);
+          k.box(0, -0.539, 0.216, 0.221, 0.291, 0.022, paper, -0.25);
+          k.box(0, -0.424, 0.201, 0.094, 0.062, 0.021, iron, -0.25);
+          for (let i = 0; i < 5; i++) k.box(-0.021, -0.497 - i * 0.032, 0.228 + 0.008 * i, 0.107 + i * 0.014, 0.008, 0.01, 0x4c4b44);
+        },
+      });
+      k.box(-0.187, 0.939, -0.139, 0.147, 0.209, 0.101, 0x603e33);
+      k.box(-0.17, 1.096, -0.154, 0.093, 0.226, 0.084, blue);
+      k.pole(-0.16, 1.238, -0.146, 0.027, 0.079, red);
+      k.box(0.013, 1.16, -0.163, 0.134, 0.088, 0.037, paper);
+      k.box(0.013, 1.185, -0.188, 0.094, 0.021, 0.013, blue);
+    },
+  );
+}
+
+function homestead(k, w, i) {
+  const { box, pole } = k;
+  // A first house with an attic fan, a second with a pair of gables and
+  // a narrower house at the end with a broad verandah.
+  if (i === 0 || i === 1) {
+    const paint = i === 0 ? 0xe3be80 : 0x749b8e;
+    for (const a of i === 0 ? [0] : pair) {
+      k.at(a * w * 0.272, 2.664, 2.195, 0, () => {
+        const span = i === 0 ? 3.167 : 2.788;
+        pediment(k, span, 0, paint, paper, 0.937);
+        k.ridge(0, 0.006, -0.846, span, 0.933, 1.699, siding(paint));
+        for (const s of pair)
+          box(
+            s * span * 0.25,
+            0.489,
+            -0.937,
+            Math.hypot(span * 0.5, 0.943) + 0.135,
+            0.114,
+            2.079,
+            i === 0 ? 0x655347 : green,
+            0,
+            0,
+            -s * Math.atan2(0.941, span * 0.5),
+          );
+        if (!a) {
+          pole(0, 0.404, 0.293, 0.304, 0.066, paper, PI / 2);
+          pole(0, 0.403, 0.344, 0.254, 0.068, 0x4e5d60, PI / 2);
+          for (let n = 0; n < 4; n++) box(0, 0.256 + n * 0.093, 0.387, 0.409, 0.029, 0.034, paper);
+        } else {
+          for (let n = 0; n < 4; n++) box(0, 0.22 + n * 0.108, 0.307, 0.611 - 0.063 * n, 0.069, 0.092, 0x475657);
+        }
+      });
+    }
+  } else {
+    k.box(0, 2.467, 2.054, w - 0.429, 0.119, 0.136, paper);
+    for (let j = 0; j < 17; j++) box((j - 8) * w * 0.053, 2.532, 2.049, 0.057, 0.243, 0.081, paper);
+    const x = w * 0.312;
+    box(x, 2.976, -2.27, 0.779, 3.744, 0.778, blockwork(0x894d40));
+    box(x, 4.877, -2.27, 0.879, 0.151, 0.866, stone(0xbd967c));
+    pole(x, 5.069, -2.27, 0.226, 0.335, iron);
+    pole(x, 5.249, -2.27, 0.278, 0.077, iron);
+  }
+  if (i === 0 || i === 2) {
+    for (const side of pair) {
+      const x = side * 0.983;
+      k.box(x, 0.706, 1.945, 0.112, 0.837, 0.132, paper);
+      k.ball(x, 1.146, 1.948, 0.083, 0.101, 0.088, paper);
+      k.box(side * (w * 0.276 + 0.213), 0.966, 1.942, w * 0.5 - 1.189, 0.059, 0.083, paper);
+      for (let j = 0; j < 11; j++) box(side * (1.171 + (j * (w * 0.5 - 1.622)) / 10), 0.613, 1.941, 0.046, 0.666, 0.042, paper);
+    }
+  }
+  for (const side of pair) {
+    const edge = side * (w * 0.246 + 0.463);
+    hedge(k, edge, 0.021, 2.366, w * 0.5 - 1.417, 0.468, 0x89923d, i === 1 ? 0xffad59 : 0xe3994c);
+    verge(k, edge, 0.048, 2.743, w * 0.5 - 1.289, 0x908941, 0xffcf61, 0.312);
+  }
+  if (i === 1) vine(k, w * 0.458, 0.404, 1.916, 2.218, -1, 0x677d33, 0xdb7963);
+}
+
+function lines(k, ctx) {
+  const pylon = (s) => ctx.road.at(s, ctx.road.width(s) * 0.5 + 0.849);
+  const stops = [2251.943, 2267.823, 2282.722, 2291.24];
+  for (const s of stops) {
+    const p = pylon(s);
+    k.at(p.x, p.y, p.z, p.yaw, () => {
+      k.pole(0, 2.796, 0, 0.113, 6.174, 0x664131);
+      k.box(0, 5.523, 0, 1.882, 0.133, 0.129, 0x724232);
+      for (const side of pair) {
+        k.pole(side * 0.744, 5.692, 0, 0.069, 0.273, paper);
+        k.pole(side * 0.744, 5.782, 0, 0.081, 0.056, 0x71968e);
+        k.beam([side * 0.706, 5.508, 0], [0, 4.991, 0], 0.064, iron);
+      }
+      if (s === 2267.823) {
+        k.pole(-0.266, 4.044, 0, 0.185, 0.562, 0x8b9196);
+        k.box(-0.181, 4.351, 0, 0.433, 0.057, 0.331, iron);
+        k.line(
+          [
+            [-0.221, 4.334, 0],
+            [-0.53, 4.901, 0],
+            [-0.749, 5.671, 0],
+          ],
+          0.027,
+          iron,
+        );
+      }
+    });
+  }
+  for (let j = 1; j < stops.length; j++)
+    for (const side of pair) {
+      const a = pylon(stops[j - 1]),
+        b = pylon(stops[j]);
+      let prev;
+      for (let n = 0; n <= 9; n++) {
+        const u = n / 9;
+        const p = [
+          a.x + (b.x - a.x) * u + side * 0.743 * Math.cos(a.yaw + (b.yaw - a.yaw) * u),
+          a.y + (b.y - a.y) * u + 5.772 - 1.988 * u * (1 - u),
+          a.z + (b.z - a.z) * u - side * 0.743 * Math.sin(a.yaw + (b.yaw - a.yaw) * u),
+        ];
+        if (prev) k.beam(prev, p, 0.024, 0x393443);
+        prev = p;
+      }
+    }
 }

@@ -1,6 +1,7 @@
 // The units in a street are metres. A shop faces local +z, its stockroom is
 // behind it at -z. All its parts share the original renderer's painted coat.
 import * as T from 'three';
+import { signPainter, streetSurface } from './surface.js';
 import { RISEN } from '../look/drawing/rise.js';
 import { VARYING, MAT } from '../glsl.js';
 
@@ -8,7 +9,12 @@ export const PI = Math.PI,
   pair = [-1, 1];
 export const lit = (color, glow = 0.7) => [color, MAT.led, glow];
 export const metal = (color) => [color, MAT.metal, 0];
-export const ink = (color) => [color, MAT.sign, 0];
+export const glass = [0x324b5e, MAT.glass, 0];
+export const plaster = (color) => [color, MAT.plaster, 0];
+export const blockwork = (color) => [color, MAT.brick, 0];
+export const siding = (color) => [color, MAT.boards, 0];
+export const stone = (color) => [color, MAT.stone, 0];
+export const shingle = (color) => [color, MAT.shingle, 0];
 export const mix = (x, y, f) => x + (y - x) * f;
 export const smooth = (x, y, t) => T.MathUtils.smoothstep(t, x, y);
 export function vary(rgb, n) {
@@ -22,6 +28,7 @@ export function vary(rgb, n) {
 // rotating wheel, arm or shutter. Normalise after inverse scale.
 const vertexShader = /*glsl*/ `${RISEN}${VARYING}
 attribute vec4 pigment,light;
+varying vec4 vFace; varying vec3 vPanel; varying float vCoverage;
 varying vec3 vWay; varying vec2 vCoat; varying float vSlim;
 void main(){
   mat4 at=modelMatrix*instanceMatrix;
@@ -35,9 +42,22 @@ void main(){
   vN=normalize(axes*(n/size));
   vWay=normalize(axes*(tangent/size));
   vTint=pigment.rgb; vMat=pigment.a*255.; vSlim=0.;
+  vec2 spans=abs(n.z)>.8?size.xy:abs(n.x)>.8?size.zy:size.xz;
+  vec2 plane=abs(n.z)>.8?position.xy:abs(n.x)>.8?position.zy:position.xz;
+  vFace=vec4(plane*spans,.5*spans);
+  vPanel=vec3(position.xy,vMat-31.);
+  if(vPanel.z>0.)vMat=16.;
+  // Darken the foot and eaves of tall exterior walls.
+  if((vMat==2.||vMat==3.||vMat==4.)&&abs(vN.y)<.5) {
+    vTint*=mix(.833,1.013,position.y+.5);
+  }
   vSky=vec3(light.x*(.83+.17*vN.y));
-  vLamp=vec3(1.,.70,.42)*light.y;
-  vGlow=light.z; vGloss=light.w;
+  vLamp=vec3(.895,.548,.327)*light.y;
+  vGlow=light.z*.84; vGloss=abs(vMat-6.)<.5?152./255.:10./255.;
+  // Keep all sides of a single object in step. The extra byte in light
+  // stores its viewing range, in metres, rather than a global detail tier.
+  float end=light.w*255.;
+  vCoverage=1.-smoothstep(end*.68,end,distance(at[3].xyz,cameraPosition));
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
 
@@ -65,8 +85,8 @@ const rot = new T.Quaternion(),
 const matrix = (x, y, z, rx, ry, rz, w = 1, h = 1, d = 1) =>
   new T.Matrix4().compose(origin.set(x, y, z), rot.setFromEuler(angles.set(rx, ry, rz, 'YXZ')), size.set(w, h, d));
 
-function batch(parts, shape, material, moving, bounds) {
-  parts.sort((a, b) => b.show - a.show);
+function batch(parts, shape, material, moving, bounds, lights) {
+  parts.sort((a, b) => b.range - a.range);
   const n = parts.length,
     pigment = new Uint8Array(4 * n),
     light = new Uint8Array(4 * n);
@@ -82,43 +102,162 @@ function batch(parts, shape, material, moving, bounds) {
   mesh.userData.moves = moving;
   mesh.userData.shadow = !moving;
   mesh.matrixAutoUpdate = false;
-  let broad = 0,
-    middle = 0;
+  const horizon = parts[0].range;
   for (let i = 0; i < n; i++) {
-    const { m, c: color, l, show } = parts[i];
+    const { m, c: color, l, range } = parts[i];
     const [c, mat, glow] = Array.isArray(color) ? color : [color, MAT.plain, 0];
     pigment.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, mat], 4 * i);
-    light.set([l[0], l[1], Math.round(255 * glow), mat === MAT.metal ? 152 : 10], 4 * i);
+    let bounce = l[1];
+    // Soft spill on the nearest bars, leaves and stones, baked once.
+    if (!moving && l[1] < 78) {
+      const a = m.elements;
+      for (const { at, r } of lights) {
+        const d = (a[12] - at.x) ** 2 + (a[13] - at.y) ** 2 + (a[14] - at.z) ** 2;
+        if (d < 8 * r * r) bounce += Math.max(0, 51 / (1 + d / (r * r)) - 5);
+      }
+    }
+    light.set([l[0], Math.min(146, bounce), Math.round(255 * glow), range], 4 * i);
     mesh.setMatrixAt(i, m);
-    if (show > 1) broad++;
-    if (show > 0) middle++;
   }
   if (moving) {
-    mesh.boundingSphere = bounds;
+    mesh.boundingSphere = bounds.clone();
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  } else mesh.computeBoundingSphere();
-  const tmp = new T.Matrix4();
-  function update(lod) {
-    const visible = lod === 2 ? n : lod === 1 ? middle : broad;
-    mesh.visible = visible > 0;
-    mesh.count = visible;
-    if (moving && visible) {
-      for (let i = 0; i < visible; i++) mesh.setMatrixAt(i, tmp.multiplyMatrices(parts[i].bone.world, parts[i].m));
+    const tmp = new T.Matrix4(),
+      center = new T.Vector3(),
+      extent = new T.Box3();
+    // A rider or a swinging sign occupies a sliver of its street. Use
+    // its current bounds for frustum rejection, not the whole district.
+    const padding = parts.reduce((r, p) => Math.max(r, p.m.getMaxScaleOnAxis()), 0) * 1.37;
+    function update(eye, d) {
+      mesh.visible = d < horizon + 1;
+      if (!mesh.visible) return;
+      extent.makeEmpty();
+      for (let i = 0; i < n; i++) {
+        tmp.multiplyMatrices(parts[i].bone.world, parts[i].m);
+        extent.expandByPoint(center.setFromMatrixPosition(tmp));
+        mesh.setMatrixAt(i, tmp);
+      }
+      extent.getBoundingSphere(mesh.boundingSphere);
+      mesh.boundingSphere.radius += padding;
+      mesh.visible = extent.distanceToPoint(eye) < horizon + 0.5;
       mesh.instanceMatrix.needsUpdate = true;
     }
+    return { mesh, update, horizon };
   }
-  if (!moving) parts.length = 0;
-  return { mesh, update };
+  mesh.computeBoundingSphere();
+  parts.length = 0;
+  const update = staticRange(mesh, horizon);
+  return { mesh, update, horizon };
+}
+
+// A batch keeps a packed prefix of pieces within reach of the camera.
+// Repartition only as the eye travels. Retire a piece *after* its last
+// pixel has faded, and restore it a little before the reverse journey.
+// This keeps the same three GPU buffers, one draw and no per-frame garbage.
+function staticRange(mesh, horizon) {
+  const matrices = mesh.instanceMatrix,
+    colors = mesh.geometry.attributes.pigment,
+    illumination = mesh.geometry.attributes.light,
+    m = matrices.array,
+    data = illumination.array,
+    c = new Uint32Array(colors.array.buffer),
+    l = new Uint32Array(data.buffer),
+    n = mesh.count,
+    back = new T.Vector3(),
+    last = new T.Vector3(Infinity, Infinity, Infinity);
+  let active = n;
+  const swap = (a, i, j) => {
+    const tmp = a[i];
+    a[i] = a[j];
+    a[j] = tmp;
+  };
+  function near(i, p) {
+    const j = i * 16;
+    const x = m[j + 12] - p.x,
+      y = m[j + 13] - p.y,
+      z = m[j + 14] - p.z;
+    const r = data[i * 4 + 3] + 1.6;
+    if (x * x + y * y + z * z > r * r) return false;
+    // On a phone the bend can leave a few shop windows in frame but
+    // several thousand small fittings behind the driver's head. Keep
+    // the shell for its shadow. Let the smaller details go only after
+    // they clear the eye by six metres plus the angular safety margin.
+    return r >= 100 || x * back.x + y * back.y + z * back.z < 6 + 0.125 * r;
+  }
+  return function rebalance(eye, d, axis) {
+    if (d > horizon + 2) {
+      mesh.visible = false;
+      return;
+    }
+    if (last.distanceToSquared(eye) <= 1.44 && (!axis || back.distanceToSquared(axis) < 0.01)) {
+      mesh.visible = active > 0;
+      return;
+    }
+    last.copy(eye);
+    if (axis) back.copy(axis);
+    let a = 0,
+      b = n - 1,
+      changed = false;
+    while (a <= b) {
+      if (near(a, eye)) {
+        a++;
+        continue;
+      }
+      if (!near(b, eye)) {
+        b--;
+        continue;
+      }
+      swap(c, a, b);
+      swap(l, a, b);
+      for (let j = 0; j < 16; j++) swap(m, a * 16 + j, b * 16 + j);
+      a++;
+      b--;
+      changed = true;
+    }
+    active = a;
+    mesh.count = active;
+    mesh.visible = active > 0;
+    if (changed) {
+      matrices.needsUpdate = true;
+      colors.needsUpdate = true;
+      illumination.needsUpdate = true;
+    }
+  };
+}
+
+// A roof, lintel, display window or glowing glass has to read while it is
+// still a fleck across the valley. A spoke or book title resolves much
+// later. The same rules apply inside the towns and at roadside encounters.
+const movingRange = (phone) => (phone ? 37 : 73);
+function viewingRange(shape, area, c, importance, moving, phone) {
+  if (moving) return movingRange(phone);
+  const mat = Array.isArray(c) ? c[1] : MAT.plain;
+  const far = phone ? 103 : 208;
+  if (importance === 2 || area >= 0.63 || shape === 'roof') return far;
+  if (mat === MAT.glass || (mat === MAT.led && area >= 0.033)) return phone ? 82 : 179;
+  if (mat >= 32) return phone ? 58 : 113;
+  const scale = Math.sqrt(area);
+  if (importance === 0) return Math.round(Math.min(phone ? 29 : 47, (phone ? 10 : 23) + scale * 43));
+  return Math.min(far, Math.round((phone ? 10 : 23) + (phone ? 91 : 204) * scale));
 }
 
 export function paint(under) {
-  return new T.ShaderMaterial({ uniforms: under.uniforms, fragmentShader: under.fragmentShader, vertexShader });
+  const { texture, letter } = signPainter();
+  const paint = new T.ShaderMaterial({
+    uniforms: { ...under.uniforms, uSignSheet: { value: texture } },
+    fragmentShader: streetSurface(under.fragmentShader),
+    vertexShader,
+  });
+  paint.userData.letter = letter;
+  paint.addEventListener('dispose', () => texture.dispose());
+  return paint;
 }
 
 /** One little block at a time. Only four unit shapes sent to the GPU. Moving
  * pieces form their own batch, so the street's shadows stay on the big map. */
 export function block(ctx, name, build, reach = 5) {
   const { material, group, solids, phone } = ctx;
+  const lights = [];
   const stacks = [{}, {}],
     bones = [],
     center = new T.Box3(),
@@ -136,12 +275,15 @@ export function block(ctx, name, build, reach = 5) {
     return new T.Vector3(x, y, z).applyMatrix4(pose);
   }
   // A book's spine and a bicycle spoke can share a draw with the whole
-  // street. Sorting by the largest face lets us drop small pieces first.
+  // street. The largest face helps set the visible range of each piece.
   function add(shape, m, c, area = 1) {
-    const show = importance === 1 && !bone && area < 0.069 ? 0 : importance;
+    // A 6 cm bead is a couple of pixels across at the nearest passing
+    // distance on a phone. Keep the same face and moving hand details.
+    if (phone && !bone && area < 0.0035 && importance < 2) return;
+    const range = viewingRange(shape, area, c, importance, !!bone, phone);
     m.premultiply(pose);
     if (!bone) center.expandByPoint(tiny.setFromMatrixPosition(m));
-    (stacks[bone ? 1 : 0][shape] ??= []).push({ m, c, l, show, bone });
+    (stacks[bone ? 1 : 0][shape] ??= []).push({ m, c, l, range, bone });
   }
   function at(x, y, z, angle, draw) {
     const old = pose;
@@ -210,7 +352,16 @@ export function block(ctx, name, build, reach = 5) {
   function line(points, r, c) {
     for (let i = 1; i < points.length; i++) beam(points[i - 1], points[i], r, c, 0);
   }
-  const k = { at, grade, shade, point, hinge, solid, box, ball, pole, ridge, beam, line, random };
+  function gleam(x, y, z, r = 0.85) {
+    if (bone) return;
+    const item = { at: point(x, y, z), r };
+    lights.push(item);
+    ctx.lights.push(item);
+  }
+  function label(text, serif) {
+    return 32 + material.userData.letter(text, serif);
+  }
+  const k = { at, grade, shade, point, hinge, solid, box, ball, pole, ridge, beam, line, random, label, gleam };
   build(k);
   const batches = [];
   const p = center.getCenter(new T.Vector3()),
@@ -218,29 +369,32 @@ export function block(ctx, name, build, reach = 5) {
   const bounds = new T.Sphere(p, radius + reach);
   for (let i = 0; i < 2; i++)
     for (const [shape, parts] of Object.entries(stacks[i])) {
-      const b = batch(parts, shape, material, !!i, bounds);
+      const b = batch(parts, shape, material, !!i, bounds, lights);
       group.add(b.mesh);
       b.mesh.name = name;
       batches.push(b);
     }
-  let last = -2;
+  const horizon = Math.max(...batches.map((b) => b.horizon)) + 2;
+  const motion = movingRange(phone) + 1;
+  const axis = phone ? new T.Vector3() : null;
+  let sleeping = false;
   ctx.blocks.push((frame) => {
     const eye = frame.camera.position;
-    // Along a long facade the sphere can still contain the camera after the
-    // driver has passed the last window. Use its box for the detail tier.
-    const d = Math.max(0, (phone && !center.isEmpty() ? center.distanceToPoint(eye) : eye.distanceTo(p) - radius) - reach);
-    const lod = d < (phone ? 10 : 21) ? 2 : d < (phone ? 28 : 52) ? 1 : d < (phone ? 148 : 201) ? 0 : -1;
-    if (lod === last && (!bones.length || lod < 1)) return;
-    last = lod;
-    for (const j of bones) {
-      j.move(j.object, frame);
-      j.object.updateMatrix();
-      j.world.multiplyMatrices(j.basis, j.object.matrix);
-      if (j.parent) j.world.premultiply(j.parent.world);
+    const d = Math.max(0, center.distanceToPoint(eye) - reach);
+    if (d > horizon) {
+      if (!sleeping) for (const b of batches) b.mesh.visible = false;
+      sleeping = true;
+      return;
     }
-    for (const b of batches) {
-      if (lod < 0) b.mesh.visible = false;
-      else b.update(lod);
-    }
+    sleeping = false;
+    if (d < motion)
+      for (const j of bones) {
+        j.move(j.object, frame);
+        j.object.updateMatrix();
+        j.world.multiplyMatrices(j.basis, j.object.matrix);
+        if (j.parent) j.world.premultiply(j.parent.world);
+      }
+    if (axis && frame.camera.quaternion) axis.set(0, 0, 1).applyQuaternion(frame.camera.quaternion);
+    for (const b of batches) b.update(eye, d, axis);
   });
 }

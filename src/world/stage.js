@@ -166,7 +166,18 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   let arrived = 0, loaded = 0;
   const count = ({ bytes }) => { arrived += bytes; progress(arrived / total); };
   const toured = new Map((tour ?? []).flatMap((list, i) => list.map(name => [name, i ? TOUR + LATE * (i + 2) : FIRST]))), seen = new Set(), painted = new Set(), missing = new Set();      // the names of all places that can be seen, of those with their strokes, and of those that did not come, for now
-  const far = name => { const { x, z } = carModel.group.position, away = distanceTo(index.places[name], x, z); return Math.min(away, toured.get(name) ?? Infinity); };
+  const camera = new T.PerspectiveCamera(40, 1.6, .3, END);
+  const far = name => {
+    const { x, z } = carModel.group.position, entry = index.places[name];
+    const here = Math.min(distanceTo(entry, x, z), toured.get(name) ?? Infinity);
+    // Keep the starting queue and its first-frame promise unchanged. Once
+    // driving, favour landmarks in the view ahead over equally near ones
+    // behind a switchback. This also works after reversing or a camera cut.
+    const e = camera.matrixWorld.elements;
+    if (here <= NEAR || !e[13]) return here;
+    const ahead = distanceTo(entry, e[12] - 50 * e[8], e[14] - 50 * e[10]);
+    return Math.min(here, NEAR + ahead);
+  };
   /** Small numbers go first. It is asked again and again, because the car moves. */
   const urgencyOf = (name, kind) => () => name === CAR ? -2 : LATER[kind] + far(name);
   /** What a helper has to know about one file of a place, see worker.js. */
@@ -196,7 +207,6 @@ export async function openStage(canvas, { base = '/world', strict = true, phone 
   world.name = 'world'; windows.name = 'windows';
   /* More than half of all things in the picture are in the places, and three.js would ask each of them in every picture whether it has moved. stirred: see places/index.js */
   world.updateMatrixWorld = () => { for (const place of known) if (place.stirred && !place.alone) { place.stirred = false; place.group.updateMatrixWorld(); } };
-  const camera = new T.PerspectiveCamera(40, 1.6, .3, END);
   for (const layer of [FINE_LAYER, CLOSE_LAYER]) camera.layers.enable(layer);
   /* What all places have together. Each place has its own share of it too. */
   const lists = { places: [], models: [], lamps: [], spots: [], panels: [], trees: [] };

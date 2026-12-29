@@ -26,12 +26,12 @@ const HEADROOM = .65;                                  // below banners over the
 
 // How the picture is built. Shares are counted from the middle of the picture to its edge.
 const LENS = .404, WIDE = 1.78;                        // half the height of what it sees, one meter away, in a picture of 16 to 9: 44 degrees
-const ASIDE = .36, ASIDE_TALL = .2, EDGE = .45;        // how far right of the middle the car stands: usually, on a phone, and at most
-const HORIZON = .34, LOW = .48, HIGH = .6;             // how far above the middle the horizon lies, and how far below and above it the car may be
+const ASIDE = .11, ASIDE_TALL = .07, EDGE = .58;       // how far right of the middle the car stands: usually, on a phone, and at most
+const HORIZON = .39, LOW = .39, HIGH = .6;             // how far above the middle the horizon lies, and how far below and above it the car may be
 const OPEN = { right: .15, bottom: .25 };              // more than this is covered only when words need a large part of the picture
 
 // How many degrees the view may turn toward a place.
-const FAST = 18, SLOW = 35;                            // from about 30 km/h, and below 10
+const FAST = 18, SLOW = 43;                            // from about 30 km/h, and below 10
 const STANDING = 60;                                   // while that is so, or the car drives itself
 
 const ALL = { above: 0, below: 0 };                    // the window shows all of the picture
@@ -78,7 +78,7 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
   const trail = makeSoft(), height = makeSoft();       // the direction behind the car, and its height
   const onRoad = makeSoft(), lead = makeSoft();        // how much the camera follows the road, and how far it looks into the curve
   const late = makeSoft(), sense = makeSoft(1);        // how far it still has to swing over, and which way along the road the car faces: 1 to the end, -1 to the start
-  const share = makeSoft(), gaze = makeSoft();         // how much the glance counts, and how far the view turns toward the place
+  const share = makeSoft(), gaze = makeSoft(), compose = makeSoft(); // how much the glance counts, and how far the view turns toward the place
   const moves = Object.fromEntries(MOVES.map(key => [key, makeSoft()]));
   const lens = makeSoft(LENS), dodge = makeSoft(), boom = makeSoft(BOOM), lift = makeSoft(), bank = makeSoft();
 
@@ -291,7 +291,10 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
     // as far as that is not enough.
     const front = mix(car.turn * .35, here ? wrap(here.front - base) : 0, trust), into = glide(lead, clamp(front * .25, -.2, .2), .5);
     const turn = into + turnToPlace(car, way, wish, front - into, Math.atan(wide), tall);
-    const aside = clamp(into + Math.atan(wide * mix(ASIDE, ASIDE_TALL, tall)) * share.value * glide(sense, way, .5), -edge, edge), swing = turn - aside;
+    // Stay near the centre of the lane while passing close to shops and
+    // trees. Only make room on the left or right as a subject comes in.
+    const framing = mix(ASIDE, ASIDE_TALL, tall) + .26 * smooth(2, 22, gaze.value * way / DEGREE) - .42 * smooth(-2, -22, gaze.value * way / DEGREE);
+    const aside = clamp(into + Math.atan(wide * framing) * share.value * glide(sense, way, .5), -edge, edge), swing = turn - aside;
 
     // How far away it hangs, and whether another direction is better.
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
@@ -320,7 +323,20 @@ export function makeChase(camera, { ground, solids, road, calm = false, cards })
     // that it leaves it above. When the car is lifted or falls, what counts is where it really is.
     const drop = y - CHEST - car.y, seen = y - Math.sign(drop) * Math.max(Math.abs(drop) - .6, 0), under = Math.atan2(py - seen, length * free);
     const toHorizon = Math.atan(up * HORIZON) - Math.atan(slope) * .5 - moves.tilt.value * DEGREE;
-    const down = clamp(toHorizon, under - Math.atan(up * LOW), under + Math.atan(up * HIGH)), to = yaw + clamp(aside - dodge.value, -edge, edge), far = 13;
+    // A glance based on the tangent alone can miss a building on the
+    // outside of a bend. Frame it from the actual eye, after the arm has
+    // cleared the nearest wall. Release that correction as soon as the
+    // driver turns the camera or leaves the road.
+    const bearing = clamp(aside - dodge.value, -edge, edge);
+    let correction = 0;
+    if (card.subject && way > 0 && !backs) {
+      const [tx, , tz] = card.subject;
+      const angle = wrap(Math.atan2(px - tx, pz - tz) - yaw);
+      const target = clamp(angle * .70, -edge, edge);
+      correction = (target - bearing) * card.attention * share.value * smooth(.38, 0, Math.abs(orbit.yaw.value));
+    }
+    const to = yaw + clamp(bearing + glide(compose, correction, .58), -edge, edge), far = 13;
+    const down = clamp(toHorizon, under - Math.atan(up * LOW), under + Math.atan(up * HIGH));
     faces = (px - x) * Math.sin(car.yaw) + (pz - z) * Math.cos(car.yaw) < 0;
     view.at = [px, py, pz];
     view.look = [px - Math.sin(to) * Math.cos(down) * far, py - Math.sin(down) * far, pz - Math.cos(to) * Math.cos(down) * far];

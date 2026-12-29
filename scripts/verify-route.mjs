@@ -4,17 +4,26 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { CatmullRomCurve3, Vector3 } from 'three';
+import { frontages } from '../art/frontages.mjs';
 import { chapters } from '../src/data/chapters.ts';
 import { checkTrip } from '../src/lib/trip.ts';
 import { pointsOf, toText } from '../src/lib/way.ts';
+import { cutIntoPatches, PRECISION } from '../src/world/patches.js';
 import { makeRoad } from '../src/world/road.js';
-import { districts, distance, original } from '../src/world/route.js';
-import { unpackLand } from '../src/world/unpack.js';
+import { districts, distance, location, original } from '../src/world/route.js';
+import { harborPoint, isBeach, makeShore } from '../src/world/sea/shore.js';
+import { makeSolids, outline } from '../src/world/solids.js';
+import { heightReader, unpackLand } from '../src/world/unpack.js';
 import { full } from '../src/world/voyage/storyboard.js';
 
 const world = (file) => readFileSync(new URL('../public/world/' + file, import.meta.url));
 const info = JSON.parse(world('island.json'));
 const road = makeRoad(info);
+const { land, places } = JSON.parse(world('places.json'));
+const surface = unpackLand(gunzipSync(world('land.bin')), land, info);
+const { heights, covered } = surface;
+const height = heightReader(info, heights);
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 test('The main road is 3.9 km and preserves the scale and stopping points of all ten districts', () => {
@@ -47,8 +56,6 @@ test('Porvoo has the same half-metre samples, chapel lane, river lane and ground
   const through = info.road.slice(1110 * 2, 1312 * 2 + 1);
   assert.equal(through.length, 405);
   assert.equal(digest([through, info.lanes.chapel, info.lanes.river]), 'ee41633699bf5f3debd8ed977f3ac9c01f322d785940a7d7591681b49ab56c47');
-  const { land } = JSON.parse(world('places.json'));
-  const { heights, covered } = unpackLand(gunzipSync(world('land.bin')), land, info);
   const grid = [];
   for (let z = -190; z < 239; z++)
     for (let x = -105; x < 145; x++) {
@@ -56,6 +63,87 @@ test('Porvoo has the same half-metre samples, chapel lane, river lane and ground
       grid.push(heights[i], covered[i]);
     }
   assert.equal(digest(grid), 'a780d2f1f4a03651e260f08eb1ba847ec9c89a87e32db2d964659bc0efae1318');
+});
+
+test('Both wheel tracks stay at road level beside the harbour and on both sides of the workshop wall', () => {
+  // The two carriageways pass within centimetres of each other in plan.
+  // A centreline test alone misses a drop beneath the outside wheels.
+  for (const [start, end] of [[110, 131], [212, 227], [453, 482]]) {
+    for (let s = start; s <= end; s += 0.25) {
+      const limit = road.width(s) / 2 - 0.55;
+      for (const side of [-limit, -0.775, 0, 0.775, limit]) {
+        const { x, y, z } = road.at(s, side);
+        const gap = Math.abs(height(x, z) - y);
+        assert.ok(gap < 0.06, `Road at ${s} m, offset ${side} m, differs from grade by ${gap.toFixed(3)} m`);
+      }
+    }
+  }
+});
+
+test('Street furniture and foundations clear both verges of the road and every side lane', () => {
+  const buildings = makeSolids(frontages(road).solids);
+  for (const [name, line] of Object.entries({ main: road, ...road.lanes })) {
+    for (let s = 0; s < line.length; s += 0.25) {
+      const { x, y, z } = line.at(s);
+      for (const shape of buildings.near(x, z)) {
+        if (shape.top <= y + 0.21 || shape.bottom >= y + 2) continue;
+        const gap = outline(shape, x, z, {}).gap - line.width(s) / 2;
+        assert.ok(gap >= 0.1, `${shape.place} at ${name} ${s} m has ${gap.toFixed(2)} m of clearance`);
+      }
+    }
+  }
+});
+
+test('The stone footing of the red cottage reaches the ground at all four corners', () => {
+  const [x, y, z] = location(1084, [99.4, 26.86, 60.05]);
+  for (const dx of [-1.85, 1.85]) {
+    for (const dz of [-2.8, 2.8]) {
+      const grade = height(x + dx, z + dz);
+      assert.ok(grade >= y - 3.98 && grade < y, `Ground at the corner is ${grade} m high`);
+    }
+  }
+});
+
+test('Every terrain patch finishes blending at the position and normal of the next mesh', () => {
+  for (const [patch, { fine, rough, horizon }] of cutIntoPatches(surface).entries()) {
+    for (const [before, after] of [[fine, rough], [rough, horizon]]) {
+      // Follow the actual triangle order, skipping the faces which disappear
+      // when two of their vertices converge on the same coarser vertex.
+      let to = 0;
+      const at = (i, axis) => before.position[3 * i + axis] + before.collapse[4 * i + axis] / PRECISION;
+      const same = (i, j) => [0, 1, 2].every((a) => Math.abs(at(i, a) - at(j, a)) < 1 / PRECISION);
+      for (let start = 0; start < before.index.length; start += 3) {
+        const [a, b, c] = before.index.subarray(start, start + 3);
+        if (same(a, b) || same(b, c) || same(a, c)) continue;
+        for (const i of [a, b, c]) {
+          const j = after.index[to++];
+          assert.equal(before.collapse[i * 4 + 3], patch);
+          for (let d = 0; d < 3; d++) {
+            assert.ok(Math.abs(at(i, d) - after.position[j * 3 + d]) <= 0.5 / PRECISION);
+            assert.equal(before.slope[i * 3 + d], after.normal[j * 3 + d]);
+          }
+        }
+      }
+      assert.equal(to, after.index.length);
+    }
+  }
+});
+
+test('The paper boat can find its way to the relocated harbour from the open sea', () => {
+  const berth = harborPoint(-124.4, -88.2);
+  assert.ok(isBeach(berth.x, berth.z));
+  assert.ok(height(berth.x, berth.z) < 0);
+  const solids = makeSolids(Object.values(places).flatMap((p) => p.solids.filter((v) => v.node === 'static')));
+  const shore = makeShore({ ground: { info, height }, solids });
+  assert.ok(Number.isFinite(shore.wind(-239, -221, harborPoint(-133, -82)).far));
+});
+
+test('The drone clears a parked car throughout its flight over the lab', () => {
+  const { points } = places.ch_city.acts.find((act) => act.node === 'drone');
+  const path = new CatmullRomCurve3(points.map(([x, z, y]) => new Vector3(x, y, -z)), true);
+  for (const { x, y, z } of path.getSpacedPoints(144)) {
+    assert.ok(y - height(x, z) >= 3, `Low pass at ${x}, ${z}`);
+  }
 });
 
 test('Both levels of the viaduct can be selected, driven in either direction and resumed independently', () => {

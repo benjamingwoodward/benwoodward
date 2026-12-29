@@ -172,6 +172,9 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     for (const p of film.parts) label(select.options[p.index], number(p.index) + '   ' + p.title + '   ' + time(p.duration));
     pause(false);
     seek(t);
+    // Clearing the driving caption also updates its background. The film
+    // uses its own gradient immediately behind its subtitles.
+    island.look.shade({}, true);
     uiState();
     root.focus({ preventScroll: true });
   }
@@ -438,6 +441,10 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     },
     show(on) {
       active = on;
+      // The last swoop lands in a painted London. Let the wash carry on
+      // across the whole island, including slopes visible from the next
+      // bend, even for a driver who skips the story and explores freely.
+      if (active) island?.look.arrive('all');
       if (!active && (mode || choosing)) leave(false);
       uiState();
     },

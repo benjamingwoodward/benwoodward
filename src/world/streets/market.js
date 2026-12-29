@@ -1,7 +1,8 @@
+import { recess } from './recess.js';
 // A school gate seen through the arcade. The children disappear inside and
 // come running out through the same arch. The next entrance is for parcels.
 import { PI, pair, block, smooth, lit } from './kit.js';
-import { black, green, red, blue, gold, iron, brass, wood, dark, paper, flowers, cart, parcel, bicycle, shelf, bookPile } from './goods.js';
+import { black, green, red, blue, gold, iron, brass, dark, paper, cart, parcel, bicycle, shelf } from './goods.js';
 import { person, courier } from './people.js';
 import { address, arch, awning, nameplate, door, roof } from './houses.js';
 import { lane, bed, fence, tree } from './lane.js';
@@ -158,30 +159,32 @@ export function market(ctx) {
   block(ctx, 'School lane', (k) => {
     const { plot, parcel: lot, walks, light } = lane(k, ctx);
     walks(725.4, 765, 0xc09b78);
-    plot(729.1, 1, 4.8, (w) => address(k, w, { trade: 'papers', label: 'PAPER', paint: 0xb55333, accent: jade, style: 4 }));
+    recess(ctx, k);
+    plot(729.1, 1, 4.8, (w) => address(k, w, { corner: true, trade: 'papers', label: 'PAPER', paint: 0xb55333, accent: jade, style: 4 }));
     plot(734.45, 1, 5.8, (w) => yard(k, w), 1.35);
     [739.71, 744.04, 748.39].forEach((s, i) => plot(s, 1, 4.32, (w) => arcade(k, w, i)));
     plot(753.23, 1, 5.12, (w) => depot(k, w));
-    plot(758.16, 1, 4.51, (w) => address(k, w, { trade: 'cartons', label: 'POST', paint: 0x9c4132, accent: jade, style: 4, rear: true }));
+    plot(758.16, 1, 4.51, (w) =>
+      address(k, w, { corner: true, trade: 'cartons', label: 'POST', paint: 0x9c4132, accent: jade, style: 4, rear: true }),
+    );
     lot(762.11, 1, 2.821, () => {
       tree(k, 0, 0, 0, 0.965);
       bed(k, 0, 0, 1.428, 2.67);
     });
     plot(728.9, -1, 4.94, (w) =>
-      address(k, w, { trade: 'books', label: 'BOOKS', paint: 0xd78a43, accent: green, style: 2, striped: true }),
+      address(k, w, { corner: true, trade: 'books', label: 'BOOKS', paint: 0xd78a43, accent: green, style: 2, striped: true }),
     );
     plot(734.2, -1, 5.155, (w) => address(k, w, { paint: 0x7a9f94, accent: 0x8f353b, style: 3, shutters: true }));
     lot(739, -1, 3.22, () => {
       tree(k, 0, 0, 0, 1.09);
-      benchForSchool(k);
     });
     plot(743.57, -1, 4.891, (w) =>
-      address(k, w, { trade: 'jars', label: 'SWEETS', paint: 0xffc45d, accent: 0xcd4836, style: 4, striped: true }),
+      address(k, w, { trade: 'jars', label: 'SWEETS', paint: 0xf0b677, accent: 0xcd4836, style: 4, striped: true }),
     );
     plot(748.671, -1, 5.227, (w) =>
       address(k, w, { trade: 'bottles', label: 'SODA', paint: 0xcb6657, accent: green, style: 3, rear: true }),
     );
-    plot(754.025, -1, 5.12, (w) => address(k, w, { paint: 0xffd9a7, accent: green, style: 2, shutters: true }));
+    plot(754.025, -1, 5.12, (w) => address(k, w, { corner: true, paint: 0xffd9a7, accent: green, style: 2, shutters: true }));
     lot(759, -1, 1.2, () => {
       bicycle(k, 0, 0, 0, jade);
       fence(k, 0, 0, -0.34, 3.737);
@@ -206,7 +209,9 @@ export function market(ctx) {
       function trail(m) {
         const turn = smooth(934, 943, m);
         const along = m - turn * 3.48;
-        const side = -ctx.road.width(along) * 0.5 - 0.304 - 0.176 * smooth(918, 936, m) - 2.14 * turn;
+        // Only the first 0.65 m of grass stays level under the bridge.
+        // Brake and coast onto the strip instead of climbing the rock.
+        const side = -ctx.road.width(along) * 0.5 + 0.094 - 0.176 * smooth(918, 934, m) - 0.429 * turn;
         const p = ctx.road.at(along, side);
         p.y = ctx.floor.height(p.x, p.z, p.y);
         return p;
@@ -224,10 +229,4 @@ export function market(ctx) {
     },
     108,
   );
-}
-function benchForSchool(k) {
-  k.box(0, 0.484, 1.023, 2, 0.107, 0.472, wood);
-  for (const s of pair) k.box(s * 0.782, 0.2, 1.02, 0.105, 0.484, 0.436, iron);
-  bookPile(k, 0.211, 0.538, 1.113);
-  flowers(k, -0.451, 0.02, 1.633, 0.88, red);
 }

@@ -9,6 +9,32 @@ const RAD = Math.PI / 180;
 const wrap = angle => angle - Math.round(angle / (2 * Math.PI)) * 2 * Math.PI, clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// On the stretches between the old towns the exhibits stand at measured
+// offsets from the new road. These marks also block the film's closer views.
+export const stops = {
+  car: [373, -5.6, 1.1],
+  arm: [588, -5.5, 1.35],
+  plane: [671, -6.2, 1.25],
+  parcel: [872, -6, 1.25],
+  triathlon: [1669, -5.8, 1.58],
+  pureflow: [1881.54, 6.94, 1.7],
+  porch: [2071, -5.7, 1.3],
+  valum: [2482, -5.7, 2.32],
+  returns: [2906.1, 6.95, 2.16],
+  merchant: [3218, -3.8, 1.73],
+  storefront: [3354, -5, 2.86],
+  checkout: [3400, -5.7, 1.35],
+};
+
+// Smaller views on the approach to the old towns. Give the shop windows
+// a little room in the frame before the road bends away again.
+const windows = [
+  [1829, -6.5, 2.3], [1861, 7.8, 4.5],
+  [2269, -6.4, 2.4], [2306, 6.4, 2.5],
+  [2354, -5.7, 3.4], [2395, 6.8, 3.4],
+  [2778, 9, 5.8], [3778.4, 4.63, 1.4],
+];
+
 /**
  * A list of cards for chase.js, one for every few meters of the road:
  *   s, turn     meters along the road, and how many degrees the view turns to the left there. To the right if negative
@@ -19,15 +45,20 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
  */
 export function glancesAlong(road, chapters) {
   const cards = [], glances = chapters.flatMap(({ glances = [] }) => glances), alone = chapters.filter(({ s }) => !glances.some(({ from, to }) => from < s && to > s - 30));
+  if (road.length >= 3900) for (const [s, side, h] of [...Object.values(stops), ...windows]) {
+    const { x, y, z } = road.at(s, side);
+    glances.push({ from: s - 24, to: s + 10, at: [x, y + h, z], much: .7, lens: 53, frame: true });
+  }
   /** How many degrees to the left and higher than usual this point is, for the camera behind a car at s. */
   const toward = (s, [x, y, z]) => { const eye = road.at(s - BOOM), dx = eye.x - x, dz = eye.z - z; return { left: wrap(Math.atan2(dx, dz) - road.at(s).yaw) / RAD, high: Math.atan2(y - eye.y - OVER, Math.hypot(dx, dz)) / RAD + DOWN }; };
   for (let s = 0; s <= road.length; s += EVERY) {
-    let turn = 0, tilt = 1, free = 1, lens = 0;
-    for (const { from, to, at, much, lens: wants } of glances) {
+    let turn = 0, tilt = 1, free = 1, lens = 0, attention = 0, subject = null;
+    for (const { from, to, at, much, lens: wants, frame } of glances) {
       const n = Math.min(9, (to - from) / 2), part = smooth(from, from + n, s) * (1 - smooth(to - n, to, s));
       if (!part) continue;
       const { left, high } = toward(s, at);
-      turn += left * much * part; tilt += clamp(high * much, -3, 10) * part; free *= 1 - part;
+      turn += clamp(left, -90, 90) * much * part; tilt += clamp(high * much, -3, 10) * part; free *= 1 - part;
+      if (frame && attention < part) { attention = part; subject = at; }
       if (wants) lens += (wants - LENS) * part;
     }
     for (const { s: ring, view } of alone) {
@@ -36,7 +67,12 @@ export function glancesAlong(road, chapters) {
       const { left } = toward(ring - FROM, view.look);
       if (Math.abs(left) < TOO_FAR) turn += clamp(left * TURNS, -MOST, MOST) * part;
     }
-    cards.push({ s, turn, tilt, back: 1, up: .2, lens, tall: 0, far: 0 });
+    // Look down over the five arms of the harbour signpost as the road
+    // doubles back. The post is solid but its painted arrows reach 4m
+    // beyond it, enough to come between the driver and the camera.
+    const harbour = smooth(54, 85, s) * smooth(124, 102, s);
+    cards.push({ s, turn, tilt, back: 1 + 1.5 * attention, up: .2 + 11.7 * harbour + .7 * attention,
+      lens: Math.min(lens, 14) + 9 * harbour, tall: 0, far: 3 * attention, attention, subject });
   }
   return cards;
 }
@@ -45,6 +81,7 @@ export function glancesAlong(road, chapters) {
 export function cardAt(s, list, out) {
   const next = list.findIndex(card => card.s > s), b = list.at(next), a = next > 0 ? list[next - 1] : b;
   const u = a === b ? 0 : (s - a.s) / (b.s - a.s), t = u * u * (3 - 2 * u);
-  for (const k of ['turn', 'tilt', 'back', 'up', 'lens', 'tall', 'far']) out[k] = a[k] * (1 - t) + b[k] * t;
+  for (const k of ['turn', 'tilt', 'back', 'up', 'lens', 'tall', 'far', 'attention']) out[k] = a[k] * (1 - t) + b[k] * t;
+  out.subject = a.subject ?? b.subject;
   return out;
 }

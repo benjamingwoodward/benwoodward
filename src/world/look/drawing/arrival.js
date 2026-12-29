@@ -200,6 +200,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
   const none = () => { front = second = null; washed = false; for (const list of [painted, since, wet, dry]) list.fill(0); uniforms.uHeaven.value = uniforms.uBeyond.value = 0; busy = true; };
   const here = (x, z, radius = 38) => {
+    // A skipped descent can finish the road handover before the last
+    // raised stroke. Its late starting circle mustn't unpaint the island.
+    if (front?.wide) return;
     measure(x, z, EVERYWHERE);
     front = { x, z, meter: meterAt(x, z), edge: Math.min(way.reduce((most, d) => Math.max(most, d)), FARTHEST), goal: radius, wide: false };
     leaving = first = true;
@@ -208,17 +211,21 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     measured = { ...front };
   };
   const follow = (x, z, radius) => {
+    // A road update mustn't cancel the island-wide wash on the very next
+    // frame. Only a new drawing or flight ('none', 'only') resets it.
+    if (front?.wide) return;
     if (first && leaving) {                            // told right after `here`: this place keeps its paint too
       const last = meterAt(x, z) + radius;
       if (Math.hypot(x - front.x, z - front.z) > 1) around(x, z, radius, i => { if (Math.hypot(xOf(i) - x, zOf(i) - z) < radius + wobble[i] && meters[i] <= last) kept[i] = 1; });
       return;
     }
     if (leaving && front.edge > front.goal) { front.x = x; front.z = z; return; }
-    if (!front || Math.hypot(front.x - x, front.z - z) > JUMP || front.wide) front = { edge: 0 };
+    if (!front || Math.hypot(front.x - x, front.z - z) > JUMP) front = { edge: 0 };
     Object.assign(front, { x, z, meter: meterAt(x, z), goal: radius, wide: false });
     leaving = false;
   };
   const also = (x, z, radius, looks = []) => {
+    if (front?.wide) return;
     if (second?.x === x && second.z === z && second.looks === looks) return;
     let goal = radius;
     const over = new Uint8Array(COUNT);
