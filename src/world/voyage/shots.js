@@ -84,7 +84,11 @@ const shots = [
   [506, 517, 'street'],
   [524, 537.4, [87, 28.2, 120], [68, 23.7, 114], 45, [81, 26.4, 121], [71, 24.4, 114]],
   [537.4, 545, [76.6, 25.4, 119.6], [73.65, 25.15, 112.85], 45],
-  [545, 555.7, [84, 27, 124], [97, 28, 126], 50],
+  [545, 549.45, [83.1, 27, 124], [90, 25.17, 126.2], 50],
+  // The salesman has engineered himself out of a job. Hold on the empty
+  // chair and the idle receiver before the next call reaches Valum.
+  [549.45, 555.7, [78.74, 23.43, 113.86], [76.13, 22.81, 112.4], 43,
+    [77.48, 23.57, 113.97], [76.12, 22.78, 112.41]],
   [555.7, 562, 'valum'],
   [562, 575, 'high'],
   [577, 584, 'airmail'],
@@ -96,7 +100,7 @@ const shots = [
   [618.8, 629, [109.7, 35.86, -76.23], [94.87, 31.86, -54.87], 42, [103, 33, -72], [94.5, 31.4, -55]],
   [629, 637.7, [98.8, 31.27, -64.31], [96.4, 30.81, -61.6], 34, [97.93, 31.11, -63.24], [96.4, 30.81, -61.6]],
   [637.7, 641.3, [101.9, 32.56, -71.38], [94.54, 31.1, -55.1], 34],
-  [641.3, 645.2, [89.1, 32.43, -58.75], [85.8, 31.2, -54.6], 42],
+  [641.3, 645.2, [89.1, 33.83, -58.75], [85.8, 31.35, -54.6], 42],
   [645.2, 651.6, [64, 37, -85], [43.5, 36.7, -89.9], 42, [61.5, 37.4, -86], [43.5, 36.7, -89.9]],
   [651.6, 659.6, 'returns'],
   [659.6, 665.9, 'offshore'],
@@ -314,6 +318,12 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
       at = towards(at, look, (.39 + .04 * narrow) * close);
       lens += (25 * narrow - 11) * close;
     }
+    if (kind === 'valum') {
+      const counter = atBench(road, benches.exchange), close = smooth(.1, .94, u);
+      at = towards(at, counter(1.74, 1.68, 3.3), close);
+      look = towards(look, counter(1.19 + .08 * narrow, 1.39, .58), close);
+      lens -= 10 * close;
+    }
   } else if (kind === 'street') {
     at = on(distance(mix(910, 875, u)), mix(10, 2.9, u), 0.6);
     look = on(distance(mix(872, 842, u)), 3.2);
@@ -370,6 +380,8 @@ export function direct({ sample, elapsed, mode, road, aspect, calm, camera }) {
       lens += (widen[shot[0]] ?? 0) * narrow;
       if (shot[0] === 86) look = towards(look, [-21.715, 6.45, -110.08], narrow);
       if (shot[0] === 524) look = towards(look, [73.2, 23.7, 111.4], narrow);
+      if (shot[0] === 545) lens += 8 * narrow;
+      if (shot[0] === 549.45) lens += (18 + 20 * u) * narrow;
       if (shot[0] === 606) look = towards(look, diary([99.5, 30.98, 60.53]), narrow);
       if (shot[0] === 722) look = towards(look, [-30.4, 34.94, mix(-71.21, -71.84, u)], narrow);
       if (shot[0] === 814) lens += 10 * narrow;

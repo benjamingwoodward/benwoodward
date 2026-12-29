@@ -337,6 +337,25 @@ test('The lift follows the station cables from the pickup ring to the top of the
   assert.ok(above(wheel, base) && Math.abs(wheel.y - base.y - .1) < .002, 'chairs turn around the station wheel');
 });
 
+test('The Texas sign, idle telephone and empty chair fit even in portrait', () => {
+  const desk = places.ch_desert.spots.find(s => s.id === 'desk').at;
+  const sign = [[180, 26.13, 224.45], [180, 24.24, 227.95]];
+  const chair = [desk, [166.66, 22.54, 212.26], [166.76, 23.08, 211.8]];
+  for (const aspect of [390 / 844, 1, 4 / 3, 16 / 9]) {
+    for (const [elapsed, corners] of [[545, sign], [549.4, sign], [549.5, chair], [555.65, chair]]) {
+      const { pose } = direct({ sample: full.sample(elapsed), elapsed, mode: 'full', road, aspect });
+      const camera = new PerspectiveCamera(pose.lens, aspect, .3, 2200);
+      camera.position.set(...pose.at);
+      camera.lookAt(...pose.look);
+      camera.updateMatrixWorld();
+      for (const point of corners) {
+        const p = new Vector3(...point).project(camera);
+        assert.ok(Math.abs(p.x) < .95 && Math.abs(p.y) < .65 && Math.abs(p.z) < 1, `Out of frame at ${elapsed}s, aspect ${aspect}`);
+      }
+    }
+  }
+});
+
 test('The Redo shot includes both the parcel pickup and its release onto the belt', () => {
   const { start, ring } = full.parts.find(p => p.id === 'city');
   const { nodes, acts } = places.ch_city;

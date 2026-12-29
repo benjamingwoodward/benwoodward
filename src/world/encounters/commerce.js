@@ -1,14 +1,47 @@
 // Four separate scenes along the high road. The parcel crosses the counter
 // in one, goes down a conveyor in the next, then reappears at checkout.
-import { pair, lit, blockwork, stone, siding, smooth } from '../streets/kit.js';
+import { block, CLOSE, pair, lit, blockwork, stone, siding, smooth } from '../streets/kit.js';
+import { benches } from '../glances.js';
 import { vine, urn } from '../streets/edges.js';
 import { person } from '../streets/people.js';
 import { awning, nameplate } from '../streets/houses.js';
 import { dark, black, steel, brass, pine, red, paper, gold, blue, parcel, shelf, bookPile } from '../streets/goods.js';
 import { scene, plinth, shed, gable, windowPane, fascia, ink, sea, wine, chalk } from './craft.js';
 
+// A brass stop and ten holes in the tilted ivory face of the Texas phone.
+// The red handset is on its hooks here, and in use at the next stop.
+function outOfOffice(ctx) {
+  block(ctx, 'The empty sales chair', ({ grade, at, box, pole, line }) => grade(CLOSE, () => {
+    pole(165.60, 22.13, 212.55, .233, .086, ink);
+    pole(165.60, 22.184, 212.55, .088, .058, brass);
+    at(165.659, 22.844, 212.797, .419, () => {
+      for (let i = 0; i < 10; i++) {
+        const a = i * .51 - .53, y = .078 * Math.sin(a);
+        pole(.078 * Math.cos(a), .961 * y, .006 - .276 * y, .012, .013, wine, 1.292);
+      }
+      pole(0, 0, .006, .042, .014, brass, 1.292);
+      pole(0, 0, .012, .033, .01, paper, 1.292);
+      box(.059, -.072, .031, .055, .017, .026, brass, -.279, 0, .31);
+      line([[-.204, .176, -.216], [-.251, .063, -.124], [-.305, -.083, -.119],
+        [-.309, -.124, -.22], [-.219, -.11, -.282]], .012, ink);
+    });
+    // Same checklist as the one on the wall behind the chair.
+    at(166.656, 22.539, 212.256, .489, () => {
+      box(0, .004, -.175, .155, .019, .036, steel);
+      box(0, .013, -.194, .086, .024, .024, ink);
+      for (let j = 0; j < 4; j++) {
+        const z = -.105 + .058 * j;
+        box(.016, 0, z, .15 - (j % 2) * .048, .006, .009, blue);
+        line([[-.108, 0, z], [-.097, 0, z + .01], [-.081, 0, z - .014]], .006, red);
+      }
+      box(.075, .009, .126, .253, .019, .02, gold, 0, -.21);
+      box(.203, .009, .153, .028, .019, .02, red, 0, -.21);
+    });
+  }));
+}
+
 function exchange(ctx) {
-  scene(ctx, 'The telephone exchange', 2482, -7.84, -0.653, (k) => {
+  scene(ctx, 'The telephone exchange', ...benches.exchange, (k) => {
     const { box, grade, hinge, ball, at, pole, solid, gleam } = k;
     const stucco = 0xc99267;
     shed(k, 7.423, 4.08, 3.95, 0x9c5946);
@@ -61,16 +94,27 @@ function exchange(ctx) {
       role: 'operator',
       shirt: paper,
       coat: ink,
-      gesture: ({ time }) => 2.146 + 0.229 * Math.sin(time * 2.31),
+      calling: true,
+      receiver: red,
+      nod: ({ time }) => .056 * Math.sin(time * 2.31),
     });
     bookPile(k, 2.379, 0.977, 1.205, 3);
-    box(0.302, 1.024, 1.263, 0.576, 0.121, 0.489, dark);
-    // A curved handset resting across a cradle.
-    for (const s of pair) ball(0.302 + s * 0.205, 1.198, 1.263, 0.109, 0.122, 0.103, ink);
-    box(0.302, 1.28, 1.263, 0.465, 0.089, 0.124, ink);
+    box(.465, 1.004, 1.26, .476, .077, .348, ink);
+    box(.465, 1.072, 1.26, .455, .105, .33, red, .17);
+    for (const s of pair) box(.465 + s * .162, 1.148, 1.185, .063, .108, .063, red);
+    grade(CLOSE, () => {
+      for (let j = 0; j < 3; j++) for (let i = -1; i <= 1; i++) {
+        box(.465 + i * .065, 1.134 - j * .009, 1.238 + j * .055, .045, .026, .035, paper, .17);
+      }
+      const lead = [[.68, 1.054, 1.184], [.74, 1.007, 1.176]];
+      for (let j = 0; j <= 18; j++) {
+        lead.push([.756 + j * .028, 1.012 + .028 * Math.cos(j * 1.57), 1.152 - j * .019 + .03 * Math.sin(j * 1.57)]);
+      }
+      lead.push([1.405, 1.069, .705], [1.49, 1.177, .621], [1.52, 1.39, .49]);
+      k.line(lead, .013, ink);
+    });
     grade(0, () => {
       for (let i = 0; i < 3; i++) box(2.811 + i * 0.299, 1.342, 2.053, 0.074, 2.581, 0.07, ink);
-      for (let i = 0; i < 10; i++) box(0.103 + 0.043 * i, 1.11, 1.381, 0.015, 0.023, 0.097, steel);
       vine(k, 3.642, 0.19, 2.121, 2.99, -0.128, 0x6c773e);
     });
     gleam(0.792, 2.312, 1.196, 1.13);
@@ -398,6 +442,7 @@ function merchant(ctx) {
 }
 
 export function commerce(ctx) {
+  outOfOffice(ctx);
   exchange(ctx);
   dispatch(ctx);
   merchant(ctx);

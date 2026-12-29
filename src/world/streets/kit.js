@@ -339,7 +339,11 @@ function staticRange(mesh, horizon, shape) {
 // still a fleck across the valley. A spoke or book title resolves much
 // later. The same rules apply inside the towns and at roadside encounters.
 const movingRange = (phone) => (phone ? 37 : 73);
+// Keep small fittings in a close-up on both devices, then release them
+// together once the entire counter is smaller than a street window.
+export const CLOSE = 3;
 function viewingRange(shape, area, c, importance, moving, phone) {
+  if (importance === CLOSE) return phone ? 11 : 23;
   const mat = Array.isArray(c) ? c[1] : MAT.plain;
   if (moving) {
     if (mat === 18 && area < 0.005) return phone ? 15 : 31;

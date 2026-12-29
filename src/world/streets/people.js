@@ -203,8 +203,7 @@ function leg(k, c, s, pose, opts) {
   );
 }
 
-function handset(k) {
-  const ebonite = 0x192e39;
+function handset(k, ebonite = 0x192e39) {
   k.line(
     [
       [0.124, 0.661, 0.042],
@@ -275,7 +274,7 @@ export function person(k, x, y, z, angle, opts = {}) {
             },
             () => {
               bodice(k, c);
-              if (opts.calling) handset(k);
+              if (opts.calling) handset(k, opts.receiver);
               k.hinge(
                 0,
                 0.52,
