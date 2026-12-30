@@ -30,8 +30,8 @@ const ROLL = 60;                                       // pixels to turn the mou
 const TWICE = 600;                                     // milliseconds between two taps that both count in the flight. Two quick ones belong together
 const TOLD = 6;                                        // seconds that the hint stays that tells how to take the wheel back
 const HOME = 9;                                        // meters around the start of the road that belong to the driveway
-const GREETS = 3.6;                                    // seconds before its end the first flight comes to the Defender
-const LEAVES = 1.6;                                    // seconds before its end from which on nobody has to skip a flight any more
+const GREETS = 1.5;                                    // seconds before its end the first flight comes to the Defender
+const LEAVES = .72;                                    // seconds before its end from which on nobody has to skip a flight any more
 const DRAWS = 9;                                       // seconds after the last words begin: a pen starts to draw the next island, while the camera comes to rest
 const STAYS = 3.8;                                     // seconds that the view of the last ring stays with the last words, until the camera rises
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };                   // hands off
@@ -109,13 +109,13 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
   }
 
   /** The plan on the page has faded away. Until then the island behind it lay there just as flat, so nothing was allowed to move. Now it rises. */
-  function uncover() {
+  function uncover(waitForBrush = false) {
     const { rise } = island.look, { x, z } = island.car;
     clear = true;
     rise.begin(x, z);
     island.stage.tell('stirs', RISES);
     if (rise.stands) paint();                          // else see update
-    if (!inAir()) island.look.arrive('sea');           // the water has its paint from the first flight on, wherever the car is
+    if (!inAir() && !waitForBrush) island.look.arrive('sea');           // the water has its paint from the first flight on, wherever the car is
   }
 
   // ---------------------------------------------------------------- between the air and the road
@@ -138,7 +138,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     risen = false;
     go('fly');
     letDrive(itself);
-    uncover();
+    uncover(!!flight.pose);
     if (leaves) island.life.begin();
     if (leaves && sound.wanted !== false) {
       listen(true);
@@ -146,9 +146,9 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     }
     still = driven = 0;
     flown = true;
-    island.film?.end();
+    if (!flight.pose) film?.end();
     island.chase.fly(flight).then(arrived => {
-      island.film?.end();
+      film?.end();
       if (!arrived || state !== 'fly') return brighten();     // another flight has begun, or the visitor is back in the air
       go('drive');
       const hidden = dark();
@@ -171,10 +171,17 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
     while (greeted < count) beats.say(opening[greeted++]);
   }
 
-  /** Down from the air. The first time it is a film of the harbor and the road, as long as nothing that it shows is still missing. */
+  /** Down from the air. The first time, reveal the London driveway from the drawing. */
   function descend() {
     const { car, overview: { view } } = island;
-    return !flown && film?.ready ? Object.assign(film.flight(view), { darken }) : down(view, car);
+    if (!flown && film?.ready) return Object.assign(film.flight(view), { darken });
+    // A memory-limited device or a missing backdrop should not have to
+    // render a long descent across the island. Keep return trips as before.
+    if (!flown && (island.stage.frugal || film)) {
+      island.skipOpening();
+      return { ways: [] };
+    }
+    return down(view, car);
   }
 
   /** The picture goes dark, so that nobody sees how the camera gets somewhere else. Resolves as soon as it is. */
@@ -512,9 +519,11 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
       if (clear && finished === null && island.look.rise.stands) paint();
-      // A guided cutaway can be across the water from the car. Show it in
-      // colour while the road's own paint keeps following the wheels.
-      island.look.arrive('film', !!reel || (movie.guided && !!view?.pose), car.x, car.z, PAINTED);
+      // The flyover and guided cutaways can look far beyond the wheels.
+      // Fade the aerial view back to the road's own paint as we land.
+      const openingShot = film?.scene?.id;
+      const fullColour = openingShot === 'coast' || !!reel || (movie.guided && !!view?.pose);
+      island.look.arrive('film', fullColour, car.x, car.z, PAINTED, openingShot === 'home');
       if (!reel && !finished && !inAir() && island.look.rise.stands) island.paint();
 
       touch.update(dt, reading ? null : state);
@@ -522,7 +531,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       const subject = view?.pose?.look, m = camera.matrixWorld.elements;
       const away = d => share((d - NEAR) / (FAR - NEAR));
       sound.update(dt, car, Object.assign(where, {
-        s: at.s, flightS: film?.scene?.s, afloat: +!!island.sea?.afloat, paused: movie.paused,
+        s: at.s, afloat: +!!island.sea?.afloat, paused: movie.paused,
         wake: view?.pose?.wake ?? 0,
         yaw: Math.atan2(-m[2], m[0]), far: away(camera.position.distanceTo(car)), subject,
         subjectFar: subject && away(Math.hypot(m[12] - subject[0], m[13] - subject[1], m[14] - subject[2])),

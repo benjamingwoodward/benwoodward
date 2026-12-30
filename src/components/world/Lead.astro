@@ -196,7 +196,7 @@ const { starts } = Astro.props;
       begin: function () { if (still) finish(); else if (rests || !film && !moves.length && !drawing.hasAttribute("data-slid")) { rests = false; stop(); begin(APPEARS * 1000); } },
       /** The first sheet lies there, and nothing moves until somebody asks for it. */
       wait: function () { if (still || this.time() >= BEGINS * 1000) return; if (film) lay(); stop(); rests = true; begin(0); },
-      /** Somebody has pressed the button and the island is there. Then the rest of the film goes by faster, so that nobody waits longer for it than for the pencil. */
+      /** After a press, let the drawing finish faster while the island loads. */
       hurry: function () {
         if (!film || !film.began || film.hurries) return;
         film.hurries = true;

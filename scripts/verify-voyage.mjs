@@ -1,4 +1,4 @@
-// Run after npm run build. The first two checks require neither a server nor a browser.
+// Run after npm run build. The opening and route checks run without a browser.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -7,6 +7,7 @@ import { chapters, detour } from '../src/data/chapters.ts';
 import { finds } from '../src/data/finds.ts';
 import { makeRoad } from '../src/world/road.js';
 import { CAR } from '../src/world/drive.js';
+import { makeFilm } from '../src/world/film.js';
 import { LANE } from '../src/world/island.js';
 import { direct } from '../src/world/voyage/shots.js';
 import { guidedDrive, progress } from '../src/world/voyage/driven.js';
@@ -15,6 +16,51 @@ import { openSite } from './island.mjs';
 
 const road = makeRoad(JSON.parse(readFileSync(new URL('../public/world/island.json', import.meta.url))));
 const films = { full, short };
+
+test('The opening flies down the coast in a single shot and hands off to the live camera', async () => {
+  const from = { at: [-811, 517, -291], look: [0, 0, 0], lens: 31, roll: 0 };
+  const car = { x: -70, y: 7, z: -253, yaw: 1.44 };
+  const driving = { at: [-61, 11, -252], look: [-74, 10, -253], lens: 64, roll: .03 };
+  const tour = { seen: () => true, painted: () => true };
+  assert.equal(makeFilm({ stage: { tour: null } }), null);
+  for (const aspect of [16 / 9, 390 / 844]) {
+    const camera = { aspect }, wipes = [];
+    const film = makeFilm({ stage: { camera, tour, on() {} }, car, reveal: wipe => wipes.push(wipe) });
+    await film.complete;
+    const flight = film.flight(from);
+    assert.ok(flight.seconds <= 6);
+    assert.deepEqual(flight.pose(0, driving).at, from.at);
+    const scenes = [];
+    let last;
+    const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    for (let t = 0; t < flight.seconds; t += 1 / 30) {
+      const { at, look, lens, roll, key, scene } = flight.pose(t, driving);
+      if (scenes.at(-1) !== key.id) scenes.push(key.id);
+      assert.ok([...at, ...look, lens, roll].every(Number.isFinite));
+      if (key.id === 'map') continue;
+      assert.equal(scene, 1, 'No second cut when London comes into view');
+      if (!last) {
+        assert.ok(at[1] - car.y > 60 && distance(at, driving.at) > 120, 'Start high over the water');
+      } else {
+        assert.ok(at[1] <= last[1] && distance(at, last) < 3, 'The descent stays continuous');
+      }
+      last = at;
+    }
+    assert.deepEqual(scenes, ['map', 'coast', 'home']);
+    assert.ok(distance(last, driving.at) < .02, 'Ease to a stop at the driving position');
+    const rotated = { ...driving, lens: 93, at: [-60, 11.5, -252] };
+    const { at, look, lens, roll } = flight.pose(flight.seconds, rotated);
+    assert.deepEqual({ at, look, lens, roll }, rotated);
+    film.end();
+    assert.deepEqual(wipes, [true]);
+    assert.equal(film.scene, null);
+
+    film.flight(from);
+    film.end();
+    film.end();
+    assert.deepEqual(wipes, [true, false], 'Skipping the map paints the driveway once without a wipe');
+  }
+});
 
 test('The drive preserves every paragraph and the short film uses ordered excerpts from the recording', () => {
   assert.equal(full.duration, 570);
@@ -250,8 +296,10 @@ test('The iPhone film controls fit between the browser bars, open the current ch
       const box = await page.evaluate(() => {
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
         const shade = selector => getComputedStyle(document.querySelector(selector), '::before');
-        const world = rect('#world');
+        const world = rect('#world'), rail = rect('.projection .timeline div');
         return {
+          railGap: innerHeight - (rail.top + rail.height / 2),
+          buttonHeight: rect('.projection .controls').height,
           top: world.top, bottom: world.bottom,
           start: rect('.playing').top + parseFloat(shade('.playing').top),
           end: rect('.projection-foot').bottom - parseFloat(shade('.projection-foot').bottom),
@@ -279,6 +327,7 @@ test('The iPhone film controls fit between the browser bars, open the current ch
         continue;
       }
 
+      assert.ok(box.railGap >= 54 && box.railGap <= 60 && box.buttonHeight >= 44, JSON.stringify(box));
       const film = films[mode], chapter = film.parts.at(-2), next = page.locator('.projection [data-show=next]');
       const frame = () => pass(.1, { blind: true });
       await ask(({ visit }, index) => { visit.movie.pause(true); visit.movie.chapter(index); }, chapter.index);
@@ -300,6 +349,16 @@ test('The iPhone film controls fit between the browser bars, open the current ch
       await ask(({ visit }, index) => visit.movie.chapter(index), chapter.index);
       await frame();
       assert.ok(await next.isEnabled());
+
+      await ask(({ visit }) => visit.movie.takeWheel());
+      await frame();
+      const drive = await page.evaluate(() => {
+        const rect = selector => document.querySelector('.hud .track ' + selector).getBoundingClientRect();
+        const road = rect('.road'), tools = rect('.tools');
+        return { gap: innerHeight - (road.top + road.height / 2), touch: road.height, height: tools.height, space: tools.top - road.bottom };
+      });
+      assert.ok(drive.gap >= 65 && drive.gap <= 72, JSON.stringify(drive));
+      assert.ok(drive.touch >= 40 && drive.height >= 44 && drive.space >= 0, JSON.stringify(drive));
     }
     // The first steering hint and the outgoing London caption share a slot.
     await ask(({ visit }, t) => visit.movie.start('full', t), full.cues[1].from - .6);

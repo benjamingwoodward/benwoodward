@@ -168,6 +168,7 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
         window.ambienceLoops = [];
         AudioBufferSourceNode.prototype.start = function(...args) {
           if (this.loop && this.buffer?.duration > 8 && this.buffer?.duration < 15) {
+            window.ambienceOutput = this.context;
             window.ambienceLoops.push(this.buffer.duration);
           }
           return start.apply(this, args);
@@ -214,6 +215,8 @@ test('A real drive waits for sound, decodes all six local loops, and honours mut
     await waitForGain(() => window.falls.value < .01);
     await session.ask(({ sound }) => sound.start());
     await hear('rain');
+    await session.until('The ambient sounds reach the default output', () =>
+      window.ambienceOutput?.state === 'running' && window.ambienceOutput.sinkId?.type !== 'none', 5);
     assert.ok(await session.page.evaluate(() => window.falls.value < .01), 'the spring stayed behind');
     assert.deepEqual(requests.sort(), beds.map(n => ['/audio/' + n + '.mp3', 200]).sort());
     assert.equal(await session.ask(({ sound }) => { sound.mute(true); return sound.playing; }), false);

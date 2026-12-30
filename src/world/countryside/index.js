@@ -68,6 +68,7 @@ export function countryside({ scene, road, kit, trees, solids, floor, clock, pho
     const elapsed = clock?.cinema || clock?.reading ? clock.elapsed : kit.U.cinemaTime;
     art.tick(camera, calm ? 0 : (elapsed ?? time), calm);
   }
+  tick.group = art.root;
   tick.dispose = () => {
     forest.dispose();
     art.dispose();

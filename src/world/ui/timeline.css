@@ -171,8 +171,18 @@
   .hud .road:has(:focus-visible, [data-preview]) + .chapter { opacity: 0; }
   @media (hover: hover) { .hud .road:has(.milestone:hover) + .chapter { opacity: 0; } }
 }
+@media (orientation: portrait) and (max-width: 660px), (orientation: landscape) and (max-height: 480px) {
+  .hud :is(.track, .onward, .skip) { --under: var(--control-inset); }
+  /* Leave 1px between the scrub area and the 44px buttons centred at --row. */
+  .hud .track { --level: calc(var(--row) + 23px + .5 * var(--hit)); }
+}
+@media (orientation: portrait) and (max-width: 660px) {
+  .hud .track { --row: 26px; }
+  .hud .track .chapter { bottom: calc(var(--under) + var(--level) + 2.5 * var(--unit) - 22px); }
+  .hud .skip { bottom: calc(var(--under) + 4px); }
+}
 @media (orientation: landscape) and (max-height: 480px) {
-  .hud .track { --level: max(50px, calc(3.5 * var(--unit))); --rail-height: 3px; --hit: 26px; }
+  .hud .track { --rail-height: 3px; --hit: 26px; }
   .hud .track .age, .hud .destination { bottom: calc(50% + 7px); height: 21px; font-size: 12px; }
 }
 @media (orientation: landscape) and (max-width: 970px) {

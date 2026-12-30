@@ -55,7 +55,7 @@ Meanwhile a click on the picture, a swipe, the wheel and the keys that drive mea
 
 The island waits for a click if the visitor prefers less motion, saves data or has a slow connection, and if a phone has ended the page once while the island ran, because it may have too little memory for it. It does not load for somebody who came for the story, unless they turn the page over, and not in a browser without WebGL 2. There the finished drawing takes its place. If the island gets lost on the way, the page says so and offers another try.
 
-The first "Start" of a visit is a short film: in from the sea, past the towers of Shanghai, through a street in London, and down the road to the car. `src/world/film.js` holds its route and its light. It can be skipped at any time, and there is none for visitors who prefer less motion or save data. `/ride` is a short link for people who only want to watch: there the button says "Watch the drive", and the car drives by itself from the landing on.
+On the first press of “Start the drive”, the view moves toward the starting point on the map. One brushstroke reveals the coast at sunrise. The camera banks in from the sea toward London, skims the treetops and settles behind the Defender. The driver takes over 5.7 seconds after pressing Start. The route in `src/world/film.js` gives loading priority to the four areas around the driveway. The rest of the island unfolds during the drive. Visitors can skip the opening, and reduced motion or low memory bypasses it. On `/ride`, “Watch the drive” starts automatic driving on landing.
 
 `#world` carries its state as `data-state`: `poster`, `ask`, `loading`, `live` or `off`. When it is `off`, `data-why` says the reason.
 

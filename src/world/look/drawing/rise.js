@@ -48,18 +48,21 @@ vec3 risen(vec3 P, float kind) { float own; return risen(P, kind, own); }
 /** calm: the visitor wants less motion, so it never lies. */
 export function makeRise(U, calm) {
   let rises = false;
+  const stand = () => { U.uRise.value = STANDS; rises = false; };
   U.uRise = { value: STANDS }; U.uRiseFrom = { value: [0, 0] };
   return {
     /** From now on it lies there as flat as its plan. */
     lie() { if (!calm) U.uRise.value = 0; },
     /** It rises, and first of all here. */
     begin(x, z) { if (U.uRise.value || rises) return; U.uRiseFrom.value = [x, z]; rises = true; },
+    /** Finish out of sight behind the opening brush, even on an immediate start. */
+    stand,
     /** Does the land around the car stand already? There can only be paint on what stands. */
     get stands() { return U.uRise.value > SOLID; },
     update(dt) {
       if (!rises) return;
       U.uRise.value += dt;
-      if (U.uRise.value > RISES) { U.uRise.value = STANDS; rises = false; }
+      if (U.uRise.value > RISES) stand();
     },
   };
 }

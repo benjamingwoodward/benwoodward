@@ -510,7 +510,7 @@ export function makeChase(camera, { ground, solids, overhead = [], road, calm = 
     /**
      * Flies into the driving view in so many seconds. Resolves to false if it was cut short by the next flight. There are two kinds, see flights.js and film.js:
      *   { ways, seconds }           along a few shots, [{ at: [x, y, z], look: [x, y, z], lens }], in one soft move. Several ways to do that, the best one first
-     *   { pose, seconds, darken }   a film. pose(t, view): what the camera sees after t seconds, see pilot.js. seconds may change on the way. darken(): makes the picture dark for a moment, and
+     *   { pose, seconds, darken }   a film. pose(t, view): what the camera sees after t seconds, see film.js. darken(): makes the picture dark for a moment, and
      *                               resolves as soon as it is. For those who have seen enough of the film
      */
     fly(film) {

@@ -181,7 +181,17 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
 
   // shore: from which share of the tide on this water gets its paint. 2 is never
-  const shore = Float32Array.from(kind, (what, i) => (what === SEA ? washes(xOf(i), zOf(i)) / 2 : 2));
+  // On the opening tide, revisit only rows where water is changing.
+  // Already-wet strokes keep their rows active until the paint is dry.
+  const shore = new Float32Array(COUNT).fill(2);
+  const firstWater = new Float32Array(CELLS).fill(2), lastWater = new Float32Array(CELLS);
+  for (let i = 0; i < COUNT; i++) {
+    if (kind[i] !== SEA) continue;
+    const row = Math.floor(i / CELLS);
+    shore[i] = washes(xOf(i), zOf(i)) / 2;
+    firstWater[row] = Math.min(firstWater[row], shore[i]);
+    lastWater[row] = Math.max(lastWater[row], shore[i]);
+  }
 
   measure(0, 0, EVERYWHERE);                           // the first time is slow, and nobody should see that when the paint comes
 
@@ -226,7 +236,7 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
   const follow = (x, z, radius) => {
     // A road update mustn't cancel the island-wide wash on the very next
-    // frame. Only a new drawing or flight ('none', 'only') resets it.
+    // frame. Only a new drawing ('none') resets it.
     if (front?.wide) return;
     if (first && leaving) {                            // told right after `here`: this place keeps its paint too
       const last = meterAt(x, z) + radius;
@@ -259,11 +269,9 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     const lead = Math.min(BESIDE, radius / 2, Math.max(0, gap)) / Math.max(distance, 1);
     second = { x, z, looks, over, radius, last: meterAt(x, z) + radius, edge: 0, goal, leadX: dx * lead, leadZ: dz * lead };
   };
-  /** The paint runs over this whole circle, whatever road its parts belong to. only: it is there at once, and nowhere else. */
-  const over = (x, z, radius, only) => {
-    if (only) { front = null; leaving = false; for (const list of [painted, since, kept]) list.fill(0); active.fill(1); }
-    second = { x, z, looks: null, over: new Uint8Array(COUNT), radius, last: Infinity, edge: only ? radius : 0, goal: radius };
-    if (only) { spread(0); done(); }
+  /** The paint runs over this whole circle, whatever road its parts belong to. */
+  const over = (x, z, radius) => {
+    second = { x, z, looks: null, over: new Uint8Array(COUNT), radius, last: Infinity, edge: 0, goal: radius };
   };
   const spread = dt => {
     const { x, z, goal, radius, last, over, leadX = 0, leadZ = 0 } = second, edge = second.edge = Math.min(second.edge + COMES * dt, goal);
@@ -294,8 +302,13 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
     first = false;
     if (wide) front.time += dt;
     const tide = uBeyond.value = Math.max(washed ? Math.min(uBeyond.value + dt / TIDE, 1) : 0, wide ? Math.min(Math.max(front.time - WAVE, 0) / TIDE, 1) : 0);
-    if (tide !== beforeTide) active.fill(1);
-    uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
+    if (tide !== beforeTide) {
+      const low = Math.min(tide, beforeTide), high = Math.max(tide, beforeTide);
+      for (let row = 0; row < CELLS; row++) {
+        if (high > firstWater[row] && low <= lastWater[row]) active[row] = 1;
+      }
+    }
+    if (wants || !washed) uHeaven.value = Math.min(Math.max(uHeaven.value + (wants ? dt : -dt) / 3.5, 0), 1);
     if (front) {
       const before = front.edge;
       front.edge = wide ? waveAt(front) : leaving ? Math.max(front.edge - LEAVES * dt, front.goal) : Math.min(front.edge + COMES * dt, front.goal);
@@ -337,17 +350,26 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
   };
   const sea = () => { washed = true; };
   const done = () => update(LAST + 1);
+  // Settle only the driveway behind the brush. Let the tide paint the sea
+  // during the glide instead of clearing and repainting the island in one frame.
+  const driveway = (x, z, radius) => {
+    over(x, z, radius);
+    done();
+    uniforms.uHeaven.value = 1;
+    sea();
+  };
   // A film cut may look far beyond the wheels. Temporarily show all the
   // paint, keeping the driver's exploration in `painted` intact. On handover
   // the new stretch of road is already dry, with ink waiting just beyond it.
-  const film = (on, x, z, radius) => {
+  const film = (on, x, z, radius, fade) => {
     if (watching === on) return;
     watching = on;
-    if (!on && !front?.wide) over(x, z, radius, false);
+    if (!on && !front?.wide) over(x, z, radius);
     active.fill(1);
-    done();
+    // Ease the coast back into ink under the descending camera.
+    if (!fade) done();
   };
-  const orders = { all, none, here, also, sea, bare, keep, done, over, film, only: (x, z, radius) => over(x, z, radius, true) };
+  const orders = { all, none, here, also, sea, bare, keep, done, over, film, driveway };
 
   return {
     uniforms, meterAt,
@@ -357,12 +379,13 @@ export function makeArrival(T, { kind, low, wobble, meters }, road, calm = false
      * arrive('here', x, z, radius)   exactly this circle is painted from now on, and those that arrive(x, z, radius) adds before the next frame.
      *                        Elsewhere the paint leaves, and what is still a drawing stays one
      * arrive('also', x, z, radius, looks)   paints this circle too, wherever the car is, and all that lies in front of it in the pictures of a view, see `looksOf` in ../../views.js
-     * arrive('over', x, z, radius)   paints all of this circle, whatever road its parts belong to. arrive('only', …): it is there at once, and nowhere else. For the film of the first flight
+     * arrive('over', x, z, radius)   paints all of this circle, whatever road its parts belong to.
+     * arrive('driveway', x, z, radius)   reveal the car and sunrise, then let the water fill in
      * arrive('sea')          from now on all of the water has paint, and so has the sky
      * arrive('bare', circles)   in these circles, a list of { x, z, r }, the paint peels off until somebody gives another list, whatever else is wanted there
      * arrive('keep', balls)     what moves inside of these balls, at most two { x, y, z, r }, keeps its paint in the bare circles. Call it in every frame while there are any
      * arrive('done')         what is still on its way is there at once, or gone. For a moment when nobody sees the island
-     * arrive('film', on, x, z, radius)   show every shot in colour until the driver returns at (x, z)
+     * arrive('film', on, x, z, radius, fade)   show the full scene in colour, optionally fading back to ink on landing
      * arrive('none')         an empty sheet with nothing but the drawing, at once. That is also how it begins
      */
     arrive(what, ...rest) { if (orders[what]) orders[what](...rest); else follow(what, ...rest); },

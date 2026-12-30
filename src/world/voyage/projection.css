@@ -406,7 +406,11 @@
     white-space: nowrap;
   }
   .projection .playing {
-    --lift: 61px;
+    --lift: 55px;
+    --floor: max(2px, var(--control-inset));
+  }
+  .projection .timeline div {
+    top: 3px;
   }
 }
 @media (max-width: 375px) {
@@ -433,7 +437,7 @@
 @media (max-height: 520px) {
   .projection {
     --margin: 4vw;
-    --floor: max(6px, env(safe-area-inset-bottom));
+    --floor: max(6px, var(--control-inset));
   }
   .projection .choose { padding-top: 3px; gap: 0 6px; }
   #world .projection .choose .glass {

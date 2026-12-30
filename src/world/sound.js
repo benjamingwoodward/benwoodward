@@ -56,10 +56,14 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
   let forecast, narrating = false;
   const level = () => narrating ? .42 : 1;
 
+  // If connecting the output failed, retry once with a regular context.
+  // A late rejection from a closed or replaced device can be ignored.
+  function fallback(context) { if (context === device?.context) reopen(); }
+
   /** Builds everything. A phone only allows sound inside of a touch, so that comes first. The recordings can arrive later. */
-  function open() {
+  function open(onOutputFailure) {
     opened = performance.now();
-    device = given ? steady(given) : new Device({ light, tick: settle, wrong, lost });
+    device = given ? steady(given) : new Device({ light, tick: settle, wrong, lost, fallback: onOutputFailure });
     device.wake();
     shelf ??= new Shelf();
     shelf.light = light > 0;
@@ -139,7 +143,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
     },
     async start() {
       if (choice === false) insist(true);
-      try { if (device) device.wake(); else open(); } catch { close(); return false; }
+      try { if (device) device.wake(); else open(fallback); } catch { close(); return false; }
       on = true;
       remember(choice = true);
       woken = performance.now();
@@ -157,7 +161,7 @@ export function makeSound({ context: given, shelf = null, light = isWeak() ? 1 :
       seen = performance.now();
       if (on && !heard) settle();
       if (!live()) return;
-      const s = where.flightS ?? where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind, afloat = 0 } = where;
+      const s = where.s ?? car.s ?? 0, { far = 0, night = nightAt(s), winter = winterAt(s), wind, afloat = 0 } = where;
       const { x, y, z, yaw, speed, throttle = 0 } = car;
       if (!Number.isFinite(dt + x + y + z + yaw + speed + throttle + s + far + night + winter)) return;                // one broken number would stay in here for good
       const scene = film.play(car);

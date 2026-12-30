@@ -128,15 +128,13 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     if (solid.crown) look.shake?.(solid.at, Math.min(speed / 8, 1));
   });
   stage.loadFine(look.dress);
-  const film = makeFilm({ stage, road, car, chase, change });
-  /** The next scene of the first flight, see film.js. All of it changes at once, behind the brush that paints it over the last one. first: it comes softly. No scene: the film is over. home: it ended where it should. */
-  function change(scene, first, home) {
-    clock.play(scene?.plays ?? null);
-    if (home) return;
-    look.arrive(first ? 'over' : 'only', ...(scene ?? film.last).paints);
-    if (first) return;
-    if (scene) look.wipe();
-    view.cut(scene?.s ?? hour(), false, true);
+  const film = makeFilm({ stage, car, reveal });
+  // The entire approach uses the driveway's sunrise. Prepare the light
+  // and shadows while the map is still visible.
+  function reveal(wipe) {
+    if (wipe) look.wipe();
+    look.rise.stand();
+    look.arrive('driveway', car.x, car.z, 32);
     jumped = true;
   }
 
@@ -210,7 +208,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   const dims = { light: 1, dark: 0, aurora: 1, calm: 1 };
   function dim(light = 1) {
-    const { s } = film?.scene?.s ? film.scene : at;
+    const { s } = at;
     dims.light = light; dims.aurora = 1; dims.dark = 0;
     chapters.forEach(({ id, from }, i) => {
       const to = chapters[i + 1]?.from ?? Infinity, part = (from ? smooth(from - DIMS, from + DIMS, s) : 1) * (to < Infinity ? 1 - smooth(to - DIMS, to + DIMS, s) : 1);
@@ -224,9 +222,16 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
 
   const landscape = countryside({ scene: stage.world, road, clock, solids, floor: drive.floor, kit: look.kit, trees: look.trees, phone });
   const streetLife = streets({ island: { stage, view }, road, phone, calm, clock, play, floor: drive.floor });
+  // These sets arrive after look.warm() and stay hidden at map height.
+  // Start linking their shaders now, before the first street-level frame.
+  for (const { group } of [landscape, streetLife]) {
+    if (group) stage.renderer.compile(group, camera, look.scene);
+  }
   for (const wall of streetLife.solids) solids.add(wall);
   const island = {
     view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, finds, quality, film, acts, panels, views, parcel,
+    /** A direct start opens on the same sunrise without keeping a map frame for the brush. */
+    skipOpening() { reveal(false); },
     /** What happens in the water, see sea/index.js. Null until the car has left the road once. */
     get sea() { return sea; },
     /** What has happened to somebody besides the story, by the names in data/notes.ts. */
@@ -284,7 +289,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (!reel && !film?.scene) calls.update(dt, at);
       // A close-up can be across the bay from the car. Wake the actors in
       // the shot without triggering visits, discoveries or other car events.
-      life.guest = subject ? [subject[0], subject[2]] : film?.scene?.looks ?? null;
+      life.guest = subject ? [subject[0], subject[2]] : null;
       life.tick(dt);
       if (!at.on || car.wet) wakeSea();
       sea?.tick(dt, hands, !!film?.scene);
@@ -325,7 +330,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       borrows = Math.max(borrows - dt, 0);
       streetLife({ camera, time, dt, s: at.s, car });
       landscape({ camera, time, dt, clock, calm, car, s: at.s });
-      view.draw(time, dt, film?.scene?.s ?? borrowed ?? hour(), jumped, lands, ended, { leaps: chase.jumped, haste: borrows ? SLOWLY : 1 });
+      view.draw(time, dt, borrowed ?? hour(), jumped, lands, ended, { leaps: chase.jumped, haste: borrows ? SLOWLY : 1 });
       jumped = false;
     },
     stop() { streetLife.dispose(); landscape.dispose(); view.stop(); },

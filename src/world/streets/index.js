@@ -58,6 +58,7 @@ export function streets({ island, road, floor, phone, calm, clock, play, add }) 
     }
     last = s;
   }
+  tick.group = group;
   tick.solids = solids;
   tick.lights = ctx.lights;
   tick.yards = ctx.yards;

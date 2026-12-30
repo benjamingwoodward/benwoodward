@@ -16,6 +16,9 @@
    second layer so the glass never blurs its own lettering or hit area. */
 #world {
   --ui-font: "TWK Lausanne", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* The canvas extends below the visible controls in Safari. Only the
+     part of the home indicator inset still inside the controls needs room. */
+  --control-inset: max(0px, env(safe-area-inset-bottom, 0px) - var(--beyond-end, 0px));
   --pill-inset: 2px;
   --glass-tint: rgb(20 25 35 / 35%);
   --frost: saturate(165%) blur(9px) brightness(.72);

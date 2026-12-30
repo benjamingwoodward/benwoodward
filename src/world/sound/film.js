@@ -1,13 +1,12 @@
-// The film of the first flight, see ../film.js: paint runs over the island, a ship calls on the river, the big clock strikes as the camera passes it, and the morning comes.
+// A single chime over the London reveal, followed by the sounds of the road.
+import { OPENING_SECONDS } from '../film.js';
 import { clamp, mix } from './numbers.js';
 
 /** scene: see ../film.js. at: the second of that scene. */
 const CUES = [
-  { scene: 'dawn', at: 2.3, name: 'riverboat', volume: .095, dull: 2400, pan: .1 },
-  { scene: 'home', at: .75, name: 'bigben', volume: .14, dull: 3300, pan: -.3 },
+  { scene: 'home', at: .37, name: 'bigben', volume: .105, dull: 3100, pan: -.16 },
 ];
 const WIND = [.17, .33], FAST = [12, 125];              // how strong the wind is, and the speeds of the camera in m/s that belong to it
-const HOME = 3.4;                                      // the second of the last scene in which the camera has reached the Defender, see ../film.js
 const HIGH = [6, 50];                                  // meters above the car where the island begins to sound far away, and where it does completely
 const LANDS = 1.6;                                     // seconds from there until it stands behind the car
 const SKIP = .06;                                      // seconds, and after four times as many nothing is heard any more
@@ -23,7 +22,7 @@ export class Film {
   }
 
   /** What it needs, in the order it is needed. */
-  static get recordings() { return ['wind', 'riverboat', 'bigben']; }
+  static get recordings() { return ['wind', 'bigben']; }
 
   /** In every picture of the film. Whoever stops calling this has ended it. camera: see three.js. */
   show(t, { position: { x, y, z }, matrixWorld: { elements } }, scene) {
@@ -37,10 +36,10 @@ export class Film {
     this.picture = null;
     if (!picture) return last && this.end();
     if (!last) this.begin();
-    const { t, x, y, z } = this.last = picture, speed = t > last?.t ? Math.hypot(x - last.x, y - last.y, z - last.z) / (t - last.t) : 0;
+    const { t, x, y, z } = this.last = picture, speed = last?.scene === picture.scene && t > last.t ? Math.hypot(x - last.x, y - last.y, z - last.z) / (t - last.t) : 0;
     if (picture.scene !== last?.scene) this.from = t;
     this.cues = this.cues.filter(cue => cue.scene !== picture.scene || this.waits(cue, t - this.from));
-    if (picture.scene === 'home' && t - this.from > HOME) this.home ||= t;
+    if (picture.scene === 'home' && t > OPENING_SECONDS - LANDS - .14) this.home ||= t;
     if (this.home) return { car: FAR * (1 - this.landed) };
     return { ear: { ...picture, y: y + OVER }, car: FAR, far: share(y - car.y, HIGH), wind: mix(...WIND, share(speed, FAST)) };
   }

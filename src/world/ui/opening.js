@@ -4,7 +4,8 @@ import { secondsUntil, toldAfter } from './telling.js';
 
 const SLIDES = 1.9;                                    // seconds until the paper slides, as in drawing.css. Before that nobody sees the plan
 const SLOWEST = 1 / 1.8, HURRY = 1 / .9;               // shares of the plan per second at most: so long as the island loads, and once it waits
-const REST = 1.6, QUICK = .9, SWIFT = .65;             // seconds in which the pencil draws the rest of the road when the island is there: for all of it, and at least. Or for everybody who has pressed the button. And where a light has run along the road already
+const REST = 1.6, QUICK = .9, SWIFT = .65;             // seconds in which the pencil draws the rest of the road when the island is there: for all of it, at least, and after the animated drawing
+const REQUESTED = .3;                                  // finish the last lines promptly after a visitor asks to drive
 const FADE = 400;                                      // milliseconds in which the plan gives way, as in drawing.css
 const PEN = 1.1, THINNEST = .85;                       // how wide a line is: in decimeters of the island, and in pixels at least, as in ../look/drawing/sheet.js
 
@@ -29,13 +30,16 @@ export function makeOpening(section, hud, { reduced, clear }) {
   function draw(now) {
     const time = lead.time() / 1000, slid = time === Infinity, live = ready && slid && section.dataset.state === 'live';
     const before = last;
-    if (ready && hud.dataset.wish) lead.hurry();
-    if (reduced || time >= SLIDES) drawn = Math.min(drawn + (now - before) / 1000 * (live ? HURRY : SLOWEST), live ? 1 : aim);
+    const requested = !!hud.dataset.wish;
+    if (requested) lead.hurry();
+    const rate = live ? (requested ? 1 / REQUESTED : HURRY) : SLOWEST;
+    if (reduced || time >= SLIDES) drawn = Math.min(drawn + (now - before) / 1000 * rate, live ? 1 : aim);
     last = now;
     drawing.style.setProperty('--drawn', drawn.toFixed(4));
     if (live && told < 0) told = toldAfter(together());
     if (told >= 0) {
-      share = Math.min(share + (now - before) / 1000 / ('alive' in drawing.dataset ? SWIFT : hud.dataset.wish || reduced ? QUICK : Math.max(QUICK, REST * (1 - told))), 1);
+      const duration = requested ? REQUESTED : 'alive' in drawing.dataset ? SWIFT : reduced ? QUICK : Math.max(QUICK, REST * (1 - told));
+      share = Math.min(share + (now - before) / 1000 / duration, 1);
       for (const hand of hands()) hand.currentTime = 1000 * (lead.long() + secondsUntil(told + (1 - told) * smooth(share)));
     }
     if (share > .8) drawing.dataset.lifts = '';

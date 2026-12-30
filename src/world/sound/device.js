@@ -25,15 +25,25 @@ export const insist = yes => { if (navigator.audioSession) navigator.audioSessio
  * light: half the samples are half the work, and what is missing then are only the highest whispers. Apple's phones are fast enough without, and crackle with it.
  * Whoever pressed Drive before this file had arrived has already opened a sound system inside of that touch, see Hud.astro: Safari insists on it.
  */
-function open(light) {
+function open(light, fallback) {
   const section = document.querySelector('#world'), { voice } = section ?? {};
   if (voice) { section.voice = null; return voice; }
   const wish = { latencyHint: 'balanced', ...light && !apple && { sampleRate: 24000 } };
+  // Opening the hardware synchronously can stall the first camera frame.
+  // Build the graph inside the tap, then connect to the browser's default
+  // output asynchronously where supported. Safari keeps its gesture path.
+  const defer = fallback && !apple && typeof AudioContext.prototype.setSinkId === 'function';
   let context;
-  try { context = new AudioContext(wish); } catch { return new AudioContext(); }
-  if (context.sampleRate <= HIGHEST) return context;
-  context.close();
-  return new AudioContext({ ...wish, sampleRate: 48000 });
+  try { context = new AudioContext(defer ? { ...wish, sinkId: { type: 'none' } } : wish); }
+  catch { return new AudioContext(); }
+  if (context.sampleRate > HIGHEST) {
+    context.close();
+    return new AudioContext({ ...wish, sampleRate: 48000 });
+  }
+  if (defer && context.sinkId?.type === 'none') {
+    Promise.resolve().then(() => context.setSinkId('')).catch(() => fallback(context));
+  }
+  return context;
 }
 
 export class Device {
@@ -42,8 +52,8 @@ export class Device {
    * light: for a weak device. tick(): called a few times a second while it is awake, and when the page is hidden.
    * wrong(): its clock goes wrong, so it cannot keep up or has got other headphones. lost(): nothing helps. Both times somebody has to open another one.
    */
-  constructor({ light, tick, wrong, lost }) {
-    this.context = open(light);
+  constructor({ light, tick, wrong, lost, fallback }) {
+    this.context = open(light, fallback);
     Object.assign(this, { tick, wrong, lost, awake: false, clock: 0, ticked: -STANDS });
     this.context.addEventListener('statechange', this.changed);
     document.addEventListener('visibilitychange', tick);
