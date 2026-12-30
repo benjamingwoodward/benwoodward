@@ -21,8 +21,10 @@ export function makeShaken({ stage }, spray) {
 
   /** The tree as it is painted: its kind, its height and its dress for the season. Only the solid is known, so this looks for the spot where it stands. */
   const plantOf = ({ place, x, z }) => {
-    const { name, spots } = stage.known.find(other => other.name === place), spot = spots.find(({ id, p }) => id.startsWith('tree_') && hypot(p.x - x, p.z - z) < .1);
-    return spot && plantsOf({ name, spots: [spot] }, stage.ground)[0];
+    // Trees added along the drive can have a collision trunk without a planting record.
+    const spots = stage.known.find(other => other.name === place)?.spots;
+    const spot = spots?.find(({ id, p }) => id.startsWith('tree_') && hypot(p.x - x, p.z - z) < .1);
+    return spot && plantsOf({ name: place, spots: [spot] }, stage.ground)[0];
   };
   const loadOf = (kind, row) => {
     const [, , snow] = cell(row, SHARES), bare = kind === 'bare';                         // from 0 to 255

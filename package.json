@@ -17,6 +17,7 @@
     "test:page": "node scripts/verify-page.mjs",
     "test:ambience": "node scripts/verify-ambience.mjs",
     "test:drive": "node scripts/verify-drive.mjs",
+    "test:return": "node --test scripts/verify-return-path.mjs && node scripts/verify-return.mjs",
     "test:voyage": "node scripts/verify-voyage.mjs",
     "test:paint": "node scripts/verify-paint.mjs",
     "test:toys": "node scripts/verify-toys.mjs",

@@ -77,9 +77,10 @@ function bumps(x, z) {
 
 /**
  * ground: from makeGround. road: from makeRoad. surface: (x, z) -> name, from loadSurface.
+ * returnAt(): the point to rescue a driver to during a narrated detour, or null.
  * solids, floors, loose: from collect. solids may also be a finished makeSolids, to share it with the camera.
  */
-export function makeDrive({ ground, road, surface, solids: list = [], floors = [], loose = [] }) {
+export function makeDrive({ ground, road, surface, returnAt = () => null, solids: list = [], floors = [], loose = [] }) {
   const solids = list.near ? list : makeSolids(list, ground), floor = makeFloor({ ground, solids, floors });
 
   // ---------- moods ----------
@@ -580,6 +581,7 @@ export function makeDrive({ ground, road, surface, solids: list = [], floors = [
    * to: a meter of the main road, for whoever does not want to go back to where the car was on a road or lane last.
    */
   function rescue(to = null) {
+    to ??= returnAt();
     const held = !!carry?.where;
     if (held) letGo('freed');                          // whoever holds the car gives it back
     if (carry && !(held && to !== null)) return;       // from out at sea that has already sent it on its way, but to the shore it came from, and somebody may want it elsewhere

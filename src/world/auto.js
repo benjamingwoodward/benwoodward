@@ -20,8 +20,8 @@ const LONGER = 3;                                      // seconds that it stays 
 const NOTHING = { steer: 0, gas: 0, brake: 0, hop: false, horn: false };
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 
-/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. leftAt(): the road meter where the car was on the main road last. reads(id): is somebody still reading what was said on the way to the stop of this chapter? */
-export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock, leftAt, reads }) {
+/** road, drive: see road.js and drive.js. chapters, pace, detour: see ../data/chapters.ts. clock: see clock.js. leftAt(): the road meter where the car was on the main road last. returnAt(): the departure during a narrated detour, or null. reads(id): is somebody still reading what was said on the way to the stop of this chapter? */
+export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clock, leftAt, returnAt = () => null, reads }) {
   const { car } = drive, { on, tell } = makeEvents(), limits = limitsOf(road, paces);
   // On a narrated drive the guide already sets the pace on open roads.
   // Keep the bend and braking limits without imposing the sightseeing cap.
@@ -97,8 +97,9 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
   /** From where the car is, to the end of the road. From a side lane, or from far out, it goes back to where it has left the road: another part of the road may pass close by, high above. */
   function begin() {
     const spot = road.nearest(car.x, car.z, leftAt()), there = road.at(spot.s), isFar = spot.distance > FAR || Math.abs(there.y - car.y) > LEVEL;
-    s = isFar ? leftAt() : spot.s;
-    if (isFar || Math.cos(car.yaw - there.yaw) < 0) drive.rescue(s);
+    const target = returnAt();
+    s = target ?? (isFar ? leftAt() : spot.s);
+    if (target !== null || isFar || Math.cos(car.yaw - there.yaw) < 0) drive.rescue(s);
     phase = 'road'; held = idle = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
     turned = s > exit.at - BEFORE / 2;
     next = chapters.findIndex(chapter => chapter.s > s + 1);

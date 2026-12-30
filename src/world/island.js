@@ -8,6 +8,9 @@ import { makeAuto } from './auto.js';
 import { makeBehind } from './behind.js';
 import { makeChase } from './chase.js';
 import { makeDrive } from './drive.js';
+import { makeReturnGuide } from './return-guide.js';
+import { makeReturnLine } from './return-line.js';
+import { makeReturnPath } from './return-path.js';
 import { makeFilm, TOUR } from './film.js';
 import { glancesAlong } from './glances.js';
 import { makeIndicator } from './indicator.js';
@@ -66,7 +69,8 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t *
 export async function openIsland(canvas, { phone, frugal, lower, calm, clock, spot, play, sound, say = () => {}, talk = null, ...options }) {
   const tour = calm || frugal || spot?.s > START ? null : TOUR;           // no first flight for those who prefer less motion, where memory is short, and for a car that stands somewhere else
   const view = await openView(canvas, createLook, { phone, frugal, base: BASE, spot, tour, ...options }), { stage, look, lamplight } = view, { ground, camera, road, surface } = stage, { info } = ground;
-  const drive = makeDrive({ ground, road, surface, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
+  const returnAt = () => returnGuide.target;
+  const drive = makeDrive({ ground, road, surface, returnAt, ...collect(stage.known.map(({ name, entry }) => ({ name, ...entry }))) }), { car, props, solids } = drive;
   for (const [start, end] of info.bridges) {
     for (let s = start + .25; s < end; s += .5) {
       const { x, y, z, yaw } = road.at(s);
@@ -85,7 +89,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     .filter(lamp => lamp.r === 6 && lamp.size === .15)
     .map(({ p }) => ({ x: p.x, z: p.z, bottom: p.y - .6 }));
   const chase = makeChase(camera, { ground, solids, overhead: stars, road, calm, cards: glancesAlong(road, chapters) }), overview = makeOverview(camera, { calm });
-  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, leftAt: () => at.s, reads: id => island.reads(id) }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
+  const acts = makeActs({ stage, clock, calm }), auto = makeAuto({ road, drive, chapters, pace, detour, clock, returnAt, leftAt: () => at.s, reads: id => island.reads(id) }), views = new Map(chapters.map(({ id, view }) => [id, viewOf(view, { calm })]));
   drive.calm = calm;
   props.seen = chase.sees;
   look.follow?.({ drive, road });
@@ -143,7 +147,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   /* What the sea does with whoever drives into it. Most visitors never leave the road, so it is loaded for the first one who does. */
   let sea = null, seas = null, coast = null;           // coast: around this point everything is painted now
   const wakeSea = () => seas ??= import('./sea/index.js').then(({ makeSea }) => {
-    sea = makeSea({ car, drive, road, ground, solids, look, stage, chase, play, sound, lamplight, calm, put: copies.put, rings: chapters.map(({ s }) => s), last: () => at.s, found: note });
+    sea = makeSea({ car, drive, road, ground, solids, look, stage, chase, play, sound, lamplight, calm, put: copies.put, rings: chapters.map(({ s }) => s), last: () => returnAt() ?? at.s, found: note });
   }).catch(() => {});                                  // without it, a hand brings the car back to the road, see rescue in drive.js
   let place = null, looks = [], looked = 0;            // the chapter that the car is at or comes to, and from where its view looks at it, in a window of which shape
   stage.carModel.pose(car);
@@ -228,7 +232,13 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     if (group) stage.renderer.compile(group, camera, look.scene);
   }
   for (const wall of streetLife.solids) solids.add(wall);
+  const returnGuide = makeReturnGuide({
+    road, car, calm, finish: summit.s,
+    pathfinder: makeReturnPath({ drive, car, road }),
+    line: makeReturnLine({ look, drive, car, calm }),
+  });
   const island = {
+    returnGuide,
     view, stage, look, road, drive, car, chase, overview, auto, camera, behind, life, finds, quality, film, acts, panels, views, parcel,
     /** A direct start opens on the same sunrise without keeping a map frame for the brush. */
     skipOpening() { reveal(false); },
@@ -243,7 +253,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     /** The chapter whose view is in the picture instead of the car, or null. */
     get ring() { return ring; },
     /** Where the car stands, to put it there again later. */
-    get spot() { return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, s: at.s }; },
+    get spot() { return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, s: returnGuide.target ?? at.s }; },
     /** The car is held at the ring of this chapter, { id }, so its view belongs in the picture. Null: not any more. */
     hold(chapter) { held = chapter && chapters.find(({ id }) => id === chapter.id); if (!held) rests = LEAVES; },
     /** The size on the page: { width, height, above, below }, see screen.js. */
@@ -255,6 +265,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
     /** Puts the car shortly before the ring of a chapter, or to road meter s. The camera stays where it is, see fly in chase.js. */
     goTo(chapter, s = Math.max(chapter.s - LANDS, HOME)) {
       held = ring = null; since = 9; rests = 0;
+      returnGuide.reset();
       sea?.rest();
       drive.place(s, LANE);
       cuts = car.cuts; jumped = true;
@@ -275,7 +286,11 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       if (gone.size) stand();
       if (car.cuts !== cuts) { cuts = car.cuts; jumped = true; if (car.line === road) at = { ...at, s: car.s }; }
       at = reel ? { s: reel.s, side: LANE, distance: LANE, on: true } : whereabouts();
-      heard = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;
+      const route = auto.detour ? { ...at, s: Math.min(at.s, detour.at), on: true } : at;
+      // Keep the departure point during the lift back to the route, even
+      // when the visitor has just handed the wheel to the automatic driver.
+      const guiding = clock.reading && !reel && (!auto.active || car.carried && returnGuide.target !== null);
+      heard = returnGuide.track(dt, route, guiding, waits || !!subject || sea?.busy);
       clock.update(waits ? 0 : dt, heard, !reel && !auto.active, !held || (chase.share > THERE || rests > LATE) && (calm || rests > LATE + READS || !island.reads(held.id)));
       // The previous camera may be on the other side of the island.
       // Pose actors near the new stop before the frame's signs are drawn.
@@ -333,7 +348,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
       view.draw(time, dt, borrowed ?? hour(), jumped, lands, ended, { leaps: chase.jumped, haste: borrows ? SLOWLY : 1 });
       jumped = false;
     },
-    stop() { streetLife.dispose(); landscape.dispose(); view.stop(); },
+    stop() { returnGuide.dispose(); streetLife.dispose(); landscape.dispose(); view.stop(); },
   };
   return island;
 }

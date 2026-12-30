@@ -15,6 +15,7 @@ npm run test:page       # checks the finished homepage, and the page for wrong a
 npm run test:route      # checks the packed world, including the original Porvoo grid and both road levels
 npm run test:drive      # drives the whole island by itself, on every road
 npm run test:voyage     # compares both scripts and tests the cameras and player
+npm run test:return     # checks the line back to the story, road crossings and rejoining
 npm run test:finds      # checks the twelve side stops and local passport records
 npm run test:toys       # checks the names of models, sounds and actions used by the island
 npm run test:ambience   # checks all six loops, spatial mixing, seeking and mute
@@ -62,6 +63,8 @@ On the first press of “Start the drive”, the view moves toward the starting 
 ## Watching the story
 
 Choose **Drive the story** to drive through all ten chapters. Holding the accelerator or choosing **Drive for me** takes about 9 minutes 30 seconds. The car picks up speed between towns and slows for bends. If you pull over, Ben finishes the current caption and waits for you. Eight brief camera moves follow the text. Turning, braking or tapping returns the camera to the car. **Explore freely** keeps the original stops and local narration.
+
+Leave the road during **Drive the story** and a gold line leads back to the bend you left. Ben finishes the current caption and waits, even if you cross another part of the route. The line fades when you rejoin. **Drive for me** can also pick up at that bend. The guide stays hidden during films, free exploration and after the summit.
 
 **Full film** takes 9 minutes 30 seconds and **Short film** takes 4 minutes 30 seconds. The addresses `/#world/full` and `/#world/short` select a film on landing. The shorter edit cuts across stretches between towns. The address `/#world/ride` starts automatic driving.
 

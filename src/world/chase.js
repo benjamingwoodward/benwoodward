@@ -76,6 +76,7 @@ export function makeChase(camera, { ground, solids, overhead = [], road, calm = 
   // Everything that moves softly.
   const right = makeSoft(), bottom = makeSoft();       // the covered parts of the picture
   const trail = makeSoft(), height = makeSoft();       // the direction behind the car, and its height
+  const overlook = makeSoft();                        // rise enough to see the first turn of the line over the car
   const onRoad = makeSoft(), lead = makeSoft();        // how much the camera follows the road, and how far it looks into the curve
   const late = makeSoft(), sense = makeSoft(1);        // how far it still has to swing over, and which way along the road the car faces: 1 to the end, -1 to the start
   const share = makeSoft(), gaze = makeSoft(), compose = makeSoft(); // how much the glance counts, and how far the view turns toward the place
@@ -301,7 +302,8 @@ export function makeChase(camera, { ground, solids, overhead = [], road, calm = 
     const { x, z } = car, y = glide(height, car.y - car.lifted, .32) + CHEST, slope = here ? here.rise * trust : 0;
     const near = car.size === 1 ? 1 : mix(.45, 1, car.size);                                             // a small car is seen from nearer by, but it still looks small
     const length = (BOOM + .07 * speed + moves.back.value + moves.far.value * smooth(1, .8, camera.aspect)) * mix(1, 1.12, tall) * near;
-    const high = HEIGHT * mix(1, 1.2, tall) * near - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
+    const guide = calm ? 0 : glide(overlook, wish?.guide ?? 0, .85);
+    const high = (HEIGHT * mix(1, 1.2, tall) + guide * 2.25) * near - CHEST + moves.up.value - slope * BOOM * .5 + orbit.up.value * 5;
     const above = high - duck(car, here, length, y + high) * trust;
     wanted = choose(car, here, { base: ends, yaw: ends + swing, to: ends + turn, length, above, sees: wide });           // while it swings around the car, the view at the end of that counts
     const yaw = base + swing + glide(dodge, wanted, hidden ? .3 : mix(.55, .8, smooth(2, 8, speed))) + orbit.yaw.value;

@@ -86,7 +86,11 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       else {
         // A guided drive and the long film share a clock. Keep the wheel
         // and the road position, even when the reader is waiting for us.
-        const metre = clock.reading ? (island.at.on && island.car.line === island.road ? island.at.s : progress(elapsed)) : undefined;
+        let metre;
+        if (clock.reading) {
+          const { at, car, road, returnGuide } = island;
+          metre = returnGuide.target ?? (at.on && car.line === road ? at.s : progress(elapsed));
+        }
         localStorage.setItem(savedKey, JSON.stringify({ mode, elapsed, metre, duration: film.duration }));
       }
     } catch {}
@@ -189,6 +193,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     captions.reset();
     begin();
     clock.reading = false;
+    island.returnGuide.reset();
     island.drive.storySpeed = null;
     view = null;
     island.auto.stop();
@@ -227,6 +232,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
       hud.beats.clear();
       clock.cinema = mode = null;
       clock.reading = false;
+      island.returnGuide.reset();
       island.drive.storySpeed = null;
       guide.interrupt();
       view = null;
@@ -512,6 +518,7 @@ export function projection({ canvas, clock, hud, screen, sound, listen, calm, be
     cover(on) {
       covered = on;
       if (on) {
+        island?.returnGuide.hide();
         speech.stop();
         save();
       } else reveal();

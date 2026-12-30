@@ -515,7 +515,7 @@ export function makeVisit({ canvas, hud, input, sound, tale, screen, clock, calm
       const fitting = (fits -= dt) > 0;
       if (fitting && air) chase.cut();
       if (fitting || air && !clear) chase.fit();       // under the drawing the island lies exactly where that shows it
-      island.follow(dt, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active || !!reel, air, shot: view?.pose, cut: view?.cut }));
+      island.follow(dt, Object.assign(wish, { right: share(1 - (2 * free.x + free.w) / width), bottom: share(1 - (2 * free.y + free.h) / height), auto: auto.active || !!reel, guide: island.returnGuide.opacity, air, shot: view?.pose, cut: view?.cut }));
       if (inAir()) overview.update(dt, screen, free, clear);
       if (state === 'end' && risen) hud.beside(overview.next);
       if (clear && finished === null && island.look.rise.stands) paint();
