@@ -235,7 +235,7 @@ export async function openIsland(canvas, { phone, frugal, lower, calm, clock, sp
   const returnGuide = makeReturnGuide({
     road, car, calm, finish: summit.s,
     pathfinder: makeReturnPath({ drive, car, road }),
-    line: makeReturnLine({ look, drive, car, calm }),
+    line: makeReturnLine({ look, drive, car, calm, road }),
   });
   const island = {
     returnGuide,

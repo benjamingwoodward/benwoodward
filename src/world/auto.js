@@ -1,6 +1,6 @@
 // "Drive for me": the car drives itself along the whole road, for visitors who would rather look out of the window. It is a calm driver: on the right side of the road,
 // slower in bends, at the pace of the story (see ../data/chapters.ts), and it stands at every ring. And at the billboard it does what the story says: it misses the
-// exit, brakes, backs up and takes it. Whoever touches the controls drives on themselves.
+// exit, brakes, backs up and takes it. During the story a light touch adjusts the lane. A sustained turn or either pedal takes the wheel.
 import { CAR } from './drive.js';
 import { makeEvents } from './events.js';
 import { makeLine } from './road.js';
@@ -8,6 +8,7 @@ import { makeLine } from './road.js';
 const USUAL = 8, SLOWEST = 4.6;                        // m/s: where the story does not say how fast, and in the sharpest bends
 const SIDEWAYS = 3.4, EASES = 1.7, STOPS = 2.6;        // m/s2: in bends, when it slows down for one, and before a ring
 const SETS_OFF = 3.2, GAINS = 1.8, BRISK = 6;          // m/s2: how it gets faster, below so many m/s and above
+const HANDOVER = .2;                                   // seconds of deliberate steering before taking the wheel
 const LEANS = .9;                                      // of the way that it is beside its lane, it aims beyond it
 const LAST = 4;                                        // meters before a ring from which on the car finds its place there by itself, see `stop` in drive.js
 const LOOKS = 6.5;                                     // meters before a ring where the camera sets off to its view: a good two seconds
@@ -33,7 +34,13 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
   let talks = false;                                   // something waits to be said, see `talks` below
   let turned = false, held = 0, astray = false, lure = null;                                            // turned: it has taken the exit in this drive. held: seconds in which it did not get on. lure: see tempt
 
-  const laneAt = (line, at) => { const half = line.width(at) / 2; return line === road && lure ? lure.side : Math.min(half / 2, half - CAR.width / 2 - .35); };
+  let shift = 0, turning = 0;
+  function laneAt(line, at) {
+    if (line === road && lure) return lure.side;
+    const half = line.width(at) / 2, room = half - CAR.width / 2;
+    const usual = Math.min(half / 2, room - .35);
+    return line === road && phase === 'road' ? clamp(usual + shift, .15 - room, room - .15) : usual;
+  }
   /** The wheels for the arc that leads to a point of a line, so many meters ahead, or behind the car. Whoever only looks ahead cuts the bends, so it also leans toward its lane. */
   function steer(line, from, reach) {
     const off = reach > 0 ? clamp(laneAt(line, from) - line.nearest(car.x, car.z, from).side, -1, 1) * LEANS : 0, aim = line.at(from + reach, laneAt(line, from + reach) + off), dx = aim.x - car.x, dz = aim.z - car.z;
@@ -100,7 +107,7 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     const target = returnAt();
     s = target ?? (isFar ? leftAt() : spot.s);
     if (target !== null || isFar || Math.cos(car.yaw - there.yaw) < 0) drive.rescue(s);
-    phase = 'road'; held = idle = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
+    phase = 'road'; shift = turning = held = idle = 0; astray = false; pace = Math.abs(car.speed); slow = 0; drive.stop = null;
     turned = s > exit.at - BEFORE / 2;
     next = chapters.findIndex(chapter => chapter.s > s + 1);
   }
@@ -142,8 +149,19 @@ export function makeAuto({ road, drive, chapters, pace: paces, detour: exit, clo
     tempt(spot) { lure = spot; },
     /** Call it every frame with what the visitor does. Returns what the car should do: the same, or its own idea while it drives. */
     read(dt, hands) {
-      if (active && (Math.abs(hands.steer) > .1 || hands.gas > .1 || hands.brake > .1 || hands.hop)) stop();
       if (!active) return hands;
+      // A nudge biases the point we steer towards. Let that offset settle
+      // gently when the key or stick is released. Pedals always win at once.
+      const shares = clock.reading && !patient && phase === 'road' && !car.carried;
+      const amount = Math.abs(hands.steer);
+      turning = shares && amount > .32 ? turning + dt : 0;
+      const gas = hands.gas > .1 && !(shares && hands.nudge);
+      if (gas || hands.brake > .1 || hands.hop || (shares ? turning >= HANDOVER : amount > .1)) {
+        stop();
+        return hands;
+      }
+      const nudge = shares && amount > .06 ? hands.steer * .96 : 0;
+      shift += (nudge - shift) * (1 - Math.exp(-dt * (nudge ? 11 : 2.6)));
       if (car.carried) return NOTHING;
       held = phase === 'road' && (astray || Math.abs(car.speed) < CRAWLS && (drive.storySpeed ?? USUAL) > .75) ? held + dt : 0;
       if (held > HELD) { held = pace = 0; astray = false; drive.rescue(); return NOTHING; }

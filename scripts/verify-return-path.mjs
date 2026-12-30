@@ -1,6 +1,8 @@
 // node --test scripts/verify-return-path.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Group } from 'three';
+import { makeReturnLine } from '../src/world/return-line.js';
 import { makeReturnGuide } from '../src/world/return-guide.js';
 import { makeReturnPath } from '../src/world/return-path.js';
 import { makeFloor, makeSolids, outline } from '../src/world/solids.js';
@@ -98,6 +100,38 @@ test('On open ground the line leaves along the bonnet and ends in the direction 
   check(path, road.at(0));
   assert.ok(path[1].x > car.x && Math.abs(path[1].z) < .1);
   assert.ok(path.at(-2).z > 0 && Math.abs(path.at(-2).x) < .1);
+});
+
+test('The paint follows the bend beyond the saved metre, even while fading', () => {
+  const look = { scene: new Group() }, floor = { height: (x, z, y) => y };
+  const road = { length: 80, at: s => ({ x: (s - 32) ** 2 / 100, y: 3 + s * .08, z: -s }) };
+  const car = { ...road.at(32), x: -8, yaw: -Math.PI / 2 };
+  const path = Array.from({ length: 17 }, (_, i) => ({ ...car, x: car.x + i / 2 }));
+  const line = makeReturnLine({ look, drive: { floor }, car, road });
+  const { geometry } = look.scene.children[0];
+  const painted = () => {
+    const { position, mark } = geometry.attributes;
+    const indices = geometry.index.array.subarray(0, geometry.drawRange.count);
+    return [...new Set(indices)].filter(i => mark.getX(i) === 0)
+      .map(i => [position.getX(i), position.getY(i), position.getZ(i)]);
+  };
+  const follows = s => {
+    const p = road.at(s);
+    return painted().some(([x, y, z]) => Math.hypot(x - p.x, z - p.z) < .01 && Math.abs(y - p.y) < .2);
+  };
+
+  line.update(path, 1, .02, 32);
+  assert.ok(follows(42) && follows(54), 'The light should follow the grade and curvature of the road');
+  assert.equal(path.length, 17);
+  assert.equal(path.at(-1).z, -32);
+  line.update(path, .5, .05, null);
+  assert.ok(follows(54), 'Rejoining should leave the paint in place during the fade');
+  line.update(Object.assign([...path], { partial: true }), 1, .02, 32);
+  assert.ok(!follows(42) && follows(32), 'An incomplete route must not imply a shortcut to the road');
+  line.update([road.at(78), road.at(79)], 1, .02, 79);
+  assert.ok(follows(80) && painted().every(([, , z]) => z >= -80));
+  line.dispose();
+  assert.equal(look.scene.children.length, 0);
 });
 
 test('Brief excursions, side lanes and a lower deck keep the right bookmark', () => {

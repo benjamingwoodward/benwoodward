@@ -2,7 +2,7 @@
 // returns to this stretch, the reader, chapter rail and bookmark stay here.
 const SHOULDER = 1.2, BACK = .25;                      // clear the verge before leaving, cross it again before returning
 const NEAR = 14.5;                                     // includes the space the rescue hand may need to set the car down
-const WAIT = .48, IN = .34, OUT = .22;                     // let a brief swerve correct itself
+const WAIT = .48, IN = .34, OUT = 1.15;                // skip brief swerves and let the last stroke run ahead as the wheels rejoin
 
 export function makeReturnGuide({ road, car, finish, pathfinder, line, calm }) {
   let last = null, target = null, away = 0, arrived = false;
@@ -49,10 +49,10 @@ export function makeReturnGuide({ road, car, finish, pathfinder, line, calm }) {
           pathfinder.reset();
         }
         if (path.length) {
-          if (arrived || calm || obscured || !dt || opacity <= dt / OUT) hide();
+          if (arrived || calm || obscured || !dt || opacity <= dt / OUT + 1e-6) hide();
           else {
             opacity -= dt / OUT;
-            line.update(path, opacity, dt);
+            line.update(path, opacity, dt, target);
           }
         }
         return at;
@@ -68,7 +68,7 @@ export function makeReturnGuide({ road, car, finish, pathfinder, line, calm }) {
         if (path.length < 2) hide();
         else if (away > WAIT) {
           opacity = calm ? 1 : Math.min(1, opacity + dt / IN);
-          line.update(path, opacity, dt);
+          line.update(path, opacity, dt, target);
         }
       }
       return { ...at, s: target, on: false };

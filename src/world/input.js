@@ -89,7 +89,7 @@ function makeRing() {
  * because a phone has no key for that.
  */
 export function makeInput(element, { ring = true } = {}) {
-  const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false }, listeners = {}, ears = new AbortController();
+  const wishes = { steer: 0, gas: 0, brake: 0, hop: false, horn: false, nudge: false }, listeners = {}, ears = new AbortController();
   const usual = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';                               // what most people use on a device like this one
   const pressed = new Map(), brief = new Set(), waiting = new Set(), fingers = new Map(), pull = { steer: 0, gas: 0, brake: 0, back: false }, pad = { steer: 0, gas: 0, brake: 0, horn: false };
   let presses = 0, seen = 0, horn = false, honk = false, hop = false, paused = false, busy = false, kind = usual;
@@ -347,6 +347,10 @@ export function makeInput(element, { ring = true } = {}) {
       const ahead = between('down', 'up');
       wishes.gas = idle ? 0 : Math.max(ahead, pull.gas, pad.gas, 0);
       wishes.brake = idle ? 0 : Math.max(-ahead, pull.brake, pad.brake, 0);
+      // A sideways drag includes gas. Distinguish a small steering gesture
+      // from a deliberate pedal press for Drive for me.
+      wishes.nudge = !idle && !ahead && pad.gas <= .1 && pull.gas > 0 && pull.gas < .6 &&
+        Math.abs(stick.dx) > 2 * Math.abs(stick.dy);
       const late = performance.now() >= honkAt;
       if (late) { honkAt = Infinity; tell('horn'); }
       wishes.hop = !idle && hop; wishes.horn = !idle && (horn || honk || late || pad.horn);

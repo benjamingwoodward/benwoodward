@@ -157,7 +157,7 @@ export function makeDrive({ ground, road, surface, returnAt = () => null, solids
   const input = { steer: 0, gas: 0, brake: 0, exact: false }, hint = { share: 0, steer: 0, ease: 0, halt: 0, ring: null };     // what the driver wants, and the help they get
   let steer = 0, lock = LOCK, throttle = 0, braking = 0, pause = 0, pushAhead = 0, pushRight = 0, climb = 0, tilt = 0, slip = 0, bump = 0;
   let air = 0, wet = 0, kind = 'dirt', hopWanted = 0, hopAgain = 0, hitAgain = 0, held = 0, heldTo = 0, outward = 0, leaves = 0, owed = 0, help = .8, calm = false;
-  let storySpeed = null;
+  let storySpeed = null, recentTurn = 0;
   let rings = [], places = [], stop = null, line = road, spot = { s: 0, side: 0, distance: 0 }, home = { line: road, s: 0 }, carry = null, thrown = false, soaked = 0, stuck = 0;
   let flip = null, wants = 0, anew = false;            // the car turns over in the air; for how long somebody has pressed a pedal although a toy holds the car; and have they let go of it since then
   const tail = { x: 0, z: 0 }, circle = { x: 0, z: 0, time: 0 };
@@ -278,7 +278,7 @@ export function makeDrive({ ground, road, surface, returnAt = () => null, solids
     heldTo = turned;
     hint.share = hint.ease = hint.halt = 0;
     hint.ring = null;
-    if (!help || input.exact) { leaves = 1; forks.forget(); return; }
+    if (!help || input.exact) { recentTurn = 0; leaves = 1; forks.forget(); return; }
 
     // Everything seen in the direction the car goes along the road: how far right of the middle it is, and how far to the left it points.
     const half = line.width(spot.s) / 2, off = wrap(now.yaw + (back ? Math.PI : 0) - line.at(spot.s).yaw), way = Math.abs(off) > Math.PI / 2 ? -1 : 1;
@@ -304,20 +304,23 @@ export function makeDrive({ ground, road, surface, returnAt = () => null, solids
 
     // Steer at a point ahead in the lane, in reverse gear with the rear axle, because that goes first. If it takes a sharper curve than the tires can do,
     // slow down too.
-    // Carrying the offset of each bend into the next slowly pushes a driver
-    // holding only the accelerator onto the verge. Ease towards the middle
-    // during the story, leaving the choice of lane to anyone steering.
+    // Recenter between bends so a driver holding just the accelerator
+    // stays on the road. Ease that pull briefly after a correction.
+    const sharing = storySpeed !== null && line === road && !fork && !back;
+    const pressure = sharing ? smooth(.04, .72, Math.abs(steers)) : 0;
+    recentTurn += (pressure - recentTurn) * toward(pressure ? 11 : 1.8);
     const center = storySpeed !== null && line === road && !turned && !fork;
-    const keeps = mix(aside, center ? 0 : (line.right ?? aside), .5);
+    const keeps = mix(aside, center ? 0 : (line.right ?? aside), center && sharing ? .5 - .22 * recentTurn : .5);
     const reach = REACH.near + v * REACH.far, room = Math.max(half - made.width / 2 - .25, 0), axle = back ? made.base / 2 : 0, over = reach - toFork;
     const goal = over > 0 ? fork.lane.at(fork.end + fork.into * over) : line.at(spot.s + way * reach, way * clamp(keeps + steers * reach * .22, -room, room)), dx = goal.x - now.x + nose.x * axle, dz = goal.z - now.z + nose.z * axle;
     const wanted = Math.atan(2 * made.base * (dx * right.x + dz * right.z) / (dx * dx + dz * dz));
     const most = Math.atan(made.base * under.grip * .85 / Math.max(v * v, 9));
     hint.steer = clamp(wanted, -most, most);
     hint.ease = trust * help * Math.max(smooth(-.4, 1.6, v - pace), smooth(1, 1.8, Math.abs(wanted) / most));
-    // At the faster story pace a sustained turn can cross the lane before
-    // the normal outward timer sees it. Hand steering back as the key is held.
-    const override = storySpeed !== null && !fork ? smooth(.28, .9, held) * smooth(.3, .75, Math.abs(steers)) : 0;
+    // A light touch steers right away. A sustained turn progressively
+    // releases the wheel, leaving chosen forks and reversing alone.
+    const override = sharing ? pressure * mix(.11, 1, smooth(.20, .86, held)) :
+      storySpeed !== null && !fork ? smooth(.28, .9, held) * smooth(.3, .75, Math.abs(steers)) : 0;
     hint.share = trust * Math.min(help * 1.5, 1) * (1 - leaves) * (1 - override);
 
     // Who lets go where there is something to read wants to stay. The car comes to rest before the end of that place.
@@ -718,7 +721,7 @@ export function makeDrive({ ground, road, surface, returnAt = () => null, solids
     }
     Object.assign(now, { x, y: from, z, yaw, pitch: 0, roll: 0 });
     for (const key in speed) speed[key] = 0;
-    steer = throttle = braking = pause = pushAhead = pushRight = climb = tilt = slip = bump = air = wet = soaked = stuck = held = outward = leaves = 0;
+    steer = throttle = braking = pause = pushAhead = pushRight = climb = tilt = slip = bump = air = wet = soaked = stuck = held = outward = leaves = recentTurn = 0;
     carry = null;
     aim();
     feet4.forEach((w, i) => { feetBefore[i] = tread(x + right.x * w.x - nose.x * w.z, z + right.z * w.x - nose.z * w.z, from + .3); now.travel[i] = 0; });

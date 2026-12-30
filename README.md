@@ -64,7 +64,9 @@ On the first press of “Start the drive”, the view moves toward the starting 
 
 Choose **Drive the story** to drive through all ten chapters. Holding the accelerator or choosing **Drive for me** takes about 9 minutes 30 seconds. The car picks up speed between towns and slows for bends. If you pull over, Ben finishes the current caption and waits for you. Eight brief camera moves follow the text. Turning, braking or tapping returns the camera to the car. **Explore freely** keeps the original stops and local narration.
 
-Leave the road during **Drive the story** and a gold line leads back to the bend you left. Ben finishes the current caption and waits, even if you cross another part of the route. The line fades when you rejoin. **Drive for me** can also pick up at that bend. The guide stays hidden during films, free exploration and after the summit.
+During the narrated drive, you can steer a little and let the car ease back into its lane. With **Drive for me** on, tap a left or right arrow or make a small sideways drag to adjust your position. Hold a turn or press either pedal to take the wheel.
+
+If you leave the road, follow the gold line through the open circle and keep driving. The arrows follow the road for another 22 meters and fade ahead of you. Ben finishes the current caption and waits for you to rejoin the stretch you left, even if you cross another part of the route. **Drive for me** can also pick up there. The guide stays hidden during films, free exploration and after the summit.
 
 **Full film** takes 9 minutes 30 seconds and **Short film** takes 4 minutes 30 seconds. The addresses `/#world/full` and `/#world/short` select a film on landing. The shorter edit cuts across stretches between towns. The address `/#world/ride` starts automatic driving.
 

@@ -66,7 +66,7 @@ async function drive({ page, ask, pass }, bend) {
   assert.ok((first.x - next.x) * Math.sin(away.yaw) + (first.z - next.z) * Math.cos(away.yaw) > 0,
     'Even with the road behind the car the first turn starts in front');
   assert.ok(Math.hypot(last.x - goal.x, last.z - goal.z, last.y - goal.y) < .6,
-    'The line should finish on the original stretch of road');
+    'The return route should still target the original stretch of road');
 
   if (bend) {
     assert.ok(away.actual > s + 50 && !away.on, 'This crossing must put the wheels on a later bend');
@@ -92,7 +92,13 @@ async function drive({ page, ask, pass }, bend) {
   const home = await state();
   assert.ok(home.reading && home.on && Math.abs(home.actual - s) < 1);
   assert.equal(home.cuts, start.cuts, 'The car should drive there and back without being moved');
-  assert.ok(!home.visible && home.target === null);
+  assert.equal(home.target, null, 'The story should resume as soon as the car rejoins the road');
+  if (bend) assert.ok(!home.visible, 'Reduced motion should clear the guide immediately');
+  else {
+    assert.ok(home.visible && home.opacity < 1, 'The last stroke should continue ahead after the merge');
+    await run(.45);
+    assert.ok(!(await state()).visible, 'The stroke should fade without waiting for the car to stop');
+  }
 
   // Free exploration remains free, even in precisely the same spot.
   await ask(({ visit }) => visit.movie.leave());
@@ -105,6 +111,65 @@ async function drive({ page, ask, pass }, bend) {
 
 check('Driving off the verge and reversing back', {}, session => drive(session, false));
 check('Crossing the wrong bend and opening the map', { kind: 'phone', calm: true }, session => drive(session, true));
+
+check('Drive for me shares the lane until a sustained turn or a pedal press', {}, async ({ page, ask, pass }) => {
+  const run = seconds => pass(seconds, { dt: 1 / 60, blind: true });
+  const active = () => ask(({ island }) => island.auto.active);
+  const steer = async seconds => {
+    await page.keyboard.down('ArrowLeft');
+    await run(seconds);
+    await page.keyboard.up('ArrowLeft');
+  };
+  await ask(({ visit, island }) => {
+    visit.movie.takeWheel();
+    island.auto.start();
+  });
+  await run(4);
+  assert.ok(await active());
+  const side = () => ask(({ island }) => island.car.side);
+  const lane = await side();
+  await steer(.15);
+  await run(.65);
+  assert.ok(await active(), 'A tap should leave Drive for me on');
+  assert.ok(await side() < lane - .1, 'The tap should actually steer the car');
+  await run(2);
+  assert.ok(Math.abs(await side() - lane) < .25, 'The car should settle back into its lane');
+  await steer(.3);
+  assert.ok(!(await active()), 'Holding a turn should hand over the wheel');
+  for (const pedal of ['ArrowDown', 'ArrowUp']) {
+    await ask(({ island }) => island.auto.start());
+    assert.ok(await active());
+    await page.keyboard.down(pedal);
+    await run(1 / 60);
+    await page.keyboard.up(pedal);
+    assert.ok(!(await active()), 'Either pedal should take over on the first frame');
+  }
+});
+
+check('A short sideways swipe can steer without cancelling Drive for me', { kind: 'phone' }, async ({ page, ask, pass }) => {
+  await ask(({ visit }) => visit.movie.takeWheel());
+  await page.locator('[data-tell=wheel]').evaluate(el => el.click());
+  const run = seconds => pass(seconds, { dt: 1 / 60, blind: true });
+  await run(4);
+  const active = () => ask(({ island }) => island.auto.active);
+  const touch = await page.context().newCDPSession(page);
+  const slide = async (dx, dy, duration) => {
+    const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('touchStart', { x: 190, y: 400 });
+    await send('touchMove', { x: 190 + dx, y: 400 + dy });
+    await run(duration);
+    await send('touchEnd');
+    await run(.05);
+  };
+  assert.ok(await active());
+  const lane = await ask(({ island }) => island.car.side);
+  await slide(-30, -4, .15);
+  await run(.6);
+  assert.ok(await active());
+  assert.ok(await ask(({ island }) => island.car.side) < lane - .1);
+  await slide(0, -30, .05);
+  assert.ok(!(await active()), 'A forward pull should take over immediately');
+});
 
 check('Bumping a tree outside the named places leaves a route back', { calm: true }, async ({ page, ask, pass }) => {
   await ask(({ island, visit }) => {
