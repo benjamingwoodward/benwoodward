@@ -12,7 +12,7 @@
     background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 5%, transparent) 49%, color-mix(in srgb, var(--ink) 16%, transparent) 49.5% 50.5%, color-mix(in srgb, var(--ink) 3%, transparent) 51%, transparent); }
   .leaf { --begins: var(--edge); --ends: var(--side); position: relative; grid-row: 1; padding: var(--top) var(--ends) 0 var(--begins); overflow: hidden auto; scrollbar-width: none; }
   .leaf.right { --begins: var(--side); --ends: var(--edge); }
-  .leaf header { min-height: var(--head); p { margin-bottom: .5em; font: 400 max(12px, var(--unit) * .84)/1.25 var(--ui-font); color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: .055em; text-transform: uppercase; } h2 { font: 300 min(2.75 * var(--unit), 3.4vw)/1.14 var(--serif); letter-spacing: -.02em; text-wrap: balance; } }
+  .leaf header { min-height: var(--head); p { margin-bottom: .5em; font: 400 max(12px, var(--unit) * .84)/1.25 var(--ui-font); color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: .055em; text-transform: uppercase; } h2 { font: 400 min(2.75 * var(--unit), 3.4vw)/1.14 var(--ui-font); letter-spacing: -.02em; text-wrap: balance; } }
   .leaf header.blank { visibility: hidden; }
   .stage { position: relative; width: calc(600 * var(--k)); height: calc(560 * var(--k)); margin: 0 auto 0 0; }
   .leaf p.small { font: var(--caption); color: var(--ink-dim); }
@@ -30,7 +30,7 @@
     svg { width: 100%; height: 100%; fill: var(--ink); stroke: none; }
     &::after { content: ""; position: absolute; left: 0; right: 0; bottom: 22%; height: 1px; background: var(--hairline); } }
   .below { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: 8px; margin-top: -12px; .word { min-height: 44px; } }
-  .issue-note { max-width: 22em; margin-top: min(5vh, 52px); color: var(--ink-soft); font: 400 calc(1.24 * var(--unit))/1.38 var(--serif); letter-spacing: -.015em; }
+  .issue-note { max-width: 22em; margin-top: min(5vh, 52px); color: var(--ink-soft); font: 400 calc(1.24 * var(--unit))/1.38 var(--ui-font); letter-spacing: -.015em; }
   .seal { stroke-linejoin: round; stroke-linecap: round; .shape { fill: #f9f7f5; } }
   .crest { margin: auto 0 0; padding-block: 12px; display: flex; align-items: center; gap: var(--unit); color: var(--blue);
     svg { width: min(162px, 180 * var(--k)); height: auto; transform: rotate(-11deg); } }
@@ -72,7 +72,7 @@
     svg { width: 1.26em; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.7; }
   }
   .passport > .disc { grid-area: 2 / 2; align-self: end; margin: 0 calc(var(--edge) - .25 * var(--unit)) calc(var(--under) + .875 * var(--unit)) 0; }
-  .cover { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; display: grid; place-content: center; justify-items: center; background: linear-gradient(var(--blue-deep), var(--blue) 60%); color: var(--white); font: 300 calc(3.25 * var(--unit))/1 var(--serif); letter-spacing: -.02em; transition: opacity .28s, transform .28s ease-in;
+  .cover { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; display: grid; place-content: center; justify-items: center; background: linear-gradient(var(--blue-deep), var(--blue) 60%); color: var(--white); font: 400 calc(3.25 * var(--unit))/1 var(--ui-font); letter-spacing: -.02em; transition: opacity .28s, transform .28s ease-in;
     .seal { width: min(50vw, 53vh, 5em); margin-bottom: .45em; color: #f8dd9f; .shape { fill: #123069; } }
     &.opens { opacity: 0; transform: translateX(-24px); } }
   [data-beyond] & .cover { box-shadow: 0 var(--beyond-end) var(--blue), 0 calc(-1 * var(--beyond-top)) var(--blue-deep); }

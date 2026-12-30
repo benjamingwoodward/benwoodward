@@ -1,4 +1,4 @@
-// How high the land is under each point of the plan. In the opening the island rises from the paper with it for a moment, see world/ui/alive/island.js.
+// How high the land is under each point of the plan. The opening uses these heights until the relief flattens into the map in world/ui/alive/survey.js.
 import ground from "../data/island-ground.json";
 import { AWAY, VIEWS, eyeOf } from "../world/ui/air.js";
 import type { View } from "./lines";

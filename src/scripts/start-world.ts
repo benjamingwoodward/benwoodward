@@ -126,7 +126,7 @@ if (!able || falls > 1) {
   else {
     if (quiet || slow || falls) {
       section.dataset.state = "ask";
-      section.querySelector<HTMLElement & { lead: { wait(): void } }>(".drawing")!.lead.wait();          // the first sheet stays until then, see Lead.astro
+      section.querySelector<HTMLElement & { lead: { wait(): void } }>(".drawing")!.lead.wait();          // the static plan stays until then, see Lead.astro
     }
     // Whoever came for the story never downloads the island, unless they turn the page over.
     const seen = new IntersectionObserver(entries => {

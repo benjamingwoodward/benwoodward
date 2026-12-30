@@ -59,7 +59,7 @@ const turned = (page, side, hash) => within(`Turning to the ${side}`, (async () 
   const deaf = () => page.evaluate(() => performance.now() < document.querySelector("#world").deaf);
   while (await sides(page) !== side || new URL(page.url()).hash !== hash || await deaf()) await page.waitForTimeout(50);
 })());
-/** Whether the painting of the island (.poster) or the child's drawing (.sketch) can really be seen: the middle of the first screen looks different without it. */
+/** Whether the painting of the island (.poster) or the static blueprint (.plan) can really be seen: the middle of the first screen looks different without it. */
 async function shows(page, picture) {
   const part = page.locator(`#world ${picture}`), image = part.locator("img");
   if (await image.count()) await within("Loading the picture of the island", image.evaluate(image => image.decode()));
@@ -131,7 +131,7 @@ await check("Without JavaScript the whole story can be read", async () => {
   assert.deepEqual(await page.locator("h1").allInnerTexts(), [name]);
   assert.ok(await page.locator("h1").isVisible());
   assert.equal(await sides(page), "island and story");
-  assert.ok(await shows(page, ".sketch"), "the drawing is shown");
+  assert.ok(await shows(page, ".drawing .plan"), "the blueprint is shown");
   assert.ok(await readIt(page).isVisible());
   for (const text of minute) assert.ok(oneLine(await page.locator("#story .intro").innerText()).includes(text.replace(/\[([^\]]+)\]\(#\w+\)/g, "$1")), text);
   for (const { name, ages, chapters } of parts) {
@@ -702,12 +702,22 @@ await check("The opening comes to its end, and its road lies on its plan in wind
     const { page, close } = await open({ loads: true, viewport: { width: 768, height: 1024 }, prepare: old ? "delete window.OffscreenCanvas" : undefined, before: old ? context => context.route(/\/$|\.css$/, older) : undefined }), wrong = [];
     assert.equal(await page.locator("#world .drawing[data-alive]").count(), old ? 0 : 1, "old browsers get the pencil, the others the drawing that comes alive");
     await page.locator("#world .drawing[data-slid]").waitFor({ state: "attached" });
+    assert.equal(await page.locator("#world .drawing").getAttribute("data-alive"), old ? null : "over", "the worker finishes without falling back");
+    assert.equal(await page.locator("#world .drawing canvas").count(), 0, "the opening canvas is released even while the island is still loading");
+    if (old) assert.equal(await page.locator("#world .drawing").evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue("--lead"))), 0, "the pencil starts immediately without a worker");
     for (const [width, height] of [[768, 1024], [1000, 1100], [390, 844], [844, 390], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(200);
       const off = await page.evaluate(() => {
         const [plans, roads] = [".draft", ".route"].map(css => [...document.querySelectorAll(`#world .drawing ${css}`)].filter(part => part.getBoundingClientRect().width)), [[plan], [road]] = [plans, roads];
         if (plans.length !== 1 || roads.length !== 1) return `${plans.length} plans and ${roads.length} roads`;
+        if (road.closest("[data-alive]")) {
+          if (road.querySelector(".spot").checkVisibility({ opacityProperty: true, visibilityProperty: true })) return "the pencil restarted after the pullback";
+          for (const part of road.querySelectorAll(".part, .part svg")) {
+            const move = getComputedStyle(part).transform;
+            if (move !== "none" && !new DOMMatrixReadOnly(move).isIdentity) return "a traced section of the road is still clipped";
+          }
+        }
         const { width, height } = plan.viewBox.baseVal, here = plan.getBoundingClientRect(), way = road.getBoundingClientRect(), scale = Math.min(here.width / width, here.height / height);
         return Math.round(Math.max(Math.abs(way.width - width * scale), Math.abs(way.height - height * scale), Math.abs(way.x + way.width / 2 - here.x - here.width / 2), Math.abs(way.y + way.height / 2 - here.y - here.height / 2)));
       });

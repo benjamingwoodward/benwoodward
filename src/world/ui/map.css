@@ -32,7 +32,7 @@
     padding-top: max(12px, 3vh);
     color: var(--blue-deep);
     div { margin-right: auto; }
-    h2 { font: 400 clamp(24px, 2.1vw, 36px)/1.18 var(--serif); letter-spacing: -.037em; margin: 0; }
+    h2 { font: 400 clamp(24px, 2.1vw, 36px)/1.18 var(--ui-font); letter-spacing: -.037em; margin: 0; }
     p { color: var(--ink-dim); font-size: max(12px, .84em); margin: .4em 0 0; font-variant-numeric: tabular-nums; }
     p span { padding: 0 .24em; }
     button {
@@ -200,7 +200,7 @@
   &[data-map] .slot { visibility: hidden; }
 
   @media (min-width: 62rem) {
-    .chart-title { font: 400 1.04em/1.2 var(--serif); }
+    .chart-title { font: 400 1.04em/1.2 var(--ui-font); }
     .chart .tale a small { font: 400 max(12px, .76em)/1.18 var(--ui-font); }
   }
   @container (max-width: 62em), (orientation: portrait) {

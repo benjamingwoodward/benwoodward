@@ -1,13 +1,13 @@
 /* The words beside the road: one line at a time, in the lower left corner, just above the line of time. When they come and go: ui/beats.js. */
 .hud {
-  .caption-stack { position: absolute; left: var(--edge); bottom: calc(var(--under) + 8 * var(--unit)); width: min(36.25 * var(--unit), max(50%, 100% - 2 * var(--edge) - 16.5 * var(--unit))); font: 300 calc(1.625 * var(--unit))/calc(2.25 * var(--unit)) var(--serif); letter-spacing: -.005em; text-wrap: pretty; }
+  .caption-stack { position: absolute; left: var(--edge); bottom: calc(var(--under) + 8 * var(--unit)); width: min(36.25 * var(--unit), max(50%, 100% - 2 * var(--edge) - 16.5 * var(--unit))); font: 400 calc(1.625 * var(--unit))/calc(2.25 * var(--unit)) var(--ui-font); letter-spacing: -.005em; text-wrap: pretty; }
   .beat { position: relative; margin: 0; font: inherit;
     opacity: 0; transform: translateY(6px); transition: opacity .3s, transform 0s .3s;
     &.on { opacity: 1; transform: none; transition: opacity .45s cubic-bezier(.2, .7, .2, 1), transform .45s cubic-bezier(.2, .7, .2, 1); }
     &[data-kind="big"] { font-size: calc(3.625 * var(--unit)); line-height: calc(4.125 * var(--unit)); letter-spacing: -.015em; }
     &[data-kind="title"] { font-size: calc(2.75 * var(--unit)); line-height: calc(3.25 * var(--unit)); letter-spacing: -.015em; }
   }
-  .beat .years { margin-left: .3em; font: 400 var(--unit)/1 var(--serif); letter-spacing: 0; white-space: nowrap; color: var(--white-soft); &:empty { display: none; } }
+  .beat .years { margin-left: .3em; font: 400 var(--unit)/1 var(--ui-font); letter-spacing: 0; white-space: nowrap; color: var(--white-soft); &:empty { display: none; } }
   &:not([data-state="fly"], [data-state="drive"]) .beat, &[data-map] .beat { opacity: 0; transition: opacity .3s; }
 
   @media (orientation: portrait) and (max-width: 62rem) {

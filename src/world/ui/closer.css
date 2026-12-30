@@ -2,7 +2,7 @@
 .hud {
   .closer { --side: calc(3.5 * var(--unit)); --top: calc(3.75 * var(--unit)); --head: calc(8 * var(--unit)); --row: calc(7.5 * var(--unit) + var(--under));
     display: grid; grid-template: var(--head) minmax(0, 1fr) var(--row) / minmax(0, 1fr) minmax(0, 1fr) auto; padding-top: var(--top); overflow: clip; @supports not (overflow: clip) { overflow: hidden; } [data-beyond] & { overflow: visible; }
-    header { grid-area: 1 / 1; padding: 0 var(--side) 0 var(--edge); p { font: var(--reading); color: var(--ink-dim); } h2 { font: 300 min(2.75 * var(--unit), 4.1vw)/1.14 var(--serif); letter-spacing: -.02em; white-space: nowrap; } } }
+    header { grid-area: 1 / 1; padding: 0 var(--side) 0 var(--edge); p { font: var(--reading); color: var(--ink-dim); } h2 { font: 400 min(2.75 * var(--unit), 4.1vw)/1.14 var(--ui-font); letter-spacing: -.02em; white-space: nowrap; } } }
   .spread { grid-area: 1 / 1 / 3 / 4; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); touch-action: pan-y; }
 
   /* ---- the picture. --shape: how wide it is for its height ---- */
@@ -27,10 +27,10 @@
 
   /* ---- the words ---- */
   .telling { grid-area: 1 / 1; padding: var(--head) var(--side) 0 var(--edge); max-width: calc(36 * var(--unit) + var(--edge));
-    > p { font: 300 calc(1.625 * var(--unit))/calc(2.375 * var(--unit)) var(--serif); letter-spacing: -.008em; text-wrap: pretty; color: var(--ink); }
+    > p { font: 400 calc(1.625 * var(--unit))/calc(2.375 * var(--unit)) var(--ui-font); letter-spacing: -.008em; text-wrap: pretty; color: var(--ink); }
     > p + dl { margin-top: calc(2 * var(--unit)); }
     dl > div { display: flex; align-items: baseline; } dl > div + div { margin-top: calc(.625 * var(--unit)); }
-    dt { flex: none; min-width: calc(8.5 * var(--unit)); padding-right: var(--unit); font: 300 calc(2.5 * var(--unit))/1.2 var(--serif); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+    dt { flex: none; min-width: calc(8.5 * var(--unit)); padding-right: var(--unit); font: 400 calc(2.5 * var(--unit))/1.2 var(--ui-font); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
     dd { margin: 0; font: var(--reading); color: var(--ink-dim); text-wrap: balance; }
     > .word { margin-top: calc(1 * var(--unit)); } }
   .shown[hidden] { display: none; }          /* a photo that did not load leaves the words alone */

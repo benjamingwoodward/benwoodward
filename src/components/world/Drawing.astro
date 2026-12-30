@@ -1,12 +1,9 @@
 ---
-// What the visitor looks at while the island is loading: one long strip of blue paper. On its first sheet is a drawing that Ben made as a child, on the next one the plan
-// of the island draws itself, line by line. A pencil line leads from one to the other. The island looks the same as its plan when it takes its place.
-// There is one plan for wide screens and one for upright ones, with what lies on the ground: everything else rises from it when the island itself is there (world/look/drawing/rise.js). Style: ui/drawing.css, motion: Lead.astro and ui/opening.js.
+// The loading animation and the driving camera share one plan for each orientation.
 import Lead from "./Lead.astro";
 import Road from "./Road.astro";
-import Sketch from "./Sketch.astro";
 import island from "../../data/island-plan.json";
-import { boxOf, numbers, strokes, type Line, type View } from "../../lib/lines";
+import { boxOf, strokes, type Line, type View } from "../../lib/lines";
 import { reliefOf } from "../../lib/relief";
 import { VIEWS } from "../../world/ui/air.js";
 
@@ -16,25 +13,19 @@ const views = (Object.keys(VIEWS) as View[]).map(view => {
   const { ground, lines } = island[view], all = lines as Line[];
   return { view, ground, box: boxOf(view), lines: strokes(all.filter(([part]) => !written.includes(part))), notes: strokes(all.filter(([part]) => written.includes(part))) };
 });
-/** Where the road begins, see Lead.astro. */
-const startOf = (view: View): [number, number, number] => {
-  const { wide, high } = VIEWS[view], [x, y] = numbers(island[view].map.way);
-  return [+(x / wide / 10 + 0.5).toFixed(4), +(y / high / 10 + 0.5).toFixed(4), wide];
-};
 ---
 {/* the plan for phones comes first, because it is the one that has to be there soon */}
 <div class="drawing" aria-hidden="true">
 <script is:inline>
-  // Can the first drawing come alive here, see Lead.astro? Then nobody sees it lie flat before that. Whoever is asked first keeps the sheet as it is, see scripts/start-world.ts.
+  // Use the static plan on low-data devices and for visitors who prefer reduced motion.
   (function (drawing, world) {
     var line = navigator.connection || {}, falls = 0;
     try { falls = +sessionStorage.getItem("island-falls"); } catch (error) { /* private windows may forbid it */ }
-    if (window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen && world.getAttribute("data-state") !== "off" && !falls && !line.saveData && !/[23]g/.test(line.effectiveType)
+    if (Element.prototype.animate && window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen && world.getAttribute("data-state") !== "off" && !falls && !line.saveData && !/[23]g/.test(line.effectiveType)
       && !matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)").matches) drawing.setAttribute("data-alive", "");
   })(document.currentScript.parentNode, document.getElementById("world"));
 </script>
 <div class="paper">
-  <Sketch />
   <div class="plan"><Road />{[...views].reverse().map(({ view, box, ground, lines, notes }) => (
     <svg class={`draft ${view}`} viewBox={box} data-relief={reliefOf(view)}>
       <path class="island-land" d={ground} />
@@ -42,5 +33,5 @@ const startOf = (view: View): [number, number, number] => {
       {notes.length > 0 && <g class="island-lines">{notes.map(line => <path class={line.part} d={line.d} style={styleOf(line)} />)}</g>}
     </svg>
   ))}</div>
-  <Lead starts={{ wide: startOf("wide"), tall: startOf("tall") }} />
+  <Lead />
 </div></div>

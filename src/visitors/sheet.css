@@ -37,14 +37,14 @@ html[data-nobody] .below { display: none; }
 /* whoever reads the story stands on the road as a ring */
 .mark-here[data-still] i { background: var(--plan); border: 2px solid var(--mark); }
 .mark-here > span { position: absolute; bottom: calc(22px + .75rem); left: calc(22px + .875rem); width: max-content; max-width: var(--room); text-align: left; text-wrap: balance; text-shadow: 0 0 .25em var(--blue-deep), 0 0 .25em var(--blue-deep), 0 0 .5em var(--blue-deep), 0 0 .75em var(--blue-deep), 0 0 1em var(--blue-deep); }
-.mark-here b { display: block; font: 300 1.5rem/1.75rem var(--serif); }
+.mark-here b { display: block; font: 400 1.5rem/1.75rem var(--ui-font); }
 .mark-here[data-left] > span { right: calc(22px + .875rem); left: auto; text-align: right; }
 @keyframes ring { from { transform: scale(1); } to { transform: scale(4); opacity: 0; } }
 
 /* ---- the words over it ---- */
 .sheet .to-island { position: absolute; top: .75rem; left: var(--edge); }
 .telling { grid-area: 2 / 1; align-self: end; }
-.telling .saying { max-width: 54rem; font: 300 clamp(1.625rem, 2.36vw, 2.25rem)/1.42 var(--serif); letter-spacing: -.008em; text-wrap: pretty; }
+.telling .saying { max-width: 54rem; font: 400 clamp(1.625rem, 2.36vw, 2.25rem)/1.42 var(--ui-font); letter-spacing: -.008em; text-wrap: pretty; }
 .telling .dim { color: var(--white-dim); }
 .sheet .disc { grid-area: 2 / 2; align-self: end; margin-right: -.25rem; }
 /* words inside a sentence that can be pressed */
@@ -81,7 +81,7 @@ html[data-over] { overflow: hidden; }
 .sheet[data-one]::before { grid-area: 2 / 1 / -1 / -1; top: -9rem; right: calc(-1 * var(--edge)); bottom: -.75rem; left: calc(-1 * var(--edge)); height: auto; background: linear-gradient(transparent, color-mix(in srgb, var(--plan) 34%, transparent) 4.5rem, color-mix(in srgb, var(--plan) 82%, transparent) 11rem, var(--plan) 18rem); }
 .sheet[data-one] .mark-here:not([data-open]) { display: none; }
 /* the words stand at the foot of the row, like those about everybody: the facts beside them can be long, and at the top the words would lie on the drive */
-.telling h2 { font: 300 2.125rem/2.75rem var(--serif); letter-spacing: -.01em; outline: none; }
+.telling h2 { font: 400 2.125rem/2.75rem var(--ui-font); letter-spacing: -.01em; outline: none; }
 .telling .caption { font: var(--caption); color: var(--white-dim); }
 .telling .story { margin-top: .625rem; font: var(--reading); color: var(--white-soft); text-wrap: pretty; }
 .facts:empty { display: none; }

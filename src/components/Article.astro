@@ -158,8 +158,8 @@ const numerals = ["I", "II", "III"];
   #album :global(li) { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; padding: 2.5rem calc(var(--side) + var(--column) + 1.5rem) 2.5rem 0; scroll-snap-align: center; }
   /* As high or as wide as there is room, but never larger than the file. The script knows both: --file, and in --shape width : height. */
   #album :global(img) { flex: none; width: min(var(--file), 100vw - 6rem - var(--side) - var(--column), (var(--window) - 5rem) * var(--shape)); max-width: none; background-size: 100% 100%; }
-  #album :global(.told) { position: absolute; right: var(--side); bottom: 5.875rem; width: var(--column); font: 300 1.875rem/2.375rem var(--serif); letter-spacing: -.01em; text-wrap: balance; }
-  #album :global(small) { display: block; font: 400 1.0625rem/1.6875rem var(--serif); letter-spacing: 0; color: var(--white-dim); }
+  #album :global(.told) { position: absolute; right: var(--side); bottom: 5.875rem; width: var(--column); font: 400 1.875rem/2.375rem var(--ui-font); letter-spacing: -.01em; text-wrap: balance; }
+  #album :global(small) { display: block; font: 400 1.0625rem/1.6875rem var(--ui-font); letter-spacing: 0; color: var(--white-dim); }
   .turns { position: absolute; right: var(--side); bottom: 2rem; width: var(--column); }
   .turns button { transition: opacity var(--quick); }
   .turns [aria-disabled="true"] { opacity: .4; cursor: default; }

@@ -9,8 +9,6 @@ import VisitCounter from "../components/VisitCounter.astro";
 import World from "../components/World.astro";
 import { card } from "../data/poster";
 import { description, graph, shared, site, title } from "../data/search";
-import large from "../styles/fonts/literata-300.woff2?url";
-import text from "../styles/fonts/literata-400-500.woff2?url";
 
 const shareUrl = new URL(card.src, site).href;
 // "<" would let a text end the script element early.
@@ -27,7 +25,7 @@ const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
     <meta name="author" content="Ben Woodward" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <link rel="canonical" href={site} />
-    {[large, text].map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/TWKLausanne-400.woff2" crossorigin />
     <meta name="application-name" content="Ben Woodward" />
     <meta name="theme-color" content="#0f2352" />
     <meta name="color-scheme" content="only light" />

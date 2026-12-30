@@ -17,10 +17,8 @@ export function el<T extends Element = HTMLElement>(what: string, props?: Props,
   made.append(...children.filter((child): child is Node | string => child != null && child !== false));
   return made as unknown as T;
 }
-/** Letters that the thin font does not have. See "Literata accents" in visitors.css. */
-const SELDOM = /(?![ÄÅÖÜäåéöü])[\u00c0-\u017e]/;
 /** The name of a place, and behind it the mark while somebody from there is here. */
-export const nameOf = (name: string, here = false) => el(`span${here ? ".is-here" : ""}${SELDOM.test(name) ? ".accents" : ""}`, null, name);
+export const nameOf = (name: string, here = false) => el(`span${here ? ".is-here" : ""}`, null, name);
 /** A button in the middle of a sentence. A real one could not go on in the next line. key: finds it again when the words have changed, see fill. */
 export function phrase(words: string, press: () => void, key = words) {
   return el("span.phrase", { role: "button", tabindex: 0, "data-key": key, onclick: press, onkeydown: (event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); press(); } } }, words);

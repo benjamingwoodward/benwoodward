@@ -1,7 +1,7 @@
 /* What one can answer when somebody on the island asks something: small white slips above the sentence, see ui/replies.js. On an upright phone they stand one above the other. */
 .hud {
   .replies { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(var(--under) + 9.125 * var(--unit) + var(--over, 0px)); display: flex; flex-wrap: wrap; gap: calc(.625 * var(--unit)); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s;
-    button { min-height: max(2.5rem, calc(2.5 * var(--unit))); padding: 0 calc(1.125 * var(--unit)); border: 0; border-radius: 999px; background: var(--white); color: #15161a; font: 400 calc(1.0625 * var(--unit))/1 var(--serif); cursor: pointer; transform: translateY(6px); transition: transform .35s cubic-bezier(.2, .7, .2, 1), background-color .2s; }
+    button { min-height: max(2.5rem, calc(2.5 * var(--unit))); padding: 0 calc(1.125 * var(--unit)); border: 0; border-radius: 999px; background: var(--white); color: #15161a; font: 400 calc(1.0625 * var(--unit))/1 var(--ui-font); cursor: pointer; transform: translateY(6px); transition: transform .35s cubic-bezier(.2, .7, .2, 1), background-color .2s; }
     button:hover { background: #ffe9d6; }
     button:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; }
     &.on { visibility: visible; opacity: 1; transition: opacity .35s .45s; button { pointer-events: auto; transform: none; transition-delay: .45s; } button:nth-child(2) { transition-delay: .53s; } button:nth-child(3) { transition-delay: .61s; } }

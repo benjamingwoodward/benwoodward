@@ -1,11 +1,6 @@
 /* The paper below the sheet: the road, the diary, where they are, when they come, how they find the site and how it runs. Letters and colors: styles/base.css. */
 
-/* More letters with accents, for places like São Paulo. A browser fetches them only where one of them stands. */
-@font-face { font-family: "Literata accents"; src: url("../styles/fonts/literata-400-accents.woff2") format("woff2"); font-weight: 300 500; font-display: swap; unicode-range: U+C0-17E; }
-
-:root { --serif: Literata, "Literata accents", "Literata stand-in", Georgia, serif; color-scheme: light; color-scheme: only light; }
-/* those letters are there in one weight only, and a name with one of them has it from the first letter to the last */
-.accents { font-weight: 400; }
+:root { color-scheme: light; color-scheme: only light; }
 /* The paper and the sheet above it have one edge, as long as the window is not much wider than the paper. With very large letters it is narrower, so that room is left for them. */
 :root { --margin: max(min(4.5rem, 9.4vw), 50vw - 40.5rem); }
 @media (max-width: 47.5rem) { :root { --margin: min(1.5rem, 6.25vw); } }
@@ -77,7 +72,7 @@
 
 /* ---- the diary ---- */
 .day { margin-top: 3.5rem; }
-.day > h3 { font: 300 2.125rem/2.75rem var(--serif); letter-spacing: -.008em; }
+.day > h3 { font: 400 2.125rem/2.75rem var(--ui-font); letter-spacing: -.008em; }
 .day > p { color: var(--ink-dim); }
 .day > p:empty { display: none; }
 .day > ol { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); margin-top: 1rem; }
@@ -85,10 +80,10 @@
 .visit { display: flex; flex-wrap: wrap; column-gap: 1.75rem; align-items: start; width: 100%; min-height: 7.5rem; padding: .875rem 0; border: 0; background: none; color: inherit; }
 .visit .told { flex: 1 1 13rem; min-width: 0; }
 .visit .told > * { display: block; }
-.visit b { font: 300 1.625rem/2rem var(--serif); letter-spacing: -.01em; }
+.visit b { font: 400 1.625rem/2rem var(--ui-font); letter-spacing: -.01em; }
 .visit b > span { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: .2em; transition: text-decoration-color var(--quick); }
 .visit sup { position: relative; top: -.5em; display: inline-block; margin-left: .35em; font-size: .9375rem; font-weight: 400; line-height: 0; letter-spacing: 0; vertical-align: baseline; color: var(--ink-dim); white-space: nowrap; }
-.visit .told > span { max-width: 32em; margin-top: .125rem; font: 400 1.0625rem/1.625rem var(--serif); color: var(--ink-soft); text-wrap: pretty; }
+.visit .told > span { max-width: 32em; margin-top: .125rem; font: 400 1.0625rem/1.625rem var(--ui-font); color: var(--ink-soft); text-wrap: pretty; }
 .visit small { margin-top: .125rem; font: var(--caption); color: var(--ink-dim); }
 .visit small::first-letter { text-transform: uppercase; }
 .visit .when { display: none; }
@@ -122,7 +117,7 @@
 .earth canvas:active { cursor: grabbing; }
 .earth .caption { margin-top: 1rem; text-align: center; }
 .pin { position: absolute; top: 0; left: 0; max-width: min(17rem, 100%); padding: .375rem .625rem; border: 1px solid var(--ink); background: var(--paper); font: var(--caption); color: var(--ink-soft); pointer-events: none; }
-.pin b { display: block; font: 400 1.0625rem/1.5rem var(--serif); color: var(--ink); }
+.pin b { display: block; font: 400 1.0625rem/1.5rem var(--ui-font); color: var(--ink); }
 
 /* ---- when they come ---- */
 #times .halves { margin-top: 2.5rem; align-items: end; }
@@ -144,7 +139,7 @@
 
 /* ---- how they find it ---- */
 .sentences { padding-top: .75rem; }
-.sentences > p { font: 300 1.625rem/2.375rem var(--serif); letter-spacing: -.008em; text-wrap: pretty; }
+.sentences > p { font: 400 1.625rem/2.375rem var(--ui-font); letter-spacing: -.008em; text-wrap: pretty; }
 .sentences > p + p { margin-top: 1rem; }
 
 /* ---- how it ran ---- */
@@ -167,13 +162,13 @@
 .strip .middle { stroke-width: 2.5; }
 .strip .base { stroke: var(--hairline); }
 .failed { margin-top: 3.5rem; }
-.failed h3 { font: 300 1.625rem/2.375rem var(--serif); }
+.failed h3 { font: 400 1.625rem/2.375rem var(--ui-font); }
 .failed ol { margin-top: .75rem; }
 .failed button { display: grid; grid-template-columns: 12rem minmax(0, 1fr); column-gap: 1.5rem; align-items: baseline; width: 100%; min-height: 36px; padding: .375rem 0; border: 0; background: none; color: var(--ink-soft); }
 .failed b { font-weight: 400; color: var(--ink); }
 
 /* ---- all together ---- */
-.sum { font: 300 clamp(1.375rem, 3.05vw, 2.75rem)/1.36 var(--serif); letter-spacing: -.012em; text-wrap: pretty; }
+.sum { font: 400 clamp(1.375rem, 3.05vw, 2.75rem)/1.36 var(--ui-font); letter-spacing: -.012em; text-wrap: pretty; }
 .sum + .caption { max-width: 48em; margin-top: 1.5rem; }
 
 @media (hover: hover) {

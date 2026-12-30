@@ -10,19 +10,26 @@
   .page .shade { position: absolute; z-index: -1; inset: 0; top: calc(var(--over) * -1); bottom: calc(-1 * var(--beyond-end)); --soft: var(--wide); }
   &[data-live] .shade { opacity: 0; visibility: hidden; transition: opacity .4s ease-in-out, visibility 0s .4s; }          /* it lags a little behind the drawing. So at any moment both together are as dark as the island below them */
 
-  h1 { grid-area: name; font: var(--name); letter-spacing: -.02em; white-space: nowrap; }
+  h1 { grid-area: name; font: var(--name); letter-spacing: -.052em; white-space: nowrap; }
   .page .disc { grid-area: disc; }
 
   /* ---- the opening: the name, one button, two sentences, what Ben does today, and one way out. The button can be pressed from the first picture on, even while everything else is still loading ---- */
   .page { grid-template: "name disc ." 1fr "name disc first" auto "name disc now" auto "name disc why" auto "name disc read" auto "name disc ." 1fr / minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 2.5em; }
   &:not([data-page]) .page { padding-bottom: calc(3em + var(--under)); }
   h1 { place-self: center end; margin-top: -.08em; font-size: min(5.25em, (50cqw - 11em) / 6.45); }          /* it has half of the window without the margin, the gap and half of the disc */
-  .first { grid-area: first; font: 300 1.25em/1.4 var(--serif); letter-spacing: -.005em; text-wrap: pretty; > span { display: block; } }
+  .first { grid-area: first; font: 400 1.25em/1.4 var(--ui-font); letter-spacing: -.022em; text-wrap: pretty; > span { display: block; } }
   @container (orientation: landscape) and (max-width: 72em) { .first { text-wrap: balance; > span { display: inline; } } }          /* no room for a line of its own for each sentence */
-  .now { grid-area: now; max-width: 26em; margin-top: .625em; font: var(--reading); font-size: 1em; line-height: 1.5; font-variant-numeric: oldstyle-nums; color: var(--white-soft); text-wrap: pretty; }
+  .now { grid-area: now; max-width: 26em; margin-top: .625em; font: var(--reading); font-size: 1em; line-height: 1.5; letter-spacing: -.013em; color: var(--white-soft); text-wrap: pretty; }
   .why { display: none; grid-area: why; margin-top: .4706em; font: var(--reading); font-size: 1.0625em; line-height: 1.4706; color: var(--white-soft); > span > span { display: inline-block; } }          /* it breaks between its two sentences */
-  .opening > .word, .answer { grid-area: read; justify-self: start; margin-top: .25em; margin-bottom: -.75em; }
-  .opening .disc { --large: calc(9.75 * var(--unit)); font-size: calc(1.3125 * var(--unit)); > span { line-height: 1.12; } }
+  .opening > .word, .answer { grid-area: read; justify-self: start; margin-top: .825rem; margin-bottom: -.75em; }
+  .opening > .word {
+    font: 400 clamp(15px, 1.07vw, 18px)/1.25 var(--ui-font);
+    letter-spacing: -.015em;
+    transition: opacity .3s, visibility 0s;
+    gap: .26em;
+    .or { text-decoration: none; }
+  }
+  .opening .disc { --large: calc(9.75 * var(--unit)); font-size: calc(1.3125 * var(--unit)); letter-spacing: -.027em; > span { line-height: 1.12; } }
 
   /* the ticks light up while the island loads, see Page.astro. --told: for those who want nothing to move */
   .opening .disc > svg { opacity: .38; transition: opacity .4s; }
@@ -42,13 +49,48 @@
   &[data-ready] :is(.lit, .routes) { display: none; }
 
   /* pressed while it is still loading: only the outline of the disc is left, and what happens next stands there until the drive begins by itself */
-  .answer { visibility: hidden; opacity: 0; font: 300 1.125em/2.4445 var(--serif); letter-spacing: -.005em; transition: opacity .3s, visibility 0s .3s; }
+  .answer { visibility: hidden; opacity: 0; font: 400 1.125em/2.4445 var(--ui-font); letter-spacing: -.005em; transition: opacity .3s, visibility 0s .3s; }
   .opening .disc { transition: color .3s; &::before { border: 1.25px solid var(--white); transition: transform .4s var(--ease), background-color .3s; } }
   .opening .disc[data-chosen] { color: var(--white); &::before { background-color: transparent; transform: scale(.96); } &::after { opacity: 0; } }
-  .opening > .word { transition: opacity .3s, visibility 0s; }
+  /* A pale lens within the sixty ticks. Leave the outline clear after a press. */
+  .opening .disc:not([data-chosen])::before {
+    background:
+      radial-gradient(90% 60% at 50% 0%, #fff 8%, #ffffff70 56%, transparent 58%),
+      radial-gradient(110% 100% at 50% 35%, #fff 12%, #eaf4ffbd 55%, #c9e1fc93 66%, #f1f7ffbf 76%),
+      #ddecffcb;
+    border-color: #ffffffae;
+    box-shadow: inset 0 1px 2px 1px #fff, inset 0 -3px 6px #fff, inset 0 -6px 12px #6594cb70, 0 3px 12px #030f2740;
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+  .opening .disc::after { background: #ebf6ff91; }
+  @media (forced-colors: active) {
+    .opening .disc:not([data-chosen])::before { background: ButtonFace; border-color: ButtonText; box-shadow: none; }
+  }
   &[data-wish] { .answer { visibility: visible; opacity: 1; transition: opacity .3s; } .opening > .word { visibility: hidden; opacity: 0; transition: opacity .3s, visibility 0s .3s; } }
   /* some visitors are asked first. Nothing is loaded for them until they say yes */
   [data-state="ask"] > & .lit { display: none; }
+
+  /* Keep the two choices together. The name and role face the invitation across the dial. */
+  @media (orientation: landscape), (min-width: 62.01rem) {
+    [data-view] &:not([data-page]) {
+      .page {
+        --dial: calc(9.75 * var(--unit));
+        grid-template:
+          ".    disc ."     1fr
+          "name disc first" auto
+          "now  disc first" auto
+          ".    disc ."     1fr
+          ".    read ."     auto / minmax(0, 1fr) var(--dial) minmax(0, 1fr);
+        padding-bottom: calc(2em + var(--under));
+      }
+      .opening .disc { --large: var(--dial); place-self: center; }
+      .opening > .word, .answer { width: max-content; justify-self: center; margin: .38rem 0 0; }
+      .first { align-self: center; font-size: 1.38em; max-width: 20em; text-wrap: balance; }
+      .now { max-width: none; margin-top: .74em; font-size: clamp(.9375em, (50cqw - 12.5 * var(--unit)) / 29, 1.04em); text-wrap: balance; text-align: right; justify-self: end; }
+      h1 { font-size: min(5.25em, (50cqw - 12.3em) / 6.45); }
+    }
+  }
 
   /* ---- upright phones and tablets ---- */
   @media (orientation: portrait) and (max-width: 62rem) {
@@ -62,7 +104,7 @@
     .now { max-width: 22em; margin-top: .6em; font-size: .9375em; line-height: 1.5; text-wrap: balance; }
     .why { margin-top: .5em; font-size: 1em; line-height: 1.4375; }
     .opening .disc { --large: clamp(5.75 * var(--unit), var(--spare), 7.875 * var(--unit)); margin-top: calc(.5 * var(--unit) + .4 * var(--air)); font-size: calc(var(--large) * .147); }
-    .opening > .word, .answer { justify-self: center; margin: calc(.125 * var(--air)) 0 0; }
+    .opening > .word, .answer { justify-self: center; margin: calc(.18 * var(--air)) 0 0; }
   }
   @container (orientation: portrait) and (max-width: 22.5em) { .first { font-size: 1.0625em; } .now { font-size: .875em; } }
   @container (orientation: portrait) and (max-width: 18em) { &:not([data-page]) .page { --lines: 11; } }
@@ -71,6 +113,13 @@
   @container (orientation: portrait) and (max-height: 27.5em) { &:not([data-page]) .page { --lines: 0; } .first { display: none; } }
   /* ---- phones on their side ---- */
   @media (orientation: landscape) and (max-height: 30rem) {
+    [data-view] &:not([data-page]) {
+      .page { --dial: calc(6 * var(--unit)); padding-bottom: calc(1em + var(--under)); }
+      .opening > .word, .answer { margin-top: 0; }
+      .first { font-size: 1.0625em; }
+      .now { font-size: .875em; margin-top: .4em; }
+      h1 { font-size: min(5.25em, (50cqw - var(--edge) - 4.5em) / 6.7); }
+    }
     .page { column-gap: 1.5em; }
     .page .shade { top: calc(var(--side-over) * -1); --soft: var(--side); }
     h1 { font-size: min(5.25em, (50cqw - var(--edge) - 4.5em) / 6.7); }
@@ -82,11 +131,11 @@
   }
 
   /* ---- where the island cannot run, or no script does, no button is there: reading is the one thing to do. A line says why ---- */
-  .or { text-decoration: none; }
-  [data-state="off"] > & { .page .shade { opacity: 1; visibility: inherit; } :is(.page .disc, .or) { display: none; } .opening > .word > span::first-letter { text-transform: uppercase; } .why { display: block; } }
+  [data-state="off"] > & { .page .shade { opacity: 1; visibility: inherit; } .page .disc { display: none; } .why { display: block; } }
   [data-state="off"]:not([data-lost]) > & .lost, [data-state="off"][data-lost] > & .unable { display: none; }
   .why .word { min-height: 0; font: inherit; &::after { top: -10px; bottom: -10px; } }
-  @media (scripting: none) { :is(.page .disc, .or) { display: none; } .opening > .word > span::first-letter { text-transform: uppercase; } }
+  [data-state="off"] > & .or { display: none; }
+  @media (scripting: none) { .page .disc, .or { display: none; } }
 }
 
 @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.045); } }

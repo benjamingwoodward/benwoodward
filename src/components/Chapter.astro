@@ -79,7 +79,7 @@ const tied = (words: string) => words.replace(/\b(I|\d+) /g, "$1\u00a0").replace
   .named .said { display: grid; grid-template-columns: minmax(0, 1fr); }
   .named .told, .amounts { display: contents; }
   .named .told p, .named .words { grid-row: calc(2 * var(--at) + 3); margin-top: .75rem; color: var(--ink-soft); }
-  .amounts span { grid-row: calc(2 * var(--at) + 2); margin-top: 1.5rem; font: 300 1.875rem/2.25rem var(--serif); letter-spacing: -.02em; white-space: nowrap; }
+  .amounts span { grid-row: calc(2 * var(--at) + 2); margin-top: 1.5rem; font: 400 1.875rem/2.25rem var(--ui-font); letter-spacing: -.02em; white-space: nowrap; }
 
   figure a { display: block; cursor: zoom-in; }
   figure :global(img) { width: 100%; }

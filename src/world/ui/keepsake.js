@@ -4,7 +4,7 @@ import { inkOf, SHEET } from './signature.js';
 import { seal } from './stamps.js';
 
 const [W, H, EDGE] = [1080, 1350, 86], NAME = 'ben-woodward-island-passport.png', FOOT = 'benwoodward.bio';
-const PAPER = '#fbf9f4', INK = '#183554', HERE = '#b54730', SERIF = 'Literata, Georgia, serif';
+const PAPER = '#fbf9f4', INK = '#183554', HERE = '#b54730', TYPE = '"TWK Lausanne", system-ui, sans-serif';
 
 async function load(src) { const image = new Image(); image.src = src; await image.decode(); return image; }
 const sheet = (w, h) => { const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; return [canvas, canvas.getContext('2d')]; };
@@ -49,7 +49,7 @@ function compass(pen, x, y) {
     pen.stroke();
   }
   pen.textAlign = 'center';
-  pen.font = `400 23px ${SERIF}`;
+  pen.font = `400 23px ${TYPE}`;
   pen.fillText('N', 0, -67);
   for (let i = 0; i < 32; i++) {
     if (i % 8 === 4) pen.fill(new Path2D('M-4 -5L0 -32 4 -5 0 0Z'));
@@ -131,7 +131,7 @@ function chart(pen, data, lines, heights, top, bottom) {
   pen.save();
   const step = 50 * k;
   pen.translate(EDGE + 4, bottom - 32);
-  pen.font = `400 24px ${SERIF}`;
+  pen.font = `400 24px ${TYPE}`;
   pen.textAlign = 'center';
   pen.fillText('100 m', 2 * step, -15);
   pen.lineWidth = 1.6;
@@ -143,7 +143,7 @@ function chart(pen, data, lines, heights, top, bottom) {
 /** data: data/stamps.json. lines, words: see journey.js. stamps: the last ones, [{ box, svg, turn }], see stamps.js. */
 async function draw({ data, lines, words, signature, stamps }) {
   const [canvas, pen] = sheet(W, H), [ink, heights] = await Promise.all(['ink.png', 'heights.svg'].map(name => load(`/island/${name}`).catch(() => null)));
-  await Promise.all([300, 400].map(weight => document.fonts?.load(`${weight} 60px Literata`).catch(() => {})));
+  await document.fonts?.load(`400 60px ${TYPE}`).catch(() => {});
   pen.fillStyle = PAPER;
   pen.fillRect(0, 0, W, H);
   pen.lineCap = pen.lineJoin = 'round';
@@ -155,12 +155,12 @@ async function draw({ data, lines, words, signature, stamps }) {
   pen.rotate(-.17);
   pen.drawImage(mark, -87, -87);
   pen.restore();
-  pen.font = `300 29px ${SERIF}`;
+  pen.font = `400 29px ${TYPE}`;
   // Long journeys break after the duration, keeping the distance and time together.
   const story = words && pen.measureText(words).width > 701 ? words.replace(', ', ',\n').split('\n') : words ? [words] : [];
   const title = 181 - story.length * 26;
   story.forEach((row, i) => pen.fillText(row, EDGE + 2, title + 56 + i * 38, 701));
-  pen.font = `300 84px ${SERIF}`;
+  pen.font = `400 84px ${TYPE}`;
   pen.fillText('Island passport', EDGE, title, 697);
   const visits = stamps.slice(-2);
   const count = visits.length + (signature ? 1 : 0);
@@ -190,7 +190,7 @@ async function draw({ data, lines, words, signature, stamps }) {
   }
   pen.textAlign = 'center';
   pen.lineWidth = 1.3;
-  pen.font = `400 31px ${SERIF}`;
+  pen.font = `400 31px ${TYPE}`;
   pen.fillText(FOOT, W / 2, H - EDGE);
   pen.stroke(new Path2D(`M${EDGE} 1254H340M740 1254H${W - EDGE}`));
   for (const x of [350, W - 350]) pen.fill(new Path2D(`M${x} 1243l2 9 9 2-9 2-2 9-2-9-9-2 9-2z`));

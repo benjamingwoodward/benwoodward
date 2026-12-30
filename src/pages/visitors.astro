@@ -11,8 +11,6 @@ import { photos, story } from "../data/story";
 import { SESSION_COOKIE, sameSecret, sessionCookieOptions, sessionToken, visitsSecret } from "../lib/auth";
 import { isBen, lookUp, PRIVATE, type Known } from "../lib/known";
 import { hasStore } from "../lib/visits";
-import large from "../styles/fonts/literata-300.woff2?url";
-import text from "../styles/fonts/literata-400-500.woff2?url";
 
 export const prerender = false;
 
@@ -57,7 +55,7 @@ const data = known && JSON.stringify({
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    {[large, text].map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/TWKLausanne-400.woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content={known ? "#0f2352" : "#f9f6f7"} />
     <title>Visitors</title>

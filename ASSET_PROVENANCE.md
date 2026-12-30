@@ -20,11 +20,11 @@ Ben supplied an ElevenLabs voice clone recording and word timings for the biogra
 
 ## Lettering
 
-- **Literata** (300, and 400 to 500) is the lettering of the page and of the interface over the island. Copyright 2017 The Literata Project Authors, SIL Open Font License 1.1. It is in `src/styles/fonts/` with its license.
+- **Literata** (300, and 400 to 500) is retained in the source archive. Copyright 2017 The Literata Project Authors, SIL Open Font License 1.1. It is in `src/styles/fonts/` with its license.
 - **National Park** (400, 700) is only on the signs that stand on the island. Copyright 2025 The National Park Project Authors, SIL Open Font License 1.1.
 - **Letter Serif** (400, 400 italic) is on these signs too. It is a smaller IBM Plex Serif under another name, as its license asks for changed files. Copyright 2017 IBM Corp., SIL Open Font License 1.1. Both are in `src/world/ui/fonts/` with their license.
 - All three hold only the characters this site needs.
-- **TWK Lausanne** in `public/fonts/` is only there for the brand previews. The files were supplied by the owner. They are licensed, not open source, and this copy grants nobody any rights to them.
+- **TWK Lausanne** in `public/fonts/` is the typeface for the site, the written biography, and the drive interface. The files were supplied by the owner. They are licensed, not open source, and this copy grants nobody any rights to them.
 
 ## The BW mark
 

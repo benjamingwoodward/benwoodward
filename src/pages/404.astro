@@ -5,8 +5,6 @@ import "../styles/base.css";
 import VisitCounter from "../components/VisitCounter.astro";
 import island from "../data/island-lines.json";
 import { name } from "../data/story";
-import large from "../styles/fonts/literata-300.woff2?url";
-import text from "../styles/fonts/literata-400-500.woff2?url";
 
 /** The piece of the drawing that windows of all shapes can show, in decimeters. In it the road begins at 324, 168. */
 const [left, top, width, height] = [160, -180, 640, 500];
@@ -32,7 +30,7 @@ const lines = (island.wide.lines as Line[]).filter(([part]) => part !== "lane").
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{`This road isn’t on the map | ${name}`}</title>
     <meta name="robots" content="noindex" />
-    {[large, text].map(font => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/TWKLausanne-400.woff2" crossorigin />
     <meta name="theme-color" content="#0f2352" />
     <meta name="color-scheme" content="only light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -94,7 +92,7 @@ const lines = (island.wide.lines as Line[]).filter(([part]) => part !== "lane").
   /* down here the light goes out of the sheet, as on the first screen */
   .foot::before { content: ""; position: absolute; z-index: -1; right: 0; bottom: 0; left: 0; height: calc(26 * var(--unit)); background: linear-gradient(0deg, rgb(9 25 66 / .94), rgb(9 25 66 / .9) 30%, rgb(9 25 66 / .7) 50%, rgb(9 25 66 / .36) 70%, rgb(9 25 66 / .1) 88%, rgb(9 25 66 / 0)); }
   /* on one line, with room for the links beside it */
-  h1 { flex: none; margin-left: -.03em; font: 300 min(5.25 * var(--unit), 17vh, (100vw - 31 * var(--unit)) / 11)/1.0476 var(--serif); letter-spacing: -.02em; }
+  h1 { flex: none; margin-left: -.03em; font: 400 min(5.25 * var(--unit), 17vh, (100vw - 31 * var(--unit)) / 11)/1.0476 var(--ui-font); letter-spacing: -.02em; }
   .words { margin-bottom: calc(-.45 * var(--unit)); }      /* the letters stand on the line of the title, also in browsers that know no "last baseline" */
 
   /* Where that would be small, the title takes two lines and the links stand one above the other. */

@@ -1,12 +1,20 @@
 /* What every page shares: letters, colors, sizes, and the few pieces that the island and the written story have in common.
    The design is changed here. scripts/older-browsers.mjs reads the colors in this file, so each of them is written as --name: #rrggbb; */
 
-/* Literata, cut for this site (license in fonts/LICENSE.txt): 300 for everything large, from 20px on; 400 to 500 for reading and for words to press. */
-@font-face { font-family: Literata; src: url("fonts/literata-300.woff2") format("woff2"); font-weight: 300; font-display: swap; }
-@font-face { font-family: Literata; src: url("fonts/literata-400-500.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
-/* Until these have arrived, Georgia stands in, stretched to the same length and height. So nothing moves. */
-@font-face { font-family: "Literata stand-in"; src: local("Georgia"); font-weight: 300; size-adjust: 99%; ascent-override: 118.9%; descent-override: 31.1%; line-gap-override: 0%; }
-@font-face { font-family: "Literata stand-in"; src: local("Georgia"); font-weight: 400 500; size-adjust: 106.4%; ascent-override: 110.6%; descent-override: 28.9%; line-gap-override: 0%; }
+@font-face {
+  font-family: "TWK Lausanne";
+  src: url("/fonts/TWKLausanne-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TWK Lausanne";
+  src: url("/fonts/TWKLausanne-400Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* The signs on the island are lettered with these four. */
 @font-face { font-family: "National Park"; src: url("../world/ui/fonts/national-park-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "National Park"; src: url("../world/ui/fonts/national-park-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -53,47 +61,47 @@
 /* Letters: weight, size, height of the line and family in one, made for "font: var(--reading)".
    They count in --unit. That is 1rem on the page; over the painting it grows with the window, see world/ui/hud.css. */
 :root {
-  --serif: Literata, "Literata stand-in", Georgia, serif;
+  --ui-font: "TWK Lausanne", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --unit: 1rem;
-  --headline: 300 min(7.2vw, 6.5rem)/.96 var(--serif);
-  --title: 300 clamp(2.125rem, 3.9vw, 3.5rem)/1.0715 var(--serif);
-  --sentence: 300 clamp(1.375rem, 2.36vw, 2.125rem)/1.471 var(--serif);
-  --number: 300 2.5rem/3.125rem var(--serif);
-  --reading: 400 1.125rem/1.8125rem var(--serif);
-  --control: 400 1.0625rem/1.5rem var(--serif);
-  --caption: 400 .9375rem/1.375rem var(--serif);
+  --headline: 400 min(7.2vw, 6.5rem)/.96 var(--ui-font);
+  --title: 400 clamp(2.125rem, 3.9vw, 3.5rem)/1.0715 var(--ui-font);
+  --sentence: 400 clamp(1.375rem, 2.36vw, 2.125rem)/1.471 var(--ui-font);
+  --number: 400 2.5rem/3.125rem var(--ui-font);
+  --reading: 400 1.125rem/1.8125rem var(--ui-font);
+  --control: 400 1.0625rem/1.5rem var(--ui-font);
+  --caption: 400 .9375rem/1.375rem var(--ui-font);
 }
 @media (max-width: 47.5rem) {
   :root {
-    --headline: 300 min(13.6vw, 3.5rem)/1 var(--serif);
-    --title: 300 2.125rem/2.375rem var(--serif);
-    --sentence: 300 clamp(1.0625rem, 5.3vw, 1.3125rem)/1.625rem var(--serif);
-    --number: 300 1.75rem/2.25rem var(--serif);
-    --reading: 400 1.0625rem/1.625rem var(--serif);
-    --control: 400 1rem/1.5rem var(--serif);
-    --caption: 400 .875rem/1.25rem var(--serif);
+    --headline: 400 min(13.6vw, 3.5rem)/1 var(--ui-font);
+    --title: 400 2.125rem/2.375rem var(--ui-font);
+    --sentence: 400 clamp(1.0625rem, 5.3vw, 1.3125rem)/1.625rem var(--ui-font);
+    --number: 400 1.75rem/2.25rem var(--ui-font);
+    --reading: 400 1.0625rem/1.625rem var(--ui-font);
+    --control: 400 1rem/1.5rem var(--ui-font);
+    --caption: 400 .875rem/1.25rem var(--ui-font);
   }
 }
-/* The thin letters need 20px. On the smallest phones the sentence is set in the others, so that each part of it still fits into one line. */
-@media (max-width: 24rem) { :root { --sentence: 400 max(.96875rem, 4.85vw)/1.625rem var(--serif); } }
+/* Let the longer phrases fit on small screens. */
+@media (max-width: 24rem) { :root { --sentence: 400 max(.96875rem, 4.85vw)/1.625rem var(--ui-font); } }
 .hud {
   --hairline: color-mix(in srgb, var(--white) 50%, transparent);
-  --name: 300 min(5.25 * var(--unit), (50vw - 11 * var(--unit)) / 6.45)/1 var(--serif);
-  --title: 300 calc(3.25 * var(--unit))/calc(3.375 * var(--unit)) var(--serif);
-  --sentence: 300 calc(1.5625 * var(--unit))/calc(2.25 * var(--unit)) var(--serif);
-  --number: 300 calc(1.75 * var(--unit))/calc(1.6875 * var(--unit)) var(--serif);
-  --reading: 400 calc(1.0625 * var(--unit))/calc(1.6875 * var(--unit)) var(--serif);
-  --control: 400 var(--unit)/1.5 var(--serif);
-  --caption: 400 calc(.9375 * var(--unit))/calc(1.375 * var(--unit)) var(--serif);
+  --name: 400 min(5.25 * var(--unit), (50vw - 11 * var(--unit)) / 6.45)/1 var(--ui-font);
+  --title: 400 calc(3.25 * var(--unit))/calc(3.375 * var(--unit)) var(--ui-font);
+  --sentence: 400 calc(1.5625 * var(--unit))/calc(2.25 * var(--unit)) var(--ui-font);
+  --number: 400 calc(1.75 * var(--unit))/calc(1.6875 * var(--unit)) var(--ui-font);
+  --reading: 400 calc(1.0625 * var(--unit))/calc(1.6875 * var(--unit)) var(--ui-font);
+  --control: 400 var(--unit)/1.5 var(--ui-font);
+  --caption: 400 calc(.9375 * var(--unit))/calc(1.375 * var(--unit)) var(--ui-font);
 }
 @media (orientation: portrait) and (max-width: 62rem) {
   .hud {
-    --name: 300 min(4.5 * var(--unit), (100vw - 2 * var(--edge)) / 6.6)/1 var(--serif);
-    --title: 300 calc(1.8125 * var(--unit))/calc(2.0625 * var(--unit)) var(--serif);
-    --sentence: 300 calc(1.25 * var(--unit))/calc(1.75 * var(--unit)) var(--serif);
-    --number: 300 calc(1.3125 * var(--unit))/calc(1.4375 * var(--unit)) var(--serif);
-    --reading: 400 var(--unit)/calc(1.4375 * var(--unit)) var(--serif);
-    --caption: 400 calc(.875 * var(--unit))/calc(1.25 * var(--unit)) var(--serif);
+    --name: 400 min(4.5 * var(--unit), (100vw - 2 * var(--edge)) / 6.6)/1 var(--ui-font);
+    --title: 400 calc(1.8125 * var(--unit))/calc(2.0625 * var(--unit)) var(--ui-font);
+    --sentence: 400 calc(1.25 * var(--unit))/calc(1.75 * var(--unit)) var(--ui-font);
+    --number: 400 calc(1.3125 * var(--unit))/calc(1.4375 * var(--unit)) var(--ui-font);
+    --reading: 400 var(--unit)/calc(1.4375 * var(--unit)) var(--ui-font);
+    --caption: 400 calc(.875 * var(--unit))/calc(1.25 * var(--unit)) var(--ui-font);
   }
 }
 
@@ -136,7 +144,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .mark { display: inline-block; width: 2px; height: 1.12em; margin: 0 0 -.2em .14em; background: var(--mark); }
 
 /* The one thing to press: a white disc in a dial of sixty ticks, as the car stands in its ring. */
-.disc { position: relative; flex: none; display: grid; place-items: center; width: calc(8 * var(--unit)); height: calc(8 * var(--unit)); padding: 0; border: 0; background: none; color: var(--ink); font: 500 calc(1.1875 * var(--unit))/1 var(--serif); text-decoration: none; }
+.disc { position: relative; flex: none; display: grid; place-items: center; width: calc(8 * var(--unit)); height: calc(8 * var(--unit)); padding: 0; border: 0; background: none; color: var(--ink); font: 500 calc(1.1875 * var(--unit))/1 var(--ui-font); text-decoration: none; }
 .disc::before { content: ""; position: absolute; top: 11%; right: 11%; bottom: 11%; left: 11%; border-radius: 50%; background: var(--white); transition: transform .4s var(--ease); }
 .disc > span { position: relative; }
 .disc svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; fill: none; stroke: var(--white); }
