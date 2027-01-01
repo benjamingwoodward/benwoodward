@@ -12,6 +12,7 @@ npm run dev             # work on the site, at localhost:4321
 npm run check           # types
 npm run build           # the finished site, in .vercel/output
 npm run test:page       # checks the finished homepage, and the page for wrong addresses
+npm run test:listen     # checks transcript timing, reading layout and real AAC playback in Chrome
 npm run test:route      # checks the packed world, including the original Porvoo grid and both road levels
 npm run test:drive      # drives the whole island by itself, on every road
 npm run test:voyage     # compares both scripts and tests the cameras and player
@@ -75,6 +76,8 @@ The long drive and full film share the paragraphs in `src/data/story.ts`. The sh
 Press Space or K to pause, J or L to move ten seconds back or forward, and C to change cameras. A mouse over the timeline previews the chapter and time on larger screens. The chapter menu and map both seek within the film. Steering or pressing Escape returns the wheel.
 
 The arrows beside the captions and the `[` and `]` keys let you reread earlier lines. **Back to current** returns to the same shot and preserves a deliberate pause. **Watch the story** offers the last saved film or driving position on this device. The microphone toggles Ben’s recorded narration. The speaker mutes all sound. Both preferences stay on this device.
+
+**Listen to my story** opens the same recording on the reading page. It loads on demand, plays without the island soundscape and saves its own listening position and speed. Tap any word to seek or minimize to keep reading. The text comes from the chapter paragraphs. Each chapter in `src/data/spoken-words.json` contains one row per displayed phrase, with a start and end in milliseconds for each printed word. Timings follow the continuous edit, including its added pauses. The recording aligned “well acquainted”, “fifty percent” and “door to door” as single units, so their internal word boundaries are estimated. After changing the text or recording, check the timings with `npm run test:listen` after a build. Set `CHROMIUM_PATH` to a Chrome executable with AAC playback.
 
 The drive and full film stream `public/narration/ben-journey.m4a`. The short film streams `ben-short.m4a`. Check the voice against both edits after a script or timing change. The short cut uses chapter-relative times and zero-based caption and sentence numbers in `excerpts`. The player in `reader.js` keeps the island sounds low through breaths between sentences.
 

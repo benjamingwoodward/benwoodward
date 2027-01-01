@@ -1,0 +1,211 @@
+---
+import "../styles/listening.css";
+import { story } from "../data/story";
+import { viewOf } from "../data/poster";
+import { full, clock, number } from "../world/voyage/playback.js";
+
+// Frame each wide painting as a square without cutting off a sign or landmark.
+const crop: Record<string, number> = {
+  harbor: 47, workshop: 43, market: 36, arctic: 60, mountains: 32,
+  crossroads: 49, desert: 51, hackathon: 56, city: 49, observatory: 11,
+};
+const speeds = [.75, 1, 1.25, 1.5, 1.75, 2];
+---
+<dialog class="book" aria-label="How I got here, an audiobook by Ben Woodward">
+  <div class="ambience" aria-hidden="true"><div></div><div></div></div>
+  <button class="shrink" type="button" aria-label="Minimize player" title="Minimize player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
+  <div class="byline">How I got here <span>Ben Woodward</span></div>
+  <div class="sleeve" aria-hidden="true"></div>
+  <div class="words-pane">
+    <div class="transcript" role="group" aria-label="Synced transcript. Choose a word to play from there."></div>
+    <button type="button" class="return" hidden>Back to voice</button>
+  </div>
+  <audio preload="none" data-file="/narration/ben-journey.m4a"></audio>
+  <button type="button" class="current" aria-haspopup="dialog" title="Choose a chapter">
+    <span class="cover"></span>
+    <span class="title">
+      <span class="count"><span data-count></span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7" /></svg></span>
+      <span data-title></span>
+    </span>
+  </button>
+  <div class="transport">
+    <button type="button" data-skip="-15" aria-label="Back 15 seconds" title="Back 15 seconds">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 3 6 8l5 5M6 8h11a11 11 0 1 1-11 11" /><path d="m11.5 16.8 2.2-1.8v7m7.2-7h-3.7l-.3 3c1-.35 4.3-1 4.3 1.8 0 2.5-2.8 3.1-4.6 1.6" /></svg>
+    </button>
+    <button type="button" class="toggle" aria-label="Play">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="play" d="M6.5 4.5Q6.5 2.4 8.4 3.5L21 11Q22.7 12 21 13L8.4 20.5Q6.5 21.6 6.5 19.5Z" />
+        <path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/>
+      </svg>
+    </button>
+    <button type="button" data-skip="15" aria-label="Forward 15 seconds" title="Forward 15 seconds">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m21 3 5 5-5 5M26 8H15a11 11 0 1 0 11 11" /><path d="m10.5 16.8 2.2-1.8v7m7.2-7h-3.7l-.3 3c1-.35 4.3-1 4.3 1.8 0 2.5-2.8 3.1-4.6 1.6" /></svg>
+    </button>
+  </div>
+  <label class="rate" title="Playback speed">
+    <span aria-hidden="true">1×</span>
+    <select aria-label="Playback speed">
+      {speeds.map(speed => <option value={speed} selected={speed === 1}>{speed}×</option>)}
+    </select>
+  </label>
+  <button type="button" class="chapters" data-chapters aria-label="Choose a chapter" aria-haspopup="dialog" aria-controls="book-list" title="Chapters">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3"/></svg>
+    <span>Chapters</span>
+  </button>
+  <button class="finish" type="button" aria-label="Close audio player" title="Close audio player">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+  </button>
+  <div class="seek">
+    <span data-elapsed>0:00</span>
+    <div class="track">
+      <div class="line">
+        {full.parts.slice(1).map(part => <i style={`left:${100 * part.start / full.duration!}%`}></i>)}
+      </div>
+      <input aria-label="Seek in my story" type="range" min="0" max={full.duration} value="0" step="1" />
+    </div>
+    <span>{clock(full.duration)}</span>
+  </div>
+  <div role="status" class="notice" hidden></div>
+</dialog>
+<dialog id="book-list" aria-labelledby="book-list-title">
+  <form method="dialog">
+    <span id="book-list-title">Chapters</span>
+    <button aria-label="Close chapter list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+  </form>
+  <ol role="list">
+    {story.map(({ title, id }, i) => (
+      <li>
+        <button type="button" data-play={id} style={`--art:url("${viewOf(id)!.srcset.split(" ")[0]}");--focus:${crop[id]}%`}>
+          <span>{number(i)}</span>
+          <span>{title}</span>
+          <span>{clock(full.parts[i].start)}</span>
+        </button>
+      </li>
+    ))}
+  </ol>
+</dialog>
+<script>
+  import "../scripts/audiobook";
+</script>
+
+<style>
+  .book:not([open]) { display: none; }
+  .book {
+    margin: 0;
+    top: auto;
+    right: auto;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    --muted: #d3daec;
+    --ice: #b7d9ff;
+    --size: 44px;
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(1.3rem + env(safe-area-inset-bottom, 0px));
+    z-index: 15;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(56px, .4fr) auto auto;
+    grid-template-areas: "chapter keys rate follow exit" "seek seek seek seek seek" "notice notice notice notice notice";
+    align-items: center;
+    width: min(calc(100% - 2rem), 48rem);
+    padding: .95rem 1.25rem .25rem;
+    color: #fff;
+    font: 400 1rem/1.35 var(--ui-font);
+    border-radius: 1.65rem;
+    background: linear-gradient(115deg, #242c49f5, #141a32f2);
+    border: 1px solid #ffffff42;
+    box-shadow: inset 0 1px 0 #ffffff21, 0 12px 45px #0d183735, 0 2px 8px #0d183723;
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    backdrop-filter: blur(28px) saturate(150%);
+  }
+  button, .rate { padding: 0; background: none; border: none; display: flex; align-items: center; justify-content: center; min-height: var(--size, 44px); min-width: var(--size, 44px); border-radius: 14px; }
+  .book button, .rate { transition: background .16s; }
+  svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .current { grid-area: chapter; min-width: 0; gap: .875rem; text-align: left; justify-self: start; max-width: 100%; }
+  .cover { flex: none; width: 3.15rem; height: 3.15rem; border-radius: .7rem; background: var(--blue) var(--art) var(--focus) center / cover; box-shadow: 0 1px 6px #0b102950, inset 0 0 0 1px #ffffff25; }
+  .title { min-width: 0; }
+  .count { display: flex; gap: .3rem; align-items: center; color: var(--muted); font-size: .8rem; }
+  .count svg { width: .88rem; height: .88rem; stroke-width: 2; }
+  [data-title] { display: block; letter-spacing: -.015em; font-size: 1.08rem; margin-top: .16rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .transport { grid-area: keys; display: flex; align-items: center; gap: .37rem; justify-content: center; }
+  [data-skip] svg { width: 29px; height: 29px; }
+  [data-skip] path + path { stroke-width: 1.45; }
+  .toggle { width: 48px; height: 48px; background: white; color: var(--ink); border-radius: 50%; }
+  .toggle svg { fill: currentColor; stroke: none; }
+  .pause, .book[data-playing] .play { display: none; }
+  .book[data-playing] .pause { display: block; }
+  .rate { grid-area: rate; justify-self: end; padding: 0 .6rem; position: relative; font-variant-numeric: tabular-nums; }
+  select { position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+  .rate:focus-within { outline: 2px solid white; }
+  .chapters { grid-area: follow; gap: .45rem; font-size: .92rem; margin: 0 .45rem; padding: 0 .7rem; }
+
+  .finish { grid-area: exit; color: var(--muted); }
+  .seek { grid-area: seek; display: flex; align-items: center; font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--muted); gap: .85rem; }
+  .track { position: relative; flex: 1; height: 38px; }
+  .line, input { position: absolute; top: 50%; transform: translateY(-50%); }
+  .line { height: 4px; left: 6px; right: 6px; border-radius: 4px; background: linear-gradient(to right, var(--ice) var(--at, 0%), #ecf1ff4a var(--at, 0%)); }
+  .line i { position: absolute; width: 2px; height: 100%; background: #202641; }
+  input { appearance: none; background: none; width: 100%; margin: 0; height: 100%; cursor: pointer; }
+  input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: white; }
+  input::-moz-range-thumb { border: 0; width: 12px; height: 12px; border-radius: 50%; background: white; }
+  .notice { grid-area: notice; text-align: center; margin-bottom: .65rem; font-size: .875rem; }
+  #book-list {
+    width: min(28rem, calc(100vw - 1.5rem));
+    padding: 0 .75rem .75rem;
+    color: white;
+    background: #191d35;
+    border: 1px solid #ffffff35;
+    border-radius: 1.65rem;
+    box-shadow: 0 15px 65px #0d183745;
+    max-height: 86vh;
+    max-height: 86dvh;
+    scroll-padding-top: 4rem;
+    overscroll-behavior: contain;
+  }
+  #book-list::backdrop { background: #10173160; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  form { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: .65rem 0 .65rem .75rem; background: #191d35; font-size: 1.35rem; letter-spacing: -.025em; }
+  form button { border-radius: 50%; }
+  [data-play] { display: grid; grid-template-columns: 2.3rem auto 1fr auto; column-gap: .8rem; text-align: left; width: 100%; font-size: 1.04rem; padding: .57rem .75rem; line-height: 1.3; }
+  #book-list[open] [data-play]::before {
+    content: "";
+    aspect-ratio: 1;
+    border-radius: .45rem;
+    background: var(--art) var(--focus) center / cover;
+    box-shadow: inset 0 0 0 1px #ffffff25;
+  }
+  [data-play] span:not(:nth-child(2)) { color: #d0d4e0; font-size: .875rem; font-variant-numeric: tabular-nums; }
+  [data-play][aria-current] { background: #ffffff25; }
+  [data-play]:focus-visible { outline-offset: -2px; }
+  @media (max-width: 23rem) {
+    [data-play] { grid-template-columns: 2rem 1fr auto; }
+    [data-play] span:first-child { display: none; }
+  }
+  @media (hover: hover) {
+    .book button:hover, .rate:hover { background: #ffffff1a; }
+    .book .toggle:hover { background: var(--ice); }
+    #book-list button:hover { background: #ffffff19; }
+  }
+  @media (max-width: 44rem) {
+    .book { width: min(28rem, calc(100% - 1.25rem)); bottom: calc(.625rem + env(safe-area-inset-bottom, 0px)); padding: .7rem 1rem .65rem; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "chapter chapter exit" "seek seek seek" "rate keys follow" "notice notice notice"; }
+    .rate { justify-self: start; padding: 0; }
+    .finish, .chapters { justify-self: end; }
+    .chapters { margin: 0; padding: 0; }
+    .chapters span { display: none; }
+    .cover { width: 2.65rem; height: 2.65rem; }
+    .count { font-size: .78rem; }
+    [data-title] { font-size: 1rem; }
+    .track { height: 35px; }
+    .toggle { height: 44px; width: 44px; }
+    .transport { gap: .2rem; }
+    .notice { margin: .5rem 0 0; }
+  }
+  @media (max-height: 28rem) {
+    .book { padding-block: .35rem 0; bottom: .3rem; }
+    .cover, .chapters span, .count { display: none; }
+    .track { height: 25px; }
+  }
+  .book:not([data-full]) :is(.byline, .sleeve, .shrink, .words-pane, .ambience) { display: none; }
+  @media print { .book, #book-list { display: none !important; } }
+</style>

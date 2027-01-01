@@ -1,0 +1,49 @@
+---
+// The full recording and the drive use the same edit. Only the static
+// duration goes into the button, never the island scripts.
+import { full, clock } from "../world/voyage/playback.js";
+interface Props { index?: number }
+const { index } = Astro.props;
+const part = index === undefined ? null : full.parts[index];
+// Relative levels of the opening sentence, sampled from the voice track.
+const voice = [23, 28, 29, 29, 30, 27, 19, 14, 13, 22, 20, 12, 13, 12, 7, 4, 10, 23, 25, 19, 21, 16, 22, 22, 17, 17, 17, 12, 9, 8, 10, 9, 6, 2, 2, 2, 2, 23, 27, 16, 28, 22, 11, 12, 24, 10, 3, 15, 8, 3, 2, 2, 2, 2, 18];
+---
+<button type="button" data-listen={part?.id ?? "book"} class:list={["listen", { feature: !part }]}>
+  <span class="start">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path class="play" d="M6.5 4.5Q6.5 2.4 8.4 3.5L21 11Q22.7 12 21 13L8.4 20.5Q6.5 21.6 6.5 19.5Z" />
+      <path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z" />
+    </svg>
+  </span>
+  <span data-label>{part ? "Listen" : "Listen to my story"}</span>
+  {!part && (
+    <svg class="wave" viewBox={`0 0 ${voice.length * 4} 32`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={voice.map((height, i) => `M${i * 4 + 2},${16 - height / 2}v${height}`).join("")} />
+    </svg>
+  )}
+  <span class="time">{clock(Math.round(part?.duration ?? full.duration))}</span>
+</button>
+<style>
+  .listen { min-height: 44px; display: flex; align-items: center; gap: .55rem; padding: 0; border: none; background: none; color: var(--ink); font: 400 .97rem/1.35 var(--ui-font); text-align: left; }
+  .start { height: 1.8rem; width: 1.8rem; flex: none; display: grid; place-items: center; color: var(--ink); border-radius: 50%; border: 1px solid var(--read-line); transition: background .18s, color .18s, transform .18s; }
+  .start svg { width: 46%; fill: currentColor; }
+  .pause, .listen[data-playing] .play { display: none; }
+  .listen[data-playing] .pause { display: block; }
+  .time { color: #52556e; font-variant-numeric: tabular-nums; font-size: .9rem; }
+  .feature { width: 100%; gap: .9rem; padding-block: 1rem; border-block: 1px solid var(--read-line); font-size: 1.0625rem; margin-top: 1.75rem; }
+  .feature .start, .listen[data-playing] .start { background: var(--ink); border-color: transparent; color: white; }
+  .feature .start { width: 2.85rem; height: 2.85rem; }
+  .wave { color: var(--read-blue); flex: 1 1 0; min-width: 0; height: 1.8rem; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; margin-inline: .6rem; }
+  .feature .time { margin-left: auto; font-size: .98rem; }
+  @media (hover: hover) {
+    .listen:hover .start { transform: scale(1.07); color: white; background: var(--read-blue); border-color: transparent; }
+  }
+  @media (max-width: 58rem) {
+    .feature { gap: .65rem; font-size: 1rem; margin-top: 1.25rem; padding-block: .8rem; }
+    .wave { margin: 0 .125rem; height: 1.35rem; }
+    .feature .start { width: 2.5rem; height: 2.5rem; }
+  }
+  @media (max-width: 22rem), (min-width: 35rem) and (max-width: 43rem) { .wave { display: none; } }
+  @media print, (scripting: none) { .listen { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .start { transition: none; } }
+</style>

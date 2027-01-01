@@ -76,9 +76,14 @@ album.addEventListener("click", ({ target }) => {
   if (button?.dataset.turn) show(now + Number(button.dataset.turn));
   else if (button || !(target as Element).closest("img, .told, .turns")) album.close();
 });
+// The native close event may arrive a frame after Escape. Return the
+// keyboard to the original thumbnail before another keystroke can land.
+album.addEventListener("cancel", event => {
+  event.preventDefault();
+  album.close();
+  pressed?.focus({ preventScroll: true });
+});
 album.addEventListener("close", () => {
-  // Tabbing past the last control can leave focus on the document when
-  // Escape closes the dialog. Keep the original thumbnail in the tab order.
   if (!album.open && document.activeElement === document.body) pressed?.focus({ preventScroll: true });
   changed();
 });

@@ -7,6 +7,17 @@
 
 /* What a link leads to, or the keyboard, stops below the bar. The story itself begins with the bar. */
 html { background: var(--paper); scroll-padding-top: var(--above); }
+.reading {
+  --read-line: #d9d7de;
+  --read-blue: #2d5191;
+  --read-faint: #a5b4cf;
+  --photo-corner: .55rem;
+  --read-copy: 400 clamp(1.125rem, 1.48vw, 1.25rem)/1.65 var(--ui-font);
+}
+@media (max-width: 47.5rem) {
+  .reading { --read-copy: 400 1.1rem/1.63 var(--ui-font); }
+}
+@media print { .reading { --read-copy: var(--reading); } }
 #story { scroll-margin-top: calc(var(--bar) - var(--above)); }
 html.glides { scroll-behavior: smooth; }
 ::selection { background: var(--ink); color: var(--paper); }

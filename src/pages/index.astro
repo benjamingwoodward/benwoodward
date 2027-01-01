@@ -3,6 +3,7 @@
 import "../styles/base.css";
 import "../styles/home.css";
 import Article from "../components/Article.astro";
+import Audiobook from "../components/Audiobook.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import VisitCounter from "../components/VisitCounter.astro";
@@ -63,6 +64,7 @@ const structuredData = JSON.stringify(graph).replace(/</g, "\\u003c");
       <div class="reading">
         <SiteHeader />
         <Article />
+        <Audiobook />
       </div>
     </main>
     <SiteFooter />

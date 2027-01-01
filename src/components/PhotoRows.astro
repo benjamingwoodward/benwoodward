@@ -34,7 +34,7 @@ const sizes = (photo: Picture) => sizesOf(phone => {
   /* Wide enough that never three stand in a row, and where the letters are very large, one below the other. */
   figure { flex: calc(var(--shape) * 100) 1 calc(var(--shape) * 45%); min-width: 6rem; }
   a { display: block; cursor: zoom-in; }
-  figure :global(img) { width: 100%; }
+  figure :global(img) { width: 100%; border-radius: var(--photo-corner); }
   figcaption { margin-top: .5rem; font: var(--caption); color: var(--ink-dim); text-wrap: balance; }
   @media (max-width: 34.99rem) { .alone { flex-basis: 100%; } }
   @media (min-width: 35rem) {

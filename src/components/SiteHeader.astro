@@ -6,10 +6,11 @@ import SiteName from "./SiteName.astro";
 <header class="story-bar">
   <SiteName href="#world" />
   <div class="words">
-    <a class="word" href="#world" aria-label="Back to the island"><span class="long">Back to the island</span><span class="short">Island</span></a>
+    <a class="word index" href="#longer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3"/></svg><span>Chapters</span></a>
+    <a class="word" href="#world" aria-label="Back to the island"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg><span class="long">Back to the island</span><span class="short">Island</span></a>
     <nav class="words" aria-label={`${name} elsewhere`}>
-      {links.map(({ label, href }, i) => (
-        <a class:list={["word", { more: i > 0 }]} href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a>
+      {links.map(({ label, href }) => (
+        <a class="word" href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span></a>
       ))}
     </nav>
   </div>
@@ -22,7 +23,16 @@ import SiteName from "./SiteName.astro";
 </script>
 <style>
   .story-bar { position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: space-between; height: var(--bar); padding: 0 var(--margin); background: var(--paper); }
-  nav { margin-left: 0; margin-right: 0; }
+  .story-bar { border-bottom: 1px solid var(--read-line); }
+  .word { font-size: 1rem; gap: .4rem; }
+  .word span { text-decoration: none; }
+  .word:hover { color: var(--read-blue); }
+  .word svg { flex: none; width: 1.14em; height: 1.14em; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  nav { position: relative; margin-left: 1rem; margin-right: 0; padding-left: .9rem; }
+  nav::before { position: absolute; left: 0; top: 25%; height: 50%; width: 1px; background: var(--read-line); content: ""; }
+  @media (max-width: 52rem) { nav { display: none; } }
+  @media (max-width: 35rem) { .word { font-size: .93rem; } .word svg { display: none; } }
+  @media (max-width: 22rem) { .index { display: none; } }
   /* home.css keeps the place under the bar free for what a jump or the keyboard leads to. The bar itself is always in sight, so its own links move nothing. */
   .story-bar :global(a) { scroll-margin: calc(var(--above) * -1) 0 var(--above); }
   .story-bar > .words { flex-wrap: nowrap; }      /* with very large letters all of it goes into a second row */
@@ -30,11 +40,11 @@ import SiteName from "./SiteName.astro";
   /* On a phone the bar holds what most readers look for. The other links stand at the end of the page. */
   @media (max-width: 47.5rem) {
     .words { --between: 1.25rem; }
-    .long, .more { display: none; }
+    .long { display: none; }
     .short { display: inline; }
   }
   @media (max-width: 23rem) { .words { --between: 1rem; } }
-  @media (max-width: 21.9rem) { nav { display: none; } }
+  @media (max-width: 21.9rem) { .words { --between: .75rem; } }
   /* A very low window belongs to the story. */
   @media (max-height: 17.9rem) { .story-bar { position: static; } }
   @media print { .story-bar { display: none; } }

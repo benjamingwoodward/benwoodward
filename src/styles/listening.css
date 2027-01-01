@@ -1,0 +1,199 @@
+/* The cover and the light around the words change with each chapter. */
+html[data-book="open"] { overflow: hidden; }
+html[data-book="small"] { scroll-padding-bottom: 12rem; }
+html[data-book="small"] .site-end { padding-bottom: calc(12rem + env(safe-area-inset-bottom, 0px)); }
+dialog.book[data-full] {
+  --art-size: clamp(16.5rem, min(34vw, 44vh), 25rem);
+  --side: max(5vw, (100vw - 74rem) / 2);
+  --space: clamp(3rem, 8vw, 8rem);
+  --top: max(1.6rem, env(safe-area-inset-top, 0px));
+  --foot: max(1.6rem, env(safe-area-inset-bottom, 0px));
+  --muted: #ffffffe0;
+  --ice: white;
+  display: grid;
+  inset: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  padding: calc(var(--top) + 44px) var(--side) var(--foot);
+  border: 0;
+  border-radius: 0;
+  background: #1c2137;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: white;
+  overflow: hidden;
+  overscroll-behavior: none;
+  grid-template-columns: 3.25rem calc(var(--art-size) - 6.5rem) 3.25rem var(--space) minmax(0, 1fr);
+  grid-template-rows: 1fr var(--art-size) auto auto auto 1fr;
+  grid-template-areas:
+    ". . . . lyrics"
+    "sleeve sleeve sleeve . lyrics"
+    "chapter chapter chapter . lyrics"
+    "seek seek seek . lyrics"
+    "rate keys follow . lyrics"
+    ". . . . lyrics";
+}
+.book::backdrop { background: #1c2137; }
+.book .ambience, .book .ambience > div, .book .ambience::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.book .ambience { z-index: -1; overflow: hidden; }
+.book .ambience > div {
+  background-size: cover;
+  background-position: center;
+  filter: blur(65px) saturate(155%);
+  transform: scale(1.25);
+  opacity: 0;
+  transition: opacity 1.3s ease;
+}
+.book .ambience > div[data-visible] { opacity: 1; }
+.book .ambience::after {
+  content: "";
+  background:
+    radial-gradient(ellipse at 20% 30%, transparent 5%, #0b102b44 66%),
+    linear-gradient(132deg, #1c163642, #11152f80 50%, #0c132d9a),
+    linear-gradient(transparent 32%, #0f1029a3 97%);
+}
+.book[data-full] :is(.shrink, .finish, .byline) { position: absolute; top: var(--top); }
+.book[data-full] :is(.shrink, .finish) { color: white; background: #ffffff18; border: 1px solid #ffffff2e; border-radius: 50%; }
+.book[data-full] .shrink { left: var(--side); }
+.book[data-full] .finish { right: var(--side); }
+.book[data-full] .byline { left: calc(var(--side) + 3.75rem); display: flex; align-items: center; height: 44px; gap: 1rem; font-size: 1.05rem; }
+.book .byline span { border-left: 1px solid #ffffff60; padding-left: 1rem; color: var(--muted); }
+.book .sleeve {
+  grid-area: sleeve;
+  height: 100%;
+  width: 100%;
+  background: var(--art) var(--focus, 50%) center / cover;
+  border-radius: 5%;
+  box-shadow: inset 0 0 0 1px #ffffff30, 0 18px 52px #0e0a244d, 0 4px 12px #0e0a2429;
+  transition: transform .55s var(--ease);
+}
+.book:not([data-playing]) .sleeve { transform: scale(.955); }
+.book[data-full] .current { margin-top: clamp(1.15rem, 2.9vh, 2rem); }
+.book[data-full] :is(.cover, .chapters span) { display: none; }
+.book[data-full] .chapters { padding: 0; justify-self: end; margin: 0; }
+.book[data-full] .rate { padding: 0; justify-self: start; }
+.book[data-full] .count { display: flex; font-size: .9rem; }
+.book[data-full] [data-title] { font-size: clamp(1.35rem, 2.3vw, 2rem); letter-spacing: -.035em; line-height: 1.15; margin-top: .24em; text-wrap: balance; white-space: normal; }
+.book[data-full] .transport { gap: clamp(.25rem, 1.25vw, 1.5rem); }
+.book[data-full] .toggle { height: clamp(48px, 6.8vh, 62px); width: clamp(48px, 6.8vh, 62px); }
+.book[data-full] .toggle svg { width: 48%; height: 48%; }
+.book[data-full] [data-skip] svg { width: 32px; height: 32px; }
+.book[data-full] .seek { margin: .5rem 0 .75rem; font-size: .88rem; }
+.book[data-full] .line i { background: #17162b90; }
+.book[data-full] .notice { position: absolute; bottom: var(--foot); left: var(--side); width: var(--art-size); margin: 0; }
+.book .words-pane { grid-area: lyrics; height: 100%; min-height: 0; position: relative; }
+.book .transcript {
+  position: absolute;
+  inset: 0;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  -webkit-mask-image: linear-gradient(transparent, black 26%, black 68%, transparent);
+  mask-image: linear-gradient(transparent, black 26%, black 68%, transparent);
+}
+.book .transcript::-webkit-scrollbar { display: none; }
+.book .transcript::before, .book .transcript::after { content: ""; display: block; height: 56%; }
+.book .transcript .phrase {
+  display: block;
+  margin: 0;
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #ffffff75;
+  font: 400 clamp(1.875rem, min(3.25vw, 5.1vh), 2.95rem)/1.14 var(--ui-font);
+  letter-spacing: -.032em;
+  -webkit-text-stroke: .012em;
+  text-wrap: balance;
+  padding: .46em .24em;
+  overflow-wrap: anywhere;
+  transition: color .32s, filter .32s;
+}
+.book .phrase > span { display: inline-block; transition: transform .26s var(--ease); }
+.book .transcript .phrase[aria-current] { color: #ffffffa3; }
+.book .phrase[aria-current] > [data-past] { color: #fff; }
+.book .phrase[aria-current] > [data-voice] {
+  background: linear-gradient(90deg, white var(--sweep), #ffffffa3 calc(var(--sweep) + 24%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transform: translateY(-.035em) scale(1.018);
+  filter: drop-shadow(0 0 .23em #ffffff9c);
+}
+.book .transcript:not([data-browsing]) .phrase:not([aria-current]) { filter: blur(.65px); }
+.book .transcript[data-browsing] .phrase:not([aria-current]) { color: #ffffffaf; }
+@media (hover: hover) {
+  .book .transcript .phrase:hover:not([aria-current]) { color: #ffffffcc; }
+  .book .transcript:not([data-browsing]) .phrase:not([aria-current]):hover { filter: none; }
+}
+.book .phrase:focus-visible { outline-offset: -3px; }
+.book .words-pane .return {
+  position: absolute;
+  bottom: .5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: .94rem;
+  white-space: nowrap;
+  padding: 0 1.1rem;
+  border: 1px solid #ffffff40;
+  border-radius: 2rem;
+  background: #19192dda;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+.book .words-pane .return:hover { background: #25243d; }
+
+@media (min-width: 51rem) and (max-width: 64rem) {
+  dialog.book[data-full] { --space: 5vw; --art-size: max(16rem, min(35vw, 43vh)); }
+  .book[data-full] .transport { gap: .1rem; }
+}
+@media (max-width: 50.99rem), (max-height: 34rem) {
+  dialog.book[data-full] {
+    --top: max(1rem, env(safe-area-inset-top, 0px));
+    --foot: max(1.5rem, env(safe-area-inset-bottom, 0px));
+    --side: clamp(1rem, 5vw, 2.5rem);
+    padding: var(--top) var(--side) var(--foot);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "chapter chapter chapter" "lyrics lyrics lyrics" "seek seek seek" "rate keys follow" "notice notice notice";
+  }
+  .book .sleeve, .book[data-full] .byline { display: none; }
+  .book[data-full] .current { margin: 0 54px; max-width: calc(100% - 108px); gap: .75rem; }
+  .book[data-full] .current .cover { display: block; width: 3.15rem; height: 3.15rem; }
+  .book[data-full] .count { font-size: .8rem; }
+  .book[data-full] [data-title] { font-size: 1.15rem; letter-spacing: -.02em; white-space: nowrap; }
+  .book[data-full] .words-pane { margin-inline: auto; width: min(100%, 36rem); }
+  .book .transcript .phrase { font-size: clamp(1.55rem, min(7.8vw, 4.25vh), 2.375rem); letter-spacing: -.03em; line-height: 1.17; }
+  .book[data-full] .seek { margin: .25rem 0 1rem; }
+  .book[data-full] .toggle { width: 60px; height: 60px; }
+  .book[data-full] .transport { gap: 1.1rem; }
+  .book[data-full] .notice { position: static; width: auto; margin: .5rem 0 0; }
+}
+@media (max-width: 23rem) {
+  .book[data-full] .current .cover { display: none; }
+  .book[data-full] .transport { gap: .32rem; }
+}
+@media (max-height: 34rem) {
+  dialog.book[data-full] { --top: max(.4rem, env(safe-area-inset-top, 0px)); --foot: max(.4rem, env(safe-area-inset-bottom, 0px)); }
+  .book[data-full] .current .cover, .book[data-full] .count { display: none; }
+  .book[data-full] .current { justify-self: center; }
+  .book[data-full] .seek { margin: 0; }
+  .book[data-full] .toggle { width: 44px; height: 44px; }
+  .book .transcript .phrase { font-size: clamp(1.15rem, 5.6vh, 1.5rem); padding-block: .25em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book .ambience > div, .book .sleeve, .book .transcript .phrase, .book .phrase > span { transition: none; }
+  .book .phrase[aria-current] > [data-voice] { transform: none; }
+}
+@media (forced-colors: active) {
+  .book .phrase[aria-current] > [data-voice] { background: Highlight; color: HighlightText; }
+}
